@@ -383,6 +383,7 @@ export async function buildBrandingShowcaseHtml(): Promise<string> {
   const compiledCss = await compileCssForTargets(
     `:root { color-scheme: dark; --bg:#070b14; --panel:#0f172a; --line:#1e293b; --text:#e5e7eb; --muted:#94a3b8; }
 * { box-sizing:border-box; }
+html, body { max-width:100%; overflow-x:clip; }
 body { margin:0; background:radial-gradient(1200px 600px at 20% -10%, #142036 0%, var(--bg) 60%); color:var(--text); font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; padding:28px; }
 h1 { margin:0 0 6px; font-size:28px; letter-spacing:-0.02em; }
 h2 { margin:26px 0 12px; font-size:18px; }
@@ -412,8 +413,8 @@ code,.mono { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-si
 .route-chip code { color:#cbd5e1; font-size:10.5px; word-break:break-all; }
 .route-meta { grid-column:2; color:var(--muted); font-size:10px; }
 .domain-card { scroll-margin-top:16px; }
-.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(360px,1fr)); gap:18px; }
-.card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr)); gap:18px; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px; min-width:0; max-width:100%; }
 .domain-head { display:flex; gap:16px; align-items:center; }
 .rounded { border-radius:20px; }
 .tag { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.06em; padding:3px 9px; border-radius:6px; margin:2px 0 4px; }
@@ -438,6 +439,7 @@ code,.mono { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-si
 .comp-row { display:flex; gap:8px; flex-wrap:wrap; }
 .pill-demo { display:inline-block; padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:600; }
 body.surf-light .imgs, body.surf-light .scale-strip { background:#f8fafc; padding:12px; border-radius:12px; color:#0f172a; }
+body.surf-light .scale-item, body.surf-light .sizes-64 div { color:#334155; }
 body.surf-checker .imgs, body.surf-checker .scale-strip { background:repeating-conic-gradient(#1e293b 0% 25%, #0f172a 0% 50%) 50% / 16px 16px; padding:12px; border-radius:12px; }
 .toast { position:fixed; bottom:20px; right:20px; background:#0f172a; color:#86efac; border:1px solid #166534; padding:8px 14px; border-radius:999px; font-size:12px; font-weight:600; opacity:0; pointer-events:none; transition:opacity .15s; z-index:50; }
 .toast.show { opacity:1; }
@@ -457,7 +459,7 @@ body.surf-checker .imgs, body.surf-checker .scale-strip { background:repeating-c
 .verify-stat span { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.06em; }
 .verify-stat b { font-size:22px; color:var(--text); font-variant-numeric:tabular-nums; }
 .verify-stat small { color:var(--muted); font-size:11px; }
-.matrix-wrap { overflow-x:auto; }
+.matrix-wrap { overflow-x:auto; max-width:100%; }
 .verify-table { min-width:760px; }
 .verify-table td { vertical-align:top; }
 .verify-table td.evidence { color:#cbd5e1; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:11.5px; }
@@ -472,7 +474,13 @@ body.surf-checker .imgs, body.surf-checker .scale-strip { background:repeating-c
 h3 { margin:22px 0 10px; font-size:15px; }
 table { width:100%; border-collapse:collapse; font-size:13px; }
 th,td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); }
-th { color:var(--muted); font-weight:600; }`,
+th { color:var(--muted); font-weight:600; }
+@media (max-width:640px) {
+  body { padding:14px; }
+  .toolbar { align-items:flex-start; }
+  .hero { padding:16px; }
+  .card { padding:14px; }
+}`,
     { filename: 'branding-showcase.css' },
   );
 
@@ -896,9 +904,9 @@ th { color:var(--muted); font-weight:600; }`,
 
 <div class="toolbar">
   <span class="muted" style="font-size:12px">Preview surface:</span>
-  <button type="button" class="tbtn active" data-surf="dark">Dark Canvas</button>
-  <button type="button" class="tbtn" data-surf="light">Light Canvas</button>
-  <button type="button" class="tbtn" data-surf="checker">Alpha Checkerboard</button>
+  <button type="button" class="tbtn active" data-surf="dark" aria-pressed="true">Dark Canvas</button>
+  <button type="button" class="tbtn" data-surf="light" aria-pressed="false">Light Canvas</button>
+  <button type="button" class="tbtn" data-surf="checker" aria-pressed="false">Alpha Checkerboard</button>
   <span class="muted" style="font-size:12px;margin-left:auto">Production card pattern (propagates <code>accent</code> only): <code>&lt;article class="domain-card" style="--brand-accent: #22c55e"&gt;</code></span>
 </div>
 <div class="toast" id="toast"></div>
@@ -980,8 +988,12 @@ document.querySelectorAll('[data-copy]').forEach(function (el) {
 });
 document.querySelectorAll('[data-surf]').forEach(function (btn) {
   btn.addEventListener('click', function () {
-    document.querySelectorAll('[data-surf]').forEach(function (b) { b.classList.remove('active'); });
+    document.querySelectorAll('[data-surf]').forEach(function (b) {
+      b.classList.remove('active');
+      b.setAttribute('aria-pressed', 'false');
+    });
     btn.classList.add('active');
+    btn.setAttribute('aria-pressed', 'true');
     document.body.classList.remove('surf-light', 'surf-checker');
     var s = btn.getAttribute('data-surf');
     if (s === 'light') document.body.classList.add('surf-light');

@@ -165,7 +165,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
 <body>
   <header class="hdr">
     <div class="hdr-title">
-      <img src="/brand/icon.png?size=64" width="28" height="28" style="border-radius:7px;flex-shrink:0" alt="">
+      <img src="/brand/icon.png?size=64" width="28" height="28" style="border-radius:7px;flex-shrink:0" alt="Securereview app icon">
       <div>
         <div style="display:flex;align-items:center;gap:7px"><span class="hdr-dot"></span>Security &amp; Betting Integrity</div>
         <div class="hdr-sub">${domainSummary}</div>
@@ -712,7 +712,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
           ? xp.identityIds
           : String(cp.playerIds || d.playerId).split(';').filter(Boolean);
         const idChips = ids.map((sid) =>
-          '<span class="chain-node" style="font-size:11px;padding:1px 7px;margin-right:4px" onclick="openPlayer(\\'' + esc(sid) + '\\')">' + esc(sid) + '</span>'
+          '<span class="chain-node" role="button" tabindex="0" style="font-size:11px;padding:1px 7px;margin-right:4px" onclick="openPlayer(\\'' + esc(sid) + '\\')">' + esc(sid) + '</span>'
         ).join('');
         const lat = xp && xp.latency ? xp.latency.gsLive : null;
         const p50 = lat ? lat.medianAcceptSec : (cp.gsLatencyMedianSec !== '' ? cp.gsLatencyMedianSec : null);
@@ -797,7 +797,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
           const otherSev = isA ? e.severityB : e.severityA;
           const otherAgent = isA ? e.agentB : e.agentA;
           const otherProfit = isA ? e.profitB : e.profitA;
-          parts.push('<div class="card clickable" onclick="openPlayer(\\'' + esc(other) + '\\')">' +
+          parts.push('<div class="card clickable" role="button" tabindex="0" onclick="openPlayer(\\'' + esc(other) + '\\')">' +
             '<div class="row-between"><div><b>' + esc(other) + '</b> ' + sevBadge(otherSev) + ' <span class="muted">' + esc(otherAgent) + '</span></div><span class="pill">conf ' + esc(e.confidenceScore) + '%</span></div>' +
             '<div class="meta">Signal: <code>' + esc(e.primarySignal) + '</code> · Peer P&amp;L <b class="' + pCls(otherProfit) + '">' + moneyS(otherProfit) + '</b>' + (e.sharedGroups ? ' · Group <code>' + esc(e.sharedGroups) + '</code>' : '') + (e.dedicatedIps ? ' · DED IP <code>' + esc(e.dedicatedIps) + '</code>' : '') + '</div></div>');
         }
@@ -818,7 +818,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
         for (const r of d.coBetLinks) {
           const roleLbl = r.timingRole === 'peer_before_leader' ? '<span class="badge b-med">peer BEFORE</span>' : r.timingRole === 'peer_after_follower' ? '<span class="badge b-low">peer AFTER</span>' : r.timingRole === 'simultaneous' ? '<span class="badge b-high">simultaneous</span>' : sevBadge(r.timingRole);
           const ipPill = r.dedicatedSharedIps ? '<span class="pill pill-warn">DED ' + esc(r.dedicatedSharedIps) + '</span>' : r.relaySharedIps ? '<span class="pill">RELAY IP</span>' : '';
-          parts.push('<div class="card clickable" onclick="openPlayer(\\'' + esc(r.peerPlayerId) + '\\')">' +
+          parts.push('<div class="card clickable" role="button" tabindex="0" onclick="openPlayer(\\'' + esc(r.peerPlayerId) + '\\')">' +
             '<div class="row-between"><div><b>' + esc(r.peerPlayerId) + '</b> ' + roleLbl + ' ' + ipPill + '</div><span class="pill">conf ' + esc(r.confidenceScore) + '%</span></div>' +
             '<div class="meta">' + esc(r.matchingPlays) + ' plays (' + esc(r.syncWithin60s) + ' ≤60s · ' + esc(r.samePriceCount) + ' same-px) · ' + esc(r.peerBeforeCount) + ' before / ' + esc(r.peerAfterCount) + ' after · med <b>' + fmtDelta(r.medianDeltaSec) + '</b> · Shared P&amp;L <b class="' + pCls(r.sharedCombinedProfit) + '">' + moneyS(r.sharedCombinedProfit) + '</b></div></div>');
         }
@@ -929,7 +929,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
         const cardStyle = acc ? 'border-top:2px solid ' + acc + (surf ? ';background:linear-gradient(180deg,' + surf + '55,transparent 150px)' : '') : '';
         const tagHtml = (bBg && bTxt && br.shortTag) ? ' <span style="background:' + bBg + ';color:' + bTxt + ';padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700">' + esc(br.shortTag) + '</span>' : '';
         return '<div class="card"' + (cardStyle ? ' style="' + cardStyle + '"' : '') + '>' +
-          '<div class="domain-head"><div style="display:flex;align-items:center;gap:10px"><img src="/brand/domains/' + esc(d.id) + '.png?size=96" width="42" height="42" style="border-radius:10px;flex-shrink:0" alt="" loading="lazy" /><div><b>' + esc(emoji + ' ' + d.label) + '</b>' + tagHtml + ' <span class="muted" style="font-size:11px">' + esc(d.id) + '</span>' + (br.tagline ? '<div class="muted" style="font-size:11px;margin-top:2px">' + esc(br.tagline) + '</div>' : '') + '</div></div>' +
+          '<div class="domain-head"><div style="display:flex;align-items:center;gap:10px"><img src="/brand/domains/' + esc(d.id) + '.png?size=96" width="42" height="42" style="border-radius:10px;flex-shrink:0" alt="' + esc(d.label + ' badge') + '" loading="lazy" /><div><b>' + esc(emoji + ' ' + d.label) + '</b>' + tagHtml + ' <span class="muted" style="font-size:11px">' + esc(d.id) + '</span>' + (br.tagline ? '<div class="muted" style="font-size:11px;margin-top:2px">' + esc(br.tagline) + '</div>' : '') + '</div></div>' +
           '<a class="btn" href="' + esc(d.managerToolsUrl) + '" target="_blank" rel="noopener">' + esc(d.managerToolsHost) + ' ↗</a></div>' +
           '<div class="domain-desc">' + esc(d.description) + '</div>' +
           '<div class="chips" style="margin:0 0 8px">' + pills.map((p) => '<span class="pill">' + esc(p) + '</span>').join('') + '</div>' +
@@ -991,7 +991,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
       if (cd && (dom === 'all' || dom === 'fantasy402')) {
         const flagAccent = domainAccent('fantasy402');
         const flagChips = (cd.flags && cd.flags.topCrossDomainFlagged || []).slice(0, 8).map((p) =>
-          '<span class="chain-node" onclick="openPlayer(\\'' + esc(p.playerId) + '\\')" style="display:inline-block;margin:3px;padding:4px 8px;background:' + (flagAccent ? flagAccent + '1f' : 'var(--surface-2)') + ';border-radius:6px"><b>' + esc(p.playerId) + '</b> <span class="muted">' + esc(p.flagRules) + '</span></span>'
+          '<span class="chain-node" role="button" tabindex="0" onclick="openPlayer(\\'' + esc(p.playerId) + '\\')" style="display:inline-block;margin:3px;padding:4px 8px;background:' + (flagAccent ? flagAccent + '1f' : 'var(--surface-2)') + ';border-radius:6px"><b>' + esc(p.playerId) + '</b> <span class="muted">' + esc(p.flagRules) + '</span></span>'
         ).join('');
         cdEl.innerHTML = '<div class="card"><div class="row-between"><b>🔗 Domain Overlap &amp; Writer Bridges</b><span class="pill">As of ' + esc(cd.asOf ? new Date(cd.asOf).toLocaleTimeString() : 'n/a') + '</span></div>' +
           '<div class="meta" style="margin-top:6px">' +
@@ -1025,7 +1025,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
       : (d.topChains || []).map((c) => {
           const flow = (c.membersOrdered || '').split(';').filter(Boolean).map((id, i) =>
             (i ? ' <span class="muted">→</span> ' : '<span class="pill pill-warn">1st</span> ') +
-            '<span class="chain-node" onclick="openPlayer(\\'' + esc(id) + '\\')">' + esc(id) + '</span>'
+            '<span class="chain-node" role="button" tabindex="0" onclick="openPlayer(\\'' + esc(id) + '\\')">' + esc(id) + '</span>'
           ).join('');
           return '<div class="card"><div class="row-between"><div><span class="pill pill-warn">' + esc(c.chainId) + '</span> <b>' + esc(c.label) + '</b></div>' +
             (c.dedicatedIps ? '<span class="pill pill-neg">DED ' + esc(c.dedicatedIps) + '</span>' : '<span class="pill">' + esc(c.totalEdgeMatches) + ' matches</span>') +
@@ -1230,7 +1230,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
     document.getElementById('chains-list').innerHTML = (d.ppmChains || []).map((c) => {
       const flow = (c.membersOrdered || '').split(';').filter(Boolean).map((id, i) =>
         (i ? ' <span class="muted">→</span> ' : '<span class="pill pill-warn">1st</span> ') +
-        '<span class="chain-node" onclick="openPlayer(\\'' + esc(id) + '\\')">' + esc(id) + '</span>'
+        '<span class="chain-node" role="button" tabindex="0" onclick="openPlayer(\\'' + esc(id) + '\\')">' + esc(id) + '</span>'
       ).join('');
       return '<div class="card"><div class="row-between"><div><span class="pill pill-warn">' + esc(c.chainId) + '</span> <b>' + esc(c.label) + '</b></div><span class="badge b-watch">' + esc(c.memberCount) + ' accts</span></div>' +
         '<div class="chain-flow">' + flow + '</div>' +
@@ -1245,7 +1245,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
     document.getElementById('cobet-list').innerHTML = (d.rows || []).slice(0, 40).map((r) => {
       const role = r.timingRole === 'peer_before_leader' ? '<span class="badge b-med">peer BEFORE</span>' : r.timingRole === 'peer_after_follower' ? '<span class="badge b-low">peer AFTER</span>' : r.timingRole === 'simultaneous' ? '<span class="badge b-high">simultaneous</span>' : sevBadge(r.timingRole);
       const ip = r.dedicatedSharedIps ? '<span class="pill pill-neg">DED ' + esc(r.dedicatedSharedIps) + '</span>' : r.relaySharedIps ? '<span class="pill">RELAY</span>' : '';
-      return '<div class="card"><div class="row-between"><div><span class="chain-node" onclick="openPlayer(\\'' + esc(r.sharpPlayerId) + '\\')">' + esc(r.sharpPlayerId) + '</span> ↔ <span class="chain-node" onclick="openPlayer(\\'' + esc(r.peerPlayerId) + '\\')">' + esc(r.peerPlayerId) + '</span></div><span class="pill">conf ' + esc(r.confidenceScore) + '%</span></div>' +
+      return '<div class="card"><div class="row-between"><div><span class="chain-node" role="button" tabindex="0" onclick="openPlayer(\\'' + esc(r.sharpPlayerId) + '\\')">' + esc(r.sharpPlayerId) + '</span> ↔ <span class="chain-node" role="button" tabindex="0" onclick="openPlayer(\\'' + esc(r.peerPlayerId) + '\\')">' + esc(r.peerPlayerId) + '</span></div><span class="pill">conf ' + esc(r.confidenceScore) + '%</span></div>' +
         '<div style="margin-top:5px">' + role + ' <span class="pill">' + esc(r.mechanism) + '</span> ' + ip + '</div>' +
         '<div class="meta">' + esc(r.matchingPlays) + ' plays (' + esc(r.syncWithin60s) + ' ≤60s · ' + esc(r.samePriceCount) + ' same-px) · ' + esc(r.peerBeforeCount) + 'b/' + esc(r.peerAfterCount) + 'a · med <b>' + fmtDelta(r.medianDeltaSec) + '</b> · Shared P&amp;L <b class="' + pCls(r.sharedCombinedProfit) + '">' + moneyS(r.sharedCombinedProfit) + '</b></div></div>';
     }).join('') || '<div class="card muted">No matching pairs.</div>';
@@ -1307,7 +1307,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
         const fFlags = (p.flagRules || '').split(';').filter(Boolean).slice(0, 4).map((r) => '<span class="pill pill-warn">' + esc(r) + '</span>').join(' ');
         const inGs = p.inGsLive === 'true' ? '<span class="pill">gsLive ' + esc(p.gsLiveSeverity) + '</span>' : '';
         const inPpm = p.inGsBuilder === 'true' ? '<span class="pill">PPM ' + esc(p.gsBuilderSeverity) + '</span>' : '';
-        return '<div class="card clickable" onclick="openPlayer(\\'' + esc(p.playerId) + '\\')">' +
+        return '<div class="card clickable" role="button" tabindex="0" onclick="openPlayer(\\'' + esc(p.playerId) + '\\')">' +
           '<div class="row-between"><div><b>' + esc(p.playerId) + '</b> ' + sevBadge(p.crossDomainSeverity) + '<div class="meta">Agent ' + esc(p.agent) + '</div></div>' +
           '<div style="text-align:right"><b style="font-size:15px">' + money(p.openRisk) + '</b><div class="meta">open risk · ' + esc(p.wagers) + 't</div></div></div>' +
           '<div class="meta" style="margin:4px 0">To win ' + money(p.toWin) + ' · ' + esc(p.flagsCount) + ' flags · writers: ' + domainEmoji('gslive') + esc(p.gsliveWriterWagers) + ' ' + domainEmoji('gsbuilder') + esc(p.gsbuilderWriterWagers) + '</div>' +
@@ -1321,7 +1321,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
         const reasons = String(r.reasons || '').split(' | ').filter(Boolean).slice(0, 2).map((x) => '<div>• ' + esc(x) + '</div>').join('');
         const alertInfo = (Number(r.f402AlertWagers || 0) + Number(r.f402BlockedWagers || 0)) > 0
           ? '<span class="pill pill-warn">ALERT ' + esc(r.f402AlertWagers) + ' / BLK ' + esc(r.f402BlockedWagers) + '</span> ' : '';
-        return '<div class="card clickable" onclick="openPlayer(\\'' + esc(r.customerId) + '\\')">' +
+        return '<div class="card clickable" role="button" tabindex="0" onclick="openPlayer(\\'' + esc(r.customerId) + '\\')">' +
           '<div class="row-between"><div><b>' + esc(r.customerId) + '</b> ' + sevBadge(tier) + '<div class="meta">Agent ' + esc(r.agent || '—') + '</div></div>' +
           '<div style="text-align:right"><b style="font-size:15px">' + esc(r.auditScore) + '/100</b><div class="meta">' + money(r.f402OpenRisk) + ' F402 risk</div></div></div>' +
           '<div class="meta" style="margin:4px 0">' + alertInfo + 'Rules: <code>' + esc(r.rules || 'none') + '</code></div>' +
@@ -1345,7 +1345,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
         const slTxt = fmtBps(r.gsSlippageAvgBps);
         if (slTxt) pills.push('<span class="pill">Slip ' + esc(slTxt) + '</span>');
         if (r.gsLatencyP90Sec !== '' && r.gsLatencyP90Sec !== undefined) pills.push('<span class="pill">p90 ' + Number(r.gsLatencyP90Sec).toFixed(1) + 's</span>');
-        return '<div class="card clickable" onclick="openPlayer(\\'' + esc(r.playerId) + '\\')">' +
+        return '<div class="card clickable" role="button" tabindex="0" onclick="openPlayer(\\'' + esc(r.playerId) + '\\')">' +
           '<div class="row-between"><div><b>' + esc(r.canonicalKey || r.playerId) + '</b> ' + (Number(r.domainCount || 0) > 1 ? '<span class="badge b-watch">' + esc(r.domainCount) + ' domains</span>' : '') +
           '<div class="meta">' + esc(doms || '—') + ' · Agent ' + esc(r.agents || '—') + '</div></div>' +
           '<div style="text-align:right"><b class="' + pCls(r.playerNetUsd) + '" style="font-size:15px">' + moneyS(r.playerNetUsd) + '</b>' +
@@ -1357,7 +1357,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
       return;
     }
     document.getElementById('prof-list').innerHTML = (d.rows || []).map((p) =>
-      '<div class="card clickable" onclick="openPlayer(\\'' + esc(p.playerId) + '\\')">' +
+      '<div class="card clickable" role="button" tabindex="0" onclick="openPlayer(\\'' + esc(p.playerId) + '\\')">' +
       '<div class="row-between"><div><b>' + esc(p.playerId) + '</b> ' + sevBadge(p.severity) + '<div class="meta">Agent ' + esc(p.agent) + '</div></div>' +
       '<div style="text-align:right"><b class="' + pCls(p.profit) + '" style="font-size:15px">' + moneyS(p.profit) + '</b><div class="meta">' + pct(p.roi) + ' ROI</div></div></div>' +
       '<div class="meta">' + (p.legs ? p.legs + 'L · Z ' + Number(p.winZ).toFixed(2) + '/' + Number(p.profitZ).toFixed(2) + ' · +EV ' + p.positiveEvLegs : p.tickets + 't · Z ' + Number(p.winZ).toFixed(2) + '/' + Number(p.profitZ).toFixed(2)) + '</div>' +
@@ -1370,10 +1370,10 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
     const d = await api('/api/ip');
     document.getElementById('ip-list').innerHTML = (d.ppmDedicated || []).map((r) =>
       '<div class="card"><div class="row-between"><div><span class="pill pill-neg">DED ' + esc(r.dedicatedSharedIps) + '</span></div><span class="pill">conf ' + esc(r.confidenceScore) + '%</span></div>' +
-      '<div style="margin-top:6px"><span class="chain-node" onclick="openPlayer(\\'' + esc(r.sharpPlayerId) + '\\')">' + esc(r.sharpPlayerId) + '</span> ↔ <span class="chain-node" onclick="openPlayer(\\'' + esc(r.peerPlayerId) + '\\')">' + esc(r.peerPlayerId) + '</span></div>' +
+      '<div style="margin-top:6px"><span class="chain-node" role="button" tabindex="0" onclick="openPlayer(\\'' + esc(r.sharpPlayerId) + '\\')">' + esc(r.sharpPlayerId) + '</span> ↔ <span class="chain-node" role="button" tabindex="0" onclick="openPlayer(\\'' + esc(r.peerPlayerId) + '\\')">' + esc(r.peerPlayerId) + '</span></div>' +
       '<div class="meta">' + esc(r.sharpAgent) + '/' + esc(r.peerAgent) + ' · ' + esc(r.matchingPlays) + ' plays · ' + esc(r.timingRole) + ' · med ' + fmtDelta(r.medianDeltaSec) + '</div></div>'
     ).join('') + (d.gsDedicated || []).slice(0, 15).map((e) =>
-      '<div class="card"><span class="pill pill-warn">gsLive DED ' + esc(e.dedicatedIps) + '</span> <span class="chain-node" onclick="openPlayer(\\'' + esc(e.playerA) + '\\')">' + esc(e.playerA) + '</span> ↔ <span class="chain-node" onclick="openPlayer(\\'' + esc(e.playerB) + '\\')">' + esc(e.playerB) + '</span> <span class="muted">(' + esc(e.agentA) + '/' + esc(e.agentB) + ')</span></div>'
+      '<div class="card"><span class="pill pill-warn">gsLive DED ' + esc(e.dedicatedIps) + '</span> <span class="chain-node" role="button" tabindex="0" onclick="openPlayer(\\'' + esc(e.playerA) + '\\')">' + esc(e.playerA) + '</span> ↔ <span class="chain-node" role="button" tabindex="0" onclick="openPlayer(\\'' + esc(e.playerB) + '\\')">' + esc(e.playerB) + '</span> <span class="muted">(' + esc(e.agentA) + '/' + esc(e.agentB) + ')</span></div>'
     ).join('');
   }
 
@@ -1394,7 +1394,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
       }
       if (d.ipMatches && d.ipMatches.length) {
         parts.push('<div class="card"><b>IP Matches (' + d.ipMatches.length + ')</b>' + d.ipMatches.map((r) =>
-          '<div style="padding:5px 0"><span class="pill pill-neg">' + esc(r.ip) + '</span> <span class="chain-node" onclick="openPlayer(\\'' + esc(r.a) + '\\')">' + esc(r.a) + '</span> ↔ <span class="chain-node" onclick="openPlayer(\\'' + esc(r.b) + '\\')">' + esc(r.b) + '</span></div>'
+          '<div style="padding:5px 0"><span class="pill pill-neg">' + esc(r.ip) + '</span> <span class="chain-node" role="button" tabindex="0" onclick="openPlayer(\\'' + esc(r.a) + '\\')">' + esc(r.a) + '</span> ↔ <span class="chain-node" role="button" tabindex="0" onclick="openPlayer(\\'' + esc(r.b) + '\\')">' + esc(r.b) + '</span></div>'
         ).join('') + '</div>');
       }
       if (d.events && d.events.length) {
@@ -1503,7 +1503,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
         try { topPlayersArr = JSON.parse(r.topPlayers); } catch {}
       }
       const topPlHtml = topPlayersArr.slice(0, 3).map((tp) =>
-        '<span class="chain-node" style="font-size:10.5px;padding:1px 6px" onclick="openPlayer(\\'' + esc(tp.playerId) + '\\')">' + esc(tp.playerId) + ' (' + tp.legs + 'L)</span>'
+        '<span class="chain-node" role="button" tabindex="0" style="font-size:10.5px;padding:1px 6px" onclick="openPlayer(\\'' + esc(tp.playerId) + '\\')">' + esc(tp.playerId) + ' (' + tp.legs + 'L)</span>'
       ).join(' ');
       return '<div class="card">' +
         '<div class="row-between"><div><b>' + esc(r.label || r.sliceKey) + '</b> <span class="muted" style="font-size:11px">' + esc(r.customers) + ' players · ' + esc(r.legs) + 'L</span></div>' +
@@ -1563,7 +1563,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
         '<div style="display:grid;grid-template-columns:84px 1fr auto;gap:8px;align-items:baseline;line-height:1.4">' +
         '<span class="muted" style="text-align:right;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(i.eventId || '—') + '</span>' +
         '<span style="min-width:0;overflow-wrap:anywhere">[' + esc(i.marketId || '—') + ' ' + esc(i.marketKind || '') + '] ' + esc(i.message) + '</span>' +
-        '<span class="chain-node" style="flex-shrink:0" onclick="openPlayer(\\'' + esc(i.playerId) + '\\')">' + esc(i.playerId) + '</span></div>'
+        '<span class="chain-node" role="button" tabindex="0" style="flex-shrink:0" onclick="openPlayer(\\'' + esc(i.playerId) + '\\')">' + esc(i.playerId) + '</span></div>'
       ).join('') +
       '</div></details>'
     ).join('');
@@ -1618,6 +1618,13 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
   const authInput = document.getElementById('auth-key');
   if (authInput) authInput.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') document.getElementById('auth-connect').click();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const target = e.target && e.target.closest ? e.target.closest('.chain-node[role="button"], .card.clickable[role="button"]') : null;
+    if (!target || target !== e.target) return;
+    e.preventDefault();
+    target.click();
   });
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden && !authGateShown) refreshAll().catch(function () {});
