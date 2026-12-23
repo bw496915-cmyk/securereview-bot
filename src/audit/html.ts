@@ -1181,7 +1181,16 @@ function renderLinkageNetworkSvg(
         '" y="' +
         (y0 + 22) +
         '" fill="var(--text)" font-size="12" font-weight="650">' +
-        htmlEscape(pod.clusterId + ' · ' + pod.label) +
+        htmlEscape(pod.clusterId) +
+        '</text>',
+    );
+    svgParts.push(
+      '<text x="' +
+        (x0 + 14) +
+        '" y="' +
+        (y0 + 37) +
+        '" fill="var(--muted)" font-size="10.5">' +
+        htmlEscape(pod.label) +
         '</text>',
     );
     svgParts.push(

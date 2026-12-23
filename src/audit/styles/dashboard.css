@@ -482,7 +482,7 @@ h3 {
 }
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(182px, 100%), 1fr));
   gap: 12px;
   margin: 18px 0 22px;
 }
@@ -895,7 +895,8 @@ section {
 }
 .table-wrap {
   max-width: 100%;
-  overflow-x: auto;
+  max-height: 70vh;
+  overflow: auto;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -903,14 +904,15 @@ section {
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 th,
 td {
-  padding: 8px 11px;
+  padding: 7px 9px;
   border-bottom: 1px solid var(--border);
   text-align: left;
   vertical-align: middle;
+  overflow-wrap: anywhere;
 }
 tr:last-child td {
   border-bottom: none;
@@ -924,6 +926,7 @@ th {
   background: var(--surface-2);
   position: sticky;
   top: 0;
+  z-index: 2;
   white-space: nowrap;
   user-select: none;
 }
