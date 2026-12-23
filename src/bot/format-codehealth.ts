@@ -27,7 +27,7 @@ export function handleCodehealthCommand(rawArg: string): BotResponse {
   return { parseMode: 'HTML', text: renderCodehealthHtml(r) };
 }
 
-function renderCodehealthHtml(r: CodebaseInsightsResult): string {
+export function renderCodehealthHtml(r: CodebaseInsightsResult): string {
   const s = r.summary;
   const lines: string[] = [
     `🧭 <b>Codebase Insights</b> (<code>${esc(r.section)}</code>)`,

@@ -9,8 +9,8 @@
 | Metric | Value |
 | --- | --- |
 | Modules scanned | 169 (125 source, 44 test) |
-| Exported symbols (incl. re-exports) | 1004 |
-| Local exported functions / classes | 477 functions · 10 classes |
+| Exported symbols (incl. re-exports) | 1005 |
+| Local exported functions / classes | 478 functions · 10 classes |
 | Exported interfaces / type aliases / consts | 285 · 87 · 66 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
@@ -207,7 +207,7 @@ _None._
 | `src/audit/checks.ts` | 330 | f:2 (total 2) | 2 / 0 | — |
 | `src/audit/cluster-id.ts` | 200 | f:11 · I:2 · K:5 (total 18) | 7 / 0 | — |
 | `src/audit/clv.ts` | 246 | f:2 · I:5 (total 7) | 3 / 2 | — |
-| `src/audit/codebase-insights.test.ts` | 124 | — (total 0) | 0 / 5 | — |
+| `src/audit/codebase-insights.test.ts` | 205 | — (total 0) | 0 / 6 | — |
 | `src/audit/codebase-insights.ts` | 530 | f:5 · I:7 · T:3 · K:1 (total 16) | 4 / 2 | `BrandingConstantConflict` |
 | `src/audit/config.ts` | 17 | f:1 · K:1 (total 2) | 6 / 0 | — |
 | `src/audit/csv.ts` | 25 | f:1 (total 1) | 6 / 0 | — |
@@ -308,7 +308,7 @@ _None._
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
 | `src/bot/format-anomalies.ts` | 284 | f:2 · I:1 (total 3) | 2 / 2 | — |
-| `src/bot/format-codehealth.ts` | 91 | f:1 (total 1) | 2 / 2 | — |
+| `src/bot/format-codehealth.ts` | 91 | f:2 (total 2) | 2 / 2 | — |
 | `src/bot/format-customer-audit.ts` | 596 | f:1 (total 1) | 3 / 3 | — |
 | `src/bot/format-fantasy402.ts` | 618 | f:4 (total 4) | 3 / 3 | — |
 | `src/bot/format-markets.ts` | 311 | f:5 · I:1 (total 6) | 3 / 3 | — |
@@ -345,7 +345,7 @@ _None._
 | `src/bot/handlers.ts` | 2827 | f:1 · C:1 · I:1 · K:4 (total 7) | 0 / 5 | — |
 | `src/bot/mcp-bot.test.ts` | 774 | — (total 0) | 0 / 4 | — |
 | `src/bot/mcp-commands.ts` | 976 | f:7 · I:1 (total 8) | 6 / 5 | — |
-| `src/bot/player-explainer.ts` | 550 | f:2 · I:2 (total 4) | 4 / 2 | — |
+| `src/bot/player-explainer.ts` | 550 | f:2 · I:2 (total 4) | 5 / 2 | — |
 | `src/bot/policy-bot.test.ts` | 126 | — (total 0) | 0 / 4 | — |
 | `src/bot/profile-power.test.ts` | 286 | — (total 0) | 0 / 4 | — |
 | `src/bot/profiling-bot.test.ts` | 57 | — (total 0) | 0 / 2 | — |

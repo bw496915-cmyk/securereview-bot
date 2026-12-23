@@ -29,8 +29,8 @@
     "modules": 169,
     "sourceModules": 125,
     "testModules": 44,
-    "totalExportedSymbols": 1004,
-    "localFunctions": 477,
+    "totalExportedSymbols": 1005,
+    "localFunctions": 478,
     "classes": 10,
     "interfaces": 285,
     "typeAliases": 87,
@@ -3006,7 +3006,7 @@
       "path": "src/audit/codebase-insights.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 124,
+      "lineCount": 205,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -3016,6 +3016,7 @@
         "src/audit/codebase-insights",
         "src/bot/audit-handlers",
         "src/bot/format-codehealth",
+        "src/bot/player-explainer",
         "src/bot/store"
       ],
       "dynamicLocalImports": [],
@@ -3026,7 +3027,7 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 5,
+      "fanOut": 6,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -8586,11 +8587,17 @@
       "lineCount": 91,
       "isTest": false,
       "exportNames": [
-        "handleCodehealthCommand"
+        "handleCodehealthCommand",
+        "renderCodehealthHtml"
       ],
       "symbols": [
         {
           "name": "handleCodehealthCommand",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "renderCodehealthHtml",
           "kind": "function",
           "isTypeOnly": false
         }
@@ -9654,7 +9661,7 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 4,
+      "fanIn": 5,
       "fanOut": 2,
       "brandingSymbols": [],
       "bundledBytes": 61702,

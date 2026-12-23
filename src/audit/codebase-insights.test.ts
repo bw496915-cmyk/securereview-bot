@@ -9,7 +9,8 @@ import {
   queryCodebaseInsightsSync,
   scanSlowPatternsInText,
 } from './codebase-insights.ts';
-import { handleCodehealthCommand } from '../bot/format-codehealth.ts';
+import { handleCodehealthCommand, renderCodehealthHtml } from '../bot/format-codehealth.ts';
+import { describeGsSignal } from '../bot/player-explainer.ts';
 import { routeBotMessage, BOT_COMMANDS } from '../bot/audit-handlers.ts';
 import { loadAuditBotStore } from '../bot/store.ts';
 import { callAuditTool } from './audit-tools.ts';
@@ -119,5 +120,85 @@ describe('codebase_insights options, slow scanner, and live repo analysis', () =
       { store, routeBot: routeBotMessage },
     );
     expect(JSON.stringify(bridged)).toContain('Slow patterns');
+  });
+
+  test('hermetic synthetic map fixtures cover empty-field defaults, invalid summary numbers, and conflict renderers', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'ci-synth-'));
+    tempDirs.push(root);
+    const docs = join(root, 'docs', 'architecture');
+    await mkdir(docs, { recursive: true });
+    const baseSummary = {
+      caseInsensitiveCollisions: 1,
+    };
+    const makeMap = (summary: Record<string, unknown>) => ({
+      summary,
+      collisions: {
+        exactDefinitions: [
+          { name: 'OnlyName' }, // missing locations -> []
+          'not-an-object',
+          { locations: ['nowhere'] }, // missing name -> skipped
+        ],
+        nearNames: [{ a: 'fnA', b: 'fnB' }, { b: 'noA' }, null], // default distance 0, skipped invalids
+        multiExported: [{ name: 'AUDIT_DOMAIN_X', locations: ['a', 'b'] }],
+        brandTagCollisions: [],
+        helperDuplications: [
+          { helper: 'money', count: 4.6 }, // modules missing -> [] and numeric count rounds
+          { helper: 'moneySigned', modules: [], count: 'bad' }, // non-number count -> 0
+          { modules: ['m'] }, // missing helper -> skipped
+          'bad-entry',
+        ],
+      },
+    });
+    const mapFile = join(docs, 'module-map.json');
+    await writeFile(mapFile, JSON.stringify(makeMap(baseSummary)));
+    const r = await queryCodebaseInsights({ section: 'all', maxFindings: 10, rootDir: root });
+    expect(r.collisions.exactDefinitions).toEqual([{ name: 'OnlyName', locations: [] }]);
+    expect(r.collisions.nearNames).toEqual([
+      { a: 'fnA', b: 'fnB', distance: 0, whereA: '', whereB: '' },
+    ]);
+    expect(r.branding.duplicatedFormatHelpers).toEqual([
+      { helper: 'money', count: 5, modules: [] },
+      { helper: 'moneySigned', count: 0, modules: [] },
+    ]);
+    expect(r.summary.brandTagCollisions).toBe(0);
+
+    // Corrupt summary number fails loudly via reqNum guard.
+    await writeFile(mapFile, JSON.stringify(makeMap({ caseInsensitiveCollisions: 'oops' })));
+    await expect(
+      queryCodebaseInsights({ section: 'all', maxFindings: 5, rootDir: root }),
+    ).rejects.toThrow('expected number');
+
+    // Sync missing-map branch fails loudly without fallback.
+    const emptyDir = await mkdtemp(join(tmpdir(), 'ci-sync-missing-'));
+    tempDirs.push(emptyDir);
+    expect(() =>
+      queryCodebaseInsightsSync({ section: 'all', maxFindings: 5, rootDir: emptyDir }),
+    ).toThrow('bun run map:modules');
+
+    // Renderer branches with synthetic branding constant conflicts (both plain text & Telegram HTML).
+    const live = await queryCodebaseInsights({ section: 'all', maxFindings: 10 });
+    const withConflict = {
+      ...live,
+      branding: {
+        ...live.branding,
+        constantConflicts: [{ name: 'BOT_FAKE_TEST', files: ['src/bot/a.ts', 'src/bot/b.ts'] }],
+      },
+    };
+    expect(formatCodebaseInsightsText(withConflict)).toContain('BOT_FAKE_TEST');
+    const html = renderCodehealthHtml(withConflict);
+    expect(html).toContain('BOT_FAKE_TEST');
+    expect(html.length).toBeLessThan(4096);
+  });
+
+  test('describeGsSignal covers all named mappings and underscore fallback', () => {
+    expect(describeGsSignal('multi_account_ring')).toContain('Dedicated IP');
+    expect(describeGsSignal('same_agent_dedicated_ip')).toBe('Dedicated IP + same agent');
+    expect(describeGsSignal('dedicated_ip_bridge')).toContain('Shared dedicated');
+    expect(describeGsSignal('agent_handle_family')).toContain('handle stem');
+    expect(describeGsSignal('flagged_user_group')).toContain('user group');
+    expect(describeGsSignal('same_user_group')).toBe('Shared user group');
+    expect(describeGsSignal('synchronized_cobetting')).toContain('Synchronized');
+    expect(describeGsSignal('relay_ip_overlap')).toBe('Shared relay/NAT IP');
+    expect(describeGsSignal('custom_signal_code')).toBe('custom signal code');
   });
 });
