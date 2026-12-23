@@ -35,8 +35,9 @@
  *          days: 30,
  *          maxLogBets: 500
  *        })
- *   4. Save the downloaded gslive-audit-bundle-<timestamp>.json (or ppm-audit-bundle-<timestamp>.json)
- *      into the audit data directory.
+ *   4. Save the downloaded gslive-audit-bundle-<timestamp>.json
+ *      (or gsbuilder-audit-bundle-<timestamp>.json; legacy: ppm-audit-bundle-<timestamp>.json)
+ *      into data/gslive/ (or data/ppm/ for gsBuilder). Both are gitignored.
  *
  * The bundle format is:
  *   { flavor, metadata, events, users, summary, openBets, bettorReport,
