@@ -26,15 +26,15 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 262,
-    "sourceModules": 174,
-    "testModules": 88,
-    "totalExportedSymbols": 1330,
-    "localFunctions": 621,
+    "modules": 264,
+    "sourceModules": 175,
+    "testModules": 89,
+    "totalExportedSymbols": 1337,
+    "localFunctions": 624,
     "classes": 10,
-    "interfaces": 355,
+    "interfaces": 357,
     "typeAliases": 100,
-    "constExports": 97,
+    "constExports": 99,
     "brandedTypes": 16,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 3,
@@ -45,7 +45,7 @@
     "duplicatedHelpers": 19,
     "dependencyCycles": 0,
     "dynamicBackEdgeCycles": 0,
-    "proposedMoves": 99
+    "proposedMoves": 100
   },
   "branding": {
     "visual": [
@@ -5059,6 +5059,107 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/audit/brand-logo-cache.test",
+      "path": "src/audit/brand-logo-cache.test.ts",
+      "area": "src/audit",
+      "layer": "audit-tools-and-brands",
+      "lineCount": 87,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/brand-logo-cache",
+        "src/audit/domain-art"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 2,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/brand-logo-cache",
+      "path": "src/audit/brand-logo-cache.ts",
+      "area": "src/audit",
+      "layer": "audit-tools-and-brands",
+      "lineCount": 58,
+      "isTest": false,
+      "exportNames": [
+        "BRAND_LOGO_REDIS_FIELD",
+        "BRAND_LOGO_REDIS_KEY",
+        "BrandLogoRedisClient",
+        "BrandLogoRedisOptions",
+        "cacheBrandLogoInRedis",
+        "getCachedBrandLogoFromRedis",
+        "getOptionalBrandLogoRedis"
+      ],
+      "symbols": [
+        {
+          "name": "BRAND_LOGO_REDIS_FIELD",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "BRAND_LOGO_REDIS_KEY",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "BrandLogoRedisClient",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "BrandLogoRedisOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "cacheBrandLogoInRedis",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "getCachedBrandLogoFromRedis",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "getOptionalBrandLogoRedis",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/domain-art"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun"
+      ],
+      "fanIn": 1,
+      "fanOut": 1,
+      "brandingSymbols": [
+        "BRAND_LOGO_REDIS_FIELD",
+        "BRAND_LOGO_REDIS_KEY",
+        "BrandLogoRedisClient",
+        "BrandLogoRedisOptions",
+        "cacheBrandLogoInRedis",
+        "getCachedBrandLogoFromRedis",
+        "getOptionalBrandLogoRedis"
+      ],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/audit/branded",
       "path": "src/audit/branded.ts",
       "area": "src/audit",
@@ -6622,7 +6723,7 @@
       "externalImports": [
         "node:zlib"
       ],
-      "fanIn": 14,
+      "fanIn": 16,
       "fanOut": 1,
       "brandingSymbols": [
         "APP_ICON_SIZES",
@@ -17176,6 +17277,10 @@
     {
       "from": "src/audit/brand-candidates.ts",
       "to": "src/engine/brand-candidates.ts"
+    },
+    {
+      "from": "src/audit/brand-logo-cache.ts",
+      "to": "src/engine/brand-logo-cache.ts"
     },
     {
       "from": "src/audit/branded.ts",

@@ -8,10 +8,10 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 262 (174 source, 88 test) |
-| Exported symbols (incl. re-exports) | 1330 |
-| Local exported functions / classes | 621 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 355 · 100 · 97 |
+| Modules scanned | 264 (175 source, 89 test) |
+| Exported symbols (incl. re-exports) | 1337 |
+| Local exported functions / classes | 624 functions · 10 classes |
+| Exported interfaces / type aliases / consts | 357 · 100 · 99 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **3** |
@@ -22,7 +22,7 @@
 | Duplicated private helper groups (≥3 modules) | 19 |
 | Static module-init circular import chains | **0** |
 | Lazy dynamic import() back-edge loops (no init deadlock; coupling smell) | **0** |
-| Proposed file moves in target layout | 99 |
+| Proposed file moves in target layout | 100 |
 
 ## 2. Branding & nominal brand inventory
 
@@ -224,7 +224,7 @@ _None._
 | `src/audit/customer-audit.ts` | 1027 | f:7 · I:9 · T:2 · K:3 (total 21) | 10 / 7 | — |
 | `src/audit/domain-adapters.test.ts` | 191 | — (total 0) | 0 / 3 | — |
 | `src/audit/domain-art.test.ts` | 403 | — (total 0) | 0 / 5 | — |
-| `src/audit/domain-art.ts` | 553 | f:11 · I:1 · T:1 · K:2 (total 15) | 14 / 1 | `APP_ICON_SIZES`, `BRAND_BADGE_SIZES`, `clampBrandImageSize` … (+2) |
+| `src/audit/domain-art.ts` | 553 | f:11 · I:1 · T:1 · K:2 (total 15) | 16 / 1 | `APP_ICON_SIZES`, `BRAND_BADGE_SIZES`, `clampBrandImageSize` … (+2) |
 | `src/audit/domain-branding.test.ts` | 192 | — (total 0) | 0 / 6 | — |
 | `src/audit/domain-ratings.ts` | 242 | f:9 · I:3 · T:1 · K:1 (total 14) | 4 / 1 | `BrandMapFields`, `allBrandMapFields`, `brandMapFields` |
 | `src/audit/domains.ts` | 249 | f:13 · T:2 · K:7 · R:15 (total 37) | 26 / 4 | `AUDIT_DOMAIN_BRANDING`, `DomainBranding`, `HexColor` … (+5) |
@@ -297,7 +297,7 @@ _None._
 | `src/audit/profiling.test.ts` | 652 | — (total 0) | 0 / 11 | — |
 | `src/audit/slice-analytics.ts` | 1024 | f:7 · I:8 · T:3 · K:2 (total 20) | 10 / 2 | — |
 
-### `audit-tools-and-brands` (8 modules)
+### `audit-tools-and-brands` (10 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -307,6 +307,8 @@ _None._
 | `src/audit/brand-candidates.ts` | 419 | f:3 · I:5 · T:1 · K:1 (total 10) | 3 / 4 | `BRAND_CANDIDATE_COLUMNS`, `BrandCandidateReport`, `BrandCandidateRow` … (+6) |
 | `src/audit/brand-coverage.test.ts` | 241 | — (total 0) | 0 / 4 | — |
 | `src/audit/brand-etag-domain-skew.test.ts` | 101 | — (total 0) | 0 / 4 | — |
+| `src/audit/brand-logo-cache.test.ts` | 87 | — (total 0) | 0 / 2 | — |
+| `src/audit/brand-logo-cache.ts` | 58 | f:3 · I:2 · K:2 (total 7) | 1 / 1 | `BRAND_LOGO_REDIS_FIELD`, `BRAND_LOGO_REDIS_KEY`, `BrandLogoRedisClient` … (+4) |
 | `src/audit/branded.ts` | 124 | f:19 · T:17 (total 36) | 6 / 0 | `Brand` |
 | `src/audit/branding-audit.ts` | 136 | f:1 · I:2 · K:1 · R:6 (total 10) | 2 / 3 | `AccentPairDistance`, `BrandingCollisionReport`, `BrandingContrastReport` … (+5) |
 
@@ -545,6 +547,7 @@ Goal: reduce flat `src/audit/` crowding, separate command views (`format-*` → 
 | `src/audit/audit-tools.ts` | `src/tools/audit-tools.ts` |
 | `src/audit/betlog-meta.ts` | `src/engine/betlog-meta.ts` |
 | `src/audit/brand-candidates.ts` | `src/engine/brand-candidates.ts` |
+| `src/audit/brand-logo-cache.ts` | `src/engine/brand-logo-cache.ts` |
 | `src/audit/branded.ts` | `src/core/branded.ts` |
 | `src/audit/branding-audit.ts` | `src/engine/branding-audit.ts` |
 | `src/audit/bun-native.ts` | `src/engine/bun-native.ts` |
