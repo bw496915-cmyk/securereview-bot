@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 4404821
+        "bytes": 4405349
       }
     },
     "metafileEdgeSummary": {
@@ -2854,7 +2854,7 @@
       "path": "scripts/build.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 598,
+      "lineCount": 599,
       "isTest": false,
       "exportNames": [
         "AotConsumerVerification",
@@ -4542,7 +4542,7 @@
       "path": "src/audit/audit-tools.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 2641,
+      "lineCount": 2646,
       "isTest": false,
       "exportNames": [
         "AuditToolContext",
@@ -4691,7 +4691,7 @@
       "fanIn": 15,
       "fanOut": 15,
       "brandingSymbols": [],
-      "bundledBytes": 254814,
+      "bundledBytes": 255210,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/codebase-insights",
@@ -8243,7 +8243,7 @@
       "fanIn": 7,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 58937,
+      "bundledBytes": 59069,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/core/coerce"
@@ -16640,7 +16640,7 @@
       "path": "src/core/static-glob.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 200,
+      "lineCount": 202,
       "isTest": true,
       "exportNames": [],
       "symbols": [],

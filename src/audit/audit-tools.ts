@@ -990,7 +990,12 @@ export function queryWagerIssues(
     for (const pid of new Set(f.playerIds)) playerCounts.set(pid, (playerCounts.get(pid) ?? 0) + 1);
     for (const address of new Set(f.ips)) ipCounts.set(address, (ipCounts.get(address) ?? 0) + 1);
     if (presentCodes.size < 30 && !presentCodes.has(f.code)) {
-      presentCodes.set(f.code, signalInfo(f.code));
+      const info = signalInfo(f.code);
+      presentCodes.set(f.code, {
+        label: info.label,
+        meaning: info.meaning,
+        recommendation: info.recommendation,
+      });
     }
   }
 

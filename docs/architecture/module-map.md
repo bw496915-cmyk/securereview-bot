@@ -304,7 +304,7 @@ _None._
 | --- | --- | --- | --- | --- |
 | `src/audit/audit-tool-definitions.ts` | 1047 | f:1 · I:2 · T:2 · K:3 (total 8) | 6 / 0 | — |
 | `src/audit/audit-tools.test.ts` | 1617 | — (total 0) | 0 / 8 | — |
-| `src/audit/audit-tools.ts` | 2641 | f:14 · C:1 · I:3 · T:2 (total 20) | 15 / 15 | — |
+| `src/audit/audit-tools.ts` | 2646 | f:14 · C:1 · I:3 · T:2 (total 20) | 15 / 15 | — |
 | `src/audit/brand-candidates.ts` | 366 | f:3 · I:5 · T:1 · K:1 (total 10) | 4 / 4 | `BRAND_CANDIDATE_COLUMNS`, `BrandCandidateReport`, `BrandCandidateRow` … (+6) |
 | `src/audit/brand-coverage.test.ts` | 241 | — (total 0) | 0 / 4 | — |
 | `src/audit/brand-etag-domain-skew.test.ts` | 101 | — (total 0) | 0 / 4 | — |
@@ -327,7 +327,7 @@ _None._
 | `scripts/build-module-map.test.ts` | 362 | — (total 0) | 0 / 1 | — |
 | `scripts/build-module-map.ts` | 1394 | f:20 · I:9 · T:6 (total 35) | 2 / 4 | `ArtifactKind`, `ArtifactKindSummary`, `isExecutableJsArtifact` … (+1) |
 | `scripts/build.test.ts` | 305 | — (total 0) | 0 / 1 | — |
-| `scripts/build.ts` | 598 | f:4 · I:6 · T:1 · K:2 (total 13) | 1 / 2 | `BuildArtifactSummary` |
+| `scripts/build.ts` | 599 | f:4 · I:6 · T:1 · K:2 (total 13) | 1 / 2 | `BuildArtifactSummary` |
 | `scripts/bun-v1.5-build-advanced-showcase.test.ts` | 39 | — (total 0) | 0 / 1 | — |
 | `scripts/bun-v1.5-build-advanced-showcase.ts` | 295 | f:2 · I:1 (total 3) | 1 / 0 | — |
 | `scripts/bun-v1.5-build-options-showcase.test.ts` | 76 | — (total 0) | 0 / 1 | — |
@@ -502,7 +502,7 @@ _None._
 | `src/core/route-contracts.ts` | 217 | f:5 · I:2 · T:1 · K:1 (total 9) | 4 / 0 | `BrandImageExt`, `isBrandIconPath`, `isBrandShowcasePath` |
 | `src/core/runtime-telemetry.ts` | 53 | f:6 (total 6) | 6 / 1 | — |
 | `src/core/sh-loader.test.ts` | 49 | — (total 0) | 0 / 0 | — |
-| `src/core/static-glob.test.ts` | 200 | — (total 0) | 0 / 1 | — |
+| `src/core/static-glob.test.ts` | 202 | — (total 0) | 0 / 1 | — |
 | `src/core/static-glob.ts` | 83 | f:4 · T:2 (total 6) | 1 / 0 | — |
 | `src/core/stream-response.test.ts` | 174 | — (total 0) | 0 / 1 | — |
 | `src/core/stream-response.ts` | 120 | f:2 · I:2 (total 4) | 1 / 0 | — |
