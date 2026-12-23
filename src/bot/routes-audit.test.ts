@@ -92,17 +92,25 @@ describe('webapp.ts Bun.serve routing audit checklist (test.extend)', () => {
 
     // Mini App HTML resolves absolute og:image when PUBLIC_BASE_URL is configured, falling back to /logo.png locally
     const absHtml = buildMiniAppHtml({ publicBaseUrl: 'https://audit.example.com/subpath' });
-    expect(absHtml).toContain('<meta property="og:image" content="https://audit.example.com/logo.png">');
-    expect(absHtml).toContain('<meta name="twitter:image" content="https://audit.example.com/logo.png">');
+    expect(absHtml).toContain(
+      '<meta property="og:image" content="https://audit.example.com/logo.png">',
+    );
+    expect(absHtml).toContain(
+      '<meta name="twitter:image" content="https://audit.example.com/logo.png">',
+    );
 
     const localHtml = buildMiniAppHtml({ publicBaseUrl: '' });
     expect(localHtml).toContain('<link rel="shortcut icon" href="/favicon.ico">');
-    expect(localHtml).toContain('<link rel="apple-touch-icon" sizes="192x192" href="/apple-touch-icon.png">');
+    expect(localHtml).toContain(
+      '<link rel="apple-touch-icon" sizes="192x192" href="/apple-touch-icon.png">',
+    );
     expect(localHtml).toContain('<meta property="og:image" content="/logo.png">');
 
     const appHtml = await (await fetch(live.baseUrl + '/')).text();
     expect(appHtml).toContain('<link rel="shortcut icon" href="/favicon.ico">');
-    expect(appHtml).toContain('<link rel="apple-touch-icon" sizes="192x192" href="/apple-touch-icon.png">');
+    expect(appHtml).toContain(
+      '<link rel="apple-touch-icon" sizes="192x192" href="/apple-touch-icon.png">',
+    );
     expect(appHtml).toContain('property="og:image"');
 
     const statusHtml = await (await fetch(live.baseUrl + '/status')).text();

@@ -32,7 +32,12 @@ export interface BuildAdvancedShowcaseResult {
   };
   development: { developmentEnv: string; productionEnv: string };
   splitting: { outputs: string[]; hasChunk: boolean };
-  splitRequire: { trueOutputs: string[]; trueHasImportMetaRequire: boolean; falseOutputs: string[]; falseHasImportMetaRequire: boolean };
+  splitRequire: {
+    trueOutputs: string[];
+    trueHasImportMetaRequire: boolean;
+    falseOutputs: string[];
+    falseHasImportMetaRequire: boolean;
+  };
 }
 
 export async function runBuildAdvancedShowcase(): Promise<BuildAdvancedShowcaseResult> {
@@ -50,7 +55,8 @@ export async function runBuildAdvancedShowcase(): Promise<BuildAdvancedShowcaseR
         '/app/data.bin': new Uint8Array([1, 2, 3]),
       },
     });
-    if (!inMemoryBuild.success) throw new AggregateError(inMemoryBuild.logs, 'in-memory build failed');
+    if (!inMemoryBuild.success)
+      throw new AggregateError(inMemoryBuild.logs, 'in-memory build failed');
     const memEntry = inMemoryBuild.outputs.find((o) => o.kind === 'entry-point')!;
     const memAsset = inMemoryBuild.outputs.find((o) => o.kind === 'asset')!;
     const memText = await memEntry.text();
@@ -70,7 +76,8 @@ export async function runBuildAdvancedShowcase(): Promise<BuildAdvancedShowcaseR
       outdir: join(overrideDir, 'out'),
       files: { [join(overrideDir, 'config.ts')]: 'export const VALUE = "memory";' },
     });
-    if (!overrideBuild.success) throw new AggregateError(overrideBuild.logs, 'override build failed');
+    if (!overrideBuild.success)
+      throw new AggregateError(overrideBuild.logs, 'override build failed');
     const overrideCode = await overrideBuild.outputs.find((o) => o.kind === 'entry-point')!.text();
 
     // 3. Mix a real disk entry with a virtual import.
@@ -102,7 +109,11 @@ export async function runBuildAdvancedShowcase(): Promise<BuildAdvancedShowcaseR
     await writeFile(join(overwriteDir, 'index.js'), 'globalThis.x = 1;');
     let refusedWithoutOption = false;
     try {
-      await Bun.build({ entrypoints: [join(overwriteDir, 'index.js')], target: 'bun', outdir: overwriteDir });
+      await Bun.build({
+        entrypoints: [join(overwriteDir, 'index.js')],
+        target: 'bun',
+        outdir: overwriteDir,
+      });
     } catch {
       refusedWithoutOption = true;
     }
@@ -117,7 +128,10 @@ export async function runBuildAdvancedShowcase(): Promise<BuildAdvancedShowcaseR
     const fmtDir = join(dir, 'formats');
     await mkdir(fmtDir, { recursive: true });
     const fmtEntry = join(fmtDir, 'entry.ts');
-    await writeFile(fmtEntry, 'export const add = (a: number, b: number) => a + b; console.log(add(1, 2));');
+    await writeFile(
+      fmtEntry,
+      'export const add = (a: number, b: number) => a + b; console.log(add(1, 2));',
+    );
     const esmBuild = await Bun.build({
       entrypoints: [fmtEntry],
       target: 'browser',
@@ -182,8 +196,14 @@ export async function runBuildAdvancedShowcase(): Promise<BuildAdvancedShowcaseR
     const splitDir = join(dir, 'split');
     await mkdir(splitDir, { recursive: true });
     await writeFile(join(splitDir, 'shared.ts'), 'export const shared = "shared";');
-    await writeFile(join(splitDir, 'a.ts'), "import { shared } from './shared';\nconsole.log(shared);\n");
-    await writeFile(join(splitDir, 'b.ts'), "import { shared } from './shared';\nconsole.log(shared);\n");
+    await writeFile(
+      join(splitDir, 'a.ts'),
+      "import { shared } from './shared';\nconsole.log(shared);\n",
+    );
+    await writeFile(
+      join(splitDir, 'b.ts'),
+      "import { shared } from './shared';\nconsole.log(shared);\n",
+    );
     const splitBuild = await Bun.build({
       entrypoints: [join(splitDir, 'a.ts'), join(splitDir, 'b.ts')],
       target: 'bun',
@@ -225,7 +245,10 @@ export async function runBuildAdvancedShowcase(): Promise<BuildAdvancedShowcaseR
         assetKind: memAsset.kind,
         entryType: memEntry.type,
       },
-      override: { value: overrideCode.includes('memory') && !overrideCode.includes('"disk"') ? 'memory' : 'disk' },
+      override: {
+        value:
+          overrideCode.includes('memory') && !overrideCode.includes('"disk"') ? 'memory' : 'disk',
+      },
       mixed: { value: mixedCode.includes('virtual-123') ? 'virtual-123' : '' },
       outdirOmitted,
       allowOverwrite: {
@@ -238,7 +261,8 @@ export async function runBuildAdvancedShowcase(): Promise<BuildAdvancedShowcaseR
         iifeWrapped: iifeCode.trimStart().startsWith('(() => {'),
         bunHasPragma: bunCode.startsWith('// @bun'),
         nodeHasPragma: nodeCode.startsWith('// @bun'),
-        shebangDefaultsToBunPragma: shebangCode.startsWith('#!/usr/bin/env bun') && shebangCode.includes('// @bun'),
+        shebangDefaultsToBunPragma:
+          shebangCode.startsWith('#!/usr/bin/env bun') && shebangCode.includes('// @bun'),
       },
       development: {
         developmentEnv: devCode.includes('"development"') ? 'development' : '',

@@ -66,7 +66,7 @@ export async function runBuildShowcase(): Promise<BuildShowcaseResult> {
         "import empty from './x.css';",
         "import local from './x.local.css';",
         "import glob from './x.glob.css';",
-        "console.log(JSON.stringify({ bin: Array.from(bin), b64, url, copied, empty, local, glob }));",
+        'console.log(JSON.stringify({ bin: Array.from(bin), b64, url, copied, empty, local, glob }));',
       ].join('\n'),
     );
     const loaderBuild = await Bun.build({
@@ -124,7 +124,7 @@ export async function runBuildShowcase(): Promise<BuildShowcaseResult> {
         "DEV: console.log('dev-only');",
         'function namedFunction() { return 1; }',
         'class NamedClass { value = 2; }',
-        "console.log(JSON.stringify({ fn: namedFunction.name, cls: NamedClass.name }));",
+        'console.log(JSON.stringify({ fn: namedFunction.name, cls: NamedClass.name }));',
       ].join('\n'),
     );
     const optBuild = await Bun.build({
@@ -164,7 +164,8 @@ export async function runBuildShowcase(): Promise<BuildShowcaseResult> {
       target: 'bun',
       outdir: pagesOut,
     });
-    if (!globBuild.success) throw new AggregateError(globBuild.logs, 'glob entrypoint showcase failed');
+    if (!globBuild.success)
+      throw new AggregateError(globBuild.logs, 'glob entrypoint showcase failed');
 
     const options = {
       dropLabelsRemoved: !optCode.includes('dev-only') && !optRun.stdout.includes('dev-only'),

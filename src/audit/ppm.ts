@@ -616,17 +616,20 @@ function mergePpmLeg(base: PpmLeg, next: PpmLeg): PpmLeg {
     gradeTime: base.gradeTime,
     state: base.state,
     acceptType: base.acceptType,
-    uncorrelatedOdds: enrich && next.uncorrelatedOdds !== undefined ? next.uncorrelatedOdds : base.uncorrelatedOdds,
+    uncorrelatedOdds:
+      enrich && next.uncorrelatedOdds !== undefined ? next.uncorrelatedOdds : base.uncorrelatedOdds,
     ipAddress: enrich && next.ipAddress ? next.ipAddress : base.ipAddress,
     userGroupId: enrich && next.userGroupId ? next.userGroupId : base.userGroupId,
     delay: enrich && next.delay !== undefined ? next.delay : base.delay,
     premium: enrich && next.premium !== undefined ? next.premium : base.premium,
     freeBet: enrich && next.freeBet ? next.freeBet : base.freeBet,
-    wagerTypeCategory: enrich && next.wagerTypeCategory ? next.wagerTypeCategory : base.wagerTypeCategory,
+    wagerTypeCategory:
+      enrich && next.wagerTypeCategory ? next.wagerTypeCategory : base.wagerTypeCategory,
     propFigure: enrich && next.propFigure ? next.propFigure : base.propFigure,
     contestant: enrich && next.contestant ? next.contestant : base.contestant,
     featuredBetId: enrich && next.featuredBetId ? next.featuredBetId : base.featuredBetId,
-    featuredBetPrice: enrich && next.featuredBetPrice ? next.featuredBetPrice : base.featuredBetPrice,
+    featuredBetPrice:
+      enrich && next.featuredBetPrice ? next.featuredBetPrice : base.featuredBetPrice,
     adminUser: enrich && next.adminUser ? next.adminUser : base.adminUser,
     disclaimer: enrich && next.disclaimer ? next.disclaimer : base.disclaimer,
     teaserName: enrich && next.teaserName ? next.teaserName : base.teaserName,

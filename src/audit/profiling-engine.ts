@@ -941,7 +941,6 @@ function buildPlayerProfileFromLegs(
   };
 }
 
-
 export function buildPlayerProfileRow(
   dataset: ProfilingDataset,
   canonicalKey: string,

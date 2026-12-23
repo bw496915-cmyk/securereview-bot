@@ -24,11 +24,21 @@ export interface BuildOptionsShowcaseResult {
   bannerFooter: { hasBanner: boolean; hasFooter: boolean };
   legalComments: Record<
     LegalMode,
-    { files: string[]; entryHasLicense: boolean; legalFileHasLicense: boolean; entryLinksLegal: boolean }
+    {
+      files: string[];
+      entryHasLicense: boolean;
+      legalFileHasLicense: boolean;
+      entryLinksLegal: boolean;
+    }
   >;
   lineLimit: { maxLineLength: number; wrapped: boolean };
   absPaths: { codeHasAbsolutePath: boolean; metafileInputIsAbsolute: boolean };
-  loaderMap: { assetPath: string; codeHasPublicAssetUrl: boolean; codeHasDataUrl: boolean; rawTextInlined: boolean };
+  loaderMap: {
+    assetPath: string;
+    codeHasPublicAssetUrl: boolean;
+    codeHasDataUrl: boolean;
+    rawTextInlined: boolean;
+  };
 }
 
 function rel(dir: string, file: string): string {
@@ -67,7 +77,8 @@ export async function runBuildOptionsShowcase(): Promise<BuildOptionsShowcaseRes
       target: 'bun',
       outdir: defaultOut,
     });
-    if (!defaultBuild.success) throw new AggregateError(defaultBuild.logs, 'default root build failed');
+    if (!defaultBuild.success)
+      throw new AggregateError(defaultBuild.logs, 'default root build failed');
     const defaultRootOutputs = defaultBuild.outputs.map((o) => rel(dir, o.path)).sort();
 
     // 2. Explicit root: '.' relative to project root preserves pages/.
@@ -90,7 +101,8 @@ export async function runBuildOptionsShowcase(): Promise<BuildOptionsShowcaseRes
       root: dir,
       naming: 'files/[dir]/[name]-[hash9].[ext]',
     });
-    if (!stringBuild.success) throw new AggregateError(stringBuild.logs, 'string naming build failed');
+    if (!stringBuild.success)
+      throw new AggregateError(stringBuild.logs, 'string naming build failed');
     const stringNamingPath = rel(dir, stringBuild.outputs[0]!.path);
 
     // 4. Per-kind naming object: entry/chunk/asset + publicPath + splitting.
@@ -117,7 +129,8 @@ export async function runBuildOptionsShowcase(): Promise<BuildOptionsShowcaseRes
         asset: 'assets/[name]-[hash13].[ext]',
       },
     });
-    if (!chunkBuild.success) throw new AggregateError(chunkBuild.logs, 'chunk/asset naming build failed');
+    if (!chunkBuild.success)
+      throw new AggregateError(chunkBuild.logs, 'chunk/asset naming build failed');
     const chunkPaths = chunkBuild.outputs
       .map((o) => rel(dir, o.path))
       .filter((p) => p.startsWith('out-chunk/chunks/'))
@@ -142,7 +155,7 @@ export async function runBuildOptionsShowcase(): Promise<BuildOptionsShowcaseRes
     const defineSrc = join(dir, 'define.ts');
     await writeFile(
       defineSrc,
-      "console.log(JSON.stringify({ value: STRING, env: process.env.NODE_ENV }));\n",
+      'console.log(JSON.stringify({ value: STRING, env: process.env.NODE_ENV }));\n',
     );
     const defineOut = join(dir, 'out-define');
     const defineBuild = await Bun.build({
@@ -191,10 +204,7 @@ export async function runBuildOptionsShowcase(): Promise<BuildOptionsShowcaseRes
 
     // 8. legalComments modes.
     const legalSrc = join(dir, 'legal.ts');
-    await writeFile(
-      legalSrc,
-      "/*! MIT license */\n// @license Apache\nglobalThis.legal = 1;\n",
-    );
+    await writeFile(legalSrc, '/*! MIT license */\n// @license Apache\nglobalThis.legal = 1;\n');
     const legalComments = {} as BuildOptionsShowcaseResult['legalComments'];
     for (const mode of ['none', 'inline', 'eof', 'linked', 'external'] as const) {
       const legalOut = join(dir, 'out-legal-' + mode);
@@ -204,7 +214,8 @@ export async function runBuildOptionsShowcase(): Promise<BuildOptionsShowcaseRes
         outdir: legalOut,
         legalComments: mode,
       });
-      if (!build.success) throw new AggregateError(build.logs, 'legalComments build failed: ' + mode);
+      if (!build.success)
+        throw new AggregateError(build.logs, 'legalComments build failed: ' + mode);
       const files = (await readdir(legalOut)).sort();
       const entryText = await readFile(join(legalOut, 'legal.js'), 'utf8');
       const legalFile = files.find((f) => f.endsWith('.LEGAL.txt'));
@@ -220,10 +231,7 @@ export async function runBuildOptionsShowcase(): Promise<BuildOptionsShowcaseRes
 
     // 9. lineLimit wraps minified long lines.
     const lineSrc = join(dir, 'line.ts');
-    await writeFile(
-      lineSrc,
-      "globalThis.result = '" + 'a'.repeat(80) + "';\n",
-    );
+    await writeFile(lineSrc, "globalThis.result = '" + 'a'.repeat(80) + "';\n");
     const lineOut = join(dir, 'out-line');
     const lineBuild = await Bun.build({
       entrypoints: [lineSrc],
@@ -290,7 +298,10 @@ export async function runBuildOptionsShowcase(): Promise<BuildOptionsShowcaseRes
       },
       define,
       drop: {
-        removedConsole: !dropCode.includes('DROP_ME') && !dropCode.includes('DROP_ERR') && !dropCode.includes('console.'),
+        removedConsole:
+          !dropCode.includes('DROP_ME') &&
+          !dropCode.includes('DROP_ERR') &&
+          !dropCode.includes('console.'),
         keptGlobal: dropCode.includes('globalThis.kept'),
       },
       bannerFooter: {

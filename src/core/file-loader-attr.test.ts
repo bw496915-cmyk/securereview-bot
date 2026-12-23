@@ -102,5 +102,4 @@ describe('Bun file loader: with { type: "file" } attribute and ambient module ty
     expect(js).toContain('.svg');
     expect(js).not.toContain('<svg/>');
   });
-
 });

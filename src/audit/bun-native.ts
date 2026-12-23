@@ -14,7 +14,10 @@ export const DEFAULT_BUNDLE_FILES: readonly string[] = [
   'data_quality_issues.csv',
 ];
 
-function safeBundleTarget(baseDir: string, name: string): { safeName: string; fullPath: string } | null {
+function safeBundleTarget(
+  baseDir: string,
+  name: string,
+): { safeName: string; fullPath: string } | null {
   const trimmed = name.trim().replace(/^[/\\]+/, '');
   if (!trimmed || trimmed.includes('..') || trimmed.includes('\0')) return null;
   const fullPath = resolve(baseDir, normalize(trimmed));

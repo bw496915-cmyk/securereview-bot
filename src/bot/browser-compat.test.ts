@@ -29,6 +29,46 @@ function extractStyleBlocks(html: string): string[] {
   return blocks;
 }
 
+function extractInlineScriptBlocks(html: string): string[] {
+  const blocks: string[] = [];
+  const re = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(html)) !== null) {
+    const code = (match[1] ?? '').trim();
+    if (code) blocks.push(code);
+  }
+  return blocks;
+}
+
+/**
+ * ES2023+ browser JS features unsupported on Option A floor (Safari 15.4 / iOS 15.4 / Chrome 100 / Firefox 102).
+ */
+const UNSUPPORTED_OPTION_A_JS_PATTERNS: ReadonlyArray<{
+  readonly name: string;
+  readonly pattern: RegExp;
+}> = [
+  {
+    name: 'Object.groupBy / Map.groupBy (Chrome 117 / Safari 17.4)',
+    pattern: /\b(?:Object|Map)\.groupBy\s*\(/,
+  },
+  {
+    name: 'Array.prototype.toSorted/toReversed/toSpliced (Chrome 110 / Safari 16)',
+    pattern: /\.\s*(?:toSorted|toReversed|toSpliced)\s*\(/,
+  },
+  {
+    name: 'Array.prototype.findLast/findLastIndex (Safari 15.4 ok, Chrome 97 ok, Firefox 104)',
+    pattern: /\.\s*(?:findLast|findLastIndex)\s*\(/,
+  },
+  {
+    name: 'Promise.withResolvers (Chrome 119 / Safari 17.4)',
+    pattern: /\bPromise\.withResolvers\s*\(/,
+  },
+  {
+    name: 'Explicit Resource Management `using` in inline browser script',
+    pattern: /(?:^|[;\n{]\s*)using\s+[A-Za-z_$]/,
+  },
+];
+
 describe('Option A browser compatibility contract (chrome100,edge100,firefox102,safari15.4,ios15.4)', () => {
   test('pins identical Option A targets in bunfig.toml, package.json browserslist, and build/compile scripts', async () => {
     const bunfig = await Bun.file(resolve(PROJECT_ROOT, 'bunfig.toml')).text();
@@ -44,7 +84,13 @@ describe('Option A browser compatibility contract (chrome100,edge100,firefox102,
     expect(pkg.browserslist).toEqual([...BROWSERSLIST_QUERIES]);
 
     // Bundled/compiled server scripts must pass --css-target explicitly because bunfig.toml [serve.static] is ignored.
-    for (const scriptName of ['build:audit', 'build:dev', 'compile', 'compile:bytecode', 'compile:shared']) {
+    for (const scriptName of [
+      'build:audit',
+      'build:dev',
+      'compile',
+      'compile:bytecode',
+      'compile:shared',
+    ]) {
       expect(pkg.scripts?.[scriptName]).toContain(`--css-target ${BROWSER_CSS_TARGET_CLI}`);
     }
 
@@ -82,7 +128,9 @@ describe('Option A browser compatibility contract (chrome100,edge100,firefox102,
   });
 
   test('all HTML surfaces pass Bun CSS parsing, contain zero light-dark()/:dir(), and have zero unprefixed inline <style> drift', async () => {
-    const statusHtml = await Bun.file(resolve(PROJECT_ROOT, 'src', 'bot', 'status-page.html')).text();
+    const statusHtml = await Bun.file(
+      resolve(PROJECT_ROOT, 'src', 'bot', 'status-page.html'),
+    ).text();
     const showcaseHtml = await Bun.file(
       resolve(PROJECT_ROOT, 'docs', 'architecture', 'branding-showcase.html'),
     ).text();
@@ -110,6 +158,35 @@ describe('Option A browser compatibility contract (chrome100,edge100,firefox102,
         // 3. Fail on unprefixed inline <style> drift (e.g., backdrop-filter without -webkit-backdrop-filter)
         const withPrefixes = applySafariWebkitPrefixes(css);
         expect(css).toBe(withPrefixes);
+      }
+    }
+  });
+
+  test('inline browser <script> blocks parse cleanly and avoid JS APIs unsupported on Chrome 100 / Firefox 102 / Safari 15.4', async () => {
+    const showcaseHtml = await Bun.file(
+      resolve(PROJECT_ROOT, 'docs', 'architecture', 'branding-showcase.html'),
+    ).text();
+    const statusScript = await Bun.file(
+      resolve(PROJECT_ROOT, 'src', 'bot', 'status-page.ts'),
+    ).text();
+    const transpiler = new Bun.Transpiler({ loader: 'ts' });
+
+    const scriptSurfaces: Array<{ name: string; scripts: string[] }> = [
+      { name: 'miniapp-html.ts', scripts: extractInlineScriptBlocks(buildMiniAppHtml()) },
+      { name: 'branding-showcase.html', scripts: extractInlineScriptBlocks(showcaseHtml) },
+      { name: 'status-page.ts', scripts: [statusScript] },
+    ];
+
+    for (const surface of scriptSurfaces) {
+      expect(surface.scripts.length).toBeGreaterThan(0);
+      for (const code of surface.scripts) {
+        // Must parse & transpile with zero syntax errors
+        const out = transpiler.transformSync(code);
+        expect(out.length).toBeGreaterThan(0);
+
+        for (const rule of UNSUPPORTED_OPTION_A_JS_PATTERNS) {
+          expect(rule.pattern.test(code), `${surface.name} uses ${rule.name}`).toBe(false);
+        }
       }
     }
   });

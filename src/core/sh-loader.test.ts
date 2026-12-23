@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const dirs: string[] = [];
-afterAll(async () => { await Promise.all(dirs.map((d) => rm(d, { recursive: true, force: true }))); });
+afterAll(async () => {
+  await Promise.all(dirs.map((d) => rm(d, { recursive: true, force: true })));
+});
 
 describe('Bun Shell .sh file loader', () => {
   test('bun run ./script.sh executes Bun Shell built-ins and external commands cross-platform', async () => {
@@ -15,7 +17,7 @@ describe('Bun Shell .sh file loader', () => {
       [
         'echo "hello from bun shell"',
         'echo "cwd=$(pwd)"',
-        "FOO=bar bun -e 'console.log(\"env=\" + process.env.FOO)'",
+        'FOO=bar bun -e \'console.log("env=" + process.env.FOO)\'',
       ].join('\n'),
     );
     const proc = Bun.spawnSync([process.execPath, 'run', './probe.sh'], {

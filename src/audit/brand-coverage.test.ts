@@ -76,11 +76,7 @@ function auditRow(overrides: Record<string, unknown> = {}): CustomerAuditRow {
 
 describe('brand-map coverage and cross-brand candidates', () => {
   test('brand map resolves every audit domain including aliases', () => {
-    expect(allBrandMapFields().map((b) => b.domain)).toEqual([
-      'gslive',
-      'gsbuilder',
-      'fantasy402',
-    ]);
+    expect(allBrandMapFields().map((b) => b.domain)).toEqual(['gslive', 'gsbuilder', 'fantasy402']);
     expect(brandMapFields('ppm')?.domain).toBe('gsbuilder');
     expect(brandMapFields('f402')?.shortTag).toBe(AUDIT_DOMAIN_BRANDING.fantasy402.shortTag);
     expect(brandMapFields('not-a-brand')).toBeNull();
@@ -114,7 +110,9 @@ describe('brand-map coverage and cross-brand candidates', () => {
     expect(f402?.channel).toBe('Fantasy402 open ticker');
     expect(f402?.profitOrOpenRiskUsd).toBe(700);
     expect(ratings.filter((r) => r.customerId === 'CUST1')).toHaveLength(3);
-    expect(ratings.filter((r) => r.customerId === 'CUST1' && r.present === 'false')).toHaveLength(0);
+    expect(ratings.filter((r) => r.customerId === 'CUST1' && r.present === 'false')).toHaveLength(
+      0,
+    );
   });
 
   test('unified candidate screen covers gsLive, gsBuilder and F402 with brand metadata and channels', async () => {
@@ -173,7 +171,21 @@ describe('brand-map coverage and cross-brand candidates', () => {
     } as unknown as Fantasy402Report;
     const customerAuditReport = {
       summary: { totalCustomers: 2, generatedAt: '2026-12-23T14:31:00.000Z' },
-      rows: [auditRow(), auditRow({ customerId: 'CUST2', inGsLive: 'false', inGsBuilder: 'false', inF402Live: 'false', tier: 'none', auditScore: 0, gsSeverity: 'none', ppmSeverity: 'none', f402Flags: 0, f402AlertWagers: 0 })],
+      rows: [
+        auditRow(),
+        auditRow({
+          customerId: 'CUST2',
+          inGsLive: 'false',
+          inGsBuilder: 'false',
+          inF402Live: 'false',
+          tier: 'none',
+          auditScore: 0,
+          gsSeverity: 'none',
+          ppmSeverity: 'none',
+          f402Flags: 0,
+          f402AlertWagers: 0,
+        }),
+      ],
     } as unknown as CustomerAuditReport;
     const report = buildBrandCandidateReport({
       playerScores,

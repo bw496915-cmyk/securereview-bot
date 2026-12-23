@@ -24,13 +24,23 @@ describe('Mini App auth bootstrap, live UI and domain skew', () => {
     expect(html).toContain('renderFreshness');
     expect((await handler(new Request('http://localhost/api/summary'))).status).toBe(401);
     expect(
-      (await handler(new Request('http://localhost/api/summary', { headers: { cookie: 'miniapp_session=wrong' } }))).status,
+      (
+        await handler(
+          new Request('http://localhost/api/summary', {
+            headers: { cookie: 'miniapp_session=wrong' },
+          }),
+        )
+      ).status,
     ).toBe(401);
     const res = await handler(
-      new Request('http://localhost/api/summary', { headers: { cookie: 'miniapp_session=cookie-secret' } }),
+      new Request('http://localhost/api/summary', {
+        headers: { cookie: 'miniapp_session=cookie-secret' },
+      }),
     );
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { domainSkew?: { expectedDomains: string[]; domains: unknown[] } };
+    const body = (await res.json()) as {
+      domainSkew?: { expectedDomains: string[]; domains: unknown[] };
+    };
     expect(body.domainSkew?.expectedDomains).toEqual(['gslive', 'gsbuilder', 'fantasy402']);
     expect(Array.isArray(body.domainSkew?.domains)).toBe(true);
   });

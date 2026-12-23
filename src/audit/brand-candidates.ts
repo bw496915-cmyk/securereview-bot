@@ -156,8 +156,14 @@ function gsCandidate(score: PlayerScore, brand: BrandMapFields): BrandCandidateR
     openRiskUsd: 0,
     flags: score.flags,
     evidence:
-      'winZ=' + round2(score.winZ) + ';profitZ=' + round2(score.profitZ) +
-      ';winQ=' + score.winQ + ';profitQ=' + score.profitQ,
+      'winZ=' +
+      round2(score.winZ) +
+      ';profitZ=' +
+      round2(score.profitZ) +
+      ';winQ=' +
+      score.winQ +
+      ';profitQ=' +
+      score.profitQ,
   };
 }
 
@@ -192,8 +198,14 @@ function ppmCandidate(player: PpmPlayerScoreRow, brand: BrandMapFields): BrandCa
     openRiskUsd: 0,
     flags: player.qualificationChannels,
     evidence:
-      'winZ=' + round2(player.winZ) + ';profitZ=' + round2(player.profitZ) +
-      ';evAlphaZ=' + round2(player.evAlphaZ) + ';positiveEvLegs=' + player.positiveEvLegs,
+      'winZ=' +
+      round2(player.winZ) +
+      ';profitZ=' +
+      round2(player.profitZ) +
+      ';evAlphaZ=' +
+      round2(player.evAlphaZ) +
+      ';positiveEvLegs=' +
+      player.positiveEvLegs,
   };
 }
 
@@ -247,15 +259,22 @@ function f402Candidate(player: Fantasy402PlayerRow, brand: BrandMapFields): Bran
     openRiskUsd: round2(player.openRisk),
     flags: player.flagRules,
     evidence:
-      'wagers=' + player.wagers + ';openRisk=' + round2(player.openRisk) +
-      ';alert=' + player.alertWriterWagers + ';blocked=' + player.blockedWriterWagers +
-      ';crossWriter=' + player.crossWriterWagers + ';crossDomainSeverity=' + player.crossDomainSeverity,
+      'wagers=' +
+      player.wagers +
+      ';openRisk=' +
+      round2(player.openRisk) +
+      ';alert=' +
+      player.alertWriterWagers +
+      ';blocked=' +
+      player.blockedWriterWagers +
+      ';crossWriter=' +
+      player.crossWriterWagers +
+      ';crossDomainSeverity=' +
+      player.crossDomainSeverity,
   };
 }
 
-export function buildBrandCandidateReport(
-  input: BuildBrandCandidateInput,
-): BrandCandidateReport {
+export function buildBrandCandidateReport(input: BuildBrandCandidateInput): BrandCandidateReport {
   const brandMap = allBrandMapFields();
   const byDomain = new Map(brandMap.map((b) => [b.domain, b]));
   const candidates: BrandCandidateRow[] = [];
@@ -301,7 +320,12 @@ export function buildBrandCandidateReport(
     const mine = candidates.filter((c) => c.domain === brand.domain);
     const candidateTiers = { high: 0, medium: 0, low: 0, watch: 0 };
     for (const c of mine) {
-      if (c.severity === 'high' || c.severity === 'medium' || c.severity === 'low' || c.severity === 'watch') {
+      if (
+        c.severity === 'high' ||
+        c.severity === 'medium' ||
+        c.severity === 'low' ||
+        c.severity === 'watch'
+      ) {
         candidateTiers[c.severity] += 1;
       }
     }
@@ -349,7 +373,10 @@ export function buildBrandCandidateReport(
     else if (c.severity === 'watch') row.watch += 1;
   }
   const channels = [...channelMap.values()].sort(
-    (a, b) => b.candidates - a.candidates || a.domain.localeCompare(b.domain) || a.channel.localeCompare(b.channel),
+    (a, b) =>
+      b.candidates - a.candidates ||
+      a.domain.localeCompare(b.domain) ||
+      a.channel.localeCompare(b.channel),
   );
 
   const customersChecked = input.customerAuditReport?.summary.totalCustomers ?? 0;
@@ -359,8 +386,7 @@ export function buildBrandCandidateReport(
       ).length
     : 0;
   return {
-    generatedAt:
-      input.generatedAt ?? input.customerAuditReport?.summary.generatedAt ?? null,
+    generatedAt: input.generatedAt ?? input.customerAuditReport?.summary.generatedAt ?? null,
     brandMap,
     totals: {
       brands: brandMap.length,
@@ -381,10 +407,7 @@ export async function writeBrandCoverageOutputs(
   report: BrandCandidateReport,
 ): Promise<void> {
   await Promise.all([
-    writeTextAtomic(
-      join(outDir, 'brand_coverage.json'),
-      JSON.stringify(report, null, 2) + '\n',
-    ),
+    writeTextAtomic(join(outDir, 'brand_coverage.json'), JSON.stringify(report, null, 2) + '\n'),
     writeTextAtomic(
       join(outDir, 'brand_candidates.csv'),
       toCsv(BRAND_CANDIDATE_COLUMNS, report.candidates),

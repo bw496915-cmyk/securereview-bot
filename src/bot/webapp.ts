@@ -196,8 +196,18 @@ const MINIAPP_MANIFEST = {
   theme_color: '#0c0f15',
   categories: ['finance', 'security', 'utilities'],
   icons: [
-    { src: '/brand/icon.png?size=192', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
-    { src: '/brand/icon.png?size=512', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+    {
+      src: '/brand/icon.png?size=192',
+      sizes: '192x192',
+      type: 'image/png',
+      purpose: 'any maskable',
+    },
+    {
+      src: '/brand/icon.png?size=512',
+      sizes: '512x512',
+      type: 'image/png',
+      purpose: 'any maskable',
+    },
   ],
 } as const;
 
@@ -260,7 +270,10 @@ function isSafeRelativeReportPath(rawRel: string): boolean {
 function isWithinBaseDir(baseDir: string, target: string): boolean {
   const normBase = process.platform === 'win32' ? baseDir.toLowerCase() : baseDir;
   const normTarget = process.platform === 'win32' ? target.toLowerCase() : target;
-  const prefix = normBase.endsWith('\\') || normBase.endsWith('/') ? normBase : normBase + (process.platform === 'win32' ? '\\' : '/');
+  const prefix =
+    normBase.endsWith('\\') || normBase.endsWith('/')
+      ? normBase
+      : normBase + (process.platform === 'win32' ? '\\' : '/');
   return normTarget.startsWith(prefix);
 }
 
@@ -284,7 +297,13 @@ function parseSingleByteRange(
     start = Number(rawStart);
     end = rawEnd ? Math.min(totalSize - 1, Number(rawEnd)) : totalSize - 1;
   }
-  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start > end || start >= totalSize) {
+  if (
+    !Number.isFinite(start) ||
+    !Number.isFinite(end) ||
+    start < 0 ||
+    start > end ||
+    start >= totalSize
+  ) {
     return 'invalid';
   }
   return { start, end };
@@ -419,7 +438,11 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       });
     }
 
-    if (pathname === '/logo.png' || pathname === '/brand/logo.png' || pathname === '/apple-touch-icon.png') {
+    if (
+      pathname === '/logo.png' ||
+      pathname === '/brand/logo.png' ||
+      pathname === '/apple-touch-icon.png'
+    ) {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
       }
@@ -958,12 +981,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       ).length;
       const gsLiveTs =
         typeof s.generatedAt === 'string' ? s.generatedAt : (store.snapshotUpdatedAt ?? null);
-      const gsBuilderTs =
-        typeof p.generatedAt === 'string' ? p.generatedAt : gsLiveTs;
+      const gsBuilderTs = typeof p.generatedAt === 'string' ? p.generatedAt : gsLiveTs;
       const f402Ts =
-        typeof store.fantasy402Summary?.asOf === 'string'
-          ? store.fantasy402Summary.asOf
-          : null;
+        typeof store.fantasy402Summary?.asOf === 'string' ? store.fantasy402Summary.asOf : null;
       const customerTs =
         typeof store.customerAuditSummary?.generatedAt === 'string'
           ? store.customerAuditSummary.generatedAt
@@ -2195,11 +2215,16 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
     const isLocalHost = /^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(hostHeader);
     const viaProxy = Boolean(
       req.headers.get('x-forwarded-for') ||
-        req.headers.get('forwarded') ||
-        req.headers.get('cf-connecting-ip') ||
-        req.headers.get('x-real-ip'),
+      req.headers.get('forwarded') ||
+      req.headers.get('cf-connecting-ip') ||
+      req.headers.get('x-real-ip'),
     );
-    if (expectedKeyBytes.byteLength > 0 && isLoopbackAddress(clientAddress) && isLocalHost && !viaProxy) {
+    if (
+      expectedKeyBytes.byteLength > 0 &&
+      isLoopbackAddress(clientAddress) &&
+      isLocalHost &&
+      !viaProxy
+    ) {
       const existing = readRequestCookie(req.headers.get('cookie'), LOCAL_SESSION_COOKIE);
       const res = await dispatch(req);
       if (!verifyApiKey(existing, expectedKeyBytes)) {
@@ -2353,9 +2378,7 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
       DELETE: methodNotAllowed('GET, POST, OPTIONS'),
     },
     '/api/watchlist/:id': {
-      DELETE: guard.withApiGuard<'/api/watchlist/:id'>((req) =>
-        inner(req, { id: req.params.id }),
-      ),
+      DELETE: guard.withApiGuard<'/api/watchlist/:id'>((req) => inner(req, { id: req.params.id })),
       OPTIONS: preflight,
       GET: methodNotAllowed('DELETE, OPTIONS'),
       POST: methodNotAllowed('DELETE, OPTIONS'),

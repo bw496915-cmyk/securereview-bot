@@ -2,11 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  buildAuditZipBundle,
-  createCachedAuditZipResponder,
-  diffAuditRuns,
-} from './bun-native.ts';
+import { buildAuditZipBundle, createCachedAuditZipResponder, diffAuditRuns } from './bun-native.ts';
 
 describe('Bun v1.5.0 native audit utilities', () => {
   test('packages present audit artifacts into a valid ZIP and blocks path traversal', async () => {
@@ -49,7 +45,9 @@ describe('Bun v1.5.0 native audit utilities', () => {
       const res1 = await serveZip(new Request('http://127.0.0.1:8787/reports/latest.zip'), dir);
       expect(res1.status).toBe(200);
       expect(res1.headers.get('content-type')).toBe('application/zip');
-      expect(res1.headers.get('content-disposition')).toBe('attachment; filename="audit-bundle.zip"');
+      expect(res1.headers.get('content-disposition')).toBe(
+        'attachment; filename="audit-bundle.zip"',
+      );
       expect(res1.headers.get('x-content-type-options')).toBe('nosniff');
       expect(res1.headers.get('cache-control')).toBe('private, no-cache');
       expect(res1.headers.get('x-bundle-files')).toBe('1');

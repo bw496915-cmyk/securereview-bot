@@ -127,8 +127,8 @@ describe('Telegram audit bot helpers', () => {
     expect(stripBotMention('check @securereview_bot, please', 'securereview_bot')).toBe(
       'check , please',
     );
-    expect(stripBotMention('ping @securereview_bot2 and @securereview_bot!', 'securereview_bot')).toBe(
-      'ping @securereview_bot2 and !',
-    );
+    expect(
+      stripBotMention('ping @securereview_bot2 and @securereview_bot!', 'securereview_bot'),
+    ).toBe('ping @securereview_bot2 and !');
   });
 });

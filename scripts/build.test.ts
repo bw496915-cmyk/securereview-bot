@@ -113,7 +113,9 @@ describe('Bun 1.5 production build pipeline (scripts/build.ts)', () => {
     const appText = await appArtifact!.text();
 
     // Preserved root [dir] + 13-char [hash13]
-    expect(appArtifact!.path.replaceAll('\\', '/')).toMatch(/virtual-pages\/app-[a-z0-9]{13,}\.js$/);
+    expect(appArtifact!.path.replaceAll('\\', '/')).toMatch(
+      /virtual-pages\/app-[a-z0-9]{13,}\.js$/,
+    );
     // Banner, footer, legal comment, define, publicPath asset URL
     expect(appText).toContain('/* banner-mark */');
     expect(appText).toContain('/* footer-mark */');
@@ -138,7 +140,8 @@ describe('Bun 1.5 production build pipeline (scripts/build.ts)', () => {
       format: 'esm',
       dts: true,
       files: {
-        [entryPath]: 'export function addAuditScore(a: number, b: number): number { return a + b; }\n',
+        [entryPath]:
+          'export function addAuditScore(a: number, b: number): number { return a + b; }\n',
       },
     });
     expect(built.success).toBe(true);
@@ -250,7 +253,10 @@ describe('Bun 1.5 production build pipeline (scripts/build.ts)', () => {
         schemaVersion: number;
         aotReady: boolean;
         cli: Record<string, { bytes: number; sha256: string }>;
-        lib: { declarationCount: number; artifacts: Record<string, { bytes: number; sha256: string }> };
+        lib: {
+          declarationCount: number;
+          artifacts: Record<string, { bytes: number; sha256: string }>;
+        };
         tarball: { fileName: string; bytes: number; sha256: string } | null;
       };
       expect(manifest.schemaVersion).toBe(1);

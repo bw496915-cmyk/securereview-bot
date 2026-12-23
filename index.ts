@@ -86,8 +86,5 @@ export {
   diffAuditRunSummaries,
   writeAuditRunDiff,
 } from './src/audit/audit-diff.ts';
-export {
-  getEnabledBuildFeatures,
-  isDebugAuditEnabled,
-} from './src/core/build-features.ts';
+export { getEnabledBuildFeatures, isDebugAuditEnabled } from './src/core/build-features.ts';
 export type { BuildFeatureFlagsSnapshot } from './src/core/build-features.ts';

@@ -768,7 +768,9 @@ export async function fetchCloudflareInventoryViaRest(options: {
     appsEnv: request(`/accounts/${options.accountId}/access/apps`, { per_page: 100 }).catch(() => ({
       result: [],
     })),
-    pagesEnv: request(`/accounts/${options.accountId}/pages/projects`).catch(() => ({ result: [] })),
+    pagesEnv: request(`/accounts/${options.accountId}/pages/projects`).catch(() => ({
+      result: [],
+    })),
   });
 
   const zones = resultArray(zonesEnv).map((z) => ({

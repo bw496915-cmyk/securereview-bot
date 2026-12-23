@@ -120,9 +120,9 @@ describe('Bun v1.5.0 API behavioral contracts', () => {
     } catch (err) {
       errCode = String((err as { code?: string })?.code ?? (err as Error)?.message ?? '');
     }
-    expect(['ERR_S3_INVALID_ENDPOINT', 'ERR_INVALID_ARG_TYPE'].some((c) => errCode.includes(c))).toBe(
-      true,
-    );
+    expect(
+      ['ERR_S3_INVALID_ENDPOINT', 'ERR_INVALID_ARG_TYPE'].some((c) => errCode.includes(c)),
+    ).toBe(true);
   });
 
   test('Bun.Archive compress option is honored by Bun.write and extract supports { mtime: false }', async () => {

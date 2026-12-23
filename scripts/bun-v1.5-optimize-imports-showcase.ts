@@ -29,10 +29,18 @@ const base = () =>
     return acc;
   }, {});
 
-async function writePackage(dir: string, name: string, pkg: Record<string, unknown>, files: Record<string, string>) {
+async function writePackage(
+  dir: string,
+  name: string,
+  pkg: Record<string, unknown>,
+  files: Record<string, string>,
+) {
   const pkgDir = join(dir, 'node_modules', name);
   await mkdir(pkgDir, { recursive: true });
-  await writeFile(join(pkgDir, 'package.json'), JSON.stringify({ name, version: '1.0.0', main: 'index.js', ...pkg }));
+  await writeFile(
+    join(pkgDir, 'package.json'),
+    JSON.stringify({ name, version: '1.0.0', main: 'index.js', ...pkg }),
+  );
   for (const [file, content] of Object.entries(files)) {
     await writeFile(join(pkgDir, file), content);
   }
@@ -53,8 +61,11 @@ export async function runOptimizeImportsShowcase(): Promise<OptimizeImportsShowc
       metafile: true,
       optimizeImports: ['barrelpkg'],
     });
-    if (!explicit.success) throw new AggregateError(explicit.logs, 'explicit optimizeImports failed');
-    const explicitInputs = Object.keys(explicit.metafile?.inputs ?? {}).map((p) => p.split(/[\\/]/).slice(-1)[0]!);
+    if (!explicit.success)
+      throw new AggregateError(explicit.logs, 'explicit optimizeImports failed');
+    const explicitInputs = Object.keys(explicit.metafile?.inputs ?? {}).map(
+      (p) => p.split(/[\\/]/).slice(-1)[0]!,
+    );
 
     // 2. Automatic mode: ESM package with sideEffects:false skips unused barrel submodules.
     await writePackage(
@@ -72,15 +83,23 @@ export async function runOptimizeImportsShowcase(): Promise<OptimizeImportsShowc
       outdir: join(dir, 'out-auto'),
       metafile: true,
     });
-    if (!automatic.success) throw new AggregateError(automatic.logs, 'automatic sideEffects optimization failed');
-    const autoInputs = Object.keys(automatic.metafile?.inputs ?? {}).map((p) => p.split(/[\\/]/).slice(-1)[0]!);
+    if (!automatic.success)
+      throw new AggregateError(automatic.logs, 'automatic sideEffects optimization failed');
+    const autoInputs = Object.keys(automatic.metafile?.inputs ?? {}).map(
+      (p) => p.split(/[\\/]/).slice(-1)[0]!,
+    );
 
     // 3. export * re-exports are always loaded.
-    await writePackage(dir, 'starpkg', {}, {
-      'index.js': "export * from './all.js'; export { a } from './a.js';",
-      'all.js': 'export const star = 1;',
-      'a.js': 'export const a = 2;',
-    });
+    await writePackage(
+      dir,
+      'starpkg',
+      {},
+      {
+        'index.js': "export * from './all.js'; export { a } from './a.js';",
+        'all.js': 'export const star = 1;',
+        'a.js': 'export const a = 2;',
+      },
+    );
     const starApp = join(dir, 'star-app.ts');
     await writeFile(starApp, "import { a } from 'starpkg'; console.log(a);\n");
     const starBuild = await Bun.build({
@@ -92,14 +111,22 @@ export async function runOptimizeImportsShowcase(): Promise<OptimizeImportsShowc
       optimizeImports: ['starpkg'],
     });
     if (!starBuild.success) throw new AggregateError(starBuild.logs, 'export * build failed');
-    const starInputs = Object.keys(starBuild.metafile?.inputs ?? {}).map((p) => p.split(/[\\/]/).slice(-1)[0]!);
+    const starInputs = Object.keys(starBuild.metafile?.inputs ?? {}).map(
+      (p) => p.split(/[\\/]/).slice(-1)[0]!,
+    );
 
     // 4. Any local export disables barrel optimization.
-    await writePackage(dir, 'localpkg', {}, {
-      'index.js': "export const local = 1; export { a } from './a.js'; export { bad } from './bad.js';",
-      'a.js': 'export const a = 2;',
-      'bad.js': 'export const bad = ;',
-    });
+    await writePackage(
+      dir,
+      'localpkg',
+      {},
+      {
+        'index.js':
+          "export const local = 1; export { a } from './a.js'; export { bad } from './bad.js';",
+        'a.js': 'export const a = 2;',
+        'bad.js': 'export const bad = ;',
+      },
+    );
     const localApp = join(dir, 'local-app.ts');
     await writeFile(localApp, "import { a } from 'localpkg'; console.log(a);\n");
     let localFailed = false;
@@ -134,7 +161,10 @@ export async function runOptimizeImportsShowcase(): Promise<OptimizeImportsShowc
     const liftedCode = await lifted.outputs[0]!.text();
 
     // 6. deprecatedNamespaceObjectSetters controls generated setters.
-    await writeFile(join(dir, 'mod.ts'), 'export const foo = 1; export function bar() { return 2; }\n');
+    await writeFile(
+      join(dir, 'mod.ts'),
+      'export const foo = 1; export function bar() { return 2; }\n',
+    );
     const nsApp = join(dir, 'ns-app.ts');
     await writeFile(nsApp, "import * as ns from './mod';\nglobalThis.ns = ns;\n");
     const nsDefault = await Bun.build({
@@ -150,7 +180,8 @@ export async function runOptimizeImportsShowcase(): Promise<OptimizeImportsShowc
       outdir: join(dir, 'out-ns-optin'),
       deprecatedNamespaceObjectSetters: true,
     });
-    if (!nsDefault.success || !nsOptIn.success) throw new AggregateError([...nsDefault.logs, ...nsOptIn.logs], 'namespace build failed');
+    if (!nsDefault.success || !nsOptIn.success)
+      throw new AggregateError([...nsDefault.logs, ...nsOptIn.logs], 'namespace build failed');
     const nsDefaultCode = await nsDefault.outputs[0]!.text();
     const nsOptInCode = await nsOptIn.outputs[0]!.text();
 

@@ -956,7 +956,38 @@ export function buildCustomerAuditHtmlReport(report: CustomerAuditReport): strin
   <div class="card"><div class="muted">Closing-Line Sharp</div><div class="kpi">${s.closingLineSharpCount}</div><div class="muted">styles / CLV window</div></div>
 </div>
 ${s.sourceWarnings.length ? `<div class="card" style="border-color:#f59e0b"><b>⚠️ Source window &amp; pipeline notes</b><ul>${s.sourceWarnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
-${'<h2>🏷️ Coverage by brand / domain</h2><div class="grid">' + Object.values(s.byDomain ?? {}).map((d) => '<div class="card" style="border-color:' + esc(d.brand.accent) + '"><div class="muted">' + esc(d.brand.emoji + ' ' + d.brand.label) + ' <span class="pill">' + esc(d.brand.shortTag) + '</span></div><div class="kpi" style="color:' + esc(d.brand.accent) + '">' + d.customersPresent.toLocaleString('en-US') + '</div><div class="muted">customers present · ' + d.tiers.high + ' high / ' + d.tiers.medium + ' medium / ' + d.tiers.watch + ' watch</div><div class="muted">' + esc(d.channel) + ' · ' + (d.settledDataAvailable ? 'settled screen' : 'open-only') + ' · ' + esc(d.note) + '</div></div>').join('') + '</div>'}
+${
+  '<h2>🏷️ Coverage by brand / domain</h2><div class="grid">' +
+  Object.values(s.byDomain ?? {})
+    .map(
+      (d) =>
+        '<div class="card" style="border-color:' +
+        esc(d.brand.accent) +
+        '"><div class="muted">' +
+        esc(d.brand.emoji + ' ' + d.brand.label) +
+        ' <span class="pill">' +
+        esc(d.brand.shortTag) +
+        '</span></div><div class="kpi" style="color:' +
+        esc(d.brand.accent) +
+        '">' +
+        d.customersPresent.toLocaleString('en-US') +
+        '</div><div class="muted">customers present · ' +
+        d.tiers.high +
+        ' high / ' +
+        d.tiers.medium +
+        ' medium / ' +
+        d.tiers.watch +
+        ' watch</div><div class="muted">' +
+        esc(d.channel) +
+        ' · ' +
+        (d.settledDataAvailable ? 'settled screen' : 'open-only') +
+        ' · ' +
+        esc(d.note) +
+        '</div></div>',
+    )
+    .join('') +
+  '</div>'
+}
 ${tierRow(
   '🔴 High-priority customer audit candidates',
   report.rows.filter((r) => r.tier === 'high'),

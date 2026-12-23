@@ -74,7 +74,7 @@ export async function runCompatShowcase(): Promise<CompatShowcaseResult> {
     // Bun Shell exports current value after later assignment.
     await writeFile(
       join(dir, 'export.sh'),
-      ["A=first", 'export A', 'A=second', "bun -e 'console.log(process.env.A)'", ''].join('\n'),
+      ['A=first', 'export A', 'A=second', "bun -e 'console.log(process.env.A)'", ''].join('\n'),
     );
     const shell = Bun.spawnSync([process.execPath, join(dir, 'export.sh')], {
       stdout: 'pipe',
@@ -111,7 +111,10 @@ export async function runCompatShowcase(): Promise<CompatShowcaseResult> {
     await Bun.Archive.write(zipPath, { 'a.txt': 'hi' });
     const zipHeader = new Uint8Array(await Bun.file(zipPath).bytes()).slice(0, 4);
     const archiveWriteIsZip =
-      zipHeader[0] === 0x50 && zipHeader[1] === 0x4b && zipHeader[2] === 0x03 && zipHeader[3] === 0x04;
+      zipHeader[0] === 0x50 &&
+      zipHeader[1] === 0x4b &&
+      zipHeader[2] === 0x03 &&
+      zipHeader[3] === 0x04;
 
     // Proxy strips decompressed Content-Encoding and streamed responses omit Content-Length.
     const proxyRes = await fetch('http://127.0.0.1:' + String(proxy.port) + '/proxy');

@@ -68,7 +68,9 @@ export function auditBrandingCollisions(
     }
     seenEmojis.set(emoji, id);
 
-    const accent = (Bun.color(adapter.branding.accent, 'hex') ?? adapter.branding.accent).toLowerCase();
+    const accent = (
+      Bun.color(adapter.branding.accent, 'hex') ?? adapter.branding.accent
+    ).toLowerCase();
     const prevAccent = seenAccents.get(accent);
     if (prevAccent && prevAccent !== id) {
       issues.push(`Accent hex collision "${accent}" shared by ${prevAccent} and ${id}`);

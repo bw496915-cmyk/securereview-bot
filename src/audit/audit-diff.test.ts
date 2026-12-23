@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import { diffAuditRunSummaries, writeAuditRunDiff } from './audit-diff.ts';
 
 const dirs: string[] = [];
-afterAll(async () => { await Promise.all(dirs.map((d) => rm(d, { recursive: true, force: true }))); });
+afterAll(async () => {
+  await Promise.all(dirs.map((d) => rm(d, { recursive: true, force: true })));
+});
 
 describe('Bun.diff audit run-over-run regression diffs', () => {
   test('produces a native patch and numeric delta metrics', () => {

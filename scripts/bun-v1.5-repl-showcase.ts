@@ -17,7 +17,10 @@ function runRepl(args: readonly string[]): string {
   });
   if (proc.exitCode !== 0) {
     throw new Error(
-      'bun repl failed (' + proc.exitCode + '): ' + new TextDecoder().decode(proc.stderr).slice(0, 300),
+      'bun repl failed (' +
+        proc.exitCode +
+        '): ' +
+        new TextDecoder().decode(proc.stderr).slice(0, 300),
     );
   }
   return new TextDecoder().decode(proc.stdout).trim();

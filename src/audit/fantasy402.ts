@@ -442,12 +442,10 @@ function formatLabelBreakdown(
   return [...map.entries()]
     .sort((a, b) => b[1].riskCents - a[1].riskCents || b[1].count - a[1].count)
     .slice(0, limit)
-    .map(
-      ([k, v]) => {
-        const rounded = Math.round(v.riskCents / 100);
-        return `${k}: $${(rounded === 0 ? 0 : rounded).toLocaleString('en-US')} (${v.count})`;
-      },
-    )
+    .map(([k, v]) => {
+      const rounded = Math.round(v.riskCents / 100);
+      return `${k}: $${(rounded === 0 ? 0 : rounded).toLocaleString('en-US')} (${v.count})`;
+    })
     .join(' · ');
 }
 

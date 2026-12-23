@@ -181,7 +181,10 @@ export async function buildBrandingShowcaseHtml(): Promise<string> {
 
   const componentPreviews = domains
     .map(
-      ({ brand, img }) => `<div class="comp-card" style="border-left:4px solid ${esc(brand.accent)}">
+      ({
+        brand,
+        img,
+      }) => `<div class="comp-card" style="border-left:4px solid ${esc(brand.accent)}">
       <div class="comp-head">
         <img src="${img.webp64}" width="28" height="28" alt="${esc(brand.label)}" style="border-radius:7px"/>
         <b>${esc(brand.emoji)} ${esc(brand.label)}</b>

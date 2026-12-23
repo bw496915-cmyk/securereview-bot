@@ -100,7 +100,8 @@ export async function runShowcase(): Promise<ShowcaseResult> {
       '/health': new Response('OK'),
       '/users/me': new Response('me'),
       '/users/:id': (req) => Response.json({ id: req.params.id }),
-      '/files/*': (req) => Response.json({ wildcard: new URL(req.url).pathname.slice('/files/'.length) }),
+      '/files/*': (req) =>
+        Response.json({ wildcard: new URL(req.url).pathname.slice('/files/'.length) }),
     },
     fetch() {
       return new Response('unmatched', { status: 404 });

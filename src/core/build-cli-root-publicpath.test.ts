@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const dirs: string[] = [];
-afterAll(async () => { await Promise.all(dirs.map((d) => rm(d, { recursive: true, force: true }))); });
+afterAll(async () => {
+  await Promise.all(dirs.map((d) => rm(d, { recursive: true, force: true })));
+});
 
 function bunBuild(args: string[], cwd: string): { exitCode: number; stderr: string } {
   const proc = Bun.spawnSync([process.execPath, 'build', ...args], {
@@ -41,10 +43,7 @@ describe('Bun build CLI --root and --public-path', () => {
     const dir = await mkdtemp(join(tmpdir(), 'bun-cli-public-'));
     dirs.push(dir);
     await writeFile(join(dir, 'logo.svg'), '<svg/>');
-    await writeFile(
-      join(dir, 'entry.ts'),
-      "import logo from './logo.svg';\nconsole.log(logo);\n",
-    );
+    await writeFile(join(dir, 'entry.ts'), "import logo from './logo.svg';\nconsole.log(logo);\n");
     const run = bunBuild(
       ['./entry.ts', '--outdir', './out', '--public-path', 'https://cdn.example.com/'],
       dir,

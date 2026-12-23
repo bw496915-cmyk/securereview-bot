@@ -12,9 +12,7 @@ describe('Bun v1.5 build options showcase', () => {
       'out-root/pages/index.js',
       'out-root/pages/settings.js',
     ]);
-    expect(r.naming.stringNamingPath).toMatch(
-      /^out-string\/files\/pages\/index-[a-z0-9]{9}\.js$/,
-    );
+    expect(r.naming.stringNamingPath).toMatch(/^out-string\/files\/pages\/index-[a-z0-9]{9}\.js$/);
     expect(r.naming.entryPaths).toHaveLength(2);
     for (const p of r.naming.entryPaths) {
       expect(p).toMatch(/^out-chunk\/entries\/[ab]-[a-z0-9]{8}\.js$/);
@@ -23,9 +21,7 @@ describe('Bun v1.5 build options showcase', () => {
     for (const p of r.naming.chunkPaths) {
       expect(p).toMatch(/^out-chunk\/chunks\/[a-z0-9]+-[a-z0-9]{9}\.js$/);
     }
-    expect(r.naming.assetPath).toMatch(
-      /^out-chunk\/assets\/logo-[a-z0-9]{13}\.svg$/,
-    );
+    expect(r.naming.assetPath).toMatch(/^out-chunk\/assets\/logo-[a-z0-9]{13}\.svg$/);
     expect(r.naming.publicPathApplied).toBe(true);
 
     expect(r.define).toEqual({ value: 'value', env: 'production' });
@@ -70,9 +66,7 @@ describe('Bun v1.5 build options showcase', () => {
       metafileInputIsAbsolute: true,
     });
 
-    expect(r.loaderMap.assetPath).toMatch(
-      /^out-loaders\/media\/note-[a-z0-9]+\.txt$/,
-    );
+    expect(r.loaderMap.assetPath).toMatch(/^out-loaders\/media\/note-[a-z0-9]+\.txt$/);
     expect(r.loaderMap.codeHasPublicAssetUrl).toBe(true);
     expect(r.loaderMap.codeHasDataUrl).toBe(true);
     expect(r.loaderMap.rawTextInlined).toBe(false);

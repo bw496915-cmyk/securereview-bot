@@ -1,8 +1,4 @@
-import {
-  AUDIT_DOMAIN_LIST,
-  getDomainBranding,
-  type AuditDomainId,
-} from './domains.ts';
+import { AUDIT_DOMAIN_LIST, getDomainBranding, type AuditDomainId } from './domains.ts';
 import type { CustomerAuditReport, CustomerAuditRow } from './customer-audit.ts';
 
 export type DomainRatingTier = 'high' | 'medium' | 'watch' | 'none' | 'not_present';
@@ -182,9 +178,7 @@ export const CUSTOMER_DOMAIN_RATING_COLUMNS: readonly (keyof CustomerDomainRatin
   'flags',
 ];
 
-export function buildCustomerDomainRatings(
-  report: CustomerAuditReport,
-): CustomerDomainRatingRow[] {
+export function buildCustomerDomainRatings(report: CustomerAuditReport): CustomerDomainRatingRow[] {
   const out: CustomerDomainRatingRow[] = [];
   for (const row of report.rows) {
     for (const spec of AUDIT_DOMAIN_LIST) {
@@ -197,7 +191,11 @@ export function buildCustomerDomainRatings(
       if (present && spec.id === 'gslive') {
         activity = num(row.gsTickets);
         exposure = num(row.gsProfit);
-        flags = 'throttle=' + (row.gsThrottle || 'n/a') + ';profileSwitched=' + (row.gsProfileSwitched || 'false');
+        flags =
+          'throttle=' +
+          (row.gsThrottle || 'n/a') +
+          ';profileSwitched=' +
+          (row.gsProfileSwitched || 'false');
       } else if (present && spec.id === 'gsbuilder') {
         activity = num(row.ppmLegs);
         exposure = num(row.ppmProfit);

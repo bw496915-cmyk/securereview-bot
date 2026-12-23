@@ -13,6 +13,15 @@ export const SHARED_CSS_SOURCES = [
 
 export const GENERATED_CSS_REL_PATH = 'src/core/compiled-css.generated.ts';
 
+function toSingleQuotedTsLiteral(value: string): string {
+  const escaped = value
+    .replaceAll('\\', '\\\\')
+    .replaceAll("'", "\\'")
+    .replaceAll('\r', '\\r')
+    .replaceAll('\n', '\\n');
+  return `'${escaped}'`;
+}
+
 /**
  * Compiles all shared source CSS files through Bun.build({ target: 'browser', cssTarget })
  * so vendor prefixes (e.g. -webkit-backdrop-filter for Safari/iOS < 18) and CSS syntax lowering
@@ -38,7 +47,7 @@ export async function renderCompiledCssModule(projectRoot: string): Promise<stri
       minify: true,
       filename: entry.relPath.replaceAll('/', '_'),
     });
-    lines.push(`export const ${entry.exportName} = ${JSON.stringify(compiled)};`);
+    lines.push(`export const ${entry.exportName} =`, `  ${toSingleQuotedTsLiteral(compiled)};`);
   }
 
   lines.push('');

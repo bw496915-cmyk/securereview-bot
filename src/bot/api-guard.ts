@@ -47,7 +47,10 @@ export function encodeApiKeyBytes(apiKey: string): Uint8Array {
 }
 
 /** Constant-time API-key comparison using timingSafeEqual over UTF-8 bytes. */
-export function verifyApiKey(provided: string | null | undefined, expectedBytes: Uint8Array): boolean {
+export function verifyApiKey(
+  provided: string | null | undefined,
+  expectedBytes: Uint8Array,
+): boolean {
   if (!provided || expectedBytes.byteLength === 0) return false;
   const providedBytes = textEncoder.encode(provided);
   if (providedBytes.byteLength !== expectedBytes.byteLength) return false;
@@ -69,7 +72,10 @@ export function extractHeaderApiKey(req: Request): string | null {
 /** True only for loopback TCP peer addresses (guards proxy-header trust). */
 export function isLoopbackIp(address: string | undefined | null): boolean {
   if (!address) return false;
-  const a = address.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  const a = address
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '');
   return (
     a === '::1' ||
     a === '127.0.0.1' ||

@@ -53,8 +53,26 @@ describe('canonical sibling-consolidated player profiles', () => {
       leg({ legId: 'L2', playerId: 'SIB_1', acceptLatencySec: 20, riskUsd: 300, netUsd: -100 }),
     ],
     pipelineClvLegs: [
-      { betId: 'L1', playerId: 'SIB_0', eventId: 'E-L1', marketId: '5', period: 'm', offeredOdds: 2, closingOdds: 1.95, clvBps: 50 },
-      { betId: 'L2', playerId: 'SIB_1', eventId: 'E-L2', marketId: '5', period: 'm', offeredOdds: 2, closingOdds: 1.9, clvBps: 200 },
+      {
+        betId: 'L1',
+        playerId: 'SIB_0',
+        eventId: 'E-L1',
+        marketId: '5',
+        period: 'm',
+        offeredOdds: 2,
+        closingOdds: 1.95,
+        clvBps: 50,
+      },
+      {
+        betId: 'L2',
+        playerId: 'SIB_1',
+        eventId: 'E-L2',
+        marketId: '5',
+        period: 'm',
+        offeredOdds: 2,
+        closingOdds: 1.9,
+        clvBps: 200,
+      },
     ],
     customerPatternRows: [
       { customerId: 'SIB_0', clvBps: 100, betCount: 10 },

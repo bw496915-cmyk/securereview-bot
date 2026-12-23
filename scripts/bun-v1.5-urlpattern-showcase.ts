@@ -29,10 +29,7 @@ export function runUrlPatternShowcase(): UrlPatternShowcaseResult {
     id: exec.pathname.groups.id ?? '',
     postId: exec.pathname.groups.postId ?? '',
   };
-  const stringPattern = new URLPattern(
-    '/api/users/:id/posts/:postId',
-    'https://example.com',
-  );
+  const stringPattern = new URLPattern('/api/users/:id/posts/:postId', 'https://example.com');
   const stringExec = stringPattern.exec(url);
   const stringGroups = {
     id: stringExec?.pathname.groups.id ?? '',
@@ -64,7 +61,11 @@ export function runUrlPatternShowcase(): UrlPatternShowcaseResult {
     execInput,
     stringPatternGroups: stringGroups,
     regexStateClean,
-    benchmark: { iterations, testMs: Math.round(testMs * 100) / 100, execMs: Math.round(execMs * 100) / 100 },
+    benchmark: {
+      iterations,
+      testMs: Math.round(testMs * 100) / 100,
+      execMs: Math.round(execMs * 100) / 100,
+    },
   };
 }
 

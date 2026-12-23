@@ -14,11 +14,8 @@ import { pathToFileURL } from 'node:url';
 import { renderDomainBadgeImage } from '../src/audit/domain-art.ts';
 
 const ADD_WASM = new Uint8Array([
-  0, 97, 115, 109, 1, 0, 0, 0,
-  1, 7, 1, 0x60, 2, 0x7f, 0x7f, 1, 0x7f,
-  3, 2, 1, 0,
-  7, 7, 1, 3, 97, 100, 100, 0, 0,
-  10, 9, 1, 7, 0, 0x20, 0, 0x20, 1, 0x6a, 0x0b,
+  0, 97, 115, 109, 1, 0, 0, 0, 1, 7, 1, 0x60, 2, 0x7f, 0x7f, 1, 0x7f, 3, 2, 1, 0, 7, 7, 1, 3, 97,
+  100, 100, 0, 0, 10, 9, 1, 7, 0, 0x20, 0, 0x20, 1, 0x6a, 0x0b,
 ]);
 
 export interface ImportSuffixShowcaseResult {
@@ -36,9 +33,9 @@ export async function runImportSuffixShowcase(): Promise<ImportSuffixShowcaseRes
     if (!badge) throw new Error('Could not render PNG badge fixture');
     const logoPath = join(dir, 'logo.png');
     await writeFile(logoPath, badge.bytes);
-    const logoModule = (await import(
-      pathToFileURL(logoPath).href + '?inline'
-    )) as unknown as { default: string };
+    const logoModule = (await import(pathToFileURL(logoPath).href + '?inline')) as unknown as {
+      default: string;
+    };
     const logo = logoModule.default;
     const prefix = 'data:image/png;base64,';
     const decoded = Buffer.from(logo.slice(prefix.length), 'base64');
@@ -47,9 +44,9 @@ export async function runImportSuffixShowcase(): Promise<ImportSuffixShowcaseRes
     // 2. ?init on a real WebAssembly module exporting add(i32, i32) -> i32
     const wasmPath = join(dir, 'add.wasm');
     await writeFile(wasmPath, ADD_WASM);
-    const wasmModule = (await import(
-      pathToFileURL(wasmPath).href + '?init'
-    )) as unknown as { default: () => Promise<WebAssembly.Instance> };
+    const wasmModule = (await import(pathToFileURL(wasmPath).href + '?init')) as unknown as {
+      default: () => Promise<WebAssembly.Instance>;
+    };
     const init = wasmModule.default;
     const instance = await init();
     const add = instance.exports.add as (a: number, b: number) => number;
@@ -65,9 +62,9 @@ export async function runImportSuffixShowcase(): Promise<ImportSuffixShowcaseRes
         '};',
       ].join('\n'),
     );
-    const workerModule = (await import(
-      pathToFileURL(workerPath).href + '?worker'
-    )) as unknown as { default: new () => Worker };
+    const workerModule = (await import(pathToFileURL(workerPath).href + '?worker')) as unknown as {
+      default: new () => Worker;
+    };
     const Resize = workerModule.default;
     const worker = new Resize();
     const roundTrip = await new Promise<number>((resolve, reject) => {
@@ -87,9 +84,9 @@ export async function runImportSuffixShowcase(): Promise<ImportSuffixShowcaseRes
     // 4. CSS modules scope class names
     const cssPath = join(dir, 'button.module.css');
     await writeFile(cssPath, '.button { color: red; }');
-    const styleModule = (await import(
-      pathToFileURL(cssPath).href
-    )) as unknown as { default: Record<string, string> };
+    const styleModule = (await import(pathToFileURL(cssPath).href)) as unknown as {
+      default: Record<string, string>;
+    };
     const styles = styleModule.default;
     const className = styles.button ?? '';
 

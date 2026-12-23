@@ -157,15 +157,13 @@ export function parseBuildArgs(argv: readonly string[]): ParsedBuildCliArgs {
     clean,
     json,
     features:
-      features.length > 0 ? [...new Set(features)] : ['GSLIVE', 'GSBUILDER', 'FANTASY402', 'MCP_TOOLS'],
+      features.length > 0
+        ? [...new Set(features)]
+        : ['GSLIVE', 'GSBUILDER', 'FANTASY402', 'MCP_TOOLS'],
   };
 }
 
-function formatMetafileMarkdown(
-  title: string,
-  meta: Bun.BuildMetafile,
-  baseDir: string,
-): string {
+function formatMetafileMarkdown(title: string, meta: Bun.BuildMetafile, baseDir: string): string {
   const outputs = Object.entries(meta.outputs)
     .map(([path, info]) => ({
       path: relative(baseDir, resolve(baseDir, path)).replaceAll('\\', '/'),
