@@ -407,7 +407,7 @@ _None._
 | `src/core/coerce.test.ts` | 31 | — (total 0) | 0 / 1 | — |
 | `src/core/coerce.ts` | 25 | f:3 (total 3) | 24 / 0 | — |
 | `src/core/image-webp.test.ts` | 197 | — (total 0) | 0 / 2 | — |
-| `src/core/image-webp.ts` | 274 | f:3 · I:3 · K:2 (total 8) | 1 / 0 | — |
+| `src/core/image-webp.ts` | 275 | f:3 · I:3 · K:2 (total 8) | 1 / 0 | — |
 | `src/core/r2-cas-publish.ts` | 92 | f:3 · I:2 (total 5) | 2 / 0 | — |
 | `src/core/static-glob.test.ts` | 199 | — (total 0) | 0 / 1 | — |
 | `src/core/static-glob.ts` | 83 | f:4 · T:2 (total 6) | 1 / 0 | — |

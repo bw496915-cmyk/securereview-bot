@@ -183,7 +183,7 @@ const PROXY_TEXT_HEADERS = { 'content-type': 'text/plain; charset=utf-8' };
 
 /**
  * Proxy-friendly WebP response builder using native Bun.Image .blob() output:
- * Content-Type: image/webp is inherited from webpBlob.type (verified on Bun 1.5).
+ * Content-Type: image/webp is set explicitly in Response headers.
  * - Invalid/blocked URL -> 400 before fetch
  * - Upstream non-OK -> cancels body, 502 "Upstream error: <status>"
  * - Oversize Content-Length/body -> cancels body when unread, 413
@@ -263,9 +263,10 @@ export async function fetchImageWebpProxyResponse(
     });
   }
 
-  // Content-Type: image/webp is inherited from webpBlob.type (Bun 1.5 verified).
+  // Set Content-Type explicitly — never rely on implicit Blob type header inheritance.
   return new Response(webpBlob, {
     headers: {
+      'content-type': 'image/webp',
       'x-content-type-options': 'nosniff',
       'cache-control': 'public, max-age=3600',
     },

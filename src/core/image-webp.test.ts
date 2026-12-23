@@ -125,7 +125,7 @@ describe('fetchImageWebpProxyResponse (Bun.Image .blob() proxy Response)', () =>
     expect(DEFAULT_PROXY_MAX_PIXELS).toBe(2048 * 2048);
   });
 
-  test('returns 200 with Content-Type inherited from webpBlob.type, nosniff, and max-age=3600', async () => {
+  test('returns 200 with explicit Content-Type image/webp, nosniff, and max-age=3600', async () => {
     const icon = (await renderAppIconImage({ format: 'png', size: 256 })).bytes;
     const mock = mockFetchReturning(icon, 200, { 'content-type': 'image/png' });
     const res = await fetchImageWebpProxyResponse('https://cdn.example.com/i.png', {
