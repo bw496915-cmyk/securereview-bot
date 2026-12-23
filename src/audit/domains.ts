@@ -78,13 +78,6 @@ export function resolveDomainBranding(adapter: DomainAdapter): ResolvedDomainBra
     shortLabel: adapter.spec.shortLabel,
     chipLabel: adapter.miniApp.chipLabel,
     cssGradient: 'linear-gradient(135deg, ' + b.accent + ' 0%, ' + b.badgeBg + ' 100%)',
-    cssVars: {
-      '--domain-accent': b.accent,
-      '--domain-surface': b.surface,
-      '--domain-badge-bg': b.badgeBg,
-      '--domain-badge-text': b.badgeText,
-      '--domain-on-accent': b.textOnAccent,
-    },
   };
 }
 

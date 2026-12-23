@@ -36,7 +36,6 @@ describe('typed domain branding', () => {
       expect(resolved.emoji).toBe(adapter.spec.emoji);
       expect(resolved.chipLabel).toBe(adapter.miniApp.chipLabel);
       expect(resolved.cssGradient).toContain(b.accent);
-      expect(resolved.cssVars['--domain-accent']).toBe(b.accent);
       expect(b.iconSvg).toContain('<svg ');
       expect(AUDIT_DOMAIN_SVG[adapter.spec.id]).toBe(b.iconSvg);
       expect(renderDomainIcon(adapter.spec.id, 16)).toContain('width="16" height="16"');
@@ -126,5 +125,46 @@ describe('typed domain branding', () => {
       const derived = buildScaffoldBranding('TestDomain', hex);
       expect(validateBrandingContrast(derived).ok).toBe(true);
     }
+  });
+
+  test('palette snapshot pins exact hex tokens for all registered domains', () => {
+    const snapshot = Object.fromEntries(
+      AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => {
+        const b = adapter.branding;
+        return [
+          adapter.spec.id,
+          {
+            accent: b.accent,
+            surface: b.surface,
+            badgeBg: b.badgeBg,
+            badgeText: b.badgeText,
+            textOnAccent: b.textOnAccent,
+          },
+        ];
+      }),
+    );
+    expect(snapshot).toEqual({
+      gslive: {
+        accent: '#22c55e',
+        surface: '#0b2a1c',
+        badgeBg: '#14532d',
+        badgeText: '#bbf7d0',
+        textOnAccent: '#052e16',
+      },
+      gsbuilder: {
+        accent: '#a855f7',
+        surface: '#24133d',
+        badgeBg: '#3b0764',
+        badgeText: '#e9d5ff',
+        textOnAccent: '#090214',
+      },
+      fantasy402: {
+        accent: '#3b82f6',
+        surface: '#0d2547',
+        badgeBg: '#1e3a8a',
+        badgeText: '#bfdbfe',
+        textOnAccent: '#041126',
+      },
+    });
   });
 });

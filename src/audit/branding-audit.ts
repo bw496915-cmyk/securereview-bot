@@ -8,7 +8,7 @@ import {
   validateBrandingContrast,
 } from './domain-adapters/types.ts';
 import { rgbChannels } from './domain-art.ts';
-import { AUDIT_DOMAIN_ADAPTER_LIST, AUDIT_DOMAIN_BRANDING } from './domains.ts';
+import { AUDIT_DOMAIN_ADAPTER_LIST } from './domains.ts';
 
 export {
   MIN_BRAND_CONTRAST_AA,
@@ -132,23 +132,4 @@ export function auditBrandingCollisions(
     pairs,
     issues,
   };
-}
-
-/**
- * Emits collision-free namespaced CSS custom properties (`--brand-<domain>-*`)
- * so domain palettes never collide with generic dashboard/app CSS tokens.
- */
-export function buildNamespacedBrandCssVars(): string {
-  const lines = [':root {'];
-  for (const brand of Object.values(AUDIT_DOMAIN_BRANDING)) {
-    lines.push(
-      `  --brand-${brand.domain}-accent: ${brand.accent};`,
-      `  --brand-${brand.domain}-surface: ${brand.surface};`,
-      `  --brand-${brand.domain}-badge-bg: ${brand.badgeBg};`,
-      `  --brand-${brand.domain}-badge-text: ${brand.badgeText};`,
-      `  --brand-${brand.domain}-on-accent: ${brand.textOnAccent};`,
-    );
-  }
-  lines.push('}');
-  return lines.join('\n');
 }

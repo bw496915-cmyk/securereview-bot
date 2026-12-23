@@ -3,7 +3,6 @@ import { join, resolve } from 'node:path';
 
 import {
   auditBrandingCollisions,
-  buildNamespacedBrandCssVars,
   contrastRatio,
   relativeLuminance,
 } from '../src/audit/branding-audit.ts';
@@ -165,7 +164,6 @@ export async function buildBrandingShowcaseHtml(): Promise<string> {
     .join('\n');
 
   const collisionReport = auditBrandingCollisions();
-  const cssTokens = buildNamespacedBrandCssVars();
 
   const componentPreviews = domains
     .map(
@@ -269,7 +267,7 @@ th { color:var(--muted); font-weight:600; }`,
   <button type="button" class="tbtn active" data-surf="dark">Dark Canvas</button>
   <button type="button" class="tbtn" data-surf="light">Light Canvas</button>
   <button type="button" class="tbtn" data-surf="checker">Alpha Checkerboard</button>
-  <button type="button" class="tbtn" id="copy-css-tokens" data-copy="${esc(cssTokens)}" style="margin-left:auto">Copy All CSS Tokens</button>
+  <span class="muted" style="font-size:12px;margin-left:auto">Production card pattern (propagates <code>accent</code> only): <code>&lt;article class="domain-card" style="--brand-accent: #22c55e"&gt;</code></span>
 </div>
 <div class="toast" id="toast"></div>
 

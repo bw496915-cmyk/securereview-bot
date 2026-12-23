@@ -204,7 +204,6 @@ describe('Bun native color & Bun.Image domain art', () => {
       expect(isHexColor(b.badgeBg)).toBe(true);
       expect(isHexColor(b.badgeText)).toBe(true);
       expect(isHexColor(b.textOnAccent)).toBe(true);
-      expect(b.cssVars['--domain-accent']).toBe(b.accent);
     }
   });
 

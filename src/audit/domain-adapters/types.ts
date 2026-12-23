@@ -125,13 +125,6 @@ export interface ResolvedDomainBranding extends DomainBranding {
   readonly shortLabel: string;
   readonly chipLabel: string;
   readonly cssGradient: string;
-  readonly cssVars: Readonly<{
-    '--domain-accent': HexColor;
-    '--domain-surface': HexColor;
-    '--domain-badge-bg': HexColor;
-    '--domain-badge-text': HexColor;
-    '--domain-on-accent': HexColor;
-  }>;
 }
 
 export const AUDIT_DOMAIN_TABS = ['overview', 'chains', 'profiles', 'search', 'ev'] as const;
