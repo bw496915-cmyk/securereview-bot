@@ -1,6 +1,7 @@
 import { type FSWatcher, watch } from 'node:fs';
 import { join, resolve } from 'node:path';
 
+import statusPage from '../src/bot/status-page.html';
 import {
   type AuditBotStore,
   loadAuditBotStore,
@@ -336,6 +337,9 @@ if (!g.__srDevServer) {
     hostname: '127.0.0.1',
     development: true,
     idleTimeout: 120,
+    routes: {
+      '/status': statusPage,
+    },
     fetch(req, server) {
       return g.__srDevHandler!(req, server);
     },
