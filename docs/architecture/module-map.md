@@ -9,8 +9,8 @@
 | Metric | Value |
 | --- | --- |
 | Modules scanned | 276 (180 source, 96 test) |
-| Exported symbols (incl. re-exports) | 1420 |
-| Local exported functions / classes | 654 functions · 10 classes |
+| Exported symbols (incl. re-exports) | 1421 |
+| Local exported functions / classes | 655 functions · 10 classes |
 | Exported interfaces / type aliases / consts | 373 · 106 · 118 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
@@ -534,10 +534,10 @@ _None._
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
 | `src/bot/export-bundle.ts` | 63 | f:2 · I:1 · K:1 (total 4) | 4 / 0 | — |
-| `src/bot/miniapp-enhancements.test.ts` | 246 | — (total 0) | 0 / 2 | — |
+| `src/bot/miniapp-enhancements.test.ts` | 258 | — (total 0) | 0 / 2 | — |
 | `src/bot/miniapp-html.ts` | 1667 | f:1 (total 1) | 3 / 2 | — |
 | `src/bot/miniapp-http2.test.ts` | 71 | — (total 0) | 0 / 2 | — |
-| `src/bot/webapp.ts` | 2573 | f:7 · I:1 · T:1 (total 9) | 24 / 22 | `startMiniAppServer` |
+| `src/bot/webapp.ts` | 2562 | f:8 · I:1 · T:1 (total 10) | 24 / 22 | `startMiniAppServer` |
 
 ### `test-support` (1 modules)
 

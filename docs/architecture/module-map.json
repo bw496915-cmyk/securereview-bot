@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 4404881
+        "bytes": 4404614
       }
     },
     "metafileEdgeSummary": {
@@ -29,8 +29,8 @@
     "modules": 276,
     "sourceModules": 180,
     "testModules": 96,
-    "totalExportedSymbols": 1420,
-    "localFunctions": 654,
+    "totalExportedSymbols": 1421,
+    "localFunctions": 655,
     "classes": 10,
     "interfaces": 373,
     "typeAliases": 106,
@@ -13963,7 +13963,7 @@
       "path": "src/bot/miniapp-enhancements.test.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 246,
+      "lineCount": 258,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -14970,7 +14970,7 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 2573,
+      "lineCount": 2562,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
@@ -14980,6 +14980,7 @@
         "buildMiniAppManifest",
         "createMiniAppFetchHandler",
         "isLoopbackAddress",
+        "readRequestCookie",
         "startMiniAppServer",
         "verifyTelegramInitData"
       ],
@@ -15016,6 +15017,11 @@
         },
         {
           "name": "isLoopbackAddress",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "readRequestCookie",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -15069,7 +15075,7 @@
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 85026,
+      "bundledBytes": 84759,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",

@@ -4,6 +4,7 @@ import { loadTestStore } from '../test-support/test-store.ts';
 import {
   buildLocalSessionCookie,
   createMiniAppFetchHandler,
+  readRequestCookie,
   startMiniAppServer,
 } from './webapp.ts';
 
@@ -233,6 +234,17 @@ describe('Mini App auth bootstrap, live UI and domain skew', () => {
       expect(buildLocalSessionCookie('', 0).toString()).toBe(
         'miniapp_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict',
       );
+      expect(readRequestCookie(null, 'miniapp_session')).toBe('');
+      expect(readRequestCookie('', 'miniapp_session')).toBe('');
+      expect(
+        readRequestCookie(
+          'foo=bar; ' + buildLocalSessionCookie('a;b=c d/e').toString().split(';')[0]!,
+          'miniapp_session',
+        ),
+      ).toBe('a;b=c d/e');
+      expect(readRequestCookie('miniapp_session=k+1=2&3', 'miniapp_session')).toBe('k+1=2&3');
+      // Bun.CookieMap decodes malformed UTF-8 percent sequences lossily without throwing
+      expect(readRequestCookie('miniapp_session=%E0%A4%A', 'miniapp_session')).toBe('\uFFFD%A');
       const cookie = setCookie.split(';')[0]!;
       const proxied = await fetch(base + '/', { headers: { 'x-forwarded-for': '203.0.113.9' } });
       expect(proxied.headers.get('set-cookie')).toBeNull();

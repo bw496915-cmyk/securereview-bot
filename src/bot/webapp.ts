@@ -278,20 +278,9 @@ function safeDecodeUriComponent(raw: string): string {
   }
 }
 
-function readRequestCookie(header: string | null, name: string): string {
+export function readRequestCookie(header: string | null, name: string): string {
   if (!header) return '';
-  for (const part of header.split(';')) {
-    const idx = part.indexOf('=');
-    if (idx < 0) continue;
-    if (part.slice(0, idx).trim() !== name) continue;
-    const raw = part.slice(idx + 1).trim();
-    try {
-      return decodeURIComponent(raw);
-    } catch {
-      return raw;
-    }
-  }
-  return '';
+  return new Bun.CookieMap(header).get(name) ?? '';
 }
 
 /** True only for addresses on the machine itself (used for local browser auth bootstrap). */
@@ -476,9 +465,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     const requestUrl = new URL(req.url);
     const queryKey = requestUrl.searchParams.get('api_key')?.trim();
     if (queryKey) return queryKey;
-    const bunCookies = (req as { cookies?: { get?: (name: string) => string | null } }).cookies;
+    const bunCookies = (req as { cookies?: Pick<Bun.CookieMap, 'get'> }).cookies;
     const cookieKey =
-      bunCookies?.get?.(LOCAL_SESSION_COOKIE) ||
+      bunCookies?.get(LOCAL_SESSION_COOKIE) ||
       readRequestCookie(req.headers.get('cookie'), LOCAL_SESSION_COOKIE);
     return cookieKey || null;
   };
