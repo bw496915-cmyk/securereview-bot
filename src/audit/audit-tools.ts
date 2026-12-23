@@ -2336,8 +2336,8 @@ export function queryPlayerProfile(
     const pScore = store.gsPlayerById.get(key);
     const sample = pScore ? num(pScore.tickets) : 0;
     const st = store.gsStatById.get(key);
-    const low = st ? fieldVal(st, 'roiCiLow', NaN) : NaN;
-    const high = st ? fieldVal(st, 'roiCiHigh', NaN) : NaN;
+    const low = st ? fieldVal(st, 'roiCiLow', Number.NaN) : Number.NaN;
+    const high = st ? fieldVal(st, 'roiCiHigh', Number.NaN) : Number.NaN;
     const ciStatus =
       sample >= 20 && Number.isFinite(low) && Number.isFinite(high) && high > low
         ? 'ok'

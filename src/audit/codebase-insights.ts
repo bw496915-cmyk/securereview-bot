@@ -149,7 +149,7 @@ function reqArray(v: unknown, label: string): unknown[] {
 function reqNum(rec: Record<string, unknown>, key: string, label: string): number {
   const n = rec[key];
   if (typeof n !== 'number' || !Number.isFinite(n)) {
-    throw new Error(`Invalid module-map.json: expected number at ${label}.${key}`);
+    throw new TypeError(`Invalid module-map.json: expected number at ${label}.${key}`);
   }
   return n;
 }

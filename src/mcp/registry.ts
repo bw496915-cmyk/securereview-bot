@@ -523,10 +523,10 @@ export function mcpStatusView(server: McpServerConnection): McpServerStatusView 
     capabilities: server.capabilities,
     source: server.source,
   };
-  const headerKeysLower = Object.keys(server.headers).map((k) => k.toLowerCase());
-  view.authMethod = headerKeysLower.includes('cf-access-client-id')
+  const headerKeysLower = new Set(Object.keys(server.headers).map((k) => k.toLowerCase()));
+  view.authMethod = headerKeysLower.has('cf-access-client-id')
     ? 'cf-access'
-    : headerKeysLower.includes('authorization')
+    : headerKeysLower.has('authorization')
       ? 'bearer'
       : 'none';
   if (server.statusDetail) view.statusDetail = server.statusDetail;

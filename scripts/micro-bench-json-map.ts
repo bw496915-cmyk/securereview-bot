@@ -189,6 +189,8 @@ const routeNs = benchNsPerOp(
   10_000,
   () => routes.find((r) => r.test(routePath))?.source.length ?? 0,
 );
+// Intentional Array (not Set): this microbenchmark measures Array.prototype.includes().
+// eslint-disable-next-line unicorn/prefer-set-has
 const includesArr = Array.from({ length: 20_000 }, (_, i) => i);
 let qIdx = 0;
 const queries = [100, 5_000, 19_990, -1];

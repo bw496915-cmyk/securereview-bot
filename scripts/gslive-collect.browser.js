@@ -439,7 +439,7 @@
     if (!acceptTime || !Number.isFinite(logSec) || logSec <= 0) return null;
     var text = String(acceptTime).trim();
     if (!text) return null;
-    var iso = text.indexOf('T') >= 0 ? text : text.replace(' ', 'T') + 'Z';
+    var iso = text.includes('T') ? text : text.replace(' ', 'T') + 'Z';
     var ms = Date.parse(iso);
     if (!Number.isFinite(ms)) return null;
     var diff = ms / 1000 - logSec;
@@ -542,7 +542,9 @@
       for (var j = 0; j < entries.length; j += 1) {
         var item = entries[j];
         if (!item || typeof item !== 'object') continue;
-        var odds = Number(item.odds ?? item.decimalOdds ?? item.price ?? item.fVal_new ?? NaN);
+        var odds = Number(
+          item.odds ?? item.decimalOdds ?? item.price ?? item.fVal_new ?? Number.NaN,
+        );
         var ts = item.timestamp ?? item.time ?? item.logTime ?? (bet ? bet.eventStartTime : null);
         if (!Number.isFinite(odds) || odds <= 1) continue;
         var bd = bet ? parseJsonSafe(bet.betDetails) : null;
@@ -551,8 +553,8 @@
           marketId: String(item.marketId ?? (bd ? bd.m : '') ?? ''),
           period: String(item.period ?? (bet ? bet.period : '') ?? 'm'),
           selection: String(item.selection ?? (bd ? bd.sk : '') ?? ''),
-          line: Number.isFinite(Number(item.line ?? (bd ? bd.k : NaN)))
-            ? Number(item.line ?? (bd ? bd.k : NaN))
+          line: Number.isFinite(Number(item.line ?? (bd ? bd.k : Number.NaN)))
+            ? Number(item.line ?? (bd ? bd.k : Number.NaN))
             : undefined,
           odds: odds,
           capturedAt: ts,
@@ -667,7 +669,7 @@
   function detectDomain(flavor) {
     if (typeof window.AUDIT_DOMAIN === 'string' && window.AUDIT_DOMAIN) return window.AUDIT_DOMAIN;
     var host = window.location ? String(window.location.hostname || '').toLowerCase() : '';
-    if (host.indexOf('ppm.') >= 0 || host.indexOf('gsbuilder') >= 0 || flavor === 'prematch') {
+    if (host.includes('ppm.') || host.includes('gsbuilder') || flavor === 'prematch') {
       return 'gsbuilder';
     }
     return 'gslive';

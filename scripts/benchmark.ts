@@ -277,11 +277,11 @@ async function loadDoc(): Promise<BaselinesDoc> {
 }
 
 if (import.meta.main) {
-  const args = process.argv.slice(2);
+  const args = new Set(process.argv.slice(2));
   const results = await runBenchmarks();
   const doc = await loadDoc();
 
-  if (args.includes('--write-baselines')) {
+  if (args.has('--write-baselines')) {
     const nextBench: BaselinesDoc['benchmarks'] = {};
     for (const k of GATED_METRICS) {
       const base = round2(results[k]);
@@ -314,11 +314,11 @@ if (import.meta.main) {
   }
   console.log(`Peak RSS (informational): ${results.peakRssMb} MB`);
 
-  if ((args.includes('--check') || args.includes('--ci')) && failed) {
+  if ((args.has('--check') || args.has('--ci')) && failed) {
     console.error('Benchmark budget exceeded (regression detected).');
     process.exit(1);
   }
-  if (args.includes('--check') && Object.keys(doc.benchmarks).length === 0) {
+  if (args.has('--check') && Object.keys(doc.benchmarks).length === 0) {
     console.error(
       'No committed benchmarks in benchmarks/baselines.json — run --write-baselines first.',
     );

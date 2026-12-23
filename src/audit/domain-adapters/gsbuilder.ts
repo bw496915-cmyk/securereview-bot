@@ -21,7 +21,7 @@ function ppmChannel(player: { qualificationChannels: string }): string {
   const first = player.qualificationChannels
     .split(';')
     .map((s) => s.trim())
-    .filter(Boolean)[0];
+    .find(Boolean);
   return first || 'model_ev';
 }
 

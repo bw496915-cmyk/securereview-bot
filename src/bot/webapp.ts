@@ -1834,7 +1834,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         gs?.agent ||
         f402?.agent ||
         customerAudit?.agent ||
-        (canonicalProfile?.agents ?? '').split(';').filter(Boolean)[0] ||
+        (canonicalProfile?.agents ?? '').split(';').find(Boolean) ||
         '—';
       const coBetLinks = store.ppmCoBetLinks
         .filter(

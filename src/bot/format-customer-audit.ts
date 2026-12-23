@@ -29,7 +29,7 @@ function rowHasRule(r: CsvRecord, code: string): boolean {
 }
 
 function firstReason(r: CsvRecord, maxLen = 105): string {
-  const first = (r.reasons ?? '').split(' | ').filter(Boolean)[0] ?? '';
+  const first = (r.reasons ?? '').split(' | ').find(Boolean) ?? '';
   return first.length > maxLen ? first.slice(0, maxLen - 1) + '…' : first;
 }
 
