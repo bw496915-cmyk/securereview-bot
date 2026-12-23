@@ -4,6 +4,11 @@ import {
   AUDIT_DOMAIN_LIST,
   type ResolvedDomainBranding,
 } from '../audit/domains.ts';
+import {
+  buildThemeToggleJs,
+  renderThemeBootScript,
+  renderThemeToggle,
+} from '../audit/theme-tokens.ts';
 import { MINIAPP_COMPILED_CSS } from '../core/compiled-css.generated.ts';
 
 function resolvePublicLogoUrl(publicBaseUrl?: string): string {
@@ -146,6 +151,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
   <meta name="description" content="Independent cross-domain sportsbook integrity, pricing, settlement &amp; forensic audit console across ${domainSummary}.">
   <meta name="theme-color" content="${APP_BRAND_VIEW.theme.background}">
   <meta name="color-scheme" content="dark">
+  ${renderThemeBootScript()}
   <link rel="icon" type="image/png" href="/brand/icon.png?size=64">
   <link rel="shortcut icon" href="/favicon.ico">
   <link rel="apple-touch-icon" sizes="192x192" href="/apple-touch-icon.png">
@@ -176,6 +182,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
       <button class="btn" id="btn-refresh" title="Reload snapshot data">↻ Refresh</button>
       <button class="btn btn-accent" id="btn-rerun">🔄 Re-Run</button>
       <a class="btn" href="/reports/index.html" target="_blank">Dashboard ↗</a>
+      ${renderThemeToggle()}
     </div>
   </header>
 
@@ -1668,6 +1675,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
   boot();
 })();
 </script>
+<script>(()=>{${buildThemeToggleJs()}})();</script>
 </body>
 </html>`;
 }

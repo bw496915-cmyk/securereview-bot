@@ -9,8 +9,20 @@
       name="description"
       content="Live WebSocket status, audit bundle download, and brand surface console for Securereview Audit Bot."
     />
-    <meta name="theme-color" content="#070b14" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#141820" />
+    <meta name="color-scheme" content="dark light" />
+    <script>
+      (() => {
+        try {
+          const t = localStorage.getItem('audit-theme');
+          if (t === 'light' || t === 'dark') {
+            document.documentElement.dataset.theme = t;
+            const m = document.querySelector('meta[name="theme-color"]');
+            if (m && t === 'light') m.setAttribute('content', '#ffffff');
+          }
+        } catch {}
+      })();
+    </script>
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Securereview Audit Bot" />
     <meta property="og:title" content="Securereview Live Status" />
@@ -24,13 +36,78 @@
     <style>
       :root {
         color-scheme: dark;
-        --bg: #070b14;
-        --panel: #0f172a;
-        --line: #1e293b;
-        --text: #e5e7eb;
-        --muted: #94a3b8;
-        --ok: #34d399;
+        --bg: #0d1015;
+        --surface: #141820;
+        --surface-2: #1a202b;
+        --border: #252c3a;
+        --text: #e9edf5;
+        --muted: #8f9bb0;
         --accent: #60a5fa;
+        --success-fg: #bbf7d0;
+        --success-bg: #14532d;
+        --success-border: #22c55e;
+        --warn-fg: #fef08a;
+        --warn-bg: #422006;
+        --warn-border: #f59e0b;
+        --danger-fg: #fecaca;
+        --danger-bg: #7f1d1d;
+        --danger-border: #ef4444;
+        --info-fg: #bfdbfe;
+        --info-bg: #1e3a8a;
+        --info-border: #3b82f6;
+        --muted-fg: #cbd5e1;
+        --muted-bg: #1e293b;
+        --muted-border: #475569;
+      }
+      :root[data-theme='light'] {
+        color-scheme: light;
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --surface-2: #f1f5f9;
+        --border: #e2e8f0;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #1d4ed8;
+        --success-fg: #166534;
+        --success-bg: #dcfce7;
+        --success-border: #16a34a;
+        --warn-fg: #854d0e;
+        --warn-bg: #fef9c3;
+        --warn-border: #ca8a04;
+        --danger-fg: #991b1b;
+        --danger-bg: #fee2e2;
+        --danger-border: #dc2626;
+        --info-fg: #1e40af;
+        --info-bg: #dbeafe;
+        --info-border: #2563eb;
+        --muted-fg: #475569;
+        --muted-bg: #f1f5f9;
+        --muted-border: #cbd5e1;
+      }
+      [data-state='success'] {
+        --_state-fg: var(--success-fg);
+        --_state-bg: var(--success-bg);
+        --_state-border: var(--success-border);
+      }
+      [data-state='warn'] {
+        --_state-fg: var(--warn-fg);
+        --_state-bg: var(--warn-bg);
+        --_state-border: var(--warn-border);
+      }
+      [data-state='danger'] {
+        --_state-fg: var(--danger-fg);
+        --_state-bg: var(--danger-bg);
+        --_state-border: var(--danger-border);
+      }
+      [data-state='info'] {
+        --_state-fg: var(--info-fg);
+        --_state-bg: var(--info-bg);
+        --_state-border: var(--info-border);
+      }
+      [data-state='muted'] {
+        --_state-fg: var(--muted-fg);
+        --_state-bg: var(--muted-bg);
+        --_state-border: var(--muted-border);
       }
       * {
         box-sizing: border-box;
@@ -50,8 +127,8 @@
         margin: 0 auto;
       }
       .card {
-        background: var(--panel);
-        border: 1px solid var(--line);
+        background: var(--surface);
+        border: 1px solid var(--border);
         border-radius: 14px;
         padding: 18px;
         margin-bottom: 14px;
@@ -68,35 +145,66 @@
         border-radius: 999px;
         font-size: 12px;
         font-weight: 600;
-        background: #1e293b;
+        background: var(--surface-2);
         color: var(--text);
+        border: 1px solid var(--border);
       }
-      .pill-ok {
-        background: #052e16;
-        color: #86efac;
-        border: 1px solid #166534;
+      .pill[data-state] {
+        color: var(--_state-fg);
+        background: var(--_state-bg);
+        border-color: var(--_state-border);
+      }
+      .theme-toggle {
+        appearance: none;
+        margin-left: auto;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        color: var(--text);
+        border-radius: 999px;
+        padding: 5px 11px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .theme-toggle:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      .theme-toggle:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
       }
       a.btn {
         display: inline-block;
         padding: 7px 12px;
         border-radius: 8px;
-        background: #1e293b;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
         color: var(--accent);
         text-decoration: none;
         font-weight: 600;
         font-size: 12.5px;
       }
       a.btn:hover {
-        background: #26354d;
+        border-color: var(--accent);
       }
       pre {
-        background: #090e1a;
-        border: 1px solid var(--line);
+        background: var(--surface-2);
+        border: 1px solid var(--border);
         border-radius: 10px;
         padding: 12px;
         overflow-x: auto;
         font-size: 12px;
-        color: #cbd5e1;
+        color: var(--text);
+      }
+      @media (max-width: 640px) {
+        body {
+          padding: 14px;
+        }
+        .theme-toggle {
+          margin-left: 0;
+        }
       }
     </style>
   </head>
@@ -105,8 +213,18 @@
       <div class="card">
         <div class="row">
           <h1 style="margin: 0; font-size: 22px">Securereview Live Status</h1>
-          <span class="pill pill-ok" id="ws-badge">Connecting…</span>
-          <span class="pill" id="env-badge">Bun 1.5 HTML Route</span>
+          <span class="pill" data-state="muted" id="ws-badge">Connecting…</span>
+          <span class="pill" data-state="info" id="env-badge">Bun 1.5 HTML Route</span>
+          <button
+            type="button"
+            class="theme-toggle"
+            data-theme-toggle
+            aria-pressed="false"
+            aria-label="Toggle color theme"
+            title="Toggle dark/light theme"
+          >
+            Light
+          </button>
         </div>
         <p style="color: var(--muted); margin: 8px 0 12px">
           Served via native Bun 1.5 HTML import (<code

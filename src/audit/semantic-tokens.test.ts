@@ -8,6 +8,7 @@ import {
 } from '../core/browser-targets.ts';
 import {
   DASHBOARD_COMPILED_CSS,
+  MINIAPP_COMPILED_CSS,
   PPM_DOSSIER_COMPILED_CSS,
 } from '../core/compiled-css.generated.ts';
 import { summarizeTextDrift } from '../core/diff-summary.ts';
@@ -36,6 +37,12 @@ const THEME_SHEETS = [
     relPath: 'styles/ppm-dossier.css',
     compiled: PPM_DOSSIER_COMPILED_CSS,
     extraSelectors: ['.spot-cta', '.pill[data-state]'],
+  },
+  {
+    name: 'miniapp.css',
+    relPath: '../bot/styles/miniapp.css',
+    compiled: MINIAPP_COMPILED_CSS,
+    extraSelectors: ['.hdr', '.live-pill.on', '.fresh-banner.ok'],
   },
 ] as const;
 
