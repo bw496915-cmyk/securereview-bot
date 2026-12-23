@@ -174,4 +174,24 @@ describe('scripts/reconcile-sample.ts', () => {
     const parsed = await readJsonWithRetry(file, [60, 120, 240]);
     expect(parsed).toEqual({ ok: true });
   });
+
+  test('surfaces live {e:1,r:[],d} RBAC-blocked endpoints in reconciliation report', () => {
+    const report = reconcileSamplePayload(
+      {
+        domain: 'gslive',
+        flavor: 'gslive-2.1-deep',
+        botDelay: { e: 1, r: [], d: 'Bot delay is not available for agent accounts' },
+        systemPlayers: { e: 1, r: [], d: 'This report is not available for agent accounts' },
+        partnerConfig: [{ id: '118', name: 'Sample', allow: '1' }],
+      },
+      'gslive-audit-bundle-agent.json',
+      'gslive',
+    );
+    expect(report.blockedEndpoints).toEqual({
+      botDelay: 'Bot delay is not available for agent accounts',
+      systemPlayers: 'This report is not available for agent accounts',
+    });
+    expect(report.supplementSummary.blockedEndpoints).toBe(1);
+    expect(report.supplementSummary.hasPartnerConfig).toBe(true);
+  });
 });

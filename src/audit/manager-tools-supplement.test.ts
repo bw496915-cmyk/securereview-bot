@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   asLeagueId,
   asSportId,
+  detectManagerToolsErrorEnvelope,
   extractBotDelayPolicies,
   extractGroupSettings,
   extractGroupSettingSchemas,
@@ -203,6 +204,7 @@ describe('manager-tools v2.1-deep supplement normalizers', () => {
       groupSettingSchemas: 0,
       reportPeriods: 0,
       hasPartnerConfig: false,
+      blockedEndpoints: 0,
     });
 
     const full = normalizeManagerToolsSupplement({
@@ -227,6 +229,7 @@ describe('manager-tools v2.1-deep supplement normalizers', () => {
       groupSettingSchemas: 0,
       reportPeriods: 2,
       hasPartnerConfig: true,
+      blockedEndpoints: 0,
     });
     expect(full.botDelayByGroup.get('BOTS')?.delaySec).toBe(15);
     expect(full.playerRatingsByGroup.get('11')?.rating).toBe('high');
@@ -290,5 +293,40 @@ describe('manager-tools v2.1-deep supplement normalizers', () => {
     expect(normalized.summary.groupSettings).toBe(0);
     expect(normalized.summary.groupSettingSchemas).toBe(1);
     expect(normalized.summary.reportPeriods).toBe(2);
+  });
+
+  test('detects live {e:1,r:[],d} RBAC error envelopes without misreporting empty data', () => {
+    expect(
+      detectManagerToolsErrorEnvelope({
+        e: 1,
+        r: [],
+        d: 'Bot delay is not available for agent accounts',
+      }),
+    ).toEqual({
+      code: 1,
+      message: 'Bot delay is not available for agent accounts',
+      isForbidden: true,
+    });
+    expect(detectManagerToolsErrorEnvelope({ e: 1, r: [], d: 'Temporary timeout' })).toEqual({
+      code: 1,
+      message: 'Temporary timeout',
+      isForbidden: false,
+    });
+    expect(detectManagerToolsErrorEnvelope({ e: 0, r: [] })).toBeNull();
+
+    const normalized = normalizeManagerToolsSupplement({
+      partnerConfig: [{ id: '118', name: 'SamplePartner', allow: '1' }],
+      botDelay: { e: 1, r: [], d: 'Bot delay is not available for agent accounts' },
+      playerRatings: { e: 1, r: [], d: 'Not permitted to view player-ratings' },
+      partnerRatingTranches: { e: 1, r: [], d: 'Not permitted to view rating tranches' },
+    });
+    expect(normalized.summary.hasPartnerConfig).toBe(true);
+    expect(normalized.summary.botDelayRows).toBe(0);
+    expect(normalized.summary.blockedEndpoints).toBe(3);
+    expect(normalized.blockedEndpoints).toEqual({
+      botDelay: 'Bot delay is not available for agent accounts',
+      playerRatings: 'Not permitted to view player-ratings',
+      partnerRatingTranches: 'Not permitted to view rating tranches',
+    });
   });
 });

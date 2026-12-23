@@ -67,6 +67,31 @@ export interface GroupSettingSchemaRow {
   readonly order: number | null;
 }
 
+export interface ManagerToolsErrorEnvelope {
+  readonly code: number;
+  readonly message: string;
+  readonly isForbidden: boolean;
+}
+
+const FORBIDDEN_RE = /not permitted|not available for agent|forbidden|unauthorized/i;
+
+/**
+ * Detects the canonical live Manager Tools error envelope (`{ e: 1, r: [], d: "<message>" }`)
+ * observed across HTTP 403 responses on `plive.sportswidgets.pro` (`sample-confirmed` 2026-12-23).
+ */
+export function detectManagerToolsErrorEnvelope(raw: unknown): ManagerToolsErrorEnvelope | null {
+  if (!isPlainRecord(raw)) return null;
+  const eVal = raw.e;
+  const code = typeof eVal === 'number' && Number.isInteger(eVal) ? eVal : null;
+  if (code === null || code <= 0) return null;
+  const message = readText(raw.d).trim();
+  return {
+    code,
+    message,
+    isForbidden: FORBIDDEN_RE.test(message),
+  };
+}
+
 export interface ManagerToolsSupplementSummary {
   readonly warehouseEvents: number;
   readonly warehouseSnapshots: number;
@@ -77,6 +102,7 @@ export interface ManagerToolsSupplementSummary {
   readonly groupSettingSchemas: number;
   readonly reportPeriods: number;
   readonly hasPartnerConfig: boolean;
+  readonly blockedEndpoints: number;
 }
 
 export interface NormalizedManagerToolsSupplement {
@@ -91,12 +117,14 @@ export interface NormalizedManagerToolsSupplement {
   readonly groupSettingSchemas: GroupSettingSchemaRow[];
   readonly reportPeriods: string[];
   readonly partnerConfig: Record<string, unknown> | null;
+  readonly blockedEndpoints: Readonly<Record<string, string>>;
   readonly summary: ManagerToolsSupplementSummary;
 }
 
 function unwrapArray(payload: unknown, keys: readonly string[]): unknown[] {
   if (Array.isArray(payload)) return payload;
   if (!isPlainRecord(payload)) return [];
+  if (detectManagerToolsErrorEnvelope(payload)) return [];
   for (const key of keys) {
     const candidate = payload[key];
     if (Array.isArray(candidate)) return candidate;
@@ -364,6 +392,20 @@ export function extractReportPeriods(raw: unknown): string[] {
  */
 export function normalizeManagerToolsSupplement(bundle: unknown): NormalizedManagerToolsSupplement {
   const rec = isPlainRecord(bundle) ? bundle : {};
+  const blockedEndpoints: Record<string, string> = {};
+  const supplementKeys = [
+    'warehouseLines',
+    'botDelay',
+    'playerRatings',
+    'partnerRatingTranches',
+    'groupSettings',
+    'partnerConfig',
+    'reportPeriods',
+  ] as const;
+  for (const key of supplementKeys) {
+    const err = detectManagerToolsErrorEnvelope(rec[key]);
+    if (err) blockedEndpoints[key] = err.message || `error e=${err.code}`;
+  }
   const warehouse = extractWarehouseLineSnapshots(rec.warehouseLines);
   const botDelay = extractBotDelayPolicies(rec.botDelay);
   const ratingTranches = extractPartnerRatingTranches(rec.partnerRatingTranches);
@@ -376,7 +418,10 @@ export function normalizeManagerToolsSupplement(bundle: unknown): NormalizedMana
   if (Array.isArray(rec.partnerConfig)) {
     const first: unknown = rec.partnerConfig[0];
     partnerConfig = isPlainRecord(first) ? first : null;
-  } else if (isPlainRecord(rec.partnerConfig)) {
+  } else if (
+    isPlainRecord(rec.partnerConfig) &&
+    !detectManagerToolsErrorEnvelope(rec.partnerConfig)
+  ) {
     partnerConfig = isPlainRecord(rec.partnerConfig.r) ? rec.partnerConfig.r : rec.partnerConfig;
   }
 
@@ -410,6 +455,7 @@ export function normalizeManagerToolsSupplement(bundle: unknown): NormalizedMana
     groupSettingSchemas,
     reportPeriods,
     partnerConfig,
+    blockedEndpoints,
     summary: {
       warehouseEvents: warehouse.eventCount,
       warehouseSnapshots: toFiniteNumber(warehouse.snapshots.length),
@@ -420,6 +466,7 @@ export function normalizeManagerToolsSupplement(bundle: unknown): NormalizedMana
       groupSettingSchemas: groupSettingSchemas.length,
       reportPeriods: reportPeriods.length,
       hasPartnerConfig: partnerConfig !== null && Object.keys(partnerConfig).length > 0,
+      blockedEndpoints: Object.keys(blockedEndpoints).length,
     },
   };
 }

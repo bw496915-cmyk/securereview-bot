@@ -3,7 +3,10 @@ import { basename, join, resolve } from 'node:path';
 
 import { gsbuilderAdapter } from '../src/audit/domain-adapters/gsbuilder.ts';
 import { gsliveAdapter } from '../src/audit/domain-adapters/gslive.ts';
-import { normalizeManagerToolsSupplement } from '../src/audit/manager-tools-supplement.ts';
+import {
+  detectManagerToolsErrorEnvelope,
+  normalizeManagerToolsSupplement,
+} from '../src/audit/manager-tools-supplement.ts';
 import { parseSupplementalConfirmation } from '../src/audit/upstream-row-normalizers.ts';
 
 /**
@@ -169,6 +172,7 @@ export interface SampleReconciliationReport {
   readonly missingTopLevelKeys: readonly string[];
   readonly extraTopLevelKeys: readonly string[];
   readonly reportErrorCount: number;
+  readonly blockedEndpoints: Readonly<Record<string, string>>;
   readonly supplementSummary: ReturnType<typeof normalizeManagerToolsSupplement>['summary'];
   readonly runtimeUnknowns: {
     readonly usedEncodings: Readonly<Record<string, number>>;
@@ -220,6 +224,11 @@ export function reconcileSamplePayload(
       : 0;
 
   const supplementSummary = normalizeManagerToolsSupplement(payload).summary;
+  const blockedEndpoints: Record<string, string> = {};
+  for (const [key, value] of Object.entries(payload)) {
+    const err = detectManagerToolsErrorEnvelope(value);
+    if (err) blockedEndpoints[key] = err.message || `error e=${err.code}`;
+  }
 
   const usedEncodings = new Map<string, number>();
   const supplementalStates = new Map<string, number>();
@@ -305,6 +314,7 @@ export function reconcileSamplePayload(
     missingTopLevelKeys,
     extraTopLevelKeys,
     reportErrorCount,
+    blockedEndpoints,
     supplementSummary,
     runtimeUnknowns: {
       usedEncodings: Object.fromEntries(usedEncodings),
@@ -449,6 +459,12 @@ async function processFile(
     }
     if (report.extraTopLevelKeys.length > 0) {
       console.log(`  extra:   ${report.extraTopLevelKeys.join(', ')}`);
+    }
+    if (Object.keys(report.blockedEndpoints).length > 0) {
+      console.log(
+        'Blocked (RBAC/error envelope):',
+        JSON.stringify(report.blockedEndpoints, null, 2),
+      );
     }
     if (baselineDiff) {
       console.log('Baseline diff:', JSON.stringify(baselineDiff));
