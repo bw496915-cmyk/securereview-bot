@@ -29,7 +29,8 @@
     "audit-tools": "bun audit-tools-cli.ts",
     "bot": "bun bot-cli.ts",
     "bot:configure": "bun run scripts/configure-telegram-bot.ts",
-    "bot:automation": "bun run bot.ts"
+    "bot:automation": "bun run bot.ts",
+    "bot:avatar": "bun scripts/publish-brand-avatar.ts"
   },
   "devDependencies": {
     "@types/bun": "1.5.0"

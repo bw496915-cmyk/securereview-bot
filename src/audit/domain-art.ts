@@ -1,5 +1,5 @@
 import { deflateSync } from 'node:zlib';
-import { getDomainBranding } from './domains.ts';
+import { AUDIT_DOMAIN_BRANDING, getDomainBranding } from './domains.ts';
 import type { ResolvedDomainBranding } from './domain-adapters/types.ts';
 
 export type BadgeImageFormat = 'png' | 'webp' | 'jpeg';
@@ -266,4 +266,71 @@ export function renderDomainBadgeImage(
     etag,
     bytes,
   }));
+}
+
+let appIconPngBase: Uint8Array | null = null;
+const appIconEncodedCache = new Map<string, Promise<Uint8Array>>();
+
+/** Master multi-book brand icon: three ascending rounded bars in the domain accent colors on dark slate. */
+export function renderAppIconImage(
+  options: { format?: BadgeImageFormat; size?: number; quality?: number } = {},
+): Promise<{ bytes: Uint8Array; contentType: string; etag: string }> {
+  const format: BadgeImageFormat = options.format ?? 'png';
+  const size = Math.max(16, Math.min(1024, Math.floor(options.size ?? 256)));
+  const quality = Math.max(40, Math.min(100, Math.floor(options.quality ?? 90)));
+  const key = 'app:' + format + ':' + size + ':' + quality;
+  const etag = '"app-icon-' + format + '-' + size + '-' + quality + '-v1"';
+  const contentType =
+    format === 'webp' ? 'image/webp' : format === 'jpeg' ? 'image/jpeg' : 'image/png';
+
+  let pending = appIconEncodedCache.get(key);
+  if (!pending) {
+    if (!appIconPngBase) {
+      const pxPerUnit = BASE_SIZE / 2;
+      const rgba = new Uint8Array(BASE_SIZE * BASE_SIZE * 4);
+      const c1 = AUDIT_DOMAIN_BRANDING.gslive.accent;
+      const c2 = AUDIT_DOMAIN_BRANDING.gsbuilder.accent;
+      const c3 = AUDIT_DOMAIN_BRANDING.fantasy402.accent;
+      const bars: Array<{ x: number; halfH: number; y: number; color: string }> = [
+        { x: -0.5, halfH: 0.36, y: 0.22, color: c1 },
+        { x: 0, halfH: 0.54, y: 0.04, color: c2 },
+        { x: 0.5, halfH: 0.72, y: -0.14, color: c3 },
+      ];
+      for (let y = 0; y < BASE_SIZE; y++) {
+        for (let x = 0; x < BASE_SIZE; x++) {
+          const u = (x + 0.5) / pxPerUnit - 1;
+          const v = (y + 0.5) / pxPerUnit - 1;
+          const bgDist = sdRoundBox(u, v, 0.9, 0.9, 0.24);
+          const bgCov = Math.max(0, Math.min(1, 0.5 - bgDist * pxPerUnit));
+          const off = (y * BASE_SIZE + x) * 4;
+          if (bgCov <= 0) continue;
+          let [r, g, b] = mixRgb('#0f172a', '#1e293b', Math.max(0, Math.min(1, v * 0.5 + 0.5)));
+          for (const bar of bars) {
+            const d = sdRoundBox(u - bar.x, v - bar.y, 0.17, bar.halfH, 0.08);
+            const cov = Math.max(0, Math.min(1, 0.5 - d * pxPerUnit));
+            if (cov > 0) {
+              const [br, bgc, bb] = mixRgb(bar.color, '#ffffff', 0.08);
+              r += (br - r) * cov;
+              g += (bgc - g) * cov;
+              b += (bb - b) * cov;
+            }
+          }
+          rgba[off] = Math.round(r);
+          rgba[off + 1] = Math.round(g);
+          rgba[off + 2] = Math.round(b);
+          rgba[off + 3] = Math.round(bgCov * 255);
+        }
+      }
+      appIconPngBase = encodeRgbaPng(BASE_SIZE, BASE_SIZE, rgba);
+    }
+    const base = appIconPngBase;
+    pending = (async () => {
+      const img = new Bun.Image(base).resize(size);
+      if (format === 'webp') return img.webp({ quality }).bytes();
+      if (format === 'jpeg') return img.jpeg({ quality }).bytes();
+      return img.png().bytes();
+    })();
+    appIconEncodedCache.set(key, pending);
+  }
+  return pending.then((bytes) => ({ bytes, contentType, etag }));
 }

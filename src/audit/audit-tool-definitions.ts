@@ -427,6 +427,18 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
         description: 'Minimum number of books/sources the customer appears in.',
       },
       limit: LIMIT_PROP(25),
+      policyProfile: {
+        type: 'string',
+        enum: ['balanced', 'conservative', 'aggressive'],
+        default: 'balanced',
+        description:
+          'Audit policy preset for default thresholds (balanced matches built-in behavior). Explicit tool arguments override policy defaults.',
+      },
+      policyOverrides: {
+        type: 'object',
+        description:
+          'Optional custom overrides: tierHigh, tierMedium, tierWatch, wagerMinSeverity, wagerMinConfidence, sliceMinCount, winnerMinCount.',
+      },
     }),
     annotations: {
       title: 'Customer Base Audit',
@@ -476,6 +488,18 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
       },
       minCount: { type: 'number', minimum: 0, description: 'Minimum sample count.' },
       limit: LIMIT_PROP(25),
+      policyProfile: {
+        type: 'string',
+        enum: ['balanced', 'conservative', 'aggressive'],
+        default: 'balanced',
+        description:
+          'Audit policy preset for default thresholds (balanced matches built-in behavior). Explicit tool arguments override policy defaults.',
+      },
+      policyOverrides: {
+        type: 'object',
+        description:
+          'Optional custom overrides: tierHigh, tierMedium, tierWatch, wagerMinSeverity, wagerMinConfidence, sliceMinCount, winnerMinCount.',
+      },
     }),
     annotations: {
       title: 'Winners & Hold Breakdown',
@@ -555,6 +579,18 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
           'General substring filter over codes, messages, playerIds, ticketIds, eventIds and agents.',
       },
       limit: LIMIT_PROP(25),
+      policyProfile: {
+        type: 'string',
+        enum: ['balanced', 'conservative', 'aggressive'],
+        default: 'balanced',
+        description:
+          'Audit policy preset for default thresholds (balanced matches built-in behavior). Explicit tool arguments override policy defaults.',
+      },
+      policyOverrides: {
+        type: 'object',
+        description:
+          'Optional custom overrides: tierHigh, tierMedium, tierWatch, wagerMinSeverity, wagerMinConfidence, sliceMinCount, winnerMinCount.',
+      },
     }),
     annotations: {
       title: 'Wager Issues, Past-Posting, Copy & Feed Audit',
@@ -721,6 +757,18 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
         default: 0,
         description: 'Rows to skip for pagination (default 0).',
       },
+      policyProfile: {
+        type: 'string',
+        enum: ['balanced', 'conservative', 'aggressive'],
+        default: 'balanced',
+        description:
+          'Audit policy preset for default thresholds (balanced matches built-in behavior). Explicit tool arguments override policy defaults.',
+      },
+      policyOverrides: {
+        type: 'object',
+        description:
+          'Optional custom overrides: tierHigh, tierMedium, tierWatch, wagerMinSeverity, wagerMinConfidence, sliceMinCount, winnerMinCount.',
+      },
     }),
     annotations: {
       title: 'Multi-Dimensional Slice, Latency & Value Analytics',
@@ -774,6 +822,37 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
     }),
     annotations: {
       title: 'Canonical Cross-Domain & Sibling Player Profile (Single / Batch / Leaderboard)',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'audit_policy',
+    description:
+      'Inspect and simulate audit policy presets and custom tier/signal/sample thresholds before applying them. Returns the resolved AuditPolicy (tierCutoffs high/medium/watch, default wager minSeverity & minConfidence, slice minCount, winner minCount), all 3 presets (balanced = baseline behavior, conservative = higher precision, aggressive = early-warning sweep), precedence rules, and a simulation over loaded customer audit rows showing how many customers change triage tier and the sample transitions. Use policyProfile/policyOverrides parameters on customer_base, wager_issues, slice_analytics, and winners to query under that policy.',
+    inputSchema: objSchema({
+      profile: {
+        type: 'string',
+        enum: ['balanced', 'conservative', 'aggressive'],
+        default: 'balanced',
+        description: 'Policy preset to resolve and simulate (default balanced).',
+      },
+      overrides: {
+        type: 'object',
+        description:
+          'Custom overrides to apply on top of the preset (tierHigh, tierMedium, tierWatch, wagerMinSeverity, wagerMinConfidence, sliceMinCount, winnerMinCount). Cutoffs must satisfy high > medium > watch.',
+      },
+      simulate: {
+        type: 'boolean',
+        default: true,
+        description:
+          'Include customer tier-change simulation over the loaded snapshot (default true).',
+      },
+    }),
+    annotations: {
+      title: 'Audit Policy Inspector & Tier Simulation',
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,

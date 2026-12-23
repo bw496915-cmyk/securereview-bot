@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { extname, normalize, resolve } from 'node:path';
 import { safeFileName } from '../audit/html.ts';
-import { renderDomainBadgeImage } from '../audit/domain-art.ts';
+import { renderAppIconImage, renderDomainBadgeImage } from '../audit/domain-art.ts';
 import {
   AUDIT_DOMAIN_BRANDING,
   AUDIT_DOMAIN_LIST,
@@ -18,6 +18,7 @@ import { AUDIT_TOOL_DEFINITIONS } from '../audit/audit-tool-definitions.ts';
 import {
   AuditToolInputError,
   callAuditTool,
+  queryAuditPolicy,
   queryPlayerProfile,
   querySliceAnalytics,
 } from '../audit/audit-tools.ts';
@@ -181,6 +182,24 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
       });
     }
 
+    if (
+      pathname === '/brand/icon' ||
+      pathname === '/brand/icon.png' ||
+      pathname === '/brand/icon.webp'
+    ) {
+      const format = pathname.endsWith('.webp') ? 'webp' : 'png';
+      const icon = await renderAppIconImage({
+        format,
+        size: Number(url.searchParams.get('size') ?? 256),
+      });
+      const headers = { 'cache-control': 'public, max-age=3600', etag: icon.etag };
+      if (req.headers.get('if-none-match') === icon.etag)
+        return new Response(null, { status: 304, headers });
+      return new Response(new Uint8Array(icon.bytes), {
+        headers: { ...headers, 'content-type': icon.contentType },
+      });
+    }
+
     const brandMatch = /^\/brand\/domains\/([a-zA-Z0-9_-]+)(?:\.(png|webp|jpe?g))?$/i.exec(
       pathname,
     );
@@ -277,6 +296,21 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
           };
         }),
       });
+    }
+
+    if (pathname === '/api/policy' && req.method === 'GET') {
+      try {
+        const profile = (url.searchParams.get('profile') ?? '').trim() || undefined;
+        const simulate = (url.searchParams.get('simulate') ?? 'true').toLowerCase() !== 'false';
+        return json({
+          updatedAt: store.snapshotUpdatedAt,
+          ...queryAuditPolicy(store, { profile, simulate }),
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (error instanceof AuditToolInputError) return json({ error: message }, 400);
+        return json({ error: message }, 500);
+      }
     }
 
     if (pathname === '/api/mcp' && req.method === 'GET') {

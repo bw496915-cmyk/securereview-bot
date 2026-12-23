@@ -21,6 +21,7 @@ export const AUDIT_MCP_SERVER_INSTRUCTIONS = [
   'connection_health for bridge, settlement oracle, reconciliation and Cloudflare infrastructure health;',
   'slice_analytics for 19-dimension cross-domain leg/slice breakdowns (period, market, latency, CLV/EV bps);',
   'player_profile for canonical cross-domain & sibling-handle 360 profiles with latency and value separation (single playerId, batch playerIds up to 50, or ranked leaderboard mode when omitted);',
+  'audit_policy for policy presets, custom tier/sample thresholds, and customer tier-change simulation;',
   'and telegram_command to run any read-only Telegram bot slash command through the real bot router.',
   'All tools are read-only. Never assume live feed timestamps without checking loadedAt/asOf freshness.',
 ].join(' ');

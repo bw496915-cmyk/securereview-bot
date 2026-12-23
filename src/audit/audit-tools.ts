@@ -1,3 +1,9 @@
+import {
+  AUDIT_POLICIES,
+  policyFromToolInput,
+  simulatePolicyOnCustomers,
+  tierForScore,
+} from './policy.ts';
 import type { McpEnv } from '../mcp/types.ts';
 import { runCloudflareConnectionAudit } from '../mcp/cloudflare-audit.ts';
 import {
@@ -73,6 +79,8 @@ export interface WagerIssuesQuery {
   code?: string;
   query?: string;
   limit?: number;
+  policyProfile?: string;
+  policyOverrides?: Record<string, unknown>;
 }
 
 const SEVERITY_RANK: Record<SeverityLabel, number> = {
@@ -130,6 +138,14 @@ function optNum(
     throw new AuditToolInputError(`"${key}" must be a number between ${min} and ${max}`);
   }
   return n;
+}
+
+function toolPolicy(input: Record<string, unknown>) {
+  try {
+    return policyFromToolInput(input);
+  } catch (err) {
+    throw new AuditToolInputError(err instanceof Error ? err.message : String(err));
+  }
 }
 
 function optInt(
@@ -857,6 +873,7 @@ export function queryWagerIssues(
   input: WagerIssuesQuery = {},
 ): Record<string, unknown> {
   const args = input as Record<string, unknown>;
+  const { policy } = toolPolicy(args);
   const category = optEnum(args, 'category', ['all', ...WAGER_ISSUE_CATEGORIES], 'all') as
     WagerIssueCategory | 'all';
   const playerId = optStr(args, 'playerId', 80)?.toUpperCase();
@@ -873,9 +890,12 @@ export function queryWagerIssues(
     args,
     'minSeverity',
     ['all', 'critical', 'high', 'medium', 'low', 'info'],
-    'low',
+    policy.wagerMinSeverity,
   ) as SeverityLabel | 'all';
-  const minConfidence = optNum(args, 'minConfidence', 0, 100, undefined);
+  const minConfidence =
+    args.minConfidence === undefined && policy.wagerMinConfidence > 0
+      ? policy.wagerMinConfidence
+      : optNum(args, 'minConfidence', 0, 100, undefined);
   const code = optStr(args, 'code', 80)?.toLowerCase();
   const query = optStr(args, 'query', 160)?.toLowerCase();
   const limit = optInt(args, 'limit', 1, 200, 25);
@@ -983,6 +1003,11 @@ export function queryWagerIssues(
     }));
 
   return {
+    policy: {
+      profile: policy.id,
+      wagerMinSeverity: policy.wagerMinSeverity,
+      wagerMinConfidence: policy.wagerMinConfidence,
+    },
     generatedAt: store.runSummary.generatedAt ?? null,
     loadedAt: store.loadedAt,
     filters: {
@@ -1060,10 +1085,12 @@ export function queryCustomerBase(
   const minScore = optNum(input, 'minScore', 0, 100_000, undefined);
   const minDomains = optNum(input, 'minDomains', 1, 4, undefined);
   const limit = optInt(input, 'limit', 1, 200, 25);
+  const { policy } = toolPolicy(input);
+  const effTier = (r: CsvRecord): string => tierForScore(num(r.auditScore), policy.tierCutoffs);
 
   const matched = store.customerAuditRows.filter((r) => {
-    if (tier === 'flagged' && !['high', 'medium', 'watch'].includes(str(r.tier))) return false;
-    if (tier && tier !== 'flagged' && str(r.tier) !== tier) return false;
+    if (tier === 'flagged' && !['high', 'medium', 'watch'].includes(effTier(r))) return false;
+    if (tier && tier !== 'flagged' && effTier(r) !== tier) return false;
     if (rule) {
       const rules = str(r.rules)
         .split(';')
@@ -1101,7 +1128,7 @@ export function queryCustomerBase(
     { agent: string; high: number; medium: number; watch: number; none: number; total: number }
   >();
   for (const r of matched) {
-    const t = str(r.tier);
+    const t = effTier(r);
     if (t === 'high' || t === 'medium' || t === 'watch' || t === 'none') tierCounts[t] += 1;
     for (const code of str(r.rules).split(';').filter(Boolean)) {
       ruleCounts.set(code, (ruleCounts.get(code) ?? 0) + 1);
@@ -1133,6 +1160,12 @@ export function queryCustomerBase(
 
   return {
     snapshotLoadedAt: store.loadedAt,
+    policy: {
+      profile: policy.id,
+      baseProfile: policy.baseProfile,
+      tierCutoffs: policy.tierCutoffs,
+    },
+    reclassifiedCount: matched.filter((r) => effTier(r) !== str(r.tier)).length,
     filters: {
       tier: tier || null,
       rule: rule ?? null,
@@ -1171,7 +1204,9 @@ export function queryCustomerBase(
       .sort((a, b) => b.high - a.high || b.medium - a.medium || b.total - a.total)
       .slice(0, 10),
     sourceWarnings: s?.sourceWarnings ?? [],
-    customers: matched.slice(0, limit).map(mapCustomerRow),
+    customers: matched
+      .slice(0, limit)
+      .map((r) => ({ ...mapCustomerRow(r), baselineTier: str(r.tier), policyTier: effTier(r) })),
   };
 }
 
@@ -1236,7 +1271,8 @@ export function queryWinners(
     'playerNetUsd',
   );
   const sortOrder = optEnum(input, 'sortOrder', ['desc', 'asc'], 'desc');
-  const minCount = optNum(input, 'minCount', 0, 1_000_000_000, 0) ?? 0;
+  const { policy } = toolPolicy(input);
+  const minCount = optNum(input, 'minCount', 0, 1_000_000_000, policy.winnerMinCount) ?? 0;
   const limit = optInt(input, 'limit', 1, 200, 25);
 
   const filtered = store.winnerBreakdownRows.filter((r) => {
@@ -1285,6 +1321,7 @@ export function queryWinners(
     },
     totalMatched: sorted.length,
     returned: Math.min(limit, sorted.length),
+    policy: { profile: policy.id, winnerMinCount: policy.winnerMinCount },
     windowText: s?.windowText ?? null,
     domainCards: s?.domainCards ?? [],
     subSportComparison: s?.subSportComparison ?? [],
@@ -2068,7 +2105,8 @@ export function querySliceAnalytics(
   ) as SliceDomainScope;
   const sortBy = optEnum(input, 'sortBy', SLICE_SORT_FIELDS, 'netUsd') as SliceSortField;
   const sortOrder = optEnum(input, 'sortOrder', ['desc', 'asc'], 'desc') as 'desc' | 'asc';
-  const minCount = optInt(input, 'minCount', 1, 10_000, 5);
+  const { policy } = toolPolicy(input);
+  const minCount = optInt(input, 'minCount', 1, 10_000, policy.sliceMinCount);
   const limit = optInt(input, 'limit', 1, 5000, 25);
   const offset = optInt(input, 'offset', 0, 10_000_000, 0);
   const includeSiblings = optBool(input, 'includeSiblings', true);
@@ -2115,6 +2153,7 @@ export function querySliceAnalytics(
       sortBy,
       sortOrder,
       minCount,
+      policyProfile: policy.id,
       offset,
       returned: result.returned,
       totalSlices: result.totalSlices,
@@ -2287,6 +2326,39 @@ export function queryPlayerProfile(
   };
 }
 
+export function queryAuditPolicy(
+  store: AuditBotStore,
+  input: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const { policy } = toolPolicy({
+    policyProfile: input.profile ?? input.policyProfile,
+    policyOverrides: input.overrides ?? input.policyOverrides,
+  });
+  const simulate = optBool(input, 'simulate', true);
+  return {
+    policy,
+    presets: Object.values(AUDIT_POLICIES).map((p) => ({
+      id: p.id,
+      label: p.label,
+      description: p.description,
+      tierCutoffs: p.tierCutoffs,
+      wagerMinSeverity: p.wagerMinSeverity,
+      wagerMinConfidence: p.wagerMinConfidence,
+      sliceMinCount: p.sliceMinCount,
+      winnerMinCount: p.winnerMinCount,
+    })),
+    precedence:
+      'Explicit per-call arguments (tier, minSeverity, minConfidence, minCount, limit) take precedence over policy defaults; policy profile/overrides take precedence over built-in defaults (balanced).',
+    basisNotes: [
+      'Tiers here are triage priority for manual customer review, never proof of wrongdoing.',
+      'customer_base uses policy tierCutoffs on auditScore for tier filters, counts, and policyTier fields.',
+      'wager_issues uses policy wagerMinSeverity/wagerMinConfidence only when the caller did not pass them.',
+      'slice_analytics and winners use policy sliceMinCount/winnerMinCount defaults when minCount is omitted.',
+    ],
+    simulation: simulate ? simulatePolicyOnCustomers(store.customerAuditRows, policy) : null,
+  };
+}
+
 export async function callAuditTool(
   name: string,
   args: Record<string, unknown> | undefined,
@@ -2321,6 +2393,8 @@ export async function callAuditTool(
       return querySliceAnalytics(ctx.store, input);
     case 'player_profile':
       return queryPlayerProfile(ctx.store, input);
+    case 'audit_policy':
+      return queryAuditPolicy(ctx.store, input);
     case 'telegram_command':
       return runTelegramCommand(ctx.store, input);
     default:

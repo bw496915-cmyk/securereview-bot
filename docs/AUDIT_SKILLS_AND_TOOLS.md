@@ -71,7 +71,7 @@ MCP responses return both `content` (pretty-printed JSON text for `StdioMcpClien
 
 ---
 
-## 3. Tool definitions (10 read-only tools)
+## 3. Tool definitions (11 read-only tools)
 
 | Tool name           | Inputs                                                                                                                                                                                                           | Output highlights                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1105,6 +1105,7 @@ n
 .
 
 |
+| `audit_policy` | `profile` (`balanced\|conservative\|aggressive`), `overrides` (`tierHigh`, `tierMedium`, `tierWatch`, `wagerMinSeverity`, `wagerMinConfidence`, `sliceMinCount`, `winnerMinCount`), `simulate` (default true) | Resolved `AuditPolicy`, all preset definitions, precedence rules (`explicit args > policy defaults > built-in defaults`), and customer tier-transition simulation (`evaluatedRows`, `changedTiers`, `transitions`, `sampleChanges`). Apply policies via `policyProfile` / `policyOverrides` on `customer_base`, `wager_issues`, `slice_analytics`, `winners`. |
 | `telegram_command` | `command` (required, max 500 chars) | Runs a command from the explicit read-only allowlist through the real `routeBotMessage` router (with `chatType: 'private'`, `groupAdmin: false`, no API key in context) and returns `text` (Telegram HTML), `plainText`, `buttons` (URLs stripped of `api_key`), and document filenames. Read-only `/export` is also allowed (returns report document metadata); state-changing commands return an input error. |
 
 Input validation is strict and rejects unknown enum values, non-numeric limits, out-of-range numbers and strings over length caps with `AuditToolInputError`.
@@ -1125,6 +1126,7 @@ bun audit-tools-cli.ts call wager_issues '{"category":"slow_feed","limit":10}'
 bun audit-tools-cli.ts call wager_issues '{"category":"sharp_copy","minConfidence":60,"limit":10}'
 bun audit-tools-cli.ts call ip_lookup '{"ip":"66.56.60.67"}'
 bun audit-tools-cli.ts call connection_health '{"live":false}'
+bun audit-tools-cli.ts call audit_policy '{"profile":"conservative"}'
 bun audit-tools-cli.ts call slice_analytics '{"dimension":"market_period","sortBy":"netUsd","limit":10}'
 bun audit-tools-cli.ts call player_profile '{"playerId":"TOWN111","includeSiblings":true}'
 bun audit-tools-cli.ts call telegram_command '{"command":"/anomalies copy"}'

@@ -7,3 +7,5 @@ export type { DomainBranding, HexColor, ResolvedDomainBranding } from './src/aud
 export { AUDIT_DOMAIN_BRANDING, getDomainBranding } from './src/audit/domains.ts';
 export { renderDomainBadgeImage, ansiPaint, rgbChannels } from './src/audit/domain-art.ts';
 export type { BadgeImageFormat, DomainBadgeImage } from './src/audit/domain-art.ts';
+export { AUDIT_POLICIES, resolveAuditPolicy } from './src/audit/policy.ts';
+export type { AuditPolicy, AuditPolicyProfileId } from './src/audit/policy.ts';

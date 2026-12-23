@@ -5,6 +5,7 @@ export function buildMiniAppHtml(): string {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
   <title>Security &amp; Betting Integrity Mini App</title>
+  <link rel="icon" type="image/png" href="/brand/icon.png?size=64">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -160,7 +161,7 @@ export function buildMiniAppHtml(): string {
 </head>
 <body>
   <header class="hdr">
-    <div class="hdr-title"><span class="hdr-dot"></span>gsLive &amp; gsBuilder Audit</div>
+    <div class="hdr-title"><img src="/brand/icon.png?size=64" width="26" height="26" style="border-radius:6px;margin-right:4px;vertical-align:middle" alt=""><span class="hdr-dot"></span>gsLive &amp; gsBuilder Audit</div>
     <div class="hdr-actions">
       <button class="btn btn-accent" id="btn-rerun">🔄 Re-Run</button>
       <a class="btn" href="/reports/index.html" target="_blank">Dashboard ↗</a>

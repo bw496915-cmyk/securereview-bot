@@ -814,10 +814,10 @@ function richStore(): AuditBotStore {
 }
 
 describe('Audit tool definitions and executors', () => {
-  test('declares 10 unique read-only tools with JSON object schemas', () => {
-    expect(AUDIT_TOOL_DEFINITIONS).toHaveLength(10);
+  test('declares 11 unique read-only tools with JSON object schemas', () => {
+    expect(AUDIT_TOOL_DEFINITIONS).toHaveLength(11);
     const names = new Set(AUDIT_TOOL_DEFINITIONS.map((t) => t.name));
-    expect(names.size).toBe(10);
+    expect(names.size).toBe(11);
     for (const t of AUDIT_TOOL_DEFINITIONS) {
       expect(t.description.length).toBeGreaterThan(30);
       expect(t.inputSchema.type).toBe('object');
@@ -1437,7 +1437,7 @@ describe('HTTP /api/tools endpoints and audit-tools CLI', () => {
     );
     expect(list.status).toBe(200);
     const body = (await list.json()) as { tools: unknown[] };
-    expect(body.tools).toHaveLength(10);
+    expect(body.tools).toHaveLength(11);
 
     const call = await handler(
       new Request('http://localhost/api/tools/call', {
