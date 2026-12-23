@@ -262,6 +262,34 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
       return brandImageResponse(req, icon);
     }
 
+    if (pathname === '/brand/showcase') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
+      }
+      const showcasePath = resolve(
+        import.meta.dirname,
+        '..',
+        '..',
+        'docs',
+        'architecture',
+        'branding-showcase.html',
+      );
+      if (!existsSync(showcasePath)) {
+        return json(
+          { error: 'Branding showcase missing — run bun run brand:map to generate it' },
+          404,
+        );
+      }
+      const bytes = await Bun.file(showcasePath).bytes();
+      return new Response(req.method === 'HEAD' ? null : Buffer.from(bytes), {
+        status: 200,
+        headers: {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'public, max-age=60',
+        },
+      });
+    }
+
     if (pathname === '/manifest.webmanifest') {
       return json({
         name: 'Securereview Audit Bot',

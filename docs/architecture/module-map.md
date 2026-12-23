@@ -8,9 +8,9 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 171 (126 source, 45 test) |
-| Exported symbols (incl. re-exports) | 1012 |
-| Local exported functions / classes | 482 functions · 10 classes |
+| Modules scanned | 173 (127 source, 46 test) |
+| Exported symbols (incl. re-exports) | 1015 |
+| Local exported functions / classes | 485 functions · 10 classes |
 | Exported interfaces / type aliases / consts | 287 · 87 · 66 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
@@ -19,7 +19,7 @@
 | Same name exported from multiple modules (incl. aliases) | **62** |
 | Brand tag literal collisions | **0** |
 | Near-name pairs (edit distance 1–2) | 3 |
-| Duplicated private helper groups (≥3 modules) | 17 |
+| Duplicated private helper groups (≥3 modules) | 18 |
 | Static module-init circular import chains | **0** |
 | Lazy dynamic import() back-edge loops (no init deadlock; coupling smell) | **0** |
 | Proposed file moves in target layout | 88 |
@@ -173,6 +173,7 @@ _No overlapping names between barrel star-export sources._
 - **`textOf()`** — duplicated in **5** modules: `src/audit/betlog-meta`, `src/audit/csv`, `src/audit/html`, `src/audit/load`, `src/audit/normalize`
 - **`numeric()`** — duplicated in **4** modules: `src/audit/clv`, `src/audit/reconcile`, `src/audit/reconciliation-diagnostics`, `src/audit/summary-reconciliation`
 - **`emptyTotals()`** — duplicated in **3** modules: `src/audit/reconcile`, `src/audit/reconciliation-diagnostics`, `src/audit/summary-reconciliation`
+- **`esc()`** — duplicated in **3** modules: `scripts/build-branding-showcase`, `src/audit/customer-audit`, `src/audit/winner-breakdowns`
 - **`isHttpsUrl()`** — duplicated in **3** modules: `src/bot/audit-handlers`, `src/bot/format-customer-audit`, `src/bot/format-fantasy402`
 - **`isoTime()`** — duplicated in **3** modules: `src/audit/evidence`, `src/audit/forensics`, `src/audit/replay`
 - **`moneyTolerance()`** — duplicated in **3** modules: `src/audit/reconcile`, `src/audit/reconciliation-diagnostics`, `src/audit/summary-reconciliation`
@@ -214,10 +215,10 @@ _None._
 | `src/audit/customer-audit.test.ts` | 456 | — (total 0) | 0 / 2 | — |
 | `src/audit/customer-audit.ts` | 990 | f:7 · I:9 · T:2 · K:3 (total 21) | 10 / 4 | — |
 | `src/audit/domain-adapters.test.ts` | 147 | — (total 0) | 0 / 3 | — |
-| `src/audit/domain-art.test.ts` | 186 | — (total 0) | 0 / 4 | — |
-| `src/audit/domain-art.ts` | 458 | f:8 · I:1 · T:1 · K:2 (total 12) | 8 / 1 | `APP_ICON_SIZES`, `BRAND_BADGE_SIZES`, `clampBrandImageSize` … (+1) |
+| `src/audit/domain-art.test.ts` | 197 | — (total 0) | 0 / 4 | — |
+| `src/audit/domain-art.ts` | 458 | f:8 · I:1 · T:1 · K:2 (total 12) | 9 / 1 | `APP_ICON_SIZES`, `BRAND_BADGE_SIZES`, `clampBrandImageSize` … (+1) |
 | `src/audit/domain-branding.test.ts` | 91 | — (total 0) | 0 / 4 | — |
-| `src/audit/domains.ts` | 221 | f:12 · T:2 · K:6 · R:15 (total 35) | 22 / 4 | `AUDIT_DOMAIN_BRANDING`, `DomainBranding`, `HexColor` … (+4) |
+| `src/audit/domains.ts` | 221 | f:12 · T:2 · K:6 · R:15 (total 35) | 23 / 4 | `AUDIT_DOMAIN_BRANDING`, `DomainBranding`, `HexColor` … (+4) |
 | `src/audit/evidence.ts` | 242 | f:2 · I:2 (total 4) | 2 / 2 | — |
 | `src/audit/extra-checks.ts` | 534 | f:12 (total 12) | 2 / 0 | — |
 | `src/audit/fantasy402.test.ts` | 372 | — (total 0) | 0 / 3 | — |
@@ -286,11 +287,13 @@ _None._
 | `src/audit/audit-tools.ts` | 2640 | f:14 · C:1 · I:3 · T:2 (total 20) | 15 / 14 | — |
 | `src/audit/branded.ts` | 124 | f:19 · T:17 (total 36) | 6 / 0 | `Brand` |
 
-### `automation-scripts` (14 modules)
+### `automation-scripts` (16 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
 | `scripts/benchmark.ts` | 327 | f:3 · I:1 · T:1 · K:1 (total 6) | 0 / 5 | — |
+| `scripts/build-branding-showcase.test.ts` | 27 | — (total 0) | 0 / 1 | — |
+| `scripts/build-branding-showcase.ts` | 290 | f:3 (total 3) | 1 / 3 | `buildBrandingShowcaseHtml` |
 | `scripts/build-module-map.test.ts` | 241 | — (total 0) | 0 / 1 | — |
 | `scripts/build-module-map.ts` | 1235 | f:17 · I:8 · T:4 (total 29) | 1 / 3 | `ArtifactKind`, `ArtifactKindSummary`, `isExecutableJsArtifact` … (+1) |
 | `scripts/check-coverage.test.ts` | 37 | — (total 0) | 0 / 1 | — |
@@ -400,7 +403,7 @@ _None._
 | `src/core/__glob_fixtures__/sidefx/probe.ts` | 4 | K:1 (total 1) | 0 / 0 | — |
 | `src/core/__glob_fixtures__/sub/gamma.ts` | 3 | K:1 · R:1 (total 2) | 0 / 0 | — |
 | `src/core/artifact-provenance.test.ts` | 86 | — (total 0) | 0 / 2 | — |
-| `src/core/artifact-provenance.ts` | 66 | f:6 · I:3 (total 9) | 4 / 0 | `ArtifactProvenanceInfo`, `buildArtifactTarGz` |
+| `src/core/artifact-provenance.ts` | 66 | f:6 · I:3 (total 9) | 5 / 0 | `ArtifactProvenanceInfo`, `buildArtifactTarGz` |
 | `src/core/coerce.test.ts` | 31 | — (total 0) | 0 / 1 | — |
 | `src/core/coerce.ts` | 25 | f:3 (total 3) | 24 / 0 | — |
 | `src/core/r2-cas-publish.ts` | 92 | f:3 · I:2 (total 5) | 2 / 0 | — |
@@ -431,7 +434,7 @@ _None._
 | --- | --- | --- | --- | --- |
 | `src/bot/export-bundle.ts` | 59 | f:2 · I:1 · K:1 (total 4) | 4 / 0 | — |
 | `src/bot/miniapp-html.ts` | 1463 | f:1 (total 1) | 1 / 0 | — |
-| `src/bot/webapp.ts` | 1822 | f:4 · I:1 · T:1 (total 6) | 17 / 16 | `startMiniAppServer` |
+| `src/bot/webapp.ts` | 1850 | f:4 · I:1 · T:1 (total 6) | 17 / 16 | `startMiniAppServer` |
 
 ### `test-support` (1 modules)
 

@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 3,
-        "bytes": 4065094
+        "bytes": 4065872
       }
     },
     "metafileEdgeSummary": {
@@ -26,11 +26,11 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 171,
-    "sourceModules": 126,
-    "testModules": 45,
-    "totalExportedSymbols": 1012,
-    "localFunctions": 482,
+    "modules": 173,
+    "sourceModules": 127,
+    "testModules": 46,
+    "totalExportedSymbols": 1015,
+    "localFunctions": 485,
     "classes": 10,
     "interfaces": 287,
     "typeAliases": 87,
@@ -42,7 +42,7 @@
     "exportedInMultiple": 62,
     "brandTagCollisions": 0,
     "nearNamePairs": 3,
-    "duplicatedHelpers": 17,
+    "duplicatedHelpers": 18,
     "dependencyCycles": 0,
     "dynamicBackEdgeCycles": 0,
     "proposedMoves": 88
@@ -918,6 +918,15 @@
         ]
       },
       {
+        "helper": "esc",
+        "count": 3,
+        "modules": [
+          "scripts/build-branding-showcase",
+          "src/audit/customer-audit",
+          "src/audit/winner-breakdowns"
+        ]
+      },
+      {
         "helper": "isHttpsUrl",
         "count": 3,
         "modules": [
@@ -1518,6 +1527,79 @@
       "fanIn": 0,
       "fanOut": 5,
       "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/build-branding-showcase.test",
+      "path": "scripts/build-branding-showcase.test.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 27,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "scripts/build-branding-showcase"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/build-branding-showcase",
+      "path": "scripts/build-branding-showcase.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 290,
+      "isTest": false,
+      "exportNames": [
+        "buildBrandingShowcaseHtml",
+        "contrastRatio",
+        "relativeLuminance"
+      ],
+      "symbols": [
+        {
+          "name": "buildBrandingShowcaseHtml",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "contrastRatio",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "relativeLuminance",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/domain-art",
+        "src/audit/domains",
+        "src/core/artifact-provenance"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:fs/promises",
+        "node:path"
+      ],
+      "fanIn": 1,
+      "fanOut": 3,
+      "brandingSymbols": [
+        "buildBrandingShowcaseHtml"
+      ],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
@@ -3781,7 +3863,7 @@
       "path": "src/audit/domain-art.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 186,
+      "lineCount": 197,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -3894,7 +3976,7 @@
       "externalImports": [
         "node:zlib"
       ],
-      "fanIn": 8,
+      "fanIn": 9,
       "fanOut": 1,
       "brandingSymbols": [
         "APP_ICON_SIZES",
@@ -4165,7 +4247,7 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 22,
+      "fanIn": 23,
       "fanOut": 4,
       "brandingSymbols": [
         "AUDIT_DOMAIN_BRANDING",
@@ -10506,7 +10588,7 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 1822,
+      "lineCount": 1850,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
@@ -10580,7 +10662,7 @@
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 62694,
+      "bundledBytes": 63472,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
@@ -10864,7 +10946,7 @@
       "externalImports": [
         "bun"
       ],
-      "fanIn": 4,
+      "fanIn": 5,
       "fanOut": 0,
       "brandingSymbols": [
         "ArtifactProvenanceInfo",
@@ -12162,6 +12244,10 @@
     {
       "from": "scripts/benchmark.ts",
       "to": "scripts/benchmark.ts"
+    },
+    {
+      "from": "scripts/build-branding-showcase.ts",
+      "to": "scripts/build-branding-showcase.ts"
     },
     {
       "from": "scripts/build-module-map.ts",
