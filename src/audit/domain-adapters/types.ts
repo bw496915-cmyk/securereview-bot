@@ -107,6 +107,17 @@ export function validateBrandingContrast(
 export const DEFAULT_DOMAIN_ICON_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 22 12 12 22 2 12 12 2"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg>';
 
+/**
+ * Live consumer map (verify with: grep -rn 'branding\.\(accent\|badgeBg\|badgeText\)' src/):
+ *   accent       — dashboard .domain-card (--brand-accent), Mini App .chip, badge gradient start
+ *   badgeBg      — badge gradient end, domains.ts cssGradient, dashboard/Mini App
+ *   badgeText    — badge glyph fill, Mini App
+ *   textOnAccent — showcase + WCAG validator only; not rendered in production today
+ *
+ * Invariants: every surface hardcodes `color-scheme: dark` (no prefers-color-scheme anywhere).
+ * Adding `mode: 'light'` requires `data-domain` on `.domain-card` first — inline `--brand-accent`
+ * currently beats any @media override at the same element.
+ */
 export interface DomainBranding {
   readonly accent: HexColor;
   readonly surface: HexColor;
