@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 4320577
+        "bytes": 4322200
       }
     },
     "metafileEdgeSummary": {
@@ -13571,7 +13571,7 @@
       "path": "src/bot/miniapp-html.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 1527,
+      "lineCount": 1558,
       "isTest": false,
       "exportNames": [
         "buildMiniAppHtml"
@@ -13592,7 +13592,7 @@
       "fanIn": 3,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 109548,
+      "bundledBytes": 111171,
       "metafileStaticDeps": [
         "src/core/compiled-css.generated"
       ],

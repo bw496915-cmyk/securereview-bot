@@ -1422,11 +1422,42 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
   async function loadIssues() {
     const q = document.getElementById('iss-q').value || '';
     const d = await api('/api/issues?source=' + encodeURIComponent(state.issSource) + '&q=' + encodeURIComponent(q));
-    document.getElementById('iss-list').innerHTML = (d.rows || []).slice(0, 40).map((i) =>
-      '<div class="card"><div class="row-between"><div>' + sevBadge(i.severity) + ' <code>' + esc(i.code) + '</code></div>' +
-      '<span class="chain-node" onclick="openPlayer(\\'' + esc(i.playerId) + '\\')">' + esc(i.playerId) + '</span></div>' +
-      '<div class="meta">Ev <code>' + esc(i.eventId || '—') + '</code> · [' + esc(i.marketId || '—') + ' ' + esc(i.marketKind || '') + '] ' + esc(i.message) + '</div></div>'
-    ).join('') || '<div class="card muted">No issues matched.</div>';
+    const rows = (d.rows || []).slice(0, 60);
+    if (!rows.length) {
+      document.getElementById('iss-list').innerHTML = '<div class="card muted">No issues matched.</div>';
+      return;
+    }
+    const groups = new Map();
+    for (let idx = 0; idx < rows.length; idx++) {
+      const item = rows[idx];
+      const key = String(item.code || 'UNKNOWN');
+      let grp = groups.get(key);
+      if (!grp) {
+        grp = { code: key, severity: item.severity || 'low', items: [], players: new Set(), events: new Set() };
+        groups.set(key, grp);
+      }
+      grp.items.push(item);
+      if (item.playerId) grp.players.add(item.playerId);
+      if (item.eventId) grp.events.add(item.eventId);
+    }
+    const sorted = Array.from(groups.values()).sort((a, b) => b.items.length - a.items.length);
+    const header = '<div class="meta" style="margin:4px 0 8px"><b>' + rows.length + '</b> issue' + (rows.length === 1 ? '' : 's') +
+      ' in <b>' + sorted.length + '</b> rule code' + (sorted.length === 1 ? '' : 's') + ' (grouped by kind)</div>';
+    document.getElementById('iss-list').innerHTML = header + sorted.map((g, gi) =>
+      '<details class="card"' + (gi === 0 ? ' open' : '') + '>' +
+      '<summary class="row-between" style="cursor:pointer;list-style:none"><div>' +
+      sevBadge(g.severity) + ' <code>' + esc(g.code) + '</code> ' +
+      '<span class="pill" style="margin-left:4px">' + g.items.length + '×</span></div>' +
+      '<span class="meta">' + g.players.size + ' player' + (g.players.size === 1 ? '' : 's') +
+      ' · ' + g.events.size + ' ev</span></summary>' +
+      '<div style="margin-top:8px;border-top:1px solid var(--border);padding-top:6px;display:grid;gap:6px">' +
+      g.items.map((i) =>
+        '<div class="meta" style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">' +
+        '<span>Ev <code>' + esc(i.eventId || '—') + '</code> · [' + esc(i.marketId || '—') + ' ' + esc(i.marketKind || '') + '] ' + esc(i.message) + '</span>' +
+        '<span class="chain-node" style="flex-shrink:0" onclick="openPlayer(\\'' + esc(i.playerId) + '\\')">' + esc(i.playerId) + '</span></div>'
+      ).join('') +
+      '</div></details>'
+    ).join('');
   }
 
   document.getElementById('domain-switch').addEventListener('click', (e) => {

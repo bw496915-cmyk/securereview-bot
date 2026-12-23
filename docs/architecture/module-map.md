@@ -527,7 +527,7 @@ _None._
 | --- | --- | --- | --- | --- |
 | `src/bot/export-bundle.ts` | 63 | f:2 · I:1 · K:1 (total 4) | 4 / 0 | — |
 | `src/bot/miniapp-enhancements.test.ts` | 234 | — (total 0) | 0 / 2 | — |
-| `src/bot/miniapp-html.ts` | 1527 | f:1 (total 1) | 3 / 1 | — |
+| `src/bot/miniapp-html.ts` | 1558 | f:1 (total 1) | 3 / 1 | — |
 | `src/bot/miniapp-http2.test.ts` | 71 | — (total 0) | 0 / 2 | — |
 | `src/bot/webapp.ts` | 2512 | f:5 · I:1 · T:1 (total 7) | 22 / 21 | `startMiniAppServer` |
 
