@@ -1276,6 +1276,7 @@ a:hover{text-decoration:underline}
 .nav-links{display:flex;gap:14px;flex-wrap:wrap;font-size:13px}
 .nav-links a{color:var(--muted);padding:4px 6px;border-radius:6px}
 .nav-links a:hover{color:var(--text);background:var(--surface-2);text-decoration:none}
+.nav-links a.nav-active{color:var(--text);background:var(--surface-2);box-shadow:inset 0 -2px 0 var(--accent)}
 .pager{display:flex;gap:8px}
 .pager a{background:var(--surface-2);border:1px solid var(--border);color:var(--text);padding:4px 10px;border-radius:6px;font-size:12px}
 .pager a:hover{border-color:var(--accent);text-decoration:none}
@@ -1300,7 +1301,7 @@ h3{font-size:14px;font-weight:600;margin:0 0 12px;color:var(--text)}
 .card-sub{display:block;font-size:11px;color:var(--muted);margin-top:4px}
 .grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px;margin:16px 0 24px}
 .grid-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin:16px 0 24px}
-.kv-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 18px;scroll-margin-top:64px}
+.kv-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 18px;scroll-margin-top:var(--topbar-h,150px)}
 .kv-card h3{font-size:14px;font-weight:650;margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid var(--border);color:var(--text)}
 .kv-list{display:flex;flex-direction:column}
 .kv-row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:7px 0;border-bottom:1px solid rgba(37,44,58,0.65);font-size:12.5px}
@@ -1335,7 +1336,7 @@ h3{font-size:14px;font-weight:600;margin:0 0 12px;color:var(--text)}
 .ring-member{display:flex;align-items:center;gap:8px;font-size:13px}
 .ring-profit{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600}
 .ring-foot{margin-top:10px;padding-top:8px;border-top:1px solid var(--border);font-size:12px}
-section{margin:30px 0;scroll-margin-top:64px}
+section{margin:30px 0;scroll-margin-top:var(--topbar-h,150px)}
 .section-desc{font-size:13px;color:var(--muted);margin:-4px 0 12px}
 .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
 .search-input{background:var(--surface);border:1px solid var(--border);color:var(--text);padding:7px 11px;border-radius:8px;font-size:13px;min-width:210px;outline:none}
@@ -1715,14 +1716,66 @@ const SHARED_JS = `
       applyFilter(group.getAttribute('data-filter-for'));
     });
   });
+
+  // Deep-link anchor offset + active nav highlighting (topbar wraps on narrower viewports).
+  const topbar = document.querySelector('.topbar');
+  const navLinks = Array.from(document.querySelectorAll('.nav-links a[href^="#"]'));
+  const setActiveHref = (href) => {
+    navLinks.forEach((a) => a.classList.toggle('nav-active', a.getAttribute('href') === href));
+  };
+  const syncTopbarOffset = () => {
+    if (!topbar) return;
+    const h = Math.ceil(topbar.getBoundingClientRect().height) + 12;
+    document.documentElement.style.setProperty('--topbar-h', h + 'px');
+  };
+  syncTopbarOffset();
+  if (typeof ResizeObserver !== 'undefined' && topbar) {
+    new ResizeObserver(syncTopbarOffset).observe(topbar);
+  }
+  navLinks.forEach((a) => {
+    a.addEventListener('click', () => setActiveHref(a.getAttribute('href')));
+  });
+  if (location.hash) setActiveHref(location.hash);
+  const alignInitialHash = () => {
+    if (!location.hash) return;
+    const target = document.getElementById(location.hash.slice(1));
+    if (target) target.scrollIntoView({ block: 'start', behavior: 'instant' });
+    setActiveHref(location.hash);
+  };
+  if (location.hash) {
+    requestAnimationFrame(alignInitialHash);
+    window.addEventListener('load', alignInitialHash, { once: true });
+  }
+  if (typeof IntersectionObserver !== 'undefined' && navLinks.length) {
+    const targets = navLinks.map((a) => {
+      const id = (a.getAttribute('href') || '').slice(1);
+      return id ? document.getElementById(id) : null;
+    }).filter(Boolean);
+    const visible = new Map();
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => visible.set(e.target.id, e.isIntersecting ? e.intersectionRatio : 0));
+      let bestId = '';
+      let bestScore = 0;
+      visible.forEach((score, id) => { if (score > bestScore) { bestScore = score; bestId = id; } });
+      if (bestId) setActiveHref('#' + bestId);
+    }, { rootMargin: '-20% 0px -60% 0px', threshold: [0, 0.05, 0.25, 0.5] });
+    targets.forEach((t) => io.observe(t));
+  }
 })();
 `;
+
+const BRAND_FAVICON_URI =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0f172a"/><rect x="12" y="32" width="10" height="20" rx="3" fill="#22c55e"/><rect x="27" y="22" width="10" height="30" rx="3" fill="#a855f7"/><rect x="42" y="12" width="10" height="40" rx="3" fill="#3b82f6"/></svg>',
+  );
 
 function pageShell(title: string, topbarHtml: string, body: string[]): string {
   return [
     '<!doctype html>',
     '<html lang="en"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    '<link rel="icon" type="image/svg+xml" href="' + BRAND_FAVICON_URI + '">',
     '<title>' + htmlEscape(title) + '</title>',
     '<style>' + SHARED_CSS + '</style></head><body>',
     topbarHtml,

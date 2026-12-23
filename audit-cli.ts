@@ -1,11 +1,18 @@
 import { ansiPaint } from './src/audit/domain-art.ts';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { AUDIT_DOMAIN_BRANDING, AUDIT_DOMAIN_LIST } from './src/audit/domains.ts';
 import { createAuditOptions, AUDIT_DEFAULTS } from './src/audit/config.ts';
 import { fingerprintInputFiles } from './src/audit/load.ts';
 import { runAudit } from './src/audit/run.ts';
 import type { AuditOptions } from './src/audit/types.ts';
 import { runNewDomainCli } from './scripts/new-domain.ts';
+import {
+  diffRunSummaries,
+  formatRunSummaryDiffText,
+  loadRunSummaryJson,
+  previousRunSummaryDir,
+  snapshotPreviousRunSummary,
+} from './src/audit/run-summary-diff.ts';
 import {
   formatCodebaseInsightsText,
   parseCodebaseInsightsOptions,
@@ -373,6 +380,23 @@ export async function runCodehealthCli(argv: readonly string[]): Promise<number>
   }
 }
 
+export async function runRunDiffCli(argv: readonly string[]): Promise<number> {
+  const parsed = parseArgs(argv);
+  const outDir = resolve(parsed.options.outDir ?? resolve(import.meta.dir, 'reports', 'audit', 'latest'));
+  const prevPath = join(previousRunSummaryDir(outDir), 'run_summary.json');
+  const latestPath = join(outDir, 'run_summary.json');
+  try {
+    const [prev, next] = await Promise.all([loadRunSummaryJson(prevPath), loadRunSummaryJson(latestPath)]);
+    const res = diffRunSummaries(prev, next);
+    console.log(formatRunSummaryDiffText(res));
+    if (argv.includes('--patch')) console.log('\n' + res.patch);
+    return 0;
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : 'run-summary diff failed');
+    return 1;
+  }
+}
+
 export async function runCli(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
   const command = argv[0]?.toLowerCase();
   if (command === 'new-domain' || command === 'newdomain') {
@@ -392,6 +416,9 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
   }
   if (command === 'codehealth' || command === 'code-insights' || command === 'insights') {
     return runCodehealthCli(argv.slice(1));
+  }
+  if (command === 'rundiff' || command === 'run-diff') {
+    return runRunDiffCli(argv.slice(1));
   }
   if (command === 'help') {
     console.log(helpText());
@@ -435,6 +462,7 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
   });
 
   if (!parsed.watch) {
+    await snapshotPreviousRunSummary(options.outDir);
     const outputs = await runAudit(options);
     logSummary(outputs);
     if (parsed.failOnReconciliation && !outputs.summary.reconciliationGatePassed) {
@@ -456,6 +484,7 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
     if (fingerprint && fingerprint !== lastFingerprint) {
       lastFingerprint = fingerprint;
       try {
+        await snapshotPreviousRunSummary(options.outDir);
         logSummary(await runAudit(options));
       } catch (error) {
         console.error('Audit failed: ' + String(error));

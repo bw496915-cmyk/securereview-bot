@@ -1924,10 +1924,15 @@ describe('Betlog metadata, profile templates, bot-delays & deep bundle pull-in',
       expect(dashHtml).toContain('id="trader-actions"');
       expect(dashHtml).toContain('gslive_throttled_ppm_open');
       expect(dashHtml).toContain('gsliveCollectPlayerDeep');
+      expect(dashHtml).toContain('<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,');
+      expect(dashHtml).toContain('scroll-margin-top:var(--topbar-h,150px)');
+      expect(dashHtml).toContain('ResizeObserver');
+      expect(dashHtml).toContain("behavior: 'instant'");
       expect(dashHtml).toContain('TRADER_PROFILE_SWITCH');
 
       const dossierHtml = buildDossierHtml(sharpScore, htmlData, [sharpScore]);
       expect(dossierHtml).toContain('Trader Remediation Queue');
+      expect(dossierHtml).toContain('data:image/svg+xml');
       expect(dossierHtml).toContain('Risk profile template');
       expect(dossierHtml).toContain('Hold / Meta');
       expect(dossierHtml).toContain('SWITCHED');
