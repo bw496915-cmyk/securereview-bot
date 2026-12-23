@@ -24,6 +24,8 @@ bun run verify                                         # fmt, lint, typecheck, A
 | `bun run audit-tools -- --help` | Invoke read-only audit tools directly from the CLI                                   |
 | `bun run new-domain -- --help`  | Scaffold and register a domain adapter plus matching test                            |
 
+`bun run start` (or `bun run bot`) launches the Telegram bot + Mini App (`bun run dev` runs it with `--watch`). `bun run build` bundles `bot-cli.ts`, `audit-cli.ts`, and `audit-tools-cli.ts` into `dist/`; `bun run compile` builds a standalone executable.
+
 ## Automated Betting Audit Pipeline
 
 The betting-integrity and pricing-monitoring pipeline lives in `src/audit/` and is driven by `audit-cli.ts`.
@@ -153,7 +155,7 @@ For the full Cloudflare MCP endpoint review, Cloudflare Access requirements, and
 The project ships **OpenCode V2 skills** (`.opencode/skills/`) and a **read-only audit MCP server + HTTP/CLI tool surface** for customer-base audits, winners, channel/domain audits, past-posting, sharp wager copying, IP matching, slow feeds and backend errors:
 
 - **Skills**: `telegram-audit-bot`, `audit-customers-winners`, `audit-channels-domains`, `audit-wager-integrity` (each with `SKILL.md` + `references/` playbooks and signal caveats). Open `apps/my-app` in OpenCode to auto-load both skills and the `audit-bot` MCP server configured in `opencode.json`.
-- **MCP tools (8, read-only)**: `overview`, `customer_base`, `winners`, `channel_domain`, `wager_issues`, `ip_lookup`, `connection_health`, `telegram_command` (allowlisted read-only Telegram bot commands only). Served over stdio by `bun run mcp:audit` (`audit-mcp-server.ts`).
+- **MCP tools (10, read-only)**: `overview`, `customer_base`, `winners`, `channel_domain`, `wager_issues`, `ip_lookup`, `connection_health`, `slice_analytics`, `player_profile`, `telegram_command` (allowlisted read-only Telegram bot commands only). Served over stdio by `bun run mcp:audit` (`audit-mcp-server.ts`).
 - **CLI**: `bun run audit-tools list`, `bun audit-tools-cli.ts call wager_issues '{"category":"slow_feed","limit":10}'` (`audit-tools-cli.ts`).
 - **Mini App HTTP (API-key protected)**: `GET /api/tools` and `POST /api/tools/call` (`{"name":"...","arguments":{...}}`). No write-capable tools are exposed.
 - **Telegram bot**: `/anomalies [pastpost|copy|ip|slowfeed|errors|all] [player|IP|domain]` (aliases `/anomaly`, `/wagerissues`) with tappable category buttons, plus natural-language group Q&A intents ("past posting on ...", "slow feed spikes", "sharp copycats", "system errors").

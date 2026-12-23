@@ -23,7 +23,7 @@ Tools are defined in `src/audit/audit-tool-definitions.ts` and executed by `src/
 Project config `opencode.json` registers local stdio MCP server `audit-bot` (`bun audit-mcp-server.ts`).
 
 - Code Mode (`execute`): `await tools.audit_bot.overview({})`, `await tools.audit_bot.telegram_command({ command: '/anomalies pastpost' })`
-- Tool names if `codemode: false`: `audit_bot_overview`, `audit_bot_customer_base`, `audit_bot_winners`, `audit_bot_channel_domain`, `audit_bot_wager_issues`, `audit_bot_ip_lookup`, `audit_bot_connection_health`, `audit_bot_telegram_command`.
+- Tool names if `codemode: false`: `audit_bot_overview`, `audit_bot_customer_base`, `audit_bot_winners`, `audit_bot_channel_domain`, `audit_bot_wager_issues`, `audit_bot_ip_lookup`, `audit_bot_connection_health`, `audit_bot_slice_analytics`, `audit_bot_player_profile`, `audit_bot_telegram_command`.
 - Check connection with `opencode mcp list` (from `apps/my-app`). If running OpenCode from a parent folder, open `apps/my-app` as the workspace or run `opencode mcp add audit-bot -- bun audit-mcp-server.ts`.
 
 ### 2. Via CLI fallback (works even when the bot is offline)

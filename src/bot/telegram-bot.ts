@@ -96,7 +96,7 @@ export class TelegramAuditBot {
   private async sendError(chatId: number, error: unknown): Promise<void> {
     const message = this.sanitizeError(error);
     const text =
-      '?? <b>' +
+      '⚠️ <b>' +
       escapeHtml(BOT_BRAND.name) +
       '</b>\n\n<code>' +
       escapeHtml(message.slice(0, 600)) +

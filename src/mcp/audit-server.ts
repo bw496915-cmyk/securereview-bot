@@ -19,6 +19,8 @@ export const AUDIT_MCP_SERVER_INSTRUCTIONS = [
   'wager_issues for past_posting, sharp_copy, ip_match, slow_feed and system_error findings (with code explanations);',
   'ip_lookup for shared-IP cross-referencing (separating dedicated IPs from relay/CGNAT);',
   'connection_health for bridge, settlement oracle, reconciliation and Cloudflare infrastructure health;',
+  'slice_analytics for 19-dimension cross-domain leg/slice breakdowns (period, market, latency, CLV/EV bps);',
+  'player_profile for canonical cross-domain & sibling-handle 360 profiles with latency and value separation;',
   'and telegram_command to run any read-only Telegram bot slash command through the real bot router.',
   'All tools are read-only. Never assume live feed timestamps without checking loadedAt/asOf freshness.',
 ].join(' ');
