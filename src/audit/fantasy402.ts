@@ -1,4 +1,5 @@
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
+import { round2 } from './math.ts';
 import { toFiniteNumber as num } from '../core/coerce.ts';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
@@ -332,9 +333,6 @@ function str(value: unknown, fallback = ''): string {
   return fallback;
 }
 
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
 
 function isExcludedWriter(writer: string): boolean {
   return writer === 'alert' || writer === 'blocked';

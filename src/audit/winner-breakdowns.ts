@@ -1,4 +1,5 @@
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
+import { round2 } from './math.ts';
 import { toFiniteNumber as num } from '../core/coerce.ts';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -219,9 +220,6 @@ function str(v: unknown, fallback = ''): string {
   return fallback;
 }
 
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
 
 function round4(n: number): number {
   return Math.round(n * 10000) / 10000;

@@ -1,4 +1,5 @@
 import type { ProfileDomain, ProfileLeg } from './profiling-data.ts';
+import { round2 } from './math.ts';
 import { baseStemOf } from './profiling-data.ts';
 
 export const SLICE_DIMENSIONS = [
@@ -148,9 +149,6 @@ function isSettledPnl(l: ProfileLeg): boolean {
   return SETTLED_PNL_OUTCOMES.has(l.outcome);
 }
 
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
 
 function round4(n: number): number {
   return Math.round(n * 10000) / 10000;

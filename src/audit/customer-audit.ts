@@ -1,4 +1,5 @@
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
+import { round2 } from './math.ts';
 import { toFiniteNumber as num } from '../core/coerce.ts';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
@@ -289,9 +290,6 @@ function str(v: unknown, fallback = ''): string {
   return fallback;
 }
 
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
 
 function isSevFlagged(sev: string): boolean {
   const s = sev.trim().toLowerCase();

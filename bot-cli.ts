@@ -1,6 +1,7 @@
 import { writeAuditExportBundleZip } from './src/bot/export-bundle.ts';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
+import { installCrashGuard, safeHandler } from './src/core/crash-guard.ts';
 import { writeFile } from 'node:fs/promises';
 import { createAuditOptions } from './src/audit/config.ts';
 import { runAudit } from './src/audit/run.ts';
@@ -617,16 +618,12 @@ async function main(): Promise<void> {
       );
     });
     const f402CronExpr = process.env.F402_REFRESH_CRON?.trim() || msToCron(f402RefreshMs);
-    const f402Job = Bun.cron(f402CronExpr, async () => {
-      try {
+    const f402Job = Bun.cron(
+      f402CronExpr,
+      safeHandler('cron:f402', async () => {
         await refreshFantasy402Live();
-      } catch (err) {
-        console.error(
-          'fantasy402 live refresh failed:',
-          err instanceof Error ? err.message : String(err),
-        );
-      }
-    });
+      }),
+    );
     f402Job.unref();
   }
 
@@ -640,23 +637,21 @@ async function main(): Promise<void> {
     });
     const caCronExpr =
       process.env.CUSTOMER_AUDIT_REFRESH_CRON?.trim() || msToCron(customerAuditRefreshMs);
-    const caJob = Bun.cron(caCronExpr, async () => {
-      try {
+    const caJob = Bun.cron(
+      caCronExpr,
+      safeHandler('cron:customer-audit', async () => {
         await refreshCustomerAuditLive();
-      } catch (err) {
-        console.error(
-          'Customer audit R2 refresh failed:',
-          err instanceof Error ? err.message : err,
-        );
-      }
-    });
+      }),
+    );
     caJob.unref();
   }
 
   if (autoRefreshMs > 0) {
     const autoCronExpr = process.env.AUTO_REFRESH_CRON?.trim() || msToCron(autoRefreshMs);
-    const autoAuditJob = Bun.cron(autoCronExpr, async () => {
-      if (auditRunning) return;
+    const autoAuditJob = Bun.cron(
+      autoCronExpr,
+      safeHandler('cron:auto-audit', async () => {
+        if (auditRunning) return;
       const fp = await fingerprintWorkspaceInputs(dataDir, ppmDir).catch(() => '');
       if (!fp || fp === lastFingerprint) return;
       lastFingerprint = fp;
@@ -685,7 +680,8 @@ async function main(): Promise<void> {
           err instanceof Error ? err.message : String(err),
         );
       }
-    });
+      }),
+    );
     autoAuditJob.unref();
   }
 
@@ -1157,29 +1153,19 @@ async function main(): Promise<void> {
   }
 }
 
-const shutdownHooks: Array<() => void> = [];
-function registerShutdown(fn: () => void): void {
+const shutdownHooks: Array<() => void | Promise<void>> = [];
+function registerShutdown(fn: () => void | Promise<void>): void {
   shutdownHooks.push(fn);
 }
-function runShutdownAndExit(code: number): never {
+
+installCrashGuard(async () => {
   for (const fn of shutdownHooks) {
     try {
-      fn();
+      await fn();
     } catch {
       // Ignore cleanup errors during shutdown.
     }
   }
-  process.exit(code);
-}
-
-process.on('unhandledRejection', (reason) => {
-  console.error('Unhandled rejection (kept alive):', reason);
 });
-process.on('uncaughtException', (err) => {
-  console.error('Uncaught exception (kept alive):', err);
-});
-
-process.on('SIGINT', () => runShutdownAndExit(0));
-process.on('SIGTERM', () => runShutdownAndExit(0));
 
 await main();

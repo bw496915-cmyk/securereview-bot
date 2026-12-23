@@ -13,12 +13,12 @@
     ],
     "kindSummary": {
       "entry-point": {
-        "count": 3,
-        "bytes": 4114233
+        "count": 5,
+        "bytes": 4278328
       }
     },
     "metafileEdgeSummary": {
-      "staticCount": 275,
+      "staticCount": 298,
       "dynamicCount": 0,
       "bundlerOnlyCount": 0,
       "bundlerOnlySample": []
@@ -26,26 +26,26 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 211,
-    "sourceModules": 148,
-    "testModules": 63,
-    "totalExportedSymbols": 1129,
-    "localFunctions": 546,
+    "modules": 261,
+    "sourceModules": 174,
+    "testModules": 87,
+    "totalExportedSymbols": 1309,
+    "localFunctions": 616,
     "classes": 10,
-    "interfaces": 320,
-    "typeAliases": 95,
-    "constExports": 74,
+    "interfaces": 352,
+    "typeAliases": 99,
+    "constExports": 93,
     "brandedTypes": 16,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 3,
-    "caseInsensitiveCollisions": 0,
-    "exportedInMultiple": 63,
+    "caseInsensitiveCollisions": 1,
+    "exportedInMultiple": 118,
     "brandTagCollisions": 0,
     "nearNamePairs": 4,
     "duplicatedHelpers": 19,
     "dependencyCycles": 0,
     "dynamicBackEdgeCycles": 0,
-    "proposedMoves": 93
+    "proposedMoves": 99
   },
   "branding": {
     "visual": [
@@ -262,14 +262,159 @@
         ]
       }
     ],
-    "caseInsensitive": [],
+    "caseInsensitive": [
+      {
+        "name": "brandmapfields",
+        "kind": "case-insensitive",
+        "locations": [
+          "BrandMapFields @ src/audit/domain-ratings",
+          "brandMapFields @ src/audit/domain-ratings"
+        ]
+      }
+    ],
     "multiExported": [
+      {
+        "name": "AgentId",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
       {
         "name": "ansiPaint",
         "kind": "exported-in-multiple",
         "locations": [
           "index",
           "src/audit/domain-art"
+        ]
+      },
+      {
+        "name": "asAgentId",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "asClosingClvBps",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "asEvEdgeBps",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "asEventId",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "asExactPValue",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "asMarketId",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "asPlayerId",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "asScore0To100",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "asSeconds",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "asSlippageBps",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "asTicketId",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "asTopWinShareBps",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "asUnixSec",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "asUsd",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "asUserGroupId",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "AUDIT_DIFF_METRICS",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/audit-diff"
         ]
       },
       {
@@ -419,6 +564,22 @@
         ]
       },
       {
+        "name": "Brand",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "BuildFeatureFlagsSnapshot",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/build-features"
+        ]
+      },
+      {
         "name": "buildLookalikeExplanation",
         "kind": "exported-in-multiple",
         "locations": [
@@ -435,6 +596,14 @@
         ]
       },
       {
+        "name": "CanonicalStem",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
         "name": "chunkMessage",
         "kind": "exported-in-multiple",
         "locations": [
@@ -442,6 +611,22 @@
           "src/bot/telegram",
           "src/bot/telegram-client",
           "src/bot/telegram-transport"
+        ]
+      },
+      {
+        "name": "classifyPatternVariants",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/pattern-variants"
+        ]
+      },
+      {
+        "name": "ClosingClvBps",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
         ]
       },
       {
@@ -475,6 +660,22 @@
           "src/core/__glob_fixtures__/alpha",
           "src/core/__glob_fixtures__/beta",
           "src/core/__glob_fixtures__/sub/gamma"
+        ]
+      },
+      {
+        "name": "deriveAuditWindowSec",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "diffAuditRunSummaries",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/audit-diff"
         ]
       },
       {
@@ -535,6 +736,30 @@
         ]
       },
       {
+        "name": "EvEdgeBps",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "EventId",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "ExactPValue",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
         "name": "FeatureAttribution",
         "kind": "exported-in-multiple",
         "locations": [
@@ -543,11 +768,43 @@
         ]
       },
       {
+        "name": "fmtBps",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/profiling-format"
+        ]
+      },
+      {
+        "name": "fmtPct",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/profiling-format"
+        ]
+      },
+      {
+        "name": "fmtSec",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/profiling-format"
+        ]
+      },
+      {
         "name": "getDomainBranding",
         "kind": "exported-in-multiple",
         "locations": [
           "index",
           "src/audit/domains"
+        ]
+      },
+      {
+        "name": "getEnabledBuildFeatures",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/build-features"
         ]
       },
       {
@@ -605,11 +862,35 @@
         ]
       },
       {
+        "name": "isDebugAuditEnabled",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/build-features"
+        ]
+      },
+      {
         "name": "isHexColor",
         "kind": "exported-in-multiple",
         "locations": [
           "src/audit/domain-adapters/types",
           "src/audit/domains"
+        ]
+      },
+      {
+        "name": "isoToUnixSec",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "jaccardBps",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/pattern-variants"
         ]
       },
       {
@@ -637,6 +918,14 @@
         ]
       },
       {
+        "name": "MarketId",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
         "name": "normalizeAccentHexInput",
         "kind": "exported-in-multiple",
         "locations": [
@@ -645,11 +934,83 @@
         ]
       },
       {
+        "name": "parseProfileNumber",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/profiling-format"
+        ]
+      },
+      {
+        "name": "PATTERN_VARIANT_IDS",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/pattern-variants"
+        ]
+      },
+      {
+        "name": "PATTERN_VARIANT_SPECS",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/pattern-variants"
+        ]
+      },
+      {
+        "name": "PatternMetrics",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/pattern-variants"
+        ]
+      },
+      {
+        "name": "PatternVariant",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/pattern-variants"
+        ]
+      },
+      {
+        "name": "PatternVariantCategory",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/pattern-variants"
+        ]
+      },
+      {
+        "name": "PatternVariantSpec",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/pattern-variants"
+        ]
+      },
+      {
+        "name": "PlayerId",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
         "name": "PlayerSnapshotBundle",
         "kind": "exported-in-multiple",
         "locations": [
           "src/bot/snapshot-store",
           "src/bot/store"
+        ]
+      },
+      {
+        "name": "PROFILE_STRING_FIELDS",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/profiling-format"
         ]
       },
       {
@@ -726,6 +1087,38 @@
         ]
       },
       {
+        "name": "Score0To100",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "Seconds",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "shareToTopWinBps",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "SlippageBps",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
         "name": "TelegramApiError",
         "kind": "exported-in-multiple",
         "locations": [
@@ -787,6 +1180,62 @@
           "src/bot/telegram-client",
           "src/bot/telegram-types"
         ]
+      },
+      {
+        "name": "TicketId",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "toCanonicalStem",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "TopWinShareBps",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "UnixSec",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "UsdAmount",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "UserGroupId",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/branded"
+        ]
+      },
+      {
+        "name": "writeAuditRunDiff",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/audit-diff"
+        ]
       }
     ],
     "brandTagCollisions": [],
@@ -836,20 +1285,6 @@
           "src/bot/format-winners",
           "src/bot/handlers",
           "src/bot/player-explainer"
-        ]
-      },
-      {
-        "helper": "round2",
-        "count": 8,
-        "modules": [
-          "scripts/benchmark",
-          "src/audit/customer-audit",
-          "src/audit/fantasy402",
-          "src/audit/lookalikes-tool",
-          "src/audit/profiling-data",
-          "src/audit/profiling-engine",
-          "src/audit/slice-analytics",
-          "src/audit/winner-breakdowns"
         ]
       },
       {
@@ -969,6 +1404,15 @@
         ]
       },
       {
+        "helper": "num",
+        "count": 3,
+        "modules": [
+          "src/audit/domain-ratings",
+          "src/audit/html",
+          "src/audit/ppm-html"
+        ]
+      },
+      {
         "helper": "numOrNull",
         "count": 3,
         "modules": [
@@ -1033,7 +1477,7 @@
       "path": "audit-cli.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 508,
+      "lineCount": 513,
       "isTest": false,
       "exportNames": [
         "helpText",
@@ -1085,7 +1529,7 @@
       "fanIn": 3,
       "fanOut": 12,
       "brandingSymbols": [],
-      "bundledBytes": 15563,
+      "bundledBytes": 15690,
       "metafileStaticDeps": [
         "scripts/new-domain",
         "src/audit/codebase-insights",
@@ -1167,7 +1611,7 @@
       "fanIn": 1,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 3346,
+      "bundledBytes": 3348,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
@@ -1180,7 +1624,7 @@
       "path": "bot-cli.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 1151,
+      "lineCount": 1172,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
@@ -1203,6 +1647,7 @@
         "src/bot/store",
         "src/bot/tunnel-supervisor",
         "src/bot/webapp",
+        "src/core/crash-guard",
         "src/core/runtime-telemetry",
         "src/mcp/cloudflare-audit"
       ],
@@ -1213,9 +1658,9 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 19,
+      "fanOut": 20,
       "brandingSymbols": [],
-      "bundledBytes": 34042,
+      "bundledBytes": 34307,
       "metafileStaticDeps": [
         "src/audit/config",
         "src/audit/customer-audit",
@@ -1234,6 +1679,7 @@
         "src/bot/store",
         "src/bot/tunnel-supervisor",
         "src/bot/webapp",
+        "src/core/crash-guard",
         "src/core/runtime-telemetry",
         "src/mcp/cloudflare-audit"
       ],
@@ -1258,6 +1704,26 @@
       "externalImports": [],
       "fanIn": 0,
       "fanOut": 3,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "env.d",
+      "path": "env.d.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 8,
+      "isTest": false,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 0,
+      "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -1292,38 +1758,98 @@
       "path": "index.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 27,
+      "lineCount": 91,
       "isTest": false,
       "exportNames": [
+        "AUDIT_DIFF_METRICS",
         "AUDIT_DOMAIN_BRANDING",
         "AUDIT_POLICIES",
         "AUDIT_TOOL_DEFINITIONS",
+        "AgentId",
         "AuditOutputs",
         "AuditPolicy",
         "AuditPolicyProfileId",
         "BadgeImageFormat",
+        "Brand",
+        "BuildFeatureFlagsSnapshot",
+        "CanonicalStem",
+        "ClosingClvBps",
         "DomainBadgeImage",
         "DomainBranding",
+        "EvEdgeBps",
+        "EventId",
+        "ExactPValue",
         "FeatureAttribution",
         "HexColor",
         "IncludeLookalikesInput",
         "IncludeLookalikesOptions",
         "LookalikeExplanation",
         "LookalikeMatch",
+        "MarketId",
+        "PATTERN_VARIANT_IDS",
+        "PATTERN_VARIANT_SPECS",
+        "PROFILE_STRING_FIELDS",
+        "PatternMetrics",
+        "PatternVariant",
+        "PatternVariantCategory",
+        "PatternVariantSpec",
+        "PlayerId",
         "ResolvedDomainBranding",
+        "Score0To100",
+        "Seconds",
+        "SlippageBps",
+        "TicketId",
+        "TopWinShareBps",
+        "UnixSec",
+        "UsdAmount",
+        "UserGroupId",
         "ansiPaint",
+        "asAgentId",
+        "asClosingClvBps",
+        "asEvEdgeBps",
+        "asEventId",
+        "asExactPValue",
+        "asMarketId",
+        "asPlayerId",
+        "asScore0To100",
+        "asSeconds",
+        "asSlippageBps",
+        "asTicketId",
+        "asTopWinShareBps",
+        "asUnixSec",
+        "asUsd",
+        "asUserGroupId",
         "buildLookalikeExplanation",
         "callAuditTool",
+        "classifyPatternVariants",
         "computeAssetEtag",
+        "deriveAuditWindowSec",
+        "diffAuditRunSummaries",
+        "fmtBps",
+        "fmtPct",
+        "fmtSec",
         "getDomainBranding",
+        "getEnabledBuildFeatures",
+        "isDebugAuditEnabled",
+        "isoToUnixSec",
+        "jaccardBps",
         "loadAuditBotStore",
+        "parseProfileNumber",
         "queryLookalikesTool",
         "renderDomainBadgeImage",
         "resolveAuditPolicy",
         "rgbChannels",
-        "runAudit"
+        "runAudit",
+        "shareToTopWinBps",
+        "toCanonicalStem",
+        "writeAuditRunDiff"
       ],
       "symbols": [
+        {
+          "name": "AUDIT_DIFF_METRICS",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
         {
           "name": "AUDIT_DOMAIN_BRANDING",
           "kind": "reexport",
@@ -1336,6 +1862,11 @@
         },
         {
           "name": "AUDIT_TOOL_DEFINITIONS",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "AgentId",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -1360,12 +1891,47 @@
           "isTypeOnly": false
         },
         {
+          "name": "Brand",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "BuildFeatureFlagsSnapshot",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "CanonicalStem",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "ClosingClvBps",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "DomainBadgeImage",
           "kind": "reexport",
           "isTypeOnly": false
         },
         {
           "name": "DomainBranding",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "EvEdgeBps",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "EventId",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "ExactPValue",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -1400,12 +1966,172 @@
           "isTypeOnly": false
         },
         {
+          "name": "MarketId",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "PATTERN_VARIANT_IDS",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "PATTERN_VARIANT_SPECS",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "PROFILE_STRING_FIELDS",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "PatternMetrics",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "PatternVariant",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "PatternVariantCategory",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "PatternVariantSpec",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "PlayerId",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "ResolvedDomainBranding",
           "kind": "reexport",
           "isTypeOnly": false
         },
         {
+          "name": "Score0To100",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "Seconds",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "SlippageBps",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "TicketId",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "TopWinShareBps",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "UnixSec",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "UsdAmount",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "UserGroupId",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "ansiPaint",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "asAgentId",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "asClosingClvBps",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "asEvEdgeBps",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "asEventId",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "asExactPValue",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "asMarketId",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "asPlayerId",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "asScore0To100",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "asSeconds",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "asSlippageBps",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "asTicketId",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "asTopWinShareBps",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "asUnixSec",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "asUsd",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "asUserGroupId",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -1420,7 +2146,37 @@
           "isTypeOnly": false
         },
         {
+          "name": "classifyPatternVariants",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "computeAssetEtag",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "deriveAuditWindowSec",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "diffAuditRunSummaries",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "fmtBps",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "fmtPct",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "fmtSec",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -1430,7 +2186,32 @@
           "isTypeOnly": false
         },
         {
+          "name": "getEnabledBuildFeatures",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isDebugAuditEnabled",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isoToUnixSec",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "jaccardBps",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "loadAuditBotStore",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseProfileNumber",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -1458,13 +2239,26 @@
           "name": "runAudit",
           "kind": "reexport",
           "isTypeOnly": false
+        },
+        {
+          "name": "shareToTopWinBps",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "toCanonicalStem",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "writeAuditRunDiff",
+          "kind": "reexport",
+          "isTypeOnly": false
         }
       ],
-      "starReExports": [
-        "./src/audit/branded.ts",
-        "./src/audit/pattern-variants.ts"
-      ],
+      "starReExports": [],
       "localImports": [
+        "src/audit/audit-diff",
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
         "src/audit/branded",
@@ -1473,15 +2267,18 @@
         "src/audit/lookalikes-tool",
         "src/audit/pattern-variants",
         "src/audit/policy",
+        "src/audit/profiling-format",
         "src/audit/run",
-        "src/bot/store"
+        "src/bot/store",
+        "src/core/build-features"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 1,
-      "fanOut": 10,
+      "fanOut": 13,
       "brandingSymbols": [
         "AUDIT_DOMAIN_BRANDING",
+        "Brand",
         "DomainBranding",
         "HexColor",
         "ResolvedDomainBranding",
@@ -1640,7 +2437,7 @@
       "path": "scripts/build-branding-showcase.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 329,
+      "lineCount": 435,
       "isTest": false,
       "exportNames": [
         "buildBrandingShowcaseHtml",
@@ -1672,6 +2469,7 @@
       ],
       "starReExports": [],
       "localImports": [
+        "src/audit/branding-audit",
         "src/audit/domain-art",
         "src/audit/domains",
         "src/core/artifact-provenance",
@@ -1683,11 +2481,55 @@
         "node:path"
       ],
       "fanIn": 1,
-      "fanOut": 4,
+      "fanOut": 5,
       "brandingSymbols": [
         "buildBrandingShowcaseHtml",
         "checkBrandingShowcaseDrift"
       ],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/build-css",
+      "path": "scripts/build-css.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 86,
+      "isTest": false,
+      "exportNames": [
+        "GENERATED_CSS_REL_PATH",
+        "SHARED_CSS_SOURCES",
+        "renderCompiledCssModule"
+      ],
+      "symbols": [
+        {
+          "name": "GENERATED_CSS_REL_PATH",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "SHARED_CSS_SOURCES",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "renderCompiledCssModule",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/core/browser-targets"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:path"
+      ],
+      "fanIn": 1,
+      "fanOut": 1,
+      "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
@@ -1965,11 +2807,692 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "scripts/build.test",
+      "path": "scripts/build.test.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 304,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "scripts/build"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/build",
+      "path": "scripts/build.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 597,
+      "isTest": false,
+      "exportNames": [
+        "AotConsumerVerification",
+        "BUILD_FEATURE_FLAGS",
+        "BuildArtifactSummary",
+        "BuildFeatureFlag",
+        "CLI_ENTRYPOINTS",
+        "PackedTarballSummary",
+        "ParsedBuildCliArgs",
+        "ProductionBuildOptions",
+        "ProductionBuildSummary",
+        "packLibraryTarball",
+        "parseBuildArgs",
+        "runProductionBuild",
+        "verifyBuiltLibraryConsumer"
+      ],
+      "symbols": [
+        {
+          "name": "AotConsumerVerification",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "BUILD_FEATURE_FLAGS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "BuildArtifactSummary",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "BuildFeatureFlag",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "CLI_ENTRYPOINTS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "PackedTarballSummary",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ParsedBuildCliArgs",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ProductionBuildOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ProductionBuildSummary",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "packLibraryTarball",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseBuildArgs",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "runProductionBuild",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "verifyBuiltLibraryConsumer",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/core/artifact-provenance",
+        "src/core/browser-targets"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 1,
+      "fanOut": 2,
+      "brandingSymbols": [
+        "BuildArtifactSummary"
+      ],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bun-v1.5-build-advanced-showcase.test",
+      "path": "scripts/bun-v1.5-build-advanced-showcase.test.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 38,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "scripts/bun-v1.5-build-advanced-showcase"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bun-v1.5-build-advanced-showcase",
+      "path": "scripts/bun-v1.5-build-advanced-showcase.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 295,
+      "isTest": false,
+      "exportNames": [
+        "BuildAdvancedShowcaseResult",
+        "printBuildAdvancedShowcase",
+        "runBuildAdvancedShowcase"
+      ],
+      "symbols": [
+        {
+          "name": "BuildAdvancedShowcaseResult",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "printBuildAdvancedShowcase",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "runBuildAdvancedShowcase",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 1,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bun-v1.5-build-options-showcase.test",
+      "path": "scripts/bun-v1.5-build-options-showcase.test.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 75,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "scripts/bun-v1.5-build-options-showcase"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bun-v1.5-build-options-showcase",
+      "path": "scripts/bun-v1.5-build-options-showcase.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 338,
+      "isTest": false,
+      "exportNames": [
+        "BuildOptionsShowcaseResult",
+        "printBuildOptionsShowcase",
+        "runBuildOptionsShowcase"
+      ],
+      "symbols": [
+        {
+          "name": "BuildOptionsShowcaseResult",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "printBuildOptionsShowcase",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "runBuildOptionsShowcase",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 1,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bun-v1.5-build-showcase.test",
+      "path": "scripts/bun-v1.5-build-showcase.test.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 33,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "scripts/bun-v1.5-build-showcase"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bun-v1.5-build-showcase",
+      "path": "scripts/bun-v1.5-build-showcase.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 237,
+      "isTest": false,
+      "exportNames": [
+        "BuildShowcaseResult",
+        "printBuildShowcase",
+        "runBuildShowcase"
+      ],
+      "symbols": [
+        {
+          "name": "BuildShowcaseResult",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "printBuildShowcase",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "runBuildShowcase",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 1,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bun-v1.5-compat-showcase.test",
+      "path": "scripts/bun-v1.5-compat-showcase.test.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 21,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "scripts/bun-v1.5-compat-showcase"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bun-v1.5-compat-showcase",
+      "path": "scripts/bun-v1.5-compat-showcase.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 163,
+      "isTest": false,
+      "exportNames": [
+        "CompatShowcaseResult",
+        "printCompatShowcase",
+        "runCompatShowcase"
+      ],
+      "symbols": [
+        {
+          "name": "CompatShowcaseResult",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "printCompatShowcase",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "runCompatShowcase",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 1,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bun-v1.5-import-suffixes.test",
+      "path": "scripts/bun-v1.5-import-suffixes.test.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 16,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "scripts/bun-v1.5-import-suffixes"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bun-v1.5-import-suffixes",
+      "path": "scripts/bun-v1.5-import-suffixes.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 119,
+      "isTest": false,
+      "exportNames": [
+        "ImportSuffixShowcaseResult",
+        "printImportSuffixShowcase",
+        "runImportSuffixShowcase"
+      ],
+      "symbols": [
+        {
+          "name": "ImportSuffixShowcaseResult",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "printImportSuffixShowcase",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "runImportSuffixShowcase",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/domain-art"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:fs/promises",
+        "node:os",
+        "node:path",
+        "node:url"
+      ],
+      "fanIn": 1,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bun-v1.5-optimize-imports-showcase.test",
+      "path": "scripts/bun-v1.5-optimize-imports-showcase.test.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 22,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "scripts/bun-v1.5-optimize-imports-showcase"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bun-v1.5-optimize-imports-showcase",
+      "path": "scripts/bun-v1.5-optimize-imports-showcase.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 233,
+      "isTest": false,
+      "exportNames": [
+        "OptimizeImportsShowcaseResult",
+        "printOptimizeImportsShowcase",
+        "runOptimizeImportsShowcase"
+      ],
+      "symbols": [
+        {
+          "name": "OptimizeImportsShowcaseResult",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "printOptimizeImportsShowcase",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "runOptimizeImportsShowcase",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [
+        "./all.js"
+      ],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 1,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bun-v1.5-repl-showcase.test",
+      "path": "scripts/bun-v1.5-repl-showcase.test.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 13,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "scripts/bun-v1.5-repl-showcase"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bun-v1.5-repl-showcase",
+      "path": "scripts/bun-v1.5-repl-showcase.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 47,
+      "isTest": false,
+      "exportNames": [
+        "ReplShowcaseResult",
+        "printReplShowcase",
+        "runReplShowcase"
+      ],
+      "symbols": [
+        {
+          "name": "ReplShowcaseResult",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "printReplShowcase",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "runReplShowcase",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 1,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bun-v1.5-routing-showcase.test",
+      "path": "scripts/bun-v1.5-routing-showcase.test.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 43,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "scripts/bun-v1.5-routing-showcase"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bun-v1.5-routing-showcase",
+      "path": "scripts/bun-v1.5-routing-showcase.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 161,
+      "isTest": false,
+      "exportNames": [
+        "RoutingShowcaseResult",
+        "printRoutingShowcase",
+        "runRoutingShowcase"
+      ],
+      "symbols": [
+        {
+          "name": "RoutingShowcaseResult",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "printRoutingShowcase",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "runRoutingShowcase",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 1,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "scripts/bun-v1.5-showcase.test",
       "path": "scripts/bun-v1.5-showcase.test.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 28,
+      "lineCount": 35,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -1993,7 +3516,7 @@
       "path": "scripts/bun-v1.5-showcase.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 172,
+      "lineCount": 217,
       "isTest": false,
       "exportNames": [
         "ShowcaseResult",
@@ -2023,6 +3546,138 @@
       "externalImports": [
         "bun:sqlite",
         "node:diagnostics_channel"
+      ],
+      "fanIn": 1,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bun-v1.5-urlpattern-showcase.test",
+      "path": "scripts/bun-v1.5-urlpattern-showcase.test.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 19,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "scripts/bun-v1.5-urlpattern-showcase"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bun-v1.5-urlpattern-showcase",
+      "path": "scripts/bun-v1.5-urlpattern-showcase.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 80,
+      "isTest": false,
+      "exportNames": [
+        "UrlPatternShowcaseResult",
+        "printUrlPatternShowcase",
+        "runUrlPatternShowcase"
+      ],
+      "symbols": [
+        {
+          "name": "UrlPatternShowcaseResult",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "printUrlPatternShowcase",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "runUrlPatternShowcase",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 1,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bun-v1.5-vitest-showcase.test",
+      "path": "scripts/bun-v1.5-vitest-showcase.test.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 13,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "scripts/bun-v1.5-vitest-showcase"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bun-v1.5-vitest-showcase",
+      "path": "scripts/bun-v1.5-vitest-showcase.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 67,
+      "isTest": false,
+      "exportNames": [
+        "VitestShowcaseResult",
+        "printVitestShowcase",
+        "runVitestShowcase"
+      ],
+      "symbols": [
+        {
+          "name": "VitestShowcaseResult",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "printVitestShowcase",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "runVitestShowcase",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:fs/promises",
+        "node:os",
+        "node:path"
       ],
       "fanIn": 1,
       "fanOut": 0,
@@ -2224,6 +3879,29 @@
       "externalImports": [
         "./bookdeskops-mcp.worker.js",
         "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/compile-audit-pgo",
+      "path": "scripts/compile-audit-pgo.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 80,
+      "isTest": false,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:fs",
+        "node:path"
       ],
       "fanIn": 0,
       "fanOut": 0,
@@ -2638,10 +4316,92 @@
       "externalImports": [
         "node:fs/promises"
       ],
-      "fanIn": 4,
+      "fanIn": 5,
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 2127,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/audit-diff.test",
+      "path": "src/audit/audit-diff.test.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 70,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/audit-diff"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/audit-diff",
+      "path": "src/audit/audit-diff.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 124,
+      "isTest": false,
+      "exportNames": [
+        "AUDIT_DIFF_METRICS",
+        "AuditMetricDelta",
+        "AuditRunDiff",
+        "diffAuditRunSummaries",
+        "writeAuditRunDiff"
+      ],
+      "symbols": [
+        {
+          "name": "AUDIT_DIFF_METRICS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "AuditMetricDelta",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "AuditRunDiff",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "diffAuditRunSummaries",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "writeAuditRunDiff",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:fs/promises",
+        "node:path"
+      ],
+      "fanIn": 2,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -2754,7 +4514,7 @@
       "path": "src/audit/audit-tools.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 2640,
+      "lineCount": 2647,
       "isTest": false,
       "exportNames": [
         "AuditToolContext",
@@ -2902,7 +4662,7 @@
       "fanIn": 15,
       "fanOut": 14,
       "brandingSymbols": [],
-      "bundledBytes": 254982,
+      "bundledBytes": 255492,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/codebase-insights",
@@ -3072,6 +4832,139 @@
         "src/audit/math",
         "src/audit/scoring"
       ],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/brand-candidates",
+      "path": "src/audit/brand-candidates.ts",
+      "area": "src/audit",
+      "layer": "audit-tools-and-brands",
+      "lineCount": 419,
+      "isTest": false,
+      "exportNames": [
+        "BRAND_CANDIDATE_COLUMNS",
+        "BrandCandidateReport",
+        "BrandCandidateRow",
+        "BrandChannelCoverage",
+        "BrandCoverageEntry",
+        "BuildBrandCandidateInput",
+        "CandidateSeverity",
+        "buildBrandCandidateReport",
+        "buildCustomerBrandRatingsCsv",
+        "writeBrandCoverageOutputs"
+      ],
+      "symbols": [
+        {
+          "name": "BRAND_CANDIDATE_COLUMNS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "BrandCandidateReport",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "BrandCandidateRow",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "BrandChannelCoverage",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "BrandCoverageEntry",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "BuildBrandCandidateInput",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "CandidateSeverity",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "buildBrandCandidateReport",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildCustomerBrandRatingsCsv",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "writeBrandCoverageOutputs",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/atomic-write",
+        "src/audit/csv",
+        "src/audit/domain-ratings",
+        "src/audit/math"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:path"
+      ],
+      "fanIn": 3,
+      "fanOut": 4,
+      "brandingSymbols": [
+        "BRAND_CANDIDATE_COLUMNS",
+        "BrandCandidateReport",
+        "BrandCandidateRow",
+        "BrandChannelCoverage",
+        "BrandCoverageEntry",
+        "BuildBrandCandidateInput",
+        "buildBrandCandidateReport",
+        "buildCustomerBrandRatingsCsv",
+        "writeBrandCoverageOutputs"
+      ],
+      "bundledBytes": 26688,
+      "metafileStaticDeps": [
+        "src/audit/atomic-write",
+        "src/audit/csv",
+        "src/audit/domain-ratings",
+        "src/audit/math"
+      ],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/brand-coverage.test",
+      "path": "src/audit/brand-coverage.test.ts",
+      "area": "src/audit",
+      "layer": "audit-tools-and-brands",
+      "lineCount": 230,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/brand-candidates",
+        "src/audit/domain-ratings",
+        "src/audit/domains"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 3,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
     {
@@ -3358,6 +5251,169 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/audit/branding-audit",
+      "path": "src/audit/branding-audit.ts",
+      "area": "src/audit",
+      "layer": "audit-tools-and-brands",
+      "lineCount": 131,
+      "isTest": false,
+      "exportNames": [
+        "AccentPairDistance",
+        "BrandingCollisionReport",
+        "MIN_ACCENT_RGB_DISTANCE",
+        "auditBrandingCollisions",
+        "buildNamespacedBrandCssVars"
+      ],
+      "symbols": [
+        {
+          "name": "AccentPairDistance",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "BrandingCollisionReport",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "MIN_ACCENT_RGB_DISTANCE",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "auditBrandingCollisions",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildNamespacedBrandCssVars",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/domain-art",
+        "src/audit/domains"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 1,
+      "fanOut": 2,
+      "brandingSymbols": [
+        "AccentPairDistance",
+        "BrandingCollisionReport",
+        "MIN_ACCENT_RGB_DISTANCE",
+        "auditBrandingCollisions",
+        "buildNamespacedBrandCssVars"
+      ],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/bun-native.test",
+      "path": "src/audit/bun-native.test.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 69,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/bun-native"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/bun-native",
+      "path": "src/audit/bun-native.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 114,
+      "isTest": false,
+      "exportNames": [
+        "DEFAULT_BUNDLE_FILES",
+        "buildAuditZipBundle",
+        "createCachedAuditZipResponder",
+        "diffAuditRuns"
+      ],
+      "symbols": [
+        {
+          "name": "DEFAULT_BUNDLE_FILES",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildAuditZipBundle",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "createCachedAuditZipResponder",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "diffAuditRuns",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun",
+        "node:fs",
+        "node:fs/promises",
+        "node:path"
+      ],
+      "fanIn": 2,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 2792,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/canonical-siblings.test",
+      "path": "src/audit/canonical-siblings.test.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 122,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/profiling-engine"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/audit/checks",
       "path": "src/audit/checks.ts",
       "area": "src/audit",
@@ -3630,7 +5686,7 @@
       "path": "src/audit/codebase-insights.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 548,
+      "lineCount": 555,
       "isTest": false,
       "exportNames": [
         "BrandingConstantConflict",
@@ -3742,14 +5798,15 @@
       "dynamicLocalImports": [],
       "externalImports": [
         "node:fs",
-        "node:path"
+        "node:path",
+        "node:url"
       ],
       "fanIn": 4,
       "fanOut": 4,
       "brandingSymbols": [
         "BrandingConstantConflict"
       ],
-      "bundledBytes": 49207,
+      "bundledBytes": 50113,
       "metafileStaticDeps": [
         "src/core/artifact-provenance",
         "src/core/coerce",
@@ -3813,7 +5870,7 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 6,
+      "fanIn": 7,
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 2223,
@@ -3825,7 +5882,7 @@
       "path": "src/audit/customer-audit.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 456,
+      "lineCount": 464,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -3854,7 +5911,7 @@
       "path": "src/audit/customer-audit.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 986,
+      "lineCount": 1028,
       "isTest": false,
       "exportNames": [
         "CUSTOMER_AUDIT_COLUMNS",
@@ -3990,7 +6047,9 @@
       "localImports": [
         "src/audit/atomic-write",
         "src/audit/csv",
+        "src/audit/domain-ratings",
         "src/audit/fantasy402",
+        "src/audit/math",
         "src/core/coerce",
         "src/mcp/client"
       ],
@@ -4001,13 +6060,15 @@
         "node:path"
       ],
       "fanIn": 10,
-      "fanOut": 5,
+      "fanOut": 7,
       "brandingSymbols": [],
-      "bundledBytes": 89643,
+      "bundledBytes": 92451,
       "metafileStaticDeps": [
         "src/audit/atomic-write",
         "src/audit/csv",
+        "src/audit/domain-ratings",
         "src/audit/fantasy402",
+        "src/audit/math",
         "src/core/coerce",
         "src/mcp/client"
       ],
@@ -4303,7 +6364,7 @@
       "path": "src/audit/domain-art.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 482,
+      "lineCount": 543,
       "isTest": false,
       "exportNames": [
         "APP_ICON_SIZES",
@@ -4315,6 +6376,8 @@
         "computeAssetEtag",
         "convertBadgeImageFile",
         "encodeRgbaPng",
+        "getStaticAppLogoPng",
+        "getStaticFaviconIco",
         "matchesIfNoneMatch",
         "renderAppIconImage",
         "renderDomainBadgeImage",
@@ -4367,6 +6430,16 @@
           "isTypeOnly": false
         },
         {
+          "name": "getStaticAppLogoPng",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "getStaticFaviconIco",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "matchesIfNoneMatch",
           "kind": "function",
           "isTypeOnly": false
@@ -4395,15 +6468,16 @@
       "externalImports": [
         "node:zlib"
       ],
-      "fanIn": 12,
+      "fanIn": 14,
       "fanOut": 1,
       "brandingSymbols": [
         "APP_ICON_SIZES",
         "BRAND_BADGE_SIZES",
         "clampBrandImageSize",
+        "getStaticFaviconIco",
         "renderAppIconImage"
       ],
-      "bundledBytes": 25168,
+      "bundledBytes": 27398,
       "metafileStaticDeps": [
         "src/audit/domains"
       ],
@@ -4437,11 +6511,125 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/audit/domain-ratings",
+      "path": "src/audit/domain-ratings.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 242,
+      "isTest": false,
+      "exportNames": [
+        "BrandMapFields",
+        "CUSTOMER_DOMAIN_RATING_COLUMNS",
+        "CustomerAuditDomainCoverage",
+        "CustomerDomainRatingRow",
+        "DomainRatingTier",
+        "allBrandMapFields",
+        "brandMapFields",
+        "buildCustomerAuditByDomain",
+        "buildCustomerDomainRatings",
+        "customerDomainPresent",
+        "customerDomainSeverity",
+        "customerDomainTier",
+        "domainChannelLabel",
+        "isAuditDomainIdForRating"
+      ],
+      "symbols": [
+        {
+          "name": "BrandMapFields",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "CUSTOMER_DOMAIN_RATING_COLUMNS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "CustomerAuditDomainCoverage",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "CustomerDomainRatingRow",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "DomainRatingTier",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "allBrandMapFields",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "brandMapFields",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildCustomerAuditByDomain",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildCustomerDomainRatings",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "customerDomainPresent",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "customerDomainSeverity",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "customerDomainTier",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "domainChannelLabel",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isAuditDomainIdForRating",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/domains"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 4,
+      "fanOut": 1,
+      "brandingSymbols": [
+        "BrandMapFields",
+        "allBrandMapFields",
+        "brandMapFields"
+      ],
+      "bundledBytes": 16557,
+      "metafileStaticDeps": [
+        "src/audit/domains"
+      ],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/audit/domains",
       "path": "src/audit/domains.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 221,
+      "lineCount": 243,
       "isTest": false,
       "exportNames": [
         "AUDIT_DOMAINS",
@@ -4449,6 +6637,7 @@
         "AUDIT_DOMAIN_ADAPTER_LIST",
         "AUDIT_DOMAIN_BRANDING",
         "AUDIT_DOMAIN_LIST",
+        "AUDIT_DOMAIN_SVG",
         "AUDIT_DOMAIN_TABS",
         "AUDIT_DOMAIN_TABS_LIST",
         "AUDIT_DOMAIN_VIEWS",
@@ -4478,6 +6667,7 @@
         "managerToolsBetHistoryUrl",
         "normalizeAuditDomain",
         "normalizeAuditDomainFilter",
+        "renderDomainIcon",
         "resolveDomainBranding"
       ],
       "symbols": [
@@ -4503,6 +6693,11 @@
         },
         {
           "name": "AUDIT_DOMAIN_LIST",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "AUDIT_DOMAIN_SVG",
           "kind": "const",
           "isTypeOnly": false
         },
@@ -4652,6 +6847,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "renderDomainIcon",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "resolveDomainBranding",
           "kind": "function",
           "isTypeOnly": false
@@ -4666,7 +6866,7 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 23,
+      "fanIn": 26,
       "fanOut": 4,
       "brandingSymbols": [
         "AUDIT_DOMAIN_BRANDING",
@@ -4675,9 +6875,10 @@
         "ResolvedDomainBranding",
         "getDomainBranding",
         "isHexColor",
+        "renderDomainIcon",
         "resolveDomainBranding"
       ],
-      "bundledBytes": 13695,
+      "bundledBytes": 16959,
       "metafileStaticDeps": [
         "src/audit/domain-adapters/fantasy402",
         "src/audit/domain-adapters/gsbuilder",
@@ -4866,7 +7067,7 @@
       "path": "src/audit/fantasy402.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1317,
+      "lineCount": 1315,
       "isTest": false,
       "exportNames": [
         "CROSS_DOMAIN_CONNECTION_COLUMNS",
@@ -5020,6 +7221,7 @@
       "localImports": [
         "src/audit/atomic-write",
         "src/audit/csv",
+        "src/audit/math",
         "src/core/coerce"
       ],
       "dynamicLocalImports": [],
@@ -5029,12 +7231,13 @@
         "node:path"
       ],
       "fanIn": 13,
-      "fanOut": 3,
+      "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 108954,
+      "bundledBytes": 109005,
       "metafileStaticDeps": [
         "src/audit/atomic-write",
         "src/audit/csv",
+        "src/audit/math",
         "src/core/coerce"
       ],
       "metafileDynamicDeps": []
@@ -5188,7 +7391,7 @@
       "brandingSymbols": [
         "ArtifactFreshness"
       ],
-      "bundledBytes": 1697,
+      "bundledBytes": 4933,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -5197,7 +7400,7 @@
       "path": "src/audit/html.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 7200,
+      "lineCount": 7186,
       "isTest": false,
       "exportNames": [
         "HtmlReportData",
@@ -5241,24 +7444,28 @@
       ],
       "starReExports": [],
       "localImports": [
+        "src/audit/brand-candidates",
         "src/audit/branded",
         "src/audit/domains",
         "src/audit/math",
         "src/audit/patterns",
-        "src/audit/sport-league"
+        "src/audit/sport-league",
+        "src/core/compiled-css.generated"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 7,
-      "fanOut": 5,
+      "fanOut": 7,
       "brandingSymbols": [],
-      "bundledBytes": 739350,
+      "bundledBytes": 714927,
       "metafileStaticDeps": [
+        "src/audit/brand-candidates",
         "src/audit/branded",
         "src/audit/domains",
         "src/audit/math",
         "src/audit/patterns",
-        "src/audit/sport-league"
+        "src/audit/sport-league",
+        "src/core/compiled-css.generated"
       ],
       "metafileDynamicDeps": []
     },
@@ -5439,7 +7646,7 @@
       "path": "src/audit/lookalikes-tool.ts",
       "area": "src/audit",
       "layer": "audit-lookalikes",
-      "lineCount": 559,
+      "lineCount": 557,
       "isTest": false,
       "exportNames": [
         "AttributionFeature",
@@ -5527,20 +7734,22 @@
       "localImports": [
         "src/audit/branded",
         "src/audit/lookalikes",
+        "src/audit/math",
         "src/audit/pattern-variants",
         "src/core/coerce"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 4,
-      "fanOut": 4,
+      "fanOut": 5,
       "brandingSymbols": [
         "RoiConfidenceInterval"
       ],
-      "bundledBytes": 46641,
+      "bundledBytes": 46455,
       "metafileStaticDeps": [
         "src/audit/branded",
         "src/audit/lookalikes",
+        "src/audit/math",
         "src/audit/pattern-variants",
         "src/core/coerce"
       ],
@@ -5673,13 +7882,14 @@
       "path": "src/audit/math.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 53,
+      "lineCount": 57,
       "isTest": false,
       "exportNames": [
         "benjaminiHochberg",
         "clamp",
         "normalCdf",
         "round",
+        "round2",
         "safeDivide",
         "upperTailP"
       ],
@@ -5705,6 +7915,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "round2",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "safeDivide",
           "kind": "function",
           "isTypeOnly": false
@@ -5719,10 +7934,10 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 16,
+      "fanIn": 24,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 4086,
+      "bundledBytes": 4287,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -6191,7 +8406,7 @@
       "path": "src/audit/ppm-html.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 2644,
+      "lineCount": 2544,
       "isTest": false,
       "exportNames": [
         "buildPpmDossierHtml",
@@ -6213,18 +8428,20 @@
       "localImports": [
         "src/audit/domains",
         "src/audit/html",
-        "src/audit/math"
+        "src/audit/math",
+        "src/core/compiled-css.generated"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
-      "fanOut": 3,
+      "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 182772,
+      "bundledBytes": 160292,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/audit/html",
-        "src/audit/math"
+        "src/audit/math",
+        "src/core/compiled-css.generated"
       ],
       "metafileDynamicDeps": []
     },
@@ -6233,7 +8450,7 @@
       "path": "src/audit/ppm.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 2520,
+      "lineCount": 2548,
       "isTest": false,
       "exportNames": [
         "PpmCoBetChainRow",
@@ -6368,7 +8585,7 @@
       "fanIn": 6,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 201870,
+      "bundledBytes": 204630,
       "metafileStaticDeps": [
         "src/audit/cluster-id",
         "src/audit/linkage",
@@ -6595,7 +8812,7 @@
       "path": "src/audit/profiling-cli.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 511,
+      "lineCount": 486,
       "isTest": false,
       "exportNames": [
         "profileRowToJson",
@@ -6635,6 +8852,7 @@
       "localImports": [
         "src/audit/audit-tools",
         "src/audit/lookalikes",
+        "src/audit/profiling-format",
         "src/audit/slice-analytics",
         "src/bot/store"
       ],
@@ -6642,13 +8860,14 @@
       "externalImports": [
         "node:path"
       ],
-      "fanIn": 3,
-      "fanOut": 4,
+      "fanIn": 4,
+      "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 16113,
+      "bundledBytes": 15368,
       "metafileStaticDeps": [
         "src/audit/audit-tools",
         "src/audit/lookalikes",
+        "src/audit/profiling-format",
         "src/audit/slice-analytics",
         "src/bot/store"
       ],
@@ -6659,7 +8878,7 @@
       "path": "src/audit/profiling-data.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 661,
+      "lineCount": 663,
       "isTest": false,
       "exportNames": [
         "CachedLegsEnvelope",
@@ -6830,6 +9049,7 @@
       "starReExports": [],
       "localImports": [
         "src/audit/market-registry",
+        "src/audit/math",
         "src/audit/ppm",
         "src/core/coerce"
       ],
@@ -6838,14 +9058,16 @@
         "node:crypto",
         "node:fs",
         "node:fs/promises",
-        "node:path"
+        "node:path",
+        "node:url"
       ],
       "fanIn": 9,
-      "fanOut": 3,
+      "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 49071,
+      "bundledBytes": 49380,
       "metafileStaticDeps": [
         "src/audit/market-registry",
+        "src/audit/math",
         "src/audit/ppm",
         "src/core/coerce"
       ],
@@ -6856,7 +9078,7 @@
       "path": "src/audit/profiling-engine.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 1363,
+      "lineCount": 1345,
       "isTest": false,
       "exportNames": [
         "BuildProfilingDatasetInput",
@@ -7018,6 +9240,7 @@
         "src/audit/customer-audit",
         "src/audit/fantasy402",
         "src/audit/load",
+        "src/audit/math",
         "src/audit/normalize",
         "src/audit/ppm",
         "src/audit/profiling-data",
@@ -7030,15 +9253,16 @@
         "node:fs",
         "node:fs/promises"
       ],
-      "fanIn": 6,
-      "fanOut": 10,
+      "fanIn": 7,
+      "fanOut": 11,
       "brandingSymbols": [],
-      "bundledBytes": 78735,
+      "bundledBytes": 75087,
       "metafileStaticDeps": [
         "src/audit/clv",
         "src/audit/customer-audit",
         "src/audit/fantasy402",
         "src/audit/load",
+        "src/audit/math",
         "src/audit/normalize",
         "src/audit/ppm",
         "src/audit/profiling-data",
@@ -7046,6 +9270,83 @@
         "src/core/coerce",
         "src/mcp/client"
       ],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/profiling-format.test",
+      "path": "src/audit/profiling-format.test.ts",
+      "area": "src/audit",
+      "layer": "audit-profiling",
+      "lineCount": 41,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/profiling-cli",
+        "src/audit/profiling-format"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 2,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/profiling-format",
+      "path": "src/audit/profiling-format.ts",
+      "area": "src/audit",
+      "layer": "audit-profiling",
+      "lineCount": 61,
+      "isTest": false,
+      "exportNames": [
+        "PROFILE_STRING_FIELDS",
+        "fmtBps",
+        "fmtPct",
+        "fmtSec",
+        "parseProfileNumber"
+      ],
+      "symbols": [
+        {
+          "name": "PROFILE_STRING_FIELDS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "fmtBps",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "fmtPct",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "fmtSec",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseProfileNumber",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 3,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 1196,
+      "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
     {
@@ -7430,7 +9731,7 @@
       "path": "src/audit/report.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1996,
+      "lineCount": 2196,
       "isTest": false,
       "exportNames": [
         "AuditOutputs",
@@ -7451,6 +9752,7 @@
       "starReExports": [],
       "localImports": [
         "src/audit/atomic-write",
+        "src/audit/brand-candidates",
         "src/audit/csv",
         "src/audit/customer-audit",
         "src/audit/fantasy402",
@@ -7466,11 +9768,12 @@
         "node:path"
       ],
       "fanIn": 2,
-      "fanOut": 9,
+      "fanOut": 10,
       "brandingSymbols": [],
-      "bundledBytes": 81814,
+      "bundledBytes": 95210,
       "metafileStaticDeps": [
         "src/audit/atomic-write",
+        "src/audit/brand-candidates",
         "src/audit/csv",
         "src/audit/customer-audit",
         "src/audit/fantasy402",
@@ -7583,7 +9886,7 @@
       "fanIn": 2,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 4115,
+      "bundledBytes": 4119,
       "metafileStaticDeps": [
         "src/core/coerce"
       ],
@@ -7809,7 +10112,7 @@
       "path": "src/audit/slice-analytics.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 1024,
+      "lineCount": 1025,
       "isTest": false,
       "exportNames": [
         "AggregateSlicesArgs",
@@ -7937,15 +10240,17 @@
       ],
       "starReExports": [],
       "localImports": [
+        "src/audit/math",
         "src/audit/profiling-data"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 10,
-      "fanOut": 1,
+      "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 69420,
+      "bundledBytes": 69231,
       "metafileStaticDeps": [
+        "src/audit/math",
         "src/audit/profiling-data"
       ],
       "metafileDynamicDeps": []
@@ -7995,7 +10300,7 @@
       "path": "src/audit/statistics.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 176,
+      "lineCount": 177,
       "isTest": false,
       "exportNames": [
         "PlayerStatisticalRow",
@@ -8035,7 +10340,7 @@
       "fanIn": 2,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 8218,
+      "bundledBytes": 8210,
       "metafileStaticDeps": [
         "src/audit/math",
         "src/audit/scoring"
@@ -8269,7 +10574,7 @@
       "path": "src/audit/winner-breakdowns.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1181,
+      "lineCount": 1179,
       "isTest": false,
       "exportNames": [
         "WINNER_BREAKDOWN_COLUMNS",
@@ -8399,6 +10704,7 @@
       "localImports": [
         "src/audit/csv",
         "src/audit/market-registry",
+        "src/audit/math",
         "src/audit/scoring",
         "src/core/coerce"
       ],
@@ -8408,15 +10714,144 @@
         "node:path"
       ],
       "fanIn": 5,
-      "fanOut": 4,
+      "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 106974,
+      "bundledBytes": 106695,
       "metafileStaticDeps": [
         "src/audit/csv",
         "src/audit/market-registry",
+        "src/audit/math",
         "src/audit/scoring",
         "src/core/coerce"
       ],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/bot/api-guard.test",
+      "path": "src/bot/api-guard.test.ts",
+      "area": "src/bot",
+      "layer": "bot-handlers-core",
+      "lineCount": 134,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/bot/api-guard",
+        "src/bot/webapp",
+        "src/test-support/test-store"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 3,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/bot/api-guard",
+      "path": "src/bot/api-guard.ts",
+      "area": "src/bot",
+      "layer": "bot-handlers-core",
+      "lineCount": 252,
+      "isTest": false,
+      "exportNames": [
+        "ApiGuardConfig",
+        "DEFAULT_CORS_HEADERS",
+        "RateLimitBucket",
+        "RateLimitResult",
+        "TrustedProxyHeader",
+        "createApiGuard",
+        "createRateLimiter",
+        "encodeApiKeyBytes",
+        "extractHeaderApiKey",
+        "hasInvalidRouteParamChars",
+        "isLoopbackIp",
+        "parseTrustedProxyHeader",
+        "verifyApiKey"
+      ],
+      "symbols": [
+        {
+          "name": "ApiGuardConfig",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "DEFAULT_CORS_HEADERS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "RateLimitBucket",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "RateLimitResult",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "TrustedProxyHeader",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "createApiGuard",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "createRateLimiter",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "encodeApiKeyBytes",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "extractHeaderApiKey",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "hasInvalidRouteParamChars",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isLoopbackIp",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseTrustedProxyHeader",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "verifyApiKey",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:crypto"
+      ],
+      "fanIn": 3,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 5513,
+      "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
     {
@@ -8499,7 +10934,7 @@
       "path": "src/bot/audit-handlers.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 3367,
+      "lineCount": 3379,
       "isTest": false,
       "exportNames": [
         "BOT_COMMANDS",
@@ -8596,7 +11031,7 @@
       "fanIn": 18,
       "fanOut": 14,
       "brandingSymbols": [],
-      "bundledBytes": 144978,
+      "bundledBytes": 145325,
       "metafileStaticDeps": [
         "src/audit/cluster-id",
         "src/audit/domains",
@@ -9180,21 +11615,24 @@
       "path": "src/bot/bot.test.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 64,
+      "lineCount": 135,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
       "starReExports": [],
       "localImports": [
         "src/bot/audit-commands",
-        "src/bot/branding"
+        "src/bot/branding",
+        "src/bot/group-qa",
+        "src/bot/telegram-client",
+        "src/bot/telegram-transport"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
         "bun:test"
       ],
       "fanIn": 0,
-      "fanOut": 2,
+      "fanOut": 5,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -9205,7 +11643,7 @@
       "path": "src/bot/branding.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 123,
+      "lineCount": 137,
       "isTest": false,
       "exportNames": [
         "BOT_BRAND",
@@ -9294,7 +11732,35 @@
         "brandFooter",
         "brandMessage"
       ],
-      "bundledBytes": 1131,
+      "bundledBytes": 1280,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/bot/browser-compat.test",
+      "path": "src/bot/browser-compat.test.ts",
+      "area": "src/bot",
+      "layer": "bot-handlers-core",
+      "lineCount": 194,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "scripts/build-css",
+        "src/bot/miniapp-html",
+        "src/core/browser-targets",
+        "src/core/compiled-css.generated"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 4,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -9335,7 +11801,7 @@
       "path": "src/bot/connections.test.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 89,
+      "lineCount": 164,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -9481,7 +11947,7 @@
       "path": "src/bot/export-bundle.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 59,
+      "lineCount": 62,
       "isTest": false,
       "exportNames": [
         "AuditExportBundle",
@@ -9521,7 +11987,7 @@
       "fanIn": 4,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 1278,
+      "bundledBytes": 1361,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -10194,7 +12660,7 @@
       "path": "src/bot/group-qa.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 736,
+      "lineCount": 770,
       "isTest": false,
       "exportNames": [
         "ConnectedGroup",
@@ -10319,10 +12785,10 @@
         "node:fs/promises",
         "node:path"
       ],
-      "fanIn": 7,
+      "fanIn": 8,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 22023,
+      "bundledBytes": 22828,
       "metafileStaticDeps": [
         "src/audit/cluster-id",
         "src/audit/domains"
@@ -10534,7 +13000,7 @@
       "fanIn": 3,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 11141,
+      "bundledBytes": 11157,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -10570,7 +13036,7 @@
       "path": "src/bot/mcp-commands.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 976,
+      "lineCount": 977,
       "isTest": false,
       "exportNames": [
         "McpCommandOptions",
@@ -10639,7 +13105,7 @@
       "fanIn": 6,
       "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 34548,
+      "bundledBytes": 34581,
       "metafileStaticDeps": [
         "src/bot/branding",
         "src/bot/store",
@@ -10650,11 +13116,36 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/bot/miniapp-enhancements.test",
+      "path": "src/bot/miniapp-enhancements.test.ts",
+      "area": "src/bot",
+      "layer": "miniapp-server-ui",
+      "lineCount": 233,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/bot/webapp",
+        "src/test-support/test-store"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 2,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/bot/miniapp-html",
       "path": "src/bot/miniapp-html.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 1463,
+      "lineCount": 1527,
       "isTest": false,
       "exportNames": [
         "buildMiniAppHtml"
@@ -10667,13 +13158,43 @@
         }
       ],
       "starReExports": [],
-      "localImports": [],
+      "localImports": [
+        "src/core/compiled-css.generated"
+      ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 1,
-      "fanOut": 0,
+      "fanIn": 3,
+      "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 108201,
+      "bundledBytes": 109546,
+      "metafileStaticDeps": [
+        "src/core/compiled-css.generated"
+      ],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/bot/miniapp-http2.test",
+      "path": "src/bot/miniapp-http2.test.ts",
+      "area": "src/bot",
+      "layer": "miniapp-server-ui",
+      "lineCount": 70,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/bot/webapp",
+        "src/test-support/test-store"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:http2"
+      ],
+      "fanIn": 0,
+      "fanOut": 2,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -10822,7 +13343,7 @@
       "path": "src/bot/quick-batch.test.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 134,
+      "lineCount": 156,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -10840,10 +13361,38 @@
         "node:fs",
         "node:fs/promises",
         "node:os",
-        "node:path"
+        "node:path",
+        "node:zlib"
       ],
       "fanIn": 0,
       "fanOut": 5,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/bot/routes-audit.test",
+      "path": "src/bot/routes-audit.test.ts",
+      "area": "src/bot",
+      "layer": "bot-handlers-core",
+      "lineCount": 229,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/bot/api-guard",
+        "src/bot/miniapp-html",
+        "src/bot/webapp",
+        "src/test-support/test-store"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 4,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -10923,6 +13472,26 @@
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/bot/status-page",
+      "path": "src/bot/status-page.ts",
+      "area": "src/bot",
+      "layer": "bot-handlers-core",
+      "lineCount": 54,
+      "isTest": false,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 0,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 1225,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -11057,7 +13626,7 @@
       "fanIn": 30,
       "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 67189,
+      "bundledBytes": 67201,
       "metafileStaticDeps": [
         "src/audit/customer-audit",
         "src/audit/domains",
@@ -11117,7 +13686,7 @@
       "path": "src/bot/telegram-client.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 228,
+      "lineCount": 236,
       "isTest": false,
       "exportNames": [
         "InlineKeyboardButton",
@@ -11203,10 +13772,10 @@
       "externalImports": [
         "node:path"
       ],
-      "fanIn": 2,
+      "fanIn": 3,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 4045,
+      "bundledBytes": 4177,
       "metafileStaticDeps": [
         "src/bot/telegram-transport"
       ],
@@ -11248,7 +13817,7 @@
       "path": "src/bot/telegram-transport.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 146,
+      "lineCount": 191,
       "isTest": false,
       "exportNames": [
         "TelegramApiError",
@@ -11282,10 +13851,10 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 5,
+      "fanIn": 6,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 2365,
+      "bundledBytes": 3898,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -11500,13 +14069,14 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 1864,
+      "lineCount": 2503,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
         "MiniAppServerOptions",
         "broadcastMiniAppEvent",
         "createMiniAppFetchHandler",
+        "isLoopbackAddress",
         "startMiniAppServer",
         "verifyTelegramInitData"
       ],
@@ -11532,6 +14102,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "isLoopbackAddress",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "startMiniAppServer",
           "kind": "function",
           "isTypeOnly": false
@@ -11546,13 +14121,16 @@
       "localImports": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
+        "src/audit/bun-native",
         "src/audit/domain-art",
+        "src/audit/domain-ratings",
         "src/audit/domains",
         "src/audit/freshness",
         "src/audit/html",
         "src/audit/lookalikes",
         "src/audit/policy",
         "src/audit/profiling-data",
+        "src/bot/api-guard",
         "src/bot/audit-handlers",
         "src/bot/export-bundle",
         "src/bot/miniapp-html",
@@ -11565,28 +14143,32 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [
+        "./status-page.html",
         "node:crypto",
-        "node:fs",
         "node:fs/promises",
         "node:os",
-        "node:path"
+        "node:path",
+        "node:zlib"
       ],
-      "fanIn": 18,
-      "fanOut": 18,
+      "fanIn": 22,
+      "fanOut": 21,
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 64050,
+      "bundledBytes": 83274,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
+        "src/audit/bun-native",
         "src/audit/domain-art",
+        "src/audit/domain-ratings",
         "src/audit/domains",
         "src/audit/freshness",
         "src/audit/html",
         "src/audit/lookalikes",
         "src/audit/policy",
         "src/audit/profiling-data",
+        "src/bot/api-guard",
         "src/bot/audit-handlers",
         "src/bot/export-bundle",
         "src/bot/miniapp-html",
@@ -11862,7 +14444,7 @@
       "externalImports": [
         "bun"
       ],
-      "fanIn": 9,
+      "fanIn": 10,
       "fanOut": 0,
       "brandingSymbols": [
         "ArtifactProvenanceInfo",
@@ -11940,6 +14522,163 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/core/browser-targets",
+      "path": "src/core/browser-targets.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 101,
+      "isTest": false,
+      "exportNames": [
+        "BROWSERSLIST_QUERIES",
+        "BROWSER_CSS_TARGETS",
+        "BROWSER_CSS_TARGET_CLI",
+        "UNPOLYFILLABLE_CSS_PATTERNS",
+        "applySafariWebkitPrefixes",
+        "compileCssForTargets",
+        "findUnpolyfillableCss"
+      ],
+      "symbols": [
+        {
+          "name": "BROWSERSLIST_QUERIES",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "BROWSER_CSS_TARGETS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "BROWSER_CSS_TARGET_CLI",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "UNPOLYFILLABLE_CSS_PATTERNS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "applySafariWebkitPrefixes",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "compileCssForTargets",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "findUnpolyfillableCss",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:path"
+      ],
+      "fanIn": 3,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/build-cli-root-publicpath.test",
+      "path": "src/core/build-cli-root-publicpath.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 58,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/build-features",
+      "path": "src/core/build-features.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 30,
+      "isTest": false,
+      "exportNames": [
+        "BuildFeatureFlagsSnapshot",
+        "getEnabledBuildFeatures",
+        "isDebugAuditEnabled"
+      ],
+      "symbols": [
+        {
+          "name": "BuildFeatureFlagsSnapshot",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "getEnabledBuildFeatures",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isDebugAuditEnabled",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 1,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/bun-v1.5-contracts.test",
+      "path": "src/core/bun-v1.5-contracts.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 164,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:fs",
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/core/coerce.test",
       "path": "src/core/coerce.test.ts",
       "area": "root",
@@ -12000,6 +14739,46 @@
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 1392,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/compiled-css.generated",
+      "path": "src/core/compiled-css.generated.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 10,
+      "isTest": false,
+      "exportNames": [
+        "DASHBOARD_COMPILED_CSS",
+        "MINIAPP_COMPILED_CSS",
+        "PPM_DOSSIER_COMPILED_CSS"
+      ],
+      "symbols": [
+        {
+          "name": "DASHBOARD_COMPILED_CSS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "MINIAPP_COMPILED_CSS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "PPM_DOSSIER_COMPILED_CSS",
+          "kind": "const",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 4,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 98061,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -12076,6 +14855,55 @@
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/crash-guard",
+      "path": "src/core/crash-guard.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 112,
+      "isTest": false,
+      "exportNames": [
+        "getCrashLogPath",
+        "installCrashGuard",
+        "logCrash",
+        "safeHandler"
+      ],
+      "symbols": [
+        {
+          "name": "getCrashLogPath",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "installCrashGuard",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "logCrash",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "safeHandler",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:fs",
+        "node:path"
+      ],
+      "fanIn": 1,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 2435,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -12304,7 +15132,7 @@
       "path": "src/core/file-loader-attr.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 68,
+      "lineCount": 106,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -12679,6 +15507,31 @@
       "metafileStaticDeps": [
         "src/core/diagnostics-telemetry"
       ],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/sh-loader.test",
+      "path": "src/core/sh-loader.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 49,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
     {
@@ -13082,7 +15935,7 @@
       "path": "src/mcp/client.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 980,
+      "lineCount": 999,
       "isTest": false,
       "exportNames": [
         "CloudflareDocChunk",
@@ -13370,7 +16223,7 @@
       "brandingSymbols": [
         "readDeepWikiContents"
       ],
-      "bundledBytes": 66633,
+      "bundledBytes": 68334,
       "metafileStaticDeps": [
         "src/core/coerce",
         "src/mcp/registry"
@@ -13382,7 +16235,7 @@
       "path": "src/mcp/cloudflare-audit.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1014,
+      "lineCount": 1023,
       "isTest": false,
       "exportNames": [
         "AnalyzeConnectionsInput",
@@ -13542,12 +16395,13 @@
       "externalImports": [
         "node:fs",
         "node:fs/promises",
-        "node:path"
+        "node:path",
+        "node:url"
       ],
       "fanIn": 7,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 94483,
+      "bundledBytes": 95547,
       "metafileStaticDeps": [
         "src/core/coerce",
         "src/mcp/client",
@@ -13670,7 +16524,7 @@
       "path": "src/mcp/mcp.test.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1206,
+      "lineCount": 1250,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -13883,7 +16737,7 @@
         "node:os",
         "node:path"
       ],
-      "fanIn": 10,
+      "fanIn": 14,
       "fanOut": 1,
       "brandingSymbols": [],
       "bundledBytes": 0,
@@ -13959,6 +16813,10 @@
       "to": "bot.ts"
     },
     {
+      "from": "env.d.ts",
+      "to": "env.d.ts"
+    },
+    {
       "from": "index.ts",
       "to": "index.ts"
     },
@@ -13979,12 +16837,60 @@
       "to": "scripts/build-branding-showcase.ts"
     },
     {
+      "from": "scripts/build-css.ts",
+      "to": "scripts/build-css.ts"
+    },
+    {
       "from": "scripts/build-module-map.ts",
       "to": "scripts/build-module-map.ts"
     },
     {
+      "from": "scripts/build.ts",
+      "to": "scripts/build.ts"
+    },
+    {
+      "from": "scripts/bun-v1.5-build-advanced-showcase.ts",
+      "to": "scripts/bun-v1.5-build-advanced-showcase.ts"
+    },
+    {
+      "from": "scripts/bun-v1.5-build-options-showcase.ts",
+      "to": "scripts/bun-v1.5-build-options-showcase.ts"
+    },
+    {
+      "from": "scripts/bun-v1.5-build-showcase.ts",
+      "to": "scripts/bun-v1.5-build-showcase.ts"
+    },
+    {
+      "from": "scripts/bun-v1.5-compat-showcase.ts",
+      "to": "scripts/bun-v1.5-compat-showcase.ts"
+    },
+    {
+      "from": "scripts/bun-v1.5-import-suffixes.ts",
+      "to": "scripts/bun-v1.5-import-suffixes.ts"
+    },
+    {
+      "from": "scripts/bun-v1.5-optimize-imports-showcase.ts",
+      "to": "scripts/bun-v1.5-optimize-imports-showcase.ts"
+    },
+    {
+      "from": "scripts/bun-v1.5-repl-showcase.ts",
+      "to": "scripts/bun-v1.5-repl-showcase.ts"
+    },
+    {
+      "from": "scripts/bun-v1.5-routing-showcase.ts",
+      "to": "scripts/bun-v1.5-routing-showcase.ts"
+    },
+    {
       "from": "scripts/bun-v1.5-showcase.ts",
       "to": "scripts/bun-v1.5-showcase.ts"
+    },
+    {
+      "from": "scripts/bun-v1.5-urlpattern-showcase.ts",
+      "to": "scripts/bun-v1.5-urlpattern-showcase.ts"
+    },
+    {
+      "from": "scripts/bun-v1.5-vitest-showcase.ts",
+      "to": "scripts/bun-v1.5-vitest-showcase.ts"
     },
     {
       "from": "scripts/bundle-brand-assets.ts",
@@ -13993,6 +16899,10 @@
     {
       "from": "scripts/check-coverage.ts",
       "to": "scripts/check-coverage.ts"
+    },
+    {
+      "from": "scripts/compile-audit-pgo.ts",
+      "to": "scripts/compile-audit-pgo.ts"
     },
     {
       "from": "scripts/configure-telegram-bot.ts",
@@ -14031,6 +16941,10 @@
       "to": "src/engine/atomic-write.ts"
     },
     {
+      "from": "src/audit/audit-diff.ts",
+      "to": "src/engine/audit-diff.ts"
+    },
+    {
       "from": "src/audit/audit-tool-definitions.ts",
       "to": "src/tools/audit-tool-definitions.ts"
     },
@@ -14043,8 +16957,20 @@
       "to": "src/engine/betlog-meta.ts"
     },
     {
+      "from": "src/audit/brand-candidates.ts",
+      "to": "src/engine/brand-candidates.ts"
+    },
+    {
       "from": "src/audit/branded.ts",
       "to": "src/core/branded.ts"
+    },
+    {
+      "from": "src/audit/branding-audit.ts",
+      "to": "src/engine/branding-audit.ts"
+    },
+    {
+      "from": "src/audit/bun-native.ts",
+      "to": "src/engine/bun-native.ts"
     },
     {
       "from": "src/audit/checks.ts",
@@ -14093,6 +17019,10 @@
     {
       "from": "src/audit/domain-art.ts",
       "to": "src/branding/domain-art.ts"
+    },
+    {
+      "from": "src/audit/domain-ratings.ts",
+      "to": "src/engine/domain-ratings.ts"
     },
     {
       "from": "src/audit/domains.ts",
@@ -14195,6 +17125,10 @@
       "to": "src/profiling/profiling-engine.ts"
     },
     {
+      "from": "src/audit/profiling-format.ts",
+      "to": "src/profiling/profiling-format.ts"
+    },
+    {
       "from": "src/audit/profiling-output.ts",
       "to": "src/profiling/profiling-output.ts"
     },
@@ -14257,6 +17191,10 @@
     {
       "from": "src/audit/winner-breakdowns.ts",
       "to": "src/engine/winner-breakdowns.ts"
+    },
+    {
+      "from": "src/bot/api-guard.ts",
+      "to": "src/bot/api-guard.ts"
     },
     {
       "from": "src/bot/audit-commands.ts",
@@ -14391,6 +17329,10 @@
       "to": "src/runtime/snapshot-store.ts"
     },
     {
+      "from": "src/bot/status-page.ts",
+      "to": "src/bot/status-page.ts"
+    },
+    {
       "from": "src/bot/store.ts",
       "to": "src/runtime/store.ts"
     },
@@ -14447,12 +17389,28 @@
       "to": "src/core/asset-inline.ts"
     },
     {
+      "from": "src/core/browser-targets.ts",
+      "to": "src/core/browser-targets.ts"
+    },
+    {
+      "from": "src/core/build-features.ts",
+      "to": "src/core/build-features.ts"
+    },
+    {
       "from": "src/core/coerce.ts",
       "to": "src/core/coerce.ts"
     },
     {
+      "from": "src/core/compiled-css.generated.ts",
+      "to": "src/core/compiled-css.generated.ts"
+    },
+    {
       "from": "src/core/console-toml.ts",
       "to": "src/core/console-toml.ts"
+    },
+    {
+      "from": "src/core/crash-guard.ts",
+      "to": "src/core/crash-guard.ts"
     },
     {
       "from": "src/core/diagnostics-telemetry-format.ts",

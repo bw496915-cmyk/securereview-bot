@@ -1,4 +1,5 @@
 import { toFiniteNumber as num } from '../core/coerce.ts';
+import { round2 } from './math.ts';
 import type { AuditBotStore } from '../bot/store.ts';
 import { findSharpLookalikes, explainWhySharp } from './lookalikes.ts';
 import { classifyPatternVariants, jaccardBps, type PatternVariant } from './pattern-variants.ts';
@@ -105,9 +106,6 @@ function optBool(input: Record<string, unknown>, key: string, fallback: boolean)
   if (v === undefined) return fallback;
   if (typeof v !== 'boolean') throw new Error(`"${key}" must be a boolean`);
   return v;
-}
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
 }
 function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, n));

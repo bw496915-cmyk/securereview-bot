@@ -1,4 +1,5 @@
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
+import { round2 } from './math.ts';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import type { McpEnv } from '../mcp/types.ts';
@@ -271,9 +272,6 @@ export interface ProfilingReport {
 
 const SETTLED = new Set(['win', 'loss', 'push', 'cashout', 'other']);
 
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
 function round3(n: number): number {
   return Math.round(n * 1000) / 1000;
 }

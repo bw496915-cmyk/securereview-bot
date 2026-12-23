@@ -431,6 +431,9 @@ function defaultRootDir(): string {
   const meta = import.meta as { dir?: string; dirname?: string; url?: string };
   const baseDir =
     meta.dir ?? meta.dirname ?? (meta.url ? dirname(fileURLToPath(meta.url)) : process.cwd());
+  if (/^B:\\~BUN/i.test(baseDir) || baseDir.startsWith('/$bunfs')) {
+    return process.cwd();
+  }
   return resolve(baseDir, '..', '..');
 }
 

@@ -23,6 +23,11 @@ import { runLookalikesCli, runProfileCli, runSlicesCli } from './src/audit/profi
 import { formatCliLatencyBlock } from './src/core/diagnostics-telemetry-format.ts';
 import { getRuntimeTelemetrySnapshot } from './src/core/runtime-telemetry.ts';
 
+const WORKSPACE_ROOT =
+  /^B:\\~BUN/i.test(import.meta.dir) || import.meta.dir.startsWith('/$bunfs')
+    ? process.cwd()
+    : import.meta.dir;
+
 interface ParsedArgs {
   options: Partial<AuditOptions> & { dataDir?: string; outDir?: string };
   watch: boolean;
@@ -383,7 +388,7 @@ export async function runCodehealthCli(argv: readonly string[]): Promise<number>
 export async function runRunDiffCli(argv: readonly string[]): Promise<number> {
   const parsed = parseArgs(argv);
   const outDir = resolve(
-    parsed.options.outDir ?? resolve(import.meta.dir, 'reports', 'audit', 'latest'),
+    parsed.options.outDir ?? resolve(WORKSPACE_ROOT, 'reports', 'audit', 'latest'),
   );
   const prevPath = join(previousRunSummaryDir(outDir), 'run_summary.json');
   const latestPath = join(outDir, 'run_summary.json');
@@ -435,14 +440,14 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
     return 0;
   }
 
-  const dataDir = resolve(parsed.options.dataDir ?? resolve(import.meta.dir, 'data', 'raw'));
+  const dataDir = resolve(parsed.options.dataDir ?? resolve(WORKSPACE_ROOT, 'data', 'raw'));
   const requestedBuilderDir = parsed.options.gsBuilderDir ?? parsed.options.ppmDir;
   const defaultPpmDir =
     requestedBuilderDir !== undefined
       ? resolve(requestedBuilderDir)
       : dataDir.includes('betting-audit-test-')
         ? undefined
-        : resolve(import.meta.dir, 'data', 'ppm');
+        : resolve(WORKSPACE_ROOT, 'data', 'ppm');
 
   const requestedF402Dir = parsed.options.fantasy402Dir;
   const defaultF402Dir =
@@ -450,11 +455,11 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
       ? resolve(requestedF402Dir)
       : dataDir.includes('betting-audit-test-')
         ? undefined
-        : resolve(import.meta.dir, 'data', 'fantasy402');
+        : resolve(WORKSPACE_ROOT, 'data', 'fantasy402');
 
   const options = createAuditOptions({
     dataDir,
-    outDir: resolve(parsed.options.outDir ?? resolve(import.meta.dir, 'reports', 'audit')),
+    outDir: resolve(parsed.options.outDir ?? resolve(WORKSPACE_ROOT, 'reports', 'audit')),
     gsBuilderDir: defaultPpmDir,
     ppmDir: defaultPpmDir,
     fantasy402Dir: defaultF402Dir,

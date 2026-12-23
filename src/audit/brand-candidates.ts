@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { round2 } from './math.ts';
 import { writeTextAtomic } from './atomic-write.ts';
 import { toCsv } from './csv.ts';
 import {
@@ -123,9 +124,6 @@ const SEVERITY_ORDER: Record<string, number> = {
   none: 4,
 };
 
-function round2(v: number): number {
-  return Math.round(v * 100) / 100;
-}
 
 function normalizeSeverity(value: string | undefined | null): CandidateSeverity {
   const s = (value ?? 'none').toLowerCase();

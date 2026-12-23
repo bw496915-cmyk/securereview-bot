@@ -1,4 +1,5 @@
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
+import { round2 } from './math.ts';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
@@ -174,9 +175,6 @@ function round3(n: number): number {
   return Math.round(n * 1000) / 1000;
 }
 
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
 
 function gsOutcome(isWin: string, state: string, settlement: string): LegOutcome {
   if (isWin === '1') return 'win';
