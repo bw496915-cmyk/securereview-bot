@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 4366143
+        "bytes": 4366179
       }
     },
     "metafileEdgeSummary": {
@@ -29,16 +29,16 @@
     "modules": 269,
     "sourceModules": 177,
     "testModules": 92,
-    "totalExportedSymbols": 1382,
+    "totalExportedSymbols": 1385,
     "localFunctions": 642,
     "classes": 10,
     "interfaces": 371,
     "typeAliases": 104,
-    "constExports": 108,
+    "constExports": 111,
     "brandedTypes": 16,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 3,
-    "caseInsensitiveCollisions": 1,
+    "caseInsensitiveCollisions": 0,
     "exportedInMultiple": 124,
     "brandTagCollisions": 0,
     "nearNamePairs": 5,
@@ -262,16 +262,7 @@
         ]
       }
     ],
-    "caseInsensitive": [
-      {
-        "name": "brandmapfields",
-        "kind": "case-insensitive",
-        "locations": [
-          "BrandMapFields @ src/audit/domain-ratings",
-          "brandMapFields @ src/audit/domain-ratings"
-        ]
-      }
-    ],
+    "caseInsensitive": [],
     "multiExported": [
       {
         "name": "AgentId",
@@ -5106,10 +5097,11 @@
       "path": "src/audit/brand-logo-cache.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 171,
+      "lineCount": 176,
       "isTest": false,
       "exportNames": [
         "BRAND_DOMAIN_LOGO_REDIS_FIELD",
+        "BRAND_DOMAIN_LOGO_REDIS_KEY",
         "BRAND_DOMAIN_LOGO_REDIS_KEY_PREFIX",
         "BRAND_LOGO_REDIS_FIELD",
         "BRAND_LOGO_REDIS_KEY",
@@ -5122,16 +5114,24 @@
         "brandDomainLogoRedisKey",
         "brandLogoRedisLocation",
         "cacheBrandLogoInRedis",
+        "cacheBrandLogosInRedis",
         "cacheDomainBrandLogoInRedis",
         "cacheDomainBrandLogosInRedis",
         "getCachedBrandLogoFromRedis",
         "getCachedDomainBrandLogoFromRedis",
+        "getDomainBrandLogoRedisField",
+        "getDomainBrandLogoRedisKey",
         "getOptionalBrandLogoRedis",
         "seedDomainBrandLogosInRedis"
       ],
       "symbols": [
         {
           "name": "BRAND_DOMAIN_LOGO_REDIS_FIELD",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "BRAND_DOMAIN_LOGO_REDIS_KEY",
           "kind": "const",
           "isTypeOnly": false
         },
@@ -5196,6 +5196,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "cacheBrandLogosInRedis",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
           "name": "cacheDomainBrandLogoInRedis",
           "kind": "function",
           "isTypeOnly": false
@@ -5213,6 +5218,16 @@
         {
           "name": "getCachedDomainBrandLogoFromRedis",
           "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "getDomainBrandLogoRedisField",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "getDomainBrandLogoRedisKey",
+          "kind": "const",
           "isTypeOnly": false
         },
         {
@@ -5239,6 +5254,7 @@
       "fanOut": 2,
       "brandingSymbols": [
         "BRAND_DOMAIN_LOGO_REDIS_FIELD",
+        "BRAND_DOMAIN_LOGO_REDIS_KEY",
         "BRAND_DOMAIN_LOGO_REDIS_KEY_PREFIX",
         "BRAND_LOGO_REDIS_FIELD",
         "BRAND_LOGO_REDIS_KEY",
@@ -5251,10 +5267,13 @@
         "brandDomainLogoRedisKey",
         "brandLogoRedisLocation",
         "cacheBrandLogoInRedis",
+        "cacheBrandLogosInRedis",
         "cacheDomainBrandLogoInRedis",
         "cacheDomainBrandLogosInRedis",
         "getCachedBrandLogoFromRedis",
         "getCachedDomainBrandLogoFromRedis",
+        "getDomainBrandLogoRedisField",
+        "getDomainBrandLogoRedisKey",
         "getOptionalBrandLogoRedis",
         "seedDomainBrandLogosInRedis"
       ],
@@ -7105,7 +7124,7 @@
       "path": "src/audit/domain-ratings.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 244,
+      "lineCount": 242,
       "isTest": false,
       "exportNames": [
         "BrandMapFields",
@@ -7114,7 +7133,6 @@
         "CustomerDomainRatingRow",
         "DomainRatingTier",
         "allBrandMapFields",
-        "brandMapFields",
         "buildCustomerAuditByDomain",
         "buildCustomerDomainRatings",
         "customerDomainPresent",
@@ -7156,11 +7174,6 @@
           "isTypeOnly": false
         },
         {
-          "name": "brandMapFields",
-          "kind": "function",
-          "isTypeOnly": false
-        },
-        {
           "name": "buildCustomerAuditByDomain",
           "kind": "function",
           "isTypeOnly": false
@@ -7192,7 +7205,7 @@
         },
         {
           "name": "getBrandMapFields",
-          "kind": "const",
+          "kind": "function",
           "isTypeOnly": false
         },
         {
@@ -7212,10 +7225,9 @@
       "brandingSymbols": [
         "BrandMapFields",
         "allBrandMapFields",
-        "brandMapFields",
         "getBrandMapFields"
       ],
-      "bundledBytes": 14949,
+      "bundledBytes": 14985,
       "metafileStaticDeps": [
         "src/audit/domains"
       ],

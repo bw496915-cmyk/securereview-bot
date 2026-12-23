@@ -12,14 +12,12 @@ export type DomainRatingTier = 'high' | 'medium' | 'watch' | 'none' | 'not_prese
 
 export type BrandMapFields = ResolvedDomainBranding;
 
-export function brandMapFields(domain: string): BrandMapFields | null {
+export function getBrandMapFields(domain: string): BrandMapFields | null {
   return getDomainBranding(domain);
 }
 
-export const getBrandMapFields = brandMapFields;
-
 export function allBrandMapFields(): BrandMapFields[] {
-  return AUDIT_DOMAIN_LIST.map((spec) => brandMapFields(spec.id)).filter(
+  return AUDIT_DOMAIN_LIST.map((spec) => getBrandMapFields(spec.id)).filter(
     (b): b is BrandMapFields => b !== null,
   );
 }
@@ -71,7 +69,7 @@ export function buildCustomerAuditByDomain(
   const out: Record<string, CustomerAuditDomainCoverage> = {};
   for (const adapter of AUDIT_DOMAIN_ADAPTER_LIST) {
     const spec = adapter.spec;
-    const brand = brandMapFields(spec.id);
+    const brand = getBrandMapFields(spec.id);
     if (!brand) continue;
     const tiers = { high: 0, medium: 0, watch: 0, none: 0 };
     let present = 0;
@@ -185,7 +183,7 @@ export function buildCustomerDomainRatings(report: CustomerAuditReport): Custome
   for (const row of report.rows) {
     for (const adapter of AUDIT_DOMAIN_ADAPTER_LIST) {
       const spec = adapter.spec;
-      const brand = brandMapFields(spec.id);
+      const brand = getBrandMapFields(spec.id);
       if (!brand) continue;
       const present = adapter.customer.presence(row);
       const detail = present
