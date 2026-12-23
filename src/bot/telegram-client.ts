@@ -2,42 +2,21 @@ import { basename } from 'node:path';
 
 import type { BotDocument, InlineKeyboardMarkup as BotInlineKeyboardMarkup } from './bot-types.ts';
 import { chunkMessage, TelegramTransport } from './telegram-transport.ts';
-import type { TelegramUpdate as RichTelegramUpdate } from './telegram-transport.ts';
-
-export interface TelegramUpdate {
-  update_id: number;
-  message?: TelegramMessage;
-  edited_message?: TelegramMessage;
-  callback_query?: TelegramCallbackQuery;
-}
+import type { InlineKeyboardMarkup, TelegramUpdate } from './telegram-types.ts';
 
 export { TelegramApiError } from './telegram-transport.ts';
 export { chunkMessage } from './telegram-transport.ts';
 
-import type { InlineKeyboardMarkup, TelegramChat, TelegramUser } from './telegram-types.ts';
-
 export type {
   InlineKeyboardButton,
   InlineKeyboardMarkup,
+  TelegramCallbackQuery,
+  TelegramCallbackQueryMessage,
   TelegramChat,
+  TelegramMessage,
+  TelegramUpdate,
   TelegramUser,
 } from './telegram-types.ts';
-
-export interface TelegramMessage {
-  message_id: number;
-  from?: TelegramUser;
-  chat: TelegramChat;
-  date: number;
-  text?: string;
-  caption?: string;
-}
-
-export interface TelegramCallbackQuery {
-  id: string;
-  from: TelegramUser;
-  message?: TelegramMessage;
-  data?: string;
-}
 
 export interface SendMessageOptions {
   parse_mode?: 'HTML' | 'MarkdownV2';
@@ -162,7 +141,7 @@ export class TelegramClient {
     return this.call('sendChatAction', { chat_id: chatId, action });
   }
 
-  async getUpdates(offset: number, timeoutSec = 25): Promise<RichTelegramUpdate[]> {
+  async getUpdates(offset: number, timeoutSec = 25): Promise<TelegramUpdate[]> {
     return this.call('getUpdates', {
       offset,
       timeout: timeoutSec,

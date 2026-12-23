@@ -26,49 +26,12 @@ export function chunkMessage(text: string, maxLen = 3900): string[] {
   return chunks;
 }
 
-export interface TelegramUpdate {
-  update_id: number;
-  message?: {
-    message_id: number;
-    message_thread_id?: number;
-    chat: { id: number; type: string; title?: string; username?: string };
-    from?: { id: number; is_bot?: boolean; username?: string; first_name?: string };
-    reply_to_message?: {
-      message_id: number;
-      from?: { id: number; is_bot?: boolean; username?: string };
-      text?: string;
-    };
-    text?: string;
-  };
-  edited_message?: {
-    message_id: number;
-    message_thread_id?: number;
-    chat: { id: number; type: string; title?: string; username?: string };
-    from?: { id: number; is_bot?: boolean; username?: string; first_name?: string };
-    reply_to_message?: {
-      message_id: number;
-      from?: { id: number; is_bot?: boolean; username?: string };
-      text?: string;
-    };
-    text?: string;
-  };
-  callback_query?: {
-    id: string;
-    from: { id: number; username?: string; first_name?: string };
-    message?: {
-      message_id: number;
-      message_thread_id?: number;
-      chat: { id: number; type?: string; title?: string };
-    };
-    data?: string;
-  };
-  my_chat_member?: {
-    chat: { id: number; type: string; title?: string; username?: string };
-    from?: { id: number; username?: string; first_name?: string };
-    old_chat_member: { status: string };
-    new_chat_member: { status: string };
-  };
-}
+export type {
+  TelegramCallbackQuery,
+  TelegramCallbackQueryMessage,
+  TelegramMessage,
+  TelegramUpdate,
+} from './telegram-types.ts';
 
 const NATIVE_FETCH = globalThis.fetch;
 

@@ -1,7 +1,7 @@
 import type {
   BotDocument,
   InlineKeyboardMarkup,
-  TelegramChat,
+  TelegramUpdate,
   TelegramUser,
 } from './telegram-types.ts';
 
@@ -9,35 +9,17 @@ export type {
   BotDocument,
   InlineButton,
   InlineKeyboardMarkup,
+  TelegramCallbackQuery,
+  TelegramCallbackQueryMessage,
   TelegramChat,
+  TelegramMessage,
+  TelegramUpdate,
   TelegramUser,
 } from './telegram-types.ts';
 
 export interface TelegramBotCommand {
   command: string;
   description: string;
-}
-
-export interface TelegramMessage {
-  message_id: number;
-  chat: TelegramChat;
-  from?: TelegramUser;
-  text?: string;
-  date?: number;
-}
-
-export interface TelegramCallbackQuery {
-  id: string;
-  from: TelegramUser;
-  message?: TelegramMessage;
-  data?: string;
-}
-
-export interface TelegramUpdate {
-  update_id: number;
-  message?: TelegramMessage;
-  edited_message?: TelegramMessage;
-  callback_query?: TelegramCallbackQuery;
 }
 
 export function tgHtml(value: unknown): string {

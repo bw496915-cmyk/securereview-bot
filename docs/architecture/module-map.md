@@ -8,15 +8,15 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 273 (179 source, 94 test) |
-| Exported symbols (incl. re-exports) | 1401 |
-| Local exported functions / classes | 648 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 374 · 105 · 117 |
+| Modules scanned | 275 (180 source, 95 test) |
+| Exported symbols (incl. re-exports) | 1419 |
+| Local exported functions / classes | 653 functions · 10 classes |
+| Exported interfaces / type aliases / consts | 373 · 106 · 118 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
-| Exact exported-definition collisions | **3** |
+| Exact exported-definition collisions | **0** |
 | Case-insensitive collisions | **0** |
-| Same name exported from multiple modules (incl. aliases) | **124** |
+| Same name exported from multiple modules (incl. aliases) | **125** |
 | Brand tag literal collisions | **0** |
 | Near-name pairs (edit distance 1–2) | 6 |
 | Duplicated private helper groups (≥3 modules) | 17 |
@@ -83,9 +83,7 @@
 
 ### Exact local definition name collisions (same symbol defined in multiple modules)
 
-- **`TelegramCallbackQuery`** — `src/bot/telegram (interface)` · `src/bot/telegram-client (interface)`
-- **`TelegramMessage`** — `src/bot/telegram (interface)` · `src/bot/telegram-client (interface)`
-- **`TelegramUpdate`** — `src/bot/telegram (interface)` · `src/bot/telegram-client (interface)` · `src/bot/telegram-transport (interface)`
+_No exact exported-definition collisions across non-test modules._
 
 ### Case-insensitive exported name collisions
 
@@ -226,7 +224,7 @@ _None._
 | `src/audit/domain-art.test.ts` | 403 | — (total 0) | 0 / 5 | — |
 | `src/audit/domain-art.ts` | 846 | f:12 · I:1 · T:1 · K:3 (total 17) | 17 / 1 | `APP_ICON_SIZES`, `BRAND_BADGE_SIZES`, `clampBrandImageSize` … (+2) |
 | `src/audit/domain-branding.test.ts` | 195 | — (total 0) | 0 / 6 | — |
-| `src/audit/domain-conformance.test.ts` | 175 | — (total 0) | 0 / 5 | — |
+| `src/audit/domain-conformance.test.ts` | 201 | — (total 0) | 0 / 6 | — |
 | `src/audit/domain-ratings.ts` | 242 | f:9 · I:2 · T:2 · K:1 (total 14) | 5 / 1 | `BrandMapFields`, `allBrandMapFields`, `getBrandMapFields` |
 | `src/audit/domains.ts` | 362 | f:17 · T:2 · K:8 · R:15 (total 42) | 33 / 4 | `APP_BRAND_VIEW`, `AUDIT_DOMAIN_BRANDING`, `DomainBranding` … (+7) |
 | `src/audit/evidence.ts` | 242 | f:2 · I:2 (total 4) | 2 / 2 | — |
@@ -424,11 +422,11 @@ _None._
 | `src/bot/routes-audit.test.ts` | 230 | — (total 0) | 0 / 4 | — |
 | `src/bot/status-page.ts` | 86 | — (total 0) | 0 / 0 | — |
 | `src/bot/telegram-bot.ts` | 388 | f:1 · C:1 (total 2) | 1 / 7 | `startTelegramBot` |
-| `src/bot/telegram-client.ts` | 237 | C:1 · I:5 · R:6 (total 12) | 3 / 1 | — |
+| `src/bot/telegram-client.ts` | 216 | C:1 · I:2 · R:10 (total 13) | 3 / 1 | — |
 | `src/bot/telegram-transport.test.ts` | 131 | — (total 0) | 0 / 8 | — |
-| `src/bot/telegram-transport.ts` | 191 | f:1 · C:2 · I:1 (total 4) | 6 / 0 | — |
-| `src/bot/telegram-types.ts` | 45 | I:5 · T:1 (total 6) | 0 / 0 | — |
-| `src/bot/telegram.ts` | 93 | f:1 · I:5 · R:6 (total 12) | 1 / 1 | — |
+| `src/bot/telegram-transport.ts` | 154 | f:1 · C:2 · R:4 (total 7) | 6 / 0 | — |
+| `src/bot/telegram-types.ts` | 102 | I:9 · T:1 (total 10) | 0 / 0 | — |
+| `src/bot/telegram.ts` | 75 | f:1 · I:2 · R:10 (total 13) | 1 / 1 | — |
 | `src/bot/tunnel-supervisor.ts` | 99 | f:2 · I:3 (total 5) | 2 / 0 | — |
 | `src/bot/winner-breakdowns.test.ts` | 550 | — (total 0) | 0 / 7 | — |
 
@@ -455,7 +453,7 @@ _None._
 | `src/audit/domain-adapters/gslive.ts` | 216 | K:1 (total 1) | 1 / 3 | — |
 | `src/audit/domain-adapters/types.ts` | 382 | f:6 · I:20 · T:6 · K:6 (total 38) | 9 / 0 | `BrandingContrastPair`, `BrandingContrastPalette`, `BrandingContrastReport` … (+13) |
 
-### `entrypoints` (52 modules)
+### `entrypoints` (54 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -499,6 +497,8 @@ _None._
 | `src/core/jsonl.test.ts` | 99 | — (total 0) | 0 / 1 | — |
 | `src/core/jsonl.ts` | 196 | f:3 · I:2 · K:1 · R:2 (total 8) | 2 / 0 | — |
 | `src/core/r2-cas-publish.ts` | 92 | f:3 · I:2 (total 5) | 2 / 0 | — |
+| `src/core/route-contracts.test.ts` | 103 | — (total 0) | 0 / 1 | — |
+| `src/core/route-contracts.ts` | 139 | f:5 · I:2 · T:1 · K:1 (total 9) | 3 / 0 | `BrandImageExt`, `isBrandIconPath`, `isBrandShowcasePath` |
 | `src/core/runtime-telemetry.ts` | 53 | f:6 (total 6) | 6 / 1 | — |
 | `src/core/sh-loader.test.ts` | 49 | — (total 0) | 0 / 0 | — |
 | `src/core/static-glob.test.ts` | 200 | — (total 0) | 0 / 1 | — |
@@ -536,7 +536,7 @@ _None._
 | `src/bot/miniapp-enhancements.test.ts` | 234 | — (total 0) | 0 / 2 | — |
 | `src/bot/miniapp-html.ts` | 1667 | f:1 (total 1) | 3 / 2 | — |
 | `src/bot/miniapp-http2.test.ts` | 71 | — (total 0) | 0 / 2 | — |
-| `src/bot/webapp.ts` | 2542 | f:6 · I:1 · T:1 (total 8) | 23 / 21 | `startMiniAppServer` |
+| `src/bot/webapp.ts` | 2539 | f:6 · I:1 · T:1 (total 8) | 23 / 22 | `startMiniAppServer` |
 
 ### `test-support` (1 modules)
 

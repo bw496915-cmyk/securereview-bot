@@ -14,11 +14,11 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 4401238
+        "bytes": 4403033
       }
     },
     "metafileEdgeSummary": {
-      "staticCount": 323,
+      "staticCount": 324,
       "dynamicCount": 0,
       "bundlerOnlyCount": 0,
       "bundlerOnlySample": []
@@ -26,20 +26,20 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 273,
-    "sourceModules": 179,
-    "testModules": 94,
-    "totalExportedSymbols": 1401,
-    "localFunctions": 648,
+    "modules": 275,
+    "sourceModules": 180,
+    "testModules": 95,
+    "totalExportedSymbols": 1419,
+    "localFunctions": 653,
     "classes": 10,
-    "interfaces": 374,
-    "typeAliases": 105,
-    "constExports": 117,
+    "interfaces": 373,
+    "typeAliases": 106,
+    "constExports": 118,
     "brandedTypes": 16,
     "visualBrandingSymbols": 21,
-    "exactDefinitionCollisions": 3,
+    "exactDefinitionCollisions": 0,
     "caseInsensitiveCollisions": 0,
-    "exportedInMultiple": 124,
+    "exportedInMultiple": 125,
     "brandTagCollisions": 0,
     "nearNamePairs": 6,
     "duplicatedHelpers": 17,
@@ -235,33 +235,7 @@
     ]
   },
   "collisions": {
-    "exactDefinitions": [
-      {
-        "name": "TelegramCallbackQuery",
-        "kind": "exact-definition",
-        "locations": [
-          "src/bot/telegram (interface)",
-          "src/bot/telegram-client (interface)"
-        ]
-      },
-      {
-        "name": "TelegramMessage",
-        "kind": "exact-definition",
-        "locations": [
-          "src/bot/telegram (interface)",
-          "src/bot/telegram-client (interface)"
-        ]
-      },
-      {
-        "name": "TelegramUpdate",
-        "kind": "exact-definition",
-        "locations": [
-          "src/bot/telegram (interface)",
-          "src/bot/telegram-client (interface)",
-          "src/bot/telegram-transport (interface)"
-        ]
-      }
-    ],
+    "exactDefinitions": [],
     "caseInsensitive": [],
     "multiExported": [
       {
@@ -1165,7 +1139,19 @@
         "kind": "exported-in-multiple",
         "locations": [
           "src/bot/telegram",
-          "src/bot/telegram-client"
+          "src/bot/telegram-client",
+          "src/bot/telegram-transport",
+          "src/bot/telegram-types"
+        ]
+      },
+      {
+        "name": "TelegramCallbackQueryMessage",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "src/bot/telegram",
+          "src/bot/telegram-client",
+          "src/bot/telegram-transport",
+          "src/bot/telegram-types"
         ]
       },
       {
@@ -1191,7 +1177,9 @@
         "locations": [
           "src/bot/automation-telegram-client",
           "src/bot/telegram",
-          "src/bot/telegram-client"
+          "src/bot/telegram-client",
+          "src/bot/telegram-transport",
+          "src/bot/telegram-types"
         ]
       },
       {
@@ -1202,7 +1190,8 @@
           "src/bot/automation-telegram-client",
           "src/bot/telegram",
           "src/bot/telegram-client",
-          "src/bot/telegram-transport"
+          "src/bot/telegram-transport",
+          "src/bot/telegram-types"
         ]
       },
       {
@@ -7071,7 +7060,7 @@
       "path": "src/audit/domain-conformance.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 175,
+      "lineCount": 201,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -7081,14 +7070,15 @@
         "src/audit/domain-adapters/types",
         "src/audit/domain-art",
         "src/audit/domain-ratings",
-        "src/audit/domains"
+        "src/audit/domains",
+        "src/core/route-contracts"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
         "bun:test"
       ],
       "fanIn": 0,
-      "fanOut": 5,
+      "fanOut": 6,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -14517,7 +14507,7 @@
       "path": "src/bot/telegram-client.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 237,
+      "lineCount": 216,
       "isTest": false,
       "exportNames": [
         "InlineKeyboardButton",
@@ -14526,6 +14516,7 @@
         "TelegramApiError",
         "TelegramApiResponse",
         "TelegramCallbackQuery",
+        "TelegramCallbackQueryMessage",
         "TelegramChat",
         "TelegramClient",
         "TelegramMessage",
@@ -14561,8 +14552,13 @@
         },
         {
           "name": "TelegramCallbackQuery",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "TelegramCallbackQueryMessage",
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "TelegramChat",
@@ -14576,13 +14572,13 @@
         },
         {
           "name": "TelegramMessage",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "TelegramUpdate",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "TelegramUser",
@@ -14648,10 +14644,13 @@
       "path": "src/bot/telegram-transport.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 191,
+      "lineCount": 154,
       "isTest": false,
       "exportNames": [
         "TelegramApiError",
+        "TelegramCallbackQuery",
+        "TelegramCallbackQueryMessage",
+        "TelegramMessage",
         "TelegramTransport",
         "TelegramUpdate",
         "chunkMessage"
@@ -14663,14 +14662,29 @@
           "isTypeOnly": false
         },
         {
+          "name": "TelegramCallbackQuery",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "TelegramCallbackQueryMessage",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "TelegramMessage",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "TelegramTransport",
           "kind": "class",
           "isTypeOnly": false
         },
         {
           "name": "TelegramUpdate",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "chunkMessage",
@@ -14694,14 +14708,18 @@
       "path": "src/bot/telegram-types.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 45,
+      "lineCount": 102,
       "isTest": false,
       "exportNames": [
         "BotDocument",
         "InlineButton",
         "InlineKeyboardButton",
         "InlineKeyboardMarkup",
+        "TelegramCallbackQuery",
+        "TelegramCallbackQueryMessage",
         "TelegramChat",
+        "TelegramMessage",
+        "TelegramUpdate",
         "TelegramUser"
       ],
       "symbols": [
@@ -14726,7 +14744,27 @@
           "isTypeOnly": true
         },
         {
+          "name": "TelegramCallbackQuery",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "TelegramCallbackQueryMessage",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
           "name": "TelegramChat",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "TelegramMessage",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "TelegramUpdate",
           "kind": "interface",
           "isTypeOnly": true
         },
@@ -14752,7 +14790,7 @@
       "path": "src/bot/telegram.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 93,
+      "lineCount": 75,
       "isTest": false,
       "exportNames": [
         "BotDocument",
@@ -14761,6 +14799,7 @@
         "TelegramAdminClient",
         "TelegramBotCommand",
         "TelegramCallbackQuery",
+        "TelegramCallbackQueryMessage",
         "TelegramChat",
         "TelegramMessage",
         "TelegramUpdate",
@@ -14796,8 +14835,13 @@
         },
         {
           "name": "TelegramCallbackQuery",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "TelegramCallbackQueryMessage",
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "TelegramChat",
@@ -14806,13 +14850,13 @@
         },
         {
           "name": "TelegramMessage",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "TelegramUpdate",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "TelegramUser",
@@ -14900,7 +14944,7 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 2542,
+      "lineCount": 2539,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
@@ -14974,6 +15018,7 @@
         "src/bot/player-explainer",
         "src/bot/store",
         "src/core/artifact-provenance",
+        "src/core/route-contracts",
         "src/mcp/client",
         "src/mcp/cloudflare-audit",
         "src/mcp/registry"
@@ -14988,11 +15033,11 @@
         "node:zlib"
       ],
       "fanIn": 23,
-      "fanOut": 21,
+      "fanOut": 22,
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 84519,
+      "bundledBytes": 84291,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
@@ -15012,6 +15057,7 @@
         "src/bot/player-explainer",
         "src/bot/store",
         "src/core/artifact-provenance",
+        "src/core/route-contracts",
         "src/mcp/client",
         "src/mcp/cloudflare-audit",
         "src/mcp/registry"
@@ -16357,6 +16403,110 @@
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/route-contracts.test",
+      "path": "src/core/route-contracts.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 103,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/core/route-contracts"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/route-contracts",
+      "path": "src/core/route-contracts.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 139,
+      "isTest": false,
+      "exportNames": [
+        "BrandImageExt",
+        "ParsedDomainBadgeRoute",
+        "ParsedReportRoute",
+        "ROUTE_PATTERNS",
+        "isApiDomainsPath",
+        "isBrandIconPath",
+        "isBrandShowcasePath",
+        "parseDomainBadgePath",
+        "parseReportPath"
+      ],
+      "symbols": [
+        {
+          "name": "BrandImageExt",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ParsedDomainBadgeRoute",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ParsedReportRoute",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ROUTE_PATTERNS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isApiDomainsPath",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isBrandIconPath",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isBrandShowcasePath",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseDomainBadgePath",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseReportPath",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 3,
+      "fanOut": 0,
+      "brandingSymbols": [
+        "BrandImageExt",
+        "isBrandIconPath",
+        "isBrandShowcasePath"
+      ],
+      "bundledBytes": 1991,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -18434,6 +18584,10 @@
     {
       "from": "src/core/r2-cas-publish.ts",
       "to": "src/core/r2-cas-publish.ts"
+    },
+    {
+      "from": "src/core/route-contracts.ts",
+      "to": "src/core/route-contracts.ts"
     },
     {
       "from": "src/core/runtime-telemetry.ts",
