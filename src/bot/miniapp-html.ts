@@ -1441,19 +1441,29 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
       if (item.eventId) grp.events.add(item.eventId);
     }
     const sorted = Array.from(groups.values()).sort((a, b) => b.items.length - a.items.length);
-    const header = '<div class="meta" style="margin:4px 0 8px"><b>' + rows.length + '</b> issue' + (rows.length === 1 ? '' : 's') +
-      ' in <b>' + sorted.length + '</b> rule code' + (sorted.length === 1 ? '' : 's') + ' (grouped by kind)</div>';
+    const header =
+      '<div class="card" style="padding:10px 12px;margin-bottom:8px;border-left:3px solid var(--neg)">' +
+      '<div style="font-weight:800;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--neg)">ISSUES DETECTED</div>' +
+      '<div class="meta" style="margin-top:2px"><b>' + rows.length + '</b> issue' + (rows.length === 1 ? '' : 's') +
+      ' in <b>' + sorted.length + '</b> rule code' + (sorted.length === 1 ? '' : 's') + ' (grouped by kind)</div></div>';
     document.getElementById('iss-list').innerHTML = header + sorted.map((g, gi) =>
-      '<details class="card"' + (gi === 0 ? ' open' : '') + '>' +
-      '<summary class="row-between" style="cursor:pointer;list-style:none"><div>' +
-      sevBadge(g.severity) + ' <code>' + esc(g.code) + '</code> ' +
-      '<span class="pill" style="margin-left:4px">' + g.items.length + '×</span></div>' +
-      '<span class="meta">' + g.players.size + ' player' + (g.players.size === 1 ? '' : 's') +
-      ' · ' + g.events.size + ' ev</span></summary>' +
-      '<div style="margin-top:8px;border-top:1px solid var(--border);padding-top:6px;display:grid;gap:6px">' +
+      '<details class="card"' + (gi === 0 ? ' open' : '') + ' style="padding:10px 12px">' +
+      '<summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px">' +
+      '<div style="display:flex;align-items:center;gap:6px;min-width:0">' +
+      sevBadge(g.severity) +
+      ' <code style="font-weight:700">' + esc(g.code) + '</code>' +
+      (g.items.length > 1 ? '<span class="pill" style="font-variant-numeric:tabular-nums">×' + g.items.length + '</span>' : '') +
+      '</div>' +
+      '<span class="meta" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;font-weight:700;text-transform:uppercase;white-space:nowrap">' +
+      g.items.length + ' ' + (g.items.length === 1 ? 'ISSUE' : 'ISSUES') + '</span></summary>' +
+      '<div class="meta" style="margin-top:4px;font-size:11px">' +
+      g.players.size + ' player' + (g.players.size === 1 ? '' : 's') + ' · ' +
+      g.events.size + ' event' + (g.events.size === 1 ? '' : 's') + '</div>' +
+      '<div style="margin-top:8px;border-top:1px solid var(--border);padding-top:6px;display:grid;gap:4px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px">' +
       g.items.map((i) =>
-        '<div class="meta" style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">' +
-        '<span>Ev <code>' + esc(i.eventId || '—') + '</code> · [' + esc(i.marketId || '—') + ' ' + esc(i.marketKind || '') + '] ' + esc(i.message) + '</span>' +
+        '<div style="display:grid;grid-template-columns:84px 1fr auto;gap:8px;align-items:baseline;line-height:1.4">' +
+        '<span class="muted" style="text-align:right;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(i.eventId || '—') + '</span>' +
+        '<span style="min-width:0;overflow-wrap:anywhere">[' + esc(i.marketId || '—') + ' ' + esc(i.marketKind || '') + '] ' + esc(i.message) + '</span>' +
         '<span class="chain-node" style="flex-shrink:0" onclick="openPlayer(\\'' + esc(i.playerId) + '\\')">' + esc(i.playerId) + '</span></div>'
       ).join('') +
       '</div></details>'
