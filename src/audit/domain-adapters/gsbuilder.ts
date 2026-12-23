@@ -40,6 +40,8 @@ const gsbuilderCustomer: DomainCustomerHooks = {
 export const gsbuilderAdapter = {
   spec: {
     id: 'gsbuilder',
+    platform: 'ganchrow',
+    platformFlavor: 'prematch',
     emoji: '🟣',
     label: 'gsBuilder',
     shortLabel: 'gsBuilder',

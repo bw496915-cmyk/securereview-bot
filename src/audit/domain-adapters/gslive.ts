@@ -37,6 +37,8 @@ const gsliveCustomer: DomainCustomerHooks = {
 export const gsliveAdapter = {
   spec: {
     id: 'gslive',
+    platform: 'ganchrow',
+    platformFlavor: 'live',
     emoji: '🟢',
     label: 'gsLive',
     shortLabel: 'gsLive',

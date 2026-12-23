@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 
+import { fantasy402Adapter } from './domain-adapters/fantasy402.ts';
+import { gsbuilderAdapter } from './domain-adapters/gsbuilder.ts';
+import { gsliveAdapter } from './domain-adapters/gslive.ts';
 import {
   buildGanchrowCircleRoom,
   GANCHROW_DOMAINS,
@@ -40,5 +43,14 @@ describe('Ganchrow domain split (gsLive vs gsBuilder)', () => {
     expect(buildGanchrowCircleRoom('gsbuilder', '118')).toBe('prematch.circle.118');
     expect(() => buildGanchrowCircleRoom('gslive', 'bad')).toThrow(TypeError);
     expect(() => buildGanchrowCircleRoom('gsbuilder', '')).toThrow(TypeError);
+  });
+
+  test('domain adapter specs declare platform and platformFlavor without renaming domains', () => {
+    expect(gsliveAdapter.spec.platform).toBe('ganchrow');
+    expect(gsliveAdapter.spec.platformFlavor).toBe('live');
+    expect(gsbuilderAdapter.spec.platform).toBe('ganchrow');
+    expect(gsbuilderAdapter.spec.platformFlavor).toBe('prematch');
+    expect(fantasy402Adapter.spec.platform).toBe('fantasy402');
+    expect('platformFlavor' in fantasy402Adapter.spec).toBe(false);
   });
 });

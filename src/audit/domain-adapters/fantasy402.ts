@@ -66,6 +66,7 @@ const fantasy402Customer: DomainCustomerHooks = {
 export const fantasy402Adapter = {
   spec: {
     id: 'fantasy402',
+    platform: 'fantasy402',
     emoji: '🔵',
     label: 'Fantasy402',
     shortLabel: 'F402',

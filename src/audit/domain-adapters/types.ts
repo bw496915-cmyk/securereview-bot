@@ -238,8 +238,15 @@ export interface ResolvedDomainBranding extends Omit<
 export const AUDIT_DOMAIN_TABS = ['overview', 'chains', 'profiles', 'search', 'ev'] as const;
 export type AuditDomainTab = (typeof AUDIT_DOMAIN_TABS)[number];
 
+export type Platform = 'ganchrow' | 'fantasy402';
+export type PlatformFlavor = 'live' | 'prematch';
+
 export interface AuditDomainSpec<Id extends string = string> {
   readonly id: Id;
+  /** Shared backend engine powering this domain. */
+  readonly platform?: Platform;
+  /** Which surface of the platform this domain exposes. */
+  readonly platformFlavor?: PlatformFlavor;
   readonly emoji: string;
   readonly label: string;
   readonly shortLabel: string;
