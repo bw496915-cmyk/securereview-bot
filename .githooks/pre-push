@@ -1,3 +1,8 @@
 #!/bin/sh
 set -e
+
+if [ -n "$(git status --porcelain)" ]; then
+  echo "[pre-push] warning: working tree has uncommitted changes — verify:1.5 checks the working tree, not strictly the pushed commits." >&2
+fi
+
 bun run verify:1.5

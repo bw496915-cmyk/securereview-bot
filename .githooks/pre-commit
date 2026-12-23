@@ -1,2 +1,26 @@
 #!/bin/sh
-bun lint --no-script --max-warnings=0 --staged --fix
+set -e
+
+STAGED=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$STAGED" ] && exit 0
+
+# 1. Fail-fast staged lint (no silent --fix leaving edits unstaged)
+bun lint --no-script --type-aware -D correctness --max-warnings=0 --staged
+
+# 2. Format check on staged source/config files (skip generated artifacts)
+FMT_FILES=$(printf '%s\n' "$STAGED" | grep -E '\.(ts|tsx|js|jsx|mjs|cjs|css|json|jsonc)$' | grep -vE '^(src/core/compiled-css\.generated\.ts|docs/architecture/)' || true)
+if [ -n "$FMT_FILES" ]; then
+  printf '%s\n' "$FMT_FILES" | tr '\n' '\0' | xargs -0 bun fmt --no-script --check
+fi
+
+# 3. Incremental whole-project typecheck (~5ms warm)
+bun check --no-script --incremental
+
+# 4. Conditional generated-artifact drift checks
+if printf '%s\n' "$STAGED" | grep -qE '^(src/(bot|audit)/styles/.*\.css|scripts/build-css\.ts|src/core/compiled-css\.generated\.ts)$'; then
+  bun run css:check
+fi
+
+if printf '%s\n' "$STAGED" | grep -qE '^(scripts/build-branding-showcase\.ts|docs/architecture/branding-showcase\.html)$'; then
+  bun run brand:map:check
+fi
