@@ -9,14 +9,14 @@
 | Metric | Value |
 | --- | --- |
 | Modules scanned | 262 (174 source, 88 test) |
-| Exported symbols (incl. re-exports) | 1317 |
+| Exported symbols (incl. re-exports) | 1329 |
 | Local exported functions / classes | 620 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 353 · 99 · 96 |
+| Exported interfaces / type aliases / consts | 355 · 100 · 97 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **3** |
 | Case-insensitive collisions | **1** |
-| Same name exported from multiple modules (incl. aliases) | **118** |
+| Same name exported from multiple modules (incl. aliases) | **124** |
 | Brand tag literal collisions | **0** |
 | Near-name pairs (edit distance 1–2) | 4 |
 | Duplicated private helper groups (≥3 modules) | 19 |
@@ -130,6 +130,8 @@
 - **`BotResponse`** (2) — `src/bot/audit-handlers` · `src/bot/bot-types`
 - **`BotRouteContext`** (2) — `src/bot/audit-handlers` · `src/bot/bot-types`
 - **`Brand`** (2) — `index` · `src/audit/branded`
+- **`BrandingContrastReport`** (2) — `src/audit/branding-audit` · `src/audit/domain-adapters/types`
+- **`BrandingContrastViolation`** (2) — `src/audit/branding-audit` · `src/audit/domain-adapters/types`
 - **`BuildFeatureFlagsSnapshot`** (2) — `index` · `src/core/build-features`
 - **`buildLookalikeExplanation`** (2) — `index` · `src/audit/lookalikes-tool`
 - **`callAuditTool`** (2) — `index` · `src/audit/audit-tools`
@@ -138,6 +140,7 @@
 - **`classifyPatternVariants`** (2) — `index` · `src/audit/pattern-variants`
 - **`ClosingClvBps`** (2) — `index` · `src/audit/branded`
 - **`computeAssetEtag`** (2) — `index` · `src/audit/domain-art`
+- **`contrastRatio`** (3) — `scripts/build-branding-showcase` · `src/audit/branding-audit` · `src/audit/domain-adapters/types`
 - **`CsvRow`** (2) — `src/bot/snapshot-store` · `src/bot/store`
 - **`CustomerPatternsCache`** (2) — `src/audit/customer-audit` · `src/audit/profiling-data`
 - **`default`** (3) — `src/core/__glob_fixtures__/alpha` · `src/core/__glob_fixtures__/beta` · `src/core/__glob_fixtures__/sub/gamma`
@@ -150,9 +153,6 @@
 - **`DomainMiniAppSpec`** (2) — `src/audit/domain-adapters/types` · `src/audit/domains`
 - **`DomainRollupContext`** (2) — `src/audit/domain-adapters/types` · `src/audit/domains`
 - **`DomainSnapshotContext`** (2) — `src/audit/domain-adapters/types` · `src/audit/domains`
-- **`EvEdgeBps`** (2) — `index` · `src/audit/branded`
-- **`EventId`** (2) — `index` · `src/audit/branded`
-- **`ExactPValue`** (2) — `index` · `src/audit/branded`
 
 ### Nominal brand tag literal collisions (two types sharing a Brand tag string)
 
@@ -223,11 +223,11 @@ _None._
 | `src/audit/customer-audit.test.ts` | 465 | — (total 0) | 0 / 2 | — |
 | `src/audit/customer-audit.ts` | 1027 | f:7 · I:9 · T:2 · K:3 (total 21) | 10 / 7 | — |
 | `src/audit/domain-adapters.test.ts` | 191 | — (total 0) | 0 / 3 | — |
-| `src/audit/domain-art.test.ts` | 229 | — (total 0) | 0 / 4 | — |
+| `src/audit/domain-art.test.ts` | 386 | — (total 0) | 0 / 5 | — |
 | `src/audit/domain-art.ts` | 544 | f:11 · I:1 · T:1 · K:2 (total 15) | 14 / 1 | `APP_ICON_SIZES`, `BRAND_BADGE_SIZES`, `clampBrandImageSize` … (+2) |
-| `src/audit/domain-branding.test.ts` | 98 | — (total 0) | 0 / 4 | — |
+| `src/audit/domain-branding.test.ts` | 192 | — (total 0) | 0 / 6 | — |
 | `src/audit/domain-ratings.ts` | 242 | f:9 · I:3 · T:1 · K:1 (total 14) | 4 / 1 | `BrandMapFields`, `allBrandMapFields`, `brandMapFields` |
-| `src/audit/domains.ts` | 240 | f:13 · T:2 · K:7 · R:15 (total 37) | 26 / 4 | `AUDIT_DOMAIN_BRANDING`, `DomainBranding`, `HexColor` … (+5) |
+| `src/audit/domains.ts` | 249 | f:13 · T:2 · K:7 · R:15 (total 37) | 26 / 4 | `AUDIT_DOMAIN_BRANDING`, `DomainBranding`, `HexColor` … (+5) |
 | `src/audit/evidence.ts` | 242 | f:2 · I:2 (total 4) | 2 / 2 | — |
 | `src/audit/extra-checks.ts` | 534 | f:12 (total 12) | 2 / 0 | — |
 | `src/audit/fantasy402.test.ts` | 373 | — (total 0) | 0 / 3 | — |
@@ -308,7 +308,7 @@ _None._
 | `src/audit/brand-coverage.test.ts` | 241 | — (total 0) | 0 / 4 | — |
 | `src/audit/brand-etag-domain-skew.test.ts` | 101 | — (total 0) | 0 / 4 | — |
 | `src/audit/branded.ts` | 124 | f:19 · T:17 (total 36) | 6 / 0 | `Brand` |
-| `src/audit/branding-audit.ts` | 131 | f:2 · I:2 · K:1 (total 5) | 1 / 2 | `AccentPairDistance`, `BrandingCollisionReport`, `MIN_ACCENT_RGB_DISTANCE` … (+2) |
+| `src/audit/branding-audit.ts` | 136 | f:1 · I:2 · K:1 · R:6 (total 10) | 2 / 3 | `AccentPairDistance`, `BrandingCollisionReport`, `BrandingContrastReport` … (+5) |
 
 ### `automation-scripts` (47 modules)
 
@@ -317,7 +317,7 @@ _None._
 | `scripts/bench-profile-json-codec.ts` | 130 | — (total 0) | 0 / 2 | — |
 | `scripts/benchmark.ts` | 328 | f:3 · I:1 · T:1 · K:1 (total 6) | 0 / 5 | — |
 | `scripts/build-branding-showcase.test.ts` | 61 | — (total 0) | 0 / 1 | — |
-| `scripts/build-branding-showcase.ts` | 441 | f:4 (total 4) | 1 / 6 | `buildBrandingShowcaseHtml`, `checkBrandingShowcaseDrift` |
+| `scripts/build-branding-showcase.ts` | 425 | f:2 · R:2 (total 4) | 1 / 6 | `buildBrandingShowcaseHtml`, `checkBrandingShowcaseDrift` |
 | `scripts/build-css.ts` | 87 | f:1 · K:2 (total 3) | 1 / 1 | — |
 | `scripts/build-module-map.test.ts` | 362 | — (total 0) | 0 / 1 | — |
 | `scripts/build-module-map.ts` | 1394 | f:20 · I:9 · T:6 (total 35) | 2 / 4 | `ArtifactKind`, `ArtifactKindSummary`, `isExecutableJsArtifact` … (+1) |
@@ -356,7 +356,7 @@ _None._
 | `scripts/export-brand-assets.ts` | 158 | f:2 · I:2 (total 4) | 2 / 2 | `ExportBrandAssetsOptions`, `ExportedBrandAsset`, `exportBrandAssets` … (+1) |
 | `scripts/jsonl-convert.ts` | 81 | f:1 (total 1) | 0 / 1 | — |
 | `scripts/micro-bench-json-map.ts` | 250 | — (total 0) | 0 / 2 | — |
-| `scripts/new-domain.ts` | 450 | f:6 · I:3 · K:1 · R:1 (total 11) | 4 / 1 | `buildScaffoldBranding`, `normalizeAccentHexInput` |
+| `scripts/new-domain.ts` | 473 | f:6 · I:3 · K:1 · R:1 (total 11) | 4 / 1 | `buildScaffoldBranding`, `normalizeAccentHexInput` |
 | `scripts/pack-module-map.ts` | 54 | f:2 (total 2) | 1 / 1 | — |
 | `scripts/publish-brand-avatar.test.ts` | 26 | — (total 0) | 0 / 1 | — |
 | `scripts/publish-brand-avatar.ts` | 69 | f:2 (total 2) | 1 / 1 | `buildBrandAvatarForm`, `publishBrandAvatar` |
@@ -443,10 +443,10 @@ _None._
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
-| `src/audit/domain-adapters/fantasy402.ts` | 176 | K:1 (total 1) | 1 / 1 | — |
-| `src/audit/domain-adapters/gsbuilder.ts` | 133 | K:1 (total 1) | 1 / 1 | — |
-| `src/audit/domain-adapters/gslive.ts` | 145 | K:1 (total 1) | 1 / 2 | — |
-| `src/audit/domain-adapters/types.ts` | 151 | f:3 · I:10 · T:3 · K:2 (total 18) | 6 / 0 | `DEFAULT_DOMAIN_ICON_SVG`, `DomainBranding`, `HexColor` … (+3) |
+| `src/audit/domain-adapters/fantasy402.ts` | 177 | K:1 (total 1) | 1 / 1 | — |
+| `src/audit/domain-adapters/gsbuilder.ts` | 134 | K:1 (total 1) | 1 / 1 | — |
+| `src/audit/domain-adapters/gslive.ts` | 146 | K:1 (total 1) | 1 / 2 | — |
+| `src/audit/domain-adapters/types.ts` | 234 | f:6 · I:12 · T:4 · K:3 (total 25) | 7 / 0 | `BrandingContrastReport`, `BrandingContrastViolation`, `DEFAULT_DOMAIN_ICON_SVG` … (+8) |
 
 ### `entrypoints` (48 modules)
 
@@ -466,7 +466,7 @@ _None._
 | `src/core/__glob_fixtures__/sidefx/probe.ts` | 4 | K:1 (total 1) | 0 / 0 | — |
 | `src/core/__glob_fixtures__/sub/gamma.ts` | 3 | K:1 · R:1 (total 2) | 0 / 0 | — |
 | `src/core/artifact-provenance.test.ts` | 87 | — (total 0) | 0 / 2 | — |
-| `src/core/artifact-provenance.ts` | 66 | f:6 · I:3 (total 9) | 10 / 0 | `ArtifactProvenanceInfo`, `buildArtifactTarGz` |
+| `src/core/artifact-provenance.ts` | 66 | f:6 · I:3 (total 9) | 11 / 0 | `ArtifactProvenanceInfo`, `buildArtifactTarGz` |
 | `src/core/asset-inline.test.ts` | 53 | — (total 0) | 0 / 3 | — |
 | `src/core/asset-inline.ts` | 56 | f:1 · T:1 (total 2) | 1 / 0 | — |
 | `src/core/browser-targets.ts` | 101 | f:3 · K:4 (total 7) | 4 / 0 | — |
@@ -483,7 +483,7 @@ _None._
 | `src/core/diagnostics-telemetry-format.ts` | 169 | f:5 · I:2 · T:1 · K:1 (total 9) | 4 / 0 | — |
 | `src/core/diagnostics-telemetry.ts` | 214 | f:1 · I:4 · T:2 (total 7) | 2 / 0 | — |
 | `src/core/diff-summary.test.ts` | 20 | — (total 0) | 0 / 1 | — |
-| `src/core/diff-summary.ts` | 36 | f:1 (total 1) | 3 / 0 | — |
+| `src/core/diff-summary.ts` | 36 | f:1 (total 1) | 4 / 0 | — |
 | `src/core/file-loader-attr.test.ts` | 106 | — (total 0) | 0 / 0 | — |
 | `src/core/image-webp.test.ts` | 354 | — (total 0) | 0 / 2 | — |
 | `src/core/image-webp.ts` | 505 | f:7 · I:6 · T:1 · K:2 (total 16) | 1 / 0 | — |

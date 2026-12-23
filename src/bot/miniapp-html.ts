@@ -54,7 +54,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
       <img src="/brand/icon.png?size=64" width="28" height="28" style="border-radius:7px;flex-shrink:0" alt="">
       <div>
         <div style="display:flex;align-items:center;gap:7px"><span class="hdr-dot"></span>Security &amp; Betting Integrity</div>
-        <div class="hdr-sub">gsLive &amp; gsBuilder Audit · Fantasy402</div>
+        <div class="hdr-sub">gsLive, gsBuilder (PPM) &amp; Fantasy402 Audit</div>
       </div>
       <span class="live-pill" id="live-pill"><span class="dot"></span><span id="live-text">Connecting…</span></span>
     </div>

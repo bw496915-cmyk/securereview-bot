@@ -7,8 +7,8 @@ export const BOT_BRAND = {
     'Independent betting integrity, pricing, settlement & forensic audit assistant.',
   description:
     '🛡️ Betting Integrity & Pricing Audit\n' +
-    'Independent audit split across gsLive (in-play) and gsBuilder (Props & Parlays / PPM) domains: pricing, settlement, reconciliation, account linkage, and player behavior.\n\n' +
-    'Commands: /summary /gslive /gsbuilder /players /player /issues /clusters /markets /settlement /reconcile /clv /replay /predictions /forensics /linkage /microstructure /ppm /betlogs /patterns /search /export /refresh /help',
+    'Independent cross-domain audit across gsLive (in-play), gsBuilder (Props & Parlays / PPM), and Fantasy402 (Buckeye PPH): pricing, settlement, reconciliation, account linkage, open risk, and player behavior.\n\n' +
+    'Commands: /summary /gslive /gsbuilder /fantasy402 /crossdomain /customers /winners /players /player /issues /clusters /markets /settlement /reconcile /clv /replay /predictions /forensics /linkage /microstructure /ppm /betlogs /patterns /policy /lookalikes /mcp /search /export /refresh /help',
   footer: 'Betting Integrity & Pricing Audit · confidential audit workspace',
 } as const;
 

@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 4312470
+        "bytes": 4318530
       }
     },
     "metafileEdgeSummary": {
@@ -29,17 +29,17 @@
     "modules": 262,
     "sourceModules": 174,
     "testModules": 88,
-    "totalExportedSymbols": 1317,
+    "totalExportedSymbols": 1329,
     "localFunctions": 620,
     "classes": 10,
-    "interfaces": 353,
-    "typeAliases": 99,
-    "constExports": 96,
+    "interfaces": 355,
+    "typeAliases": 100,
+    "constExports": 97,
     "brandedTypes": 16,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 3,
     "caseInsensitiveCollisions": 1,
-    "exportedInMultiple": 118,
+    "exportedInMultiple": 124,
     "brandTagCollisions": 0,
     "nearNamePairs": 4,
     "duplicatedHelpers": 19,
@@ -572,6 +572,22 @@
         ]
       },
       {
+        "name": "BrandingContrastReport",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "src/audit/branding-audit",
+          "src/audit/domain-adapters/types"
+        ]
+      },
+      {
+        "name": "BrandingContrastViolation",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "src/audit/branding-audit",
+          "src/audit/domain-adapters/types"
+        ]
+      },
+      {
         "name": "BuildFeatureFlagsSnapshot",
         "kind": "exported-in-multiple",
         "locations": [
@@ -635,6 +651,15 @@
         "locations": [
           "index",
           "src/audit/domain-art"
+        ]
+      },
+      {
+        "name": "contrastRatio",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "scripts/build-branding-showcase",
+          "src/audit/branding-audit",
+          "src/audit/domain-adapters/types"
         ]
       },
       {
@@ -926,6 +951,14 @@
         ]
       },
       {
+        "name": "MIN_BRAND_CONTRAST_AA",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "src/audit/branding-audit",
+          "src/audit/domain-adapters/types"
+        ]
+      },
+      {
         "name": "normalizeAccentHexInput",
         "kind": "exported-in-multiple",
         "locations": [
@@ -1027,6 +1060,15 @@
         "locations": [
           "src/audit/reconciliation-basis",
           "src/audit/reconciliation-diagnostics"
+        ]
+      },
+      {
+        "name": "relativeLuminance",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "scripts/build-branding-showcase",
+          "src/audit/branding-audit",
+          "src/audit/domain-adapters/types"
         ]
       },
       {
@@ -1227,6 +1269,14 @@
         "locations": [
           "index",
           "src/audit/branded"
+        ]
+      },
+      {
+        "name": "validateBrandingContrast",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "src/audit/branding-audit",
+          "src/audit/domain-adapters/types"
         ]
       },
       {
@@ -2437,7 +2487,7 @@
       "path": "scripts/build-branding-showcase.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 441,
+      "lineCount": 425,
       "isTest": false,
       "exportNames": [
         "buildBrandingShowcaseHtml",
@@ -2458,12 +2508,12 @@
         },
         {
           "name": "contrastRatio",
-          "kind": "function",
+          "kind": "reexport",
           "isTypeOnly": false
         },
         {
           "name": "relativeLuminance",
-          "kind": "function",
+          "kind": "reexport",
           "isTypeOnly": false
         }
       ],
@@ -4083,7 +4133,7 @@
       "path": "scripts/new-domain.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 450,
+      "lineCount": 473,
       "isTest": false,
       "exportNames": [
         "DOMAIN_FMT_ARGS",
@@ -4170,7 +4220,7 @@
         "buildScaffoldBranding",
         "normalizeAccentHexInput"
       ],
-      "bundledBytes": 13325,
+      "bundledBytes": 13945,
       "metafileStaticDeps": [
         "src/audit/domain-adapters/types"
       ],
@@ -5269,14 +5319,19 @@
       "path": "src/audit/branding-audit.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 131,
+      "lineCount": 136,
       "isTest": false,
       "exportNames": [
         "AccentPairDistance",
         "BrandingCollisionReport",
+        "BrandingContrastReport",
+        "BrandingContrastViolation",
         "MIN_ACCENT_RGB_DISTANCE",
+        "MIN_BRAND_CONTRAST_AA",
         "auditBrandingCollisions",
-        "buildNamespacedBrandCssVars"
+        "contrastRatio",
+        "relativeLuminance",
+        "validateBrandingContrast"
       ],
       "symbols": [
         {
@@ -5290,8 +5345,23 @@
           "isTypeOnly": true
         },
         {
+          "name": "BrandingContrastReport",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "BrandingContrastViolation",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "MIN_ACCENT_RGB_DISTANCE",
           "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "MIN_BRAND_CONTRAST_AA",
+          "kind": "reexport",
           "isTypeOnly": false
         },
         {
@@ -5300,26 +5370,40 @@
           "isTypeOnly": false
         },
         {
-          "name": "buildNamespacedBrandCssVars",
-          "kind": "function",
+          "name": "contrastRatio",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "relativeLuminance",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "validateBrandingContrast",
+          "kind": "reexport",
           "isTypeOnly": false
         }
       ],
       "starReExports": [],
       "localImports": [
+        "src/audit/domain-adapters/types",
         "src/audit/domain-art",
         "src/audit/domains"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 1,
-      "fanOut": 2,
+      "fanIn": 2,
+      "fanOut": 3,
       "brandingSymbols": [
         "AccentPairDistance",
         "BrandingCollisionReport",
+        "BrandingContrastReport",
+        "BrandingContrastViolation",
         "MIN_ACCENT_RGB_DISTANCE",
+        "MIN_BRAND_CONTRAST_AA",
         "auditBrandingCollisions",
-        "buildNamespacedBrandCssVars"
+        "validateBrandingContrast"
       ],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -6123,7 +6207,7 @@
       "path": "src/audit/domain-adapters/fantasy402.ts",
       "area": "src/audit/domain-adapters",
       "layer": "domain-adapters",
-      "lineCount": 176,
+      "lineCount": 177,
       "isTest": false,
       "exportNames": [
         "fantasy402Adapter"
@@ -6144,7 +6228,7 @@
       "fanIn": 1,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 18816,
+      "bundledBytes": 18870,
       "metafileStaticDeps": [
         "src/audit/domain-adapters/types"
       ],
@@ -6155,7 +6239,7 @@
       "path": "src/audit/domain-adapters/gsbuilder.ts",
       "area": "src/audit/domain-adapters",
       "layer": "domain-adapters",
-      "lineCount": 133,
+      "lineCount": 134,
       "isTest": false,
       "exportNames": [
         "gsbuilderAdapter"
@@ -6176,7 +6260,7 @@
       "fanIn": 1,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 13950,
+      "bundledBytes": 14004,
       "metafileStaticDeps": [
         "src/audit/domain-adapters/types"
       ],
@@ -6187,7 +6271,7 @@
       "path": "src/audit/domain-adapters/gslive.ts",
       "area": "src/audit/domain-adapters",
       "layer": "domain-adapters",
-      "lineCount": 145,
+      "lineCount": 146,
       "isTest": false,
       "exportNames": [
         "gsliveAdapter"
@@ -6209,7 +6293,7 @@
       "fanIn": 1,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 15684,
+      "bundledBytes": 15738,
       "metafileStaticDeps": [
         "src/audit/domain-adapters/types",
         "src/audit/scoring"
@@ -6221,7 +6305,7 @@
       "path": "src/audit/domain-adapters/types.ts",
       "area": "src/audit/domain-adapters",
       "layer": "domain-adapters",
-      "lineCount": 151,
+      "lineCount": 234,
       "isTest": false,
       "exportNames": [
         "AUDIT_DOMAIN_TABS",
@@ -6229,19 +6313,26 @@
         "AuditDomainSpec",
         "AuditDomainTab",
         "AuditDomainViewSpec",
+        "BrandingContrastReport",
+        "BrandingContrastViolation",
         "DEFAULT_DOMAIN_ICON_SVG",
         "DomainAdapter",
         "DomainBotSpec",
         "DomainBranding",
+        "DomainBrandingMode",
         "DomainMiniAppSpec",
         "DomainRollupContext",
         "DomainRollupMetrics",
         "DomainSnapshotContext",
         "HexColor",
+        "MIN_BRAND_CONTRAST_AA",
         "ResolvedDomainBranding",
+        "contrastRatio",
         "isHexColor",
         "normalizeAccentHexInput",
-        "recordNumber"
+        "recordNumber",
+        "relativeLuminance",
+        "validateBrandingContrast"
       ],
       "symbols": [
         {
@@ -6270,6 +6361,16 @@
           "isTypeOnly": true
         },
         {
+          "name": "BrandingContrastReport",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "BrandingContrastViolation",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
           "name": "DEFAULT_DOMAIN_ICON_SVG",
           "kind": "const",
           "isTypeOnly": false
@@ -6287,6 +6388,11 @@
         {
           "name": "DomainBranding",
           "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "DomainBrandingMode",
+          "kind": "type",
           "isTypeOnly": true
         },
         {
@@ -6315,9 +6421,19 @@
           "isTypeOnly": true
         },
         {
+          "name": "MIN_BRAND_CONTRAST_AA",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
           "name": "ResolvedDomainBranding",
           "kind": "interface",
           "isTypeOnly": true
+        },
+        {
+          "name": "contrastRatio",
+          "kind": "function",
+          "isTypeOnly": false
         },
         {
           "name": "isHexColor",
@@ -6333,23 +6449,38 @@
           "name": "recordNumber",
           "kind": "function",
           "isTypeOnly": false
+        },
+        {
+          "name": "relativeLuminance",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "validateBrandingContrast",
+          "kind": "function",
+          "isTypeOnly": false
         }
       ],
       "starReExports": [],
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 6,
+      "fanIn": 7,
       "fanOut": 0,
       "brandingSymbols": [
+        "BrandingContrastReport",
+        "BrandingContrastViolation",
         "DEFAULT_DOMAIN_ICON_SVG",
         "DomainBranding",
+        "DomainBrandingMode",
         "HexColor",
+        "MIN_BRAND_CONTRAST_AA",
         "ResolvedDomainBranding",
         "isHexColor",
-        "normalizeAccentHexInput"
+        "normalizeAccentHexInput",
+        "validateBrandingContrast"
       ],
-      "bundledBytes": 2499,
+      "bundledBytes": 6645,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -6358,7 +6489,7 @@
       "path": "src/audit/domain-art.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 229,
+      "lineCount": 386,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -6367,14 +6498,16 @@
         "src/audit/domain-art",
         "src/audit/domains",
         "src/bot/webapp",
+        "src/core/artifact-provenance",
         "src/test-support/test-store"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
-        "bun:test"
+        "bun:test",
+        "node:zlib"
       ],
       "fanIn": 0,
-      "fanOut": 4,
+      "fanOut": 5,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -6509,15 +6642,17 @@
       "path": "src/audit/domain-branding.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 98,
+      "lineCount": 192,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
       "starReExports": [],
       "localImports": [
         "scripts/new-domain",
+        "src/audit/branding-audit",
         "src/audit/domains",
         "src/bot/webapp",
+        "src/core/diff-summary",
         "src/test-support/test-store"
       ],
       "dynamicLocalImports": [],
@@ -6525,7 +6660,7 @@
         "bun:test"
       ],
       "fanIn": 0,
-      "fanOut": 4,
+      "fanOut": 6,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -6650,7 +6785,7 @@
       "path": "src/audit/domains.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 240,
+      "lineCount": 249,
       "isTest": false,
       "exportNames": [
         "AUDIT_DOMAINS",
@@ -6899,7 +7034,7 @@
         "renderDomainIcon",
         "resolveDomainBranding"
       ],
-      "bundledBytes": 14859,
+      "bundledBytes": 15882,
       "metafileStaticDeps": [
         "src/audit/domain-adapters/fantasy402",
         "src/audit/domain-adapters/gsbuilder",
@@ -11808,7 +11943,7 @@
         "brandFooter",
         "brandMessage"
       ],
-      "bundledBytes": 1280,
+      "bundledBytes": 1387,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -13242,7 +13377,7 @@
       "fanIn": 3,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 109546,
+      "bundledBytes": 109548,
       "metafileStaticDeps": [
         "src/core/compiled-css.generated"
       ],
@@ -14520,7 +14655,7 @@
       "externalImports": [
         "bun"
       ],
-      "fanIn": 10,
+      "fanIn": 11,
       "fanOut": 0,
       "brandingSymbols": [
         "ArtifactProvenanceInfo",
@@ -15196,7 +15331,7 @@
       "externalImports": [
         "bun"
       ],
-      "fanIn": 3,
+      "fanIn": 4,
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 0,
