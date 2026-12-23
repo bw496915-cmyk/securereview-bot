@@ -9,8 +9,8 @@
 | Metric | Value |
 | --- | --- |
 | Modules scanned | 261 (174 source, 87 test) |
-| Exported symbols (incl. re-exports) | 1309 |
-| Local exported functions / classes | 616 functions · 10 classes |
+| Exported symbols (incl. re-exports) | 1310 |
+| Local exported functions / classes | 617 functions · 10 classes |
 | Exported interfaces / type aliases / consts | 352 · 99 · 93 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
@@ -234,7 +234,7 @@ _None._
 | `src/audit/fantasy402.ts` | 1314 | f:10 · I:4 · T:5 · K:5 (total 24) | 13 / 4 | — |
 | `src/audit/forensics.ts` | 519 | f:3 · I:3 (total 6) | 2 / 3 | — |
 | `src/audit/freshness.ts` | 225 | f:2 · I:5 · T:1 · K:2 (total 10) | 3 / 0 | `ArtifactFreshness` |
-| `src/audit/html.ts` | 7186 | f:5 · I:1 (total 6) | 7 / 7 | — |
+| `src/audit/html.ts` | 7202 | f:6 · I:1 (total 7) | 8 / 7 | — |
 | `src/audit/linkage.ts` | 720 | f:4 · I:5 · T:1 (total 10) | 6 / 3 | — |
 | `src/audit/load.ts` | 657 | f:2 · I:1 (total 3) | 7 / 2 | — |
 | `src/audit/market-registry.ts` | 616 | f:3 · I:3 (total 6) | 6 / 0 | — |
@@ -304,7 +304,7 @@ _None._
 | `src/audit/audit-tools.test.ts` | 1616 | — (total 0) | 0 / 8 | — |
 | `src/audit/audit-tools.ts` | 2647 | f:14 · C:1 · I:3 · T:2 (total 20) | 15 / 14 | — |
 | `src/audit/brand-candidates.ts` | 418 | f:3 · I:5 · T:1 · K:1 (total 10) | 3 / 4 | `BRAND_CANDIDATE_COLUMNS`, `BrandCandidateReport`, `BrandCandidateRow` … (+6) |
-| `src/audit/brand-coverage.test.ts` | 230 | — (total 0) | 0 / 3 | — |
+| `src/audit/brand-coverage.test.ts` | 240 | — (total 0) | 0 / 4 | — |
 | `src/audit/brand-etag-domain-skew.test.ts` | 100 | — (total 0) | 0 / 4 | — |
 | `src/audit/branded.ts` | 124 | f:19 · T:17 (total 36) | 6 / 0 | `Brand` |
 | `src/audit/branding-audit.ts` | 131 | f:2 · I:2 · K:1 (total 5) | 1 / 2 | `AccentPairDistance`, `BrandingCollisionReport`, `MIN_ACCENT_RGB_DISTANCE` … (+2) |
@@ -524,7 +524,7 @@ _None._
 | `src/bot/miniapp-enhancements.test.ts` | 233 | — (total 0) | 0 / 2 | — |
 | `src/bot/miniapp-html.ts` | 1527 | f:1 (total 1) | 3 / 1 | — |
 | `src/bot/miniapp-http2.test.ts` | 70 | — (total 0) | 0 / 2 | — |
-| `src/bot/webapp.ts` | 2503 | f:5 · I:1 · T:1 (total 7) | 22 / 21 | `startMiniAppServer` |
+| `src/bot/webapp.ts` | 2504 | f:5 · I:1 · T:1 (total 7) | 22 / 21 | `startMiniAppServer` |
 
 ### `test-support` (1 modules)
 

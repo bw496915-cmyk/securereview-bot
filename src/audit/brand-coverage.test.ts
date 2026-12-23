@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { CustomerAuditReport, CustomerAuditRow } from './customer-audit.ts';
 import type { Fantasy402PlayerRow, Fantasy402Report } from './fantasy402.ts';
 import { AUDIT_DOMAIN_BRANDING } from './domains.ts';
+import { sanitizeDisplaySourcePath } from './html.ts';
 import {
   allBrandMapFields,
   brandMapFields,
@@ -225,5 +226,14 @@ describe('brand-map coverage and cross-brand candidates', () => {
     expect(csv.split(/\r?\n/)[0]).toContain('brandLabel');
     expect(csv).toContain('F4021');
     expect(csv).toContain('gsBuilder PPM screen');
+  });
+
+  test('sanitizeDisplaySourcePath redacts OS home directory usernames before HTML rendering', () => {
+    expect(sanitizeDisplaySourcePath('C:\\Users\\bobby\\Downloads')).toBe('~/Downloads');
+    expect(sanitizeDisplaySourcePath('C:\\Users\\alice\\dev\\audit')).toBe('~/dev/audit');
+    expect(sanitizeDisplaySourcePath('/Users/alice/Downloads')).toBe('~/Downloads');
+    expect(sanitizeDisplaySourcePath('/home/ops/data/raw')).toBe('~/data/raw');
+    expect(sanitizeDisplaySourcePath('data/raw')).toBe('data/raw');
+    expect(sanitizeDisplaySourcePath('')).toBe('n/a');
   });
 });

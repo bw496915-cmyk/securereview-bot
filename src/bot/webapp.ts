@@ -2400,6 +2400,7 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
   const httpServer = Bun.serve({
     port: options.port,
     hostname,
+    idleTimeout: 120,
     ...(http2Enabled ? { http2: true } : {}),
     routes: buildRoutes(),
     fetch(req) {

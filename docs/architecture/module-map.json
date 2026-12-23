@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 4278940
+        "bytes": 4280759
       }
     },
     "metafileEdgeSummary": {
@@ -29,8 +29,8 @@
     "modules": 261,
     "sourceModules": 174,
     "testModules": 87,
-    "totalExportedSymbols": 1309,
-    "localFunctions": 616,
+    "totalExportedSymbols": 1310,
+    "localFunctions": 617,
     "classes": 10,
     "interfaces": 352,
     "typeAliases": 99,
@@ -4944,7 +4944,7 @@
       "path": "src/audit/brand-coverage.test.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 230,
+      "lineCount": 240,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -4952,7 +4952,8 @@
       "localImports": [
         "src/audit/brand-candidates",
         "src/audit/domain-ratings",
-        "src/audit/domains"
+        "src/audit/domains",
+        "src/audit/html"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -4962,7 +4963,7 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 3,
+      "fanOut": 4,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -7401,7 +7402,7 @@
       "path": "src/audit/html.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 7186,
+      "lineCount": 7202,
       "isTest": false,
       "exportNames": [
         "HtmlReportData",
@@ -7409,7 +7410,8 @@
         "buildDossierHtml",
         "buildDossierIndexHtml",
         "htmlEscape",
-        "safeFileName"
+        "safeFileName",
+        "sanitizeDisplaySourcePath"
       ],
       "symbols": [
         {
@@ -7441,6 +7443,11 @@
           "name": "safeFileName",
           "kind": "function",
           "isTypeOnly": false
+        },
+        {
+          "name": "sanitizeDisplaySourcePath",
+          "kind": "function",
+          "isTypeOnly": false
         }
       ],
       "starReExports": [],
@@ -7455,10 +7462,10 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 7,
+      "fanIn": 8,
       "fanOut": 7,
       "brandingSymbols": [],
-      "bundledBytes": 714927,
+      "bundledBytes": 716724,
       "metafileStaticDeps": [
         "src/audit/brand-candidates",
         "src/audit/branded",
@@ -14070,7 +14077,7 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 2503,
+      "lineCount": 2504,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
@@ -14156,7 +14163,7 @@
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 83274,
+      "bundledBytes": 83296,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",

@@ -1636,11 +1636,25 @@ const BRAND_FAVICON_URI =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0f172a"/><rect x="12" y="32" width="10" height="20" rx="3" fill="#22c55e"/><rect x="27" y="22" width="10" height="30" rx="3" fill="#a855f7"/><rect x="42" y="12" width="10" height="40" rx="3" fill="#3b82f6"/></svg>',
   );
 
+/** Redacts local OS home directory prefixes (e.g. C:\Users\<name>\Downloads -> ~/Downloads) before rendering in HTML. */
+export function sanitizeDisplaySourcePath(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return 'n/a';
+  const normalized = trimmed.replaceAll('\\', '/');
+  const winHome = /^[A-Za-z]:\/Users\/[^/]+(?:\/(.*))?$/i.exec(normalized);
+  if (winHome) return winHome[1] ? `~/${winHome[1]}` : '~';
+  const unixHome = /^\/(?:Users|home)\/[^/]+(?:\/(.*))?$/i.exec(normalized);
+  if (unixHome) return unixHome[1] ? `~/${unixHome[1]}` : '~';
+  return normalized;
+}
+
 function pageShell(title: string, topbarHtml: string, body: string[]): string {
   return [
     '<!doctype html>',
     '<html lang="en"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    '<meta name="theme-color" content="#0d1015">',
+    '<meta name="color-scheme" content="dark">',
     '<link rel="icon" type="image/svg+xml" href="' + BRAND_FAVICON_URI + '">',
     '<title>' + htmlEscape(title) + '</title>',
     '<style>' + SHARED_CSS + '</style></head><body>',
@@ -3022,20 +3036,14 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
           '</span></span><b>' +
           b.customersPresent.toLocaleString('en-US') +
           '</b><span class="card-sub">customers present · ' +
-          b.customerTiers.high +
-          ' high / ' +
-          b.customerTiers.medium +
-          ' medium / ' +
-          b.customerTiers.watch +
-          ' watch</span><span class="card-sub">' +
           b.candidates +
           ' candidates (' +
           b.candidateTiers.high +
-          'H/' +
+          'H / ' +
           b.candidateTiers.medium +
-          'M/' +
+          'M / ' +
           b.candidateTiers.low +
-          'L/' +
+          'L / ' +
           b.candidateTiers.watch +
           'W) · ' +
           (b.settledDataAvailable ? 'settled screen' : 'open-only') +
@@ -4258,8 +4266,16 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
       AUDIT_DOMAINS.gsbuilder.label +
       ' (' +
       AUDIT_DOMAINS.gsbuilder.managerToolsHost +
-      ')</code> · Source <code>' +
-      htmlEscape(summary.dataDir) +
+      ')</code>' +
+      (fantasy402Report
+        ? ' + <code>' +
+          AUDIT_DOMAINS.fantasy402.label +
+          ' (' +
+          AUDIT_DOMAINS.fantasy402.managerToolsHost +
+          ')</code>'
+        : '') +
+      ' · Source <code>' +
+      htmlEscape(sanitizeDisplaySourcePath(summary.dataDir)) +
       '</code></p>',
     '<div class="grid-2" style="margin:12px 0 14px">' +
       '<div class="card card-accent" style="margin:0"><span class="card-label">gsLive Domain · ' +
