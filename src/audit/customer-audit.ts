@@ -2,6 +2,7 @@ import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import { toFiniteNumber as num } from '../core/coerce.ts';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { writeTextAtomic } from './atomic-write.ts';
 import { join } from 'node:path';
 import { callBookdeskOpsTool } from '../mcp/client.ts';
 import type { McpEnv } from '../mcp/types.ts';
@@ -974,16 +975,11 @@ export async function writeCustomerAuditOutputs(
   const dir = join(outDir, 'customer_audit');
   await mkdir(dir, { recursive: true });
   await Promise.all([
-    writeFile(
+    writeTextAtomic(
       join(outDir, 'customer_audit_summary.json'),
       JSON.stringify(report.summary, null, 2) + '\n',
-      'utf8',
     ),
-    writeFile(
-      join(outDir, 'customer_audit.csv'),
-      toCsv(CUSTOMER_AUDIT_COLUMNS, report.rows),
-      'utf8',
-    ),
-    writeFile(join(dir, 'index.html'), buildCustomerAuditHtmlReport(report), 'utf8'),
+    writeTextAtomic(join(outDir, 'customer_audit.csv'), toCsv(CUSTOMER_AUDIT_COLUMNS, report.rows)),
+    writeTextAtomic(join(dir, 'index.html'), buildCustomerAuditHtmlReport(report)),
   ]);
 }

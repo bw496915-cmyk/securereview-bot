@@ -1,4 +1,5 @@
-import { writeFile, mkdir, readdir, unlink } from 'node:fs/promises';
+import { mkdir, readdir, unlink } from 'node:fs/promises';
+import { writeTextAtomic } from './atomic-write.ts';
 import { join } from 'node:path';
 import { toCsv } from './csv.ts';
 import {
@@ -1649,13 +1650,16 @@ export async function writeAuditOutputs(outputs: AuditOutputs): Promise<void> {
       .map((name) => unlink(join(dossiersDir, name))),
   );
   const dossierWrites = dossierPlayers.map((player) =>
-    writeFile(
+    writeTextAtomic(
       join(dossiersDir, safeFileName(player.playerId) + '.html'),
       buildDossierHtml(player, outputs, dossierPlayers),
     ),
   );
   dossierWrites.push(
-    writeFile(join(dossiersDir, 'index.html'), buildDossierIndexHtml(dossierPlayers, outputs)),
+    writeTextAtomic(
+      join(dossiersDir, 'index.html'),
+      buildDossierIndexHtml(dossierPlayers, outputs),
+    ),
   );
 
   const ppmDossierWrites: Promise<void>[] = [];
@@ -1687,101 +1691,104 @@ export async function writeAuditOutputs(outputs: AuditOutputs): Promise<void> {
       const fileName = safeFileName(sharpPlayer.playerId) + '.html';
       const html = buildPpmDossierHtml(sharpPlayer, ppmReport, gsliveDossierSet);
       ppmDossierWrites.push(
-        writeFile(join(gsbuilderDossiersDir, fileName), html),
-        writeFile(join(ppmDossiersDir, fileName), html),
+        writeTextAtomic(join(gsbuilderDossiersDir, fileName), html),
+        writeTextAtomic(join(ppmDossiersDir, fileName), html),
       );
     }
     const indexHtml = buildPpmDossierIndexHtml(ppmReport, gsliveDossierSet);
     ppmDossierWrites.push(
-      writeFile(join(gsbuilderDossiersDir, 'index.html'), indexHtml),
-      writeFile(join(ppmDossiersDir, 'index.html'), indexHtml),
+      writeTextAtomic(join(gsbuilderDossiersDir, 'index.html'), indexHtml),
+      writeTextAtomic(join(ppmDossiersDir, 'index.html'), indexHtml),
     );
   }
 
   await Promise.all([
-    writeFile(join(summary.outDir, 'data_quality_issues.csv'), toCsv(ISSUE_COLUMNS, issues)),
-    writeFile(join(summary.outDir, 'player_scores.csv'), toCsv(PLAYER_COLUMNS, playerRows)),
-    writeFile(
+    writeTextAtomic(join(summary.outDir, 'data_quality_issues.csv'), toCsv(ISSUE_COLUMNS, issues)),
+    writeTextAtomic(join(summary.outDir, 'player_scores.csv'), toCsv(PLAYER_COLUMNS, playerRows)),
+    writeTextAtomic(
       join(summary.outDir, 'winning_player_anomalies.csv'),
       toCsv(PLAYER_COLUMNS, playerAlerts),
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'player_anomaly_evidence.csv'),
       toCsv(EVIDENCE_COLUMNS, evidenceRows),
     ),
-    writeFile(join(summary.outDir, 'agent_summary.csv'), toCsv(AGENT_COLUMNS, agentRows)),
-    writeFile(
+    writeTextAtomic(join(summary.outDir, 'agent_summary.csv'), toCsv(AGENT_COLUMNS, agentRows)),
+    writeTextAtomic(
       join(summary.outDir, 'report_reconciliation.csv'),
       toCsv(RECONCILIATION_COLUMNS, reconciliationRows),
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'reconciliation_diagnostics.csv'),
       toCsv(DIAGNOSTIC_COLUMNS, diagnosticRows),
     ),
-    writeFile(join(summary.outDir, 'player_forensics.csv'), toCsv(FORENSIC_COLUMNS, forensicRows)),
-    writeFile(
+    writeTextAtomic(
+      join(summary.outDir, 'player_forensics.csv'),
+      toCsv(FORENSIC_COLUMNS, forensicRows),
+    ),
+    writeTextAtomic(
       join(summary.outDir, 'player_odds_buckets.csv'),
       toCsv(ODDS_BUCKET_COLUMNS, oddsBucketRows),
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'account_linkage.csv'),
       toCsv(ACCOUNT_LINKAGE_COLUMNS, accountLinkageRows),
     ),
     ...(linkageReport
       ? [
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'linkage_edges.csv'),
             toCsv(LINKAGE_EDGE_COLUMNS, linkageReport.edges),
           ),
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'linkage_clusters.csv'),
             toCsv(LINKAGE_CLUSTER_COLUMNS, linkageReport.clusters),
           ),
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'linkage_shadow_peers.csv'),
             toCsv(SHADOW_PEER_COLUMNS, linkageReport.shadowPeers),
           ),
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'linkage_summary.json'),
             JSON.stringify(linkageReport.summary, null, 2) + '\n',
           ),
         ]
       : []),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'player_statistics.csv'),
       toCsv(STATISTICS_COLUMNS, statisticRows),
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'summary_reconciliation.csv'),
       toCsv(SUMMARY_RECON_COLUMNS, summaryReconRows),
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'player_patterns.csv'),
       toCsv(PLAYER_PATTERN_COLUMNS, playerPatternRows),
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'pattern_catalog.csv'),
       toCsv(PATTERN_CATALOG_COLUMNS, patternCatalogRows),
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'pattern_archetypes.csv'),
       toCsv(PATTERN_ARCHETYPE_COLUMNS, patternArchetypes),
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'pattern_cooccurrence.csv'),
       toCsv(PATTERN_COOCCURRENCE_COLUMNS, patternCooccurrence),
     ),
     ...(microstructureReport
       ? [
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'player_microstructure.csv'),
             toCsv(MICROSTRUCTURE_PLAYER_COLUMNS, microstructureReport.players),
           ),
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'collar_evasion_diagnostics.csv'),
             toCsv(COLLAR_EVASION_COLUMNS, microstructureReport.collarGroups),
           ),
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'microstructure_summary.json'),
             JSON.stringify(microstructureReport.summary, null, 2) + '\n',
           ),
@@ -1789,177 +1796,182 @@ export async function writeAuditOutputs(outputs: AuditOutputs): Promise<void> {
       : []),
     ...(betlogMetaReport
       ? [
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'player_betlog_meta.csv'),
             toCsv(PLAYER_BETLOG_META_COLUMNS, betlogMetaReport.players),
           ),
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'profile_template_audit.csv'),
             toCsv(PROFILE_TEMPLATE_COLUMNS, betlogMetaReport.profiles),
           ),
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'betlog_special_slices.csv'),
             toCsv(BETLOG_SPECIAL_SLICE_COLUMNS, betlogMetaReport.specialSlices),
           ),
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'betlog_deep_events.csv'),
             toCsv(DEEP_AUDIT_EVENT_COLUMNS, betlogMetaReport.deepEvents),
           ),
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'cross_platform_profile_asymmetry.csv'),
             toCsv(CROSS_PLATFORM_ASYMMETRY_COLUMNS, betlogMetaReport.asymmetries),
           ),
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'trader_action_queue.csv'),
             toCsv(TRADER_ACTION_COLUMNS, betlogMetaReport.traderActions),
           ),
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'betlog_meta_summary.json'),
             JSON.stringify(betlogMetaReport.summary, null, 2) + '\n',
           ),
         ]
       : []),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'replay_events.csv'),
       toCsv(REPLAY_EVENT_COLUMNS, replayEventRows),
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'replay_alerts.csv'),
       toCsv(REPLAY_ALERT_COLUMNS, replayAlertRows),
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'replay_snapshots.csv'),
       toCsv(REPLAY_SNAPSHOT_COLUMNS, replaySnapshotRows),
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'replay_summary.json'),
       JSON.stringify(replaySummary ?? {}, null, 2) + '\n',
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'prediction_model.json'),
       JSON.stringify(predictionModel ?? {}, null, 2) + '\n',
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'prediction_backtest.csv'),
       toCsv(PREDICTION_BACKTEST_COLUMNS, predictionBacktestRows),
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'prediction_backtest_summary.json'),
       JSON.stringify(predictionBacktestSummary ?? {}, null, 2) + '\n',
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'player_predictions.csv'),
       toCsv(PLAYER_PREDICTION_COLUMNS, predictionRows),
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'snapshot_prediction_model.json'),
       JSON.stringify(snapshotPredictionModel ?? {}, null, 2) + '\n',
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'snapshot_prediction_backtest.csv'),
       toCsv(SNAPSHOT_BACKTEST_COLUMNS, snapshotBacktestRows),
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'snapshot_prediction_backtest_summary.json'),
       JSON.stringify(snapshotPredictionBacktestSummary ?? {}, null, 2) + '\n',
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'snapshot_player_predictions.csv'),
       toCsv(SNAPSHOT_PLAYER_PREDICTION_COLUMNS, snapshotPredictionRows),
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'settlement_oracle.csv'),
       toCsv(SETTLEMENT_ORACLE_COLUMNS, settlementOracleRows),
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'settlement_oracle_market_summary.csv'),
       toCsv(SETTLEMENT_MARKET_COLUMNS, settlementMarketRows),
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'settlement_oracle_summary.json'),
       JSON.stringify(settlementOracle.summary, null, 2) + '\n',
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'market_registry.csv'),
       toCsv(MARKET_REGISTRY_COLUMNS, marketRegistryRows),
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'market_registry_families.csv'),
       toCsv(MARKET_REGISTRY_FAMILY_COLUMNS, marketRegistryFamilyRows),
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'market_audit.csv'),
       toCsv(MARKET_AUDIT_COLUMNS, marketAuditRows),
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'market_registry_summary.json'),
       JSON.stringify(marketRegistry.summary, null, 2) + '\n',
     ),
-    writeFile(join(summary.outDir, 'clv_report.csv'), toCsv(CLV_COLUMNS, clvRows)),
-    writeFile(
+    writeTextAtomic(join(summary.outDir, 'clv_report.csv'), toCsv(CLV_COLUMNS, clvRows)),
+    writeTextAtomic(
       join(summary.outDir, 'clv_summary.json'),
       JSON.stringify(clvReport.summary, null, 2) + '\n',
     ),
-    writeFile(
+    writeTextAtomic(
       join(summary.outDir, 'price_movement_proxy.csv'),
       toCsv(PRICE_MOVEMENT_COLUMNS, priceMovementRows),
     ),
     ...(ppmReport
       ? [
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'ppm_player_scores.csv'),
             toCsv(PPM_PLAYER_COLUMNS, ppmReport.players),
           ),
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'ppm_market_ev.csv'),
             toCsv(PPM_MARKET_COLUMNS, ppmReport.markets),
           ),
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'ppm_event_ev.csv'),
             toCsv(PPM_EVENT_COLUMNS, ppmReport.events),
           ),
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'ppm_issues.csv'),
             toCsv(PPM_ISSUE_COLUMNS, ppmReport.issues),
           ),
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'ppm_dossier_legs.csv'),
             toCsv(PPM_DOSSIER_LEG_COLUMNS, ppmReport.dossierLegs),
           ),
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'ppm_odds_buckets.csv'),
             toCsv(PPM_ODDS_BUCKET_COLUMNS, ppmReport.oddsBuckets),
           ),
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'ppm_cobet_linkage.csv'),
             toCsv(PPM_COBET_LINKAGE_COLUMNS, ppmReport.coBetLinks ?? []),
           ),
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'ppm_cobet_evidence.csv'),
             toCsv(PPM_COBET_EVIDENCE_COLUMNS, ppmReport.coBetEvidence ?? []),
           ),
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'ppm_cobet_chains.csv'),
             toCsv(PPM_COBET_CHAIN_COLUMNS, ppmReport.coBetChains ?? []),
           ),
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'ppm_summary.json'),
             JSON.stringify(ppmReport.summary, null, 2) + '\n',
           ),
         ]
       : []),
-    writeFile(join(summary.outDir, 'market_pricing_scores.csv'), toCsv(MARKET_COLUMNS, marketRows)),
-    writeFile(join(summary.outDir, 'pricing_exceptions.csv'), toCsv(MARKET_COLUMNS, marketAlerts)),
-    writeFile(join(summary.outDir, 'run_summary.json'), JSON.stringify(summary, null, 2) + '\n'),
+    writeTextAtomic(
+      join(summary.outDir, 'market_pricing_scores.csv'),
+      toCsv(MARKET_COLUMNS, marketRows),
+    ),
+    writeTextAtomic(
+      join(summary.outDir, 'pricing_exceptions.csv'),
+      toCsv(MARKET_COLUMNS, marketAlerts),
+    ),
     ...(summary.domains
       ? [
-          writeFile(
+          writeTextAtomic(
             join(summary.outDir, 'domains_summary.json'),
             JSON.stringify(summary.domains, null, 2) + '\n',
           ),
         ]
       : []),
-    writeFile(join(summary.outDir, 'index.html'), buildDashboardHtml(outputs)),
+    writeTextAtomic(join(summary.outDir, 'index.html'), buildDashboardHtml(outputs)),
     ...(outputs.fantasy402Report
       ? [writeFantasy402Outputs(summary.outDir, outputs.fantasy402Report)]
       : []),
@@ -1975,4 +1987,9 @@ export async function writeAuditOutputs(outputs: AuditOutputs): Promise<void> {
     ...dossierWrites,
     ...ppmDossierWrites,
   ]);
+  // Commit marker written last, only after all other batch artifacts have finished atomic rename.
+  await writeTextAtomic(
+    join(summary.outDir, 'run_summary.json'),
+    JSON.stringify(summary, null, 2) + '\n',
+  );
 }

@@ -14,11 +14,11 @@
     "kindSummary": {
       "entry-point": {
         "count": 3,
-        "bytes": 4066347
+        "bytes": 4101355
       }
     },
     "metafileEdgeSummary": {
-      "staticCount": 259,
+      "staticCount": 273,
       "dynamicCount": 0,
       "bundlerOnlyCount": 0,
       "bundlerOnlySample": []
@@ -26,26 +26,26 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 183,
-    "sourceModules": 132,
-    "testModules": 51,
-    "totalExportedSymbols": 1042,
-    "localFunctions": 500,
+    "modules": 202,
+    "sourceModules": 142,
+    "testModules": 60,
+    "totalExportedSymbols": 1104,
+    "localFunctions": 531,
     "classes": 10,
-    "interfaces": 295,
-    "typeAliases": 89,
-    "constExports": 68,
+    "interfaces": 316,
+    "typeAliases": 95,
+    "constExports": 71,
     "brandedTypes": 16,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 3,
     "caseInsensitiveCollisions": 0,
-    "exportedInMultiple": 62,
+    "exportedInMultiple": 63,
     "brandTagCollisions": 0,
-    "nearNamePairs": 3,
-    "duplicatedHelpers": 18,
+    "nearNamePairs": 4,
+    "duplicatedHelpers": 19,
     "dependencyCycles": 0,
     "dynamicBackEdgeCycles": 0,
-    "proposedMoves": 88
+    "proposedMoves": 91
   },
   "branding": {
     "visual": [
@@ -445,6 +445,14 @@
         ]
       },
       {
+        "name": "computeAssetEtag",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/audit/domain-art"
+        ]
+      },
+      {
         "name": "CsvRow",
         "kind": "exported-in-multiple",
         "locations": [
@@ -798,6 +806,13 @@
         "whereB": "src/audit/profiling-engine"
       },
       {
+        "a": "getRuntimeTelemetry",
+        "b": "setRuntimeTelemetry",
+        "distance": 1,
+        "whereA": "src/core/runtime-telemetry",
+        "whereB": "src/core/runtime-telemetry"
+      },
+      {
         "a": "probeMcpServer",
         "b": "probeMcpServers",
         "distance": 1,
@@ -972,6 +987,15 @@
         ]
       },
       {
+        "helper": "quantile",
+        "count": 3,
+        "modules": [
+          "src/audit/lookalikes",
+          "src/audit/statistics",
+          "src/core/diagnostics-telemetry"
+        ]
+      },
+      {
         "helper": "round3",
         "count": 3,
         "modules": [
@@ -1009,7 +1033,7 @@
       "path": "audit-cli.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 466,
+      "lineCount": 474,
       "isTest": false,
       "exportNames": [
         "helpText",
@@ -1043,6 +1067,8 @@
         "src/audit/load",
         "src/audit/profiling-cli",
         "src/audit/run",
+        "src/core/diagnostics-telemetry-format",
+        "src/core/runtime-telemetry",
         "src/mcp/cli"
       ],
       "dynamicLocalImports": [],
@@ -1050,9 +1076,9 @@
         "node:path"
       ],
       "fanIn": 2,
-      "fanOut": 9,
+      "fanOut": 11,
       "brandingSymbols": [],
-      "bundledBytes": 14402,
+      "bundledBytes": 14584,
       "metafileStaticDeps": [
         "scripts/new-domain",
         "src/audit/codebase-insights",
@@ -1062,6 +1088,8 @@
         "src/audit/load",
         "src/audit/profiling-cli",
         "src/audit/run",
+        "src/core/diagnostics-telemetry-format",
+        "src/core/runtime-telemetry",
         "src/mcp/cli"
       ],
       "metafileDynamicDeps": []
@@ -1071,18 +1099,19 @@
       "path": "audit-mcp-server.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 14,
+      "lineCount": 16,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
       "starReExports": [],
       "localImports": [
+        "src/core/runtime-telemetry",
         "src/mcp/audit-server"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 0,
-      "fanOut": 1,
+      "fanOut": 2,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -1156,6 +1185,7 @@
         "src/bot/audit-handlers",
         "src/bot/audit-telegram",
         "src/bot/automation",
+        "src/bot/bot-config-url",
         "src/bot/customer-audit-service",
         "src/bot/export-bundle",
         "src/bot/format-fantasy402",
@@ -1163,7 +1193,9 @@
         "src/bot/instance-lock",
         "src/bot/mcp-commands",
         "src/bot/store",
+        "src/bot/tunnel-supervisor",
         "src/bot/webapp",
+        "src/core/runtime-telemetry",
         "src/mcp/cloudflare-audit"
       ],
       "dynamicLocalImports": [],
@@ -1173,9 +1205,9 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 16,
+      "fanOut": 19,
       "brandingSymbols": [],
-      "bundledBytes": 34070,
+      "bundledBytes": 34042,
       "metafileStaticDeps": [
         "src/audit/config",
         "src/audit/customer-audit",
@@ -1184,6 +1216,7 @@
         "src/bot/audit-handlers",
         "src/bot/audit-telegram",
         "src/bot/automation",
+        "src/bot/bot-config-url",
         "src/bot/customer-audit-service",
         "src/bot/export-bundle",
         "src/bot/format-fantasy402",
@@ -1191,7 +1224,9 @@
         "src/bot/instance-lock",
         "src/bot/mcp-commands",
         "src/bot/store",
+        "src/bot/tunnel-supervisor",
         "src/bot/webapp",
+        "src/core/runtime-telemetry",
         "src/mcp/cloudflare-audit"
       ],
       "metafileDynamicDeps": []
@@ -1201,19 +1236,20 @@
       "path": "bot.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 11,
+      "lineCount": 14,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
       "starReExports": [],
       "localImports": [
         "src/bot/branding",
-        "src/bot/telegram-bot"
+        "src/bot/telegram-bot",
+        "src/core/runtime-telemetry"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 0,
-      "fanOut": 2,
+      "fanOut": 3,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -1248,7 +1284,7 @@
       "path": "index.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 22,
+      "lineCount": 27,
       "isTest": false,
       "exportNames": [
         "AUDIT_DOMAIN_BRANDING",
@@ -1270,6 +1306,7 @@
         "ansiPaint",
         "buildLookalikeExplanation",
         "callAuditTool",
+        "computeAssetEtag",
         "getDomainBranding",
         "loadAuditBotStore",
         "queryLookalikesTool",
@@ -1371,6 +1408,11 @@
         },
         {
           "name": "callAuditTool",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "computeAssetEtag",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -1620,7 +1662,7 @@
       "path": "scripts/build-module-map.test.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 241,
+      "lineCount": 361,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -1630,7 +1672,10 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [
-        "bun:test"
+        "bun:test",
+        "node:fs/promises",
+        "node:os",
+        "node:path"
       ],
       "fanIn": 0,
       "fanOut": 1,
@@ -1644,7 +1689,7 @@
       "path": "scripts/build-module-map.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 1262,
+      "lineCount": 1393,
       "isTest": false,
       "exportNames": [
         "ArtifactKind",
@@ -1655,9 +1700,12 @@
         "HelperDuplication",
         "MapSummary",
         "MetafileLocalEdge",
+        "ModuleGraphNode",
         "ModuleMapFiles",
+        "ModuleNode",
         "ModuleRecord",
         "ModuleSymbol",
+        "ScriptLoader",
         "SymbolKind",
         "checkModuleMapDrift",
         "classifyImports",
@@ -1669,6 +1717,7 @@
         "findExactDefinitionCollisions",
         "findNearNamePairs",
         "generateModuleMap",
+        "getScriptLoader",
         "isExecutableJsArtifact",
         "isLocalAssetSpecifier",
         "layerForPath",
@@ -1676,6 +1725,7 @@
         "proposedTargetFor",
         "resolveLocalImport",
         "scanImportsFast",
+        "scanModuleGraph",
         "summarizeArtifactKinds"
       ],
       "symbols": [
@@ -1720,7 +1770,17 @@
           "isTypeOnly": true
         },
         {
+          "name": "ModuleGraphNode",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
           "name": "ModuleMapFiles",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ModuleNode",
           "kind": "type",
           "isTypeOnly": true
         },
@@ -1732,6 +1792,11 @@
         {
           "name": "ModuleSymbol",
           "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ScriptLoader",
+          "kind": "type",
           "isTypeOnly": true
         },
         {
@@ -1790,6 +1855,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "getScriptLoader",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "isExecutableJsArtifact",
           "kind": "function",
           "isTypeOnly": false
@@ -1825,6 +1895,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "scanModuleGraph",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "summarizeArtifactKinds",
           "kind": "function",
           "isTypeOnly": false
@@ -1850,6 +1925,73 @@
         "isExecutableJsArtifact",
         "summarizeArtifactKinds"
       ],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bun-v1.5-showcase.test",
+      "path": "scripts/bun-v1.5-showcase.test.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 28,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "scripts/bun-v1.5-showcase"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bun-v1.5-showcase",
+      "path": "scripts/bun-v1.5-showcase.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 172,
+      "isTest": false,
+      "exportNames": [
+        "ShowcaseResult",
+        "printShowcase",
+        "runShowcase"
+      ],
+      "symbols": [
+        {
+          "name": "ShowcaseResult",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "printShowcase",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "runShowcase",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:sqlite",
+        "node:diagnostics_channel"
+      ],
+      "fanIn": 1,
+      "fanOut": 0,
+      "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
@@ -2060,7 +2202,7 @@
       "path": "scripts/configure-telegram-bot.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 77,
+      "lineCount": 98,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
@@ -2068,10 +2210,12 @@
       "localImports": [
         "src/bot/audit-handlers",
         "src/bot/audit-telegram",
-        "src/bot/bot-ui"
+        "src/bot/bot-config-url"
       ],
       "dynamicLocalImports": [],
-      "externalImports": [],
+      "externalImports": [
+        "node:path"
+      ],
       "fanIn": 0,
       "fanOut": 3,
       "brandingSymbols": [],
@@ -2384,6 +2528,36 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/audit/atomic-write",
+      "path": "src/audit/atomic-write.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 31,
+      "isTest": false,
+      "exportNames": [
+        "writeTextAtomic"
+      ],
+      "symbols": [
+        {
+          "name": "writeTextAtomic",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:fs/promises"
+      ],
+      "fanIn": 4,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 2127,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/audit/audit-tool-definitions",
       "path": "src/audit/audit-tool-definitions.ts",
       "area": "src/audit",
@@ -2640,7 +2814,7 @@
       "fanIn": 15,
       "fanOut": 14,
       "brandingSymbols": [],
-      "bundledBytes": 255000,
+      "bundledBytes": 254982,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/codebase-insights",
@@ -2810,6 +2984,33 @@
         "src/audit/math",
         "src/audit/scoring"
       ],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/brand-etag-domain-skew.test",
+      "path": "src/audit/brand-etag-domain-skew.test.ts",
+      "area": "src/audit",
+      "layer": "audit-tools-and-brands",
+      "lineCount": 100,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/domain-art",
+        "src/audit/freshness",
+        "src/bot/webapp",
+        "src/test-support/test-store"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 4,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
     {
@@ -3341,7 +3542,7 @@
       "path": "src/audit/codebase-insights.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 530,
+      "lineCount": 548,
       "isTest": false,
       "exportNames": [
         "BrandingConstantConflict",
@@ -3446,7 +3647,9 @@
       "starReExports": [],
       "localImports": [
         "src/core/artifact-provenance",
-        "src/core/coerce"
+        "src/core/coerce",
+        "src/core/diagnostics-telemetry-format",
+        "src/core/runtime-telemetry"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -3454,14 +3657,16 @@
         "node:path"
       ],
       "fanIn": 4,
-      "fanOut": 2,
+      "fanOut": 4,
       "brandingSymbols": [
         "BrandingConstantConflict"
       ],
-      "bundledBytes": 48598,
+      "bundledBytes": 49201,
       "metafileStaticDeps": [
         "src/core/artifact-provenance",
-        "src/core/coerce"
+        "src/core/coerce",
+        "src/core/diagnostics-telemetry-format",
+        "src/core/runtime-telemetry"
       ],
       "metafileDynamicDeps": []
     },
@@ -3492,7 +3697,7 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 6,
+      "fanIn": 7,
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 654,
@@ -3561,7 +3766,7 @@
       "path": "src/audit/customer-audit.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 990,
+      "lineCount": 986,
       "isTest": false,
       "exportNames": [
         "CUSTOMER_AUDIT_COLUMNS",
@@ -3695,6 +3900,7 @@
       ],
       "starReExports": [],
       "localImports": [
+        "src/audit/atomic-write",
         "src/audit/csv",
         "src/audit/fantasy402",
         "src/core/coerce",
@@ -3707,10 +3913,11 @@
         "node:path"
       ],
       "fanIn": 10,
-      "fanOut": 4,
+      "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 89670,
+      "bundledBytes": 89643,
       "metafileStaticDeps": [
+        "src/audit/atomic-write",
         "src/audit/csv",
         "src/audit/fantasy402",
         "src/core/coerce",
@@ -3981,7 +4188,7 @@
       "path": "src/audit/domain-art.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 209,
+      "lineCount": 228,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -4008,7 +4215,7 @@
       "path": "src/audit/domain-art.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 458,
+      "lineCount": 482,
       "isTest": false,
       "exportNames": [
         "APP_ICON_SIZES",
@@ -4017,6 +4224,7 @@
         "DomainBadgeImage",
         "ansiPaint",
         "clampBrandImageSize",
+        "computeAssetEtag",
         "convertBadgeImageFile",
         "encodeRgbaPng",
         "matchesIfNoneMatch",
@@ -4052,6 +4260,11 @@
         },
         {
           "name": "clampBrandImageSize",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "computeAssetEtag",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -4094,7 +4307,7 @@
       "externalImports": [
         "node:zlib"
       ],
-      "fanIn": 11,
+      "fanIn": 12,
       "fanOut": 1,
       "brandingSymbols": [
         "APP_ICON_SIZES",
@@ -4102,7 +4315,7 @@
         "clampBrandImageSize",
         "renderAppIconImage"
       ],
-      "bundledBytes": 25128,
+      "bundledBytes": 25168,
       "metafileStaticDeps": [
         "src/audit/domains"
       ],
@@ -4565,7 +4778,7 @@
       "path": "src/audit/fantasy402.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1321,
+      "lineCount": 1317,
       "isTest": false,
       "exportNames": [
         "CROSS_DOMAIN_CONNECTION_COLUMNS",
@@ -4717,6 +4930,7 @@
       ],
       "starReExports": [],
       "localImports": [
+        "src/audit/atomic-write",
         "src/audit/csv",
         "src/core/coerce"
       ],
@@ -4727,10 +4941,11 @@
         "node:path"
       ],
       "fanIn": 13,
-      "fanOut": 2,
+      "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 108915,
+      "bundledBytes": 108954,
       "metafileStaticDeps": [
+        "src/audit/atomic-write",
         "src/audit/csv",
         "src/core/coerce"
       ],
@@ -4800,6 +5015,93 @@
         "src/audit/math",
         "src/audit/scoring"
       ],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/freshness",
+      "path": "src/audit/freshness.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 225,
+      "isTest": false,
+      "exportNames": [
+        "ArtifactFreshness",
+        "DomainSnapshotSkewInput",
+        "DomainSnapshotSkewReport",
+        "DomainSnapshotSkewRow",
+        "DomainSnapshotSkewSource",
+        "SnapshotFreshness",
+        "TRACKED_REPORT_FILES",
+        "computePerDomainSnapshotSkew",
+        "computeSnapshotFreshness",
+        "detectPerDomainSnapshotSkew"
+      ],
+      "symbols": [
+        {
+          "name": "ArtifactFreshness",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "DomainSnapshotSkewInput",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "DomainSnapshotSkewReport",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "DomainSnapshotSkewRow",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "DomainSnapshotSkewSource",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "SnapshotFreshness",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "TRACKED_REPORT_FILES",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "computePerDomainSnapshotSkew",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "computeSnapshotFreshness",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "detectPerDomainSnapshotSkew",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:fs",
+        "node:path"
+      ],
+      "fanIn": 3,
+      "fanOut": 0,
+      "brandingSymbols": [
+        "ArtifactFreshness"
+      ],
+      "bundledBytes": 1697,
+      "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
     {
@@ -4967,7 +5269,7 @@
       "path": "src/audit/load.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 644,
+      "lineCount": 657,
       "isTest": false,
       "exportNames": [
         "LoadedInput",
@@ -5001,10 +5303,10 @@
         "node:fs/promises",
         "node:path"
       ],
-      "fanIn": 6,
+      "fanIn": 7,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 58293,
+      "bundledBytes": 59154,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/core/coerce"
@@ -5332,7 +5634,7 @@
       "fanIn": 16,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 4098,
+      "bundledBytes": 4086,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -5467,10 +5769,10 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 5,
+      "fanIn": 6,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 64638,
+      "bundledBytes": 64602,
       "metafileStaticDeps": [
         "src/audit/market-registry"
       ],
@@ -5481,7 +5783,7 @@
       "path": "src/audit/pattern-scope-regression.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 678,
+      "lineCount": 679,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -6109,7 +6411,7 @@
       "fanIn": 2,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 35782,
+      "bundledBytes": 35742,
       "metafileStaticDeps": [
         "src/audit/math"
       ],
@@ -6120,7 +6422,7 @@
       "path": "src/audit/profiling-cli.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 476,
+      "lineCount": 511,
       "isTest": false,
       "exportNames": [
         "profilingCliHelpText",
@@ -6164,7 +6466,7 @@
       "fanIn": 2,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 15435,
+      "bundledBytes": 16113,
       "metafileStaticDeps": [
         "src/audit/audit-tools",
         "src/audit/lookalikes",
@@ -6359,7 +6661,7 @@
         "node:fs/promises",
         "node:path"
       ],
-      "fanIn": 8,
+      "fanIn": 9,
       "fanOut": 3,
       "brandingSymbols": [],
       "bundledBytes": 49071,
@@ -6645,7 +6947,7 @@
       "path": "src/audit/profiling.test.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 634,
+      "lineCount": 651,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -6672,6 +6974,38 @@
       ],
       "fanIn": 0,
       "fanOut": 11,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/reconcile-atomic-fix.test",
+      "path": "src/audit/reconcile-atomic-fix.test.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 174,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/atomic-write",
+        "src/audit/config",
+        "src/audit/freshness",
+        "src/audit/load",
+        "src/audit/run"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:fs",
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 5,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -6917,7 +7251,7 @@
       "path": "src/audit/report.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1979,
+      "lineCount": 1996,
       "isTest": false,
       "exportNames": [
         "AuditOutputs",
@@ -6937,6 +7271,7 @@
       ],
       "starReExports": [],
       "localImports": [
+        "src/audit/atomic-write",
         "src/audit/csv",
         "src/audit/customer-audit",
         "src/audit/fantasy402",
@@ -6952,10 +7287,11 @@
         "node:path"
       ],
       "fanIn": 2,
-      "fanOut": 8,
+      "fanOut": 9,
       "brandingSymbols": [],
-      "bundledBytes": 81222,
+      "bundledBytes": 81938,
       "metafileStaticDeps": [
+        "src/audit/atomic-write",
         "src/audit/csv",
         "src/audit/customer-audit",
         "src/audit/fantasy402",
@@ -6972,7 +7308,7 @@
       "path": "src/audit/run.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 434,
+      "lineCount": 446,
       "isTest": false,
       "exportNames": [
         "runAudit"
@@ -7017,10 +7353,10 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 6,
+      "fanIn": 7,
       "fanOut": 28,
       "brandingSymbols": [],
-      "bundledBytes": 31130,
+      "bundledBytes": 32412,
       "metafileStaticDeps": [
         "src/audit/betlog-meta",
         "src/audit/checks",
@@ -7108,7 +7444,7 @@
       "path": "src/audit/settlement-oracle.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 654,
+      "lineCount": 659,
       "isTest": false,
       "exportNames": [
         "SettlementMarketSummary",
@@ -7148,10 +7484,37 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 2,
+      "fanIn": 3,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 41780,
+      "bundledBytes": 41606,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/settlement-slice-fix.test",
+      "path": "src/audit/settlement-slice-fix.test.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 226,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/normalize",
+        "src/audit/profiling-data",
+        "src/audit/settlement-oracle",
+        "src/audit/slice-analytics"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 4,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -7292,10 +7655,10 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 7,
+      "fanIn": 8,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 69282,
+      "bundledBytes": 69420,
       "metafileStaticDeps": [
         "src/audit/profiling-data"
       ],
@@ -7386,7 +7749,7 @@
       "fanIn": 2,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 8226,
+      "bundledBytes": 8218,
       "metafileStaticDeps": [
         "src/audit/math",
         "src/audit/scoring"
@@ -7442,7 +7805,7 @@
       "path": "src/audit/types.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 632,
+      "lineCount": 634,
       "isTest": false,
       "exportNames": [
         "ActivityLogEntry",
@@ -8071,7 +8434,7 @@
       "path": "src/bot/automation-formats.test.ts",
       "area": "src/bot",
       "layer": "bot-runtime-store",
-      "lineCount": 490,
+      "lineCount": 488,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -8288,6 +8651,94 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/bot/bot-config-tunnel-fix.test",
+      "path": "src/bot/bot-config-tunnel-fix.test.ts",
+      "area": "src/bot",
+      "layer": "bot-handlers-core",
+      "lineCount": 239,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/bot/bot-config-url",
+        "src/bot/tunnel-supervisor"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 2,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/bot/bot-config-url",
+      "path": "src/bot/bot-config-url.ts",
+      "area": "src/bot",
+      "layer": "bot-handlers-core",
+      "lineCount": 96,
+      "isTest": false,
+      "exportNames": [
+        "MenuButtonPlan",
+        "planMenuButton",
+        "readMiniAppApiKeyReadOnly",
+        "redactApiKey",
+        "resolveMiniappBaseUrl",
+        "withApiKeyQuery"
+      ],
+      "symbols": [
+        {
+          "name": "MenuButtonPlan",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "planMenuButton",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "readMiniAppApiKeyReadOnly",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "redactApiKey",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "resolveMiniappBaseUrl",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "withApiKeyQuery",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:fs/promises"
+      ],
+      "fanIn": 4,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 209,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/bot/bot-types",
       "path": "src/bot/bot-types.ts",
       "area": "src/bot",
@@ -8344,7 +8795,7 @@
       "path": "src/bot/bot-ui.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 94,
+      "lineCount": 89,
       "isTest": false,
       "exportNames": [
         "AutomationBotResponse",
@@ -8424,12 +8875,13 @@
       ],
       "starReExports": [],
       "localImports": [
+        "src/bot/bot-config-url",
         "src/bot/branding"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 10,
-      "fanOut": 1,
+      "fanIn": 9,
+      "fanOut": 2,
       "brandingSymbols": [
         "startKeyboard"
       ],
@@ -8900,7 +9352,7 @@
       "path": "src/bot/format-codehealth.ts",
       "area": "src/bot",
       "layer": "bot-formatters",
-      "lineCount": 91,
+      "lineCount": 107,
       "isTest": false,
       "exportNames": [
         "handleCodehealthCommand",
@@ -8921,17 +9373,21 @@
       "starReExports": [],
       "localImports": [
         "src/audit/codebase-insights",
-        "src/core/coerce"
+        "src/core/coerce",
+        "src/core/diagnostics-telemetry-format",
+        "src/core/runtime-telemetry"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
-      "fanOut": 2,
+      "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 3690,
+      "bundledBytes": 3829,
       "metafileStaticDeps": [
         "src/audit/codebase-insights",
-        "src/core/coerce"
+        "src/core/coerce",
+        "src/core/diagnostics-telemetry-format",
+        "src/core/runtime-telemetry"
       ],
       "metafileDynamicDeps": []
     },
@@ -8940,7 +9396,7 @@
       "path": "src/bot/format-customer-audit.ts",
       "area": "src/bot",
       "layer": "bot-formatters",
-      "lineCount": 596,
+      "lineCount": 594,
       "isTest": false,
       "exportNames": [
         "handleCustomersCommand"
@@ -8963,7 +9419,7 @@
       "fanIn": 3,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 25099,
+      "bundledBytes": 25072,
       "metafileStaticDeps": [
         "src/audit/customer-audit",
         "src/audit/policy",
@@ -10702,11 +11158,63 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/bot/tunnel-supervisor",
+      "path": "src/bot/tunnel-supervisor.ts",
+      "area": "src/bot",
+      "layer": "bot-handlers-core",
+      "lineCount": 99,
+      "isTest": false,
+      "exportNames": [
+        "TunnelHandle",
+        "TunnelSupervisor",
+        "TunnelSupervisorDeps",
+        "createTunnelSupervisor",
+        "shouldAcceptChat"
+      ],
+      "symbols": [
+        {
+          "name": "TunnelHandle",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "TunnelSupervisor",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "TunnelSupervisorDeps",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "createTunnelSupervisor",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "shouldAcceptChat",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 2,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 1965,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/bot/webapp",
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 1862,
+      "lineCount": 1864,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
@@ -10754,6 +11262,7 @@
         "src/audit/audit-tools",
         "src/audit/domain-art",
         "src/audit/domains",
+        "src/audit/freshness",
         "src/audit/html",
         "src/audit/lookalikes",
         "src/audit/policy",
@@ -10776,17 +11285,18 @@
         "node:os",
         "node:path"
       ],
-      "fanIn": 17,
-      "fanOut": 17,
+      "fanIn": 18,
+      "fanOut": 18,
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 63947,
+      "bundledBytes": 64050,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
         "src/audit/domain-art",
         "src/audit/domains",
+        "src/audit/freshness",
         "src/audit/html",
         "src/audit/lookalikes",
         "src/audit/policy",
@@ -11208,6 +11718,248 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/core/console-toml.test",
+      "path": "src/core/console-toml.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 65,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/core/console-toml"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/console-toml",
+      "path": "src/core/console-toml.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 85,
+      "isTest": false,
+      "exportNames": [
+        "TomlDocument",
+        "TomlOptions",
+        "asToml",
+        "installConsoleToml",
+        "logToml"
+      ],
+      "symbols": [
+        {
+          "name": "TomlDocument",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "TomlOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "asToml",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "installConsoleToml",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "logToml",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 1,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/diagnostics-telemetry-format.test",
+      "path": "src/core/diagnostics-telemetry-format.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 71,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/core/diagnostics-telemetry-format"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/diagnostics-telemetry-format",
+      "path": "src/core/diagnostics-telemetry-format.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 169,
+      "isTest": false,
+      "exportNames": [
+        "DEFAULT_RUNTIME_BUDGETS",
+        "RuntimeHealthStatus",
+        "RuntimeLatencyBudgets",
+        "RuntimeTelemetrySummary",
+        "buildCodebaseInsightsRuntimeBlock",
+        "evaluateRuntimeHealth",
+        "formatCliLatencyBlock",
+        "formatDurationUs",
+        "formatTelegramLatencyBlock"
+      ],
+      "symbols": [
+        {
+          "name": "DEFAULT_RUNTIME_BUDGETS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "RuntimeHealthStatus",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "RuntimeLatencyBudgets",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "RuntimeTelemetrySummary",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "buildCodebaseInsightsRuntimeBlock",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "evaluateRuntimeHealth",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "formatCliLatencyBlock",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "formatDurationUs",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "formatTelegramLatencyBlock",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 4,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 9984,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/diagnostics-telemetry",
+      "path": "src/core/diagnostics-telemetry.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 214,
+      "isTest": false,
+      "exportNames": [
+        "DiagnosticsSnapshot",
+        "DiagnosticsTelemetry",
+        "DiagnosticsTelemetryOptions",
+        "LatencyMetricSnapshot",
+        "LatencySnapshot",
+        "TelemetrySnapshot",
+        "installDiagnosticsTelemetry"
+      ],
+      "symbols": [
+        {
+          "name": "DiagnosticsSnapshot",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "DiagnosticsTelemetry",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "DiagnosticsTelemetryOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "LatencyMetricSnapshot",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "LatencySnapshot",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "TelemetrySnapshot",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "installDiagnosticsTelemetry",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:diagnostics_channel"
+      ],
+      "fanIn": 2,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 11952,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/core/diff-summary.test",
       "path": "src/core/diff-summary.test.ts",
       "area": "root",
@@ -11485,6 +12237,68 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/core/runtime-telemetry",
+      "path": "src/core/runtime-telemetry.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 53,
+      "isTest": false,
+      "exportNames": [
+        "createEmptyTelemetrySnapshot",
+        "disposeRuntimeTelemetry",
+        "ensureRuntimeTelemetry",
+        "getRuntimeTelemetry",
+        "getRuntimeTelemetrySnapshot",
+        "setRuntimeTelemetry"
+      ],
+      "symbols": [
+        {
+          "name": "createEmptyTelemetrySnapshot",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "disposeRuntimeTelemetry",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "ensureRuntimeTelemetry",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "getRuntimeTelemetry",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "getRuntimeTelemetrySnapshot",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "setRuntimeTelemetry",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/core/diagnostics-telemetry"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 6,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 2022,
+      "metafileStaticDeps": [
+        "src/core/diagnostics-telemetry"
+      ],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/core/static-glob.test",
       "path": "src/core/static-glob.test.ts",
       "area": "root",
@@ -11567,6 +12381,76 @@
       "fanIn": 1,
       "fanOut": 0,
       "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/telemetry.test",
+      "path": "src/core/telemetry.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 62,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/core/telemetry"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:sqlite",
+        "bun:test",
+        "node:sqlite"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/telemetry",
+      "path": "src/core/telemetry.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 122,
+      "isTest": false,
+      "exportNames": [
+        "MetricSnapshot",
+        "TelemetryHandle",
+        "startTelemetry"
+      ],
+      "symbols": [
+        {
+          "name": "MetricSnapshot",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "TelemetryHandle",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "startTelemetry",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:diagnostics_channel"
+      ],
+      "fanIn": 1,
+      "fanOut": 0,
+      "brandingSymbols": [
+        "startTelemetry"
+      ],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
@@ -12616,7 +13500,7 @@
         "node:os",
         "node:path"
       ],
-      "fanIn": 9,
+      "fanIn": 10,
       "fanOut": 1,
       "brandingSymbols": [],
       "bundledBytes": 0,
@@ -12638,6 +13522,32 @@
       "externalImports": [],
       "fanIn": 0,
       "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "test/core/diagnostics-telemetry.test",
+      "path": "test/core/diagnostics-telemetry.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 140,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/core/diagnostics-telemetry"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:diagnostics_channel",
+        "node:sqlite"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -12686,6 +13596,10 @@
       "to": "scripts/build-module-map.ts"
     },
     {
+      "from": "scripts/bun-v1.5-showcase.ts",
+      "to": "scripts/bun-v1.5-showcase.ts"
+    },
+    {
       "from": "scripts/bundle-brand-assets.ts",
       "to": "scripts/bundle-brand-assets.ts"
     },
@@ -12716,6 +13630,10 @@
     {
       "from": "scripts/publish-module-map-r2.ts",
       "to": "scripts/publish-module-map-r2.ts"
+    },
+    {
+      "from": "src/audit/atomic-write.ts",
+      "to": "src/engine/atomic-write.ts"
     },
     {
       "from": "src/audit/audit-tool-definitions.ts",
@@ -12800,6 +13718,10 @@
     {
       "from": "src/audit/forensics.ts",
       "to": "src/engine/forensics.ts"
+    },
+    {
+      "from": "src/audit/freshness.ts",
+      "to": "src/engine/freshness.ts"
     },
     {
       "from": "src/audit/html.ts",
@@ -12958,6 +13880,10 @@
       "to": "src/runtime/automation.ts"
     },
     {
+      "from": "src/bot/bot-config-url.ts",
+      "to": "src/telegram/bot-config-url.ts"
+    },
+    {
       "from": "src/bot/bot-types.ts",
       "to": "src/telegram/bot-types.ts"
     },
@@ -13086,6 +14012,10 @@
       "to": "src/telegram/telegram.ts"
     },
     {
+      "from": "src/bot/tunnel-supervisor.ts",
+      "to": "src/bot/tunnel-supervisor.ts"
+    },
+    {
       "from": "src/bot/webapp.ts",
       "to": "src/miniapp/webapp.ts"
     },
@@ -13118,6 +14048,18 @@
       "to": "src/core/coerce.ts"
     },
     {
+      "from": "src/core/console-toml.ts",
+      "to": "src/core/console-toml.ts"
+    },
+    {
+      "from": "src/core/diagnostics-telemetry-format.ts",
+      "to": "src/core/diagnostics-telemetry-format.ts"
+    },
+    {
+      "from": "src/core/diagnostics-telemetry.ts",
+      "to": "src/core/diagnostics-telemetry.ts"
+    },
+    {
       "from": "src/core/diff-summary.ts",
       "to": "src/core/diff-summary.ts"
     },
@@ -13130,8 +14072,16 @@
       "to": "src/core/r2-cas-publish.ts"
     },
     {
+      "from": "src/core/runtime-telemetry.ts",
+      "to": "src/core/runtime-telemetry.ts"
+    },
+    {
       "from": "src/core/static-glob.ts",
       "to": "src/core/static-glob.ts"
+    },
+    {
+      "from": "src/core/telemetry.ts",
+      "to": "src/core/telemetry.ts"
     },
     {
       "from": "src/core/transpile.ts",

@@ -2,6 +2,15 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { isPlainRecord } from '../core/coerce.ts';
 import { sha256Hex } from '../core/artifact-provenance.ts';
+import {
+  buildCodebaseInsightsRuntimeBlock,
+  type RuntimeTelemetrySummary,
+} from '../core/diagnostics-telemetry-format.ts';
+import type { TelemetrySnapshot } from '../core/diagnostics-telemetry.ts';
+import {
+  createEmptyTelemetrySnapshot,
+  getRuntimeTelemetrySnapshot,
+} from '../core/runtime-telemetry.ts';
 
 export const INSIGHTS_SECTIONS = ['all', 'branding', 'collisions', 'slow'] as const;
 export type InsightsSection = (typeof INSIGHTS_SECTIONS)[number];
@@ -10,6 +19,8 @@ export interface CodebaseInsightsOptions {
   section: InsightsSection;
   maxFindings: number;
   rootDir?: string;
+  /** Optional telemetry snapshot override (defaults to the installed runtime singleton). */
+  runtimeSnapshot?: TelemetrySnapshot | null;
 }
 
 export type CodebaseInsightsInputParse =
@@ -87,6 +98,8 @@ export interface CodebaseInsightsResult {
     rootDir: string;
     heuristicNote: string;
   };
+  /** Zero-PII runtime latency / health summary from diagnostics telemetry. */
+  runtime: RuntimeTelemetrySummary;
   section: InsightsSection;
   summary: {
     exactDefinitionCollisions: number;
@@ -355,6 +368,10 @@ function assembleInsights(params: {
       m.name.startsWith('BOT_'),
   );
 
+  const runtimeSnapshot =
+    options.runtimeSnapshot ?? getRuntimeTelemetrySnapshot() ?? createEmptyTelemetrySnapshot();
+  const runtime = buildCodebaseInsightsRuntimeBlock(runtimeSnapshot);
+
   return {
     provenance: {
       moduleMapSha256: sha256Hex(mapBytes),
@@ -363,6 +380,7 @@ function assembleInsights(params: {
       heuristicNote:
         'Collision/helper data from module-map.json; branding-constant and slow-pattern checks run live on src/bot & src/audit source via deterministic heuristics (review before refactoring).',
     },
+    runtime,
     section: options.section,
     summary: {
       exactDefinitionCollisions: exactDefinitions.length,

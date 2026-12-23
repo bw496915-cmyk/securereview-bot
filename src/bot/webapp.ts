@@ -4,6 +4,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { sha256Hex } from '../core/artifact-provenance.ts';
 import { existsSync, statSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
+import { computeSnapshotFreshness } from '../audit/freshness.ts';
 import { networkInterfaces } from 'node:os';
 import { extname, normalize, resolve } from 'node:path';
 import { safeFileName } from '../audit/html.ts';
@@ -172,7 +173,7 @@ function brandImageResponse(
   image: { bytes: Uint8Array; contentType: string; etag: string },
 ): Response {
   const baseHeaders: Record<string, string> = {
-    'cache-control': 'public, max-age=3600, stale-while-revalidate=86400',
+    'cache-control': 'public, max-age=300, stale-while-revalidate=3600',
     etag: image.etag,
     'x-content-type-options': 'nosniff',
   };
@@ -738,6 +739,7 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
       return json({
         loadedAt: store.loadedAt,
         updatedAt: store.snapshotUpdatedAt,
+        freshness: computeSnapshotFreshness(typeof s.outDir === 'string' ? s.outDir : ''),
         gsTickets: numVal(s.tickets),
         gsPlayers: numVal(s.scoredPlayers),
         gsAlerts: numVal(s.playerAlerts),

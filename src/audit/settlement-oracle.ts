@@ -158,9 +158,6 @@ function periodScore(
       const segment = score.segments[index - 1];
       return segment ? [segment[0], segment[1]] : null;
     }
-    if (score.segments.length === 0 && index === 1) return [score.team1, score.team2];
-    if (score.segments.length === 1 && index === 1)
-      return [score.segments[0]?.[0] ?? 0, score.segments[0]?.[1] ?? 0];
     return null;
   }
   if (period === 'h1') {
@@ -180,21 +177,21 @@ function periodScore(
     // - baseball h1 = all listed innings/segments
     // - quarter-based sports: first half = first two segments; 2-segment half format = first segment
     if (isSoccer || group.includes('COLLEGE BASKETBALL')) {
-      return firstSegment() ?? [score.team1, score.team2];
+      return firstSegment();
     }
     if (group.includes('HOCKEY') || group.includes('NHL')) {
       if (score.segments.length >= 4) return sumSegments(score.segments.slice(0, 3));
       if (score.segments.length > 0) return sumSegments(score.segments);
-      return [score.team1, score.team2];
+      return null;
     }
     if (group.includes('BASEBALL') || group.includes('MLB')) {
       if (score.segments.length > 0) return sumSegments(score.segments);
-      return [score.team1, score.team2];
+      return null;
     }
     if (eventSegmentCount === 2 && score.segments.length >= 2) return firstSegment();
     if (score.segments.length >= 2) return sumSegments(score.segments.slice(0, 2));
     if (score.segments.length === 1) return firstSegment();
-    return [score.team1, score.team2];
+    return null;
   }
   if (period === 'h2') {
     const group = leg.sportGroup.toUpperCase();
@@ -236,10 +233,11 @@ function periodScore(
   return null;
 }
 
-function actualOutcome(isWin: string): 'win' | 'loss' | 'push' {
+function actualOutcome(isWin: string): 'win' | 'loss' | 'push' | null {
   if (isWin === '1') return 'win';
   if (isWin === '0') return 'loss';
-  return 'push';
+  if (isWin === '-1') return 'push';
+  return null;
 }
 
 function hasUnsupportedLine(line: number): boolean {
@@ -577,9 +575,17 @@ export function runSettlementOracle(tickets: readonly NormalizedTicket[]): Settl
         continue;
       }
       let expected: 'win' | 'loss' | 'push' | 'unsupported';
+      let actual: 'win' | 'loss' | 'push';
       if (isVoidToken) {
         expected = 'push';
+        actual = 'push';
       } else {
+        const graded = actualOutcome(leg.isWin);
+        if (graded === null) {
+          recordSkip(market, 'void_or_ungraded_is_win');
+          continue;
+        }
+        actual = graded;
         const score = parseScore(leg);
         if (!score) {
           recordSkip(market, rawResult ? 'unparseable_result' : 'missing_result');
@@ -595,7 +601,6 @@ export function runSettlementOracle(tickets: readonly NormalizedTicket[]): Settl
         recordSkip(market, reason);
         continue;
       }
-      const actual = actualOutcome(leg.isWin);
       const status = expected === actual ? 'match' : 'mismatch';
       coveredTotal += 1;
       market.covered += 1;

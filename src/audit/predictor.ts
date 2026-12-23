@@ -523,8 +523,8 @@ function fitLogisticModel(
   const positives = rows.reduce((sum, row) => sum + row.actual, 0);
   const basePositiveRate = n > 0 ? (positives + 1) / (n + 2) : 0.5;
   const m = featureNames.length;
-  const means = new Array<number>(m).fill(0);
-  const stds = new Array<number>(m).fill(1);
+  const means = Array<number>(m).fill(0);
+  const stds = Array<number>(m).fill(1);
   const patternSets = rows.map((row) => new Set(splitPatterns(row.patterns)));
 
   for (let j = 0; j < m; j += 1) {
@@ -549,20 +549,20 @@ function fitLogisticModel(
   }
 
   let intercept = logit(basePositiveRate);
-  const weights = new Array<number>(m).fill(0);
+  const weights = Array<number>(m).fill(0);
   const learningRate = 0.15;
   const l2 = 0.05;
   const iterations = 500;
 
   for (let iteration = 0; iteration < iterations; iteration += 1) {
     let gradIntercept = 0;
-    const grads = new Array<number>(m).fill(0);
+    const grads = Array<number>(m).fill(0);
     for (let i = 0; i < n; i += 1) {
       const row = rows[i];
       if (!row) continue;
       const patternSet = patternSets[i] ?? new Set<string>();
       let z = intercept;
-      const xs = new Array<number>(m);
+      const xs = Array<number>(m);
       for (let j = 0; j < m; j += 1) {
         const feature = featureNames[j];
         if (!feature) {

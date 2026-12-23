@@ -111,8 +111,8 @@ export function buildMarketContext(
   const templates: Record<string, MarketTemplate> = metadata.marketTemplatesById ?? {};
   const simpleNames = metadata.priceDisplay?.simpleMarketNames ?? {};
   const sports = {
-    ...(metadata.eventsMetadata?.sports ?? {}),
-    ...(metadata.eventsMetadata?.syntheticSports ?? {}),
+    ...metadata.eventsMetadata?.sports,
+    ...metadata.eventsMetadata?.syntheticSports,
   };
   const leagues = metadata.eventsMetadata?.leagues ?? {};
 

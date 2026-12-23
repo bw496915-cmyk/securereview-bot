@@ -25,6 +25,7 @@ import {
   type BotRouteContext,
 } from './src/bot/audit-handlers.ts';
 import { fingerprintWorkspaceInputs } from './src/bot/automation.ts';
+import { ensureRuntimeTelemetry } from './src/core/runtime-telemetry.ts';
 import {
   groupCommandRequiresAdmin,
   isGroupChatType,
@@ -59,6 +60,8 @@ import { acquireTelegramPollerLock } from './src/bot/instance-lock.ts';
 import { TelegramClient } from './src/bot/audit-telegram.ts';
 import { broadcastMiniAppEvent, startMiniAppServer } from './src/bot/webapp.ts';
 import { handleMcpCommandAsync, isMcpBotMessage, parseMcpBotArg } from './src/bot/mcp-commands.ts';
+import { withApiKeyQuery } from './src/bot/bot-config-url.ts';
+import { createTunnelSupervisor, shouldAcceptChat } from './src/bot/tunnel-supervisor.ts';
 
 function parseUnix(raw?: string): number | undefined {
   if (!raw) return undefined;
@@ -81,17 +84,6 @@ async function loadOrCreateMiniAppApiKey(path: string): Promise<string> {
   const generated = randomBytes(24).toString('hex');
   await Bun.write(path, generated + '\n');
   return generated;
-}
-
-function withApiKeyQuery(url: string, apiKey: string): string {
-  if (!apiKey) return url;
-  try {
-    const u = new URL(url);
-    u.searchParams.set('api_key', apiKey);
-    return u.toString();
-  } catch {
-    return url;
-  }
 }
 
 async function isTunnelHealthy(url: string, apiKey?: string): Promise<boolean> {
@@ -315,6 +307,7 @@ async function saveSubscriberIds(path: string, set: ReadonlySet<number>): Promis
 }
 
 async function main(): Promise<void> {
+  ensureRuntimeTelemetry();
   const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
   if (!token) {
     console.error('Missing TELEGRAM_BOT_TOKEN in environment or .env');
@@ -365,6 +358,11 @@ async function main(): Promise<void> {
       .map((s) => s.trim())
       .filter(Boolean),
   );
+  if (allowedChats.size === 0) {
+    console.error(
+      '⚠️ WARNING: TELEGRAM_ALLOWED_CHAT_IDS is unset/empty — bot is OPEN to ALL chats and users. Set TELEGRAM_ALLOWED_CHAT_IDS (comma-separated chat IDs) to restrict access.',
+    );
+  }
   const seedAlertChats = (process.env.TELEGRAM_ALERT_CHAT_IDS ?? '')
     .split(',')
     .map((s) => s.trim())
@@ -569,36 +567,34 @@ async function main(): Promise<void> {
   } else {
     await client.setChatMenuButton('commands').catch(() => false);
   }
-  if (miniAppUrl) {
-    let tunnelReconnecting = false;
-    setInterval(() => {
-      if (tunnelReconnecting) return;
-      void (async () => {
-        if (!miniAppUrl || (await isTunnelHealthy(miniAppUrl, miniAppApiKey))) return;
-        tunnelReconnecting = true;
-        console.error('Mini App tunnel unhealthy; switching menu to commands:', miniAppUrl);
+  const tunnelSupervisor = createTunnelSupervisor({
+    getCurrentUrl: () => miniAppUrl,
+    autoTunnel,
+    isHealthy: (url) => isTunnelHealthy(url, miniAppApiKey),
+    createTunnel: () => startMiniAppTunnel(server.port ?? miniAppPort, miniAppApiKey),
+    applyTunnel: (url, stop) => {
+      tunnelStop?.();
+      miniAppUrl = url;
+      tunnelStop = stop;
+    },
+    onMenuButton: async (url) => {
+      if (url && url.startsWith('https://')) {
+        await client
+          .setChatMenuButton(withApiKeyQuery(url, miniAppApiKey), '🛡️ Audit App')
+          .catch(() => false);
+      } else {
         await client.setChatMenuButton('commands').catch(() => false);
-        tunnelStop?.();
-        tunnelStop = null;
-        if (autoTunnel) {
-          const tun = await startMiniAppTunnel(server.port ?? miniAppPort, miniAppApiKey);
-          if (tun) {
-            miniAppUrl = tun.url;
-            tunnelStop = tun.stop;
-            await client
-              .setChatMenuButton(withApiKeyQuery(miniAppUrl, miniAppApiKey), '🛡️ Audit App')
-              .catch(() => false);
-            console.log('Mini App tunnel reconnected:', miniAppUrl);
-            tunnelReconnecting = false;
-            return;
-          }
-        }
-        miniAppUrl = '';
-        console.error('Mini App tunnel reconnect failed; staying local-only');
-        tunnelReconnecting = false;
-      })();
-    }, 120_000);
-  }
+      }
+    },
+    onLog: (msg) => console.log(msg),
+    onError: (msg, err) =>
+      console.error(
+        err === undefined
+          ? msg
+          : `${msg} ${err instanceof Error ? err.message : JSON.stringify(err)}`,
+      ),
+  });
+  tunnelSupervisor.start(120_000);
 
   if (f402RefreshMs > 0) {
     void refreshFantasy402Live().catch((err) => {
@@ -989,6 +985,10 @@ async function main(): Promise<void> {
         if (upd.my_chat_member) {
           const m = upd.my_chat_member;
           const chatId = m.chat.id;
+          if (!shouldAcceptChat(allowedChats, chatId)) {
+            console.error('Ignoring my_chat_member from non-allow-listed chat:', chatId);
+            continue;
+          }
           const newStatus = m.new_chat_member.status;
           const oldStatus = m.old_chat_member.status;
           if (isGroupChatType(m.chat.type)) {

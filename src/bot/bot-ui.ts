@@ -1,5 +1,6 @@
 import type { InlineKeyboardButton, InlineKeyboardMarkup } from './telegram-client.ts';
 import { brandMessage } from './branding.ts';
+import { resolveMiniappBaseUrl } from './bot-config-url.ts';
 
 export interface BotTextResponse {
   kind: 'text';
@@ -33,13 +34,7 @@ export function urlButton(text: string, url: string): InlineKeyboardButton {
 }
 
 export function getMiniappUrl(): string | null {
-  const url =
-    process.env.TELEGRAM_MINIAPP_URL?.trim() ||
-    process.env.MINIAPP_PUBLIC_URL?.trim() ||
-    process.env.MINIAPP_URL?.trim() ||
-    process.env.TELEGRAM_WEBAPP_URL?.trim() ||
-    '';
-  return url ? url.replace(/\/+$/, '') : null;
+  return resolveMiniappBaseUrl();
 }
 
 function miniappRow(url: string | null): InlineKeyboardButton[][] {

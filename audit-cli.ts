@@ -13,6 +13,8 @@ import {
 } from './src/audit/codebase-insights.ts';
 import { runMcpCli } from './src/mcp/cli.ts';
 import { runLookalikesCli, runProfileCli, runSlicesCli } from './src/audit/profiling-cli.ts';
+import { formatCliLatencyBlock } from './src/core/diagnostics-telemetry-format.ts';
+import { getRuntimeTelemetrySnapshot } from './src/core/runtime-telemetry.ts';
 
 interface ParsedArgs {
   options: Partial<AuditOptions> & { dataDir?: string; outDir?: string };
@@ -355,7 +357,13 @@ export async function runCodehealthCli(argv: readonly string[]): Promise<number>
   }
   try {
     const r = await queryCodebaseInsights(parsed.options);
-    console.log(json ? JSON.stringify(r, null, 2) : formatCodebaseInsightsText(r));
+    if (json) {
+      console.log(JSON.stringify(r, null, 2));
+    } else {
+      console.log(formatCodebaseInsightsText(r));
+      const snapshot = getRuntimeTelemetrySnapshot();
+      if (snapshot) console.log('\n' + formatCliLatencyBlock(snapshot));
+    }
     return 0;
   } catch (err) {
     console.error(

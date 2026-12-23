@@ -28,6 +28,11 @@ typeAware = true
 "bun/no-unportable-commands" = "error"
 "bun/prefer-builtin-sleep" = "error"
 "bun/prefer-timeout-signal" = "error"
+"unicorn/no-new-array" = "error"
+"unicorn/no-useless-fallback-in-spread" = "error"
+"unicorn/no-useless-spread" = "error"
+"unicorn/prefer-string-starts-ends-with" = "error"
+"@typescript-eslint/require-array-sort-compare" = "error"
 
 [test]
 coverageSkipTestFiles = true

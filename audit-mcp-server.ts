@@ -1,5 +1,7 @@
 import { startAuditMcpStdioServer } from './src/mcp/audit-server.ts';
+import { ensureRuntimeTelemetry } from './src/core/runtime-telemetry.ts';
 
+ensureRuntimeTelemetry();
 const server = startAuditMcpStdioServer();
 
 const shutdown = (): void => {

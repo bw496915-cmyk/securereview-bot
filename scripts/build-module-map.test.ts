@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'bun:test';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
+  getScriptLoader,
+  scanModuleGraph,
   classifyModuleSymbols,
   extractTypeOnlyExportNames,
   classifyImports,
@@ -167,6 +172,121 @@ describe('Bun.Transpiler kind classification and scanImports fast path', () => {
     expect(out.dynamicLocalImports).toEqual(['src/audit/b']);
     expect(out.externalImports).toEqual(['zod']);
     expect(out.assetRefs).toEqual(['./mixin.css', './style.css', './theme.css']);
+  });
+
+  test('scanModuleGraph picks per-extension script loaders and treats data/assets as leaf nodes', async () => {
+    expect(getScriptLoader('a.mjs')).toBe('js');
+    expect(getScriptLoader('a.cjs')).toBe('js');
+    expect(getScriptLoader('a.jsx')).toBe('jsx');
+    expect(getScriptLoader('a.ts')).toBe('ts');
+    expect(getScriptLoader('a.tsx')).toBe('tsx');
+    expect(getScriptLoader('data.toml')).toBeNull();
+    expect(getScriptLoader('style.css')).toBeNull();
+
+    const root = await mkdtemp(join(tmpdir(), 'module-graph-'));
+    try {
+      await mkdir(join(root, 'sub'), { recursive: true });
+      await writeFile(join(root, 'data.toml'), 'name = "x"\n');
+      await writeFile(join(root, 'style.css'), '.a { color: red; }\n');
+      await writeFile(join(root, 'my_file'), 'kind = "toml"\n');
+      await writeFile(join(root, 'my.config'), 'logLevel = "debug"\n');
+      await writeFile(join(root, 'package.json'), '{\n  "name": "my-package"\n}\n');
+      await writeFile(join(root, 'config.jsonc'), '// comment\n{"mode":"debug"}\n');
+      await writeFile(join(root, 'plain.js'), 'var pkg = { name: "my-package" };\npkg.name;\n');
+      await writeFile(
+        join(root, 'default-export.js'),
+        'export default {\n  name: "John Doe",\n  age: 35,\n  email: "johndoe@example.com",\n};\n',
+      );
+      await writeFile(join(root, 'deploy.sh'), 'echo deploy\n');
+      await writeFile(join(root, 'other_file'), 'kind = "yaml"\n');
+      await writeFile(
+        join(root, 'helper.mjs'),
+        'export const helper = 1;\nexport function fn() { return helper; }\n',
+      );
+      await writeFile(
+        join(root, 'comp.tsx'),
+        "import { helper } from './helper.mjs';\nexport const C = () => <div>{helper}</div>;\n",
+      );
+      await writeFile(
+        join(root, 'main.ts'),
+        [
+          "import data from './data.toml' with { type: 'toml' };",
+          "import myToml from './my_file' with { type: 'toml' };",
+          "import myConfig from './my.config' with { type: 'toml' };",
+          "import pkg from './package.json';",
+          "import jsoncConfig from './config.jsonc';",
+          "import './plain.js';",
+          "import defaultExport from './default-export.js';",
+          "import './deploy.sh';",
+          "const { default: otherToml } = await import('./other_file', { with: { type: 'toml' } });",
+          "import './style.css';",
+          "import { helper } from './helper.mjs';",
+          "import { C } from './comp.tsx';",
+          'export const total = helper + (C ? 1 : 0) + (data ? 1 : 0) + (myToml ? 1 : 0) + (myConfig ? 1 : 0) + (pkg ? 1 : 0) + (jsoncConfig ? 1 : 0) + (defaultExport ? 1 : 0) + (otherToml ? 1 : 0);',
+          '',
+        ].join('\n'),
+      );
+
+      const graph = await scanModuleGraph([join(root, 'main.ts')], root);
+      const mainNode = graph.get(join(root, 'main.ts'));
+      expect(mainNode?.imports).toContain('./data.toml');
+      expect(mainNode?.imports).toContain('./my_file');
+      expect(mainNode?.imports).toContain('./my.config');
+      expect(mainNode?.imports).toContain('./package.json');
+      expect(mainNode?.imports).toContain('./config.jsonc');
+      expect(mainNode?.imports).toContain('./plain.js');
+      expect(mainNode?.imports).toContain('./default-export.js');
+      expect(mainNode?.imports).toContain('./deploy.sh');
+      expect(mainNode?.imports).toContain('./other_file');
+      expect(mainNode?.imports).toContain('./style.css');
+      expect(mainNode?.imports).toContain('./helper.mjs');
+      expect(mainNode?.imports).toContain('./comp.tsx');
+
+      const dataNode = graph.get(join(root, 'data.toml'));
+      const cssNode = graph.get(join(root, 'style.css'));
+      expect(dataNode).toEqual({ filePath: join(root, 'data.toml'), imports: [], exports: [] });
+      expect(cssNode).toEqual({ filePath: join(root, 'style.css'), imports: [], exports: [] });
+      expect(graph.get(join(root, 'my_file'))).toEqual({
+        filePath: join(root, 'my_file'),
+        imports: [],
+        exports: [],
+      });
+      expect(graph.get(join(root, 'my.config'))).toEqual({
+        filePath: join(root, 'my.config'),
+        imports: [],
+        exports: [],
+      });
+      for (const asset of ['package.json', 'config.jsonc', 'deploy.sh']) {
+        expect(graph.get(join(root, asset))).toEqual({
+          filePath: join(root, asset),
+          imports: [],
+          exports: [],
+        });
+      }
+      expect(graph.get(join(root, 'plain.js'))).toEqual({
+        filePath: join(root, 'plain.js'),
+        imports: [],
+        exports: [],
+      });
+      expect(graph.get(join(root, 'default-export.js'))).toEqual({
+        filePath: join(root, 'default-export.js'),
+        imports: [],
+        exports: ['default'],
+      });
+      expect(graph.get(join(root, 'other_file'))).toEqual({
+        filePath: join(root, 'other_file'),
+        imports: [],
+        exports: [],
+      });
+
+      const helperNode = graph.get(join(root, 'helper.mjs'));
+      expect(helperNode?.exports).toContain('helper');
+      expect(helperNode?.exports).toContain('fn');
+      const compNode = graph.get(join(root, 'comp.tsx'));
+      expect(compNode?.exports).toContain('C');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 
   test('scanImportsFast returns documented kinds on CJS require and dynamic import sample', () => {

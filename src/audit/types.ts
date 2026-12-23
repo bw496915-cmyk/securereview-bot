@@ -578,6 +578,8 @@ export interface AuditRunSummary {
   analysisTo: string | null;
   reportReconciliation: ReportReconciliationSummary | null;
   reconciliationGatePassed: boolean;
+  reconciliationGateReason?: string;
+  droppedBetRows?: number;
   settlementLegs: number;
   settlementCovered: number;
   settlementMismatches: number;

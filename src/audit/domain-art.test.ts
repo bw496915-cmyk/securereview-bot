@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   ansiPaint,
   clampBrandImageSize,
+  computeAssetEtag,
   matchesIfNoneMatch,
   renderDomainBadgeImage,
   rgbChannels,
@@ -204,5 +205,23 @@ describe('Bun native color & Bun.Image domain art', () => {
       expect(isHexColor(b.textOnAccent)).toBe(true);
       expect(b.cssVars['--domain-accent']).toBe(b.accent);
     }
+  });
+
+  test('brand ETags are content-addressed from encoded bytes and revalidate via 304', async () => {
+    const a = await renderDomainBadgeImage('gslive', { format: 'png', size: 128 });
+    const b = await renderDomainBadgeImage('fantasy402', { format: 'png', size: 128 });
+    expect(a).not.toBeNull();
+    expect(b).not.toBeNull();
+    const expectedHash = new Bun.CryptoHasher('sha256').update(a!.bytes).digest('hex').slice(0, 16);
+    expect(a!.etag).toBe(computeAssetEtag('brand-gslive-png-128', a!.bytes));
+    expect(a!.etag).toContain(expectedHash);
+    expect(a!.etag).not.toBe(b!.etag);
+    expect(a!.etag).not.toContain('-v1');
+    expect(computeAssetEtag('x', new Uint8Array([1, 2, 3]))).toBe(
+      computeAssetEtag('x', new Uint8Array([1, 2, 3])),
+    );
+    expect(computeAssetEtag('x', new Uint8Array([1, 2, 3]))).not.toBe(
+      computeAssetEtag('x', new Uint8Array([1, 2, 4])),
+    );
   });
 });

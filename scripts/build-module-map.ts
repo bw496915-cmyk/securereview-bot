@@ -1,5 +1,5 @@
 import { mkdir } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, extname, join, resolve } from 'node:path';
 import { AUDIT_DOMAIN_BRANDING } from '../src/audit/domains.ts';
 import { createTranspiler } from '../src/core/transpile.ts';
 import { buildDeterministicManifest, sha256Hex } from '../src/core/artifact-provenance.ts';
@@ -169,7 +169,7 @@ export function layerForPath(relPath: string): { area: string; layer: string } {
     return { area: 'src/audit', layer: 'audit-engine' };
   }
   if (p.startsWith('src/bot/')) {
-    if (/^src\/bot\/format-/.test(p)) return { area: 'src/bot', layer: 'bot-formatters' };
+    if (p.startsWith('src/bot/format-')) return { area: 'src/bot', layer: 'bot-formatters' };
     if (/^src\/bot\/(webapp|miniapp-html|export-bundle|miniapp)/.test(p))
       return { area: 'src/bot', layer: 'miniapp-server-ui' };
     if (/^src\/bot\/(store|snapshot-store|instance-lock|automation)/.test(p))
@@ -273,6 +273,131 @@ export function scanImportsFast(code: string): Bun.Import[] {
   return createTranspiler().scanImports(code);
 }
 
+export type ScriptLoader = 'js' | 'jsx' | 'ts' | 'tsx';
+
+const SCRIPT_LOADERS: Readonly<Record<string, ScriptLoader>> = {
+  '.cjs': 'js',
+  '.mjs': 'js',
+  '.js': 'jsx',
+  '.jsx': 'jsx',
+  '.ts': 'ts',
+  '.mts': 'ts',
+  '.cts': 'ts',
+  '.tsx': 'tsx',
+};
+
+export function getScriptLoader(filePath: string): ScriptLoader | null {
+  return SCRIPT_LOADERS[extname(filePath).toLowerCase()] ?? null;
+}
+
+export interface ModuleGraphNode {
+  filePath: string;
+  imports: string[];
+  exports: string[];
+}
+
+export type ModuleNode = ModuleGraphNode;
+
+const GRAPH_RESOLVE_EXTENSIONS = [
+  '',
+  '.ts',
+  '.tsx',
+  '.mts',
+  '.cts',
+  '.js',
+  '.jsx',
+  '.mjs',
+  '.cjs',
+  '.json',
+  '.jsonc',
+  '.json5',
+  '.toml',
+  '.yaml',
+  '.yml',
+  '.xml',
+  '.txt',
+  '.text',
+  '.md',
+  '.markdown',
+  '.css',
+  '.html',
+  '.wasm',
+  '.node',
+  '.sh',
+  '/index.ts',
+  '/index.tsx',
+  '/index.js',
+  '/index.jsx',
+  '/index.mjs',
+  '/index.cjs',
+];
+
+function stripQueryHash(spec: string): string {
+  const idx = spec.search(/[?#]/);
+  return idx >= 0 ? spec.slice(0, idx) : spec;
+}
+
+async function resolveGraphPath(fromAbs: string, spec: string): Promise<string | null> {
+  if (!spec.startsWith('.')) return null;
+  const clean = stripQueryHash(spec);
+  const base = resolve(dirname(fromAbs), clean);
+  for (const ext of GRAPH_RESOLVE_EXTENSIONS) {
+    const candidate = base + ext;
+    if (await Bun.file(candidate).exists()) return candidate;
+  }
+  return null;
+}
+
+/**
+ * Recursively scan local JS/TS imports using the matching Bun script loader.
+ * Non-script built-in file types (JSON/TOML/YAML/CSS/HTML/assets/etc.) are
+ * recorded as leaf nodes instead of being fed to a hardcoded TS/TSX transpiler.
+ */
+export async function scanModuleGraph(
+  entrypoints: readonly string[],
+  rootDir = process.cwd(),
+): Promise<Map<string, ModuleGraphNode>> {
+  const transpilers: Record<ScriptLoader, Bun.Transpiler> = {
+    js: createTranspiler({ loader: 'js' }),
+    jsx: createTranspiler({ loader: 'jsx' }),
+    ts: createTranspiler({ loader: 'ts' }),
+    tsx: createTranspiler({ loader: 'tsx' }),
+  };
+  const moduleMap = new Map<string, ModuleGraphNode>();
+  const queue = entrypoints.map((ep) => resolve(rootDir, ep));
+
+  while (queue.length > 0) {
+    const absPath = queue.pop()!;
+    if (moduleMap.has(absPath)) continue;
+    const file = Bun.file(absPath);
+    if (!(await file.exists())) continue;
+
+    const loader = getScriptLoader(absPath);
+    if (!loader) {
+      moduleMap.set(absPath, {
+        filePath: absPath,
+        imports: [],
+        exports: [],
+      });
+      continue;
+    }
+
+    const code = await file.text();
+    const scanned = transpilers[loader].scan(code);
+    const importSpecs = scanned.imports.map((imp) => imp.path);
+    moduleMap.set(absPath, {
+      filePath: absPath,
+      imports: importSpecs,
+      exports: scanned.exports,
+    });
+    for (const spec of importSpecs) {
+      const resolved = await resolveGraphPath(absPath, spec);
+      if (resolved && !moduleMap.has(resolved)) queue.push(resolved);
+    }
+  }
+  return moduleMap;
+}
+
 export function resolveLocalImport(
   fromFile: string,
   spec: string,
@@ -318,7 +443,9 @@ export function findExactDefinitionCollisions(modules: readonly ModuleRecord[]):
     }
   }
   const out: CollisionGroup[] = [];
-  for (const [name, locs] of [...byName.entries()].sort()) {
+  for (const [name, locs] of [...byName.entries()].sort((a, b) =>
+    a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0,
+  )) {
     if (locs.size > 1) out.push({ name, kind: 'exact-definition', locations: [...locs].sort() });
   }
   return out;
@@ -336,7 +463,9 @@ export function findCaseInsensitiveCollisions(modules: readonly ModuleRecord[]):
     }
   }
   const out: CollisionGroup[] = [];
-  for (const [lower, entries] of [...byLower.entries()].sort()) {
+  for (const [lower, entries] of [...byLower.entries()].sort((a, b) =>
+    a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0,
+  )) {
     const distinctNames = new Set([...entries].map((e) => e.split(' @ ')[0]!));
     if (distinctNames.size > 1) {
       out.push({ name: lower, kind: 'case-insensitive', locations: [...entries].sort() });
@@ -441,7 +570,7 @@ export function proposedTargetFor(relPath: string): string {
     if (file.startsWith('pattern-variants')) return 'src/policy/' + file;
     if (p.startsWith('src/audit/lookalikes')) return 'src/lookalikes/' + file;
     if (/^src\/audit\/(profiling|slice-analytics)/.test(p)) return 'src/profiling/' + file;
-    if (/^src\/audit\/audit-tool/.test(p)) return 'src/tools/' + file;
+    if (p.startsWith('src/audit/audit-tool')) return 'src/tools/' + file;
     if (p.startsWith('src/bot/format-')) {
       const clean = file.replace(/^format-/, 'view-');
       return 'src/bot/commands/' + clean;
@@ -642,7 +771,9 @@ function renderMarkdown(data: Record<string, unknown>): string {
   );
 
   lines.push('## 4. Module inventory by architectural layer', '');
-  for (const [layer, list] of [...layerGroups.entries()].sort()) {
+  for (const [layer, list] of [...layerGroups.entries()].sort((a, b) =>
+    a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0,
+  )) {
     lines.push(`### \`${layer}\` (${list.length} modules)`, '');
     lines.push(
       '| Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |',

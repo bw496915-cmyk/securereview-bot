@@ -5,7 +5,12 @@ export { AUDIT_TOOL_DEFINITIONS } from './src/audit/audit-tool-definitions.ts';
 export { callAuditTool } from './src/audit/audit-tools.ts';
 export type { DomainBranding, HexColor, ResolvedDomainBranding } from './src/audit/domains.ts';
 export { AUDIT_DOMAIN_BRANDING, getDomainBranding } from './src/audit/domains.ts';
-export { renderDomainBadgeImage, ansiPaint, rgbChannels } from './src/audit/domain-art.ts';
+export {
+  renderDomainBadgeImage,
+  ansiPaint,
+  rgbChannels,
+  computeAssetEtag,
+} from './src/audit/domain-art.ts';
 export type { BadgeImageFormat, DomainBadgeImage } from './src/audit/domain-art.ts';
 export { AUDIT_POLICIES, resolveAuditPolicy } from './src/audit/policy.ts';
 export type { AuditPolicy, AuditPolicyProfileId } from './src/audit/policy.ts';

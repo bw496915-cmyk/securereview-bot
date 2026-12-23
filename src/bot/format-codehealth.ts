@@ -5,9 +5,18 @@ import {
   type CodebaseInsightsResult,
   type InsightsSection,
 } from '../audit/codebase-insights.ts';
+import { formatTelegramLatencyBlock } from '../core/diagnostics-telemetry-format.ts';
+import type { TelemetrySnapshot } from '../core/diagnostics-telemetry.ts';
+import {
+  createEmptyTelemetrySnapshot,
+  getRuntimeTelemetrySnapshot,
+} from '../core/runtime-telemetry.ts';
 import type { BotResponse } from './bot-types.ts';
 
-export function handleCodehealthCommand(rawArg: string): BotResponse {
+export function handleCodehealthCommand(
+  rawArg: string,
+  snapshot?: TelemetrySnapshot | null,
+): BotResponse {
   const head = rawArg.trim().toLowerCase().split(/\s+/)[0] ?? '';
   const matched = INSIGHTS_SECTIONS.find((s) => s === head);
   const badArg = Boolean(head) && !matched;
@@ -24,10 +33,13 @@ export function handleCodehealthCommand(rawArg: string): BotResponse {
   }
 
   const r = queryCodebaseInsightsSync({ section, maxFindings: 6 });
-  return { parseMode: 'HTML', text: renderCodehealthHtml(r) };
+  return { parseMode: 'HTML', text: renderCodehealthHtml(r, snapshot) };
 }
 
-export function renderCodehealthHtml(r: CodebaseInsightsResult): string {
+export function renderCodehealthHtml(
+  r: CodebaseInsightsResult,
+  snapshot?: TelemetrySnapshot | null,
+): string {
   const s = r.summary;
   const lines: string[] = [
     `🧭 <b>Codebase Insights</b> (<code>${esc(r.section)}</code>)`,
@@ -84,7 +96,11 @@ export function renderCodehealthHtml(r: CodebaseInsightsResult): string {
 
   lines.push(
     '',
-    'Filter: <code>/codehealth branding</code> · <code>collisions</code> · <code>slow</code>',
+    formatTelegramLatencyBlock(
+      snapshot ?? getRuntimeTelemetrySnapshot() ?? createEmptyTelemetrySnapshot(),
+    ),
+    '',
+    `Filter: <code>/codehealth branding</code> · <code>collisions</code> · <code>slow</code>`,
   );
   return lines.join('\n');
 }

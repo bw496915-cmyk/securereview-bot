@@ -182,6 +182,7 @@ function emptyLoaded(): LoadedInput {
   return {
     rawBets: [],
     duplicateLegsSkipped: 0,
+    droppedBetRows: 0,
     eventMap,
     metadata,
     usersReport: [],

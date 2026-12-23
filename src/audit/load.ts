@@ -19,6 +19,7 @@ import type {
 export interface LoadedInput {
   rawBets: RawBet[];
   duplicateLegsSkipped: number;
+  droppedBetRows: number;
   eventMap: Map<string, EventRecord>;
   metadata: ReportingMetadata;
   usersReport: UserReportRow[];
@@ -97,20 +98,30 @@ function asRawBet(value: unknown): RawBet | null {
   return value as unknown as RawBet;
 }
 
-function extractBets(payload: unknown): RawBet[] {
+function collectRawBets(rows: unknown[], counter?: { count: number }): RawBet[] {
+  const out: RawBet[] = [];
+  for (const item of rows) {
+    const parsed = asRawBet(item);
+    if (parsed) out.push(parsed);
+    else if (counter) counter.count++;
+  }
+  return out;
+}
+
+function extractBets(payload: unknown, counter?: { count: number }): RawBet[] {
   if (Array.isArray(payload)) {
-    return payload.map(asRawBet).filter((item): item is RawBet => item !== null);
+    return collectRawBets(payload, counter);
   }
   if (!isRecord(payload)) return [];
   if ('r' in payload && isRecord(payload.r) && Array.isArray(payload.r.bets)) {
-    return payload.r.bets.map(asRawBet).filter((item): item is RawBet => item !== null);
+    return collectRawBets(payload.r.bets, counter);
   }
   if (Array.isArray(payload.bets)) {
-    return payload.bets.map(asRawBet).filter((item): item is RawBet => item !== null);
+    return collectRawBets(payload.bets, counter);
   }
   const flattened: RawBet[] = [];
   for (const value of Object.values(payload)) {
-    if (Array.isArray(value)) flattened.push(...extractBets(value));
+    if (Array.isArray(value)) flattened.push(...extractBets(value)); // untyped nested arrays: no drop counter
   }
   return flattened;
 }
@@ -398,6 +409,7 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
     throw new Error('No events file found (expected events-wide-118.json or events-all-118.json).');
   }
 
+  const betDropCounter = { count: 0 };
   const bundles: BundleFile[] = [];
   for (const file of bundleFiles) {
     const path = join(dataDir, file);
@@ -412,7 +424,7 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
       modifiedAt: info.mtime.toISOString(),
       metadata: extractMetadata(payload.metadata),
       events: extractEvents(payload.events),
-      bets: extractBets(payload.bets),
+      bets: extractBets(payload.bets, betDropCounter),
       users: extractUsers(payload.users),
       summary: extractSummary(payload.summary),
       priceSnapshots: extractPriceSnapshots(payload.priceSnapshots),
@@ -542,7 +554,7 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
       stat(path),
       Bun.file(path).json() as Promise<unknown>,
     ]);
-    const rows = extractBets(payload);
+    const rows = extractBets(payload, betDropCounter);
     const accepted = acceptRows(rows);
     betFileStats.push({
       file: basename(path),
@@ -569,6 +581,7 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
   return {
     rawBets,
     duplicateLegsSkipped,
+    droppedBetRows: betDropCounter.count,
     eventMap,
     metadata,
     usersReport,

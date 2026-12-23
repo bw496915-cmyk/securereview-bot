@@ -36,6 +36,36 @@ function fmtSec(v: number | null): string {
   return v === null || !Number.isFinite(v) ? '—' : v.toFixed(1) + 's';
 }
 
+const PROFILE_STRING_FIELDS = new Set([
+  'playerId',
+  'canonicalKey',
+  'playerIds',
+  'agents',
+  'domains',
+  'harvestContextType',
+  'topSport',
+  'topSubSport',
+  'topPeriod',
+  'topMarket',
+  'topBetType',
+  'topProfile',
+]);
+
+function profileRowToJson(row: Record<string, string>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(row)) {
+    if (PROFILE_STRING_FIELDS.has(key)) {
+      out[key] = value;
+    } else if (value === '' || value === undefined || value === null) {
+      out[key] = null;
+    } else {
+      const parsed = Number(value);
+      out[key] = Number.isFinite(parsed) ? parsed : value;
+    }
+  }
+  return out;
+}
+
 function padR(s: string, len: number): string {
   return s.length >= len ? s.slice(0, len) : s + ' '.repeat(len - s.length);
 }
@@ -334,7 +364,12 @@ export async function runProfileCli(argv: readonly string[]): Promise<number> {
   if (asJson) {
     console.log(
       JSON.stringify(
-        { mode, domain: domain || null, totalMatched: rows.length, rows: rows.slice(0, limit) },
+        {
+          mode,
+          domain: domain || null,
+          totalMatched: rows.length,
+          rows: rows.slice(0, limit).map(profileRowToJson),
+        },
         null,
         2,
       ),

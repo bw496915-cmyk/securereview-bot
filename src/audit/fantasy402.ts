@@ -2,6 +2,7 @@ import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import { toFiniteNumber as num } from '../core/coerce.ts';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { writeTextAtomic } from './atomic-write.ts';
 import { join } from 'node:path';
 import { toCsv } from './csv.ts';
 
@@ -1289,32 +1290,27 @@ export async function writeFantasy402Outputs(
   const f402Dir = join(outDir, 'fantasy402');
   await mkdir(f402Dir, { recursive: true });
   await Promise.all([
-    writeFile(
+    writeTextAtomic(
       join(outDir, 'fantasy402_summary.json'),
       JSON.stringify(report.summary, null, 2) + '\n',
-      'utf8',
     ),
-    writeFile(
+    writeTextAtomic(
       join(outDir, 'cross_domain_audit.json'),
       JSON.stringify(report.crossDomain, null, 2) + '\n',
-      'utf8',
     ),
-    writeFile(
+    writeTextAtomic(
       join(outDir, 'fantasy402_wagers.csv'),
       toCsv(F402_WAGER_COLUMNS, report.wagers),
-      'utf8',
     ),
-    writeFile(
+    writeTextAtomic(
       join(outDir, 'fantasy402_players.csv'),
       toCsv(F402_PLAYER_COLUMNS, report.players),
-      'utf8',
     ),
-    writeFile(join(outDir, 'fantasy402_flags.csv'), toCsv(F402_FLAG_COLUMNS, report.flags), 'utf8'),
-    writeFile(
+    writeTextAtomic(join(outDir, 'fantasy402_flags.csv'), toCsv(F402_FLAG_COLUMNS, report.flags)),
+    writeTextAtomic(
       join(outDir, 'cross_domain_connections.csv'),
       toCsv(CROSS_DOMAIN_CONNECTION_COLUMNS, report.connections),
-      'utf8',
     ),
-    writeFile(join(f402Dir, 'index.html'), buildFantasy402HtmlReport(report), 'utf8'),
+    writeTextAtomic(join(f402Dir, 'index.html'), buildFantasy402HtmlReport(report)),
   ]);
 }

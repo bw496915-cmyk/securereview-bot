@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import {
   BOT_COMMANDS,
   BOT_DESCRIPTION,
@@ -5,7 +6,11 @@ import {
   BOT_SHORT_DESCRIPTION,
 } from '../src/bot/audit-handlers.ts';
 import { TelegramClient } from '../src/bot/audit-telegram.ts';
-import { getMiniappUrl } from '../src/bot/bot-ui.ts';
+import {
+  planMenuButton,
+  readMiniAppApiKeyReadOnly,
+  resolveMiniappBaseUrl,
+} from '../src/bot/bot-config-url.ts';
 
 async function main(): Promise<void> {
   const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
@@ -35,18 +40,25 @@ async function main(): Promise<void> {
   await attempt('setMyShortDescription', () => client.setMyShortDescription(BOT_SHORT_DESCRIPTION));
   await attempt('setMyDescription', () => client.setMyDescription(BOT_DESCRIPTION));
   await attempt('setMyCommands(default)', () => client.setMyCommands(BOT_COMMANDS));
+  await attempt('setMyCommands(all_private_chats)', () =>
+    client.setMyCommands(BOT_COMMANDS, { type: 'all_private_chats' }),
+  );
   await attempt('setMyCommands(all_group_chats)', () =>
     client.setMyCommands(BOT_COMMANDS, { type: 'all_group_chats' }),
   );
 
-  const miniappUrl = getMiniappUrl();
-  if (miniappUrl) {
-    await attempt('setChatMenuButton(web_app)', () =>
-      client.setChatMenuButton(miniappUrl, '🛡️ Audit App'),
-    );
-  } else {
-    await attempt('setChatMenuButton(commands)', () => client.setChatMenuButton('commands'));
-  }
+  const miniappUrl = resolveMiniappBaseUrl();
+  const apiKey = await readMiniAppApiKeyReadOnly(
+    process.env,
+    join(import.meta.dirname, '..', 'data', 'miniapp-api-key.txt'),
+  );
+  const menuPlan = planMenuButton({ miniappUrl, apiKey });
+  if (menuPlan.warning) console.warn('⚠️ ' + menuPlan.warning);
+  await attempt(`setChatMenuButton(${menuPlan.mode})`, () =>
+    menuPlan.mode === 'web_app'
+      ? client.setChatMenuButton(menuPlan.target, menuPlan.buttonText)
+      : client.setChatMenuButton('commands'),
+  );
 
   console.log('🛡️ ' + BOT_PROFILE_NAME);
   console.log('Bot: @' + (me.username ?? String(me.id)) + ' (' + me.id + ')');
@@ -61,7 +73,16 @@ async function main(): Promise<void> {
       'Create/connect Q&A group link: https://t.me/' + me.username + '?startgroup=audit_qa',
     );
   }
-  if (miniappUrl) console.log('Mini App URL: ' + miniappUrl);
+  console.log(
+    'Menu button payload: ' +
+      (menuPlan.mode === 'web_app'
+        ? JSON.stringify({
+            type: 'web_app',
+            text: menuPlan.buttonText,
+            web_app: { url: menuPlan.displayTarget },
+          })
+        : JSON.stringify({ type: 'commands' })),
+  );
   for (const result of results) {
     console.log(
       (result.ok ? '✅' : '⚠️') +

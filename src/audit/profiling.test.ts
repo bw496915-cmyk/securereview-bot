@@ -620,12 +620,29 @@ describe('canonical profiling data, 19-dim slices, and cross-domain integration'
       expect(playerJson.crossDomainProfile?.found).toBe(true);
       expect(playerJson.crossDomainProfile?.identityIds).toHaveLength(3);
 
-      // Direct CLI subcommands (`slices` & `profile`)
-      expect(
-        await runSlicesCli(['sport_period', '--out-dir', dir, '--min-count', '1', '--json']),
-      ).toBe(0);
-      expect(await runProfileCli(['SHARP77_0', '--out-dir', dir, '--json'])).toBe(0);
-      expect(await runProfileCli(['--mode', 'multi', '--out-dir', dir, '--json'])).toBe(0);
+      // Direct CLI subcommands (`slices` & `profile`) - capture JSON stdout so test output stays quiet.
+      const cliStdout: string[] = [];
+      const originalLog = console.log;
+      console.log = (...args: unknown[]) => {
+        cliStdout.push(args.map((arg) => String(arg)).join(' '));
+      };
+      try {
+        expect(
+          await runSlicesCli(['sport_period', '--out-dir', dir, '--min-count', '1', '--json']),
+        ).toBe(0);
+        expect(await runProfileCli(['SHARP77_0', '--out-dir', dir, '--json'])).toBe(0);
+        expect(await runProfileCli(['--mode', 'multi', '--out-dir', dir, '--json'])).toBe(0);
+      } finally {
+        console.log = originalLog;
+      }
+      const profileJson = cliStdout.find((line) => line.includes('"totalMatched"'));
+      expect(profileJson).toBeDefined();
+      const parsedProfileList = JSON.parse(profileJson ?? '{}') as {
+        rows: Array<{ playerNetUsd: unknown; pipelineClvBpsAvg: unknown }>;
+      };
+      expect(parsedProfileList.rows.length).toBeGreaterThan(0);
+      expect(typeof parsedProfileList.rows[0]?.playerNetUsd).toBe('number');
+      expect(parsedProfileList.rows[0]?.pipelineClvBpsAvg).toBeNull();
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

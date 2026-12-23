@@ -209,14 +209,12 @@ function agentsOverviewCard(store: AuditBotStore, ctx: BotRouteContext): BotResp
   if (agents.length === 0) lines.push('<i>No agent rollup available yet — run Refresh R2.</i>');
   lines.push('', 'Inspect an agent with <code>/customers agent &lt;NAME&gt;</code>.');
   const kb: InlineKeyboardMarkup = {
-    inline_keyboard: [
-      ...agents.slice(0, 6).map((a) => [
-        {
-          text: '🏢 ' + a.agent + ` (${a.highCount}H)`,
-          callback_data: 'cmd:customers agent ' + a.agent,
-        },
-      ]),
-    ],
+    inline_keyboard: agents.slice(0, 6).map((a) => [
+      {
+        text: '🏢 ' + a.agent + ` (${a.highCount}H)`,
+        callback_data: 'cmd:customers agent ' + a.agent,
+      },
+    ]),
   };
   return {
     parseMode: 'HTML',

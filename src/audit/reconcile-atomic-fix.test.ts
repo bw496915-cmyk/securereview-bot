@@ -1,0 +1,173 @@
+import { afterAll, describe, expect, test } from 'bun:test';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { utimesSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { loadInput } from './load.ts';
+import { runAudit } from './run.ts';
+import { createAuditOptions } from './config.ts';
+import { writeTextAtomic } from './atomic-write.ts';
+import { computeSnapshotFreshness } from './freshness.ts';
+
+const roots: string[] = [];
+async function tempDir(label: string): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), label));
+  roots.push(dir);
+  return dir;
+}
+afterAll(async () => {
+  await Promise.all(roots.map((d) => rm(d, { recursive: true, force: true })));
+});
+
+function validBet(id: string): Record<string, unknown> {
+  return {
+    id,
+    betGroupId: 'tg-' + id,
+    sequenceNumber: '1',
+    partnerUserID: 'P1',
+    userID: '42',
+    sID: '1',
+    lID: '10',
+    eID: 'E1',
+    period: 'm',
+    bet: '100',
+    fVal: '2',
+    fVal_new: '2',
+    isWin: '1',
+    logTime: '1797138000',
+    eventStartTime: '1797138000',
+    state: '2',
+    result: '100',
+    betGroupResult: '100',
+    type: '0',
+    marketTypeCategory: 'Main Lines',
+  };
+}
+
+const meta = {
+  currency: 'USD',
+  marketTemplatesById: { '5': { description: 'Total', category: 'Main Lines' } },
+};
+
+describe('reconciliation gate and dropped bet rows', () => {
+  test('counts schema-drifted dropped bet rows and blocks gate when reconciliation never ran', async () => {
+    const dir = await tempDir('audit-drop-');
+    await writeFile(
+      join(dir, 'gslive-audit-bundle-test.json'),
+      JSON.stringify({
+        metadata: meta,
+        events: [{ eventId: 'E1', sport: 'Soccer', league: 'L' }],
+        bets: [
+          validBet('ok-1'),
+          { ...validBet('bad-1'), partnerUserID: 12345 },
+          { ...validBet('bad-2'), id: 99 },
+        ],
+      }),
+    );
+    const loaded = await loadInput(dir);
+    expect(loaded.rawBets.length).toBe(1);
+    expect(loaded.droppedBetRows).toBe(2);
+
+    const outDir = join(dir, 'out');
+    const outputs = await runAudit(createAuditOptions({ dataDir: dir, outDir }));
+    expect(outputs.summary.droppedBetRows).toBe(2);
+    expect(outputs.summary.reconciliationGatePassed).toBe(false);
+    expect(outputs.summary.reconciliationGateReason).toContain('not run');
+  });
+
+  test('blocks gate when ALL bet rows failed schema even with report metadata present', async () => {
+    const dir = await tempDir('audit-alldrop-');
+    await writeFile(
+      join(dir, 'gslive-audit-bundle-test.json'),
+      JSON.stringify({
+        metadata: meta,
+        events: [{ eventId: 'E1', sport: 'Soccer', league: 'L' }],
+        users: [
+          {
+            partnerUserId: 'P1',
+            userId: '42',
+            agent: 'A',
+            risk: 200,
+            bet: 200,
+            toWin: 200,
+            profit: 0,
+            wagerCount: 2,
+            legCount: 2,
+          },
+        ],
+        summary: [
+          {
+            groupName: 'G',
+            sport: 'SOCCER',
+            wagerType: 'TOTAL',
+            marketTypeCategory: 'MAIN LINES',
+            periodType: 'GAME',
+            bet: 200,
+            risk: 200,
+            toWin: 200,
+            profit: 0,
+            wagerCount: 2,
+            legCount: 2,
+          },
+        ],
+        bets: [
+          { ...validBet('bad-1'), partnerUserID: 7 },
+          { ...validBet('bad-2'), partnerUserID: 8 },
+        ],
+        source: { partnerId: 118, fromUnix: 1797138000, toUnix: 1797138200 },
+      }),
+    );
+    const outDir = join(dir, 'out');
+    const outputs = await runAudit(
+      createAuditOptions({ dataDir: dir, outDir, reportFrom: 1797138000, reportTo: 1797138200 }),
+    );
+    expect(outputs.summary.droppedBetRows).toBe(2);
+    expect(outputs.summary.reconciliationGatePassed).toBe(false);
+  });
+});
+
+describe('atomic report writes and freshness skew', () => {
+  test('writeTextAtomic never exposes partial JSON to concurrent readers and leaves no .tmp files', async () => {
+    const dir = await tempDir('atomic-read-');
+    const target = join(dir, 'data.json');
+    const makeDoc = (n: number) => ({ n, blob: 'x'.repeat(50_000 + n * 137) });
+    await writeTextAtomic(target, JSON.stringify(makeDoc(0)));
+    let reading = true;
+    const reader = (async () => {
+      while (reading) {
+        const text = await readFile(target, 'utf8');
+        const doc = JSON.parse(text) as { n: number; blob: string };
+        expect(text.length).toBe(JSON.stringify(makeDoc(doc.n)).length);
+      }
+    })();
+    for (let i = 1; i <= 25; i++) await writeTextAtomic(target, JSON.stringify(makeDoc(i)));
+    reading = false;
+    await reader;
+    expect(await readFile(target, 'utf8')).toBe(JSON.stringify(makeDoc(25)));
+    const files = await readdir(dir);
+    expect(files).toEqual(['data.json']);
+  });
+
+  test('computeSnapshotFreshness flags mixed-cadence artifacts and honors run_summary presence', async () => {
+    const dir = await tempDir('freshness-');
+    const t0 = new Date('2026-12-23T04:00:00Z');
+    await writeFile(join(dir, 'run_summary.json'), '{}');
+    await writeFile(join(dir, 'fantasy402_summary.json'), '{}');
+    utimesSync(join(dir, 'run_summary.json'), t0, t0);
+    utimesSync(join(dir, 'fantasy402_summary.json'), t0, t0);
+
+    const aligned = computeSnapshotFreshness(dir, { nowMs: t0.getTime() + 30_000 });
+    expect(aligned.coherent).toBe(true);
+    expect(aligned.maxSkewSec).toBe(0);
+    expect(aligned.batchAgeSec).toBe(30);
+
+    const later = new Date(t0.getTime() + 2 * 3600_000);
+    utimesSync(join(dir, 'fantasy402_summary.json'), later, later);
+    const skewed = computeSnapshotFreshness(dir, { nowMs: later.getTime() });
+    expect(skewed.coherent).toBe(false);
+    expect(skewed.maxSkewSec).toBe(7200);
+
+    await rm(join(dir, 'run_summary.json'));
+    expect(computeSnapshotFreshness(dir).coherent).toBe(false);
+  });
+});

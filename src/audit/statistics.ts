@@ -80,7 +80,7 @@ export function bootstrapRoiCi(
   const n = Math.min(profits.length, stakes.length);
   if (n < 5 || iterations <= 0) return { low: 0, high: 0, iterations: 0 };
   const random = mulberry32(seed);
-  const samples = new Array<number>(iterations);
+  const samples = Array<number>(iterations);
   for (let iteration = 0; iteration < iterations; iteration += 1) {
     let profit = 0;
     let stake = 0;

@@ -18,8 +18,36 @@ const JPEG_MATTE_HEX = '#0f172a';
 export const BRAND_BADGE_SIZES = [32, 48, 64, 96, 128, 192, 256, 384, 512, 1024] as const;
 export const APP_ICON_SIZES = [16, 32, 48, 64, 96, 128, 192, 256, 384, 512, 1024] as const;
 
+interface EncodedAsset {
+  bytes: Uint8Array;
+  etag: string;
+}
+
+/** Content-addressed ETag from rendered bytes so palette/geometry/codec changes bust 304s. */
+export function computeAssetEtag(prefix: string, bytes: Uint8Array): string {
+  const hash = new Bun.CryptoHasher('sha256').update(bytes).digest('hex').slice(0, 16);
+  return `"${prefix}-${hash}"`;
+}
+
+async function encodeVariant(
+  base: Uint8Array,
+  size: number,
+  format: BadgeImageFormat,
+  quality: number,
+  etagPrefix: string,
+): Promise<EncodedAsset> {
+  const img = new Bun.Image(base).resize(size);
+  const bytes =
+    format === 'webp'
+      ? await img.webp({ quality }).bytes()
+      : format === 'jpeg'
+        ? await img.jpeg({ quality }).bytes()
+        : await img.png().bytes();
+  return { bytes, etag: computeAssetEtag(etagPrefix, bytes) };
+}
+
 const basePngCache = new Map<string, Uint8Array>();
-const encodedCache = new Map<string, Promise<Uint8Array>>();
+const encodedCache = new Map<string, Promise<EncodedAsset>>();
 
 export function clampBrandImageSize(
   raw: number | undefined,
@@ -304,17 +332,17 @@ export function renderDomainBadgeImage(
   const format: BadgeImageFormat = options.format ?? 'png';
   const size = clampBrandImageSize(options.size, BRAND_BADGE_SIZES, 256);
   const quality = clampQuality(options.quality, 90);
-  const etag = `"brand-${brand.domain}-${format}-${size}-${quality}-v1"`;
   const cacheKey = `${brand.domain}:${format}:${size}:${quality}`;
   let pending = encodedCache.get(cacheKey);
   if (!pending) {
     const base = renderBasePng(brand, format === 'jpeg');
-    pending = (async () => {
-      const img = new Bun.Image(base).resize(size);
-      if (format === 'webp') return img.webp({ quality }).bytes();
-      if (format === 'jpeg') return img.jpeg({ quality }).bytes();
-      return img.png().bytes();
-    })().catch((err: unknown) => {
+    pending = encodeVariant(
+      base,
+      size,
+      format,
+      quality,
+      `brand-${brand.domain}-${format}-${size}`,
+    ).catch((err: unknown) => {
       encodedCache.delete(cacheKey);
       throw err;
     });
@@ -322,7 +350,7 @@ export function renderDomainBadgeImage(
   }
   const contentType =
     format === 'webp' ? 'image/webp' : format === 'jpeg' ? 'image/jpeg' : 'image/png';
-  return pending.then((bytes) => ({
+  return pending.then(({ bytes, etag }) => ({
     domain: brand.domain,
     format,
     size,
@@ -334,7 +362,7 @@ export function renderDomainBadgeImage(
 
 let appIconPngBase: Uint8Array | null = null;
 let appIconOpaquePngBase: Uint8Array | null = null;
-const appIconEncodedCache = new Map<string, Promise<Uint8Array>>();
+const appIconEncodedCache = new Map<string, Promise<EncodedAsset>>();
 
 function renderAppIconBasePng(opaqueMatte: boolean): Uint8Array {
   if (opaqueMatte && appIconOpaquePngBase) return appIconOpaquePngBase;
@@ -435,23 +463,19 @@ export async function renderAppIconImage(
   const size = clampBrandImageSize(options.size, APP_ICON_SIZES, 256);
   const quality = clampQuality(options.quality, 90);
   const key = 'app:' + format + ':' + size + ':' + quality;
-  const etag = '"app-icon-' + format + '-' + size + '-' + quality + '-v1"';
   const contentType =
     format === 'webp' ? 'image/webp' : format === 'jpeg' ? 'image/jpeg' : 'image/png';
 
   let pending = appIconEncodedCache.get(key);
   if (!pending) {
     const base = renderAppIconBasePng(format === 'jpeg');
-    pending = (async () => {
-      const img = new Bun.Image(base).resize(size);
-      if (format === 'webp') return img.webp({ quality }).bytes();
-      if (format === 'jpeg') return img.jpeg({ quality }).bytes();
-      return img.png().bytes();
-    })().catch((err: unknown) => {
-      appIconEncodedCache.delete(key);
-      throw err;
-    });
+    pending = encodeVariant(base, size, format, quality, `app-icon-${format}-${size}`).catch(
+      (err: unknown) => {
+        appIconEncodedCache.delete(key);
+        throw err;
+      },
+    );
     appIconEncodedCache.set(key, pending);
   }
-  return pending.then((bytes) => ({ bytes, contentType, etag, size }));
+  return pending.then(({ bytes, etag }) => ({ bytes, contentType, etag, size }));
 }

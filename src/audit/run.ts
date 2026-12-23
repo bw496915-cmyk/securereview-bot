@@ -319,8 +319,20 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     analysisTo: windowTimes.to,
     reportReconciliation: reconciliation?.summary ?? null,
     reconciliationGatePassed:
-      (reconciliation?.summary.mismatches ?? 0) === 0 &&
-      (summaryReconciliation?.summary.mismatches ?? 0) === 0,
+      reconciliation !== null &&
+      summaryReconciliation !== null &&
+      !(loaded.rawBets.length === 0 && loaded.droppedBetRows > 0) &&
+      reconciliation.summary.mismatches === 0 &&
+      summaryReconciliation.summary.mismatches === 0,
+    reconciliationGateReason:
+      reconciliation === null || summaryReconciliation === null
+        ? 'reconciliation not run (missing report window or users/summary report)'
+        : loaded.rawBets.length === 0 && loaded.droppedBetRows > 0
+          ? `all bet rows failed schema (${loaded.droppedBetRows} dropped)`
+          : reconciliation.summary.mismatches + summaryReconciliation.summary.mismatches > 0
+            ? `reconciliation mismatches: ${reconciliation.summary.mismatches + summaryReconciliation.summary.mismatches}`
+            : 'ok',
+    droppedBetRows: loaded.droppedBetRows,
     settlementLegs: settlementOracle.summary.legs,
     settlementCovered: settlementOracle.summary.covered,
     settlementMismatches: settlementOracle.summary.mismatches,

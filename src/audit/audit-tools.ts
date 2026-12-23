@@ -1383,7 +1383,7 @@ export function queryChannelDomain(
         command: v.command,
         description: v.description,
       })),
-      stats: { ...(store.domainsSummary[id] ?? {}) },
+      stats: { ...store.domainsSummary[id] },
       winnerChannels,
     };
 

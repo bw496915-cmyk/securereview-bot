@@ -142,7 +142,7 @@ export interface AggregateSlicesResult {
   rows: SliceBreakdownRow[];
 }
 
-const SETTLED_PNL_OUTCOMES = new Set(['win', 'loss', 'push', 'cashout', 'other']);
+const SETTLED_PNL_OUTCOMES = new Set(['win', 'loss', 'push', 'cashout']);
 
 function isSettledPnl(l: ProfileLeg): boolean {
   return SETTLED_PNL_OUTCOMES.has(l.outcome);
@@ -496,7 +496,7 @@ export function aggregateSlices(
       if (leg.outcome === 'win') acc.wins += 1;
       else if (leg.outcome === 'loss') acc.losses += 1;
       else if (leg.outcome === 'push') acc.pushes += 1;
-    } else {
+    } else if (leg.outcome !== 'void' && leg.outcome !== 'other') {
       acc.openLegs += 1;
       acc.openRisk += leg.riskUsd;
       dStat.openRiskUsd += leg.riskUsd;

@@ -8,21 +8,21 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 183 (132 source, 51 test) |
-| Exported symbols (incl. re-exports) | 1042 |
-| Local exported functions / classes | 500 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 295 · 89 · 68 |
+| Modules scanned | 202 (142 source, 60 test) |
+| Exported symbols (incl. re-exports) | 1104 |
+| Local exported functions / classes | 531 functions · 10 classes |
+| Exported interfaces / type aliases / consts | 316 · 95 · 71 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **3** |
 | Case-insensitive collisions | **0** |
-| Same name exported from multiple modules (incl. aliases) | **62** |
+| Same name exported from multiple modules (incl. aliases) | **63** |
 | Brand tag literal collisions | **0** |
-| Near-name pairs (edit distance 1–2) | 3 |
-| Duplicated private helper groups (≥3 modules) | 18 |
+| Near-name pairs (edit distance 1–2) | 4 |
+| Duplicated private helper groups (≥3 modules) | 19 |
 | Static module-init circular import chains | **0** |
 | Lazy dynamic import() back-edge loops (no init deadlock; coupling smell) | **0** |
-| Proposed file moves in target layout | 88 |
+| Proposed file moves in target layout | 91 |
 
 ## 2. Branding & nominal brand inventory
 
@@ -115,6 +115,7 @@ _No case-only collisions found._
 - **`buildLookalikeExplanation`** (2) — `index` · `src/audit/lookalikes-tool`
 - **`callAuditTool`** (2) — `index` · `src/audit/audit-tools`
 - **`chunkMessage`** (4) — `src/bot/audit-telegram` · `src/bot/telegram` · `src/bot/telegram-client` · `src/bot/telegram-transport`
+- **`computeAssetEtag`** (2) — `index` · `src/audit/domain-art`
 - **`CsvRow`** (2) — `src/bot/snapshot-store` · `src/bot/store`
 - **`CustomerPatternsCache`** (2) — `src/audit/customer-audit` · `src/audit/profiling-data`
 - **`default`** (3) — `src/core/__glob_fixtures__/alpha` · `src/core/__glob_fixtures__/beta` · `src/core/__glob_fixtures__/sub/gamma`
@@ -152,7 +153,6 @@ _No case-only collisions found._
 - **`TelegramCallbackQuery`** (2) — `src/bot/telegram` · `src/bot/telegram-client`
 - **`TelegramChat`** (3) — `src/bot/telegram` · `src/bot/telegram-client` · `src/bot/telegram-types`
 - **`TelegramClient`** (2) — `src/bot/audit-telegram` · `src/bot/telegram-client`
-- **`TelegramMessage`** (3) — `src/bot/automation-telegram-client` · `src/bot/telegram` · `src/bot/telegram-client`
 
 ### Nominal brand tag literal collisions (two types sharing a Brand tag string)
 
@@ -179,6 +179,7 @@ _No overlapping names between barrel star-export sources._
 - **`moneyTolerance()`** — duplicated in **3** modules: `src/audit/reconcile`, `src/audit/reconciliation-diagnostics`, `src/audit/summary-reconciliation`
 - **`numOrNull()`** — duplicated in **3** modules: `src/audit/audit-tools`, `src/audit/profiling-engine`, `src/bot/format-profiling`
 - **`numVal()`** — duplicated in **3** modules: `src/bot/audit-handlers`, `src/bot/format-profiling`, `src/bot/webapp`
+- **`quantile()`** — duplicated in **3** modules: `src/audit/lookalikes`, `src/audit/statistics`, `src/core/diagnostics-telemetry`
 - **`round3()`** — duplicated in **3** modules: `src/audit/profiling-data`, `src/audit/profiling-engine`, `src/audit/slice-analytics`
 - **`round4()`** — duplicated in **3** modules: `src/audit/profiling-engine`, `src/audit/slice-analytics`, `src/audit/winner-breakdowns`
 - **`strOf()`** — duplicated in **3** modules: `src/audit/profiling-engine`, `src/audit/slice-analytics`, `src/mcp/cloudflare-audit`
@@ -187,6 +188,7 @@ _No overlapping names between barrel star-export sources._
 
 - `asAgentId` (`src/audit/branded`) ↔ `asEventId` (`src/audit/branded`) — distance 2
 - `buildPlayerProfileRow` (`src/audit/profiling-engine`) ↔ `buildPlayerProfileRows` (`src/audit/profiling-engine`) — distance 1
+- `getRuntimeTelemetry` (`src/core/runtime-telemetry`) ↔ `setRuntimeTelemetry` (`src/core/runtime-telemetry`) — distance 1
 - `probeMcpServer` (`src/mcp/client`) ↔ `probeMcpServers` (`src/mcp/client`) — distance 1
 
 ### Static module-initialization circular imports (non-test runtime imports, excluding dynamic import())
@@ -199,56 +201,60 @@ _None._
 
 ## 4. Module inventory by architectural layer
 
-### `audit-engine` (47 modules)
+### `audit-engine` (51 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
+| `src/audit/atomic-write.ts` | 31 | f:1 (total 1) | 4 / 0 | — |
 | `src/audit/audit.test.ts` | 2100 | — (total 0) | 0 / 27 | — |
 | `src/audit/betlog-meta.ts` | 1513 | f:1 · I:8 · T:3 (total 12) | 3 / 2 | — |
 | `src/audit/checks.ts` | 330 | f:2 (total 2) | 2 / 0 | — |
 | `src/audit/cluster-id.ts` | 200 | f:11 · I:2 · K:5 (total 18) | 7 / 0 | — |
 | `src/audit/clv.ts` | 246 | f:2 · I:5 (total 7) | 3 / 2 | — |
 | `src/audit/codebase-insights.test.ts` | 205 | — (total 0) | 0 / 6 | — |
-| `src/audit/codebase-insights.ts` | 530 | f:5 · I:7 · T:3 · K:1 (total 16) | 4 / 2 | `BrandingConstantConflict` |
-| `src/audit/config.ts` | 17 | f:1 · K:1 (total 2) | 6 / 0 | — |
+| `src/audit/codebase-insights.ts` | 548 | f:5 · I:7 · T:3 · K:1 (total 16) | 4 / 4 | `BrandingConstantConflict` |
+| `src/audit/config.ts` | 17 | f:1 · K:1 (total 2) | 7 / 0 | — |
 | `src/audit/csv.ts` | 25 | f:1 (total 1) | 6 / 0 | — |
 | `src/audit/customer-audit.test.ts` | 456 | — (total 0) | 0 / 2 | — |
-| `src/audit/customer-audit.ts` | 990 | f:7 · I:9 · T:2 · K:3 (total 21) | 10 / 4 | — |
+| `src/audit/customer-audit.ts` | 986 | f:7 · I:9 · T:2 · K:3 (total 21) | 10 / 5 | — |
 | `src/audit/domain-adapters.test.ts` | 147 | — (total 0) | 0 / 3 | — |
-| `src/audit/domain-art.test.ts` | 209 | — (total 0) | 0 / 4 | — |
-| `src/audit/domain-art.ts` | 458 | f:8 · I:1 · T:1 · K:2 (total 12) | 11 / 1 | `APP_ICON_SIZES`, `BRAND_BADGE_SIZES`, `clampBrandImageSize` … (+1) |
+| `src/audit/domain-art.test.ts` | 228 | — (total 0) | 0 / 4 | — |
+| `src/audit/domain-art.ts` | 482 | f:9 · I:1 · T:1 · K:2 (total 13) | 12 / 1 | `APP_ICON_SIZES`, `BRAND_BADGE_SIZES`, `clampBrandImageSize` … (+1) |
 | `src/audit/domain-branding.test.ts` | 91 | — (total 0) | 0 / 4 | — |
 | `src/audit/domains.ts` | 221 | f:12 · T:2 · K:6 · R:15 (total 35) | 23 / 4 | `AUDIT_DOMAIN_BRANDING`, `DomainBranding`, `HexColor` … (+4) |
 | `src/audit/evidence.ts` | 242 | f:2 · I:2 (total 4) | 2 / 2 | — |
 | `src/audit/extra-checks.ts` | 534 | f:12 (total 12) | 2 / 0 | — |
 | `src/audit/fantasy402.test.ts` | 372 | — (total 0) | 0 / 3 | — |
-| `src/audit/fantasy402.ts` | 1321 | f:10 · I:4 · T:5 · K:5 (total 24) | 13 / 2 | — |
+| `src/audit/fantasy402.ts` | 1317 | f:10 · I:4 · T:5 · K:5 (total 24) | 13 / 3 | — |
 | `src/audit/forensics.ts` | 519 | f:3 · I:3 (total 6) | 2 / 3 | — |
+| `src/audit/freshness.ts` | 225 | f:2 · I:5 · T:1 · K:2 (total 10) | 3 / 0 | `ArtifactFreshness` |
 | `src/audit/html.ts` | 7147 | f:5 · I:1 (total 6) | 7 / 5 | — |
 | `src/audit/linkage.ts` | 720 | f:4 · I:5 · T:1 (total 10) | 6 / 3 | — |
-| `src/audit/load.ts` | 644 | f:2 · I:1 (total 3) | 6 / 2 | — |
+| `src/audit/load.ts` | 657 | f:2 · I:1 (total 3) | 7 / 2 | — |
 | `src/audit/market-registry.ts` | 616 | f:3 · I:3 (total 6) | 6 / 0 | — |
 | `src/audit/math.ts` | 53 | f:6 (total 6) | 16 / 0 | — |
 | `src/audit/microstructure.ts` | 444 | f:1 · I:4 · T:1 (total 6) | 3 / 3 | — |
-| `src/audit/normalize.ts` | 635 | f:6 · I:2 (total 8) | 5 / 1 | — |
-| `src/audit/pattern-scope-regression.test.ts` | 678 | — (total 0) | 0 / 9 | — |
+| `src/audit/normalize.ts` | 635 | f:6 · I:2 (total 8) | 6 / 1 | — |
+| `src/audit/pattern-scope-regression.test.ts` | 679 | — (total 0) | 0 / 9 | — |
 | `src/audit/patterns.ts` | 877 | f:5 · I:4 · T:1 (total 10) | 5 / 3 | — |
 | `src/audit/ppm-html.ts` | 2644 | f:2 (total 2) | 2 / 3 | — |
 | `src/audit/ppm.ts` | 2520 | f:4 · I:15 (total 19) | 6 / 4 | — |
 | `src/audit/predictor.ts` | 765 | f:4 · I:12 · T:1 (total 17) | 2 / 1 | — |
+| `src/audit/reconcile-atomic-fix.test.ts` | 174 | — (total 0) | 0 / 5 | — |
 | `src/audit/reconcile.ts` | 258 | f:1 · R:2 (total 3) | 2 / 1 | — |
 | `src/audit/reconciliation-basis.ts` | 33 | f:2 · T:1 · K:1 (total 4) | 3 / 0 | — |
 | `src/audit/reconciliation-diagnostics.ts` | 219 | f:1 · I:1 · R:1 (total 3) | 2 / 1 | — |
 | `src/audit/regression.test.ts` | 378 | — (total 0) | 0 / 3 | — |
 | `src/audit/replay.ts` | 359 | f:1 · I:6 (total 7) | 2 / 3 | — |
-| `src/audit/report.ts` | 1979 | f:1 · I:1 (total 2) | 2 / 8 | — |
-| `src/audit/run.ts` | 434 | f:1 (total 1) | 6 / 28 | — |
+| `src/audit/report.ts` | 1996 | f:1 · I:1 (total 2) | 2 / 9 | — |
+| `src/audit/run.ts` | 446 | f:1 (total 1) | 7 / 28 | — |
 | `src/audit/scoring.ts` | 404 | f:4 (total 4) | 14 / 1 | — |
-| `src/audit/settlement-oracle.ts` | 654 | f:1 · I:4 (total 5) | 2 / 0 | — |
+| `src/audit/settlement-oracle.ts` | 659 | f:1 · I:4 (total 5) | 3 / 0 | — |
+| `src/audit/settlement-slice-fix.test.ts` | 226 | — (total 0) | 0 / 4 | — |
 | `src/audit/sport-league.ts` | 63 | f:3 (total 3) | 2 / 0 | — |
 | `src/audit/statistics.ts` | 176 | f:3 · I:1 (total 4) | 2 / 2 | — |
 | `src/audit/summary-reconciliation.ts` | 257 | f:1 · I:2 (total 3) | 2 / 1 | — |
-| `src/audit/types.ts` | 632 | I:24 · T:2 (total 26) | 0 / 0 | — |
+| `src/audit/types.ts` | 634 | I:24 · T:2 (total 26) | 0 / 0 | — |
 | `src/audit/winner-breakdowns.ts` | 1181 | f:8 · I:7 · T:2 · K:3 (total 20) | 5 / 4 | — |
 
 ### `audit-lookalikes` (3 modules)
@@ -271,37 +277,40 @@ _None._
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
-| `src/audit/profiling-cli.ts` | 476 | f:4 (total 4) | 2 / 4 | — |
-| `src/audit/profiling-data.ts` | 661 | f:17 · I:7 · T:2 · R:1 (total 27) | 8 / 3 | — |
+| `src/audit/profiling-cli.ts` | 511 | f:4 (total 4) | 2 / 4 | — |
+| `src/audit/profiling-data.ts` | 661 | f:17 · I:7 · T:2 · R:1 (total 27) | 9 / 3 | — |
 | `src/audit/profiling-engine.ts` | 1363 | f:14 · I:9 · T:1 · K:1 (total 25) | 6 / 10 | — |
 | `src/audit/profiling-output.ts` | 414 | f:3 · I:2 · K:2 (total 7) | 2 / 2 | — |
-| `src/audit/profiling.test.ts` | 634 | — (total 0) | 0 / 11 | — |
-| `src/audit/slice-analytics.ts` | 1024 | f:7 · I:8 · T:3 · K:2 (total 20) | 7 / 1 | — |
+| `src/audit/profiling.test.ts` | 651 | — (total 0) | 0 / 11 | — |
+| `src/audit/slice-analytics.ts` | 1024 | f:7 · I:8 · T:3 · K:2 (total 20) | 8 / 1 | — |
 
-### `audit-tools-and-brands` (4 modules)
+### `audit-tools-and-brands` (5 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
 | `src/audit/audit-tool-definitions.ts` | 1047 | f:1 · I:2 · T:2 · K:3 (total 8) | 6 / 0 | — |
 | `src/audit/audit-tools.test.ts` | 1616 | — (total 0) | 0 / 8 | — |
 | `src/audit/audit-tools.ts` | 2640 | f:14 · C:1 · I:3 · T:2 (total 20) | 15 / 14 | — |
+| `src/audit/brand-etag-domain-skew.test.ts` | 100 | — (total 0) | 0 / 4 | — |
 | `src/audit/branded.ts` | 124 | f:19 · T:17 (total 36) | 6 / 0 | `Brand` |
 
-### `automation-scripts` (18 modules)
+### `automation-scripts` (20 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
 | `scripts/benchmark.ts` | 327 | f:3 · I:1 · T:1 · K:1 (total 6) | 0 / 5 | — |
 | `scripts/build-branding-showcase.test.ts` | 60 | — (total 0) | 0 / 1 | — |
 | `scripts/build-branding-showcase.ts` | 329 | f:4 (total 4) | 1 / 4 | `buildBrandingShowcaseHtml`, `checkBrandingShowcaseDrift` |
-| `scripts/build-module-map.test.ts` | 241 | — (total 0) | 0 / 1 | — |
-| `scripts/build-module-map.ts` | 1262 | f:18 · I:8 · T:4 (total 30) | 2 / 4 | `ArtifactKind`, `ArtifactKindSummary`, `isExecutableJsArtifact` … (+1) |
+| `scripts/build-module-map.test.ts` | 361 | — (total 0) | 0 / 1 | — |
+| `scripts/build-module-map.ts` | 1393 | f:20 · I:9 · T:6 (total 35) | 2 / 4 | `ArtifactKind`, `ArtifactKindSummary`, `isExecutableJsArtifact` … (+1) |
+| `scripts/bun-v1.5-showcase.test.ts` | 28 | — (total 0) | 0 / 1 | — |
+| `scripts/bun-v1.5-showcase.ts` | 172 | f:2 · I:1 (total 3) | 1 / 0 | — |
 | `scripts/bundle-brand-assets.test.ts` | 95 | — (total 0) | 0 / 3 | — |
 | `scripts/bundle-brand-assets.ts` | 234 | f:4 · I:2 (total 6) | 1 / 2 | `BrandAssetBundleManifest`, `BundleBrandAssetsOptions`, `buildInlineBrandAssetMap` … (+2) |
 | `scripts/check-coverage.test.ts` | 37 | — (total 0) | 0 / 1 | — |
 | `scripts/check-coverage.ts` | 96 | f:3 · I:2 (total 5) | 1 / 0 | — |
 | `scripts/cloudflare/bookdeskops-mcp.worker.test.ts` | 273 | — (total 0) | 0 / 0 | — |
-| `scripts/configure-telegram-bot.ts` | 77 | — (total 0) | 0 / 3 | — |
+| `scripts/configure-telegram-bot.ts` | 98 | — (total 0) | 0 / 3 | — |
 | `scripts/export-brand-assets.test.ts` | 73 | — (total 0) | 0 / 4 | — |
 | `scripts/export-brand-assets.ts` | 153 | f:2 · I:2 (total 4) | 2 / 2 | `ExportBrandAssetsOptions`, `ExportedBrandAsset`, `exportBrandAssets` … (+1) |
 | `scripts/new-domain.ts` | 409 | f:5 · I:3 · R:1 (total 9) | 4 / 1 | `buildScaffoldBranding`, `normalizeAccentHexInput` |
@@ -315,8 +324,8 @@ _None._
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
 | `src/bot/format-anomalies.ts` | 284 | f:2 · I:1 (total 3) | 2 / 2 | — |
-| `src/bot/format-codehealth.ts` | 91 | f:2 (total 2) | 2 / 2 | — |
-| `src/bot/format-customer-audit.ts` | 596 | f:1 (total 1) | 3 / 3 | — |
+| `src/bot/format-codehealth.ts` | 107 | f:2 (total 2) | 2 / 4 | — |
+| `src/bot/format-customer-audit.ts` | 594 | f:1 (total 1) | 3 / 3 | — |
 | `src/bot/format-fantasy402.ts` | 618 | f:4 (total 4) | 3 / 3 | — |
 | `src/bot/format-markets.ts` | 311 | f:5 · I:1 (total 6) | 3 / 3 | — |
 | `src/bot/format-models.ts` | 218 | f:4 (total 4) | 1 / 2 | — |
@@ -328,7 +337,7 @@ _None._
 | `src/bot/format-summary.ts` | 238 | f:4 · K:1 (total 5) | 3 / 2 | — |
 | `src/bot/format-winners.ts` | 367 | f:1 (total 1) | 1 / 2 | — |
 
-### `bot-handlers-core` (32 modules)
+### `bot-handlers-core` (35 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -337,8 +346,10 @@ _None._
 | `src/bot/audit-handlers.ts` | 3373 | f:2 · K:3 · R:6 (total 11) | 18 / 14 | — |
 | `src/bot/audit-telegram.ts` | 4 | R:3 (total 3) | 4 / 2 | — |
 | `src/bot/audit-workspace.ts` | 198 | f:1 · C:1 · I:1 · T:1 (total 4) | 2 / 3 | — |
+| `src/bot/bot-config-tunnel-fix.test.ts` | 239 | — (total 0) | 0 / 2 | — |
+| `src/bot/bot-config-url.ts` | 96 | f:5 · I:1 (total 6) | 4 / 0 | — |
 | `src/bot/bot-types.ts` | 44 | I:2 · R:3 (total 5) | 0 / 0 | — |
-| `src/bot/bot-ui.ts` | 94 | f:8 · I:3 · T:1 (total 12) | 10 / 1 | `startKeyboard` |
+| `src/bot/bot-ui.ts` | 89 | f:8 · I:3 · T:1 (total 12) | 9 / 2 | `startKeyboard` |
 | `src/bot/bot.test.ts` | 64 | — (total 0) | 0 / 2 | — |
 | `src/bot/branding.ts` | 123 | f:10 · I:1 · K:1 (total 12) | 13 / 0 | `BOT_BRAND`, `brandFooter`, `brandMessage` |
 | `src/bot/commands.ts` | 102 | K:1 (total 1) | 2 / 1 | — |
@@ -363,13 +374,14 @@ _None._
 | `src/bot/telegram-transport.ts` | 146 | f:1 · C:2 · I:1 (total 4) | 5 / 0 | — |
 | `src/bot/telegram-types.ts` | 45 | I:5 · T:1 (total 6) | 0 / 0 | — |
 | `src/bot/telegram.ts` | 93 | f:1 · I:5 · R:6 (total 12) | 1 / 1 | — |
+| `src/bot/tunnel-supervisor.ts` | 99 | f:2 · I:3 (total 5) | 2 / 0 | — |
 | `src/bot/winner-breakdowns.test.ts` | 549 | — (total 0) | 0 / 7 | — |
 
 ### `bot-runtime-store` (9 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
-| `src/bot/automation-formats.test.ts` | 490 | — (total 0) | 0 / 3 | — |
+| `src/bot/automation-formats.test.ts` | 488 | — (total 0) | 0 / 3 | — |
 | `src/bot/automation-telegram-client.ts` | 120 | C:1 · R:3 (total 4) | 2 / 1 | — |
 | `src/bot/automation.test.ts` | 148 | — (total 0) | 0 / 2 | — |
 | `src/bot/automation.ts` | 468 | f:8 · I:7 (total 15) | 4 / 2 | — |
@@ -388,17 +400,17 @@ _None._
 | `src/audit/domain-adapters/gslive.ts` | 143 | K:1 (total 1) | 1 / 2 | — |
 | `src/audit/domain-adapters/types.ts` | 147 | f:3 · I:10 · T:3 · K:1 (total 17) | 6 / 0 | `DomainBranding`, `HexColor`, `ResolvedDomainBranding` … (+2) |
 
-### `entrypoints` (29 modules)
+### `entrypoints` (38 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
-| `audit-cli.ts` | 466 | f:3 (total 3) | 2 / 9 | — |
-| `audit-mcp-server.ts` | 14 | — (total 0) | 0 / 1 | — |
+| `audit-cli.ts` | 474 | f:3 (total 3) | 2 / 11 | — |
+| `audit-mcp-server.ts` | 16 | — (total 0) | 0 / 2 | — |
 | `audit-tools-cli.ts` | 120 | f:2 · I:1 (total 3) | 1 / 3 | — |
-| `bot-cli.ts` | 1151 | — (total 0) | 0 / 16 | — |
-| `bot.ts` | 11 | — (total 0) | 0 / 2 | — |
+| `bot-cli.ts` | 1151 | — (total 0) | 0 / 19 | — |
+| `bot.ts` | 14 | — (total 0) | 0 / 3 | — |
 | `index.test.ts` | 20 | — (total 0) | 0 / 1 | — |
-| `index.ts` | 22 | R:26 (total 26) | 1 / 10 | `AUDIT_DOMAIN_BRANDING`, `DomainBranding`, `HexColor` … (+2) |
+| `index.ts` | 27 | R:27 (total 27) | 1 / 10 | `AUDIT_DOMAIN_BRANDING`, `DomainBranding`, `HexColor` … (+2) |
 | `mcp-cli.ts` | 13 | — (total 0) | 0 / 1 | — |
 | `src/core/__glob_fixtures__/alpha.ts` | 3 | K:1 · R:1 (total 2) | 0 / 0 | — |
 | `src/core/__glob_fixtures__/beta.ts` | 3 | K:1 · R:1 (total 2) | 0 / 0 | — |
@@ -410,17 +422,26 @@ _None._
 | `src/core/asset-inline.ts` | 56 | f:1 · T:1 (total 2) | 1 / 0 | — |
 | `src/core/coerce.test.ts` | 31 | — (total 0) | 0 / 1 | — |
 | `src/core/coerce.ts` | 25 | f:3 (total 3) | 24 / 0 | — |
+| `src/core/console-toml.test.ts` | 65 | — (total 0) | 0 / 1 | — |
+| `src/core/console-toml.ts` | 85 | f:3 · I:2 (total 5) | 1 / 0 | — |
+| `src/core/diagnostics-telemetry-format.test.ts` | 71 | — (total 0) | 0 / 1 | — |
+| `src/core/diagnostics-telemetry-format.ts` | 169 | f:5 · I:2 · T:1 · K:1 (total 9) | 4 / 0 | — |
+| `src/core/diagnostics-telemetry.ts` | 214 | f:1 · I:4 · T:2 (total 7) | 2 / 0 | — |
 | `src/core/diff-summary.test.ts` | 19 | — (total 0) | 0 / 1 | — |
 | `src/core/diff-summary.ts` | 36 | f:1 (total 1) | 3 / 0 | — |
 | `src/core/file-loader-attr.test.ts` | 68 | — (total 0) | 0 / 0 | — |
 | `src/core/image-webp.test.ts` | 353 | — (total 0) | 0 / 2 | — |
 | `src/core/image-webp.ts` | 505 | f:7 · I:6 · T:1 · K:2 (total 16) | 1 / 0 | — |
 | `src/core/r2-cas-publish.ts` | 92 | f:3 · I:2 (total 5) | 2 / 0 | — |
+| `src/core/runtime-telemetry.ts` | 53 | f:6 (total 6) | 6 / 1 | — |
 | `src/core/static-glob.test.ts` | 199 | — (total 0) | 0 / 1 | — |
 | `src/core/static-glob.ts` | 83 | f:4 · T:2 (total 6) | 1 / 0 | — |
+| `src/core/telemetry.test.ts` | 62 | — (total 0) | 0 / 1 | — |
+| `src/core/telemetry.ts` | 122 | f:1 · I:2 (total 3) | 1 / 0 | `startTelemetry` |
 | `src/core/transpile.test.ts` | 33 | — (total 0) | 0 / 1 | — |
 | `src/core/transpile.ts` | 29 | f:2 · T:1 (total 3) | 2 / 0 | — |
 | `src/types/assets.d.ts` | 52 | — (total 0) | 0 / 0 | — |
+| `test/core/diagnostics-telemetry.test.ts` | 140 | — (total 0) | 0 / 1 | — |
 
 ### `mcp-integration` (11 modules)
 
@@ -444,13 +465,13 @@ _None._
 | --- | --- | --- | --- | --- |
 | `src/bot/export-bundle.ts` | 59 | f:2 · I:1 · K:1 (total 4) | 4 / 0 | — |
 | `src/bot/miniapp-html.ts` | 1463 | f:1 (total 1) | 1 / 0 | — |
-| `src/bot/webapp.ts` | 1862 | f:4 · I:1 · T:1 (total 6) | 17 / 17 | `startMiniAppServer` |
+| `src/bot/webapp.ts` | 1864 | f:4 · I:1 · T:1 (total 6) | 18 / 18 | `startMiniAppServer` |
 
 ### `test-support` (1 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
-| `src/test-support/test-store.ts` | 31 | f:1 · K:2 (total 3) | 9 / 1 | — |
+| `src/test-support/test-store.ts` | 31 | f:1 · K:2 (total 3) | 10 / 1 | — |
 
 ## 5. Proposed target organization (non-destructive mapping plan)
 
@@ -458,6 +479,7 @@ Goal: reduce flat `src/audit/` crowding, separate command views (`format-*` → 
 
 | Current path | Proposed path |
 | --- | --- |
+| `src/audit/atomic-write.ts` | `src/engine/atomic-write.ts` |
 | `src/audit/audit-tool-definitions.ts` | `src/tools/audit-tool-definitions.ts` |
 | `src/audit/audit-tools.ts` | `src/tools/audit-tools.ts` |
 | `src/audit/betlog-meta.ts` | `src/engine/betlog-meta.ts` |
@@ -479,6 +501,7 @@ Goal: reduce flat `src/audit/` crowding, separate command views (`format-*` → 
 | `src/audit/extra-checks.ts` | `src/engine/extra-checks.ts` |
 | `src/audit/fantasy402.ts` | `src/engine/fantasy402.ts` |
 | `src/audit/forensics.ts` | `src/engine/forensics.ts` |
+| `src/audit/freshness.ts` | `src/engine/freshness.ts` |
 | `src/audit/html.ts` | `src/engine/html.ts` |
 | `src/audit/linkage.ts` | `src/engine/linkage.ts` |
 | `src/audit/load.ts` | `src/engine/load.ts` |
@@ -514,6 +537,7 @@ Goal: reduce flat `src/audit/` crowding, separate command views (`format-*` → 
 | `src/audit/winner-breakdowns.ts` | `src/engine/winner-breakdowns.ts` |
 | `src/bot/automation-telegram-client.ts` | `src/runtime/automation-telegram-client.ts` |
 | `src/bot/automation.ts` | `src/runtime/automation.ts` |
+| `src/bot/bot-config-url.ts` | `src/telegram/bot-config-url.ts` |
 | `src/bot/bot-types.ts` | `src/telegram/bot-types.ts` |
 | `src/bot/bot-ui.ts` | `src/telegram/bot-ui.ts` |
 | `src/bot/branding.ts` | `src/branding/telegram.ts` |

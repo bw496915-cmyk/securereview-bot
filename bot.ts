@@ -1,5 +1,8 @@
 import { BOT_BRAND } from './src/bot/branding.ts';
 import { startTelegramBot } from './src/bot/telegram-bot.ts';
+import { ensureRuntimeTelemetry } from './src/core/runtime-telemetry.ts';
+
+ensureRuntimeTelemetry();
 
 try {
   await startTelegramBot();
