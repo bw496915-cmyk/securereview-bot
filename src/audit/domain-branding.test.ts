@@ -7,6 +7,7 @@ import {
   scaffoldDomain,
 } from '../../scripts/new-domain.ts';
 import { createMiniAppFetchHandler } from '../bot/webapp.ts';
+import { summarizeTextDrift } from '../core/diff-summary.ts';
 import { loadTestStore } from '../test-support/test-store.ts';
 import { auditBrandingCollisions, validateBrandingContrast } from './branding-audit.ts';
 import {
@@ -155,7 +156,7 @@ describe('typed domain branding', () => {
         ];
       }),
     );
-    expect(snapshot).toEqual({
+    const expected = {
       gslive: {
         accent: '#22c55e',
         surface: '#0b2a1c',
@@ -177,6 +178,14 @@ describe('typed domain branding', () => {
         badgeText: '#bfdbfe',
         textOnAccent: '#041126',
       },
-    });
+    };
+    const actualJson = JSON.stringify(snapshot, null, 2);
+    const expectedJson = JSON.stringify(expected, null, 2);
+    if (actualJson !== expectedJson) {
+      throw new Error(
+        'Domain branding palette snapshot mismatch:\n' +
+          summarizeTextDrift('palette-snapshot.json', expectedJson, actualJson, 30),
+      );
+    }
   });
 });
