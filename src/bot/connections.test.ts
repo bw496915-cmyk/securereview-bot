@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { loadTestStore } from '../test-support/test-store.ts';
+import { loadMiniAppFixtureStore } from '../test-support/test-store.ts';
 import { startMiniAppServer } from './webapp.ts';
 
 function nextSocketMessage(
@@ -30,7 +30,7 @@ function nextSocketMessage(
 
 describe('Mini App connection registry and live WebSocket stream', () => {
   test('exposes connection metadata and broadcasts audit reload events', async () => {
-    const store = await loadTestStore();
+    const store = await loadMiniAppFixtureStore();
     let auditRuns = 0;
     const server = startMiniAppServer({
       port: 0,
@@ -88,7 +88,7 @@ describe('Mini App connection registry and live WebSocket stream', () => {
   });
 
   test('dispatches static, SIMD-decoded :param, method-restricted, and wildcard routes via Bun.serve routes', async () => {
-    const store = await loadTestStore();
+    const store = await loadMiniAppFixtureStore();
     let watched = ['TOWN111'];
     const server = startMiniAppServer({
       port: 0,

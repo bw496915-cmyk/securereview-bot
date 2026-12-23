@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { loadTestStore } from '../test-support/test-store.ts';
+import { loadMiniAppFixtureStore } from '../test-support/test-store.ts';
 import {
   createRateLimiter,
   encodeApiKeyBytes,
@@ -73,7 +73,7 @@ describe('API guard (constant-time auth + bounded monotonic rate limiter)', () =
   });
 
   test('rate-limits before auth, accepts Bearer & X-API-Key, and respects opt-in proxy header', async () => {
-    const store = await loadTestStore();
+    const store = await loadMiniAppFixtureStore();
     const server = startMiniAppServer({
       port: 0,
       hostname: '127.0.0.1',

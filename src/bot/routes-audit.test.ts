@@ -1,6 +1,6 @@
 import { describe, expect, test as baseTest } from 'bun:test';
 
-import { loadTestStore } from '../test-support/test-store.ts';
+import { loadMiniAppFixtureStore } from '../test-support/test-store.ts';
 import { createApiGuard } from './api-guard.ts';
 import { buildMiniAppHtml } from './miniapp-html.ts';
 import { startMiniAppServer } from './webapp.ts';
@@ -17,7 +17,7 @@ interface LiveServerFixture {
  */
 const test = baseTest.extend<{ live: LiveServerFixture }>({
   live: async ({}, use) => {
-    const store = await loadTestStore();
+    const store = await loadMiniAppFixtureStore();
     const apiKey = 'audit-checklist-key';
     let reloads = 0;
     const server = startMiniAppServer({
