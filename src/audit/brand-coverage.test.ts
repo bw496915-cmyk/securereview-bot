@@ -9,7 +9,7 @@ import {
   allBrandMapFields,
   buildCustomerDomainRatings,
   customerDomainTier,
-  brandMapFields,
+  getBrandMapFields,
 } from './domain-ratings.ts';
 import { AUDIT_DOMAIN_BRANDING } from './domains.ts';
 import type { Fantasy402PlayerRow, Fantasy402Report } from './fantasy402.ts';
@@ -79,9 +79,9 @@ function auditRow(overrides: Record<string, unknown> = {}): CustomerAuditRow {
 describe('brand-map coverage and cross-brand candidates', () => {
   test('brand map resolves every audit domain including aliases', () => {
     expect(allBrandMapFields().map((b) => b.domain)).toEqual(['gslive', 'gsbuilder', 'fantasy402']);
-    expect(brandMapFields('ppm')?.domain).toBe('gsbuilder');
-    expect(brandMapFields('f402')?.shortTag).toBe(AUDIT_DOMAIN_BRANDING.fantasy402.shortTag);
-    expect(brandMapFields('not-a-brand')).toBeNull();
+    expect(getBrandMapFields('ppm')?.domain).toBe('gsbuilder');
+    expect(getBrandMapFields('f402')?.shortTag).toBe(AUDIT_DOMAIN_BRANDING.fantasy402.shortTag);
+    expect(getBrandMapFields('not-a-brand')).toBeNull();
   });
 
   test('per-customer brand/domain ratings cover every domain and mark absence explicitly', () => {

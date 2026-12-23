@@ -216,6 +216,9 @@ export function queryBrandAuditSummary(): BrandAuditSummaryRow {
       passCount: 0,
       minTextOnAccentRatio: null,
       minBadgeRatio: null,
+      minTextOnSurfaceRatio: null,
+      minAccentOnSurfaceRatio: null,
+      minMutedOnSurfaceRatio: null,
     }
   );
 }

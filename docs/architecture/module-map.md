@@ -9,9 +9,9 @@
 | Metric | Value |
 | --- | --- |
 | Modules scanned | 269 (177 source, 92 test) |
-| Exported symbols (incl. re-exports) | 1381 |
+| Exported symbols (incl. re-exports) | 1382 |
 | Local exported functions / classes | 642 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 371 · 104 · 107 |
+| Exported interfaces / type aliases / consts | 371 · 104 · 108 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **3** |
@@ -229,7 +229,7 @@ _None._
 | `src/audit/domain-art.ts` | 836 | f:12 · I:1 · T:1 · K:3 (total 17) | 17 / 1 | `APP_ICON_SIZES`, `BRAND_BADGE_SIZES`, `clampBrandImageSize` … (+2) |
 | `src/audit/domain-branding.test.ts` | 195 | — (total 0) | 0 / 6 | — |
 | `src/audit/domain-conformance.test.ts` | 175 | — (total 0) | 0 / 5 | — |
-| `src/audit/domain-ratings.ts` | 242 | f:9 · I:2 · T:2 · K:1 (total 14) | 5 / 1 | `BrandMapFields`, `allBrandMapFields`, `brandMapFields` |
+| `src/audit/domain-ratings.ts` | 244 | f:9 · I:2 · T:2 · K:2 (total 15) | 5 / 1 | `BrandMapFields`, `allBrandMapFields`, `brandMapFields` … (+1) |
 | `src/audit/domains.ts` | 362 | f:17 · T:2 · K:8 · R:15 (total 42) | 33 / 4 | `APP_BRAND_VIEW`, `AUDIT_DOMAIN_BRANDING`, `DomainBranding` … (+7) |
 | `src/audit/evidence.ts` | 242 | f:2 · I:2 (total 4) | 2 / 2 | — |
 | `src/audit/extra-checks.ts` | 534 | f:12 (total 12) | 2 / 0 | — |
@@ -313,7 +313,7 @@ _None._
 | `src/audit/brand-logo-cache.test.ts` | 227 | — (total 0) | 0 / 2 | — |
 | `src/audit/brand-logo-cache.ts` | 171 | f:10 · I:3 · T:1 · K:5 (total 19) | 1 / 2 | `BRAND_DOMAIN_LOGO_REDIS_FIELD`, `BRAND_DOMAIN_LOGO_REDIS_KEY_PREFIX`, `BRAND_LOGO_REDIS_FIELD` … (+16) |
 | `src/audit/brand-sql.test.ts` | 67 | — (total 0) | 0 / 1 | — |
-| `src/audit/brand-sql.ts` | 222 | f:3 · I:4 (total 7) | 1 / 2 | `BrandAuditChangeEvent`, `BrandAuditDbHandle`, `BrandAuditSqlRow` … (+4) |
+| `src/audit/brand-sql.ts` | 225 | f:3 · I:4 (total 7) | 1 / 2 | `BrandAuditChangeEvent`, `BrandAuditDbHandle`, `BrandAuditSqlRow` … (+4) |
 | `src/audit/branded.ts` | 124 | f:19 · T:17 (total 36) | 6 / 0 | `Brand` |
 | `src/audit/branding-audit.ts` | 136 | f:1 · I:2 · K:1 · R:6 (total 10) | 2 / 3 | `AccentPairDistance`, `BrandingCollisionReport`, `BrandingContrastReport` … (+5) |
 
@@ -352,7 +352,7 @@ _None._
 | `scripts/bun-v1.5-urlpattern-showcase.ts` | 80 | f:2 · I:1 (total 3) | 1 / 0 | — |
 | `scripts/bun-v1.5-vitest-showcase.test.ts` | 14 | — (total 0) | 0 / 1 | — |
 | `scripts/bun-v1.5-vitest-showcase.ts` | 67 | f:2 · I:1 (total 3) | 1 / 0 | — |
-| `scripts/bundle-brand-assets.test.ts` | 96 | — (total 0) | 0 / 3 | — |
+| `scripts/bundle-brand-assets.test.ts` | 144 | — (total 0) | 0 / 3 | — |
 | `scripts/bundle-brand-assets.ts` | 235 | f:4 · I:2 (total 6) | 1 / 2 | `BrandAssetBundleManifest`, `BundleBrandAssetsOptions`, `buildInlineBrandAssetMap` … (+2) |
 | `scripts/check-coverage.test.ts` | 38 | — (total 0) | 0 / 1 | — |
 | `scripts/check-coverage.ts` | 96 | f:3 · I:2 (total 5) | 1 / 0 | — |

@@ -2,14 +2,16 @@ import { describe, expect, test } from 'bun:test';
 
 import { buildBrandCandidateReport } from './brand-candidates.ts';
 import type { CustomerAuditRow } from './customer-audit.ts';
+import { validateBrandingContrast } from './domain-adapters/types.ts';
+import { renderDomainBadgeImage } from './domain-art.ts';
 import {
-  brandMapFields,
   buildCustomerAuditByDomain,
   buildCustomerDomainRatings,
   customerDomainPresent,
   customerDomainSeverity,
   customerDomainTier,
   domainChannelLabel,
+  getBrandMapFields,
 } from './domain-ratings.ts';
 import {
   AUDIT_DOMAIN_ADAPTER_LIST,
@@ -19,8 +21,6 @@ import {
   isAuditDomainBundleFile,
   resolveDomainBranding,
 } from './domains.ts';
-import { renderDomainBadgeImage } from './domain-art.ts';
-import { validateBrandingContrast } from './domain-adapters/types.ts';
 
 function blankCustomerRow(): CustomerAuditRow {
   return {
@@ -93,7 +93,7 @@ describe('domain adapter pipeline conformance', () => {
       expect(contrast.textOnSurfaceRatio).toBeGreaterThanOrEqual(4.5);
       expect(contrast.accentOnSurfaceRatio).toBeGreaterThanOrEqual(4.5);
       expect(contrast.mutedOnSurfaceRatio).toBeGreaterThanOrEqual(4.5);
-      expect(brandMapFields(adapter.spec.id)?.assets.iconSvg).toBe(adapter.branding.iconSvg);
+      expect(getBrandMapFields(adapter.spec.id)?.assets.iconSvg).toBe(adapter.branding.iconSvg);
     }
   });
 

@@ -9,7 +9,7 @@ import {
 
 export { contrastRatio, relativeLuminance };
 import { renderAppIconImage, renderDomainBadgeImage } from '../src/audit/domain-art.ts';
-import { AUDIT_DOMAINS, AUDIT_DOMAIN_BRANDING } from '../src/audit/domains.ts';
+import { AUDIT_DOMAIN_BRANDING, AUDIT_DOMAINS } from '../src/audit/domains.ts';
 import type { ResolvedDomainBranding } from '../src/audit/domains.ts';
 import { sha256Hex } from '../src/core/artifact-provenance.ts';
 import { BROWSER_CSS_TARGET_CLI, compileCssForTargets } from '../src/core/browser-targets.ts';

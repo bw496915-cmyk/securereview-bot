@@ -29,12 +29,12 @@
     "modules": 269,
     "sourceModules": 177,
     "testModules": 92,
-    "totalExportedSymbols": 1381,
+    "totalExportedSymbols": 1382,
     "localFunctions": 642,
     "classes": 10,
     "interfaces": 371,
     "typeAliases": 104,
-    "constExports": 107,
+    "constExports": 108,
     "brandedTypes": 16,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 3,
@@ -3760,7 +3760,7 @@
       "path": "scripts/bundle-brand-assets.test.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 96,
+      "lineCount": 144,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -5291,7 +5291,7 @@
       "path": "src/audit/brand-sql.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 222,
+      "lineCount": 225,
       "isTest": false,
       "exportNames": [
         "BrandAuditChangeEvent",
@@ -7105,7 +7105,7 @@
       "path": "src/audit/domain-ratings.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 242,
+      "lineCount": 244,
       "isTest": false,
       "exportNames": [
         "BrandMapFields",
@@ -7121,6 +7121,7 @@
         "customerDomainSeverity",
         "customerDomainTier",
         "domainChannelLabel",
+        "getBrandMapFields",
         "isAuditDomainIdForRating"
       ],
       "symbols": [
@@ -7190,6 +7191,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "getBrandMapFields",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
           "name": "isAuditDomainIdForRating",
           "kind": "function",
           "isTypeOnly": false
@@ -7206,7 +7212,8 @@
       "brandingSymbols": [
         "BrandMapFields",
         "allBrandMapFields",
-        "brandMapFields"
+        "brandMapFields",
+        "getBrandMapFields"
       ],
       "bundledBytes": 14949,
       "metafileStaticDeps": [

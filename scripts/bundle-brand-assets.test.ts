@@ -93,3 +93,51 @@ describe('buildInlineBrandAssetMap (Bun 1.5 base64 loader, in-memory Bun.build)'
     }
   });
 });
+
+describe('Bun 1.5 asset loaders (with { type: "bytes" }, ?inline, and .svg dataurl)', () => {
+  test('bundles woff2 bytes as exact Uint8Array and svg via ?inline / dataurl loader', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'bun15-loaders-'));
+    dirs.push(dir);
+    // Minimal wOFF2 magic header + synthetic bytes (no checked-in binary asset needed).
+    const fakeWoff2 = new Uint8Array([0x77, 0x4f, 0x46, 0x32, 0x00, 0x01, 0x00, 0x00, 0xfe, 0xff]);
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="#22c55e"/></svg>';
+    const entryPath = join(dir, 'entry.ts');
+    await Promise.all([
+      Bun.write(join(dir, 'font.woff2'), fakeWoff2),
+      Bun.write(join(dir, 'logo.svg'), svg),
+      Bun.write(
+        entryPath,
+        [
+          "import fontBytes from './font.woff2' with { type: 'bytes' };",
+          "import logoInline from './logo.svg?inline';",
+          "import logoDataUrl from './logo.svg';",
+          'export { fontBytes, logoInline, logoDataUrl };',
+          '',
+        ].join('\n'),
+      ),
+    ]);
+
+    const built = await Bun.build({
+      entrypoints: [entryPath],
+      target: 'bun',
+      loader: { '.svg': 'dataurl' },
+    });
+    expect(built.success).toBe(true);
+    const ep = built.outputs.find((o) => o.kind === 'entry-point');
+    expect(ep).toBeDefined();
+    const js = await ep!.text();
+    const dataUriJs = 'data:text/javascript;base64,' + Buffer.from(js, 'utf8').toString('base64');
+    const mod = (await import(dataUriJs)) as {
+      fontBytes: Uint8Array;
+      logoInline: string;
+      logoDataUrl: string;
+    };
+
+    expect(mod.fontBytes).toBeInstanceOf(Uint8Array);
+    expect(sha256Hex(mod.fontBytes)).toBe(sha256Hex(fakeWoff2));
+    expect(mod.fontBytes.byteLength).toBe(fakeWoff2.byteLength);
+    expect(mod.logoInline.startsWith('data:image/svg+xml')).toBe(true);
+    expect(mod.logoDataUrl.startsWith('data:image/svg+xml')).toBe(true);
+  });
+});

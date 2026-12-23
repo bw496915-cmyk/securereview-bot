@@ -16,6 +16,8 @@ export function brandMapFields(domain: string): BrandMapFields | null {
   return getDomainBranding(domain);
 }
 
+export const getBrandMapFields = brandMapFields;
+
 export function allBrandMapFields(): BrandMapFields[] {
   return AUDIT_DOMAIN_LIST.map((spec) => brandMapFields(spec.id)).filter(
     (b): b is BrandMapFields => b !== null,
