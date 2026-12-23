@@ -45,35 +45,142 @@ export interface FetchWebpOptions extends HostGuardOptions {
   fetchImpl?: typeof fetch;
 }
 
-function isPrivateIpv4(a: number, b: number): boolean {
-  if (a === 0 || a === 10 || a === 127) return true;
-  if (a === 169 && b === 254) return true;
-  if (a === 192 && b === 168) return true;
-  if (a === 172 && b >= 16 && b <= 31) return true;
-  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT 100.64.0.0/10
-  return false;
+function parseIpv4(raw: string): [number, number, number, number] | null {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(raw);
+  if (!m) return null;
+  const nums = m.slice(1, 5).map(Number);
+  if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+  return [nums[0]!, nums[1]!, nums[2]!, nums[3]!];
 }
 
-/** CIDR-accurate private/loopback/link-local/CGNAT check (handles IPv4-mapped IPv6 like ::ffff:127.0.0.1). */
-export function isPrivateOrSpecialAddress(rawAddress: string): boolean {
-  let ip = rawAddress
+function parseIpv6(raw: string): number[] | null {
+  let s = raw
     .trim()
     .toLowerCase()
     .replace(/^\[|\]$/g, '');
-  if (ip.startsWith('::ffff:')) ip = ip.slice(7);
-  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip);
-  if (v4) {
-    const nums = v4.slice(1, 5).map(Number);
-    if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
-    return isPrivateIpv4(nums[0]!, nums[1]!);
+  const zone = s.indexOf('%');
+  if (zone >= 0) s = s.slice(0, zone);
+  if (!s.includes(':')) return null;
+  const v4tail = /(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/.exec(s);
+  if (v4tail) {
+    const v4 = parseIpv4(v4tail[1]!);
+    if (!v4) return null;
+    const hi = ((v4[0] << 8) | v4[1]).toString(16);
+    const lo = ((v4[2] << 8) | v4[3]).toString(16);
+    s = s.slice(0, -v4tail[1]!.length) + hi + ':' + lo;
   }
-  if (ip === '::' || ip === '::1') return true;
-  if (isIP(ip) !== 6) return false;
-  const w0 = Number.parseInt(ip.split(':')[0] ?? '', 16);
-  if (!Number.isFinite(w0)) return false;
-  if ((w0 & 0xfe00) === 0xfc00) return true; // fc00::/7 unique-local (fc00-fdff)
-  if ((w0 & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local (fe80-febf)
+  if (s.split('::').length > 2) return null;
+  const hasDouble = s.includes('::');
+  const [leftRaw, rightRaw] = hasDouble ? s.split('::') : [s, ''];
+  if (leftRaw === undefined || rightRaw === undefined) return null;
+  const left = leftRaw ? leftRaw.split(':') : [];
+  const right = rightRaw ? rightRaw.split(':') : [];
+  if (left.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return null;
+  if (right.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return null;
+  const total = left.length + right.length;
+  if (hasDouble ? total > 7 : total !== 8) return null;
+  const groups = [
+    ...left.map((g) => Number.parseInt(g, 16)),
+    ...Array.from({ length: 8 - total }, () => 0),
+    ...right.map((g) => Number.parseInt(g, 16)),
+  ];
+  return groups.length === 8 ? groups : null;
+}
+
+function embeddedIpv4FromGroups(
+  g: readonly number[],
+  offset: number,
+): [number, number, number, number] {
+  const hi = g[offset] ?? 0;
+  const lo = g[offset + 1] ?? 0;
+  return [hi >> 8, hi & 0xff, lo >> 8, lo & 0xff];
+}
+
+function isPrivateIpv4(a: number, b: number): boolean {
+  // RFC 6890 special-purpose ranges + cloud metadata / CGNAT.
+  if (a === 0) return true; // 0.0.0.0/8 "this network"
+  if (a === 10) return true; // 10.0.0.0/8 private
+  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 CGNAT
+  if (a === 127) return true; // loopback
+  if (a === 169 && b === 254) return true; // link-local / metadata 169.254.0.0/16
+  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12 private
+  if (a === 192 && b === 168) return true; // 192.168.0.0/16 private
+  if (a >= 224) return true; // non-unicast: multicast 224/4, reserved 240/4, broadcast
   return false;
+}
+
+/** CIDR-accurate private/loopback/link-local/CGNAT check (handles all IPv4-mapped IPv6 forms). */
+export function isPrivateOrSpecialAddress(rawAddress: string): boolean {
+  const raw = rawAddress
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '');
+  const v4 = parseIpv4(raw);
+  if (v4) return isPrivateIpv4(v4[0], v4[1]);
+  if (!raw.includes(':')) return false;
+  const g = parseIpv6(raw);
+  if (!g) return true; // malformed IPv6-looking input: fail closed
+  if (g.every((x) => x === 0)) return true; // ::
+  if (g.slice(0, 7).every((x) => x === 0) && g[7] === 1) return true; // ::1
+  // IPv4-mapped ::ffff:0:0/96: classify by the embedded IPv4 destination (blocks private, allows public).
+  if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) {
+    const [a, b] = embeddedIpv4FromGroups(g, 6);
+    return isPrivateIpv4(a, b);
+  }
+  if (g.slice(0, 6).every((x) => x === 0)) return true; // deprecated ::/96 IPv4-compatible (incl. loopback/mapped edge forms)
+  // NAT64 64:ff9b::/96 embeds an IPv4 destination.
+  if (g[0] === 0x64 && g[1] === 0xff9b && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0) {
+    const [a, b] = embeddedIpv4FromGroups(g, 6);
+    return isPrivateIpv4(a, b);
+  }
+  // 6to4 2002::/16 embeds an IPv4 address in groups 1-2.
+  if (g[0] === 0x2002) {
+    const [a, b] = embeddedIpv4FromGroups(g, 1);
+    if (isPrivateIpv4(a, b)) return true;
+  }
+  if ((g[0]! & 0xfe00) === 0xfc00) return true; // fc00::/7 unique-local
+  if ((g[0]! & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+  if ((g[0]! & 0xffc0) === 0xfec0) return true; // fec0::/10 deprecated site-local
+  if ((g[0]! & 0xff00) === 0xff00) return true; // ff00::/8 multicast
+  return false;
+}
+
+export interface PinnedFetchTarget {
+  address: string;
+  family: 4 | 6;
+  hostname: string;
+}
+
+export interface PinnedFetchRequest {
+  url: string;
+  headers: Record<string, string>;
+  tls?: { servername: string };
+}
+
+/**
+ * Builds an outbound request pinned to the already-validated IP.
+ * The original hostname is preserved in Host and (for HTTPS) TLS SNI so
+ * DNS cannot be re-resolved between validation and fetch (DNS rebinding).
+ */
+export function buildPinnedFetchRequest(
+  url: URL,
+  target: PinnedFetchTarget | null,
+  baseHeaders: Record<string, string> = {},
+): PinnedFetchRequest {
+  if (!target) return { url: url.href, headers: { ...baseHeaders } };
+  const originalHost = url.host;
+  const originalHostname = url.hostname.replace(/^\[|\]$/g, '');
+  // An IP-literal URL is already pinned; leave it untouched.
+  if (isIP(originalHostname) !== 0) {
+    return { url: url.href, headers: { ...baseHeaders } };
+  }
+  const pinned = new URL(url.href);
+  pinned.hostname = target.family === 6 ? `[${target.address}]` : target.address;
+  return {
+    url: pinned.href,
+    headers: { ...baseHeaders, Host: originalHost },
+    ...(url.protocol === 'https:' ? { tls: { servername: originalHostname } } : {}),
+  };
 }
 
 export interface FetchWebpResult {
@@ -102,13 +209,13 @@ function isBlockedPrivateHost(hostname: string): boolean {
 }
 
 /**
- * Enforces optional hostname allowlist and (when enabled) DNS resolved-IP pre-flight check
- * rejecting if ANY resolved A/AAAA record is private/loopback/link-local (stops domain->127.0.0.1 DNS rebinding).
+ * Enforces optional hostname allowlist and DNS resolved-IP pre-flight check.
+ * Returns the validated address that callers must pin on the outbound request.
  */
-export async function assertHostAllowedForFetch(
+export async function resolveAllowedFetchTarget(
   url: URL,
   options: HostGuardOptions = {},
-): Promise<void> {
+): Promise<PinnedFetchTarget | null> {
   const allowed = options.allowedHosts;
   if (allowed !== undefined) {
     const h = url.hostname.toLowerCase().replace(/\.$/, '');
@@ -120,17 +227,21 @@ export async function assertHostAllowedForFetch(
       throw new Error(`Image URL host "${url.hostname}" is not on the allowedHosts allowlist`);
     }
   }
-  if (options.allowPrivateHosts) return;
+  if (options.allowPrivateHosts) return null;
 
   const host = url.hostname.replace(/^\[|\]$/g, '');
-  if (isIP(host) !== 0) {
+  const literalFamily = isIP(host);
+  if (literalFamily !== 0) {
     if (isPrivateOrSpecialAddress(host)) {
       throw new Error(`Image URL IP "${host}" is private/loopback/link-local and blocked`);
     }
-    return;
+    return { address: host, family: literalFamily === 6 ? 6 : 4, hostname: host };
+  }
+  if (isBlockedPrivateHost(host)) {
+    throw new Error(`Image URL host "${url.hostname}" is private/loopback/link-local and blocked`);
   }
   const runDns = options.runDnsCheck ?? true;
-  if (!runDns) return;
+  if (!runDns) return null;
 
   const resolver: ResolveHostAddresses =
     options.resolveAddresses ??
@@ -151,6 +262,21 @@ export async function assertHostAllowedForFetch(
   if (bad) {
     throw new Error(`Image host "${host}" resolves to blocked private/loopback address ${bad}`);
   }
+  const chosen = addresses[0]!;
+  const chosenClean = chosen.replace(/^\[|\]$/g, '');
+  if (isIP(chosenClean) === 0) {
+    throw new Error(`Image host "${host}" resolver returned non-IP address "${chosen}"`);
+  }
+  const family = isIP(chosenClean) === 6 ? 6 : 4;
+  return { address: chosen.replace(/^\[|\]$/g, ''), family, hostname: host };
+}
+
+/** Back-compat wrapper; validation without returning the pinned target. */
+export async function assertHostAllowedForFetch(
+  url: URL,
+  options: HostGuardOptions = {},
+): Promise<void> {
+  await resolveAllowedFetchTarget(url, options);
 }
 
 export function validateRemoteImageUrl(
@@ -185,7 +311,7 @@ export async function fetchImageAsWebp(
     options.allowHttp ?? false,
     options.allowPrivateHosts ?? false,
   );
-  await assertHostAllowedForFetch(new URL(url), {
+  const pinnedTarget = await resolveAllowedFetchTarget(new URL(url), {
     allowPrivateHosts: options.allowPrivateHosts,
     allowedHosts: options.allowedHosts,
     resolveAddresses: options.resolveAddresses,
@@ -214,12 +340,17 @@ export async function fetchImageAsWebp(
     : AbortSignal.timeout(timeoutMs);
 
   const doFetch = options.fetchImpl ?? fetch;
-  const res = await doFetch(url, {
+  const pinned = buildPinnedFetchRequest(new URL(url), pinnedTarget, {
+    accept: 'image/png, image/webp, image/jpeg;q=0.9, image/*;q=0.5',
+  });
+  const fetchInit: RequestInit & { tls?: { servername: string } } = {
     method: 'GET',
     redirect: 'error',
     signal,
-    headers: { accept: 'image/png, image/webp, image/jpeg;q=0.9, image/*;q=0.5' },
-  });
+    headers: pinned.headers,
+  };
+  if (pinned.tls) fetchInit.tls = pinned.tls;
+  const res = await doFetch(pinned.url, fetchInit);
   if (!res.ok) {
     throw new Error(`Image fetch failed with HTTP ${res.status} for ${new URL(url).hostname}`);
   }
@@ -283,13 +414,14 @@ export async function fetchImageWebpProxyResponse(
   options: ImageWebpProxyOptions = {},
 ): Promise<Response> {
   let url: string;
+  let pinnedTarget: PinnedFetchTarget | null;
   try {
     url = validateRemoteImageUrl(
       rawUrl,
       options.allowHttp ?? false,
       options.allowPrivateHosts ?? false,
     );
-    await assertHostAllowedForFetch(new URL(url), {
+    pinnedTarget = await resolveAllowedFetchTarget(new URL(url), {
       allowPrivateHosts: options.allowPrivateHosts,
       allowedHosts: options.allowedHosts,
       resolveAddresses: options.resolveAddresses,
@@ -308,10 +440,14 @@ export async function fetchImageWebpProxyResponse(
   const timeoutMs = options.timeoutMs ?? 5_000;
 
   const doFetch = options.fetchImpl ?? fetch;
-  const res = await doFetch(url, {
+  const pinned = buildPinnedFetchRequest(new URL(url), pinnedTarget, {});
+  const fetchInit: RequestInit & { tls?: { servername: string } } = {
     signal: AbortSignal.timeout(timeoutMs),
     redirect: 'error',
-  });
+  };
+  if (Object.keys(pinned.headers).length > 0) fetchInit.headers = pinned.headers;
+  if (pinned.tls) fetchInit.tls = pinned.tls;
+  const res = await doFetch(pinned.url, fetchInit);
 
   if (!res.ok) {
     await res.body?.cancel().catch(() => undefined);

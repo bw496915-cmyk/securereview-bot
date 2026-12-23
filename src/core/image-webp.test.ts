@@ -209,14 +209,22 @@ describe('SSRF defense-in-depth: allowedHosts allowlist and DNS resolved-IP pre-
       '100.64.0.1',
       '100.127.255.255',
       '0.1.2.3',
+      '0.0.0.0',
+      '0.255.255.255',
+      '192.168.255.255',
       '::1',
       '::',
       '::ffff:127.0.0.1',
       '::ffff:169.254.169.254',
+      '::ffff:7f00:1',
+      '::ffff:a9fe:a9fe',
+      '0:0:0:0:0:ffff:127.0.0.1',
       'fd12:3456::1',
       'fc00::1',
+      'fe80::1',
       'fe90::1',
       'febf::1',
+      'fec0::1',
     ])
       expect(isPrivateOrSpecialAddress(priv)).toBe(true);
 
@@ -227,6 +235,9 @@ describe('SSRF defense-in-depth: allowedHosts allowlist and DNS resolved-IP pre-
       '172.15.255.255',
       '100.128.0.1',
       '192.169.0.1',
+      '::ffff:8.8.8.8',
+      '203.0.113.5',
+      '198.51.100.7',
       '169.253.0.1',
       '2001:4860:4860::8888',
     ])
@@ -312,5 +323,30 @@ describe('SSRF defense-in-depth: allowedHosts allowlist and DNS resolved-IP pre-
       expect(e).toBeInstanceOf(Error);
       expect((e as Error).cause).toBe(boom);
     }
+  });
+
+  test('pins the validated IP on the outbound request and preserves Host + TLS SNI (DNS rebinding / TOCTOU)', async () => {
+    const icon = (await renderAppIconImage({ format: 'png', size: 64 })).bytes;
+    const mock = mockFetchReturning(icon);
+    let lookups = 0;
+    const res = await fetchImageWebpProxyResponse('https://cdn.example.com:8443/icon.png', {
+      fetchImpl: mock.fn,
+      resolveAddresses: () => {
+        lookups += 1;
+        // A hostile 0s-TTL resolver would return loopback on the second lookup;
+        // the pinned request must never perform that second lookup.
+        return Promise.resolve(lookups === 1 ? ['93.184.216.34'] : ['127.0.0.1']);
+      },
+    });
+    expect(res.status).toBe(200);
+    expect(lookups).toBe(1);
+    expect(mock.calls).toHaveLength(1);
+    const calledUrl = new URL(String(mock.calls[0]?.url));
+    expect(calledUrl.hostname).toBe('93.184.216.34');
+    expect(calledUrl.port).toBe('8443');
+    const init = mock.calls[0]?.init as RequestInit & { tls?: { servername?: string } };
+    expect((init.headers as Record<string, string>).Host).toBe('cdn.example.com:8443');
+    expect(init.tls?.servername).toBe('cdn.example.com');
+    expect(init.redirect).toBe('error');
   });
 });

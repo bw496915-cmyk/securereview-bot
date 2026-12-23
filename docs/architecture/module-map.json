@@ -29,10 +29,10 @@
     "modules": 175,
     "sourceModules": 128,
     "testModules": 47,
-    "totalExportedSymbols": 1028,
-    "localFunctions": 491,
+    "totalExportedSymbols": 1032,
+    "localFunctions": 493,
     "classes": 10,
-    "interfaces": 291,
+    "interfaces": 293,
     "typeAliases": 88,
     "constExports": 68,
     "brandedTypes": 16,
@@ -11035,7 +11035,7 @@
       "path": "src/core/image-webp.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 317,
+      "lineCount": 353,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -11060,7 +11060,7 @@
       "path": "src/core/image-webp.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 369,
+      "lineCount": 505,
       "isTest": false,
       "exportNames": [
         "DEFAULT_MAX_IMAGE_PIXELS",
@@ -11069,11 +11069,15 @@
         "FetchWebpResult",
         "HostGuardOptions",
         "ImageWebpProxyOptions",
+        "PinnedFetchRequest",
+        "PinnedFetchTarget",
         "ResolveHostAddresses",
         "assertHostAllowedForFetch",
+        "buildPinnedFetchRequest",
         "fetchImageAsWebp",
         "fetchImageWebpProxyResponse",
         "isPrivateOrSpecialAddress",
+        "resolveAllowedFetchTarget",
         "validateRemoteImageUrl"
       ],
       "symbols": [
@@ -11108,12 +11112,27 @@
           "isTypeOnly": true
         },
         {
+          "name": "PinnedFetchRequest",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "PinnedFetchTarget",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
           "name": "ResolveHostAddresses",
           "kind": "type",
           "isTypeOnly": true
         },
         {
           "name": "assertHostAllowedForFetch",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildPinnedFetchRequest",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -11129,6 +11148,11 @@
         },
         {
           "name": "isPrivateOrSpecialAddress",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "resolveAllowedFetchTarget",
           "kind": "function",
           "isTypeOnly": false
         },
