@@ -1,0 +1,376 @@
+import { type FSWatcher, watch } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+import {
+  type AuditBotStore,
+  loadAuditBotStore,
+  loadWatchlist,
+  saveWatchlist,
+} from '../src/bot/store.ts';
+import { createMiniAppFetchHandler } from '../src/bot/webapp.ts';
+import { DASHBOARD_COMPILED_CSS } from '../src/core/compiled-css.generated.ts';
+import { buildBrandingShowcaseHtml } from './build-branding-showcase.ts';
+import { GENERATED_CSS_REL_PATH, renderCompiledCssModule } from './build-css.ts';
+
+/**
+ * Standalone Bun UI dev server (zero Telegram token, poller lock, or SSH tunnel).
+ *
+ * Run with:
+ *   bun --hot scripts/dev-server.ts
+ *
+ * Features:
+ * - Reuses one bound Bun.serve socket across --hot reloads (no EADDRINUSE).
+ * - Watches src/bot/styles & src/audit/styles and rebuilds compiled-css.generated.ts only on diff.
+ * - Watches scripts/build-branding-showcase.ts and rebuilds docs/architecture/branding-showcase.html only on diff.
+ * - Injects live DASHBOARD_COMPILED_CSS into GET /reports/index.html so dashboard.css edits appear immediately.
+ * - Exposes /__dev/events SSE and auto-reloads open HTML tabs when CSS/TS/showcase updates land.
+ */
+
+const PROJECT_ROOT = resolve(import.meta.dirname, '..');
+
+function parsePortArg(): number {
+  const flag = process.argv.find((arg) => arg.startsWith('--port='));
+  const raw = flag ? flag.slice('--port='.length) : (process.env.DEV_PORT ?? '8788');
+  const port = Number(raw);
+  return Number.isInteger(port) && port > 0 && port < 65536 ? port : 8788;
+}
+
+function getOutDir(): string {
+  return process.env.AUDIT_OUT_DIR?.trim() || join(PROJECT_ROOT, 'reports', 'audit', 'latest');
+}
+function getWatchlistPath(): string {
+  return process.env.BOT_WATCHLIST_PATH?.trim() || join(PROJECT_ROOT, 'data', 'bot-watchlist.json');
+}
+const API_KEY_PATH = join(PROJECT_ROOT, 'data', 'miniapp-api-key.txt');
+const NO_WATCH = process.argv.includes('--no-watch');
+const NO_RELOAD = process.argv.includes('--no-reload');
+
+interface DevGlobals {
+  __srDevServer?: Bun.Server<undefined>;
+  __srDevStore?: AuditBotStore;
+  __srDevWatchlist?: string[];
+  __srDevApiKey?: string;
+  __srDevWatchers?: FSWatcher[];
+  __srDevClients?: Set<ReadableStreamDefaultController<Uint8Array>>;
+  __srDevVersion?: number;
+  __srDevReloadTimer?: ReturnType<typeof setTimeout>;
+  __srDevHandler?: (req: Request, server: Bun.Server<undefined>) => Promise<Response>;
+}
+
+const g = globalThis as typeof globalThis & DevGlobals;
+const encoder = new TextEncoder();
+
+if (!g.__srDevClients) g.__srDevClients = new Set();
+g.__srDevVersion = (g.__srDevVersion ?? 0) + 1;
+
+function broadcastReload(reason: string): void {
+  const clients = g.__srDevClients;
+  if (!clients || clients.size === 0) return;
+  const payload = encoder.encode(`data: ${JSON.stringify({ reason, v: g.__srDevVersion })}\n\n`);
+  for (const controller of clients) {
+    try {
+      controller.enqueue(payload);
+    } catch {
+      clients.delete(controller);
+    }
+  }
+}
+
+function scheduleReload(reason: string): void {
+  if (g.__srDevReloadTimer) clearTimeout(g.__srDevReloadTimer);
+  g.__srDevReloadTimer = setTimeout(() => {
+    broadcastReload(reason);
+  }, 80);
+}
+
+const LIVE_RELOAD_SNIPPET = `<script>(function(){if(window.__srDevEs)return;try{var es=window.__srDevEs=new EventSource('/__dev/events');es.onmessage=function(){location.reload();};}catch(e){}})();</script>`;
+
+function injectLiveReload(html: string): string {
+  if (NO_RELOAD) return html;
+  const idx = html.lastIndexOf('</body>');
+  if (idx === -1) return html + LIVE_RELOAD_SNIPPET;
+  return html.slice(0, idx) + LIVE_RELOAD_SNIPPET + html.slice(idx);
+}
+
+function patchDashboardCssLive(html: string): string {
+  const start = html.indexOf('<style>');
+  const end = start === -1 ? -1 : html.indexOf('</style>', start);
+  if (start === -1 || end === -1) return html;
+  return html.slice(0, start + '<style>'.length) + DASHBOARD_COMPILED_CSS + html.slice(end);
+}
+
+async function ensureDevState(): Promise<{
+  store: AuditBotStore;
+  apiKey: string;
+}> {
+  if (!g.__srDevStore) {
+    const outDir = getOutDir();
+    console.log(`[dev-server] Loading local snapshot from ${outDir} ...`);
+    g.__srDevStore = await loadAuditBotStore(outDir);
+  }
+  if (!g.__srDevWatchlist) {
+    g.__srDevWatchlist = await loadWatchlist(getWatchlistPath()).catch(() => []);
+  }
+  if (g.__srDevApiKey === undefined) {
+    const envKey = process.env.MINIAPP_API_KEY?.trim();
+    if (envKey) {
+      g.__srDevApiKey = envKey;
+    } else {
+      const f = Bun.file(API_KEY_PATH);
+      g.__srDevApiKey = (await f.exists()) ? (await f.text()).trim() : '';
+    }
+  }
+  return { store: g.__srDevStore, apiKey: g.__srDevApiKey };
+}
+
+async function rebuildCssIfChanged(): Promise<boolean> {
+  const outPath = resolve(PROJECT_ROOT, GENERATED_CSS_REL_PATH);
+  const expected = await renderCompiledCssModule(PROJECT_ROOT);
+  const file = Bun.file(outPath);
+  const current = (await file.exists()) ? await file.text() : '';
+  if (current === expected) return false;
+  await Bun.write(outPath, expected);
+  console.log(
+    `[dev-server] Rebuilt ${GENERATED_CSS_REL_PATH} (${expected.length.toLocaleString('en-US')} B)`,
+  );
+  return true;
+}
+
+async function rebuildShowcaseIfChanged(): Promise<boolean> {
+  const outPath = resolve(PROJECT_ROOT, 'docs', 'architecture', 'branding-showcase.html');
+  const expected = await buildBrandingShowcaseHtml();
+  const file = Bun.file(outPath);
+  const current = (await file.exists()) ? await file.text() : '';
+  if (current === expected) return false;
+  await Bun.write(outPath, expected);
+  console.log(
+    `[dev-server] Rebuilt docs/architecture/branding-showcase.html (${expected.length.toLocaleString('en-US')} B)`,
+  );
+  return true;
+}
+
+function closeWatchers(): void {
+  for (const w of g.__srDevWatchers ?? []) {
+    try {
+      w.close();
+    } catch {
+      // Ignore already-closed watcher.
+    }
+  }
+  g.__srDevWatchers = [];
+}
+
+function setupWatchers(): void {
+  closeWatchers();
+  if (NO_WATCH) return;
+
+  const watchers: FSWatcher[] = [];
+  let cssTimer: ReturnType<typeof setTimeout> | undefined;
+  let showcaseTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const triggerCss = () => {
+    if (cssTimer) clearTimeout(cssTimer);
+    cssTimer = setTimeout(() => {
+      rebuildCssIfChanged()
+        .then((changed) => {
+          if (changed) scheduleReload('css');
+        })
+        .catch((err) => {
+          console.error(
+            '[dev-server] CSS rebuild failed:',
+            err instanceof Error ? err.message : err,
+          );
+        });
+    }, 120);
+  };
+
+  const triggerShowcase = () => {
+    if (showcaseTimer) clearTimeout(showcaseTimer);
+    showcaseTimer = setTimeout(() => {
+      rebuildShowcaseIfChanged()
+        .then((changed) => {
+          if (changed) scheduleReload('showcase');
+        })
+        .catch((err) => {
+          console.error(
+            '[dev-server] Showcase rebuild failed:',
+            err instanceof Error ? err.message : err,
+          );
+        });
+    }, 150);
+  };
+
+  for (const dir of ['src/bot/styles', 'src/audit/styles']) {
+    try {
+      watchers.push(
+        watch(resolve(PROJECT_ROOT, dir), (_event, filename) => {
+          if (!filename || filename.endsWith('.css')) triggerCss();
+        }),
+      );
+    } catch {
+      // Optional directory.
+    }
+  }
+
+  try {
+    watchers.push(
+      watch(resolve(PROJECT_ROOT, 'scripts', 'build-branding-showcase.ts'), () => {
+        triggerShowcase();
+      }),
+    );
+  } catch {
+    // Optional watcher.
+  }
+
+  g.__srDevWatchers = watchers;
+}
+
+const devPort = parsePortArg();
+const { apiKey } = await ensureDevState();
+
+const appFetch = createMiniAppFetchHandler({
+  port: devPort,
+  hostname: '127.0.0.1',
+  apiKey,
+  getStore: () => g.__srDevStore!,
+  getWatchlist: () => g.__srDevWatchlist ?? [],
+  addWatch: async (id) => {
+    g.__srDevWatchlist = await saveWatchlist(getWatchlistPath(), [
+      ...(g.__srDevWatchlist ?? []),
+      id,
+    ]);
+    return g.__srDevWatchlist;
+  },
+  removeWatch: async (id) => {
+    const upper = id.trim().toUpperCase();
+    g.__srDevWatchlist = await saveWatchlist(
+      getWatchlistPath(),
+      (g.__srDevWatchlist ?? []).filter((x) => x !== upper),
+    );
+    return g.__srDevWatchlist;
+  },
+  runAuditAndReload: async () => {
+    g.__srDevStore = await loadAuditBotStore(getOutDir());
+    broadcastReload('audit');
+  },
+});
+
+function patchDevCsp(headers: Headers): void {
+  const csp = headers.get('content-security-policy');
+  if (!csp || NO_RELOAD) return;
+  const directives = csp
+    .split(';')
+    .map((d) => d.trim())
+    .filter(Boolean);
+  const ensureToken = (name: string, token: string) => {
+    const idx = directives.findIndex((d) => d === name || d.startsWith(name + ' '));
+    if (idx === -1) {
+      directives.push(token === "'self'" ? `${name} 'self'` : `${name} 'self' ${token}`);
+    } else if (!directives[idx]!.includes(token)) {
+      directives[idx] = `${directives[idx]} ${token}`;
+    }
+  };
+  ensureToken('connect-src', "'self'");
+  ensureToken('script-src', "'unsafe-inline'");
+  headers.set('content-security-policy', directives.join('; '));
+}
+
+const devHandler = async (req: Request, server: Bun.Server<undefined>): Promise<Response> => {
+  const url = new URL(req.url);
+  if (url.pathname === '/ws') {
+    if (server.upgrade(req)) {
+      return new Response(null, { status: 101 });
+    }
+    return new Response('WebSocket upgrade failed', { status: 400 });
+  }
+  if (url.pathname === '/__dev/events') {
+    let ctrl: ReadableStreamDefaultController<Uint8Array> | null = null;
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        ctrl = controller;
+        g.__srDevClients!.add(controller);
+        controller.enqueue(encoder.encode(`: connected v=${g.__srDevVersion}\n\n`));
+      },
+      cancel() {
+        if (ctrl) g.__srDevClients!.delete(ctrl);
+      },
+    });
+    return new Response(stream, {
+      headers: {
+        'content-type': 'text/event-stream; charset=utf-8',
+        'cache-control': 'no-cache, no-transform',
+        connection: 'keep-alive',
+      },
+    });
+  }
+
+  const res = await appFetch(req);
+  const contentType = res.headers.get('content-type') ?? '';
+  if (req.method !== 'GET' || !contentType.includes('text/html') || res.status !== 200) {
+    return res;
+  }
+
+  let html = await res.text();
+  if (
+    url.pathname === '/reports/index.html' ||
+    url.pathname === '/reports/audit/latest/index.html'
+  ) {
+    html = patchDashboardCssLive(html);
+  }
+  html = injectLiveReload(html);
+
+  const headers = new Headers(res.headers);
+  headers.delete('content-length');
+  headers.delete('etag');
+  headers.set('cache-control', 'no-store');
+  patchDevCsp(headers);
+  return new Response(html, { status: res.status, headers });
+};
+
+g.__srDevHandler = (req, server) => devHandler(req, server);
+setupWatchers();
+
+if (!g.__srDevServer) {
+  g.__srDevServer = Bun.serve({
+    port: devPort,
+    hostname: '127.0.0.1',
+    development: true,
+    idleTimeout: 120,
+    fetch(req, server) {
+      return g.__srDevHandler!(req, server);
+    },
+    websocket: {
+      open(ws) {
+        ws.subscribe('audit');
+        ws.send(
+          JSON.stringify({
+            type: 'connected',
+            channel: 'audit',
+            subscriptions: [...ws.subscriptions],
+            clients: 1,
+            serverTime: new Date().toISOString(),
+          }),
+        );
+      },
+      message(ws, message) {
+        try {
+          const parsed = JSON.parse(String(message)) as { type?: string };
+          if (parsed.type === 'ping') {
+            ws.send(JSON.stringify({ type: 'pong', serverTime: new Date().toISOString() }));
+          }
+        } catch {
+          // Ignore malformed dev ping.
+        }
+      },
+    },
+  });
+  console.log(
+    `[dev-server] Bun UI dev server ready at http://127.0.0.1:${g.__srDevServer.port} (no Telegram bot/tunnel/lock)`,
+  );
+  console.log(
+    `[dev-server] Surfaces: /  |  /reports/index.html (live dashboard.css)  |  /brand/showcase  |  /status`,
+  );
+} else {
+  console.log(`[dev-server] Hot-reloaded handlers (v${g.__srDevVersion})`);
+  scheduleReload('hmr');
+}
