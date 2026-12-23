@@ -1,24 +1,24 @@
-import { compatibleTopLeague } from './sport-league.ts';
+import { DASHBOARD_COMPILED_CSS } from '../core/compiled-css.generated.ts';
+import type { BetlogMetaReport, ThrottleStatus } from './betlog-meta.ts';
+import { buildBrandCandidateReport } from './brand-candidates.ts';
+import { deriveAuditWindowSec } from './branded.ts';
+import type { ClvReport, PriceMovementRow } from './clv.ts';
+import type { CustomerAuditReport } from './customer-audit.ts';
 import {
-  AUDIT_DOMAINS,
+  AUDIT_DOMAIN_BRANDING,
   AUDIT_DOMAIN_LIST,
+  AUDIT_DOMAINS,
   getDomainAdapter,
   managerToolsBetHistoryUrl,
   renderDomainIcon,
 } from './domains.ts';
-import { DASHBOARD_COMPILED_CSS } from '../core/compiled-css.generated.ts';
-import { deriveAuditWindowSec } from './branded.ts';
-import { round } from './math.ts';
 import type { AgentSummaryRow, PlayerEvidenceRow } from './evidence.ts';
+import type { Fantasy402Report } from './fantasy402.ts';
 import type { AccountLinkageRow, OddsBucketRow, PlayerForensicRow } from './forensics.ts';
 import type { LinkageClusterRow, LinkageEdgeRow, LinkageReport, ShadowPeerRow } from './linkage.ts';
-import type { ReportReconciliationRow, ReportReconciliationSummary } from './reconcile.ts';
-import type { ReconciliationDiagnosticRow } from './reconciliation-diagnostics.ts';
-import type { PlayerStatisticalRow } from './statistics.ts';
-import type {
-  SummaryReconciliationRow,
-  SummaryReconciliationSummary,
-} from './summary-reconciliation.ts';
+import type { MarketRegistryRow, MarketRegistrySummary } from './market-registry.ts';
+import { round } from './math.ts';
+import type { MicrostructureReport } from './microstructure.ts';
 import {
   buildPatternArchetypes,
   buildPatternCooccurrence,
@@ -27,17 +27,7 @@ import {
   type PatternCooccurrenceRow,
   type PlayerPatternRow,
 } from './patterns.ts';
-import type { ReplayAlertRow, ReplayEventRow, ReplaySummary } from './replay.ts';
-import type { ClvReport, PriceMovementRow } from './clv.ts';
-import type { BetlogMetaReport, ThrottleStatus } from './betlog-meta.ts';
-import type { MicrostructureReport } from './microstructure.ts';
 import type { PpmReport } from './ppm.ts';
-import type { Fantasy402Report } from './fantasy402.ts';
-import type { CustomerAuditReport } from './customer-audit.ts';
-import { buildBrandCandidateReport } from './brand-candidates.ts';
-import type { ProfilingReport } from './profiling-engine.ts';
-import type { SettlementOracleResult } from './settlement-oracle.ts';
-import type { MarketRegistryRow, MarketRegistrySummary } from './market-registry.ts';
 import type {
   LogisticModel,
   PatternModel,
@@ -47,7 +37,84 @@ import type {
   SnapshotPlayerPredictionRow,
   SnapshotPredictionBacktestSummary,
 } from './predictor.ts';
+import type { ProfilingReport } from './profiling-engine.ts';
+import type { ReportReconciliationRow, ReportReconciliationSummary } from './reconcile.ts';
+import type { ReconciliationDiagnosticRow } from './reconciliation-diagnostics.ts';
+import type { ReplayAlertRow, ReplayEventRow, ReplaySummary } from './replay.ts';
+import type { SettlementOracleResult } from './settlement-oracle.ts';
+import { compatibleTopLeague } from './sport-league.ts';
+import type { PlayerStatisticalRow } from './statistics.ts';
+import type {
+  SummaryReconciliationRow,
+  SummaryReconciliationSummary,
+} from './summary-reconciliation.ts';
 import type { AuditIssue, AuditRunSummary, MarketScore, PlayerScore } from './types.ts';
+
+// Immediate Queue (#1–#7) + 3 Syndicate Ring Shadow Peers (17 total)
+export const IMMEDIATE_QUEUE_AND_RING_IDS = [
+  'EMM102',
+  'GOLF74630',
+  'CH2817',
+  'CRNK35',
+  'BREN1023',
+  'RILYYOR569',
+  'J549547470',
+  'G440',
+  'RMD100',
+  'MM1017',
+  'NJD500',
+  'RR930',
+  'BREN1005',
+  'BREN1034',
+  'BREN1033',
+  'CF302',
+  'CRNK85',
+] as const;
+
+export interface PullInManifest {
+  bundles: number;
+  betLogs: number;
+  activityLogs: number;
+  fromIso: string;
+  toIso: string;
+  targetedSnippet: string;
+  fullSnippet: string;
+}
+
+function escapeAttr(value: unknown): string {
+  return htmlEscape(value);
+}
+
+export function buildImmediateQueuePullSnippet(fromIso: string, toIso: string): string {
+  return `await window.gsliveCollect({ partnerId: 118, from: '${fromIso}', to: '${toIso}', dateFilterBys: ['calcTime','logTime','eventStartTime','resultTime'], maxLogBets: 400, maxEventLogs: 120, includeActivityLog: true, includeSystemPlayers: true, focusPlayerIds: ${JSON.stringify(IMMEDIATE_QUEUE_AND_RING_IDS)}, ingestUrl: 'http://127.0.0.1:8787/api/ingest/gslive-bundle' })`;
+}
+
+export function renderPullInManifestBox(manifest: PullInManifest): string {
+  const hasDeepLogs = manifest.bundles > 0 && (manifest.betLogs > 0 || manifest.activityLogs > 0);
+  const coverageClass = hasDeepLogs ? 'coverage-badge is-ready' : 'coverage-badge is-empty';
+  const immediateSnippet = buildImmediateQueuePullSnippet(manifest.fromIso, manifest.toIso);
+
+  return `
+  <section class="manifest-box" id="pull-in-manifest">
+    <div class="manifest-header">
+      <h3>Pull-In Coverage &amp; Manifest</h3>
+      <span id="bundle-coverage-badge" class="${coverageClass}" data-bundles="${manifest.bundles}" data-betlogs="${manifest.betLogs}" data-activity="${manifest.activityLogs}">
+        ${manifest.bundles} bundles · ${manifest.betLogs} betLogs · ${manifest.activityLogs} activity
+      </span>
+    </div>
+    <div class="manifest-actions">
+      <button type="button" class="btn-manifest" data-copy-snippet="${escapeAttr(manifest.targetedSnippet)}">
+        Copy Targeted Pull (10 Flagged)
+      </button>
+      <button type="button" class="btn-manifest btn-manifest-primary" data-copy-snippet="${escapeAttr(immediateSnippet)}">
+        Copy Immediate Queue + Rings Pull (17 Accounts)
+      </button>
+      <button type="button" class="btn-manifest" data-copy-snippet="${escapeAttr(manifest.fullSnippet)}">
+        Copy Full Window Pull
+      </button>
+    </div>
+  </section>`;
+}
 
 export interface HtmlReportData {
   summary: AuditRunSummary;
@@ -1503,6 +1570,37 @@ const SHARED_JS = `
       setTimeout(() => el.classList.remove('copied'), 900);
     });
   });
+
+  document.querySelectorAll('[data-copy-snippet]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const text = btn.getAttribute('data-copy-snippet') || '';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text).catch(() => {});
+      }
+      const orig = btn.textContent;
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = orig; }, 1400);
+    });
+  });
+
+  if (location.protocol.startsWith('http')) {
+    const badge = document.getElementById('bundle-coverage-badge');
+    const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    try {
+      const ws = new WebSocket(wsProto + '//' + location.host + '/ws');
+      ws.addEventListener('message', (ev) => {
+        try {
+          const msg = JSON.parse(String(ev.data));
+          if (msg.type === 'gslive_bundle_ingested' && badge) {
+            const nextBundles = Number(badge.dataset.bundles || 0) + 1;
+            badge.dataset.bundles = String(nextBundles);
+            badge.className = 'coverage-badge is-ready';
+            badge.textContent = nextBundles + ' bundles · ingested (reload to view)';
+          }
+        } catch { /* ignore non-JSON frames */ }
+      });
+    } catch { /* ignore socket failures */ }
+  }
 
   document.querySelectorAll('[data-export-for]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -4249,72 +4347,140 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     'run_summary.json',
   ];
 
-  return pageShell('Betting Audit Report', topbar, [
-    '<div class="hero">',
-    '<h1>gsLive &amp; gsBuilder Betting Integrity Audit</h1>',
-    '<p class="subhead">Generated ' +
-      htmlEscape(summary.generatedAt.replace('T', ' ').slice(0, 19)) +
-      ' UTC · Window ' +
-      htmlEscape(summary.analysisFrom?.slice(0, 10) ?? 'n/a') +
-      ' → ' +
-      htmlEscape(summary.analysisTo?.slice(0, 10) ?? 'n/a') +
-      ' · Domains: <code>' +
-      AUDIT_DOMAINS.gslive.label +
-      ' (' +
-      AUDIT_DOMAINS.gslive.managerToolsHost +
-      ')</code> + <code>' +
-      AUDIT_DOMAINS.gsbuilder.label +
-      ' (' +
-      AUDIT_DOMAINS.gsbuilder.managerToolsHost +
-      ')</code>' +
-      (fantasy402Report
-        ? ' + <code>' +
-          AUDIT_DOMAINS.fantasy402.label +
-          ' (' +
-          AUDIT_DOMAINS.fantasy402.managerToolsHost +
-          ')</code>'
-        : '') +
-      ' · Source <code>' +
-      htmlEscape(sanitizeDisplaySourcePath(summary.dataDir)) +
-      '</code></p>',
-    '<div class="grid-2" style="margin:12px 0 14px">' +
-      '<div class="card card-accent" style="margin:0"><span class="card-label">gsLive Domain · ' +
-      AUDIT_DOMAINS.gslive.managerToolsHost +
-      '</span><b>' +
+  const activeDomainSpecs = [
+    AUDIT_DOMAINS.gslive,
+    ...(ppmReport ? [AUDIT_DOMAINS.gsbuilder] : []),
+    ...(fantasy402Report ? [AUDIT_DOMAINS.fantasy402] : []),
+  ];
+  const domainCountLabel =
+    activeDomainSpecs.length === 1 ? '1 Domain' : `${activeDomainSpecs.length} Domains`;
+  const generatedAtUtc = summary.generatedAt.replace('T', ' ').slice(0, 19) + ' UTC';
+  const windowRange =
+    (summary.analysisFrom?.slice(0, 10) ?? 'n/a') +
+    ' → ' +
+    (summary.analysisTo?.slice(0, 10) ?? 'n/a');
+  const sourceLabel = sanitizeDisplaySourcePath(summary.dataDir);
+  const f402Summary = fantasy402Report?.summary;
+
+  return pageShell('Betting Integrity & Pricing Audit', topbar, [
+    '<header class="hero">',
+    '<div class="hero-top">' +
+      '<div class="hero-brand">' +
+      '<img src="/logo.png" alt="Betting Integrity &amp; Pricing Audit" width="36" height="36" class="hero-logo">' +
+      '<div>' +
+      '<div class="hero-title-row"><h1>Betting Integrity &amp; Pricing Audit</h1>' +
+      '<span class="hero-pill">' +
+      htmlEscape(domainCountLabel) +
+      '</span></div>' +
+      '<p class="hero-sub">Generated ' +
+      htmlEscape(generatedAtUtc) +
+      ' · Window ' +
+      htmlEscape(windowRange) +
+      ' · <strong>' +
+      htmlEscape(domainCountLabel) +
+      '</strong> (' +
+      activeDomainSpecs.map((spec) => htmlEscape(spec.label)).join(' · ') +
+      ') · Source <code>' +
+      htmlEscape(sourceLabel) +
+      '</code></p>' +
+      '</div></div>' +
+      '<div class="hero-actions">' +
+      '<a class="btn-primary" href="/reports/latest.zip">Download Bundle (.zip)</a>' +
+      '<a class="btn-ghost" href="/status">Live Status</a>' +
+      '<a class="btn-ghost" href="/brand/showcase">Brand Spec</a>' +
+      '</div></div>',
+    '<div class="hero-domains">' +
+      '<article class="domain-card" style="--brand-accent:' +
+      AUDIT_DOMAIN_BRANDING.gslive.accent +
+      '">' +
+      '<div class="domain-eyebrow">' +
+      renderDomainIcon('gslive', 16) +
+      ' ' +
+      htmlEscape(AUDIT_DOMAINS.gslive.label) +
+      ' · ' +
+      htmlEscape(AUDIT_DOMAINS.gslive.managerToolsHost) +
+      '</div>' +
+      '<div class="domain-kpi kpi-num">' +
       summary.tickets.toLocaleString('en-US') +
       ' tickets · ' +
-      summary.playerAlerts +
-      ' alerts</b><span class="card-sub">' +
+      summary.playerAlerts.toLocaleString('en-US') +
+      ' alerts</div>' +
+      '<div class="domain-meta">' +
       summary.scoredPlayers.toLocaleString('en-US') +
       ' players · ' +
-      summary.deterministicIssues +
+      summary.deterministicIssues.toLocaleString('en-US') +
       ' issues · <a href="#candidates">Candidates ↓</a> · <a href="dossiers/index.html">gsLive Dossiers (' +
       summary.dossierCount +
-      ') →</a></span></div>' +
-      '<div class="card card-watch" style="margin:0"><span class="card-label">gsBuilder Domain (PPM) · ' +
-      AUDIT_DOMAINS.gsbuilder.managerToolsHost +
-      '</span><b style="color:var(--watch)">' +
+      ') →</a></div>' +
+      '</article>' +
+      '<article class="domain-card" style="--brand-accent:' +
+      AUDIT_DOMAIN_BRANDING.gsbuilder.accent +
+      '">' +
+      '<div class="domain-eyebrow">' +
+      renderDomainIcon('gsbuilder', 16) +
+      ' ' +
+      htmlEscape(AUDIT_DOMAINS.gsbuilder.label) +
+      ' (PPM) · ' +
+      htmlEscape(AUDIT_DOMAINS.gsbuilder.managerToolsHost) +
+      '</div>' +
+      '<div class="domain-kpi kpi-num">' +
       (ppmReport
         ? ppmReport.summary.legs.toLocaleString('en-US') +
           ' legs · ' +
-          ppmReport.sharpPlayers.length +
+          ppmReport.sharpPlayers.length.toLocaleString('en-US') +
           ' sharp dossiers'
         : 'Not loaded') +
-      '</b><span class="card-sub">' +
+      '</div>' +
+      '<div class="domain-meta">' +
       (ppmReport
         ? ppmReport.summary.players.toLocaleString('en-US') +
           ' players (' +
           ppmReport.summary.gsliveOverlapPlayers.toLocaleString('en-US') +
           ' overlap) · ' +
           ppmReport.summary.positiveEvLegs.toLocaleString('en-US') +
-          ' +EV · <a href="#gsbuilder">gsBuilder Section ↓</a> · <a href="gsbuilder-dossiers/index.html">gsBuilder Showcase →</a> · <a href="gsbuilder-dossiers/index.html#linkage">Co-Bet &amp; IP #linkage →</a>'
+          ' +EV · <a href="#gsbuilder">gsBuilder ↓</a> · <a href="gsbuilder-dossiers/index.html">Showcase →</a> · <a href="gsbuilder-dossiers/index.html#linkage">#linkage →</a>'
         : 'Pass --gsbuilder-dir to load gsBuilder/PPM exports') +
-      '</span></div>' +
+      '</div>' +
+      '</article>' +
+      '<article class="domain-card" style="--brand-accent:' +
+      AUDIT_DOMAIN_BRANDING.fantasy402.accent +
+      '">' +
+      '<div class="domain-eyebrow">' +
+      renderDomainIcon('fantasy402', 16) +
+      ' ' +
+      htmlEscape(AUDIT_DOMAINS.fantasy402.label) +
+      ' · ' +
+      htmlEscape(AUDIT_DOMAINS.fantasy402.managerToolsHost) +
+      '</div>' +
+      '<div class="domain-kpi kpi-num">' +
+      (f402Summary
+        ? htmlEscape(money(f402Summary.openRisk)) +
+          ' open risk · ' +
+          f402Summary.flagsCount.toLocaleString('en-US') +
+          ' flags'
+        : 'Not loaded') +
+      '</div>' +
+      '<div class="domain-meta">' +
+      (f402Summary
+        ? f402Summary.customers.toLocaleString('en-US') +
+          ' customers · ' +
+          f402Summary.countedWagers.toLocaleString('en-US') +
+          ' wagers · ' +
+          f402Summary.overlapPlayers.toLocaleString('en-US') +
+          ' 3-way overlap · <a href="#domains">Domains ↓</a>'
+        : 'Load Fantasy402 bundle to enable 3-way overlap &amp; open risk') +
+      '</div>' +
+      '</article>' +
       '</div>',
-    '<div class="csv-links">' +
+    '<details class="exports-drawer">' +
+      '<summary>Raw CSV &amp; JSON Artifacts (' +
+      csvFiles.length +
+      ' files)</summary>' +
+      '<div class="exports-grid">' +
       csvFiles.map((f) => '<a class="csv-chip" href="' + f + '">' + f + '</a>').join('') +
-      '</div>',
-    '</div>',
+      '</div>' +
+      '</details>',
+    '</header>',
 
     '<div class="cards">',
     '<div class="card card-accent"><span class="card-label">gsLive Tickets</span><b>' +
@@ -4397,10 +4563,12 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
               )
               .join(' · ');
             const href = htmlEscape(stats.managerToolsOrigin || spec.managerToolsOrigin);
+            const brand = AUDIT_DOMAIN_BRANDING[spec.id];
             return [
-              '<div class="card' +
-                (spec.id === 'gslive' ? ' card-accent' : ' card-watch') +
-                '"><span class="card-label">' +
+              '<div class="card" style="border-top:2px solid ' +
+                brand.accent +
+                '"><span class="card-label" style="display:inline-flex;align-items:center;gap:6px">' +
+                renderDomainIcon(spec.id, 12, 'domain-icon') +
                 htmlEscape(spec.emoji + ' ' + stats.label) +
                 ' (' +
                 htmlEscape(spec.longLabel) +
@@ -5845,6 +6013,9 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
           );
 
           const focusJson = JSON.stringify(bSum.recommendedFocusPlayers);
+          const manifestFromIso =
+            (summary.analysisFrom?.slice(0, 10) ?? '2026-12-13') + 'T05:00:00Z';
+          const manifestToIso = (summary.analysisTo?.slice(0, 10) ?? '2026-12-21') + 'T04:59:59Z';
           const deepPullCmd =
             'await window.gsliveCollectPlayerDeep({ partnerId: ' +
             htmlEscape(bSum.partnerId) +
@@ -5855,12 +6026,21 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
             'await window.gsliveCollect({ partnerId: ' +
             htmlEscape(bSum.partnerId) +
             ", from: '" +
-            htmlEscape(summary.analysisFrom?.slice(0, 10) ?? '2026-12-13') +
-            "T05:00:00Z', to: '" +
-            htmlEscape(summary.analysisTo?.slice(0, 10) ?? '2026-12-21') +
-            "T04:59:59Z', dateFilterBys: ['calcTime','logTime','eventStartTime','resultTime'], maxLogBets: 250, maxEventLogs: 80, focusPlayerIds: " +
+            htmlEscape(manifestFromIso) +
+            "', to: '" +
+            htmlEscape(manifestToIso) +
+            "', dateFilterBys: ['calcTime','logTime','eventStartTime','resultTime'], maxLogBets: 250, maxEventLogs: 80, focusPlayerIds: " +
             focusJson +
             ' })';
+          const pullInManifest: PullInManifest = {
+            bundles: bSum.bundlesLoaded,
+            betLogs: bSum.betLogTicketsLoaded,
+            activityLogs: bSum.activityLogRowsLoaded,
+            fromIso: manifestFromIso,
+            toIso: manifestToIso,
+            targetedSnippet: deepPullCmd,
+            fullSnippet: fullPullCmd,
+          };
 
           return [
             '<section id="betlogs"><h2>Betlog metadata, live bot-delays, risk profiles &amp; deep pull-in</h2>',
@@ -5909,6 +6089,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
               bSum.freeBetLegs +
               ' free-play</span></div>',
             '</div>',
+            renderPullInManifestBox(pullInManifest),
             '<div class="callout"><b>Authenticated Deep Pull-In Manifest (<code>scripts/gslive-collect.browser.js</code> v2.0-deep):</b> ' +
               'Partner <code>' +
               htmlEscape(bSum.partnerId) +
