@@ -2,6 +2,10 @@ import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { AUDIT_DOMAIN_BRANDING } from '../src/audit/domains.ts';
 import type { ResolvedDomainBranding } from '../src/audit/domains.ts';
+import {
+  auditBrandingCollisions,
+  buildNamespacedBrandCssVars,
+} from '../src/audit/branding-audit.ts';
 import { renderAppIconImage, renderDomainBadgeImage } from '../src/audit/domain-art.ts';
 import { sha256Hex } from '../src/core/artifact-provenance.ts';
 import { summarizeTextDrift } from '../src/core/diff-summary.ts';
@@ -72,7 +76,14 @@ async function renderSet(domain?: string): Promise<EncodedBadgeSet> {
 }
 
 function swatch(label: string, hex: string): string {
-  return `<div class="swatch"><div class="chip" style="background:${esc(hex)}"></div><div class="sw-meta"><span>${esc(label)}</span><code>${esc(hex)}</code></div></div>`;
+  return `<button type="button" class="swatch" data-copy="${esc(hex)}" title="Click to copy ${esc(hex)}"><div class="chip" style="background:${esc(hex)}"></div><div class="sw-meta"><span>${esc(label)}</span><code>${esc(hex)}</code></div></button>`;
+}
+
+function wcagBadge(ratio: number): string {
+  if (ratio >= 7) return '<span class="wcag wcag-aaa">AAA</span>';
+  if (ratio >= 4.5) return '<span class="wcag wcag-aa">AA</span>';
+  if (ratio >= 3) return '<span class="wcag wcag-lg">AA-Lg</span>';
+  return '<span class="wcag wcag-fail">Low</span>';
 }
 
 export async function buildBrandingShowcaseHtml(): Promise<string> {
@@ -142,8 +153,8 @@ export async function buildBrandingShowcaseHtml(): Promise<string> {
         ${swatch('textOnAccent', brand.textOnAccent)}
       </div>
       <div class="metrics">
-        <span>Contrast on-accent: <b>${onAccent.toFixed(2)}:1</b></span>
-        <span>Badge contrast: <b>${badgeContrast.toFixed(2)}:1</b></span>
+        <span>Contrast on-accent: <b>${onAccent.toFixed(2)}:1</b> ${wcagBadge(onAccent)}</span>
+        <span>Badge contrast: <b>${badgeContrast.toFixed(2)}:1</b> ${wcagBadge(badgeContrast)}</span>
         <span>WebP vs PNG @256: <b>${webpSaving}% smaller</b> (${img.sizes.webp.at256.toLocaleString()} B vs ${img.sizes.png.at256.toLocaleString()} B)</span>
       </div>
       <div class="format-preview" data-brand="${esc(brand.domain)}">
@@ -163,6 +174,26 @@ export async function buildBrandingShowcaseHtml(): Promise<string> {
       </div>
     </article>`;
     })
+    .join('\n');
+
+  const collisionReport = auditBrandingCollisions();
+  const cssTokens = buildNamespacedBrandCssVars();
+
+  const componentPreviews = domains
+    .map(
+      ({ brand, img }) => `<div class="comp-card" style="border-left:4px solid ${esc(brand.accent)}">
+      <div class="comp-head">
+        <img src="${img.webp64}" width="28" height="28" alt="${esc(brand.label)}" style="border-radius:7px"/>
+        <b>${esc(brand.emoji)} ${esc(brand.label)}</b>
+        <span class="tag" style="background:${esc(brand.badgeBg)};color:${esc(brand.badgeText)};margin-left:auto">${esc(brand.shortTag)}</span>
+      </div>
+      <div class="comp-row">
+        <span class="pill-demo" style="background:${esc(brand.accent)};color:${esc(brand.textOnAccent)}">Primary CTA</span>
+        <span class="pill-demo" style="background:${esc(brand.badgeBg)};color:${esc(brand.badgeText)};border:1px solid ${esc(brand.accent)}">/${esc(brand.domain)}</span>
+        <span class="pill-demo" style="background:${esc(brand.surface)};color:${esc(brand.badgeText)};border:1px solid #334155">Surface Card</span>
+      </div>
+    </div>`,
+    )
     .join('\n');
 
   return `<!doctype html>
@@ -194,7 +225,27 @@ code,.mono { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-si
 .tagline { margin:4px 0 0; color:var(--muted); font-size:12px; }
 .grad { height:10px; border-radius:6px; margin:14px 0; }
 .swatches { display:grid; grid-template-columns:repeat(auto-fit,minmax(100px,1fr)); gap:8px; }
-.swatch { background:#0b1222; border:1px solid #1e293b; border-radius:9px; overflow:hidden; }
+.swatch { background:#0b1222; border:1px solid #1e293b; border-radius:9px; overflow:hidden; padding:0; text-align:left; cursor:pointer; transition:transform .12s, border-color .12s; }
+.swatch:hover { transform:translateY(-1px); border-color:#60a5fa; }
+.wcag { display:inline-block; font-size:10px; font-weight:700; padding:1px 6px; border-radius:999px; margin-left:4px; vertical-align:middle; }
+.wcag-aaa { background:#052e16; color:#86efac; border:1px solid #166534; }
+.wcag-aa { background:#172554; color:#93c5fd; border:1px solid #1d4ed8; }
+.wcag-lg { background:#451a03; color:#fcd34d; border:1px solid #b45309; }
+.wcag-fail { background:#450a0a; color:#fca5a5; border:1px solid #b91c1c; }
+.toolbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:14px 0 18px; }
+.tbtn { background:#111827; color:#cbd5e1; border:1px solid #334155; border-radius:8px; padding:6px 12px; font-size:12px; font-weight:600; cursor:pointer; }
+.tbtn.active { background:#2563eb; color:#fff; border-color:#3b82f6; }
+.scale-strip { display:flex; align-items:flex-end; gap:14px; margin-top:12px; flex-wrap:wrap; }
+.scale-item { display:grid; justify-items:center; gap:4px; font-size:11px; color:var(--muted); }
+.comp-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px; }
+.comp-card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px; }
+.comp-head { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+.comp-row { display:flex; gap:8px; flex-wrap:wrap; }
+.pill-demo { display:inline-block; padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:600; }
+body.surf-light .imgs, body.surf-light .scale-strip { background:#f8fafc; padding:12px; border-radius:12px; color:#0f172a; }
+body.surf-checker .imgs, body.surf-checker .scale-strip { background:repeating-conic-gradient(#1e293b 0% 25%, #0f172a 0% 50%) 50% / 16px 16px; padding:12px; border-radius:12px; }
+.toast { position:fixed; bottom:20px; right:20px; background:#0f172a; color:#86efac; border:1px solid #166534; padding:8px 14px; border-radius:999px; font-size:12px; font-weight:600; opacity:0; pointer-events:none; transition:opacity .15s; z-index:50; }
+.toast.show { opacity:1; }
 .chip { height:34px; }
 .sw-meta { padding:5px 7px; display:grid; font-size:11px; color:var(--muted); }
 .sw-meta code { color:var(--text); font-size:11px; }
@@ -215,17 +266,33 @@ th { color:var(--muted); font-weight:600; }
 <h1>Branding Showcase Map</h1>
 <p class="muted">@securereview_bot · Single source of truth: <code>AUDIT_DOMAIN_BRANDING</code> (from <code>AUDIT_DOMAIN_ADAPTER_LIST</code>) + <code>renderAppIconImage</code> · Encoded natively via <code>Bun.Image</code> &amp; colors via <code>Bun.color</code> · Self-contained (all previews embedded as base64 data URIs).</p>
 
+<div class="toolbar">
+  <span class="muted" style="font-size:12px">Preview surface:</span>
+  <button type="button" class="tbtn active" data-surf="dark">Dark Canvas</button>
+  <button type="button" class="tbtn" data-surf="light">Light Canvas</button>
+  <button type="button" class="tbtn" data-surf="checker">Alpha Checkerboard</button>
+  <button type="button" class="tbtn" id="copy-css-tokens" data-copy="${esc(cssTokens)}" style="margin-left:auto">Copy All CSS Tokens</button>
+</div>
+<div class="toast" id="toast"></div>
+
 <section class="hero">
   <img src="${master.png256}" width="160" height="160" alt="Master @securereview_bot app icon"/>
   <div>
     <span class="badge-ok">Live Bot Avatar Aligned</span>
+    <span class="badge-ok">${collisionReport.ok ? `Collision-Free (${collisionReport.domainCount} domains · min RGB Δ ${collisionReport.minAccentDistance})` : `${collisionReport.issues.length} Brand Collisions`}</span>
     <h2 style="margin:10px 0 4px">Master Brand — @securereview_bot</h2>
-    <div>One Telegram bot brand; 3 domain palettes rendered underneath it.</div>
+    <div>One Telegram bot brand; ${domains.length} domain palettes rendered underneath it.</div>
     <div class="hero-stats">
       <span>Icon source: <code>renderAppIconImage({ format: 'png', size: 512 })</code></span>
       <span>512px PNG sha256 prefix: <code>${iconSha}</code> (identical to uploaded <code>setMyProfilePhoto</code> asset)</span>
       <span>Master icon formats served: <code>/brand/icon.png</code> · <code>.webp</code> · <code>.jpeg</code> · sizes snapped via <code>clampBrandImageSize</code></span>
       <span>Hex canonicalization: <code>Bun.color("#f00","hex")</code> → <code>${esc(Bun.color('#f00', 'hex') ?? '')}</code> · WebP @256 saves <b>${Math.round((1 - master.sizes.webp.at256 / master.sizes.png.at256) * 100)}%</b> vs PNG (${master.sizes.webp.at256.toLocaleString()} B vs ${master.sizes.png.at256.toLocaleString()} B)</span>
+    </div>
+    <div class="scale-strip">
+      <div class="scale-item"><img src="${master.webp64}" width="32" height="32" style="border-radius:8px" alt="32px"/><span>32px</span></div>
+      <div class="scale-item"><img src="${master.webp64}" width="48" height="48" style="border-radius:11px" alt="48px"/><span>48px</span></div>
+      <div class="scale-item"><img src="${master.webp64}" width="64" height="64" style="border-radius:14px" alt="64px"/><span>64px</span></div>
+      <div class="scale-item"><img src="${master.webp256}" width="96" height="96" style="border-radius:20px" alt="96px"/><span>96px</span></div>
     </div>
   </div>
 </section>
@@ -248,6 +315,9 @@ th { color:var(--muted); font-weight:600; }
 <h2>Domain Brands — Palettes, Contrast &amp; Native Encoded Badge Formats</h2>
 <div class="grid">${domainCards}</div>
 
+<h2>Live UI Component Preview — Bot Pills, Surface Cards &amp; Domain Accents</h2>
+<div class="comp-grid">${componentPreviews}</div>
+
 <h2>Native Pipeline &amp; File-Type Verification Matrix</h2>
 <div class="card">
 <table>
@@ -258,11 +328,40 @@ th { color:var(--muted); font-weight:600; }
 <tr><td>Image decode &amp; resize</td><td><code>Bun.Image</code>, <code>Bun.file(p).image()</code>, <code>.resize(w,h)</code></td><td>lanczos3 resampling; native codecs</td></tr>
 <tr><td>Encoding &amp; file write</td><td><code>.webp({quality})</code> / <code>.png()</code> / <code>.jpeg()</code> → <code>.bytes()</code> or <code>.write(path)</code></td><td>Real WebP/PNG/JPEG containers — verified by RIFF/WEBP magic + decoded <code>metadata().format</code> &amp; dimensions</td></tr>
 <tr><td>HTTP caching</td><td><code>ETag</code>, <code>If-None-Match</code>, <code>Cache-Control</code></td><td>ETags keyed by domain + format + snapped size + quality; 200 image/* verified live for all 3 domains</td></tr>
+<tr><td>Report ZIP &amp; compression</td><td><code>Bun.Archive</code>, <code>Bun.hash.wyhash</code>, <code>Bun.gzipSync</code></td><td>Cached <code>/reports/latest.zip</code> + pre-compressed <code>/reports/*</code> with <code>304 Not Modified</code> &amp; <code>nosniff</code></td></tr>
 </tbody>
 </table>
 </div>
 
 <script>
+function showToast(msg) {
+  var t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(window._bt);
+  window._bt = setTimeout(function () { t.classList.remove('show'); }, 1800);
+}
+document.querySelectorAll('[data-copy]').forEach(function (el) {
+  el.addEventListener('click', function () {
+    var val = el.getAttribute('data-copy') || '';
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(val).then(function () {
+        showToast('Copied ' + (val.length > 28 ? 'CSS tokens' : val));
+      }).catch(function () { showToast('Copy unavailable'); });
+    }
+  });
+});
+document.querySelectorAll('[data-surf]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    document.querySelectorAll('[data-surf]').forEach(function (b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+    document.body.classList.remove('surf-light', 'surf-checker');
+    var s = btn.getAttribute('data-surf');
+    if (s === 'light') document.body.classList.add('surf-light');
+    if (s === 'checker') document.body.classList.add('surf-checker');
+  });
+});
 document.querySelectorAll('.format-preview').forEach(function (box) {
   var view = box.querySelector('.view');
   box.querySelectorAll('.fbtn').forEach(function (btn) {

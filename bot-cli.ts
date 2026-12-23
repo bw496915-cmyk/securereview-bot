@@ -596,6 +596,11 @@ async function main(): Promise<void> {
   });
   tunnelSupervisor.start(120_000);
 
+  const msToCron = (ms: number): string => {
+    const mins = Math.max(1, Math.min(59, Math.round(ms / 60_000)));
+    return mins === 1 ? '* * * * *' : `*/${mins} * * * *`;
+  };
+
   if (f402RefreshMs > 0) {
     void refreshFantasy402Live().catch((err) => {
       console.error(
@@ -603,15 +608,18 @@ async function main(): Promise<void> {
         err instanceof Error ? err.message : String(err),
       );
     });
-    const f402Timer = setInterval(() => {
-      void refreshFantasy402Live().catch((err) => {
+    const f402CronExpr = process.env.F402_REFRESH_CRON?.trim() || msToCron(f402RefreshMs);
+    const f402Job = Bun.cron(f402CronExpr, async () => {
+      try {
+        await refreshFantasy402Live();
+      } catch (err) {
         console.error(
           'fantasy402 live refresh failed:',
           err instanceof Error ? err.message : String(err),
         );
-      });
-    }, f402RefreshMs);
-    f402Timer.unref?.();
+      }
+    });
+    f402Job.unref();
   }
 
   const customerAuditRefreshMs = Number(process.env.CUSTOMER_AUDIT_REFRESH_MS ?? 600_000);
@@ -622,51 +630,55 @@ async function main(): Promise<void> {
         err instanceof Error ? err.message : err,
       );
     });
-    const caTimer = setInterval(() => {
-      void refreshCustomerAuditLive().catch((err) => {
+    const caCronExpr =
+      process.env.CUSTOMER_AUDIT_REFRESH_CRON?.trim() || msToCron(customerAuditRefreshMs);
+    const caJob = Bun.cron(caCronExpr, async () => {
+      try {
+        await refreshCustomerAuditLive();
+      } catch (err) {
         console.error(
           'Customer audit R2 refresh failed:',
           err instanceof Error ? err.message : err,
         );
-      });
-    }, customerAuditRefreshMs);
-    caTimer.unref?.();
+      }
+    });
+    caJob.unref();
   }
 
   if (autoRefreshMs > 0) {
-    setInterval(() => {
-      void (async () => {
-        if (auditRunning) return;
-        const fp = await fingerprintWorkspaceInputs(dataDir, ppmDir).catch(() => '');
-        if (!fp || fp === lastFingerprint) return;
-        lastFingerprint = fp;
-        try {
-          await runAuditAndReload();
-          lastAutoRunAt = new Date().toISOString();
-          if (subscribers.size > 0) {
-            const digest = routeBotMessage('/digest', store, {
-              miniAppUrl,
-              miniAppApiKey,
-              watchlist,
-            });
-            for (const subChatId of subscribers) {
-              await client
-                .sendMessage(
-                  subChatId,
-                  '🔔 <b>Automated Audit Refresh Detected Updated Exports</b>\n\n' + digest.text,
-                  { parseMode: 'HTML', replyMarkup: digest.replyMarkup },
-                )
-                .catch(() => {});
-            }
+    const autoCronExpr = process.env.AUTO_REFRESH_CRON?.trim() || msToCron(autoRefreshMs);
+    const autoAuditJob = Bun.cron(autoCronExpr, async () => {
+      if (auditRunning) return;
+      const fp = await fingerprintWorkspaceInputs(dataDir, ppmDir).catch(() => '');
+      if (!fp || fp === lastFingerprint) return;
+      lastFingerprint = fp;
+      try {
+        await runAuditAndReload();
+        lastAutoRunAt = new Date().toISOString();
+        if (subscribers.size > 0) {
+          const digest = routeBotMessage('/digest', store, {
+            miniAppUrl,
+            miniAppApiKey,
+            watchlist,
+          });
+          for (const subChatId of subscribers) {
+            await client
+              .sendMessage(
+                subChatId,
+                '🔔 <b>Automated Audit Refresh Detected Updated Exports</b>\n\n' + digest.text,
+                { parseMode: 'HTML', replyMarkup: digest.replyMarkup },
+              )
+              .catch(() => {});
           }
-        } catch (err) {
-          console.error(
-            'Auto-refresh audit failed:',
-            err instanceof Error ? err.message : String(err),
-          );
         }
-      })();
-    }, autoRefreshMs);
+      } catch (err) {
+        console.error(
+          'Auto-refresh audit failed:',
+          err instanceof Error ? err.message : String(err),
+        );
+      }
+    });
+    autoAuditJob.unref();
   }
 
   console.log(
