@@ -3038,21 +3038,8 @@ export function buildDossierIndexHtml(
         cell(player.playerId, { rawHtml: playerHtml }),
         cell(player.agent),
         cell(player.severity, { rawHtml: severityBadge(player.severity) }),
-        cell(
-          player.topSport +
-            (compatibleTopLeague(player.topSport, player.topLeague)
-              ? ' / ' + compatibleTopLeague(player.topSport, player.topLeague)
-              : ''),
-          {
-            rawHtml:
-              htmlEscape(player.topSport) +
-              (compatibleTopLeague(player.topSport, player.topLeague)
-                ? ' <span class="muted">/ ' +
-                  htmlEscape(compatibleTopLeague(player.topSport, player.topLeague)) +
-                  '</span>'
-                : ''),
-          },
-        ),
+        cell(player.topSport || '—'),
+        cell(compatibleTopLeague(player.topSport, player.topLeague) || '—'),
         cell(marketLabel, {
           rawHtml:
             (player.topMarketId ? '<code>' + htmlEscape(player.topMarketId) + '</code> ' : '') +
@@ -3193,7 +3180,8 @@ export function buildDossierIndexHtml(
         { label: 'Player' },
         { label: 'Agent' },
         { label: 'Severity' },
-        { label: 'Sport / League' },
+        { label: 'Top Sport' },
+        { label: 'Top League' },
         { label: 'Top Market' },
         { label: 'Tickets', numeric: true },
         { label: 'Risk', numeric: true },
@@ -7083,7 +7071,8 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
             'tbl-ppm-events',
             [
               { label: 'Event ID' },
-              { label: 'Sport / League' },
+              { label: 'Sport' },
+              { label: 'League' },
               { label: 'Matchup' },
               { label: 'Top Market ID', numeric: true },
               { label: 'Market Kind' },
@@ -7109,7 +7098,8 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
                       htmlEscape(e.eventId) +
                       '</span>',
                   }),
-                  cell(e.sport + ' / ' + e.league),
+                  cell(e.sport || '—'),
+                  cell(e.league || '—'),
                   cell(e.matchup),
                   cell(e.topMarketId, {
                     numeric: true,
@@ -7331,7 +7321,8 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
               { label: 'Player' },
               { label: 'Ticket' },
               { label: 'Event ID' },
-              { label: 'Sport / League' },
+              { label: 'Sport' },
+              { label: 'League' },
               { label: 'Market ID', numeric: true },
               { label: 'Market Kind' },
               { label: 'Market' },
@@ -7371,7 +7362,8 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
                       '" target="_blank" rel="noopener" class="muted" style="font-size:11px" title="Open Event in PPM Manager Tools">↗</a>'
                     : '<span class="muted">—</span>',
                 }),
-                cell(it.sport + ' / ' + it.league),
+                cell(it.sport || '—'),
+                cell(it.league || '—'),
                 cell(it.marketId, {
                   numeric: true,
                   sortValue: /^\d+$/.test(it.marketId) ? Number(it.marketId) : it.marketId,
