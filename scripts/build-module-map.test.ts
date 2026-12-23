@@ -131,3 +131,13 @@ describe('extractTypeOnlyExportNames', () => {
     expect(names).not.toContain('realVal');
   });
 });
+
+describe('static vs lazy dynamic cycle separation', () => {
+  test('findCycles default excludes dynamic-import back edges while includeDynamic=true includes them', () => {
+    const a = { ...rec('src/a', []), localImports: ['src/b'], dynamicLocalImports: ['src/c'] };
+    const b = { ...rec('src/b', []), localImports: [] };
+    const c = { ...rec('src/c', []), localImports: ['src/a'] };
+    expect(findCycles([a, b, c], false)).toHaveLength(0);
+    expect(findCycles([a, b, c], true).length).toBeGreaterThanOrEqual(1);
+  });
+});

@@ -1,3 +1,4 @@
+import { toFiniteNumber as num } from '../core/coerce.ts';
 import { queryLookalikesTool } from './lookalikes-tool.ts';
 import type { IncludeLookalikesOptions } from './lookalikes-tool.ts';
 import {
@@ -184,11 +185,6 @@ function str(value: unknown): string {
   if (typeof value === 'string') return value;
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   return '';
-}
-
-function num(value: unknown): number {
-  const n = Number(value ?? 0);
-  return Number.isFinite(n) ? n : 0;
 }
 
 function numOrNull(value: unknown): number | null {

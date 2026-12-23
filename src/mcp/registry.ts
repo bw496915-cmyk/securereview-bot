@@ -1,3 +1,4 @@
+import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import type { McpEnv, McpServerConnection, McpServerStatusView } from './types.ts';
 
 interface BuiltinMcpDefinition {
@@ -161,10 +162,6 @@ function isValidHttpUrl(raw: string | undefined): boolean {
   } catch {
     return false;
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function stringList(value: unknown, fallback: readonly string[] = []): string[] {

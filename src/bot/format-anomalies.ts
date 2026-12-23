@@ -1,13 +1,8 @@
+import { escapeHtmlBasic as esc } from '../core/coerce.ts';
 import { queryWagerIssues, type WagerIssueFinding } from '../audit/audit-tools.ts';
 import type { WagerIssueCategory } from '../audit/audit-tool-definitions.ts';
-import type { BotResponse } from './audit-handlers.ts';
+import type { BotResponse } from './bot-types.ts';
 import type { AuditBotStore } from './store.ts';
-
-function esc(v: unknown): string {
-  const s =
-    typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : '';
-  return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-}
 
 const CATEGORY_LABELS: Record<string, string> = {
   all: 'All categories',

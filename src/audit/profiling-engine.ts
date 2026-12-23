@@ -1,3 +1,4 @@
+import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import type { McpEnv } from '../mcp/types.ts';
@@ -278,10 +279,6 @@ function round3(n: number): number {
 }
 function round4(n: number): number {
   return Math.round(n * 10000) / 10000;
-}
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
 function numOrNull(v: unknown): number | null {

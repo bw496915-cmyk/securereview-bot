@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-23T03:16:34.480Z",
+  "generatedAt": "2026-12-23T03:21:59.127Z",
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 146,
-    "sourceModules": 108,
-    "testModules": 38,
-    "totalExportedSymbols": 919,
-    "localFunctions": 445,
+    "modules": 148,
+    "sourceModules": 109,
+    "testModules": 39,
+    "totalExportedSymbols": 927,
+    "localFunctions": 448,
     "classes": 10,
     "interfaces": 276,
     "typeAliases": 77,
@@ -15,12 +15,13 @@
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 15,
     "caseInsensitiveCollisions": 0,
-    "exportedInMultiple": 60,
+    "exportedInMultiple": 61,
     "brandTagCollisions": 0,
     "nearNamePairs": 3,
-    "duplicatedHelpers": 20,
-    "dependencyCycles": 2,
-    "proposedMoves": 82
+    "duplicatedHelpers": 17,
+    "dependencyCycles": 0,
+    "dynamicBackEdgeCycles": 2,
+    "proposedMoves": 83
   },
   "branding": {
     "visual": [
@@ -233,23 +234,23 @@
       {
         "name": "BotDocument",
         "kind": "exact-definition",
-        "locations": ["src/bot/audit-handlers (interface)", "src/bot/telegram (interface)"]
+        "locations": ["src/bot/bot-types (interface)", "src/bot/telegram (interface)"]
       },
       {
         "name": "BotResponse",
         "kind": "exact-definition",
-        "locations": ["src/bot/audit-handlers (interface)", "src/bot/bot-ui (type)"]
+        "locations": ["src/bot/bot-types (interface)", "src/bot/bot-ui (type)"]
       },
       {
         "name": "InlineButton",
         "kind": "exact-definition",
-        "locations": ["src/bot/audit-handlers (interface)", "src/bot/telegram (interface)"]
+        "locations": ["src/bot/bot-types (interface)", "src/bot/telegram (interface)"]
       },
       {
         "name": "InlineKeyboardMarkup",
         "kind": "exact-definition",
         "locations": [
-          "src/bot/audit-handlers (interface)",
+          "src/bot/bot-types (interface)",
           "src/bot/telegram (interface)",
           "src/bot/telegram-client (type)"
         ]
@@ -398,12 +399,17 @@
       {
         "name": "BotDocument",
         "kind": "exported-in-multiple",
-        "locations": ["src/bot/audit-handlers", "src/bot/telegram"]
+        "locations": ["src/bot/audit-handlers", "src/bot/bot-types", "src/bot/telegram"]
       },
       {
         "name": "BotResponse",
         "kind": "exported-in-multiple",
-        "locations": ["src/bot/audit-handlers", "src/bot/bot-ui"]
+        "locations": ["src/bot/audit-handlers", "src/bot/bot-types", "src/bot/bot-ui"]
+      },
+      {
+        "name": "BotRouteContext",
+        "kind": "exported-in-multiple",
+        "locations": ["src/bot/audit-handlers", "src/bot/bot-types"]
       },
       {
         "name": "buildLookalikeExplanation",
@@ -498,12 +504,17 @@
       {
         "name": "InlineButton",
         "kind": "exported-in-multiple",
-        "locations": ["src/bot/audit-handlers", "src/bot/telegram"]
+        "locations": ["src/bot/audit-handlers", "src/bot/bot-types", "src/bot/telegram"]
       },
       {
         "name": "InlineKeyboardMarkup",
         "kind": "exported-in-multiple",
-        "locations": ["src/bot/audit-handlers", "src/bot/telegram", "src/bot/telegram-client"]
+        "locations": [
+          "src/bot/audit-handlers",
+          "src/bot/bot-types",
+          "src/bot/telegram",
+          "src/bot/telegram-client"
+        ]
       },
       {
         "name": "isHexColor",
@@ -632,24 +643,6 @@
     ],
     "helperDuplications": [
       {
-        "helper": "num",
-        "count": 12,
-        "modules": [
-          "src/audit/audit-tools",
-          "src/audit/customer-audit",
-          "src/audit/fantasy402",
-          "src/audit/html",
-          "src/audit/lookalikes",
-          "src/audit/lookalikes-tool",
-          "src/audit/ppm-html",
-          "src/audit/winner-breakdowns",
-          "src/bot/format-customer-audit",
-          "src/bot/format-fantasy402",
-          "src/bot/format-winners",
-          "src/bot/player-explainer"
-        ]
-      },
-      {
         "helper": "money",
         "count": 11,
         "modules": [
@@ -664,37 +657,6 @@
           "src/bot/format-winners",
           "src/bot/handlers",
           "src/bot/player-explainer"
-        ]
-      },
-      {
-        "helper": "isRecord",
-        "count": 10,
-        "modules": [
-          "src/audit/customer-audit",
-          "src/audit/fantasy402",
-          "src/audit/load",
-          "src/audit/profiling-data",
-          "src/audit/profiling-engine",
-          "src/audit/winner-breakdowns",
-          "src/mcp/audit-server",
-          "src/mcp/client",
-          "src/mcp/cloudflare-audit",
-          "src/mcp/registry"
-        ]
-      },
-      {
-        "helper": "esc",
-        "count": 9,
-        "modules": [
-          "src/audit/customer-audit",
-          "src/audit/winner-breakdowns",
-          "src/bot/audit-handlers",
-          "src/bot/format-anomalies",
-          "src/bot/format-customer-audit",
-          "src/bot/format-fantasy402",
-          "src/bot/format-policy",
-          "src/bot/format-profiling",
-          "src/bot/format-winners"
         ]
       },
       {
@@ -855,7 +817,8 @@
         ]
       }
     ],
-    "cycles": [
+    "cycles": [],
+    "dynamicBackEdgeCycles": [
       {
         "modules": [
           "src/audit/audit-tools",
@@ -907,6 +870,7 @@
         "src/audit/run",
         "src/mcp/cli"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["node:path"],
       "fanIn": 2,
       "fanOut": 8,
@@ -923,6 +887,7 @@
       "symbols": [],
       "starReExports": [],
       "localImports": ["src/mcp/audit-server"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 0,
       "fanOut": 1,
@@ -959,6 +924,7 @@
         "src/audit/audit-tools",
         "src/bot/store"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["node:path"],
       "fanIn": 1,
       "fanOut": 3,
@@ -992,6 +958,7 @@
         "src/bot/webapp",
         "src/mcp/cloudflare-audit"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["node:crypto", "node:fs/promises", "node:path"],
       "fanIn": 0,
       "fanOut": 16,
@@ -1008,6 +975,7 @@
       "symbols": [],
       "starReExports": [],
       "localImports": ["src/bot/branding", "src/bot/telegram-bot"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 0,
       "fanOut": 2,
@@ -1024,6 +992,7 @@
       "symbols": [],
       "starReExports": [],
       "localImports": ["index"],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test"],
       "fanIn": 0,
       "fanOut": 1,
@@ -1209,6 +1178,7 @@
         "src/audit/run",
         "src/bot/store"
       ],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 1,
       "fanOut": 10,
@@ -1221,22 +1191,6 @@
       ]
     },
     {
-      "id": "inspect-map.tmp",
-      "path": "inspect-map.tmp.ts",
-      "area": "root",
-      "layer": "entrypoints",
-      "lineCount": 12,
-      "isTest": false,
-      "exportNames": [],
-      "symbols": [],
-      "starReExports": [],
-      "localImports": [],
-      "externalImports": [],
-      "fanIn": 0,
-      "fanOut": 0,
-      "brandingSymbols": []
-    },
-    {
       "id": "mcp-cli",
       "path": "mcp-cli.ts",
       "area": "root",
@@ -1247,6 +1201,7 @@
       "symbols": [],
       "starReExports": [],
       "localImports": ["src/mcp/cli"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 0,
       "fanOut": 1,
@@ -1307,6 +1262,7 @@
         "src/bot/export-bundle",
         "src/bot/store"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["node:fs/promises", "node:os", "node:path"],
       "fanIn": 0,
       "fanOut": 5,
@@ -1317,48 +1273,13 @@
       "path": "scripts/build-module-map.test.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 121,
+      "lineCount": 144,
       "isTest": true,
-      "exportNames": ["AliasT", "Bar", "Foo", "Other", "PlayerId", "Qux", "Spec"],
-      "symbols": [
-        {
-          "name": "AliasT",
-          "kind": "reexport",
-          "isTypeOnly": false
-        },
-        {
-          "name": "Bar",
-          "kind": "type",
-          "isTypeOnly": true
-        },
-        {
-          "name": "Foo",
-          "kind": "interface",
-          "isTypeOnly": true
-        },
-        {
-          "name": "Other",
-          "kind": "reexport",
-          "isTypeOnly": false
-        },
-        {
-          "name": "PlayerId",
-          "kind": "type",
-          "isTypeOnly": true
-        },
-        {
-          "name": "Qux",
-          "kind": "reexport",
-          "isTypeOnly": false
-        },
-        {
-          "name": "Spec",
-          "kind": "interface",
-          "isTypeOnly": true
-        }
-      ],
+      "exportNames": [],
+      "symbols": [],
       "starReExports": [],
       "localImports": ["scripts/build-module-map"],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test"],
       "fanIn": 0,
       "fanOut": 1,
@@ -1369,7 +1290,7 @@
       "path": "scripts/build-module-map.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 826,
+      "lineCount": 944,
       "isTest": false,
       "exportNames": [
         "CollisionGroup",
@@ -1485,6 +1406,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/domains"],
+      "dynamicLocalImports": [],
       "externalImports": ["node:fs/promises", "node:path"],
       "fanIn": 1,
       "fanOut": 1,
@@ -1501,6 +1423,7 @@
       "symbols": [],
       "starReExports": [],
       "localImports": ["scripts/check-coverage"],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test"],
       "fanIn": 0,
       "fanOut": 1,
@@ -1549,6 +1472,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": ["node:path"],
       "fanIn": 1,
       "fanOut": 0,
@@ -1565,6 +1489,7 @@
       "symbols": [],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": ["./bookdeskops-mcp.worker.js", "bun:test"],
       "fanIn": 0,
       "fanOut": 0,
@@ -1581,6 +1506,7 @@
       "symbols": [],
       "starReExports": [],
       "localImports": ["src/bot/audit-handlers", "src/bot/audit-telegram", "src/bot/bot-ui"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 0,
       "fanOut": 3,
@@ -1647,6 +1573,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/domain-adapters/types"],
+      "dynamicLocalImports": [],
       "externalImports": ["node:fs", "node:path"],
       "fanIn": 3,
       "fanOut": 1,
@@ -1663,6 +1590,7 @@
       "symbols": [],
       "starReExports": [],
       "localImports": ["scripts/publish-brand-avatar"],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test"],
       "fanIn": 0,
       "fanOut": 1,
@@ -1690,6 +1618,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/domain-art"],
+      "dynamicLocalImports": [],
       "externalImports": ["node:fs/promises", "node:path"],
       "fanIn": 1,
       "fanOut": 1,
@@ -1756,6 +1685,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 6,
       "fanOut": 0,
@@ -1781,6 +1711,7 @@
         "src/bot/store",
         "src/bot/webapp"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 0,
       "fanOut": 8,
@@ -1791,7 +1722,7 @@
       "path": "src/audit/audit-tools.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 2615,
+      "lineCount": 2611,
       "isTest": false,
       "exportNames": [
         "AuditToolContext",
@@ -1921,12 +1852,13 @@
         "src/audit/policy",
         "src/audit/profiling-engine",
         "src/audit/slice-analytics",
-        "src/bot/audit-handlers",
         "src/bot/player-explainer",
         "src/bot/store",
+        "src/core/coerce",
         "src/mcp/cloudflare-audit",
         "src/mcp/manager-tools-session"
       ],
+      "dynamicLocalImports": ["src/bot/audit-handlers"],
       "externalImports": [],
       "fanIn": 13,
       "fanOut": 13,
@@ -1971,6 +1903,7 @@
         "src/audit/statistics",
         "src/audit/summary-reconciliation"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 0,
       "fanOut": 27,
@@ -2061,6 +1994,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/math", "src/audit/scoring"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 3,
       "fanOut": 2,
@@ -2311,6 +2245,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 6,
       "fanOut": 0,
@@ -2338,6 +2273,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
       "fanOut": 0,
@@ -2464,6 +2400,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": ["node:crypto"],
       "fanIn": 7,
       "fanOut": 0,
@@ -2524,6 +2461,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/math", "src/audit/scoring"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 3,
       "fanOut": 2,
@@ -2551,6 +2489,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 6,
       "fanOut": 0,
@@ -2573,6 +2512,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 6,
       "fanOut": 0,
@@ -2589,6 +2529,7 @@
       "symbols": [],
       "starReExports": [],
       "localImports": ["src/audit/customer-audit", "src/audit/fantasy402"],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:fs", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 0,
       "fanOut": 2,
@@ -2599,7 +2540,7 @@
       "path": "src/audit/customer-audit.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 997,
+      "lineCount": 990,
       "isTest": false,
       "exportNames": [
         "CUSTOMER_AUDIT_COLUMNS",
@@ -2732,10 +2673,16 @@
         }
       ],
       "starReExports": [],
-      "localImports": ["src/audit/csv", "src/audit/fantasy402", "src/mcp/client"],
+      "localImports": [
+        "src/audit/csv",
+        "src/audit/fantasy402",
+        "src/core/coerce",
+        "src/mcp/client"
+      ],
+      "dynamicLocalImports": [],
       "externalImports": ["node:fs", "node:fs/promises", "node:path"],
       "fanIn": 10,
-      "fanOut": 3,
+      "fanOut": 5,
       "brandingSymbols": []
     },
     {
@@ -2749,6 +2696,7 @@
       "symbols": [],
       "starReExports": [],
       "localImports": ["audit-cli", "scripts/new-domain", "src/audit/domains"],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:fs", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 0,
       "fanOut": 3,
@@ -2771,6 +2719,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/domain-adapters/types"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 1,
       "fanOut": 1,
@@ -2793,6 +2742,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/domain-adapters/types"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 1,
       "fanOut": 1,
@@ -2815,6 +2765,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/domain-adapters/types", "src/audit/scoring"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 1,
       "fanOut": 2,
@@ -2929,6 +2880,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 5,
       "fanOut": 0,
@@ -2950,6 +2902,7 @@
         "src/bot/webapp",
         "src/test-support/test-store"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test"],
       "fanIn": 0,
       "fanOut": 4,
@@ -3034,6 +2987,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/domains"],
+      "dynamicLocalImports": [],
       "externalImports": ["node:zlib"],
       "fanIn": 6,
       "fanOut": 1,
@@ -3060,6 +3014,7 @@
         "src/bot/webapp",
         "src/test-support/test-store"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test"],
       "fanIn": 0,
       "fanOut": 4,
@@ -3293,6 +3248,7 @@
         "src/audit/domain-adapters/gslive",
         "src/audit/domain-adapters/types"
       ],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 20,
       "fanOut": 5,
@@ -3343,6 +3299,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/math", "src/audit/scoring"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
       "fanOut": 2,
@@ -3433,6 +3390,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
       "fanOut": 0,
@@ -3449,6 +3407,7 @@
       "symbols": [],
       "starReExports": [],
       "localImports": ["src/audit/config", "src/audit/domains", "src/audit/fantasy402"],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 0,
       "fanOut": 3,
@@ -3459,7 +3418,7 @@
       "path": "src/audit/fantasy402.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1328,
+      "lineCount": 1321,
       "isTest": false,
       "exportNames": [
         "CROSS_DOMAIN_CONNECTION_COLUMNS",
@@ -3610,10 +3569,11 @@
         }
       ],
       "starReExports": [],
-      "localImports": ["src/audit/csv"],
+      "localImports": ["src/audit/csv", "src/core/coerce"],
+      "dynamicLocalImports": [],
       "externalImports": ["node:fs", "node:fs/promises", "node:path"],
       "fanIn": 13,
-      "fanOut": 1,
+      "fanOut": 3,
       "brandingSymbols": []
     },
     {
@@ -3665,6 +3625,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/linkage", "src/audit/math", "src/audit/scoring"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
       "fanOut": 3,
@@ -3725,6 +3686,7 @@
         "src/audit/patterns",
         "src/audit/sport-league"
       ],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 7,
       "fanOut": 5,
@@ -3803,6 +3765,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/cluster-id", "src/audit/math", "src/audit/scoring"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 6,
       "fanOut": 3,
@@ -3813,7 +3776,7 @@
       "path": "src/audit/load.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 646,
+      "lineCount": 643,
       "isTest": false,
       "exportNames": ["LoadedInput", "fingerprintInputFiles", "loadInput"],
       "symbols": [
@@ -3834,10 +3797,11 @@
         }
       ],
       "starReExports": [],
-      "localImports": ["src/audit/domains"],
+      "localImports": ["src/audit/domains", "src/core/coerce"],
+      "dynamicLocalImports": [],
       "externalImports": ["node:fs/promises", "node:path"],
       "fanIn": 6,
-      "fanOut": 1,
+      "fanOut": 2,
       "brandingSymbols": []
     },
     {
@@ -3859,6 +3823,7 @@
         "src/bot/store",
         "src/bot/webapp"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 0,
       "fanOut": 7,
@@ -3869,7 +3834,7 @@
       "path": "src/audit/lookalikes-tool.ts",
       "area": "src/audit",
       "layer": "audit-lookalikes",
-      "lineCount": 562,
+      "lineCount": 559,
       "isTest": false,
       "exportNames": [
         "AttributionFeature",
@@ -3954,10 +3919,16 @@
         }
       ],
       "starReExports": [],
-      "localImports": ["src/audit/branded", "src/audit/lookalikes", "src/audit/pattern-variants"],
+      "localImports": [
+        "src/audit/branded",
+        "src/audit/lookalikes",
+        "src/audit/pattern-variants",
+        "src/core/coerce"
+      ],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 4,
-      "fanOut": 3,
+      "fanOut": 4,
       "brandingSymbols": ["RoiConfidenceInterval"]
     },
     {
@@ -3965,7 +3936,7 @@
       "path": "src/audit/lookalikes.ts",
       "area": "src/audit",
       "layer": "audit-lookalikes",
-      "lineCount": 297,
+      "lineCount": 293,
       "isTest": false,
       "exportNames": [
         "DerivedLookalikeThresholds",
@@ -4008,10 +3979,11 @@
         }
       ],
       "starReExports": [],
-      "localImports": ["src/audit/branded"],
+      "localImports": ["src/audit/branded", "src/core/coerce"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 5,
-      "fanOut": 1,
+      "fanOut": 2,
       "brandingSymbols": []
     },
     {
@@ -4063,6 +4035,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 6,
       "fanOut": 0,
@@ -4117,6 +4090,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 16,
       "fanOut": 0,
@@ -4171,6 +4145,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/cluster-id", "src/audit/math", "src/audit/scoring"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 3,
       "fanOut": 3,
@@ -4237,6 +4212,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/market-registry"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 5,
       "fanOut": 1,
@@ -4263,6 +4239,7 @@
         "src/bot/player-explainer",
         "src/bot/store"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 0,
       "fanOut": 9,
@@ -4329,6 +4306,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 3,
       "fanOut": 0,
@@ -4407,6 +4385,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/linkage", "src/audit/math", "src/audit/scoring"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 5,
       "fanOut": 3,
@@ -4429,6 +4408,7 @@
         "src/bot/store",
         "src/bot/webapp"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 0,
       "fanOut": 5,
@@ -4519,6 +4499,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 7,
       "fanOut": 0,
@@ -4546,6 +4527,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/domains", "src/audit/html", "src/audit/math"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
       "fanOut": 3,
@@ -4683,6 +4665,7 @@
         "src/audit/market-registry",
         "src/audit/math"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["node:fs/promises", "node:path"],
       "fanIn": 6,
       "fanOut": 4,
@@ -4803,6 +4786,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/math"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
       "fanOut": 1,
@@ -4845,6 +4829,7 @@
         "src/audit/slice-analytics",
         "src/bot/store"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["node:path"],
       "fanIn": 2,
       "fanOut": 4,
@@ -4855,7 +4840,7 @@
       "path": "src/audit/profiling-data.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 663,
+      "lineCount": 660,
       "isTest": false,
       "exportNames": [
         "CachedLegsEnvelope",
@@ -5024,10 +5009,11 @@
         }
       ],
       "starReExports": [],
-      "localImports": ["src/audit/market-registry", "src/audit/ppm"],
+      "localImports": ["src/audit/market-registry", "src/audit/ppm", "src/core/coerce"],
+      "dynamicLocalImports": [],
       "externalImports": ["node:crypto", "node:fs", "node:fs/promises", "node:path"],
       "fanIn": 8,
-      "fanOut": 2,
+      "fanOut": 3,
       "brandingSymbols": []
     },
     {
@@ -5035,7 +5021,7 @@
       "path": "src/audit/profiling-engine.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 1366,
+      "lineCount": 1363,
       "isTest": false,
       "exportNames": [
         "BuildProfilingDatasetInput",
@@ -5201,11 +5187,13 @@
         "src/audit/ppm",
         "src/audit/profiling-data",
         "src/audit/slice-analytics",
+        "src/core/coerce",
         "src/mcp/client"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["node:fs", "node:fs/promises"],
       "fanIn": 6,
-      "fanOut": 9,
+      "fanOut": 10,
       "brandingSymbols": []
     },
     {
@@ -5263,6 +5251,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/csv", "src/audit/profiling-data"],
+      "dynamicLocalImports": [],
       "externalImports": ["node:fs/promises", "node:path"],
       "fanIn": 2,
       "fanOut": 2,
@@ -5291,6 +5280,7 @@
         "src/bot/store",
         "src/bot/webapp"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 0,
       "fanOut": 11,
@@ -5327,6 +5317,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/reconciliation-basis"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
       "fanOut": 1,
@@ -5369,6 +5360,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 3,
       "fanOut": 0,
@@ -5405,6 +5397,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/reconciliation-basis"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
       "fanOut": 1,
@@ -5421,6 +5414,7 @@
       "symbols": [],
       "starReExports": [],
       "localImports": ["src/audit/config", "src/audit/load", "src/audit/run"],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 0,
       "fanOut": 3,
@@ -5481,6 +5475,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/math", "src/audit/patterns", "src/audit/scoring"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
       "fanOut": 3,
@@ -5517,6 +5512,7 @@
         "src/audit/profiling-output",
         "src/audit/winner-breakdowns"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["node:fs/promises", "node:path"],
       "fanIn": 2,
       "fanOut": 8,
@@ -5568,6 +5564,7 @@
         "src/audit/summary-reconciliation",
         "src/audit/winner-breakdowns"
       ],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 6,
       "fanOut": 28,
@@ -5610,6 +5607,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/math"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 14,
       "fanOut": 1,
@@ -5658,6 +5656,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
       "fanOut": 0,
@@ -5796,6 +5795,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/profiling-data"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 7,
       "fanOut": 1,
@@ -5828,6 +5828,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
       "fanOut": 0,
@@ -5870,6 +5871,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/math", "src/audit/scoring"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
       "fanOut": 2,
@@ -5906,6 +5908,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/reconciliation-basis"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
       "fanOut": 1,
@@ -6080,6 +6083,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 0,
       "fanOut": 0,
@@ -6090,7 +6094,7 @@
       "path": "src/audit/winner-breakdowns.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1188,
+      "lineCount": 1181,
       "isTest": false,
       "exportNames": [
         "WINNER_BREAKDOWN_COLUMNS",
@@ -6217,10 +6221,16 @@
         }
       ],
       "starReExports": [],
-      "localImports": ["src/audit/csv", "src/audit/market-registry", "src/audit/scoring"],
+      "localImports": [
+        "src/audit/csv",
+        "src/audit/market-registry",
+        "src/audit/scoring",
+        "src/core/coerce"
+      ],
+      "dynamicLocalImports": [],
       "externalImports": ["node:fs/promises", "node:path"],
       "fanIn": 5,
-      "fanOut": 3,
+      "fanOut": 5,
       "brandingSymbols": []
     },
     {
@@ -6241,6 +6251,7 @@
         "src/bot/webapp",
         "src/test-support/test-store"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:crypto"],
       "fanIn": 0,
       "fanOut": 6,
@@ -6279,6 +6290,7 @@
         "src/bot/format-player",
         "src/bot/format-summary"
       ],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 3,
       "fanOut": 10,
@@ -6289,7 +6301,7 @@
       "path": "src/bot/audit-handlers.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 3506,
+      "lineCount": 3454,
       "isTest": false,
       "exportNames": [
         "BOT_COMMANDS",
@@ -6327,28 +6339,28 @@
         },
         {
           "name": "BotDocument",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "BotResponse",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "BotRouteContext",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "InlineButton",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "InlineKeyboardMarkup",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "routeBotCallback",
@@ -6373,11 +6385,13 @@
         "src/bot/format-winners",
         "src/bot/group-qa",
         "src/bot/mcp-commands",
-        "src/bot/player-explainer"
+        "src/bot/player-explainer",
+        "src/core/coerce"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["node:fs", "node:path"],
-      "fanIn": 15,
-      "fanOut": 11,
+      "fanIn": 14,
+      "fanOut": 12,
       "brandingSymbols": []
     },
     {
@@ -6407,6 +6421,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": ["node:path"],
       "fanIn": 3,
       "fanOut": 0,
@@ -6444,6 +6459,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/config", "src/audit/report", "src/audit/run"],
+      "dynamicLocalImports": [],
       "externalImports": ["node:fs", "node:fs/promises", "node:path"],
       "fanIn": 2,
       "fanOut": 3,
@@ -6460,6 +6476,7 @@
       "symbols": [],
       "starReExports": [],
       "localImports": ["src/bot/audit-commands", "src/bot/format-markets", "src/bot/format-player"],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test"],
       "fanIn": 0,
       "fanOut": 3,
@@ -6476,6 +6493,7 @@
       "symbols": [],
       "starReExports": [],
       "localImports": ["src/bot/automation", "src/bot/bot-ui"],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test"],
       "fanIn": 0,
       "fanOut": 2,
@@ -6584,9 +6602,59 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/load", "src/bot/branding"],
+      "dynamicLocalImports": [],
       "externalImports": ["node:fs", "node:fs/promises", "node:path"],
       "fanIn": 4,
       "fanOut": 2,
+      "brandingSymbols": []
+    },
+    {
+      "id": "src/bot/bot-types",
+      "path": "src/bot/bot-types.ts",
+      "area": "src/bot",
+      "layer": "bot-handlers-core",
+      "lineCount": 59,
+      "isTest": false,
+      "exportNames": [
+        "BotDocument",
+        "BotResponse",
+        "BotRouteContext",
+        "InlineButton",
+        "InlineKeyboardMarkup"
+      ],
+      "symbols": [
+        {
+          "name": "BotDocument",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "BotResponse",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "BotRouteContext",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "InlineButton",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "InlineKeyboardMarkup",
+          "kind": "interface",
+          "isTypeOnly": true
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 0,
+      "fanOut": 0,
       "brandingSymbols": []
     },
     {
@@ -6674,6 +6742,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/bot/branding"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 10,
       "fanOut": 1,
@@ -6690,6 +6759,7 @@
       "symbols": [],
       "starReExports": [],
       "localImports": ["src/bot/audit-commands", "src/bot/branding"],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test"],
       "fanIn": 0,
       "fanOut": 2,
@@ -6786,6 +6856,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 13,
       "fanOut": 0,
@@ -6802,6 +6873,7 @@
       "symbols": [],
       "starReExports": [],
       "localImports": ["src/bot/webapp", "src/test-support/test-store"],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test"],
       "fanIn": 0,
       "fanOut": 2,
@@ -6828,6 +6900,7 @@
         "src/bot/store",
         "src/bot/webapp"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:fs", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 0,
       "fanOut": 9,
@@ -6869,6 +6942,7 @@
         "src/audit/profiling-engine",
         "src/bot/store"
       ],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
       "fanOut": 4,
@@ -6894,6 +6968,7 @@
         "src/mcp/cloudflare-audit",
         "src/test-support/test-store"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:fs", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 0,
       "fanOut": 8,
@@ -6936,6 +7011,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": ["node:fs", "node:path"],
       "fanIn": 4,
       "fanOut": 0,
@@ -6952,6 +7028,7 @@
       "symbols": [],
       "starReExports": [],
       "localImports": ["src/audit/profiling-data", "src/bot/audit-workspace", "src/bot/store"],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 0,
       "fanOut": 3,
@@ -6976,6 +7053,7 @@
         "src/bot/webapp",
         "src/test-support/test-store"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 0,
       "fanOut": 7,
@@ -6986,7 +7064,7 @@
       "path": "src/bot/format-anomalies.ts",
       "area": "src/bot",
       "layer": "bot-formatters",
-      "lineCount": 289,
+      "lineCount": 284,
       "isTest": false,
       "exportNames": ["ParsedAnomalyArgs", "handleAnomaliesCommand", "parseAnomalyCommandArgs"],
       "symbols": [
@@ -7007,10 +7085,11 @@
         }
       ],
       "starReExports": [],
-      "localImports": ["src/audit/audit-tools"],
+      "localImports": ["src/audit/audit-tools", "src/core/coerce"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
-      "fanOut": 1,
+      "fanOut": 2,
       "brandingSymbols": []
     },
     {
@@ -7018,7 +7097,7 @@
       "path": "src/bot/format-customer-audit.ts",
       "area": "src/bot",
       "layer": "bot-formatters",
-      "lineCount": 605,
+      "lineCount": 596,
       "isTest": false,
       "exportNames": ["handleCustomersCommand"],
       "symbols": [
@@ -7029,10 +7108,11 @@
         }
       ],
       "starReExports": [],
-      "localImports": ["src/audit/customer-audit", "src/audit/policy"],
+      "localImports": ["src/audit/customer-audit", "src/audit/policy", "src/core/coerce"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 3,
-      "fanOut": 2,
+      "fanOut": 4,
       "brandingSymbols": []
     },
     {
@@ -7040,7 +7120,7 @@
       "path": "src/bot/format-fantasy402.ts",
       "area": "src/bot",
       "layer": "bot-formatters",
-      "lineCount": 627,
+      "lineCount": 618,
       "isTest": false,
       "exportNames": [
         "formatCrossDomainOverview",
@@ -7071,10 +7151,11 @@
         }
       ],
       "starReExports": [],
-      "localImports": ["src/audit/domains", "src/mcp/registry"],
+      "localImports": ["src/audit/domains", "src/core/coerce", "src/mcp/registry"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 3,
-      "fanOut": 2,
+      "fanOut": 4,
       "brandingSymbols": []
     },
     {
@@ -7126,6 +7207,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/bot/bot-ui", "src/bot/branding", "src/bot/format-summary"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 3,
       "fanOut": 3,
@@ -7163,6 +7245,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/bot/bot-ui", "src/bot/branding"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 1,
       "fanOut": 2,
@@ -7201,6 +7284,7 @@
         "src/bot/format-player",
         "src/bot/format-summary"
       ],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 1,
       "fanOut": 5,
@@ -7238,6 +7322,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/bot/bot-ui", "src/bot/branding"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 1,
       "fanOut": 2,
@@ -7265,6 +7350,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/bot/bot-ui", "src/bot/branding"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 3,
       "fanOut": 2,
@@ -7275,7 +7361,7 @@
       "path": "src/bot/format-policy.ts",
       "area": "src/bot",
       "layer": "bot-formatters",
-      "lineCount": 180,
+      "lineCount": 175,
       "isTest": false,
       "exportNames": ["handlePolicyCommand"],
       "symbols": [
@@ -7289,11 +7375,13 @@
       "localImports": [
         "src/audit/audit-tools",
         "src/audit/policy",
-        "src/bot/format-customer-audit"
+        "src/bot/format-customer-audit",
+        "src/core/coerce"
       ],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 1,
-      "fanOut": 3,
+      "fanOut": 4,
       "brandingSymbols": []
     },
     {
@@ -7301,7 +7389,7 @@
       "path": "src/bot/format-profiling.ts",
       "area": "src/bot",
       "layer": "bot-formatters",
-      "lineCount": 1005,
+      "lineCount": 1000,
       "isTest": false,
       "exportNames": ["handleLookalikesCommand", "handleProfileCommand", "handleSlicesCommand"],
       "symbols": [
@@ -7326,11 +7414,13 @@
         "src/audit/lookalikes",
         "src/audit/profiling-engine",
         "src/audit/slice-analytics",
-        "src/bot/store"
+        "src/bot/store",
+        "src/core/coerce"
       ],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 1,
-      "fanOut": 4,
+      "fanOut": 5,
       "brandingSymbols": []
     },
     {
@@ -7376,6 +7466,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/bot/bot-ui", "src/bot/branding"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 3,
       "fanOut": 2,
@@ -7386,7 +7477,7 @@
       "path": "src/bot/format-winners.ts",
       "area": "src/bot",
       "layer": "bot-formatters",
-      "lineCount": 376,
+      "lineCount": 367,
       "isTest": false,
       "exportNames": ["handleWinnersCommand"],
       "symbols": [
@@ -7397,10 +7488,11 @@
         }
       ],
       "starReExports": [],
-      "localImports": ["src/audit/winner-breakdowns"],
+      "localImports": ["src/audit/winner-breakdowns", "src/core/coerce"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 1,
-      "fanOut": 1,
+      "fanOut": 3,
       "brandingSymbols": []
     },
     {
@@ -7524,6 +7616,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/audit/cluster-id", "src/audit/domains"],
+      "dynamicLocalImports": [],
       "externalImports": ["node:fs", "node:fs/promises", "node:path"],
       "fanIn": 7,
       "fanOut": 2,
@@ -7590,6 +7683,7 @@
         "src/audit/run",
         "src/bot/telegram"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["node:path"],
       "fanIn": 0,
       "fanOut": 5,
@@ -7606,6 +7700,7 @@
       "symbols": [],
       "starReExports": [],
       "localImports": ["src/bot/instance-lock"],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 0,
       "fanOut": 1,
@@ -7708,6 +7803,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": ["node:fs", "node:fs/promises", "node:path"],
       "fanIn": 3,
       "fanOut": 0,
@@ -7729,6 +7825,7 @@
         "src/bot/webapp",
         "src/test-support/test-store"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test"],
       "fanIn": 0,
       "fanOut": 4,
@@ -7801,6 +7898,7 @@
         "src/mcp/cloudflare-audit",
         "src/mcp/registry"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["node:fs/promises"],
       "fanIn": 6,
       "fanOut": 5,
@@ -7823,6 +7921,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 1,
       "fanOut": 0,
@@ -7833,7 +7932,7 @@
       "path": "src/bot/player-explainer.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 554,
+      "lineCount": 550,
       "isTest": false,
       "exportNames": [
         "CustomerFlagBreakdown",
@@ -7864,10 +7963,11 @@
         }
       ],
       "starReExports": [],
-      "localImports": ["src/audit/fantasy402"],
+      "localImports": ["src/audit/fantasy402", "src/core/coerce"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 4,
-      "fanOut": 1,
+      "fanOut": 2,
       "brandingSymbols": []
     },
     {
@@ -7886,6 +7986,7 @@
         "src/bot/store",
         "src/bot/webapp"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 0,
       "fanOut": 4,
@@ -7907,6 +8008,7 @@
         "src/bot/store",
         "src/bot/webapp"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 0,
       "fanOut": 4,
@@ -7923,6 +8025,7 @@
       "symbols": [],
       "starReExports": [],
       "localImports": ["src/bot/audit-handlers", "src/bot/store"],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 0,
       "fanOut": 2,
@@ -7945,6 +8048,7 @@
         "src/bot/webapp",
         "src/test-support/test-store"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:fs", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 0,
       "fanOut": 5,
@@ -7961,6 +8065,7 @@
       "symbols": [],
       "starReExports": [],
       "localImports": ["src/bot/snapshot-store"],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 0,
       "fanOut": 1,
@@ -7998,6 +8103,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": ["node:fs", "node:fs/promises", "node:path"],
       "fanIn": 2,
       "fanOut": 0,
@@ -8125,6 +8231,7 @@
         "src/audit/winner-breakdowns",
         "src/bot/snapshot-store"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["node:fs", "node:fs/promises", "node:path"],
       "fanIn": 29,
       "fanOut": 6,
@@ -8160,6 +8267,7 @@
         "src/bot/instance-lock",
         "src/bot/telegram-client"
       ],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 1,
       "fanOut": 7,
@@ -8244,6 +8352,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 1,
       "fanOut": 0,
@@ -8334,6 +8443,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": ["node:path"],
       "fanIn": 1,
       "fanOut": 0,
@@ -8404,6 +8514,7 @@
         "src/mcp/cloudflare-audit",
         "src/mcp/registry"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["node:crypto", "node:fs", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 17,
       "fanOut": 15,
@@ -8428,9 +8539,60 @@
         "src/bot/store",
         "src/bot/webapp"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:fs", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 0,
       "fanOut": 7,
+      "brandingSymbols": []
+    },
+    {
+      "id": "src/core/coerce.test",
+      "path": "src/core/coerce.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 31,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": ["src/core/coerce"],
+      "dynamicLocalImports": [],
+      "externalImports": ["bun:test"],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": []
+    },
+    {
+      "id": "src/core/coerce",
+      "path": "src/core/coerce.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 25,
+      "isTest": false,
+      "exportNames": ["escapeHtmlBasic", "isPlainRecord", "toFiniteNumber"],
+      "symbols": [
+        {
+          "name": "escapeHtmlBasic",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isPlainRecord",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "toFiniteNumber",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 22,
+      "fanOut": 0,
       "brandingSymbols": []
     },
     {
@@ -8444,6 +8606,7 @@
       "symbols": [],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": ["node:readline"],
       "fanIn": 0,
       "fanOut": 0,
@@ -8460,6 +8623,7 @@
       "symbols": [],
       "starReExports": [],
       "localImports": ["src/bot/store", "src/mcp/audit-server", "src/mcp/client"],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:fs/promises", "node:os", "node:path", "node:stream"],
       "fanIn": 0,
       "fanOut": 3,
@@ -8470,7 +8634,7 @@
       "path": "src/mcp/audit-server.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 246,
+      "lineCount": 243,
       "isTest": false,
       "exportNames": [
         "AUDIT_MCP_SERVER_INFO",
@@ -8522,11 +8686,13 @@
       "localImports": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
-        "src/bot/store"
+        "src/bot/store",
+        "src/core/coerce"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["node:path", "node:readline"],
       "fanIn": 2,
-      "fanOut": 3,
+      "fanOut": 4,
       "brandingSymbols": ["startAuditMcpStdioServer"]
     },
     {
@@ -8556,6 +8722,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/mcp/client", "src/mcp/cloudflare-audit", "src/mcp/registry"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 4,
       "fanOut": 3,
@@ -8566,7 +8733,7 @@
       "path": "src/mcp/client.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 983,
+      "lineCount": 980,
       "isTest": false,
       "exportNames": [
         "CloudflareDocChunk",
@@ -8843,10 +9010,11 @@
         }
       ],
       "starReExports": [],
-      "localImports": ["src/mcp/registry"],
+      "localImports": ["src/core/coerce", "src/mcp/registry"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 9,
-      "fanOut": 1,
+      "fanOut": 2,
       "brandingSymbols": ["readDeepWikiContents"]
     },
     {
@@ -8854,7 +9022,7 @@
       "path": "src/mcp/cloudflare-audit.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1017,
+      "lineCount": 1014,
       "isTest": false,
       "exportNames": [
         "AnalyzeConnectionsInput",
@@ -9005,10 +9173,11 @@
         }
       ],
       "starReExports": [],
-      "localImports": ["src/mcp/client", "src/mcp/registry"],
+      "localImports": ["src/core/coerce", "src/mcp/client", "src/mcp/registry"],
+      "dynamicLocalImports": [],
       "externalImports": ["node:fs", "node:fs/promises", "node:path"],
       "fanIn": 7,
-      "fanOut": 2,
+      "fanOut": 3,
       "brandingSymbols": []
     },
     {
@@ -9077,6 +9246,7 @@
         "src/audit/slice-analytics",
         "src/bot/store"
       ],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 1,
       "fanOut": 4,
@@ -9098,6 +9268,7 @@
         "src/mcp/cloudflare-audit",
         "src/mcp/registry"
       ],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 0,
       "fanOut": 4,
@@ -9114,6 +9285,7 @@
       "symbols": [],
       "starReExports": [],
       "localImports": ["audit-cli", "src/mcp/cli", "src/mcp/client", "src/mcp/registry"],
+      "dynamicLocalImports": [],
       "externalImports": ["bun:test", "node:path"],
       "fanIn": 0,
       "fanOut": 4,
@@ -9124,7 +9296,7 @@
       "path": "src/mcp/registry.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 543,
+      "lineCount": 540,
       "isTest": false,
       "exportNames": [
         "BUILTIN_MCP_DEFINITIONS",
@@ -9173,10 +9345,11 @@
         }
       ],
       "starReExports": [],
-      "localImports": [],
+      "localImports": ["src/core/coerce"],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 8,
-      "fanOut": 0,
+      "fanOut": 1,
       "brandingSymbols": []
     },
     {
@@ -9252,6 +9425,7 @@
       ],
       "starReExports": [],
       "localImports": [],
+      "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 0,
       "fanOut": 0,
@@ -9284,6 +9458,7 @@
       ],
       "starReExports": [],
       "localImports": ["src/bot/store"],
+      "dynamicLocalImports": [],
       "externalImports": ["node:fs", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 8,
       "fanOut": 1,
@@ -9314,10 +9489,6 @@
     {
       "from": "index.ts",
       "to": "index.ts"
-    },
-    {
-      "from": "inspect-map.tmp.ts",
-      "to": "inspect-map.tmp.ts"
     },
     {
       "from": "mcp-cli.ts",
@@ -9580,6 +9751,10 @@
       "to": "src/runtime/automation.ts"
     },
     {
+      "from": "src/bot/bot-types.ts",
+      "to": "src/telegram/bot-types.ts"
+    },
+    {
       "from": "src/bot/bot-ui.ts",
       "to": "src/telegram/bot-ui.ts"
     },
@@ -9690,6 +9865,10 @@
     {
       "from": "src/bot/webapp.ts",
       "to": "src/miniapp/webapp.ts"
+    },
+    {
+      "from": "src/core/coerce.ts",
+      "to": "src/core/coerce.ts"
     },
     {
       "from": "src/mcp/__fixtures__/mcp-stdio-fixture.ts",

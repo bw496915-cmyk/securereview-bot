@@ -1,3 +1,4 @@
+import { toFiniteNumber as num } from '../core/coerce.ts';
 import type { AuditBotStore } from '../bot/store.ts';
 import { findSharpLookalikes, explainWhySharp } from './lookalikes.ts';
 import { classifyPatternVariants, jaccardBps, type PatternVariant } from './pattern-variants.ts';
@@ -67,10 +68,6 @@ function rec(v: unknown): Record<string, unknown> {
   return v !== null && typeof v === 'object' && !Array.isArray(v)
     ? (v as Record<string, unknown>)
     : {};
-}
-function num(v: unknown): number {
-  const n = Number(v ?? 0);
-  return Number.isFinite(n) ? n : 0;
 }
 function str(v: unknown): string {
   return typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '';

@@ -22,6 +22,7 @@ export interface ModuleRecord {
   symbols: ModuleSymbol[];
   starReExports: string[];
   localImports: string[];
+  dynamicLocalImports?: string[];
   externalImports: string[];
   fanIn: number;
   fanOut: number;
@@ -63,6 +64,7 @@ export interface MapSummary {
   nearNamePairs: number;
   duplicatedHelpers: number;
   dependencyCycles: number;
+  dynamicBackEdgeCycles: number;
   proposedMoves: number;
 }
 
@@ -280,13 +282,16 @@ export function findNearNamePairs(
   return out.slice(0, 80);
 }
 
-export function findCycles(modules: readonly ModuleRecord[]): CycleGroup[] {
+export function findCycles(modules: readonly ModuleRecord[], includeDynamic = false): CycleGroup[] {
   const adj = new Map<string, string[]>();
   for (const m of modules)
     if (!m.isTest)
       adj.set(
         m.id,
-        m.localImports.filter((t) => adj.has(t) || !t.endsWith('.test')),
+        (includeDynamic
+          ? [...m.localImports, ...(m.dynamicLocalImports ?? [])]
+          : m.localImports
+        ).filter((t) => adj.has(t) || !t.endsWith('.test')),
       );
   const nonTestIds = new Set(modules.filter((m) => !m.isTest).map((m) => m.id));
   for (const [k, list] of adj)
@@ -391,6 +396,7 @@ function renderMarkdown(data: Record<string, unknown>): string {
     nearNames: Array<{ a: string; b: string; distance: number; whereA: string; whereB: string }>;
     helperDuplications: HelperDuplication[];
     cycles: CycleGroup[];
+    dynamicBackEdgeCycles: CycleGroup[];
     barrelStarOverlaps: Array<{ name: string; sources: string[] }>;
   };
   const moves = (data.proposedMoves as Array<{ from: string; to: string }>).filter(
@@ -425,7 +431,8 @@ function renderMarkdown(data: Record<string, unknown>): string {
     `| Brand tag literal collisions | **${summary.brandTagCollisions}** |`,
     `| Near-name pairs (edit distance 1–2) | ${summary.nearNamePairs} |`,
     `| Duplicated private helper groups (≥3 modules) | ${summary.duplicatedHelpers} |`,
-    `| Circular dependency chains found | **${summary.dependencyCycles}** |`,
+    `| Static module-init circular import chains | **${summary.dependencyCycles}** |`,
+    `| Lazy dynamic import() back-edge loops (no init deadlock; coupling smell) | **${summary.dynamicBackEdgeCycles}** |`,
     `| Proposed file moves in target layout | ${summary.proposedMoves} |`,
     '',
     '## 2. Branding & nominal brand inventory',
@@ -517,9 +524,14 @@ function renderMarkdown(data: Record<string, unknown>): string {
     'None.',
   );
   sectionList(
-    'Circular import chains (non-test local imports)',
-    collisions.cycles.map((c) => c.modules.map((m) => `\`${m}\``).join(' → ')),
-    'No circular local import cycles found.',
+    'Static module-initialization circular imports (non-test runtime imports, excluding dynamic import())',
+    collisions.cycles.map((c) => c.modules.map((m) => `${m}`).join(' → ')),
+    'No static circular local import cycles found.',
+  );
+  sectionList(
+    'Lazy dynamic import() back-edge loops (static + dynamic graph; safe at init, still a layering smell)',
+    collisions.dynamicBackEdgeCycles.map((c) => c.modules.map((m) => `${m}`).join(' → ')),
+    'None.',
   );
 
   lines.push('## 4. Module inventory by architectural layer', '');
@@ -672,7 +684,8 @@ document.getElementById('collisions').innerHTML =
   block('Brand tag literal collisions', col.brandTagCollisions.map(c => '<div><b>'+esc(c.name)+'</b>: '+esc(c.locations.join(', '))+'</div>'), 'All Brand tags unique') +
   block('Duplicated private helpers (≥3 modules)', col.helperDuplications.map(h => '<div><code>'+esc(h.helper)+'()</code> in <b>'+h.count+'</b> modules: '+h.modules.slice(0,12).map(m => '<code>'+esc(m)+'</code>').join(', ')+'</div>'), 'None') +
   block('Near-name pairs (distance 1–2)', col.nearNames.slice(0,50).map(n => '<div><code>'+esc(n.a)+'</code> ('+esc(n.whereA)+') ↔ <code>'+esc(n.b)+'</code> ('+esc(n.whereB)+') · d='+n.distance+'</div>'), 'None') +
-  block('Circular import chains', col.cycles.map(c => '<div>'+c.modules.map(m => '<code>'+esc(m)+'</code>').join(' → ')+'</div>'), 'No local cycles');
+  block('Circular import chains', col.cycles.map(c => '<div>'+c.modules.map(m => '<code>'+esc(m)+'</code>').join(' → ')+'</div>'), 'No local cycles'); +
+  block('Lazy dynamic import() back-edge loops', col.dynamicBackEdgeCycles.map(c => '<div>'+c.modules.map(m => '<code>'+esc(m)+'</code>').join(' → ')+'</div>'), 'None')
 
 const B = DATA.branding;
 document.getElementById('branding').innerHTML =
@@ -726,7 +739,8 @@ export async function generateModuleMap(
     const scan = transpiler.scan(code);
     const id = f.endsWith('.ts') ? f.slice(0, -3) : f;
     const { area, layer } = layerForPath(f);
-    const allExports = [...new Set([...scan.exports, ...extractTypeOnlyExportNames(code)])].sort();
+    const typeOnlyNames = f.endsWith('.test.ts') ? [] : extractTypeOnlyExportNames(code);
+    const allExports = [...new Set([...scan.exports, ...typeOnlyNames])].sort();
     const symbols = classifyModuleSymbols(code, allExports);
 
     const starReExports: string[] = [];
@@ -736,10 +750,14 @@ export async function generateModuleMap(
     starMap.set(id, starReExports);
 
     const localImports: string[] = [];
+    const dynamicLocalImports: string[] = [];
     const externalImports: string[] = [];
     for (const imp of scan.imports) {
       const local = resolveLocalImport(f, imp.path, knownIds);
-      if (local) localImports.push(local);
+      if (imp.kind === 'dynamic-import') {
+        if (local) dynamicLocalImports.push(local);
+        else externalImports.push(imp.path);
+      } else if (local) localImports.push(local);
       else externalImports.push(imp.path);
     }
 
@@ -779,6 +797,7 @@ export async function generateModuleMap(
       symbols,
       starReExports,
       localImports: [...new Set(localImports)].sort(),
+      dynamicLocalImports: [...new Set(dynamicLocalImports)].sort(),
       externalImports: [...new Set(externalImports)].sort(),
       fanIn: 0,
       fanOut: localImports.length,
@@ -838,7 +857,8 @@ export async function generateModuleMap(
     .map(([helper, s]) => ({ helper, count: s.size, modules: [...s].sort() }));
 
   const nearNames = findNearNamePairs(rawRecords);
-  const cycles = findCycles(rawRecords);
+  const cycles = findCycles(rawRecords, false);
+  const dynamicBackEdgeCycles = findCycles(rawRecords, true);
 
   const visual = nonTest
     .flatMap((m) =>
@@ -882,6 +902,7 @@ export async function generateModuleMap(
     nearNamePairs: nearNames.length,
     duplicatedHelpers: helperDuplications.length,
     dependencyCycles: cycles.length,
+    dynamicBackEdgeCycles: dynamicBackEdgeCycles.length,
     proposedMoves: proposedMoves.filter((m) => m.from !== m.to).length,
   };
 
@@ -902,6 +923,7 @@ export async function generateModuleMap(
       nearNames,
       helperDuplications,
       cycles,
+      dynamicBackEdgeCycles,
       barrelStarOverlaps,
     },
     modules: rawRecords,

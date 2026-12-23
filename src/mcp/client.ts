@@ -1,3 +1,4 @@
+import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import { findMcpServer, resolveMcpServers } from './registry.ts';
 import type {
   McpCallResult,
@@ -49,10 +50,6 @@ interface JsonRpcRequestMessage {
 
 const DEFAULT_TIMEOUT_MS = 20_000;
 const PROTOCOL_VERSION = '2025-03-26';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 export function parseSseJsonRpc(body: string, id: number): JsonRpcResponse | null {
   const matches: JsonRpcResponse[] = [];

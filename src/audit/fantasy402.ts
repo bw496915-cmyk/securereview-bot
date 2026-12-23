@@ -1,3 +1,5 @@
+import { isPlainRecord as isRecord } from '../core/coerce.ts';
+import { toFiniteNumber as num } from '../core/coerce.ts';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -315,10 +317,6 @@ export const CROSS_DOMAIN_CONNECTION_COLUMNS: readonly (keyof CrossDomainConnect
   'detail',
 ];
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
-
 function asRecord(value: unknown): Record<string, unknown> {
   return isRecord(value) ? value : {};
 }
@@ -331,11 +329,6 @@ function str(value: unknown, fallback = ''): string {
   if (typeof value === 'string') return value.trim() || fallback;
   if (typeof value === 'number' && Number.isFinite(value)) return String(value);
   return fallback;
-}
-
-function num(value: unknown): number {
-  const n = Number(value ?? 0);
-  return Number.isFinite(n) ? n : 0;
 }
 
 function round2(value: number): number {

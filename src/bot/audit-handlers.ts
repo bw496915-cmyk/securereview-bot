@@ -1,3 +1,11 @@
+import { escapeHtmlBasic as esc } from '../core/coerce.ts';
+import type {
+  BotDocument,
+  BotResponse,
+  BotRouteContext,
+  InlineButton,
+  InlineKeyboardMarkup,
+} from './bot-types.ts';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { isRingOrChainId } from '../audit/cluster-id.ts';
@@ -39,61 +47,13 @@ import { buildCustomerFlagBreakdown, describeGsSignal } from './player-explainer
 import { mcpStatusResponse } from './mcp-commands.ts';
 import type { AuditBotStore, CsvRecord } from './store.ts';
 
-export interface InlineButton {
-  text: string;
-  callback_data?: string;
-  url?: string;
-  web_app?: { url: string };
-}
-
-export interface InlineKeyboardMarkup {
-  inline_keyboard: InlineButton[][];
-}
-
-export interface BotDocument {
-  path: string;
-  filename?: string;
-  caption?: string;
-}
-
-export interface BotRouteContext {
-  miniAppUrl?: string;
-  miniAppApiKey?: string;
-  watchlist?: readonly string[];
-  chatId?: number;
-  chatType?: string;
-  chatTitle?: string;
-  userId?: number;
-  username?: string;
-  botUsername?: string;
-  canReadAllGroupMessages?: boolean;
-  connectedGroups?: readonly ConnectedGroup[];
-  defaultDomain?: GroupDefaultDomain;
-  groupAdmin?: boolean;
-  subscribed?: boolean;
-  subscribersCount?: number;
-  autoRefreshSec?: number;
-  lastAutoRunAt?: string | null;
-}
-
-export interface BotResponse {
-  text: string;
-  parseMode?: 'HTML';
-  replyMarkup?: InlineKeyboardMarkup;
-  documents?: BotDocument[];
-  triggerAuditRun?: boolean;
-  triggerExportBundle?: boolean;
-  triggerFantasy402Refresh?: boolean;
-  triggerCustomerAuditRefresh?: boolean;
-  triggerConnectionAudit?: boolean;
-  watchlistAction?: { op: 'add' | 'remove'; id: string };
-  subscriptionAction?: 'subscribe' | 'unsubscribe';
-  groupAction?: {
-    op: 'connect' | 'disconnect' | 'mode' | 'domain';
-    mode?: GroupQaMode;
-    defaultDomain?: GroupDefaultDomain;
-  };
-}
+export type {
+  BotDocument,
+  BotResponse,
+  BotRouteContext,
+  InlineButton,
+  InlineKeyboardMarkup,
+} from './bot-types.ts';
 
 export const BOT_PROFILE_NAME = 'Security & Betting Integrity Audit';
 
@@ -207,12 +167,6 @@ export const BOT_COMMANDS: readonly { command: string; description: string }[] =
   { command: 'status', description: 'Chat ID, automation monitor & snapshot diagnostics' },
   { command: 'help', description: 'List all commands & quick search tips' },
 ];
-
-function esc(v: unknown): string {
-  const s =
-    typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : '';
-  return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-}
 
 function numVal(v: unknown): number {
   const n = Number(v ?? 0);

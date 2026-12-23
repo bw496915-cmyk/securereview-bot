@@ -1,3 +1,4 @@
+import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import { readdir, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { detectDomainFromHostOrFlavor } from './domains.ts';
@@ -75,10 +76,6 @@ interface BundleFile {
 
 const BUNDLE_FILE_RE =
   /^(gslive-audit-bundle-|gsbuilder-audit-bundle-|ppm-audit-bundle-|gslive-player-deep-|gsbuilder-player-deep-).*\.json$/i;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function textOf(value: unknown): string {
   if (value === null || value === undefined) return '';

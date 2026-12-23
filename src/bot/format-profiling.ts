@@ -1,3 +1,4 @@
+import { escapeHtmlBasic as esc } from '../core/coerce.ts';
 import {
   buildCrossDomainPlayerProfile,
   resolveProfileIdentity,
@@ -12,14 +13,8 @@ import {
   type SliceDomainScope,
   type SliceSortField,
 } from '../audit/slice-analytics.ts';
-import type { BotResponse, BotRouteContext, InlineButton } from './audit-handlers.ts';
+import type { BotResponse, BotRouteContext, InlineButton } from './bot-types.ts';
 import { getOrBuildStoreProfilingDataset, type AuditBotStore, type CsvRecord } from './store.ts';
-
-function esc(v: unknown): string {
-  const s =
-    typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : '';
-  return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-}
 
 function numVal(v: unknown): number {
   const n = Number(v ?? 0);

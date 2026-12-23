@@ -1,3 +1,4 @@
+import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
 import { join } from 'node:path';
@@ -44,10 +45,6 @@ interface JsonRpcMessage {
   id?: unknown;
   method?: unknown;
   params?: unknown;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export function defaultAuditOutDir(env: McpEnv = process.env): string {

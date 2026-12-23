@@ -1,3 +1,4 @@
+import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -144,10 +145,6 @@ export const DEFAULT_CACHED_INVENTORY_PATH = resolve(
 
 export function defaultConnectionAuditReportPath(outDir: string): string {
   return resolve(outDir, 'cloudflare_connection_audit.json');
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
 function normHost(value: string): string {

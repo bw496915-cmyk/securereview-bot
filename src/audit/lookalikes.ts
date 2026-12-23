@@ -1,3 +1,4 @@
+import { toFiniteNumber as num } from '../core/coerce.ts';
 import type { AuditBotStore } from '../bot/store.ts';
 import {
   asAgentId,
@@ -11,11 +12,6 @@ import {
   type Score0To100,
   type UsdAmount,
 } from './branded.ts';
-
-function num(v: unknown): number {
-  const n = Number(v ?? 0);
-  return Number.isFinite(n) ? n : 0;
-}
 
 function quantile(sorted: readonly number[], q: number): number {
   if (sorted.length === 0) return 0;

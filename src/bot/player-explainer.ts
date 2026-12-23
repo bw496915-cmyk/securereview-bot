@@ -1,3 +1,4 @@
+import { toFiniteNumber as num } from '../core/coerce.ts';
 import type { AuditDomainId } from '../audit/domains.ts';
 import { getF402FlagCounts } from '../audit/fantasy402.ts';
 import type { AuditBotStore, CsvRecord } from './store.ts';
@@ -91,11 +92,6 @@ const PATTERN_LABELS: Record<string, string> = {
   stake_escalation: 'Stake escalation',
   high_velocity: 'High velocity',
 };
-
-function num(v: unknown): number {
-  const n = Number(v ?? 0);
-  return Number.isFinite(n) ? n : 0;
-}
 
 function money(v: number): string {
   const abs = Math.abs(Math.round(v)).toLocaleString('en-US');

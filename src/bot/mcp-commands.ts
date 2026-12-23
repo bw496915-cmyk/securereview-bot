@@ -24,7 +24,7 @@ import {
 } from '../mcp/cloudflare-audit.ts';
 import { findMcpServer, mcpCatalog } from '../mcp/registry.ts';
 import type { McpEnv } from '../mcp/types.ts';
-import type { BotResponse, BotRouteContext } from './audit-handlers.ts';
+import type { BotResponse, BotRouteContext } from './bot-types.ts';
 import { escapeHtml } from './branding.ts';
 import { applyConnectionAuditReport, type AuditBotStore } from './store.ts';
 

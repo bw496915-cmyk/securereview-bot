@@ -1,3 +1,5 @@
+import { isPlainRecord as isRecord } from '../core/coerce.ts';
+import { toFiniteNumber as num } from '../core/coerce.ts';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { MarketTemplate, NormalizedTicket } from './types.ts';
@@ -211,19 +213,10 @@ interface BucketAcc {
   marketNames: Map<string, number>;
 }
 
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
-}
-
 function str(v: unknown, fallback = ''): string {
   if (typeof v === 'string') return v.trim() || fallback;
   if (typeof v === 'number' && Number.isFinite(v)) return String(v);
   return fallback;
-}
-
-function num(v: unknown): number {
-  const n = Number(v ?? 0);
-  return Number.isFinite(n) ? n : 0;
 }
 
 function round2(n: number): number {

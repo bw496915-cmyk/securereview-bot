@@ -1,18 +1,9 @@
+import { escapeHtmlBasic as esc } from '../core/coerce.ts';
+import { toFiniteNumber as num } from '../core/coerce.ts';
 import { resolveAuditPolicy, tierForScore } from '../audit/policy.ts';
 import { CUSTOMER_RULE_INFO } from '../audit/customer-audit.ts';
-import type { BotResponse, BotRouteContext, InlineButton } from './audit-handlers.ts';
+import type { BotResponse, BotRouteContext, InlineButton } from './bot-types.ts';
 import type { AuditBotStore, CsvRecord } from './store.ts';
-
-function esc(v: unknown): string {
-  const s =
-    typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : '';
-  return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-}
-
-function num(v: unknown): number {
-  const n = Number(v ?? 0);
-  return Number.isFinite(n) ? n : 0;
-}
 
 function money(v: number): string {
   return (v < 0 ? '-$' : '$') + Math.abs(Math.round(v)).toLocaleString('en-US');

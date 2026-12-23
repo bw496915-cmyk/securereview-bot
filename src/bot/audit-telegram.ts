@@ -1,5 +1,5 @@
 import { basename } from 'node:path';
-import type { BotDocument, InlineKeyboardMarkup } from './audit-handlers.ts';
+import type { BotDocument, InlineKeyboardMarkup } from './bot-types.ts';
 
 export interface TelegramUpdate {
   update_id: number;

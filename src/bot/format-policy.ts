@@ -1,14 +1,9 @@
+import { escapeHtmlBasic as esc } from '../core/coerce.ts';
 import { AUDIT_POLICIES, type AuditPolicyOverrides } from '../audit/policy.ts';
 import { queryAuditPolicy } from '../audit/audit-tools.ts';
-import type { BotResponse, BotRouteContext } from './audit-handlers.ts';
+import type { BotResponse, BotRouteContext } from './bot-types.ts';
 import { handleCustomersCommand } from './format-customer-audit.ts';
 import type { AuditBotStore } from './store.ts';
-
-function esc(v: unknown): string {
-  const s =
-    typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? String(v) : '';
-  return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-}
 
 const PRESETS = ['balanced', 'conservative', 'aggressive'] as const;
 
