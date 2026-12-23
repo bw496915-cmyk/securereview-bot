@@ -439,13 +439,23 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
   const haptic = () => { try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light'); } catch {} };
   const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   const safeHex = (v) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : '';
+  const BUILTIN_DOMAIN_IDS = new Set(['gslive', 'gsbuilder', 'fantasy402']);
+  let _cachedBrandList = null;
+  let _cachedBrandMap = null;
   const domainBrandList = () => (state.domainCatalog && state.domainCatalog.domains) || DOMAIN_BRANDS;
   const domainBrand = (id) => {
     const clean = String(id || '').toLowerCase();
+    if (!clean) return null;
     const list = domainBrandList();
-    return list.find((d) => d.id === clean)
-      || list.find((d) => (d.aliases || []).includes(clean))
-      || null;
+    if (list !== _cachedBrandList || !_cachedBrandMap) {
+      _cachedBrandList = list;
+      _cachedBrandMap = new Map();
+      for (const d of list) {
+        _cachedBrandMap.set(String(d.id || '').toLowerCase(), d);
+        for (const a of d.aliases || []) _cachedBrandMap.set(String(a).toLowerCase(), d);
+      }
+    }
+    return _cachedBrandMap.get(clean) || null;
   };
   const domainLabel = (id) => { const b = domainBrand(id); return b ? ((b.emoji || '') + ' ' + (b.label || id)).trim() : id; };
   const domainEmoji = (id) => { const b = domainBrand(id); return (b && b.emoji) || '🔹'; };
@@ -578,7 +588,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
     const catalog = state.domainCatalog;
     let norm = 'all';
     if (clean && clean !== 'all' && clean !== 'both' && clean !== 'combined') {
-      const found = domainBrandList().find((d) => d.id === clean || (d.aliases || []).includes(clean));
+      const found = domainBrand(clean);
       if (found) norm = found.id;
     }
     state.domain = norm;
@@ -980,7 +990,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
       const sub = metrics.slice(1, 4).map((m) => esc(m.label) + ': <b>' + (m.format === 'percent' ? pct(stats[m.key] || 0) : Number(stats[m.key] || 0).toLocaleString()) + '</b>').join(' · ');
       return kpiCard(brand.id, domainLabel(brand.id), esc(value), sub);
     };
-    const extraDomainKpis = domainBrandList().filter((b) => !['gslive', 'gsbuilder', 'fantasy402'].includes(b.id)).map(genericKpi).join('');
+    const extraDomainKpis = domainBrandList().filter((b) => !BUILTIN_DOMAIN_IDS.has(b.id)).map(genericKpi).join('');
     const selectedDomainBrand = dom !== 'all' ? domainBrand(dom) : null;
     document.getElementById('ov-kpis').innerHTML =
       dom === 'gslive'
