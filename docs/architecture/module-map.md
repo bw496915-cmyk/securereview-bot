@@ -8,10 +8,10 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 205 (144 source, 61 test) |
-| Exported symbols (incl. re-exports) | 1114 |
-| Local exported functions / classes | 539 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 318 · 95 · 71 |
+| Modules scanned | 208 (146 source, 62 test) |
+| Exported symbols (incl. re-exports) | 1120 |
+| Local exported functions / classes | 542 functions · 10 classes |
+| Exported interfaces / type aliases / consts | 318 · 95 · 73 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **3** |
@@ -22,7 +22,7 @@
 | Duplicated private helper groups (≥3 modules) | 19 |
 | Static module-init circular import chains | **0** |
 | Lazy dynamic import() back-edge loops (no init deadlock; coupling smell) | **0** |
-| Proposed file moves in target layout | 92 |
+| Proposed file moves in target layout | 93 |
 
 ## 2. Branding & nominal brand inventory
 
@@ -201,7 +201,7 @@ _None._
 
 ## 4. Module inventory by architectural layer
 
-### `audit-engine` (53 modules)
+### `audit-engine` (55 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -240,6 +240,8 @@ _None._
 | `src/audit/ppm-html.ts` | 2644 | f:2 (total 2) | 2 / 3 | — |
 | `src/audit/ppm.ts` | 2520 | f:4 · I:15 (total 19) | 6 / 4 | — |
 | `src/audit/predictor.ts` | 765 | f:4 · I:12 · T:1 (total 17) | 2 / 1 | — |
+| `src/audit/profile-json-codec.test.ts` | 137 | — (total 0) | 0 / 1 | — |
+| `src/audit/profile-json-codec.ts` | 111 | f:3 · K:2 · R:1 (total 6) | 2 / 0 | — |
 | `src/audit/reconcile-atomic-fix.test.ts` | 174 | — (total 0) | 0 / 5 | — |
 | `src/audit/reconcile.ts` | 258 | f:1 · R:2 (total 3) | 2 / 1 | — |
 | `src/audit/reconciliation-basis.ts` | 33 | f:2 · T:1 · K:1 (total 4) | 3 / 0 | — |
@@ -284,7 +286,7 @@ _None._
 | `src/audit/profiling-engine.ts` | 1363 | f:14 · I:9 · T:1 · K:1 (total 25) | 6 / 10 | — |
 | `src/audit/profiling-output.ts` | 414 | f:3 · I:2 · K:2 (total 7) | 2 / 2 | — |
 | `src/audit/profiling.test.ts` | 651 | — (total 0) | 0 / 11 | — |
-| `src/audit/slice-analytics.ts` | 1024 | f:7 · I:8 · T:3 · K:2 (total 20) | 9 / 1 | — |
+| `src/audit/slice-analytics.ts` | 1024 | f:7 · I:8 · T:3 · K:2 (total 20) | 10 / 1 | — |
 
 ### `audit-tools-and-brands` (5 modules)
 
@@ -296,10 +298,11 @@ _None._
 | `src/audit/brand-etag-domain-skew.test.ts` | 100 | — (total 0) | 0 / 4 | — |
 | `src/audit/branded.ts` | 124 | f:19 · T:17 (total 36) | 6 / 0 | `Brand` |
 
-### `automation-scripts` (21 modules)
+### `automation-scripts` (22 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
+| `scripts/bench-profile-json-codec.ts` | 129 | — (total 0) | 0 / 2 | — |
 | `scripts/benchmark.ts` | 327 | f:3 · I:1 · T:1 · K:1 (total 6) | 0 / 5 | — |
 | `scripts/build-branding-showcase.test.ts` | 60 | — (total 0) | 0 / 1 | — |
 | `scripts/build-branding-showcase.ts` | 329 | f:4 (total 4) | 1 / 4 | `buildBrandingShowcaseHtml`, `checkBrandingShowcaseDrift` |
@@ -520,6 +523,7 @@ Goal: reduce flat `src/audit/` crowding, separate command views (`format-*` → 
 | `src/audit/ppm-html.ts` | `src/engine/ppm-html.ts` |
 | `src/audit/ppm.ts` | `src/engine/ppm.ts` |
 | `src/audit/predictor.ts` | `src/engine/predictor.ts` |
+| `src/audit/profile-json-codec.ts` | `src/engine/profile-json-codec.ts` |
 | `src/audit/profiling-cli.ts` | `src/profiling/profiling-cli.ts` |
 | `src/audit/profiling-data.ts` | `src/profiling/profiling-data.ts` |
 | `src/audit/profiling-engine.ts` | `src/profiling/profiling-engine.ts` |

@@ -26,15 +26,15 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 205,
-    "sourceModules": 144,
-    "testModules": 61,
-    "totalExportedSymbols": 1114,
-    "localFunctions": 539,
+    "modules": 208,
+    "sourceModules": 146,
+    "testModules": 62,
+    "totalExportedSymbols": 1120,
+    "localFunctions": 542,
     "classes": 10,
     "interfaces": 318,
     "typeAliases": 95,
-    "constExports": 71,
+    "constExports": 73,
     "brandedTypes": 16,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 3,
@@ -45,7 +45,7 @@
     "duplicatedHelpers": 19,
     "dependencyCycles": 0,
     "dynamicBackEdgeCycles": 0,
-    "proposedMoves": 92
+    "proposedMoves": 93
   },
   "branding": {
     "visual": [
@@ -1508,6 +1508,33 @@
       "externalImports": [],
       "fanIn": 0,
       "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bench-profile-json-codec",
+      "path": "scripts/bench-profile-json-codec.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 129,
+      "isTest": false,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/profile-json-codec",
+        "src/audit/slice-analytics"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:fs",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 2,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -6449,6 +6476,91 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/audit/profile-json-codec.test",
+      "path": "src/audit/profile-json-codec.test.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 137,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/profile-json-codec"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:fs",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/profile-json-codec",
+      "path": "src/audit/profile-json-codec.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 111,
+      "isTest": false,
+      "exportNames": [
+        "NDJSON_CONTENT_TYPE",
+        "PROFILE_STRING_KEYS",
+        "createProfileNdjsonStream",
+        "profileRowToJsonFast",
+        "profileRowsToJsonArrayFast",
+        "profileRowsToNdjsonBatches"
+      ],
+      "symbols": [
+        {
+          "name": "NDJSON_CONTENT_TYPE",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "PROFILE_STRING_KEYS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "createProfileNdjsonStream",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "profileRowToJsonFast",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "profileRowsToJsonArrayFast",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "profileRowsToNdjsonBatches",
+          "kind": "reexport",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 2,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/audit/profiling-cli",
       "path": "src/audit/profiling-cli.ts",
       "area": "src/audit",
@@ -7799,7 +7911,7 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 9,
+      "fanIn": 10,
       "fanOut": 1,
       "brandingSymbols": [],
       "bundledBytes": 69420,
@@ -13728,6 +13840,10 @@
       "to": "mcp-cli.ts"
     },
     {
+      "from": "scripts/bench-profile-json-codec.ts",
+      "to": "scripts/bench-profile-json-codec.ts"
+    },
+    {
       "from": "scripts/benchmark.ts",
       "to": "scripts/benchmark.ts"
     },
@@ -13930,6 +14046,10 @@
     {
       "from": "src/audit/predictor.ts",
       "to": "src/engine/predictor.ts"
+    },
+    {
+      "from": "src/audit/profile-json-codec.ts",
+      "to": "src/engine/profile-json-codec.ts"
     },
     {
       "from": "src/audit/profiling-cli.ts",
