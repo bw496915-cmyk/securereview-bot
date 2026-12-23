@@ -1126,7 +1126,7 @@ describe('Audit tool definitions and executors', () => {
 
   test('telegram_command allows read-only commands and blocks state-changing commands', async () => {
     const s = richStore();
-    const r = await runTelegramCommand(s, { command: 'anomalies pastpost' });
+    const r = await runTelegramCommand(s, { command: 'anomalies pastpost' }, routeBotMessage);
     expect(String(r.text)).toContain('Wager Integrity');
     expect(String(r.plainText)).toContain('Wager Integrity');
     expect((r.buttons as unknown[]).length).toBeGreaterThan(0);
@@ -1137,19 +1137,23 @@ describe('Audit tool definitions and executors', () => {
       ppmDossierPath: (id: string) => join(fixtureOutDir, 'ppm', id + '.html'),
       gsDossierPath: (id: string) => join(fixtureOutDir, 'gs', id + '.html'),
     });
-    const d = (await runTelegramCommand(dossierStore, {
-      command: '/dossier@securereview_bot P1',
-    })) as {
+    const d = (await runTelegramCommand(
+      dossierStore,
+      {
+        command: '/dossier@securereview_bot P1',
+      },
+      routeBotMessage,
+    )) as {
       documents: Array<{ filename: string; caption: string | null }>;
     };
     expect(d.documents.length).toBe(2);
     expect(d.documents[0]?.filename.endsWith('.html')).toBe(true);
 
     // gsbuilder domain adapter view + live alias + URL buttons (f402 manager)
-    await runTelegramCommand(s, { command: '/gsbuilder' });
-    await runTelegramCommand(s, { command: '/live' });
-    await runTelegramCommand(s, { command: '/help' });
-    const f402Cmd = await runTelegramCommand(s, { command: '/fantasy402 flags' });
+    await runTelegramCommand(s, { command: '/gsbuilder' }, routeBotMessage);
+    await runTelegramCommand(s, { command: '/live' }, routeBotMessage);
+    await runTelegramCommand(s, { command: '/help' }, routeBotMessage);
+    const f402Cmd = await runTelegramCommand(s, { command: '/fantasy402 flags' }, routeBotMessage);
     const flatButtons = (f402Cmd.buttons as Array<Array<{ url?: string }>>).flat();
     expect(
       flatButtons.some((b) => typeof b.url === 'string' && b.url.includes('fantasy402.com')),
@@ -1179,15 +1183,23 @@ describe('Audit tool definitions and executors', () => {
     const wq = queryWagerIssues(weird, { category: 'system_error', minSeverity: 'low' });
     expect(wq.totalMatched).toBe(2); // weird severity falls back to medium + bridge failing finding
 
-    await expect(runTelegramCommand(s, {})).rejects.toBeInstanceOf(AuditToolInputError);
-    await expect(runTelegramCommand(s, { command: '/runaudit' })).rejects.toThrow('allowlist');
-    await expect(runTelegramCommand(s, { command: '/watch P1' })).rejects.toThrow('allowlist');
-    await expect(runTelegramCommand(s, { command: '/mcp status' })).rejects.toThrow('allowlist');
+    await expect(runTelegramCommand(s, {}, routeBotMessage)).rejects.toBeInstanceOf(
+      AuditToolInputError,
+    );
+    await expect(runTelegramCommand(s, { command: '/runaudit' }, routeBotMessage)).rejects.toThrow(
+      'allowlist',
+    );
+    await expect(runTelegramCommand(s, { command: '/watch P1' }, routeBotMessage)).rejects.toThrow(
+      'allowlist',
+    );
+    await expect(
+      runTelegramCommand(s, { command: '/mcp status' }, routeBotMessage),
+    ).rejects.toThrow('allowlist');
   });
 
   test('callAuditTool dispatches every tool and validates inputs strictly', async () => {
     const s = richStore();
-    const ctx = { store: s, mcpEnv: {}, fetch: globalThis.fetch };
+    const ctx = { store: s, mcpEnv: {}, fetch: globalThis.fetch, routeBot: routeBotMessage };
     for (const def of AUDIT_TOOL_DEFINITIONS) {
       const args =
         def.name === 'telegram_command'

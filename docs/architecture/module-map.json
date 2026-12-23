@@ -1,27 +1,27 @@
 {
-  "generatedAt": "2026-12-23T03:21:59.127Z",
+  "generatedAt": "2026-12-23T03:33:16.754Z",
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 148,
-    "sourceModules": 109,
-    "testModules": 39,
-    "totalExportedSymbols": 927,
-    "localFunctions": 448,
+    "modules": 152,
+    "sourceModules": 112,
+    "testModules": 40,
+    "totalExportedSymbols": 937,
+    "localFunctions": 447,
     "classes": 10,
-    "interfaces": 276,
-    "typeAliases": 77,
-    "constExports": 62,
+    "interfaces": 277,
+    "typeAliases": 78,
+    "constExports": 61,
     "brandedTypes": 16,
     "visualBrandingSymbols": 21,
-    "exactDefinitionCollisions": 15,
+    "exactDefinitionCollisions": 11,
     "caseInsensitiveCollisions": 0,
-    "exportedInMultiple": 61,
+    "exportedInMultiple": 62,
     "brandTagCollisions": 0,
     "nearNamePairs": 3,
     "duplicatedHelpers": 17,
     "dependencyCycles": 0,
-    "dynamicBackEdgeCycles": 2,
-    "proposedMoves": 83
+    "dynamicBackEdgeCycles": 0,
+    "proposedMoves": 85
   },
   "branding": {
     "visual": [
@@ -213,15 +213,6 @@
   "collisions": {
     "exactDefinitions": [
       {
-        "name": "BOT_COMMANDS",
-        "kind": "exact-definition",
-        "locations": [
-          "src/bot/audit-handlers (const)",
-          "src/bot/branding (const)",
-          "src/bot/handlers (const)"
-        ]
-      },
-      {
         "name": "BOT_DESCRIPTION",
         "kind": "exact-definition",
         "locations": ["src/bot/audit-handlers (const)", "src/bot/handlers (const)"]
@@ -235,11 +226,6 @@
         "name": "BotDocument",
         "kind": "exact-definition",
         "locations": ["src/bot/bot-types (interface)", "src/bot/telegram (interface)"]
-      },
-      {
-        "name": "BotResponse",
-        "kind": "exact-definition",
-        "locations": ["src/bot/bot-types (interface)", "src/bot/bot-ui (type)"]
       },
       {
         "name": "InlineButton",
@@ -266,15 +252,6 @@
         "locations": ["src/bot/telegram (interface)", "src/bot/telegram-client (interface)"]
       },
       {
-        "name": "TelegramClient",
-        "kind": "exact-definition",
-        "locations": [
-          "src/bot/audit-telegram (class)",
-          "src/bot/telegram (class)",
-          "src/bot/telegram-client (class)"
-        ]
-      },
-      {
         "name": "TelegramMessage",
         "kind": "exact-definition",
         "locations": ["src/bot/telegram (interface)", "src/bot/telegram-client (interface)"]
@@ -283,20 +260,15 @@
         "name": "TelegramUpdate",
         "kind": "exact-definition",
         "locations": [
-          "src/bot/audit-telegram (interface)",
           "src/bot/telegram (interface)",
-          "src/bot/telegram-client (interface)"
+          "src/bot/telegram-client (interface)",
+          "src/bot/telegram-transport (interface)"
         ]
       },
       {
         "name": "TelegramUser",
         "kind": "exact-definition",
         "locations": ["src/bot/telegram (interface)", "src/bot/telegram-client (interface)"]
-      },
-      {
-        "name": "chunkMessage",
-        "kind": "exact-definition",
-        "locations": ["src/bot/audit-telegram (function)", "src/bot/telegram (function)"]
       },
       {
         "name": "helpText",
@@ -384,7 +356,7 @@
       {
         "name": "BOT_COMMANDS",
         "kind": "exported-in-multiple",
-        "locations": ["src/bot/audit-handlers", "src/bot/branding", "src/bot/handlers"]
+        "locations": ["src/bot/audit-handlers", "src/bot/commands"]
       },
       {
         "name": "BOT_DESCRIPTION",
@@ -404,7 +376,7 @@
       {
         "name": "BotResponse",
         "kind": "exported-in-multiple",
-        "locations": ["src/bot/audit-handlers", "src/bot/bot-types", "src/bot/bot-ui"]
+        "locations": ["src/bot/audit-handlers", "src/bot/bot-types"]
       },
       {
         "name": "BotRouteContext",
@@ -424,7 +396,12 @@
       {
         "name": "chunkMessage",
         "kind": "exported-in-multiple",
-        "locations": ["src/bot/audit-telegram", "src/bot/telegram"]
+        "locations": [
+          "src/bot/audit-telegram",
+          "src/bot/telegram",
+          "src/bot/telegram-client",
+          "src/bot/telegram-transport"
+        ]
       },
       {
         "name": "CsvRow",
@@ -587,6 +564,15 @@
         "locations": ["index", "src/audit/run"]
       },
       {
+        "name": "TelegramApiError",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "src/bot/automation-telegram-client",
+          "src/bot/telegram-client",
+          "src/bot/telegram-transport"
+        ]
+      },
+      {
         "name": "TelegramCallbackQuery",
         "kind": "exported-in-multiple",
         "locations": ["src/bot/telegram", "src/bot/telegram-client"]
@@ -599,17 +585,27 @@
       {
         "name": "TelegramClient",
         "kind": "exported-in-multiple",
-        "locations": ["src/bot/audit-telegram", "src/bot/telegram", "src/bot/telegram-client"]
+        "locations": ["src/bot/audit-telegram", "src/bot/telegram-client"]
       },
       {
         "name": "TelegramMessage",
         "kind": "exported-in-multiple",
-        "locations": ["src/bot/telegram", "src/bot/telegram-client"]
+        "locations": [
+          "src/bot/automation-telegram-client",
+          "src/bot/telegram",
+          "src/bot/telegram-client"
+        ]
       },
       {
         "name": "TelegramUpdate",
         "kind": "exported-in-multiple",
-        "locations": ["src/bot/audit-telegram", "src/bot/telegram", "src/bot/telegram-client"]
+        "locations": [
+          "src/bot/audit-telegram",
+          "src/bot/automation-telegram-client",
+          "src/bot/telegram",
+          "src/bot/telegram-client",
+          "src/bot/telegram-transport"
+        ]
       },
       {
         "name": "TelegramUser",
@@ -818,24 +814,7 @@
       }
     ],
     "cycles": [],
-    "dynamicBackEdgeCycles": [
-      {
-        "modules": [
-          "src/audit/audit-tools",
-          "src/bot/audit-handlers",
-          "src/bot/format-anomalies",
-          "src/audit/audit-tools"
-        ]
-      },
-      {
-        "modules": [
-          "src/audit/audit-tools",
-          "src/bot/audit-handlers",
-          "src/bot/format-policy",
-          "src/audit/audit-tools"
-        ]
-      }
-    ],
+    "dynamicBackEdgeCycles": [],
     "barrelStarOverlaps": []
   },
   "modules": [
@@ -1290,7 +1269,7 @@
       "path": "scripts/build-module-map.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 944,
+      "lineCount": 947,
       "isTest": false,
       "exportNames": [
         "CollisionGroup",
@@ -1696,7 +1675,7 @@
       "path": "src/audit/audit-tools.test.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 1582,
+      "lineCount": 1594,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -1722,11 +1701,12 @@
       "path": "src/audit/audit-tools.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 2611,
+      "lineCount": 2631,
       "isTest": false,
       "exportNames": [
         "AuditToolContext",
         "AuditToolInputError",
+        "BotRouterFn",
         "SeverityLabel",
         "WagerIssueFinding",
         "WagerIssuesQuery",
@@ -1755,6 +1735,11 @@
           "name": "AuditToolInputError",
           "kind": "class",
           "isTypeOnly": false
+        },
+        {
+          "name": "BotRouterFn",
+          "kind": "type",
+          "isTypeOnly": true
         },
         {
           "name": "SeverityLabel",
@@ -1858,9 +1843,9 @@
         "src/mcp/cloudflare-audit",
         "src/mcp/manager-tools-session"
       ],
-      "dynamicLocalImports": ["src/bot/audit-handlers"],
+      "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 13,
+      "fanIn": 14,
       "fanOut": 13,
       "brandingSymbols": []
     },
@@ -3250,7 +3235,7 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 20,
+      "fanIn": 21,
       "fanOut": 5,
       "brandingSymbols": [
         "AUDIT_DOMAIN_BRANDING",
@@ -6301,7 +6286,7 @@
       "path": "src/bot/audit-handlers.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 3454,
+      "lineCount": 3366,
       "isTest": false,
       "exportNames": [
         "BOT_COMMANDS",
@@ -6319,7 +6304,7 @@
       "symbols": [
         {
           "name": "BOT_COMMANDS",
-          "kind": "const",
+          "kind": "reexport",
           "isTypeOnly": false
         },
         {
@@ -6377,6 +6362,7 @@
       "localImports": [
         "src/audit/cluster-id",
         "src/audit/domains",
+        "src/bot/commands",
         "src/bot/format-anomalies",
         "src/bot/format-customer-audit",
         "src/bot/format-fantasy402",
@@ -6390,8 +6376,8 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": ["node:fs", "node:path"],
-      "fanIn": 14,
-      "fanOut": 12,
+      "fanIn": 17,
+      "fanOut": 14,
       "brandingSymbols": []
     },
     {
@@ -6399,32 +6385,32 @@
       "path": "src/bot/audit-telegram.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 268,
+      "lineCount": 4,
       "isTest": false,
       "exportNames": ["TelegramClient", "TelegramUpdate", "chunkMessage"],
       "symbols": [
         {
           "name": "TelegramClient",
-          "kind": "class",
+          "kind": "reexport",
           "isTypeOnly": false
         },
         {
           "name": "TelegramUpdate",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "chunkMessage",
-          "kind": "function",
+          "kind": "reexport",
           "isTypeOnly": false
         }
       ],
       "starReExports": [],
-      "localImports": [],
+      "localImports": ["src/bot/telegram-client", "src/bot/telegram-transport"],
       "dynamicLocalImports": [],
-      "externalImports": ["node:path"],
-      "fanIn": 3,
-      "fanOut": 0,
+      "externalImports": [],
+      "fanIn": 4,
+      "fanOut": 2,
       "brandingSymbols": []
     },
     {
@@ -6480,6 +6466,49 @@
       "externalImports": ["bun:test"],
       "fanIn": 0,
       "fanOut": 3,
+      "brandingSymbols": []
+    },
+    {
+      "id": "src/bot/automation-telegram-client",
+      "path": "src/bot/automation-telegram-client.ts",
+      "area": "src/bot",
+      "layer": "bot-runtime-store",
+      "lineCount": 120,
+      "isTest": false,
+      "exportNames": [
+        "AutomationTelegramClient",
+        "TelegramApiError",
+        "TelegramMessage",
+        "TelegramUpdate"
+      ],
+      "symbols": [
+        {
+          "name": "AutomationTelegramClient",
+          "kind": "class",
+          "isTypeOnly": false
+        },
+        {
+          "name": "TelegramApiError",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "TelegramMessage",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "TelegramUpdate",
+          "kind": "reexport",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": ["src/bot/telegram-transport"],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 2,
+      "fanOut": 2,
       "brandingSymbols": []
     },
     {
@@ -6613,7 +6642,7 @@
       "path": "src/bot/bot-types.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 59,
+      "lineCount": 58,
       "isTest": false,
       "exportNames": [
         "BotDocument",
@@ -6665,9 +6694,9 @@
       "lineCount": 94,
       "isTest": false,
       "exportNames": [
+        "AutomationBotResponse",
         "BotContext",
         "BotDocumentResponse",
-        "BotResponse",
         "BotTextResponse",
         "button",
         "getMiniappUrl",
@@ -6680,6 +6709,11 @@
       ],
       "symbols": [
         {
+          "name": "AutomationBotResponse",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
           "name": "BotContext",
           "kind": "interface",
           "isTypeOnly": true
@@ -6687,11 +6721,6 @@
         {
           "name": "BotDocumentResponse",
           "kind": "interface",
-          "isTypeOnly": true
-        },
-        {
-          "name": "BotResponse",
-          "kind": "type",
           "isTypeOnly": true
         },
         {
@@ -6770,11 +6799,10 @@
       "path": "src/bot/branding.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 157,
+      "lineCount": 123,
       "isTest": false,
       "exportNames": [
         "BOT_BRAND",
-        "BOT_COMMANDS",
         "BotCommandDefinition",
         "brandFooter",
         "brandMessage",
@@ -6790,11 +6818,6 @@
       "symbols": [
         {
           "name": "BOT_BRAND",
-          "kind": "const",
-          "isTypeOnly": false
-        },
-        {
-          "name": "BOT_COMMANDS",
           "kind": "const",
           "isTypeOnly": false
         },
@@ -6861,6 +6884,29 @@
       "fanIn": 13,
       "fanOut": 0,
       "brandingSymbols": ["BOT_BRAND", "brandFooter", "brandMessage"]
+    },
+    {
+      "id": "src/bot/commands",
+      "path": "src/bot/commands.ts",
+      "area": "src/bot",
+      "layer": "bot-handlers-core",
+      "lineCount": 98,
+      "isTest": false,
+      "exportNames": ["BOT_COMMANDS"],
+      "symbols": [
+        {
+          "name": "BOT_COMMANDS",
+          "kind": "const",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": ["src/audit/domains"],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 2,
+      "fanOut": 1,
+      "brandingSymbols": []
     },
     {
       "id": "src/bot/connections.test",
@@ -7630,7 +7676,7 @@
       "lineCount": 2827,
       "isTest": false,
       "exportNames": [
-        "BOT_COMMANDS",
+        "AUTOMATION_BOT_COMMANDS",
         "BOT_DESCRIPTION",
         "BOT_SHORT_DESCRIPTION",
         "BotRuntimeConfig",
@@ -7640,7 +7686,7 @@
       ],
       "symbols": [
         {
-          "name": "BOT_COMMANDS",
+          "name": "AUTOMATION_BOT_COMMANDS",
           "kind": "const",
           "isTypeOnly": false
         },
@@ -7975,7 +8021,7 @@
       "path": "src/bot/policy-bot.test.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 122,
+      "lineCount": 126,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -7997,7 +8043,7 @@
       "path": "src/bot/profile-power.test.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 280,
+      "lineCount": 286,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -8262,10 +8308,10 @@
         "src/bot/audit-commands",
         "src/bot/audit-workspace",
         "src/bot/automation",
+        "src/bot/automation-telegram-client",
         "src/bot/bot-ui",
         "src/bot/branding",
-        "src/bot/instance-lock",
-        "src/bot/telegram-client"
+        "src/bot/instance-lock"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
@@ -8278,7 +8324,7 @@
       "path": "src/bot/telegram-client.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 237,
+      "lineCount": 242,
       "isTest": false,
       "exportNames": [
         "InlineKeyboardButton",
@@ -8291,7 +8337,8 @@
         "TelegramClient",
         "TelegramMessage",
         "TelegramUpdate",
-        "TelegramUser"
+        "TelegramUser",
+        "chunkMessage"
       ],
       "symbols": [
         {
@@ -8311,7 +8358,7 @@
         },
         {
           "name": "TelegramApiError",
-          "kind": "class",
+          "kind": "reexport",
           "isTypeOnly": false
         },
         {
@@ -8348,13 +8395,82 @@
           "name": "TelegramUser",
           "kind": "interface",
           "isTypeOnly": true
+        },
+        {
+          "name": "chunkMessage",
+          "kind": "reexport",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": ["src/bot/telegram-transport"],
+      "dynamicLocalImports": [],
+      "externalImports": ["node:path"],
+      "fanIn": 2,
+      "fanOut": 3,
+      "brandingSymbols": []
+    },
+    {
+      "id": "src/bot/telegram-transport.test",
+      "path": "src/bot/telegram-transport.test.ts",
+      "area": "src/bot",
+      "layer": "bot-handlers-core",
+      "lineCount": 124,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/audit-tools",
+        "src/bot/audit-handlers",
+        "src/bot/audit-telegram",
+        "src/bot/automation-telegram-client",
+        "src/bot/commands",
+        "src/bot/telegram-client",
+        "src/bot/telegram-transport",
+        "src/test-support/test-store"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": ["bun:test"],
+      "fanIn": 0,
+      "fanOut": 8,
+      "brandingSymbols": []
+    },
+    {
+      "id": "src/bot/telegram-transport",
+      "path": "src/bot/telegram-transport.ts",
+      "area": "src/bot",
+      "layer": "bot-handlers-core",
+      "lineCount": 146,
+      "isTest": false,
+      "exportNames": ["TelegramApiError", "TelegramTransport", "TelegramUpdate", "chunkMessage"],
+      "symbols": [
+        {
+          "name": "TelegramApiError",
+          "kind": "class",
+          "isTypeOnly": false
+        },
+        {
+          "name": "TelegramTransport",
+          "kind": "class",
+          "isTypeOnly": false
+        },
+        {
+          "name": "TelegramUpdate",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "chunkMessage",
+          "kind": "function",
+          "isTypeOnly": false
         }
       ],
       "starReExports": [],
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 1,
+      "fanIn": 5,
       "fanOut": 0,
       "brandingSymbols": []
     },
@@ -8363,16 +8479,16 @@
       "path": "src/bot/telegram.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 263,
+      "lineCount": 106,
       "isTest": false,
       "exportNames": [
         "BotDocument",
         "InlineButton",
         "InlineKeyboardMarkup",
+        "TelegramAdminClient",
         "TelegramBotCommand",
         "TelegramCallbackQuery",
         "TelegramChat",
-        "TelegramClient",
         "TelegramMessage",
         "TelegramUpdate",
         "TelegramUser",
@@ -8396,6 +8512,11 @@
           "isTypeOnly": true
         },
         {
+          "name": "TelegramAdminClient",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
           "name": "TelegramBotCommand",
           "kind": "interface",
           "isTypeOnly": true
@@ -8409,11 +8530,6 @@
           "name": "TelegramChat",
           "kind": "interface",
           "isTypeOnly": true
-        },
-        {
-          "name": "TelegramClient",
-          "kind": "class",
-          "isTypeOnly": false
         },
         {
           "name": "TelegramMessage",
@@ -8432,7 +8548,7 @@
         },
         {
           "name": "chunkMessage",
-          "kind": "function",
+          "kind": "reexport",
           "isTypeOnly": false
         },
         {
@@ -8442,11 +8558,11 @@
         }
       ],
       "starReExports": [],
-      "localImports": [],
+      "localImports": ["src/bot/telegram-transport"],
       "dynamicLocalImports": [],
-      "externalImports": ["node:path"],
+      "externalImports": [],
       "fanIn": 1,
-      "fanOut": 0,
+      "fanOut": 1,
       "brandingSymbols": []
     },
     {
@@ -8454,7 +8570,7 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 1820,
+      "lineCount": 1822,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
@@ -8506,6 +8622,7 @@
         "src/audit/lookalikes",
         "src/audit/policy",
         "src/audit/profiling-data",
+        "src/bot/audit-handlers",
         "src/bot/export-bundle",
         "src/bot/miniapp-html",
         "src/bot/player-explainer",
@@ -8517,7 +8634,7 @@
       "dynamicLocalImports": [],
       "externalImports": ["node:crypto", "node:fs", "node:fs/promises", "node:os", "node:path"],
       "fanIn": 17,
-      "fanOut": 15,
+      "fanOut": 16,
       "brandingSymbols": ["startMiniAppServer"]
     },
     {
@@ -8634,7 +8751,7 @@
       "path": "src/mcp/audit-server.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 243,
+      "lineCount": 245,
       "isTest": false,
       "exportNames": [
         "AUDIT_MCP_SERVER_INFO",
@@ -8686,13 +8803,14 @@
       "localImports": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
+        "src/bot/audit-handlers",
         "src/bot/store",
         "src/core/coerce"
       ],
       "dynamicLocalImports": [],
       "externalImports": ["node:path", "node:readline"],
       "fanIn": 2,
-      "fanOut": 4,
+      "fanOut": 5,
       "brandingSymbols": ["startAuditMcpStdioServer"]
     },
     {
@@ -9460,7 +9578,7 @@
       "localImports": ["src/bot/store"],
       "dynamicLocalImports": [],
       "externalImports": ["node:fs", "node:fs/promises", "node:os", "node:path"],
-      "fanIn": 8,
+      "fanIn": 9,
       "fanOut": 1,
       "brandingSymbols": []
     }
@@ -9747,6 +9865,10 @@
       "to": "src/bot/audit-workspace.ts"
     },
     {
+      "from": "src/bot/automation-telegram-client.ts",
+      "to": "src/runtime/automation-telegram-client.ts"
+    },
+    {
       "from": "src/bot/automation.ts",
       "to": "src/runtime/automation.ts"
     },
@@ -9761,6 +9883,10 @@
     {
       "from": "src/bot/branding.ts",
       "to": "src/branding/telegram.ts"
+    },
+    {
+      "from": "src/bot/commands.ts",
+      "to": "src/bot/commands.ts"
     },
     {
       "from": "src/bot/customer-audit-service.ts",
@@ -9857,6 +9983,10 @@
     {
       "from": "src/bot/telegram-client.ts",
       "to": "src/telegram/telegram-client.ts"
+    },
+    {
+      "from": "src/bot/telegram-transport.ts",
+      "to": "src/telegram/telegram-transport.ts"
     },
     {
       "from": "src/bot/telegram.ts",

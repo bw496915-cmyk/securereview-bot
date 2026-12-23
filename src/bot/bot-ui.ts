@@ -13,7 +13,7 @@ export interface BotDocumentResponse {
   caption: string;
 }
 
-export type BotResponse = BotTextResponse | BotDocumentResponse;
+export type AutomationBotResponse = BotTextResponse | BotDocumentResponse;
 
 export interface BotContext {
   chatId: number;

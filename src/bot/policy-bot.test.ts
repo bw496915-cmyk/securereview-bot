@@ -76,7 +76,11 @@ describe('/policy bot command and policy-aware /customers & API', () => {
 
   test('MCP telegram_command allows /policy and HTTP exposes policy customers & manifest', async () => {
     const store = await seedStore();
-    const viaMcp = await runTelegramCommand(store, { command: '/policy aggressive' });
+    const viaMcp = await runTelegramCommand(
+      store,
+      { command: '/policy aggressive' },
+      routeBotMessage,
+    );
     expect(viaMcp.plainText).toContain('Audit Policy');
 
     const handler = createMiniAppFetchHandler({

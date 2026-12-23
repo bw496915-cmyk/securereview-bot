@@ -538,7 +538,7 @@ describe('canonical profiling data, 19-dim slices, and cross-domain integration'
       const tgTool = (await callAuditTool(
         'telegram_command',
         { command: '/profile SHARP77_0' },
-        { store },
+        { store, routeBot: routeBotMessage },
       )) as { plainText: string };
       expect(tgTool.plainText).toContain('SHARP77');
 

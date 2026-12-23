@@ -1,3 +1,4 @@
+import { routeBotMessage } from './audit-handlers.ts';
 import { buildAuditExportBundle } from './export-bundle.ts';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { existsSync, statSync } from 'node:fs';
@@ -676,6 +677,7 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
             store,
             mcpEnv: options.mcpEnv,
             fetch: options.mcpFetch,
+            routeBot: routeBotMessage,
           },
         );
         return json({ ok: true, tool: name, result, loadedAt: store.loadedAt });
@@ -947,7 +949,7 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
         const result = await callAuditTool(
           'manager_tools_session',
           { action, domain, limit },
-          { store, mcpEnv: options.mcpEnv, fetch: options.mcpFetch },
+          { store, mcpEnv: options.mcpEnv, fetch: options.mcpFetch, routeBot: routeBotMessage },
         );
         return json({ updatedAt: store.snapshotUpdatedAt, ...(result as Record<string, unknown>) });
       } catch (error) {

@@ -17,40 +17,6 @@ export interface BotCommandDefinition {
   description: string;
 }
 
-export const BOT_COMMANDS: readonly BotCommandDefinition[] = [
-  { command: 'start', description: 'Open the branded audit home and quick actions' },
-  { command: 'summary', description: 'Run-level gsLive + gsBuilder audit summary' },
-  { command: 'gslive', description: 'gsLive in-play domain overview & alerts' },
-  { command: 'gsbuilder', description: 'gsBuilder (Props & Parlays / PPM) domain audit' },
-  { command: 'players', description: 'Top flagged players and risk scores' },
-  { command: 'player', description: 'Full dossier card: /player <playerId>' },
-  { command: 'alerts', description: 'Player alert candidates only' },
-  { command: 'issues', description: 'Deterministic issues and rule-code breakdown' },
-  { command: 'clusters', description: 'Multi-issue event incident clusters' },
-  { command: 'markets', description: 'Market registry and per-market audit: /markets [marketId]' },
-  { command: 'settlement', description: 'Independent settlement oracle: /settlement [marketId]' },
-  { command: 'reconcile', description: 'Player and summary reconciliation status' },
-  { command: 'clv', description: 'CLV coverage and price-movement proxy' },
-  { command: 'replay', description: 'Chronological replay and alert lift' },
-  { command: 'predictions', description: 'Pattern and snapshot model backtests' },
-  { command: 'forensics', description: 'Deep player forensics: /forensics <playerId>' },
-  { command: 'gsbuilder', description: 'gsBuilder (props, parlays & PPM) domain rollup' },
-  { command: 'gslive', description: 'gsLive Live (in-play) domain rollup' },
-  { command: 'patterns', description: 'Pattern catalog and archetypes' },
-  { command: 'linkage', description: 'Account-linkage clusters and shadow peers' },
-  { command: 'microstructure', description: 'Collar evasion, limit sizing, and sharp execution' },
-  { command: 'ppm', description: 'Alias for /gsbuilder (PPM prematch/props audit)' },
-  { command: 'betlogs', description: 'Deep betlog telemetry and bot-delay audit' },
-  { command: 'search', description: 'Search players, events, markets, and rule codes' },
-  { command: 'export', description: 'Send a report artifact: /export <filename>' },
-  { command: 'status', description: 'Workspace, cache, and generation status' },
-  { command: 'automation', description: 'Auto-grading, backtest refresh and alert monitor status' },
-  { command: 'miniapp', description: 'Open the Audit Mini App dashboard' },
-  { command: 'refresh', description: 'Re-run the audit and refresh cached data' },
-  { command: 'id', description: 'Show Telegram chat and user IDs' },
-  { command: 'help', description: 'Command guide and quick actions' },
-];
-
 export function escapeHtml(value: unknown): string {
   const text =
     typeof value === 'string'

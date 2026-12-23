@@ -10,7 +10,7 @@ import {
   type InlineKeyboardMarkup,
   type TelegramBotCommand,
   type TelegramCallbackQuery,
-  type TelegramClient,
+  type TelegramAdminClient,
   type TelegramMessage,
   type TelegramUpdate,
 } from './telegram.ts';
@@ -29,7 +29,7 @@ export const BOT_DESCRIPTION = [
   '• Prioritized trader remediation specs & HTML/CSV exports',
 ].join('\n');
 
-export const BOT_COMMANDS: readonly TelegramBotCommand[] = [
+export const AUTOMATION_BOT_COMMANDS: readonly TelegramBotCommand[] = [
   { command: 'start', description: 'Open interactive audit command center' },
   { command: 'menu', description: 'Show interactive audit module menu' },
   { command: 'summary', description: 'Full gsLive + PPM executive audit snapshot' },
@@ -189,8 +189,8 @@ function backToMenuRow(...extra: InlineButton[]): InlineButton[] {
   return [...extra, { text: '🏠 Main Menu', callback_data: 'm:menu' }];
 }
 
-export async function syncBotProfile(client: TelegramClient): Promise<{
-  bot: Awaited<ReturnType<TelegramClient['getMe']>>;
+export async function syncBotProfile(client: TelegramAdminClient): Promise<{
+  bot: Awaited<ReturnType<TelegramAdminClient['getMe']>>;
   commandsRegistered: number;
   webhookUrl: string;
 }> {
@@ -199,25 +199,25 @@ export async function syncBotProfile(client: TelegramClient): Promise<{
     await client.deleteWebhook(false);
   }
   await Promise.all([
-    client.setMyCommands(BOT_COMMANDS),
+    client.setMyCommands(AUTOMATION_BOT_COMMANDS),
     client.setMyShortDescription(BOT_SHORT_DESCRIPTION),
     client.setMyDescription(BOT_DESCRIPTION),
   ]);
   return {
     bot,
-    commandsRegistered: BOT_COMMANDS.length,
+    commandsRegistered: AUTOMATION_BOT_COMMANDS.length,
     webhookUrl: wh.url ?? '',
   };
 }
 
 export class SecurityAuditBot {
-  private readonly client: TelegramClient;
+  private readonly client: TelegramAdminClient;
   private readonly config: BotRuntimeConfig;
   private readonly subscribers = new Set<number>();
   private subscribersLoaded = false;
   private auditInFlight = false;
 
-  constructor(client: TelegramClient, config: BotRuntimeConfig) {
+  constructor(client: TelegramAdminClient, config: BotRuntimeConfig) {
     this.client = client;
     this.config = config;
   }

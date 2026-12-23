@@ -7,21 +7,21 @@
 
 | Metric                                                                   | Value                      |
 | ------------------------------------------------------------------------ | -------------------------- |
-| Modules scanned                                                          | 148 (109 source, 39 test)  |
-| Exported symbols (incl. re-exports)                                      | 927                        |
-| Local exported functions / classes                                       | 448 functions · 10 classes |
-| Exported interfaces / type aliases / consts                              | 276 · 77 · 62              |
+| Modules scanned                                                          | 152 (112 source, 40 test)  |
+| Exported symbols (incl. re-exports)                                      | 937                        |
+| Local exported functions / classes                                       | 447 functions · 10 classes |
+| Exported interfaces / type aliases / consts                              | 277 · 78 · 61              |
 | Nominal branded types (Brand<T, Tag>)                                    | 16                         |
 | Visual branding / palette symbols                                        | 21                         |
-| Exact exported-definition collisions                                     | **15**                     |
+| Exact exported-definition collisions                                     | **11**                     |
 | Case-insensitive collisions                                              | **0**                      |
-| Same name exported from multiple modules (incl. aliases)                 | **61**                     |
+| Same name exported from multiple modules (incl. aliases)                 | **62**                     |
 | Brand tag literal collisions                                             | **0**                      |
 | Near-name pairs (edit distance 1–2)                                      | 3                          |
 | Duplicated private helper groups (≥3 modules)                            | 17                         |
 | Static module-init circular import chains                                | **0**                      |
-| Lazy dynamic import() back-edge loops (no init deadlock; coupling smell) | **2**                      |
-| Proposed file moves in target layout                                     | 83                         |
+| Lazy dynamic import() back-edge loops (no init deadlock; coupling smell) | **0**                      |
+| Proposed file moves in target layout                                     | 85                         |
 
 ## 2. Branding & nominal brand inventory
 
@@ -82,20 +82,16 @@
 
 ### Exact local definition name collisions (same symbol defined in multiple modules)
 
-- **`BOT_COMMANDS`** — `src/bot/audit-handlers (const)` · `src/bot/branding (const)` · `src/bot/handlers (const)`
 - **`BOT_DESCRIPTION`** — `src/bot/audit-handlers (const)` · `src/bot/handlers (const)`
 - **`BOT_SHORT_DESCRIPTION`** — `src/bot/audit-handlers (const)` · `src/bot/handlers (const)`
 - **`BotDocument`** — `src/bot/bot-types (interface)` · `src/bot/telegram (interface)`
-- **`BotResponse`** — `src/bot/bot-types (interface)` · `src/bot/bot-ui (type)`
 - **`InlineButton`** — `src/bot/bot-types (interface)` · `src/bot/telegram (interface)`
 - **`InlineKeyboardMarkup`** — `src/bot/bot-types (interface)` · `src/bot/telegram (interface)` · `src/bot/telegram-client (type)`
 - **`TelegramCallbackQuery`** — `src/bot/telegram (interface)` · `src/bot/telegram-client (interface)`
 - **`TelegramChat`** — `src/bot/telegram (interface)` · `src/bot/telegram-client (interface)`
-- **`TelegramClient`** — `src/bot/audit-telegram (class)` · `src/bot/telegram (class)` · `src/bot/telegram-client (class)`
 - **`TelegramMessage`** — `src/bot/telegram (interface)` · `src/bot/telegram-client (interface)`
-- **`TelegramUpdate`** — `src/bot/audit-telegram (interface)` · `src/bot/telegram (interface)` · `src/bot/telegram-client (interface)`
+- **`TelegramUpdate`** — `src/bot/telegram (interface)` · `src/bot/telegram-client (interface)` · `src/bot/telegram-transport (interface)`
 - **`TelegramUser`** — `src/bot/telegram (interface)` · `src/bot/telegram-client (interface)`
-- **`chunkMessage`** — `src/bot/audit-telegram (function)` · `src/bot/telegram (function)`
 - **`helpText`** — `audit-cli (function)` · `scripts/new-domain (function)`
 
 ### Case-insensitive exported name collisions
@@ -119,15 +115,15 @@ _No case-only collisions found._
 - **`AuditReportStore`** (2) — `src/bot/snapshot-store` · `src/bot/store`
 - **`AuditSnapshot`** (2) — `src/bot/snapshot-store` · `src/bot/store`
 - **`BadgeImageFormat`** (2) — `index` · `src/audit/domain-art`
-- **`BOT_COMMANDS`** (3) — `src/bot/audit-handlers` · `src/bot/branding` · `src/bot/handlers`
+- **`BOT_COMMANDS`** (2) — `src/bot/audit-handlers` · `src/bot/commands`
 - **`BOT_DESCRIPTION`** (2) — `src/bot/audit-handlers` · `src/bot/handlers`
 - **`BOT_SHORT_DESCRIPTION`** (2) — `src/bot/audit-handlers` · `src/bot/handlers`
 - **`BotDocument`** (3) — `src/bot/audit-handlers` · `src/bot/bot-types` · `src/bot/telegram`
-- **`BotResponse`** (3) — `src/bot/audit-handlers` · `src/bot/bot-types` · `src/bot/bot-ui`
+- **`BotResponse`** (2) — `src/bot/audit-handlers` · `src/bot/bot-types`
 - **`BotRouteContext`** (2) — `src/bot/audit-handlers` · `src/bot/bot-types`
 - **`buildLookalikeExplanation`** (2) — `index` · `src/audit/lookalikes-tool`
 - **`callAuditTool`** (2) — `index` · `src/audit/audit-tools`
-- **`chunkMessage`** (2) — `src/bot/audit-telegram` · `src/bot/telegram`
+- **`chunkMessage`** (4) — `src/bot/audit-telegram` · `src/bot/telegram` · `src/bot/telegram-client` · `src/bot/telegram-transport`
 - **`CsvRow`** (2) — `src/bot/snapshot-store` · `src/bot/store`
 - **`CustomerPatternsCache`** (2) — `src/audit/customer-audit` · `src/audit/profiling-data`
 - **`DomainAdapter`** (2) — `src/audit/domain-adapters/types` · `src/audit/domains`
@@ -159,11 +155,11 @@ _No case-only collisions found._
 - **`ResolvedDomainBranding`** (3) — `index` · `src/audit/domain-adapters/types` · `src/audit/domains`
 - **`rgbChannels`** (2) — `index` · `src/audit/domain-art`
 - **`runAudit`** (2) — `index` · `src/audit/run`
+- **`TelegramApiError`** (3) — `src/bot/automation-telegram-client` · `src/bot/telegram-client` · `src/bot/telegram-transport`
 - **`TelegramCallbackQuery`** (2) — `src/bot/telegram` · `src/bot/telegram-client`
 - **`TelegramChat`** (2) — `src/bot/telegram` · `src/bot/telegram-client`
-- **`TelegramClient`** (3) — `src/bot/audit-telegram` · `src/bot/telegram` · `src/bot/telegram-client`
-- **`TelegramMessage`** (2) — `src/bot/telegram` · `src/bot/telegram-client`
-- **`TelegramUpdate`** (3) — `src/bot/audit-telegram` · `src/bot/telegram` · `src/bot/telegram-client`
+- **`TelegramClient`** (2) — `src/bot/audit-telegram` · `src/bot/telegram-client`
+- **`TelegramMessage`** (3) — `src/bot/automation-telegram-client` · `src/bot/telegram` · `src/bot/telegram-client`
 
 ### Nominal brand tag literal collisions (two types sharing a Brand tag string)
 
@@ -205,8 +201,7 @@ _No static circular local import cycles found._
 
 ### Lazy dynamic import() back-edge loops (static + dynamic graph; safe at init, still a layering smell)
 
-- src/audit/audit-tools → src/bot/audit-handlers → src/bot/format-anomalies → src/audit/audit-tools
-- src/audit/audit-tools → src/bot/audit-handlers → src/bot/format-policy → src/audit/audit-tools
+_None._
 
 ## 4. Module inventory by architectural layer
 
@@ -227,7 +222,7 @@ _No static circular local import cycles found._
 | `src/audit/domain-art.test.ts`               | 186   | — (total 0)                                                | 0 / 4            | —                                                                   |
 | `src/audit/domain-art.ts`                    | 422   | f:7 · I:1 · T:1 · K:2 (total 11)                           | 6 / 1            | `APP_ICON_SIZES`, `BRAND_BADGE_SIZES`, `clampBrandImageSize` … (+1) |
 | `src/audit/domain-branding.test.ts`          | 91    | — (total 0)                                                | 0 / 4            | —                                                                   |
-| `src/audit/domains.ts`                       | 221   | f:12 · T:2 · K:6 · R:15 (total 35)                         | 20 / 5           | `AUDIT_DOMAIN_BRANDING`, `DomainBranding`, `HexColor` … (+4)        |
+| `src/audit/domains.ts`                       | 221   | f:12 · T:2 · K:6 · R:15 (total 35)                         | 21 / 5           | `AUDIT_DOMAIN_BRANDING`, `DomainBranding`, `HexColor` … (+4)        |
 | `src/audit/evidence.ts`                      | 242   | f:2 · I:2 (total 4)                                        | 2 / 2            | —                                                                   |
 | `src/audit/extra-checks.ts`                  | 534   | f:12 (total 12)                                            | 2 / 0            | —                                                                   |
 | `src/audit/fantasy402.test.ts`               | 372   | — (total 0)                                                | 0 / 3            | —                                                                   |
@@ -292,8 +287,8 @@ _No static circular local import cycles found._
 | Module path                           | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | ------------------------------------- | ----- | ---------------------------------------------------------- | ---------------- | ---------------- |
 | `src/audit/audit-tool-definitions.ts` | 1020  | f:1 · I:2 · T:2 · K:3 (total 8)                            | 6 / 0            | —                |
-| `src/audit/audit-tools.test.ts`       | 1582  | — (total 0)                                                | 0 / 8            | —                |
-| `src/audit/audit-tools.ts`            | 2611  | f:14 · C:1 · I:3 · T:1 (total 19)                          | 13 / 13          | —                |
+| `src/audit/audit-tools.test.ts`       | 1594  | — (total 0)                                                | 0 / 8            | —                |
+| `src/audit/audit-tools.ts`            | 2631  | f:14 · C:1 · I:3 · T:2 (total 20)                          | 14 / 13          | —                |
 | `src/audit/branded.ts`                | 124   | f:19 · T:17 (total 36)                                     | 6 / 0            | `Brand`          |
 
 ### `automation-scripts` (10 modules)
@@ -302,7 +297,7 @@ _No static circular local import cycles found._
 | --------------------------------------------------- | ----- | ---------------------------------------------------------- | ---------------- | -------------------------------------------- |
 | `scripts/benchmark.ts`                              | 327   | f:3 · I:1 · T:1 · K:1 (total 6)                            | 0 / 5            | —                                            |
 | `scripts/build-module-map.test.ts`                  | 144   | — (total 0)                                                | 0 / 1            | —                                            |
-| `scripts/build-module-map.ts`                       | 944   | f:11 · I:6 · T:1 (total 18)                                | 1 / 1            | —                                            |
+| `scripts/build-module-map.ts`                       | 947   | f:11 · I:6 · T:1 (total 18)                                | 1 / 1            | —                                            |
 | `scripts/check-coverage.test.ts`                    | 37    | — (total 0)                                                | 0 / 1            | —                                            |
 | `scripts/check-coverage.ts`                         | 96    | f:3 · I:2 (total 5)                                        | 1 / 0            | —                                            |
 | `scripts/cloudflare/bookdeskops-mcp.worker.test.ts` | 273   | — (total 0)                                                | 0 / 0            | —                                            |
@@ -328,19 +323,20 @@ _No static circular local import cycles found._
 | `src/bot/format-summary.ts`        | 238   | f:4 · K:1 (total 5)                                        | 3 / 2            | —                |
 | `src/bot/format-winners.ts`        | 367   | f:1 (total 1)                                              | 1 / 3            | —                |
 
-### `bot-handlers-core` (28 modules)
+### `bot-handlers-core` (31 modules)
 
 | Module path                          | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols                           |
 | ------------------------------------ | ----- | ---------------------------------------------------------- | ---------------- | ------------------------------------------ |
 | `src/bot/audit-bot.test.ts`          | 615   | — (total 0)                                                | 0 / 6            | —                                          |
 | `src/bot/audit-commands.ts`          | 544   | f:2 (total 2)                                              | 3 / 10           | —                                          |
-| `src/bot/audit-handlers.ts`          | 3454  | f:2 · K:4 · R:5 (total 11)                                 | 14 / 12          | —                                          |
-| `src/bot/audit-telegram.ts`          | 268   | f:1 · C:1 · I:1 (total 3)                                  | 3 / 0            | —                                          |
+| `src/bot/audit-handlers.ts`          | 3366  | f:2 · K:3 · R:6 (total 11)                                 | 17 / 14          | —                                          |
+| `src/bot/audit-telegram.ts`          | 4     | R:3 (total 3)                                              | 4 / 2            | —                                          |
 | `src/bot/audit-workspace.ts`         | 198   | f:1 · C:1 · I:1 · T:1 (total 4)                            | 2 / 3            | —                                          |
-| `src/bot/bot-types.ts`               | 59    | I:5 (total 5)                                              | 0 / 0            | —                                          |
+| `src/bot/bot-types.ts`               | 58    | I:5 (total 5)                                              | 0 / 0            | —                                          |
 | `src/bot/bot-ui.ts`                  | 94    | f:8 · I:3 · T:1 (total 12)                                 | 10 / 1           | `startKeyboard`                            |
 | `src/bot/bot.test.ts`                | 64    | — (total 0)                                                | 0 / 2            | —                                          |
-| `src/bot/branding.ts`                | 157   | f:10 · I:1 · K:2 (total 13)                                | 13 / 0           | `BOT_BRAND`, `brandFooter`, `brandMessage` |
+| `src/bot/branding.ts`                | 123   | f:10 · I:1 · K:1 (total 12)                                | 13 / 0           | `BOT_BRAND`, `brandFooter`, `brandMessage` |
+| `src/bot/commands.ts`                | 98    | K:1 (total 1)                                              | 2 / 1            | —                                          |
 | `src/bot/connections.test.ts`        | 89    | — (total 0)                                                | 0 / 2            | —                                          |
 | `src/bot/customer-audit-bot.test.ts` | 602   | — (total 0)                                                | 0 / 9            | —                                          |
 | `src/bot/customer-audit-service.ts`  | 71    | f:3 (total 3)                                              | 2 / 4            | —                                          |
@@ -352,27 +348,30 @@ _No static circular local import cycles found._
 | `src/bot/mcp-bot.test.ts`            | 774   | — (total 0)                                                | 0 / 4            | —                                          |
 | `src/bot/mcp-commands.ts`            | 976   | f:7 · I:1 (total 8)                                        | 6 / 5            | —                                          |
 | `src/bot/player-explainer.ts`        | 550   | f:2 · I:2 (total 4)                                        | 4 / 2            | —                                          |
-| `src/bot/policy-bot.test.ts`         | 122   | — (total 0)                                                | 0 / 4            | —                                          |
-| `src/bot/profile-power.test.ts`      | 280   | — (total 0)                                                | 0 / 4            | —                                          |
+| `src/bot/policy-bot.test.ts`         | 126   | — (total 0)                                                | 0 / 4            | —                                          |
+| `src/bot/profile-power.test.ts`      | 286   | — (total 0)                                                | 0 / 4            | —                                          |
 | `src/bot/profiling-bot.test.ts`      | 57    | — (total 0)                                                | 0 / 2            | —                                          |
 | `src/bot/quick-batch.test.ts`        | 134   | — (total 0)                                                | 0 / 5            | —                                          |
 | `src/bot/telegram-bot.ts`            | 388   | f:1 · C:1 (total 2)                                        | 1 / 7            | `startTelegramBot`                         |
-| `src/bot/telegram-client.ts`         | 237   | C:2 · I:8 · T:1 (total 11)                                 | 1 / 0            | —                                          |
-| `src/bot/telegram.ts`                | 263   | f:2 · C:1 · I:9 (total 12)                                 | 1 / 0            | —                                          |
+| `src/bot/telegram-client.ts`         | 242   | C:1 · I:8 · T:1 · R:2 (total 12)                           | 2 / 3            | —                                          |
+| `src/bot/telegram-transport.test.ts` | 124   | — (total 0)                                                | 0 / 8            | —                                          |
+| `src/bot/telegram-transport.ts`      | 146   | f:1 · C:2 · I:1 (total 4)                                  | 5 / 0            | —                                          |
+| `src/bot/telegram.ts`                | 106   | f:1 · I:10 · R:1 (total 12)                                | 1 / 1            | —                                          |
 | `src/bot/winner-breakdowns.test.ts`  | 549   | — (total 0)                                                | 0 / 7            | —                                          |
 
-### `bot-runtime-store` (8 modules)
+### `bot-runtime-store` (9 modules)
 
-| Module path                          | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
-| ------------------------------------ | ----- | ---------------------------------------------------------- | ---------------- | ---------------- |
-| `src/bot/automation-formats.test.ts` | 490   | — (total 0)                                                | 0 / 3            | —                |
-| `src/bot/automation.test.ts`         | 148   | — (total 0)                                                | 0 / 2            | —                |
-| `src/bot/automation.ts`              | 467   | f:8 · I:7 (total 15)                                       | 4 / 2            | —                |
-| `src/bot/instance-lock.test.ts`      | 262   | — (total 0)                                                | 0 / 1            | —                |
-| `src/bot/instance-lock.ts`           | 439   | f:9 · I:5 (total 14)                                       | 3 / 0            | —                |
-| `src/bot/snapshot-store.test.ts`     | 45    | — (total 0)                                                | 0 / 1            | —                |
-| `src/bot/snapshot-store.ts`          | 321   | C:1 · I:2 · T:1 (total 4)                                  | 2 / 0            | —                |
-| `src/bot/store.ts`                   | 819   | f:11 · I:1 · T:1 · R:4 (total 17)                          | 29 / 6           | —                |
+| Module path                             | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
+| --------------------------------------- | ----- | ---------------------------------------------------------- | ---------------- | ---------------- |
+| `src/bot/automation-formats.test.ts`    | 490   | — (total 0)                                                | 0 / 3            | —                |
+| `src/bot/automation-telegram-client.ts` | 120   | C:1 · R:3 (total 4)                                        | 2 / 2            | —                |
+| `src/bot/automation.test.ts`            | 148   | — (total 0)                                                | 0 / 2            | —                |
+| `src/bot/automation.ts`                 | 467   | f:8 · I:7 (total 15)                                       | 4 / 2            | —                |
+| `src/bot/instance-lock.test.ts`         | 262   | — (total 0)                                                | 0 / 1            | —                |
+| `src/bot/instance-lock.ts`              | 439   | f:9 · I:5 (total 14)                                       | 3 / 0            | —                |
+| `src/bot/snapshot-store.test.ts`        | 45    | — (total 0)                                                | 0 / 1            | —                |
+| `src/bot/snapshot-store.ts`             | 321   | C:1 · I:2 · T:1 (total 4)                                  | 2 / 0            | —                |
+| `src/bot/store.ts`                      | 819   | f:11 · I:1 · T:1 · R:4 (total 17)                          | 29 / 6           | —                |
 
 ### `domain-adapters` (4 modules)
 
@@ -404,7 +403,7 @@ _No static circular local import cycles found._
 | ------------------------------------------- | ----- | ---------------------------------------------------------- | ---------------- | -------------------------- |
 | `src/mcp/__fixtures__/mcp-stdio-fixture.ts` | 97    | — (total 0)                                                | 0 / 0            | —                          |
 | `src/mcp/audit-server.test.ts`              | 349   | — (total 0)                                                | 0 / 3            | —                          |
-| `src/mcp/audit-server.ts`                   | 243   | f:3 · I:2 · K:2 (total 7)                                  | 2 / 4            | `startAuditMcpStdioServer` |
+| `src/mcp/audit-server.ts`                   | 245   | f:3 · I:2 · K:2 (total 7)                                  | 2 / 5            | `startAuditMcpStdioServer` |
 | `src/mcp/cli.ts`                            | 459   | f:2 · I:1 (total 3)                                        | 4 / 3            | —                          |
 | `src/mcp/client.ts`                         | 980   | f:34 · C:1 · I:7 · T:2 · K:1 (total 45)                    | 9 / 2            | `readDeepWikiContents`     |
 | `src/mcp/cloudflare-audit.ts`               | 1014  | f:10 · I:10 · T:1 · K:3 (total 24)                         | 7 / 3            | —                          |
@@ -420,13 +419,13 @@ _No static circular local import cycles found._
 | -------------------------- | ----- | ---------------------------------------------------------- | ---------------- | -------------------- |
 | `src/bot/export-bundle.ts` | 59    | f:2 · I:1 · K:1 (total 4)                                  | 4 / 0            | —                    |
 | `src/bot/miniapp-html.ts`  | 1463  | f:1 (total 1)                                              | 1 / 0            | —                    |
-| `src/bot/webapp.ts`        | 1820  | f:4 · I:1 · T:1 (total 6)                                  | 17 / 15          | `startMiniAppServer` |
+| `src/bot/webapp.ts`        | 1822  | f:4 · I:1 · T:1 (total 6)                                  | 17 / 16          | `startMiniAppServer` |
 
 ### `test-support` (1 modules)
 
 | Module path                      | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | -------------------------------- | ----- | ---------------------------------------------------------- | ---------------- | ---------------- |
-| `src/test-support/test-store.ts` | 31    | f:1 · K:2 (total 3)                                        | 8 / 1            | —                |
+| `src/test-support/test-store.ts` | 31    | f:1 · K:2 (total 3)                                        | 9 / 1            | —                |
 
 ## 5. Proposed target organization (non-destructive mapping plan)
 
@@ -487,6 +486,7 @@ Goal: reduce flat `src/audit/` crowding, separate command views (`format-*` → 
 | `src/audit/summary-reconciliation.ts`     | `src/engine/summary-reconciliation.ts`      |
 | `src/audit/types.ts`                      | `src/engine/types.ts`                       |
 | `src/audit/winner-breakdowns.ts`          | `src/engine/winner-breakdowns.ts`           |
+| `src/bot/automation-telegram-client.ts`   | `src/runtime/automation-telegram-client.ts` |
 | `src/bot/automation.ts`                   | `src/runtime/automation.ts`                 |
 | `src/bot/bot-types.ts`                    | `src/telegram/bot-types.ts`                 |
 | `src/bot/bot-ui.ts`                       | `src/telegram/bot-ui.ts`                    |
@@ -514,6 +514,7 @@ Goal: reduce flat `src/audit/` crowding, separate command views (`format-*` → 
 | `src/bot/store.ts`                        | `src/runtime/store.ts`                      |
 | `src/bot/telegram-bot.ts`                 | `src/telegram/telegram-bot.ts`              |
 | `src/bot/telegram-client.ts`              | `src/telegram/telegram-client.ts`           |
+| `src/bot/telegram-transport.ts`           | `src/telegram/telegram-transport.ts`        |
 | `src/bot/telegram.ts`                     | `src/telegram/telegram.ts`                  |
 | `src/bot/webapp.ts`                       | `src/miniapp/webapp.ts`                     |
 | `src/mcp/manager-tools-session.ts`        | `src/mcp/sessions/manager-tools-session.ts` |

@@ -1,3 +1,18 @@
+import { basename } from 'node:path';
+import type { BotDocument, InlineKeyboardMarkup as BotInlineKeyboardMarkup } from './bot-types.ts';
+import { chunkMessage, TelegramTransport } from './telegram-transport.ts';
+import type { TelegramUpdate as RichTelegramUpdate } from './telegram-transport.ts';
+
+export interface TelegramUpdate {
+  update_id: number;
+  message?: TelegramMessage;
+  edited_message?: TelegramMessage;
+  callback_query?: TelegramCallbackQuery;
+}
+
+export { TelegramApiError } from './telegram-transport.ts';
+export { chunkMessage } from './telegram-transport.ts';
+
 export interface TelegramUser {
   id: number;
   is_bot?: boolean;
@@ -29,13 +44,6 @@ export interface TelegramCallbackQuery {
   data?: string;
 }
 
-export interface TelegramUpdate {
-  update_id: number;
-  message?: TelegramMessage;
-  edited_message?: TelegramMessage;
-  callback_query?: TelegramCallbackQuery;
-}
-
 export interface InlineKeyboardButton {
   text: string;
   callback_data?: string;
@@ -59,178 +67,175 @@ export interface TelegramApiResponse<T> {
   parameters?: { retry_after?: number };
 }
 
-export class TelegramApiError extends Error {
-  method: string;
-  code: number | undefined;
-  retryAfter: number | undefined;
-
-  constructor(method: string, description: string, code?: number, retryAfter?: number) {
-    super('Telegram API ' + method + ' failed: ' + description);
-    this.name = 'TelegramApiError';
-    this.method = method;
-    this.code = code;
-    this.retryAfter = retryAfter;
-  }
-}
-
 export class TelegramClient {
-  private readonly token: string;
-  private readonly baseUrl: string;
+  private readonly transport: TelegramTransport;
 
   constructor(token?: string) {
-    const value = token ?? Bun.env.TELEGRAM_BOT_TOKEN ?? '';
+    const value = token ?? process.env.TELEGRAM_BOT_TOKEN ?? '';
     if (!value.includes(':')) {
-      throw new Error(
-        'TELEGRAM_BOT_TOKEN is missing or invalid. Set it in .env before starting the bot.',
-      );
+      throw new Error('TELEGRAM_BOT_TOKEN is missing or invalid');
     }
-    this.token = value;
-    this.baseUrl = 'https://api.telegram.org/bot' + value;
+    this.transport = new TelegramTransport(value);
   }
 
-  private async call<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
-    let response: Response;
-    try {
-      response = await fetch(this.baseUrl + '/' + method, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(params),
-      });
-    } catch (error) {
-      throw new Error(
-        'Telegram API ' +
-          method +
-          ' network error: ' +
-          (error instanceof Error ? error.message : String(error)),
-        { cause: error },
-      );
-    }
-    let payload: TelegramApiResponse<T>;
-    try {
-      payload = (await response.json()) as TelegramApiResponse<T>;
-    } catch {
-      throw new TelegramApiError(
-        method,
-        'non-JSON response (HTTP ' + response.status + ')',
-        response.status,
-      );
-    }
-    if (!payload.ok) {
-      throw new TelegramApiError(
-        method,
-        payload.description ?? 'unknown error',
-        payload.error_code ?? response.status,
-        payload.parameters?.retry_after,
-      );
-    }
-    return payload.result as T;
+  private call<T>(method: string, payload: Record<string, unknown> = {}): Promise<T> {
+    return this.transport.post<T>(method, payload);
   }
 
-  getMe(): Promise<TelegramUser> {
-    return this.call<TelegramUser>('getMe');
+  async getMe(): Promise<{
+    id: number;
+    is_bot?: boolean;
+    username?: string;
+    first_name?: string;
+    can_join_groups?: boolean;
+    can_read_all_group_messages?: boolean;
+    supports_inline_queries?: boolean;
+  }> {
+    return this.call('getMe');
   }
 
-  getUpdates(offset: number, timeoutSec = 25): Promise<TelegramUpdate[]> {
-    return this.call<TelegramUpdate[]>('getUpdates', {
+  async getWebhookInfo(): Promise<{
+    url: string;
+    pending_update_count: number;
+    allowed_updates?: string[];
+  }> {
+    return this.call('getWebhookInfo');
+  }
+
+  async deleteWebhook(dropPendingUpdates = false): Promise<boolean> {
+    return this.call('deleteWebhook', { drop_pending_updates: dropPendingUpdates });
+  }
+
+  async getMyCommands(): Promise<Array<{ command: string; description: string }>> {
+    return this.call('getMyCommands');
+  }
+
+  async getMyDescription(): Promise<{ description: string }> {
+    return this.call('getMyDescription');
+  }
+
+  async getMyShortDescription(): Promise<{ short_description: string }> {
+    return this.call('getMyShortDescription');
+  }
+
+  async getChatMenuButton(): Promise<{ type: string; text?: string; web_app?: { url: string } }> {
+    return this.call('getChatMenuButton');
+  }
+
+  async getChatMember(chatId: number, userId: number): Promise<{ status: string }> {
+    return this.call('getChatMember', { chat_id: chatId, user_id: userId });
+  }
+
+  async setMyName(name: string): Promise<boolean> {
+    return this.call('setMyName', { name });
+  }
+
+  async setMyDescription(description: string): Promise<boolean> {
+    return this.call('setMyDescription', { description });
+  }
+
+  async setMyShortDescription(shortDescription: string): Promise<boolean> {
+    return this.call('setMyShortDescription', { short_description: shortDescription });
+  }
+
+  async setMyCommands(
+    commands: readonly { command: string; description: string }[],
+    scope?: {
+      type: 'default' | 'all_private_chats' | 'all_group_chats' | 'all_chat_administrators';
+    },
+  ): Promise<boolean> {
+    return this.call('setMyCommands', {
+      commands,
+      ...(scope ? { scope } : {}),
+    });
+  }
+
+  async setChatMenuButton(webAppUrl: string, text = '🛡️ Audit App'): Promise<boolean> {
+    if (!webAppUrl || webAppUrl === 'commands') {
+      return this.call('setChatMenuButton', { menu_button: { type: 'commands' } });
+    }
+    return this.call('setChatMenuButton', {
+      menu_button: {
+        type: 'web_app',
+        text,
+        web_app: { url: webAppUrl },
+      },
+    });
+  }
+
+  async sendChatAction(chatId: number, action = 'typing'): Promise<boolean> {
+    return this.call('sendChatAction', { chat_id: chatId, action });
+  }
+
+  async getUpdates(offset: number, timeoutSec = 25): Promise<RichTelegramUpdate[]> {
+    return this.call('getUpdates', {
       offset,
       timeout: timeoutSec,
-      allowed_updates: ['message', 'edited_message', 'callback_query'],
+      allowed_updates: ['message', 'edited_message', 'callback_query', 'my_chat_member'],
     });
   }
 
-  sendMessage(
-    chatId: number | string,
-    text: string,
-    options: SendMessageOptions = {},
-  ): Promise<TelegramMessage> {
-    return this.call<TelegramMessage>('sendMessage', {
-      chat_id: chatId,
-      text,
-      parse_mode: options.parse_mode ?? 'HTML',
-      disable_web_page_preview: options.disable_web_page_preview ?? true,
-      ...(options.reply_markup ? { reply_markup: options.reply_markup } : {}),
-      ...(options.disable_notification ? { disable_notification: true } : {}),
-    });
-  }
-
-  sendChatAction(chatId: number | string, action = 'typing'): Promise<boolean> {
-    return this.call<boolean>('sendChatAction', { chat_id: chatId, action });
-  }
-
-  editMessageText(
-    chatId: number | string,
-    messageId: number,
-    text: string,
-    options: SendMessageOptions = {},
-  ): Promise<TelegramMessage | boolean> {
-    return this.call<TelegramMessage | boolean>('editMessageText', {
-      chat_id: chatId,
-      message_id: messageId,
-      text,
-      parse_mode: options.parse_mode ?? 'HTML',
-      disable_web_page_preview: options.disable_web_page_preview ?? true,
-      ...(options.reply_markup ? { reply_markup: options.reply_markup } : {}),
-    });
-  }
-
-  answerCallbackQuery(callbackQueryId: string, text?: string): Promise<boolean> {
-    return this.call<boolean>('answerCallbackQuery', {
+  async answerCallbackQuery(callbackQueryId: string, text?: string): Promise<boolean> {
+    return this.call('answerCallbackQuery', {
       callback_query_id: callbackQueryId,
       ...(text ? { text } : {}),
     });
   }
 
+  async sendMessage(
+    chatId: number,
+    text: string,
+    options: {
+      parseMode?: 'HTML';
+      replyMarkup?: BotInlineKeyboardMarkup;
+      messageThreadId?: number;
+      replyToMessageId?: number;
+    } = {},
+  ): Promise<void> {
+    const chunks = chunkMessage(text, 3900);
+    for (let i = 0; i < chunks.length; i += 1) {
+      const isLast = i === chunks.length - 1;
+      await this.call('sendMessage', {
+        chat_id: chatId,
+        text: chunks[i]!,
+        ...(options.parseMode ? { parse_mode: options.parseMode } : {}),
+        disable_web_page_preview: true,
+        ...(options.messageThreadId !== undefined
+          ? { message_thread_id: options.messageThreadId }
+          : {}),
+        ...(i === 0 && options.replyToMessageId !== undefined
+          ? {
+              reply_parameters: {
+                message_id: options.replyToMessageId,
+                allow_sending_without_reply: true,
+              },
+            }
+          : {}),
+        ...(isLast && options.replyMarkup ? { reply_markup: options.replyMarkup } : {}),
+      });
+    }
+  }
+
   async sendDocument(
-    chatId: number | string,
-    filePath: string,
-    caption?: string,
-  ): Promise<TelegramMessage> {
-    const file = Bun.file(filePath);
-    if (!(await file.exists())) throw new Error('File not found: ' + filePath);
+    chatId: number,
+    doc: BotDocument,
+    options: { messageThreadId?: number; replyToMessageId?: number } = {},
+  ): Promise<void> {
+    const file = Bun.file(doc.path);
+    const bytes = await file.arrayBuffer();
     const form = new FormData();
     form.append('chat_id', String(chatId));
-    if (caption) {
-      form.append('caption', caption);
-      form.append('parse_mode', 'HTML');
+    if (options.messageThreadId !== undefined) {
+      form.append('message_thread_id', String(options.messageThreadId));
     }
-    form.append('document', file, filePath.split(/[\\/]/).pop() || 'artifact.bin');
-    const response = await fetch(this.baseUrl + '/sendDocument', {
-      method: 'POST',
-      body: form,
-    });
-    const payload = (await response.json()) as TelegramApiResponse<TelegramMessage>;
-    if (!payload.ok) {
-      throw new TelegramApiError(
-        'sendDocument',
-        payload.description ?? 'unknown error',
-        payload.error_code ?? response.status,
-        payload.parameters?.retry_after,
+    if (options.replyToMessageId !== undefined) {
+      form.append(
+        'reply_parameters',
+        JSON.stringify({ message_id: options.replyToMessageId, allow_sending_without_reply: true }),
       );
     }
-    return payload.result as TelegramMessage;
-  }
-
-  setMyName(name: string): Promise<boolean> {
-    return this.call<boolean>('setMyName', { name });
-  }
-
-  setMyDescription(description: string): Promise<boolean> {
-    return this.call<boolean>('setMyDescription', { description });
-  }
-
-  setMyShortDescription(shortDescription: string): Promise<boolean> {
-    return this.call<boolean>('setMyShortDescription', { short_description: shortDescription });
-  }
-
-  setMyCommands(commands: readonly { command: string; description: string }[]): Promise<boolean> {
-    return this.call<boolean>('setMyCommands', {
-      commands: commands.map((item) => ({ command: item.command, description: item.description })),
-    });
-  }
-
-  setChatMenuButton(
-    menuButton: { type: 'commands' | 'default' } | { type: 'web_app'; web_app: { url: string } },
-  ): Promise<boolean> {
-    return this.call<boolean>('setChatMenuButton', { menu_button: menuButton });
+    form.append('document', new Blob([bytes]), doc.filename ?? basename(doc.path));
+    if (doc.caption) form.append('caption', doc.caption.slice(0, 1000));
+    await this.transport.postForm<unknown>('sendDocument', form);
   }
 }

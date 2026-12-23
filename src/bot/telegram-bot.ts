@@ -2,7 +2,7 @@ import { BOT_BRAND, escapeHtml, parseBotCommand, splitMessage } from './branding
 import { acquireTelegramPollerLock } from './instance-lock.ts';
 import { AuditWorkspace } from './audit-workspace.ts';
 import { executeBotCommand, parseCallbackData } from './audit-commands.ts';
-import { summaryKeyboard, type BotResponse } from './bot-ui.ts';
+import { summaryKeyboard, type AutomationBotResponse } from './bot-ui.ts';
 import {
   buildAutomationSnapshot,
   diffAutomationSnapshots,
@@ -13,11 +13,11 @@ import {
   type AutomationSnapshot,
 } from './automation.ts';
 import {
+  AutomationTelegramClient,
   TelegramApiError,
-  TelegramClient,
   type TelegramMessage,
   type TelegramUpdate,
-} from './telegram-client.ts';
+} from './automation-telegram-client.ts';
 
 function parseAllowedChatIds(): Set<string> | null {
   const raw = process.env.TELEGRAM_ALLOWED_CHAT_IDS ?? '';
@@ -29,7 +29,7 @@ function parseAllowedChatIds(): Set<string> | null {
 }
 
 export class TelegramAuditBot {
-  private readonly client: TelegramClient;
+  private readonly client: AutomationTelegramClient;
   private readonly workspace: AuditWorkspace;
   private readonly allowedChatIds: Set<string> | null;
   private readonly alertChatIds: Set<string> | null;
@@ -52,7 +52,7 @@ export class TelegramAuditBot {
       monitor?: boolean;
     } = {},
   ) {
-    this.client = new TelegramClient(options.token);
+    this.client = new AutomationTelegramClient(options.token);
     this.workspace = options.workspace ?? new AuditWorkspace();
     this.allowedChatIds =
       options.allowedChatIds === undefined ? parseAllowedChatIds() : options.allowedChatIds;
@@ -77,7 +77,7 @@ export class TelegramAuditBot {
     return token ? message.replaceAll(token, '[redacted]') : message;
   }
 
-  private async sendResponse(chatId: number, response: BotResponse): Promise<void> {
+  private async sendResponse(chatId: number, response: AutomationBotResponse): Promise<void> {
     if (response.kind === 'document') {
       await this.client.sendDocument(chatId, response.filePath, response.caption);
       return;

@@ -240,9 +240,15 @@ describe('profile & slice power features', () => {
   test('MCP telegram_command allows read-only /export and HTTP profiling APIs expose new params', async () => {
     const store = await seedStore();
     await writeFileExport(store);
-    const exported = await runTelegramCommand(store, { command: '/export slice-breakdowns' });
+    const exported = await runTelegramCommand(
+      store,
+      { command: '/export slice-breakdowns' },
+      routeBotMessage,
+    );
     expect(exported.command).toBe('/export slice-breakdowns');
-    await expect(runTelegramCommand(store, { command: '/runaudit' })).rejects.toThrow('allowlist');
+    await expect(
+      runTelegramCommand(store, { command: '/runaudit' }, routeBotMessage),
+    ).rejects.toThrow('allowlist');
 
     const handler = createMiniAppFetchHandler({
       getStore: () => store,

@@ -1,3 +1,4 @@
+import { routeBotMessage } from '../bot/audit-handlers.ts';
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
@@ -150,6 +151,7 @@ export function createAuditMcpRequestHandler(options: AuditMcpServerOptions = {}
             store,
             mcpEnv: env,
             fetch: options.fetch,
+            routeBot: routeBotMessage,
           });
           const structured = isRecord(result) ? result : undefined;
           return okResponse(id, toolTextResult(JSON.stringify(result, null, 2), false, structured));

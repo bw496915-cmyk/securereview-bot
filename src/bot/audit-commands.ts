@@ -9,7 +9,7 @@ import {
   startKeyboard,
   summaryKeyboard,
   type BotContext,
-  type BotResponse,
+  type AutomationBotResponse,
   type BotTextResponse,
 } from './bot-ui.ts';
 import { describeAutomationStatus, loadAutomationState } from './automation.ts';
@@ -141,7 +141,7 @@ export async function executeBotCommand(
   args: readonly string[],
   workspace: AuditWorkspace,
   context: BotContext,
-): Promise<BotResponse> {
+): Promise<AutomationBotResponse> {
   const normalized = command.trim().toLowerCase();
 
   if (normalized === 'start') {

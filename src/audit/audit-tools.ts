@@ -1,3 +1,9 @@
+import type { BotResponse, BotRouteContext } from '../bot/bot-types.ts';
+export type BotRouterFn = (
+  text: string,
+  store: AuditBotStore,
+  ctx?: BotRouteContext,
+) => BotResponse;
 import { toFiniteNumber as num } from '../core/coerce.ts';
 import { queryLookalikesTool } from './lookalikes-tool.ts';
 import type { IncludeLookalikesOptions } from './lookalikes-tool.ts';
@@ -57,6 +63,7 @@ export interface AuditToolContext {
   store: AuditBotStore;
   mcpEnv?: McpEnv;
   fetch?: typeof fetch;
+  routeBot?: BotRouterFn;
 }
 
 export type SeverityLabel = 'critical' | 'high' | 'medium' | 'low' | 'info';
@@ -2052,10 +2059,11 @@ function stripApiKeyFromUrl(url: string): string {
   return cleaned.replace(/\?&/, '?').replace(/[?&]$/, '');
 }
 
-export async function runTelegramCommand(
+function runTelegramCommandInner(
   store: AuditBotStore,
   input: Record<string, unknown>,
-): Promise<Record<string, unknown>> {
+  routeBot?: BotRouterFn,
+): Record<string, unknown> {
   const raw = optStr(input, 'command', 500);
   if (!raw) throw new AuditToolInputError('"command" is required');
   const withSlash = raw.startsWith('/') ? raw : '/' + raw;
@@ -2069,8 +2077,12 @@ export async function runTelegramCommand(
   }
   const arg = parts.slice(1).join(' ').trim();
   const canonical = '/' + cmd + (arg ? ' ' + arg : '');
-  const { routeBotMessage } = await import('../bot/audit-handlers.ts');
-  const resp = routeBotMessage(canonical, store, {
+  if (!routeBot) {
+    throw new AuditToolInputError(
+      'telegram_command requires router injection (pass routeBot / ctx.routeBot).',
+    );
+  }
+  const resp = routeBot(canonical, store, {
     chatType: 'private',
     groupAdmin: false,
     watchlist: [],
@@ -2559,6 +2571,14 @@ export async function queryManagerToolsSession(
   };
 }
 
+export function runTelegramCommand(
+  store: AuditBotStore,
+  input: Record<string, unknown>,
+  routeBot?: BotRouterFn,
+): Promise<Record<string, unknown>> {
+  return Promise.resolve().then(() => runTelegramCommandInner(store, input, routeBot));
+}
+
 export async function callAuditTool(
   name: string,
   args: Record<string, unknown> | undefined,
@@ -2598,7 +2618,7 @@ export async function callAuditTool(
     case 'audit_policy':
       return queryAuditPolicy(ctx.store, input);
     case 'telegram_command':
-      return runTelegramCommand(ctx.store, input);
+      return runTelegramCommand(ctx.store, input, ctx.routeBot);
     case 'manager_tools_session':
       return queryManagerToolsSession(ctx.store, input, {
         mcpEnv: ctx.mcpEnv,
