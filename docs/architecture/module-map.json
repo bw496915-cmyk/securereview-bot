@@ -20,20 +20,20 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 159,
-    "sourceModules": 117,
-    "testModules": 42,
-    "totalExportedSymbols": 965,
-    "localFunctions": 465,
+    "modules": 164,
+    "sourceModules": 121,
+    "testModules": 43,
+    "totalExportedSymbols": 979,
+    "localFunctions": 469,
     "classes": 10,
     "interfaces": 283,
-    "typeAliases": 82,
-    "constExports": 61,
+    "typeAliases": 84,
+    "constExports": 66,
     "brandedTypes": 16,
     "visualBrandingSymbols": 21,
-    "exactDefinitionCollisions": 11,
+    "exactDefinitionCollisions": 12,
     "caseInsensitiveCollisions": 0,
-    "exportedInMultiple": 62,
+    "exportedInMultiple": 64,
     "brandTagCollisions": 0,
     "nearNamePairs": 3,
     "duplicatedHelpers": 17,
@@ -252,6 +252,14 @@
         "locations": [
           "src/bot/bot-types (interface)",
           "src/bot/telegram (interface)"
+        ]
+      },
+      {
+        "name": "FIXTURE_LABEL",
+        "kind": "exact-definition",
+        "locations": [
+          "src/core/__glob_fixtures__/alpha (const)",
+          "src/core/__glob_fixtures__/beta (const)"
         ]
       },
       {
@@ -535,6 +543,15 @@
         ]
       },
       {
+        "name": "default",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "src/core/__glob_fixtures__/alpha",
+          "src/core/__glob_fixtures__/beta",
+          "src/core/__glob_fixtures__/sub/gamma"
+        ]
+      },
+      {
         "name": "DomainAdapter",
         "kind": "exported-in-multiple",
         "locations": [
@@ -597,6 +614,14 @@
         "locations": [
           "index",
           "src/audit/lookalikes-tool"
+        ]
+      },
+      {
+        "name": "FIXTURE_LABEL",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "src/core/__glob_fixtures__/alpha",
+          "src/core/__glob_fixtures__/beta"
         ]
       },
       {
@@ -9721,6 +9746,114 @@
       "bundledBytes": 0
     },
     {
+      "id": "src/core/__glob_fixtures__/alpha",
+      "path": "src/core/__glob_fixtures__/alpha.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 4,
+      "isTest": false,
+      "exportNames": [
+        "FIXTURE_LABEL",
+        "FIXTURE_TAG_ALPHA",
+        "default"
+      ],
+      "symbols": [
+        {
+          "name": "FIXTURE_LABEL",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "FIXTURE_TAG_ALPHA",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "default",
+          "kind": "reexport",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 0,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0
+    },
+    {
+      "id": "src/core/__glob_fixtures__/beta",
+      "path": "src/core/__glob_fixtures__/beta.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 4,
+      "isTest": false,
+      "exportNames": [
+        "FIXTURE_LABEL",
+        "FIXTURE_TAG_BETA",
+        "default"
+      ],
+      "symbols": [
+        {
+          "name": "FIXTURE_LABEL",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "FIXTURE_TAG_BETA",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "default",
+          "kind": "reexport",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 0,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0
+    },
+    {
+      "id": "src/core/__glob_fixtures__/sub/gamma",
+      "path": "src/core/__glob_fixtures__/sub/gamma.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 3,
+      "isTest": false,
+      "exportNames": [
+        "FIXTURE_TAG_GAMMA",
+        "default"
+      ],
+      "symbols": [
+        {
+          "name": "FIXTURE_TAG_GAMMA",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "default",
+          "kind": "reexport",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 0,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0
+    },
+    {
       "id": "src/core/artifact-provenance.test",
       "path": "src/core/artifact-provenance.test.ts",
       "area": "root",
@@ -9931,6 +10064,84 @@
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0
+    },
+    {
+      "id": "src/core/static-glob.test",
+      "path": "src/core/static-glob.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 135,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/core/static-glob"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0
+    },
+    {
+      "id": "src/core/static-glob",
+      "path": "src/core/static-glob.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 74,
+      "isTest": false,
+      "exportNames": [
+        "EagerGlobOptions",
+        "LazyGlobOptions",
+        "loadLazyGlobModules",
+        "sortGlobRecord",
+        "sortedGlobKeys",
+        "validateGlobBase"
+      ],
+      "symbols": [
+        {
+          "name": "EagerGlobOptions",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "LazyGlobOptions",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "loadLazyGlobModules",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "sortGlobRecord",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "sortedGlobKeys",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "validateGlobBase",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 1,
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 0
@@ -11364,6 +11575,18 @@
       "to": "src/miniapp/webapp.ts"
     },
     {
+      "from": "src/core/__glob_fixtures__/alpha.ts",
+      "to": "src/core/__glob_fixtures__/alpha.ts"
+    },
+    {
+      "from": "src/core/__glob_fixtures__/beta.ts",
+      "to": "src/core/__glob_fixtures__/beta.ts"
+    },
+    {
+      "from": "src/core/__glob_fixtures__/sub/gamma.ts",
+      "to": "src/core/__glob_fixtures__/sub/gamma.ts"
+    },
+    {
       "from": "src/core/artifact-provenance.ts",
       "to": "src/core/artifact-provenance.ts"
     },
@@ -11374,6 +11597,10 @@
     {
       "from": "src/core/r2-cas-publish.ts",
       "to": "src/core/r2-cas-publish.ts"
+    },
+    {
+      "from": "src/core/static-glob.ts",
+      "to": "src/core/static-glob.ts"
     },
     {
       "from": "src/core/transpile.ts",

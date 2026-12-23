@@ -8,15 +8,15 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 159 (117 source, 42 test) |
-| Exported symbols (incl. re-exports) | 965 |
-| Local exported functions / classes | 465 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 283 · 82 · 61 |
+| Modules scanned | 164 (121 source, 43 test) |
+| Exported symbols (incl. re-exports) | 979 |
+| Local exported functions / classes | 469 functions · 10 classes |
+| Exported interfaces / type aliases / consts | 283 · 84 · 66 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
-| Exact exported-definition collisions | **11** |
+| Exact exported-definition collisions | **12** |
 | Case-insensitive collisions | **0** |
-| Same name exported from multiple modules (incl. aliases) | **62** |
+| Same name exported from multiple modules (incl. aliases) | **64** |
 | Brand tag literal collisions | **0** |
 | Near-name pairs (edit distance 1–2) | 3 |
 | Duplicated private helper groups (≥3 modules) | 17 |
@@ -86,6 +86,7 @@
 - **`BOT_DESCRIPTION`** — `src/bot/audit-handlers (const)` · `src/bot/handlers (const)`
 - **`BOT_SHORT_DESCRIPTION`** — `src/bot/audit-handlers (const)` · `src/bot/handlers (const)`
 - **`BotDocument`** — `src/bot/bot-types (interface)` · `src/bot/telegram (interface)`
+- **`FIXTURE_LABEL`** — `src/core/__glob_fixtures__/alpha (const)` · `src/core/__glob_fixtures__/beta (const)`
 - **`InlineButton`** — `src/bot/bot-types (interface)` · `src/bot/telegram (interface)`
 - **`InlineKeyboardMarkup`** — `src/bot/bot-types (interface)` · `src/bot/telegram (interface)` · `src/bot/telegram-client (type)`
 - **`TelegramCallbackQuery`** — `src/bot/telegram (interface)` · `src/bot/telegram-client (interface)`
@@ -127,6 +128,7 @@ _No case-only collisions found._
 - **`chunkMessage`** (4) — `src/bot/audit-telegram` · `src/bot/telegram` · `src/bot/telegram-client` · `src/bot/telegram-transport`
 - **`CsvRow`** (2) — `src/bot/snapshot-store` · `src/bot/store`
 - **`CustomerPatternsCache`** (2) — `src/audit/customer-audit` · `src/audit/profiling-data`
+- **`default`** (3) — `src/core/__glob_fixtures__/alpha` · `src/core/__glob_fixtures__/beta` · `src/core/__glob_fixtures__/sub/gamma`
 - **`DomainAdapter`** (2) — `src/audit/domain-adapters/types` · `src/audit/domains`
 - **`DomainBadgeImage`** (2) — `index` · `src/audit/domain-art`
 - **`DomainBotSpec`** (2) — `src/audit/domain-adapters/types` · `src/audit/domains`
@@ -135,6 +137,7 @@ _No case-only collisions found._
 - **`DomainRollupContext`** (2) — `src/audit/domain-adapters/types` · `src/audit/domains`
 - **`DomainSnapshotContext`** (2) — `src/audit/domain-adapters/types` · `src/audit/domains`
 - **`FeatureAttribution`** (2) — `index` · `src/audit/lookalikes-tool`
+- **`FIXTURE_LABEL`** (2) — `src/core/__glob_fixtures__/alpha` · `src/core/__glob_fixtures__/beta`
 - **`getDomainBranding`** (2) — `index` · `src/audit/domains`
 - **`helpText`** (2) — `audit-cli` · `scripts/new-domain`
 - **`HexColor`** (3) — `index` · `src/audit/domain-adapters/types` · `src/audit/domains`
@@ -159,8 +162,6 @@ _No case-only collisions found._
 - **`TelegramApiError`** (3) — `src/bot/automation-telegram-client` · `src/bot/telegram-client` · `src/bot/telegram-transport`
 - **`TelegramCallbackQuery`** (2) — `src/bot/telegram` · `src/bot/telegram-client`
 - **`TelegramChat`** (2) — `src/bot/telegram` · `src/bot/telegram-client`
-- **`TelegramClient`** (2) — `src/bot/audit-telegram` · `src/bot/telegram-client`
-- **`TelegramMessage`** (3) — `src/bot/automation-telegram-client` · `src/bot/telegram` · `src/bot/telegram-client`
 
 ### Nominal brand tag literal collisions (two types sharing a Brand tag string)
 
@@ -385,7 +386,7 @@ _None._
 | `src/audit/domain-adapters/gslive.ts` | 143 | K:1 (total 1) | 1 / 2 | — |
 | `src/audit/domain-adapters/types.ts` | 135 | f:2 · I:10 · T:3 · K:1 (total 16) | 5 / 0 | `DomainBranding`, `HexColor`, `ResolvedDomainBranding` … (+1) |
 
-### `entrypoints` (15 modules)
+### `entrypoints` (20 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -397,11 +398,16 @@ _None._
 | `index.test.ts` | 20 | — (total 0) | 0 / 1 | — |
 | `index.ts` | 22 | R:26 (total 26) | 1 / 10 | `AUDIT_DOMAIN_BRANDING`, `DomainBranding`, `HexColor` … (+2) |
 | `mcp-cli.ts` | 13 | — (total 0) | 0 / 1 | — |
+| `src/core/__glob_fixtures__/alpha.ts` | 4 | K:2 · R:1 (total 3) | 0 / 0 | — |
+| `src/core/__glob_fixtures__/beta.ts` | 4 | K:2 · R:1 (total 3) | 0 / 0 | — |
+| `src/core/__glob_fixtures__/sub/gamma.ts` | 3 | K:1 · R:1 (total 2) | 0 / 0 | — |
 | `src/core/artifact-provenance.test.ts` | 86 | — (total 0) | 0 / 2 | — |
 | `src/core/artifact-provenance.ts` | 66 | f:6 · I:3 (total 9) | 3 / 0 | `ArtifactProvenanceInfo`, `buildArtifactTarGz` |
 | `src/core/coerce.test.ts` | 31 | — (total 0) | 0 / 1 | — |
 | `src/core/coerce.ts` | 25 | f:3 (total 3) | 22 / 0 | — |
 | `src/core/r2-cas-publish.ts` | 92 | f:3 · I:2 (total 5) | 2 / 0 | — |
+| `src/core/static-glob.test.ts` | 135 | — (total 0) | 0 / 1 | — |
+| `src/core/static-glob.ts` | 74 | f:4 · T:2 (total 6) | 1 / 0 | — |
 | `src/core/transpile.test.ts` | 33 | — (total 0) | 0 / 1 | — |
 | `src/core/transpile.ts` | 29 | f:2 · T:1 (total 3) | 2 / 0 | — |
 
