@@ -19,5 +19,7 @@ jobs:
           bun-version: '1.5.0'
       - name: Install dependencies
         run: bun install --frozen-lockfile
-      - name: Verify (fmt, lint, typecheck, AOT, coverage tests, build)
-        run: bun run verify
+      - name: Verify 1.5 gate (check, type-aware lint, test --check, build:audit)
+        run: bun run verify:1.5
+      - name: Verify extra gates (fmt, maps, AOT, coverage, bench, build)
+        run: bun run --sequential fmt:check map:check brand:map:check check:aot test:coverage bench:check build
