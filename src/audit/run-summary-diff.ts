@@ -55,7 +55,9 @@ export async function snapshotPreviousRunSummary(outDir: string): Promise<boolea
 
 export async function loadRunSummaryJson(path: string): Promise<Record<string, unknown>> {
   if (!(await Bun.file(path).exists())) {
-    throw new Error(`run_summary.json not found at ${path} — run an audit first (or specify --latest / --previous).`);
+    throw new Error(
+      `run_summary.json not found at ${path} — run an audit first (or specify --latest / --previous).`,
+    );
   }
   const raw = (await Bun.file(path).json()) as unknown;
   if (!isPlainRecord(raw)) throw new Error(`Expected JSON object summary at ${path}`);
@@ -110,7 +112,9 @@ export function diffRunSummaries(
     const cut = patchText.lastIndexOf('\n', maxPatchChars);
     patch =
       patchText.slice(0, cut > 0 ? cut : maxPatchChars) +
-      '\n... (patch truncated at ' + maxPatchChars + ' chars) ...\n';
+      '\n... (patch truncated at ' +
+      maxPatchChars +
+      ' chars) ...\n';
     patchTruncated = true;
   }
 
@@ -129,10 +133,12 @@ export function formatRunSummaryDiffText(
   }
   const lines = [
     `Audit run diff: ${res.changedMetricCount} numeric metrics changed vs previous run`,
-    ...res.deltas.slice(0, maxMetrics).map(
-      (d) =>
-        `  ${d.metric}: ${d.prev.toLocaleString('en-US')} -> ${d.next.toLocaleString('en-US')} (${fmtSigned(d.delta)}${d.pct !== null ? ', ' + fmtSigned((Math.round(d.pct * 100) / 100 || 0) === 0 ? 0 : Math.round(d.pct * 100) / 100) + '%' : ''})`,
-    ),
+    ...res.deltas
+      .slice(0, maxMetrics)
+      .map(
+        (d) =>
+          `  ${d.metric}: ${d.prev.toLocaleString('en-US')} -> ${d.next.toLocaleString('en-US')} (${fmtSigned(d.delta)}${d.pct !== null ? ', ' + fmtSigned((Math.round(d.pct * 100) / 100 || 0) === 0 ? 0 : Math.round(d.pct * 100) / 100) + '%' : ''})`,
+      ),
   ];
   if (res.deltas.length > maxMetrics) {
     lines.push(`  ... and ${res.deltas.length - maxMetrics} more changed metrics`);

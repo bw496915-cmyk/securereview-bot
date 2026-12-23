@@ -37,7 +37,13 @@ describe('run-summary-diff (native Bun.diff run-over-run regression diffs)', () 
       { tickets: 1100, unchanged: 5, link: { clusters: 4 } },
     );
     expect(res.changedMetricCount).toBe(2);
-    expect(res.deltas[0]).toEqual({ metric: 'tickets', prev: 1000, next: 1100, delta: 100, pct: 10 });
+    expect(res.deltas[0]).toEqual({
+      metric: 'tickets',
+      prev: 1000,
+      next: 1100,
+      delta: 100,
+      pct: 10,
+    });
     expect(res.deltas[1]?.metric).toBe('link.clusters');
     expect(res.deltas[1]?.delta).toBe(1);
     expect(res.deltas[1]?.pct).toBeCloseTo(100 / 3);
@@ -76,7 +82,9 @@ describe('run-summary-diff (native Bun.diff run-over-run regression diffs)', () 
     // First-run directory without summary returns false without throwing
     const emptyDir = join(root, 'empty-new');
     expect(await snapshotPreviousRunSummary(emptyDir)).toBe(false);
-    await expect(loadRunSummaryJson(join(emptyDir, 'run_summary.json'))).rejects.toThrow('not found');
+    await expect(loadRunSummaryJson(join(emptyDir, 'run_summary.json'))).rejects.toThrow(
+      'not found',
+    );
   });
 });
 

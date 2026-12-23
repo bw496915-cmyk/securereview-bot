@@ -382,11 +382,16 @@ export async function runCodehealthCli(argv: readonly string[]): Promise<number>
 
 export async function runRunDiffCli(argv: readonly string[]): Promise<number> {
   const parsed = parseArgs(argv);
-  const outDir = resolve(parsed.options.outDir ?? resolve(import.meta.dir, 'reports', 'audit', 'latest'));
+  const outDir = resolve(
+    parsed.options.outDir ?? resolve(import.meta.dir, 'reports', 'audit', 'latest'),
+  );
   const prevPath = join(previousRunSummaryDir(outDir), 'run_summary.json');
   const latestPath = join(outDir, 'run_summary.json');
   try {
-    const [prev, next] = await Promise.all([loadRunSummaryJson(prevPath), loadRunSummaryJson(latestPath)]);
+    const [prev, next] = await Promise.all([
+      loadRunSummaryJson(prevPath),
+      loadRunSummaryJson(latestPath),
+    ]);
     const res = diffRunSummaries(prev, next);
     console.log(formatRunSummaryDiffText(res));
     if (argv.includes('--patch')) console.log('\n' + res.patch);
