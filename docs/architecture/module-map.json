@@ -26,13 +26,13 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 264,
-    "sourceModules": 175,
-    "testModules": 89,
-    "totalExportedSymbols": 1337,
-    "localFunctions": 624,
+    "modules": 266,
+    "sourceModules": 176,
+    "testModules": 90,
+    "totalExportedSymbols": 1341,
+    "localFunctions": 626,
     "classes": 10,
-    "interfaces": 357,
+    "interfaces": 359,
     "typeAliases": 100,
     "constExports": 99,
     "brandedTypes": 16,
@@ -45,7 +45,7 @@
     "duplicatedHelpers": 19,
     "dependencyCycles": 0,
     "dynamicBackEdgeCycles": 0,
-    "proposedMoves": 100
+    "proposedMoves": 101
   },
   "branding": {
     "visual": [
@@ -5160,6 +5160,86 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/audit/brand-sql.test",
+      "path": "src/audit/brand-sql.test.ts",
+      "area": "src/audit",
+      "layer": "audit-tools-and-brands",
+      "lineCount": 41,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/brand-sql"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/brand-sql",
+      "path": "src/audit/brand-sql.ts",
+      "area": "src/audit",
+      "layer": "audit-tools-and-brands",
+      "lineCount": 127,
+      "isTest": false,
+      "exportNames": [
+        "BrandAuditDbHandle",
+        "BrandAuditSqlRow",
+        "openBrandAuditDb",
+        "queryBrandAuditContrast"
+      ],
+      "symbols": [
+        {
+          "name": "BrandAuditDbHandle",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "BrandAuditSqlRow",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "openBrandAuditDb",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "queryBrandAuditContrast",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/domain-adapters/types",
+        "src/audit/domains"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:sqlite"
+      ],
+      "fanIn": 1,
+      "fanOut": 2,
+      "brandingSymbols": [
+        "BrandAuditDbHandle",
+        "BrandAuditSqlRow",
+        "openBrandAuditDb",
+        "queryBrandAuditContrast"
+      ],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/audit/branded",
       "path": "src/audit/branded.ts",
       "area": "src/audit",
@@ -6566,7 +6646,7 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 7,
+      "fanIn": 8,
       "fanOut": 0,
       "brandingSymbols": [
         "BrandingContrastReport",
@@ -7123,7 +7203,7 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 26,
+      "fanIn": 27,
       "fanOut": 4,
       "brandingSymbols": [
         "AUDIT_DOMAIN_BRANDING",
@@ -17281,6 +17361,10 @@
     {
       "from": "src/audit/brand-logo-cache.ts",
       "to": "src/engine/brand-logo-cache.ts"
+    },
+    {
+      "from": "src/audit/brand-sql.ts",
+      "to": "src/engine/brand-sql.ts"
     },
     {
       "from": "src/audit/branded.ts",
