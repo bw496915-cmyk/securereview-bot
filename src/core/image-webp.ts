@@ -15,6 +15,7 @@
  */
 
 export const DEFAULT_MAX_IMAGE_PIXELS = 4096 * 4096;
+export const DEFAULT_PROXY_MAX_PIXELS = 2048 * 2048;
 
 export interface FetchWebpOptions {
   width?: number;
@@ -166,4 +167,107 @@ export async function fetchImageAsWebp(
     height: meta.height,
     contentType: 'image/webp',
   };
+}
+
+export interface ImageWebpProxyOptions {
+  maxPixels?: number;
+  quality?: number;
+  timeoutMs?: number;
+  maxBytes?: number;
+  allowHttp?: boolean;
+  allowPrivateHosts?: boolean;
+  fetchImpl?: typeof fetch;
+}
+
+const PROXY_TEXT_HEADERS = { 'content-type': 'text/plain; charset=utf-8' };
+
+/**
+ * Proxy-friendly WebP response builder using native Bun.Image .blob() output:
+ * Content-Type: image/webp is inherited from webpBlob.type (verified on Bun 1.5).
+ * - Invalid/blocked URL -> 400 before fetch
+ * - Upstream non-OK -> cancels body, 502 "Upstream error: <status>"
+ * - Oversize Content-Length/body -> cancels body when unread, 413
+ * - Undecodable or maxPixels-exceeding image -> 422
+ * - Success -> 200 image/webp with nosniff and cache-control: public, max-age=3600
+ */
+export async function fetchImageWebpProxyResponse(
+  rawUrl: string,
+  options: ImageWebpProxyOptions = {},
+): Promise<Response> {
+  let url: string;
+  try {
+    url = validateRemoteImageUrl(
+      rawUrl,
+      options.allowHttp ?? false,
+      options.allowPrivateHosts ?? false,
+    );
+  } catch (err) {
+    return new Response(err instanceof Error ? err.message : 'Invalid image URL', {
+      status: 400,
+      headers: { ...PROXY_TEXT_HEADERS, 'x-content-type-options': 'nosniff' },
+    });
+  }
+
+  const maxBytes = options.maxBytes ?? 8 * 1024 * 1024;
+  const maxPixels = options.maxPixels ?? DEFAULT_PROXY_MAX_PIXELS;
+  const quality = Math.max(40, Math.min(100, Math.floor(options.quality ?? 80)));
+  const timeoutMs = options.timeoutMs ?? 5_000;
+
+  const doFetch = options.fetchImpl ?? fetch;
+  const res = await doFetch(url, {
+    signal: AbortSignal.timeout(timeoutMs),
+    redirect: 'error',
+  });
+
+  if (!res.ok) {
+    await res.body?.cancel().catch(() => undefined);
+    return new Response(`Upstream error: ${res.status}`, {
+      status: 502,
+      headers: {
+        ...PROXY_TEXT_HEADERS,
+        'x-content-type-options': 'nosniff',
+        'cache-control': 'no-store',
+      },
+    });
+  }
+
+  const declaredLen = Number(res.headers.get('content-length') ?? '');
+  if (Number.isFinite(declaredLen) && declaredLen > maxBytes) {
+    await res.body?.cancel().catch(() => undefined);
+    return new Response(`Upstream image exceeds maxBytes=${maxBytes}`, {
+      status: 413,
+      headers: { ...PROXY_TEXT_HEADERS, 'x-content-type-options': 'nosniff' },
+    });
+  }
+
+  const bytes = await res.bytes();
+  if (bytes.byteLength === 0 || bytes.byteLength > maxBytes) {
+    return new Response(
+      bytes.byteLength === 0
+        ? 'Upstream image body is empty'
+        : `Upstream image exceeds maxBytes=${maxBytes}`,
+      {
+        status: bytes.byteLength === 0 ? 422 : 413,
+        headers: { ...PROXY_TEXT_HEADERS, 'x-content-type-options': 'nosniff' },
+      },
+    );
+  }
+
+  let webpBlob: Blob;
+  try {
+    webpBlob = await new Bun.Image(bytes, { maxPixels }).webp({ quality }).blob();
+  } catch {
+    return new Response('Image exceeds maxPixels limit or is not a decodable image', {
+      status: 422,
+      headers: { ...PROXY_TEXT_HEADERS, 'x-content-type-options': 'nosniff' },
+    });
+  }
+
+  // Content-Type: image/webp is inherited from webpBlob.type (Bun 1.5 verified).
+  return new Response(webpBlob, {
+    headers: {
+      'x-content-type-options': 'nosniff',
+      'cache-control': 'public, max-age=3600',
+    },
+  });
 }

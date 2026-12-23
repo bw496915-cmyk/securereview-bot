@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import {
   DEFAULT_MAX_IMAGE_PIXELS,
+  DEFAULT_PROXY_MAX_PIXELS,
   fetchImageAsWebp,
+  fetchImageWebpProxyResponse,
   validateRemoteImageUrl,
 } from './image-webp.ts';
 import { renderAppIconImage } from '../audit/domain-art.ts';
@@ -115,5 +117,80 @@ describe('fetchImageAsWebp (Bun.Image fetch -> Uint8Array -> webp)', () => {
         fetchImpl: mockFetchReturning(new TextEncoder().encode('plain text, not image')).fn,
       }),
     ).rejects.toThrow();
+  });
+});
+
+describe('fetchImageWebpProxyResponse (Bun.Image .blob() proxy Response)', () => {
+  test('defaults constants match snippet bounds', () => {
+    expect(DEFAULT_PROXY_MAX_PIXELS).toBe(2048 * 2048);
+  });
+
+  test('returns 200 with Content-Type inherited from webpBlob.type, nosniff, and max-age=3600', async () => {
+    const icon = (await renderAppIconImage({ format: 'png', size: 256 })).bytes;
+    const mock = mockFetchReturning(icon, 200, { 'content-type': 'image/png' });
+    const res = await fetchImageWebpProxyResponse('https://cdn.example.com/i.png', {
+      fetchImpl: mock.fn,
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('image/webp');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('cache-control')).toBe('public, max-age=3600');
+    const outBytes = new Uint8Array(await res.arrayBuffer());
+    const meta = await new Bun.Image(outBytes).metadata();
+    expect(meta.format).toBe('webp');
+    expect(meta.width).toBe(256);
+    expect(mock.calls[0]?.init?.redirect).toBe('error');
+  });
+
+  test('upstream non-OK returns 502 and cancels upstream body stream', async () => {
+    let cancelled = false;
+    const stream = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(new TextEncoder().encode('upstream body'));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const mock = mockFetchReturning(new Uint8Array(), 404);
+    const customFetch = ((input: unknown, init?: RequestInit) => {
+      mock.calls.push({ url: input, init });
+      return Promise.resolve(new Response(stream, { status: 404 }));
+    }) as unknown as typeof fetch;
+    const res = await fetchImageWebpProxyResponse('https://cdn.example.com/missing.png', {
+      fetchImpl: customFetch,
+    });
+    expect(res.status).toBe(502);
+    expect(await res.text()).toBe('Upstream error: 404');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(cancelled).toBe(true);
+  });
+
+  test('guards return clean 400 / 413 / 422 responses instead of unhandled throws', async () => {
+    const icon = (await renderAppIconImage({ format: 'png', size: 256 })).bytes;
+    const zeroFetch = mockFetchReturning(icon);
+    const blocked = await fetchImageWebpProxyResponse('http://127.0.0.1:8787/internal', {
+      allowHttp: true,
+      fetchImpl: zeroFetch.fn,
+    });
+    expect(blocked.status).toBe(400);
+    expect(zeroFetch.calls).toHaveLength(0);
+
+    const tooLong = await fetchImageWebpProxyResponse('https://cdn.example.com/big.png', {
+      maxBytes: 100,
+      fetchImpl: mockFetchReturning(icon, 200, { 'content-length': '5000' }).fn,
+    });
+    expect(tooLong.status).toBe(413);
+
+    const tooPixels = await fetchImageWebpProxyResponse('https://cdn.example.com/big.png', {
+      maxPixels: 1000,
+      fetchImpl: mockFetchReturning(icon).fn,
+    });
+    expect(tooPixels.status).toBe(422);
+
+    const garbage = await fetchImageWebpProxyResponse('https://cdn.example.com/garbage.png', {
+      fetchImpl: mockFetchReturning(new TextEncoder().encode('not an image')).fn,
+    });
+    expect(garbage.status).toBe(422);
   });
 });

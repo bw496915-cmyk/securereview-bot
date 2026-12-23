@@ -29,12 +29,12 @@
     "modules": 175,
     "sourceModules": 128,
     "testModules": 47,
-    "totalExportedSymbols": 1021,
-    "localFunctions": 488,
+    "totalExportedSymbols": 1024,
+    "localFunctions": 489,
     "classes": 10,
-    "interfaces": 289,
+    "interfaces": 290,
     "typeAliases": 87,
-    "constExports": 67,
+    "constExports": 68,
     "brandedTypes": 16,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 3,
@@ -11035,7 +11035,7 @@
       "path": "src/core/image-webp.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 120,
+      "lineCount": 197,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -11060,18 +11060,26 @@
       "path": "src/core/image-webp.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 170,
+      "lineCount": 274,
       "isTest": false,
       "exportNames": [
         "DEFAULT_MAX_IMAGE_PIXELS",
+        "DEFAULT_PROXY_MAX_PIXELS",
         "FetchWebpOptions",
         "FetchWebpResult",
+        "ImageWebpProxyOptions",
         "fetchImageAsWebp",
+        "fetchImageWebpProxyResponse",
         "validateRemoteImageUrl"
       ],
       "symbols": [
         {
           "name": "DEFAULT_MAX_IMAGE_PIXELS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "DEFAULT_PROXY_MAX_PIXELS",
           "kind": "const",
           "isTypeOnly": false
         },
@@ -11086,7 +11094,17 @@
           "isTypeOnly": true
         },
         {
+          "name": "ImageWebpProxyOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
           "name": "fetchImageAsWebp",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "fetchImageWebpProxyResponse",
           "kind": "function",
           "isTypeOnly": false
         },
