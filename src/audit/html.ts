@@ -4,6 +4,7 @@ import {
   AUDIT_DOMAIN_LIST,
   getDomainAdapter,
   managerToolsBetHistoryUrl,
+  renderDomainIcon,
 } from './domains.ts';
 import { deriveAuditWindowSec } from './branded.ts';
 import { round } from './math.ts';
@@ -1381,6 +1382,8 @@ th.num,td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 .badge-watch{background:rgba(167,139,250,0.16);color:#c4b5fd;border:1px solid rgba(167,139,250,0.35)}
 .badge-none{background:rgba(143,155,176,0.12);color:var(--muted);border:1px solid var(--border)}
 .pill{display:inline-block;padding:1px 6px;border-radius:4px;font-size:10.5px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--surface-2);color:#cbd5e1;border:1px solid var(--border);margin:1px 2px 1px 0;white-space:nowrap}
+.brand-pill{display:inline-flex;align-items:center;gap:5px}
+.domain-card-watermark{position:absolute;top:-8px;right:-8px;opacity:.06;pointer-events:none}
 .pill-warn{background:rgba(251,191,36,0.12);color:#fcd34d;border-color:rgba(251,191,36,0.35)}
 .player-link{font-weight:600;font-variant-numeric:tabular-nums}
 .minibar-wrap{display:flex;align-items:center;gap:6px;justify-content:flex-end}
@@ -3143,17 +3146,20 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     brandCoverage.brands
       .map(
         (b) =>
-          '<div class="card" style="border-left:4px solid ' +
+          '<div class="card" style="position:relative;overflow:hidden;border-left:4px solid ' +
           b.brand.accent +
-          '"><span class="card-label">' +
+          '">' +
+          renderDomainIcon(b.brand.domain, 64, 'domain-card-watermark') +
+          '<span class="card-label">' +
           htmlEscape(b.brand.emoji + ' ' + b.brand.label) +
-          ' <span class="pill" style="color:' +
+          ' <span class="pill brand-pill" style="color:' +
           b.brand.accent +
           ';border-color:' +
           b.brand.accent +
           ';background:' +
           b.brand.badgeBg +
           '">' +
+          renderDomainIcon(b.brand.domain, 12, 'domain-icon') +
           htmlEscape(b.brand.shortTag) +
           '</span></span><b>' +
           b.customersPresent.toLocaleString('en-US') +

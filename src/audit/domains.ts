@@ -86,6 +86,28 @@ export function getDomainBranding(value: string): ResolvedDomainBranding | null 
   return id ? (AUDIT_DOMAIN_BRANDING[id] ?? null) : null;
 }
 
+export const AUDIT_DOMAIN_SVG: Readonly<Record<AuditDomainId, string>> = {
+  gslive:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h4l2.5-6.5L13 18.5 16 11l2 1h4"/><circle cx="19.5" cy="5.5" r="2" fill="currentColor" stroke="none"/></svg>',
+  gsbuilder:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="M3 12.5 12 17l9-4.5"/><path d="M3 17.5 12 22l9-4.5"/></svg>',
+  fantasy402:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.5c0 4.6 3 8.5 7 9.5 4-1 7-4.9 7-9.5V6l-7-3Z"/><path d="M9 12l2 2 4-4.5"/></svg>',
+};
+
+export function renderDomainIcon(
+  domain: string,
+  size: 12 | 16 | 18 | 64 = 16,
+  className = 'domain-icon',
+): string {
+  const id = normalizeAuditDomain(domain);
+  if (!id) return '';
+  return AUDIT_DOMAIN_SVG[id].replace(
+    '<svg ',
+    `<svg width="${size}" height="${size}" class="${className}" `,
+  );
+}
+
 export const AUDIT_DOMAIN_VIEWS = Object.fromEntries(
   AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => [adapter.spec.id, adapter.views]),
 ) as Readonly<Record<AuditDomainId, readonly AuditDomainViewSpec[]>>;
