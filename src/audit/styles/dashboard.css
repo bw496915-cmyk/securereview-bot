@@ -181,6 +181,15 @@ a:hover {
   white-space: nowrap;
   flex-shrink: 0;
 }
+.brand-logo {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: block;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
 .brand-dot {
   width: 8px;
   height: 8px;

@@ -1987,7 +1987,7 @@ export function buildDossierHtml(
 
   const topbar =
     '<header class="topbar"><div class="topbar-inner">' +
-    '<div class="brand"><span class="brand-dot"></span><a href="../index.html" style="color:inherit">Betting Audit</a> <span class="muted">/</span> <a href="index.html" style="color:inherit">gsLive Dossiers</a> <span class="muted">/</span> ' +
+    '<div class="brand"><img src="/brand/icon.png?size=64" width="22" height="22" class="brand-logo" alt="Securereview app icon"><a href="../index.html" style="color:inherit">Betting Audit</a> <span class="muted">/</span> <a href="index.html" style="color:inherit">gsLive Dossiers</a> <span class="muted">/</span> ' +
     htmlEscape(player.playerId) +
     '</div>' +
     '<nav class="nav-links">' +
@@ -2980,7 +2980,7 @@ export function buildDossierIndexHtml(
 
   const topbar =
     '<header class="topbar"><div class="topbar-inner">' +
-    '<div class="brand"><span class="brand-dot"></span><a href="../index.html" style="color:inherit">Betting Audit</a> <span class="muted">/</span> gsLive Dossiers</div>' +
+    '<div class="brand"><img src="/brand/icon.png?size=64" width="22" height="22" class="brand-logo" alt="Securereview app icon"><a href="../index.html" style="color:inherit">Betting Audit</a> <span class="muted">/</span> gsLive Dossiers</div>' +
     '<nav class="nav-links">' +
     '<a href="#triage-charts">Overview</a>' +
     '<a href="#triage-table">Triage table</a>' +
@@ -3376,7 +3376,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
 
   const topbar =
     '<header class="topbar"><div class="topbar-inner">' +
-    '<div class="brand"><span class="brand-dot"></span>Betting Integrity &amp; Pricing Audit</div>' +
+    '<div class="brand"><img src="/brand/icon.png?size=64" width="22" height="22" class="brand-logo" alt="Securereview app icon">Betting Integrity &amp; Pricing Audit</div>' +
     '<nav class="nav-links">' +
     '<a href="#candidates">Candidates</a>' +
     '<a href="#forensics">Forensics</a>' +
