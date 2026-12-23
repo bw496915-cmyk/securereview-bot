@@ -189,17 +189,16 @@ export function handleAnomaliesCommand(store: AuditBotStore, arg: string): BotRe
     ...parsed.filters,
   });
 
-  const byCat = (result.categoryTotals ?? result.byCategory ?? {}) as Record<string, number>;
-  const allFindings = (result.findings ?? []) as WagerIssueFinding[];
-  const slowCtx = (result.slowFeedContext ?? {}) as Record<string, unknown>;
-  const headline = (slowCtx.betlogHeadline ?? {}) as Record<string, unknown>;
+  const byCat = result.categoryTotals;
+  const allFindings = result.findings;
+  const headline = result.slowFeedContext.betlogHeadline;
 
   const lines: string[] = [
     '🧪 <b>Wager Integrity &amp; Feed Anomaly Audit</b>',
     `Scope: <b>${esc(CATEGORY_LABELS[parsed.category] ?? parsed.category)}</b>${parsed.filters.domain ? ' · ' + esc(parsed.filters.domain) : ''} · Matched <b>${esc(result.totalMatched)}</b>`,
     '',
-    `🎯 Past-post <b>${esc(byCat.past_posting ?? 0)}</b> · 🔁 Copy <b>${esc(byCat.sharp_copy ?? 0)}</b> · 🌐 IP <b>${esc(byCat.ip_match ?? 0)}</b>`,
-    `🐢 Slow-feed <b>${esc(byCat.slow_feed ?? 0)}</b> · 🛠️ Sys-err <b>${esc(byCat.system_error ?? 0)}</b> · 🏷️ Other <b>${esc(byCat.other_flags ?? 0)}</b>`,
+    `🎯 Past-post <b>${esc(byCat.past_posting)}</b> · 🔁 Copy <b>${esc(byCat.sharp_copy)}</b> · 🌐 IP <b>${esc(byCat.ip_match)}</b>`,
+    `🐢 Slow-feed <b>${esc(byCat.slow_feed)}</b> · 🛠️ Sys-err <b>${esc(byCat.system_error)}</b> · 🏷️ Other <b>${esc(byCat.other_flags)}</b>`,
   ];
 
   const blocks: string[] = [];
@@ -233,7 +232,7 @@ export function handleAnomaliesCommand(store: AuditBotStore, arg: string): BotRe
     parsed.category === 'all' ||
     parsed.category === 'slow_feed' ||
     parsed.category === 'past_posting'
-      ? `\n\n📡 <b>Feed / betlog check:</b> suppRejected <b>${esc(headline.supplementalRejectedLegs ?? 0)}</b> · non-Omega legs <b>${esc(headline.nonOmegaFeedLegs ?? 0)}</b> · elevated delay profiles <b>${esc(headline.elevatedBotDelayPlayers ?? 0)}</b>`
+      ? `\n\n📡 <b>Feed / betlog check:</b> suppRejected <b>${esc(headline.supplementalRejectedLegs)}</b> · non-Omega legs <b>${esc(headline.nonOmegaFeedLegs)}</b> · elevated delay profiles <b>${esc(headline.elevatedBotDelayPlayers)}</b>`
       : '';
   const tipLine =
     '\n\n<i>Tip: /anomalies pastpost|copy|ip|slowfeed|errors [player|IP|domain] — or ask naturally in a connected group.</i>';
@@ -256,8 +255,8 @@ export function handleAnomaliesCommand(store: AuditBotStore, arg: string): BotRe
   if (omitted) {
     notice =
       '\n\n<i>Output truncated for Telegram length limit — narrow filters or use /export.</i>';
-  } else if (parsed.category !== 'all' && Number(result.totalMatched) > kept.length) {
-    notice = `\n\n<i>…and ${esc(Number(result.totalMatched) - kept.length)} more. Narrow by player, IP or domain.</i>`;
+  } else if (parsed.category !== 'all' && result.totalMatched > kept.length) {
+    notice = `\n\n<i>…and ${esc(result.totalMatched - kept.length)} more. Narrow by player, IP or domain.</i>`;
   }
 
   const text = headLines + kept.join('') + notice + feedLine + tipLine;

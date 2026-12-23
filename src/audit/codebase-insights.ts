@@ -82,7 +82,8 @@ export type SlowRule =
   | 'serial-await-in-loop-candidate'
   | 'intentional-sequential-await'
   | 'linear-includes-in-predicate'
-  | 'blocking-sync-fs-in-bot';
+  | 'blocking-sync-fs-in-bot'
+  | 'cookie-domain-mutation';
 
 export interface SlowPatternFinding {
   rule: SlowRule;
@@ -224,6 +225,18 @@ export function scanSlowPatternsInText(relFile: string, code: string): SlowPatte
         snippet: line.trim().slice(0, 120),
         recommendation:
           'Avoid blocking the Telegram bot event loop with sync fs calls — use node:fs/promises or Bun.file async I/O.',
+      });
+    }
+
+    if (!/^\s*(\/\/|\*)/.test(line) && /\.domain\s*=\s*(?:null|undefined)\b/.test(line)) {
+      findings.push({
+        rule: 'cookie-domain-mutation',
+        severity: 'high',
+        file: relFile,
+        line: i + 1,
+        snippet: line.trim().slice(0, 120),
+        recommendation:
+          'Never mutate Bun.Cookie.domain to null or undefined — Bun 1.5 serializes literal Domain=null / Domain=undefined. Construct a fresh new Bun.Cookie(...) with domain omitted (or pass null to the constructor).',
       });
     }
 

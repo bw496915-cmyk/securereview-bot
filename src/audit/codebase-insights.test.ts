@@ -67,6 +67,22 @@ describe('codebase_insights options, slow scanner, and live repo analysis', () =
         (f) => f.rule === 'blocking-sync-fs-in-bot',
       ),
     ).toBe(false);
+
+    // Bun 1.5 Cookie.domain mutation footgun vs safe construction/string assignment
+    const cookieHits = scanSlowPatternsInText(
+      'src/bot/cookie.ts',
+      [
+        'cookie.domain = null;',
+        'cookie.domain = undefined;',
+        "cookie.domain = 'example.com';",
+        'const ok = new Bun.Cookie({ name: "s", value: "1", domain: null });',
+        '// cookie.domain = null;',
+      ].join('\n'),
+    ).filter((f) => f.rule === 'cookie-domain-mutation');
+    expect(cookieHits).toHaveLength(2);
+    expect(cookieHits[0]?.severity).toBe('high');
+    expect(cookieHits[0]?.line).toBe(1);
+    expect(cookieHits[1]?.line).toBe(2);
   });
 
   test('async and sync queries agree on live repo and report zero BOT_* constant conflicts after rename', async () => {

@@ -642,10 +642,10 @@ export function buildPatternCatalog(rows: readonly PlayerPatternRow[]): PatternC
   >();
 
   for (const row of rows) {
-    const flags = row.patterns.split(';').filter(Boolean);
     const isFlagged = row.severity !== 'none';
     const isShadowRing = !isFlagged && row.ringClusterId !== '';
-    for (const flag of flags) {
+    for (const flag of row.patterns.split(';')) {
+      if (!flag) continue;
       const entry = catalog.get(flag) ?? {
         playerCount: 0,
         flaggedCount: 0,

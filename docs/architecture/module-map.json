@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 4405349
+        "bytes": 4406866
       }
     },
     "metafileEdgeSummary": {
@@ -29,10 +29,10 @@
     "modules": 276,
     "sourceModules": 180,
     "testModules": 96,
-    "totalExportedSymbols": 1421,
+    "totalExportedSymbols": 1423,
     "localFunctions": 655,
     "classes": 10,
-    "interfaces": 373,
+    "interfaces": 375,
     "typeAliases": 106,
     "constExports": 118,
     "brandedTypes": 16,
@@ -4542,15 +4542,17 @@
       "path": "src/audit/audit-tools.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 2646,
+      "lineCount": 2739,
       "isTest": false,
       "exportNames": [
         "AuditToolContext",
         "AuditToolInputError",
         "BotRouterFn",
         "SeverityLabel",
+        "SlowFeedContext",
         "WagerIssueFinding",
         "WagerIssuesQuery",
+        "WagerIssuesResult",
         "callAuditTool",
         "queryAuditPolicy",
         "queryChannelDomain",
@@ -4588,12 +4590,22 @@
           "isTypeOnly": true
         },
         {
+          "name": "SlowFeedContext",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
           "name": "WagerIssueFinding",
           "kind": "interface",
           "isTypeOnly": true
         },
         {
           "name": "WagerIssuesQuery",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "WagerIssuesResult",
           "kind": "interface",
           "isTypeOnly": true
         },
@@ -4691,7 +4703,7 @@
       "fanIn": 15,
       "fanOut": 15,
       "brandingSymbols": [],
-      "bundledBytes": 255210,
+      "bundledBytes": 255318,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/codebase-insights",
@@ -6038,7 +6050,7 @@
       "path": "src/audit/codebase-insights.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 206,
+      "lineCount": 222,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -6070,7 +6082,7 @@
       "path": "src/audit/codebase-insights.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 557,
+      "lineCount": 570,
       "isTest": false,
       "exportNames": [
         "BrandingConstantConflict",
@@ -6190,7 +6202,7 @@
       "brandingSymbols": [
         "BrandingConstantConflict"
       ],
-      "bundledBytes": 49912,
+      "bundledBytes": 51472,
       "metafileStaticDeps": [
         "src/core/artifact-provenance",
         "src/core/coerce",
@@ -8938,7 +8950,7 @@
       "fanIn": 5,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 74850,
+      "bundledBytes": 74832,
       "metafileStaticDeps": [
         "src/audit/linkage",
         "src/audit/math",
@@ -8952,7 +8964,7 @@
       "path": "src/audit/policy.test.ts",
       "area": "src/audit",
       "layer": "audit-policy",
-      "lineCount": 171,
+      "lineCount": 170,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -12893,7 +12905,7 @@
       "path": "src/bot/format-anomalies.ts",
       "area": "src/bot",
       "layer": "bot-formatters",
-      "lineCount": 284,
+      "lineCount": 283,
       "isTest": false,
       "exportNames": [
         "ParsedAnomalyArgs",
@@ -12927,7 +12939,7 @@
       "fanIn": 2,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 9698,
+      "bundledBytes": 9565,
       "metafileStaticDeps": [
         "src/audit/audit-tools",
         "src/core/coerce"

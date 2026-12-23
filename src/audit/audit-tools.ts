@@ -780,7 +780,88 @@ function buildWagerFindings(store: AuditBotStore): WagerIssueFinding[] {
   return findings;
 }
 
-function buildSlowFeedContext(store: AuditBotStore): Record<string, unknown> {
+export interface SlowFeedContext {
+  note: string;
+  feedSourcesFromEvidence: Array<{
+    feedSource: string;
+    evidenceRows: number;
+    medianAcceptSec: number;
+    p90AcceptSec: number;
+    overDelay20sCount: number;
+    underDelay2sCount: number;
+    suppNonAcceptedCount: number;
+  }>;
+  topProfileLatencyOutliers: Array<{
+    playerId: string;
+    agent: string;
+    profile: string;
+    throttleStatus: string;
+    minDelaySec: number;
+    medianAcceptLatencySec: number;
+    maxAcceptLatencySec: number;
+    acceptOverrunLegs: number;
+    suppRejectedLegs: number;
+    nonOmegaFeedLegs: number;
+  }>;
+  gradeLagP50ByState: {
+    capturedAt: string | null;
+    windowText: string;
+    states: Array<{
+      state: string;
+      wagers: number;
+      gradeLagP50: number | null;
+    }>;
+  } | null;
+  betlogHeadline: {
+    supplementalConfirmLegs: number;
+    supplementalRejectedLegs: number;
+    nonOmegaFeedLegs: number;
+    elevatedBotDelayPlayers: number;
+    heavyBotDelayPlayers: number;
+    unthrottledSharpWinners: number;
+  };
+}
+
+export interface WagerIssuesResult {
+  policy: {
+    profile: string;
+    wagerMinSeverity: string;
+    wagerMinConfidence: number;
+  };
+  generatedAt: unknown;
+  loadedAt: string;
+  filters: {
+    category: WagerIssueCategory | 'all';
+    playerId: string | null;
+    ip: string | null;
+    eventId: string | null;
+    agent: string | null;
+    domain: string;
+    minSeverity: string;
+    minConfidence: number | null;
+    code: string | null;
+    query: string | null;
+    limit: number;
+  };
+  totalMatched: number;
+  returned: number;
+  byCategory: Record<WagerIssueCategory, number>;
+  categoryTotals: Record<WagerIssueCategory, number>;
+  severityCounts: Record<SeverityLabel, number>;
+  byCode: Array<{
+    code: string;
+    category: WagerIssueCategory;
+    count: number;
+    label: string;
+  }>;
+  topPlayers: Array<{ playerId: string; count: number; agent: string }>;
+  topIps: Array<{ ip: string; count: number; isKnownRelayOrCgnat: boolean }>;
+  signalInfo: Record<string, WagerSignalInfo>;
+  slowFeedContext: SlowFeedContext;
+  findings: WagerIssueFinding[];
+}
+
+function buildSlowFeedContext(store: AuditBotStore): SlowFeedContext {
   const byFeed = new Map<
     string,
     { latencies: number[]; rows: number; over20: number; under2: number; suppNonAccepted: number }
@@ -877,7 +958,7 @@ function buildSlowFeedContext(store: AuditBotStore): Record<string, unknown> {
 export function queryWagerIssues(
   store: AuditBotStore,
   input: WagerIssuesQuery = {},
-): Record<string, unknown> {
+): WagerIssuesResult {
   const args = input as Record<string, unknown>;
   const { policy } = toolPolicy(args);
   const category = optEnum(args, 'category', ['all', ...WAGER_ISSUE_CATEGORIES], 'all') as
@@ -939,12 +1020,18 @@ export function queryWagerIssues(
     return true;
   };
 
-  const categoryTotals: Record<string, number> = {};
-  for (const c of WAGER_ISSUE_CATEGORIES) categoryTotals[c] = 0;
+  const categoryTotals: Record<WagerIssueCategory, number> = {
+    past_posting: 0,
+    sharp_copy: 0,
+    ip_match: 0,
+    slow_feed: 0,
+    system_error: 0,
+    other_flags: 0,
+  };
   const filtered: WagerIssueFinding[] = [];
   for (const f of allFindings) {
     if (!matchesNonCategoryFilters(f)) continue;
-    categoryTotals[f.category] = (categoryTotals[f.category] ?? 0) + 1;
+    categoryTotals[f.category] += 1;
     if (category === 'all' || f.category === category) filtered.push(f);
   }
 
@@ -959,8 +1046,14 @@ export function queryWagerIssues(
     );
   });
 
-  const byCategory: Record<string, number> = {};
-  for (const c of WAGER_ISSUE_CATEGORIES) byCategory[c] = 0;
+  const byCategory: Record<WagerIssueCategory, number> = {
+    past_posting: 0,
+    sharp_copy: 0,
+    ip_match: 0,
+    slow_feed: 0,
+    system_error: 0,
+    other_flags: 0,
+  };
   const byCodeMap = new Map<
     string,
     { code: string; category: WagerIssueCategory; count: number; label: string }
@@ -977,7 +1070,7 @@ export function queryWagerIssues(
   const presentCodes = new Map<string, WagerSignalInfo>();
 
   for (const f of filtered) {
-    byCategory[f.category] = (byCategory[f.category] ?? 0) + 1;
+    byCategory[f.category] += 1;
     severityCounts[f.severity] += 1;
     const entry = byCodeMap.get(f.code) ?? {
       code: f.code,

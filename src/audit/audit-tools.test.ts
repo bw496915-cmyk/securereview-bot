@@ -959,7 +959,7 @@ describe('Audit tool definitions and executors', () => {
     expect(all.totalMatched).toBeGreaterThan(40);
     expect(all.returned).toBeLessThanOrEqual(200);
     expect(Object.keys(all.signalInfo as object).length).toBeLessThanOrEqual(30);
-    const byCat = all.byCategory as Record<string, number>;
+    const byCat = all.byCategory;
     expect(byCat.past_posting).toBeGreaterThanOrEqual(3);
     expect(byCat.sharp_copy).toBeGreaterThanOrEqual(9);
     expect(byCat.ip_match).toBeGreaterThan(5);
@@ -1008,7 +1008,7 @@ describe('Audit tool definitions and executors', () => {
 
     // r2Total zero and jobsTotal zero fallbacks in context summary.
     const zero = queryWagerIssues(makeStore({ winnerBreakdownSummary: null }), {});
-    expect((zero.slowFeedContext as Record<string, unknown>).gradeLagP50ByState).toBeNull();
+    expect(zero.slowFeedContext.gradeLagP50ByState).toBeNull();
   });
 
   test('ip_lookup cross-references by IP, player, prefix, empty and relay/CGNAT handling', () => {

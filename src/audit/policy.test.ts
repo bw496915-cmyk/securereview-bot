@@ -16,7 +16,6 @@ import { renderAppIconImage } from './domain-art.ts';
 import { AUDIT_POLICIES, resolveAuditPolicy, tierForScore } from './policy.ts';
 
 const tempDirs: string[] = [];
-const filtersOf = (r: Record<string, unknown>) => r.filters as Record<string, unknown>;
 
 afterAll(async () => {
   await Promise.all(tempDirs.map((dir) => rm(dir, { recursive: true, force: true })));
@@ -91,15 +90,15 @@ describe('audit policy presets, precedence, and simulation', () => {
 
     // Wager issues and slice minCount policy defaults apply only when omitted
     const wCons = queryWagerIssues(store, { policyProfile: 'conservative' });
-    expect(filtersOf(wCons).minSeverity).toBe('medium');
-    expect(filtersOf(wCons).minConfidence).toBe(50);
+    expect(wCons.filters.minSeverity).toBe('medium');
+    expect(wCons.filters.minConfidence).toBe(50);
     const wExplicit = queryWagerIssues(store, {
       policyProfile: 'conservative',
       minSeverity: 'low',
       minConfidence: 0,
     });
-    expect(filtersOf(wExplicit).minSeverity).toBe('low');
-    expect(filtersOf(wExplicit).minConfidence).toBe(0);
+    expect(wExplicit.filters.minSeverity).toBe('low');
+    expect(wExplicit.filters.minConfidence).toBe(0);
 
     expect(querySliceAnalytics(store, { policyProfile: 'conservative' }).minCount).toBe(10);
     expect(

@@ -9,9 +9,9 @@
 | Metric | Value |
 | --- | --- |
 | Modules scanned | 276 (180 source, 96 test) |
-| Exported symbols (incl. re-exports) | 1421 |
+| Exported symbols (incl. re-exports) | 1423 |
 | Local exported functions / classes | 655 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 373 · 106 · 118 |
+| Exported interfaces / type aliases / consts | 375 · 106 · 118 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **0** |
@@ -214,8 +214,8 @@ _None._
 | `src/audit/checks.ts` | 330 | f:2 (total 2) | 2 / 0 | — |
 | `src/audit/cluster-id.ts` | 200 | f:11 · I:2 · K:5 (total 18) | 7 / 0 | — |
 | `src/audit/clv.ts` | 238 | f:2 · I:5 (total 7) | 3 / 3 | — |
-| `src/audit/codebase-insights.test.ts` | 206 | — (total 0) | 0 / 6 | — |
-| `src/audit/codebase-insights.ts` | 557 | f:5 · I:7 · T:3 · K:1 (total 16) | 4 / 4 | `BrandingConstantConflict` |
+| `src/audit/codebase-insights.test.ts` | 222 | — (total 0) | 0 / 6 | — |
+| `src/audit/codebase-insights.ts` | 570 | f:5 · I:7 · T:3 · K:1 (total 16) | 4 / 4 | `BrandingConstantConflict` |
 | `src/audit/config.ts` | 17 | f:1 · K:1 (total 2) | 7 / 0 | — |
 | `src/audit/csv.ts` | 25 | f:1 (total 1) | 7 / 0 | — |
 | `src/audit/customer-audit.test.ts` | 465 | — (total 0) | 0 / 2 | — |
@@ -282,7 +282,7 @@ _None._
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
 | `src/audit/pattern-variants.ts` | 189 | f:2 · I:2 · T:2 · K:2 (total 8) | 3 / 0 | — |
-| `src/audit/policy.test.ts` | 171 | — (total 0) | 0 / 5 | — |
+| `src/audit/policy.test.ts` | 170 | — (total 0) | 0 / 5 | — |
 | `src/audit/policy.ts` | 233 | f:5 · I:3 · T:2 · K:2 (total 12) | 7 / 0 | — |
 
 ### `audit-profiling` (8 modules)
@@ -304,7 +304,7 @@ _None._
 | --- | --- | --- | --- | --- |
 | `src/audit/audit-tool-definitions.ts` | 1047 | f:1 · I:2 · T:2 · K:3 (total 8) | 6 / 0 | — |
 | `src/audit/audit-tools.test.ts` | 1617 | — (total 0) | 0 / 8 | — |
-| `src/audit/audit-tools.ts` | 2646 | f:14 · C:1 · I:3 · T:2 (total 20) | 15 / 15 | — |
+| `src/audit/audit-tools.ts` | 2739 | f:14 · C:1 · I:5 · T:2 (total 22) | 15 / 15 | — |
 | `src/audit/brand-candidates.ts` | 366 | f:3 · I:5 · T:1 · K:1 (total 10) | 4 / 4 | `BRAND_CANDIDATE_COLUMNS`, `BrandCandidateReport`, `BrandCandidateRow` … (+6) |
 | `src/audit/brand-coverage.test.ts` | 241 | — (total 0) | 0 / 4 | — |
 | `src/audit/brand-etag-domain-skew.test.ts` | 101 | — (total 0) | 0 / 4 | — |
@@ -371,7 +371,7 @@ _None._
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
-| `src/bot/format-anomalies.ts` | 284 | f:2 · I:1 (total 3) | 2 / 2 | — |
+| `src/bot/format-anomalies.ts` | 283 | f:2 · I:1 (total 3) | 2 / 2 | — |
 | `src/bot/format-codehealth.ts` | 107 | f:2 (total 2) | 2 / 4 | — |
 | `src/bot/format-customer-audit.ts` | 590 | f:1 (total 1) | 3 / 4 | — |
 | `src/bot/format-fantasy402.ts` | 610 | f:4 (total 4) | 3 / 4 | — |
