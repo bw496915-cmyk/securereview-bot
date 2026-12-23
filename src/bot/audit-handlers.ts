@@ -82,6 +82,7 @@ export interface BotResponse {
   replyMarkup?: InlineKeyboardMarkup;
   documents?: BotDocument[];
   triggerAuditRun?: boolean;
+  triggerExportBundle?: boolean;
   triggerFantasy402Refresh?: boolean;
   triggerCustomerAuditRefresh?: boolean;
   triggerConnectionAudit?: boolean;
@@ -2008,6 +2009,13 @@ const EXPORT_MAP: Record<string, { file: string; label: string }> = {
 function handleExport(store: AuditBotStore, arg: string): BotResponse {
   const raw = arg.trim();
   const key = raw.toLowerCase();
+  if (key === 'bundle' || key === 'zip' || key === 'evidence-bundle') {
+    return {
+      parseMode: 'HTML',
+      text: '📦 <b>Building Audit Evidence ZIP Bundle…</b>\nPacking dashboard, CSV tables, and JSON summaries via native Bun.Archive.',
+      triggerExportBundle: true,
+    };
+  }
   const entry = EXPORT_MAP[key];
   if (!entry && raw && !raw.includes('/') && !raw.includes('\\') && !raw.includes('..')) {
     const directPath = join(store.outDir, raw);

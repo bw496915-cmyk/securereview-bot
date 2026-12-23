@@ -1,5 +1,6 @@
+import { buildAuditExportBundle } from './export-bundle.ts';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
 import { extname, normalize, resolve } from 'node:path';
@@ -52,6 +53,8 @@ import type { McpEnv } from '../mcp/types.ts';
 import { buildMiniAppHtml } from './miniapp-html.ts';
 import { buildCustomerFlagBreakdown } from './player-explainer.ts';
 import { applyConnectionAuditReport, type AuditBotStore, type CsvRecord } from './store.ts';
+
+const reportGzipCache = new Map<string, { mtimeMs: number; size: number; bytes: Uint8Array }>();
 
 export function verifyTelegramInitData(initData: string, botToken: string): boolean {
   if (!initData || !botToken) return false;
@@ -327,6 +330,18 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
         loadedAt: store.loadedAt,
         updatedAt: store.snapshotUpdatedAt,
         ppmDossiers: store.ppmSharps.length,
+      });
+    }
+
+    if (pathname === '/api/export-bundle' && req.method === 'GET') {
+      const bundle = await buildAuditExportBundle(store);
+      return new Response(new Uint8Array(bundle.bytes), {
+        headers: {
+          'content-type': 'application/zip',
+          'content-disposition': 'attachment; filename="audit-evidence-bundle.zip"',
+          'cache-control': 'no-store',
+          'x-export-files': String(bundle.included.length),
+        },
       });
     }
 
@@ -925,7 +940,9 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
       const action = (url.searchParams.get('action') ?? 'status').trim().toLowerCase();
       const domain = (url.searchParams.get('domain') ?? 'all').trim().toLowerCase();
       const limitRaw = Number(url.searchParams.get('limit') ?? 25);
-      const limit = Number.isFinite(limitRaw) ? Math.min(200, Math.max(1, Math.floor(limitRaw))) : 25;
+      const limit = Number.isFinite(limitRaw)
+        ? Math.min(200, Math.max(1, Math.floor(limitRaw)))
+        : 25;
       try {
         const result = await callAuditTool(
           'manager_tools_session',
@@ -1601,9 +1618,38 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
       if (!target) {
         return new Response('Not found', { status: 404 });
       }
-      return new Response(Bun.file(target), {
-        headers: { 'content-type': mimeOf(target), 'cache-control': 'no-cache' },
-      });
+      const st = statSync(target);
+      const mime = mimeOf(target);
+      const etag = 'W/"' + st.size.toString(16) + '-' + Math.round(st.mtimeMs).toString(16) + '"';
+      const baseHeaders = {
+        'content-type': mime,
+        'cache-control': 'no-cache',
+        etag,
+        vary: 'Accept-Encoding',
+      };
+      if (req.headers.get('if-none-match') === etag) {
+        return new Response(null, { status: 304, headers: baseHeaders });
+      }
+      const compressible =
+        mime.startsWith('text/') || mime.includes('json') || mime.includes('javascript');
+      const acceptsGzip = (req.headers.get('accept-encoding') ?? '').toLowerCase().includes('gzip');
+      if (compressible && st.size >= 1024 && acceptsGzip) {
+        let cached = reportGzipCache.get(target);
+        if (!cached || cached.mtimeMs !== st.mtimeMs || cached.size !== st.size) {
+          const rawBytes = await Bun.file(target).bytes();
+          const gz = new Uint8Array(Bun.gzipSync(rawBytes));
+          cached = { mtimeMs: st.mtimeMs, size: st.size, bytes: gz };
+          if (reportGzipCache.size >= 24) {
+            const oldest = reportGzipCache.keys().next().value;
+            if (oldest) reportGzipCache.delete(oldest);
+          }
+          reportGzipCache.set(target, cached);
+        }
+        return new Response(new Uint8Array(cached.bytes), {
+          headers: { ...baseHeaders, 'content-encoding': 'gzip' },
+        });
+      }
+      return new Response(Bun.file(target), { headers: baseHeaders });
     }
 
     return new Response('Not found', { status: 404 });

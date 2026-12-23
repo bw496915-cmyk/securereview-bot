@@ -81,14 +81,14 @@ export function parseCsvRecords(text: string): CsvRecord[] {
 
 async function readCsvIfExists(path: string): Promise<CsvRecord[]> {
   if (!existsSync(path)) return [];
-  const txt = await readFile(path, 'utf8');
+  const txt = await Bun.file(path).text();
   return parseCsvRecords(txt);
 }
 
 async function readJsonIfExists<T>(path: string, fallback: T): Promise<T> {
   if (!existsSync(path)) return fallback;
   try {
-    return JSON.parse(await readFile(path, 'utf8')) as T;
+    return JSON.parse(await Bun.file(path).text()) as T;
   } catch {
     return fallback;
   }
@@ -422,7 +422,7 @@ export interface AuditBotStore {
 }
 
 export async function loadAuditBotStore(outDir: string): Promise<AuditBotStore> {
-  const [
+  const {
     runSummary,
     domainsSummaryRaw,
     ppmSummary,
@@ -487,87 +487,117 @@ export async function loadAuditBotStore(outDir: string): Promise<AuditBotStore> 
     sliceBreakdownRows,
     profilingLegsRaw,
     customerProfilesHarvestRaw,
-  ] = await Promise.all([
-    readJsonIfExists<Record<string, unknown>>(join(outDir, 'run_summary.json'), {}),
-    readJsonIfExists<unknown>(join(outDir, 'domains_summary.json'), null),
-    readJsonIfExists<Record<string, unknown>>(join(outDir, 'ppm_summary.json'), {}),
-    readJsonIfExists<Record<string, unknown>>(join(outDir, 'fantasy402_summary.json'), {}),
-    readJsonIfExists<CrossDomainSummary | null>(join(outDir, 'cross_domain_audit.json'), null),
-    readJsonIfExists<ConnectionAuditReport | null>(
+  } = await Promise.allKeyed({
+    runSummary: readJsonIfExists<Record<string, unknown>>(join(outDir, 'run_summary.json'), {}),
+    domainsSummaryRaw: readJsonIfExists<unknown>(join(outDir, 'domains_summary.json'), null),
+    ppmSummary: readJsonIfExists<Record<string, unknown>>(join(outDir, 'ppm_summary.json'), {}),
+    fantasy402Summary: readJsonIfExists<Record<string, unknown>>(
+      join(outDir, 'fantasy402_summary.json'),
+      {},
+    ),
+    crossDomainSummary: readJsonIfExists<CrossDomainSummary | null>(
+      join(outDir, 'cross_domain_audit.json'),
+      null,
+    ),
+    connectionAudit: readJsonIfExists<ConnectionAuditReport | null>(
       join(outDir, 'cloudflare_connection_audit.json'),
       null,
     ),
-    readJsonIfExists<Record<string, unknown>>(join(outDir, 'linkage_summary.json'), {}),
-    readJsonIfExists<Record<string, unknown>>(join(outDir, 'settlement_oracle_summary.json'), {}),
-    readJsonIfExists<Record<string, unknown>>(join(outDir, 'market_registry_summary.json'), {}),
-    readJsonIfExists<Record<string, unknown>>(join(outDir, 'betlog_meta_summary.json'), {}),
-    readJsonIfExists<Record<string, unknown>>(join(outDir, 'replay_summary.json'), {}),
-    readJsonIfExists<Record<string, unknown>>(join(outDir, 'prediction_backtest_summary.json'), {}),
-    readJsonIfExists<Record<string, unknown>>(
+    linkageSummary: readJsonIfExists<Record<string, unknown>>(
+      join(outDir, 'linkage_summary.json'),
+      {},
+    ),
+    settlementSummary: readJsonIfExists<Record<string, unknown>>(
+      join(outDir, 'settlement_oracle_summary.json'),
+      {},
+    ),
+    marketRegistrySummary: readJsonIfExists<Record<string, unknown>>(
+      join(outDir, 'market_registry_summary.json'),
+      {},
+    ),
+    betlogSummary: readJsonIfExists<Record<string, unknown>>(
+      join(outDir, 'betlog_meta_summary.json'),
+      {},
+    ),
+    replaySummary: readJsonIfExists<Record<string, unknown>>(
+      join(outDir, 'replay_summary.json'),
+      {},
+    ),
+    predictionBacktestSummary: readJsonIfExists<Record<string, unknown>>(
+      join(outDir, 'prediction_backtest_summary.json'),
+      {},
+    ),
+    snapshotBacktestSummary: readJsonIfExists<Record<string, unknown>>(
       join(outDir, 'snapshot_prediction_backtest_summary.json'),
       {},
     ),
-    readJsonIfExists<Record<string, unknown>>(join(outDir, 'clv_summary.json'), {}),
-    readCsvIfExists(join(outDir, 'player_scores.csv')),
-    readCsvIfExists(join(outDir, 'winning_player_anomalies.csv')),
-    readCsvIfExists(join(outDir, 'player_forensics.csv')),
-    readCsvIfExists(join(outDir, 'player_statistics.csv')),
-    readCsvIfExists(join(outDir, 'player_patterns.csv')),
-    readCsvIfExists(join(outDir, 'snapshot_player_predictions.csv')),
-    readCsvIfExists(join(outDir, 'player_predictions.csv')),
-    readCsvIfExists(join(outDir, 'player_microstructure.csv')),
-    readCsvIfExists(join(outDir, 'collar_evasion_diagnostics.csv')),
-    readCsvIfExists(join(outDir, 'player_betlog_meta.csv')),
-    readCsvIfExists(join(outDir, 'profile_template_audit.csv')),
-    readCsvIfExists(join(outDir, 'betlog_special_slices.csv')),
-    readCsvIfExists(join(outDir, 'betlog_deep_events.csv')),
-    readCsvIfExists(join(outDir, 'trader_action_queue.csv')),
-    readCsvIfExists(join(outDir, 'cross_platform_profile_asymmetry.csv')),
-    readCsvIfExists(join(outDir, 'agent_summary.csv')),
-    readCsvIfExists(join(outDir, 'data_quality_issues.csv')),
-    readCsvIfExists(join(outDir, 'pricing_exceptions.csv')),
-    readCsvIfExists(join(outDir, 'market_registry.csv')),
-    readCsvIfExists(join(outDir, 'price_movement_proxy.csv')),
-    readCsvIfExists(join(outDir, 'replay_alerts.csv')),
-    readCsvIfExists(join(outDir, 'reconciliation_diagnostics.csv')),
-    readCsvIfExists(join(outDir, 'linkage_clusters.csv')),
-    readCsvIfExists(join(outDir, 'linkage_edges.csv')),
-    readCsvIfExists(join(outDir, 'linkage_shadow_peers.csv')),
-    readCsvIfExists(join(outDir, 'pattern_catalog.csv')),
-    readCsvIfExists(join(outDir, 'pattern_archetypes.csv')),
-    readCsvIfExists(join(outDir, 'ppm_player_scores.csv')),
-    readCsvIfExists(join(outDir, 'ppm_market_ev.csv')),
-    readCsvIfExists(join(outDir, 'ppm_event_ev.csv')),
-    readCsvIfExists(join(outDir, 'ppm_issues.csv')),
-    readCsvIfExists(join(outDir, 'ppm_cobet_linkage.csv')),
-    readCsvIfExists(join(outDir, 'ppm_cobet_evidence.csv')),
-    readCsvIfExists(join(outDir, 'ppm_cobet_chains.csv')),
-    readCsvIfExists(join(outDir, 'ppm_dossier_legs.csv')),
-    readCsvIfExists(join(outDir, 'ppm_odds_buckets.csv')),
-    readCsvIfExists(join(outDir, 'player_anomaly_evidence.csv')),
-    readCsvIfExists(join(outDir, 'fantasy402_wagers.csv')),
-    readCsvIfExists(join(outDir, 'fantasy402_players.csv')),
-    readCsvIfExists(join(outDir, 'fantasy402_flags.csv')),
-    readCsvIfExists(join(outDir, 'cross_domain_connections.csv')),
-    readJsonIfExists<CustomerAuditSummary | null>(
+    clvSummary: readJsonIfExists<Record<string, unknown>>(join(outDir, 'clv_summary.json'), {}),
+    playerScores: readCsvIfExists(join(outDir, 'player_scores.csv')),
+    playerAlerts: readCsvIfExists(join(outDir, 'winning_player_anomalies.csv')),
+    playerForensics: readCsvIfExists(join(outDir, 'player_forensics.csv')),
+    playerStatistics: readCsvIfExists(join(outDir, 'player_statistics.csv')),
+    playerPatterns: readCsvIfExists(join(outDir, 'player_patterns.csv')),
+    playerPredictions: readCsvIfExists(join(outDir, 'snapshot_player_predictions.csv')),
+    patternPredictions: readCsvIfExists(join(outDir, 'player_predictions.csv')),
+    playerMicrostructure: readCsvIfExists(join(outDir, 'player_microstructure.csv')),
+    collarGroups: readCsvIfExists(join(outDir, 'collar_evasion_diagnostics.csv')),
+    playerBetlogMeta: readCsvIfExists(join(outDir, 'player_betlog_meta.csv')),
+    profileTemplates: readCsvIfExists(join(outDir, 'profile_template_audit.csv')),
+    betlogSlices: readCsvIfExists(join(outDir, 'betlog_special_slices.csv')),
+    betlogDeepEvents: readCsvIfExists(join(outDir, 'betlog_deep_events.csv')),
+    traderActions: readCsvIfExists(join(outDir, 'trader_action_queue.csv')),
+    asymmetries: readCsvIfExists(join(outDir, 'cross_platform_profile_asymmetry.csv')),
+    agentSummary: readCsvIfExists(join(outDir, 'agent_summary.csv')),
+    issues: readCsvIfExists(join(outDir, 'data_quality_issues.csv')),
+    pricingExceptions: readCsvIfExists(join(outDir, 'pricing_exceptions.csv')),
+    marketRegistry: readCsvIfExists(join(outDir, 'market_registry.csv')),
+    priceMovement: readCsvIfExists(join(outDir, 'price_movement_proxy.csv')),
+    replayAlerts: readCsvIfExists(join(outDir, 'replay_alerts.csv')),
+    reconDiagnostics: readCsvIfExists(join(outDir, 'reconciliation_diagnostics.csv')),
+    linkageClusters: readCsvIfExists(join(outDir, 'linkage_clusters.csv')),
+    linkageEdges: readCsvIfExists(join(outDir, 'linkage_edges.csv')),
+    linkageShadowPeers: readCsvIfExists(join(outDir, 'linkage_shadow_peers.csv')),
+    patternCatalog: readCsvIfExists(join(outDir, 'pattern_catalog.csv')),
+    patternArchetypes: readCsvIfExists(join(outDir, 'pattern_archetypes.csv')),
+    ppmPlayers: readCsvIfExists(join(outDir, 'ppm_player_scores.csv')),
+    ppmMarkets: readCsvIfExists(join(outDir, 'ppm_market_ev.csv')),
+    ppmEvents: readCsvIfExists(join(outDir, 'ppm_event_ev.csv')),
+    ppmIssues: readCsvIfExists(join(outDir, 'ppm_issues.csv')),
+    ppmCoBetLinks: readCsvIfExists(join(outDir, 'ppm_cobet_linkage.csv')),
+    ppmCoBetEvidence: readCsvIfExists(join(outDir, 'ppm_cobet_evidence.csv')),
+    ppmCoBetChains: readCsvIfExists(join(outDir, 'ppm_cobet_chains.csv')),
+    ppmDossierLegs: readCsvIfExists(join(outDir, 'ppm_dossier_legs.csv')),
+    ppmOddsBuckets: readCsvIfExists(join(outDir, 'ppm_odds_buckets.csv')),
+    gsEvidence: readCsvIfExists(join(outDir, 'player_anomaly_evidence.csv')),
+    fantasy402Wagers: readCsvIfExists(join(outDir, 'fantasy402_wagers.csv')),
+    fantasy402Players: readCsvIfExists(join(outDir, 'fantasy402_players.csv')),
+    fantasy402Flags: readCsvIfExists(join(outDir, 'fantasy402_flags.csv')),
+    crossDomainConnections: readCsvIfExists(join(outDir, 'cross_domain_connections.csv')),
+    customerAuditSummaryRaw: readJsonIfExists<CustomerAuditSummary | null>(
       join(outDir, 'customer_audit_summary.json'),
       null,
     ),
-    readCsvIfExists(join(outDir, 'customer_audit.csv')),
-    readJsonIfExists<WinnerBreakdownSummary | null>(
+    customerAuditRows: readCsvIfExists(join(outDir, 'customer_audit.csv')),
+    winnerBreakdownSummary: readJsonIfExists<WinnerBreakdownSummary | null>(
       join(outDir, 'winner_breakdowns_summary.json'),
       null,
     ),
-    readCsvIfExists(join(outDir, 'winner_breakdowns.csv')),
-    readJsonIfExists<Record<string, unknown> | null>(join(outDir, 'profiling_summary.json'), null),
-    readCsvIfExists(join(outDir, 'player_profiles.csv')),
-    readCsvIfExists(join(outDir, 'slice_breakdowns.csv')),
-    readJsonIfExists<CachedLegsEnvelope | null>(join(outDir, 'profiling_legs.json'), null),
-    readJsonIfExists<CustomerProfilesHarvestCacheFile | null>(
+    winnerBreakdownRows: readCsvIfExists(join(outDir, 'winner_breakdowns.csv')),
+    profilingSummary: readJsonIfExists<Record<string, unknown> | null>(
+      join(outDir, 'profiling_summary.json'),
+      null,
+    ),
+    playerProfiles: readCsvIfExists(join(outDir, 'player_profiles.csv')),
+    sliceBreakdownRows: readCsvIfExists(join(outDir, 'slice_breakdowns.csv')),
+    profilingLegsRaw: readJsonIfExists<CachedLegsEnvelope | null>(
+      join(outDir, 'profiling_legs.json'),
+      null,
+    ),
+    customerProfilesHarvestRaw: readJsonIfExists<CustomerProfilesHarvestCacheFile | null>(
       join(outDir, 'customer_profiles_harvest.json'),
       null,
     ),
-  ]);
+  });
   const customerAuditSummary = customerAuditSummaryRaw;
 
   const gsLinkage = await readCsvIfExists(join(outDir, 'account_linkage.csv'));

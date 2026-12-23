@@ -1,0 +1,2 @@
+#!/bin/sh
+bun lint --no-script --max-warnings=0 --staged --fix

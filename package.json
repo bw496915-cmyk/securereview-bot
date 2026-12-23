@@ -17,7 +17,7 @@
     "lint:fix": "bun lint --no-script --fix",
     "fmt": "bun fmt --no-script",
     "fmt:check": "bun fmt --no-script --check",
-    "build": "bun build bot-cli.ts audit-cli.ts audit-tools-cli.ts --outdir dist --target bun --minify",
+    "build": "bun build bot-cli.ts audit-cli.ts audit-tools-cli.ts --outdir dist --target bun --minify && bun build index.ts --outdir dist/lib --target bun --library",
     "compile": "bun compile --trim bot-cli.ts --outfile dist/securereview-bot.exe",
     "compile:shared": "bun compile --no-compile-runtime bot-cli.ts --outfile dist/securereview-bot.aot",
     "verify": "bun run --sequential fmt:check lint typecheck check:aot test:coverage build",

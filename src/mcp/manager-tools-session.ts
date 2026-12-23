@@ -35,10 +35,7 @@ const DOMAIN_AUTH_SPECS: Record<
   },
 };
 
-function firstEnv(
-  env: McpEnv,
-  names: readonly string[],
-): { name: string; value: string } | null {
+function firstEnv(env: McpEnv, names: readonly string[]): { name: string; value: string } | null {
   for (const name of names) {
     const raw = env[name]?.trim();
     if (raw) return { name, value: raw };
@@ -52,7 +49,10 @@ export function getManagerToolsAuthStatus(
 ): ManagerToolsAuthStatus {
   const spec = DOMAIN_AUTH_SPECS[domain];
   const domainMeta = AUDIT_DOMAINS[domain as AuditDomainId];
-  const origin = (env[spec.baseUrlEnv]?.trim() || domainMeta.managerToolsOrigin).replace(/\/+$/, '');
+  const origin = (env[spec.baseUrlEnv]?.trim() || domainMeta.managerToolsOrigin).replace(
+    /\/+$/,
+    '',
+  );
   const cookie = firstEnv(env, spec.cookieEnvs);
   const token = firstEnv(env, spec.tokenEnvs);
   const authMode: ManagerToolsAuthStatus['authMode'] = cookie
@@ -303,7 +303,10 @@ export function buildSportRoiPolicyMap(store: AuditBotStore): {
   return { sportPolicyTiers, bleedingMarkets };
 }
 
-export function buildManagerToolsApplyPlan(store: AuditBotStore, limit = 15): Record<string, unknown> {
+export function buildManagerToolsApplyPlan(
+  store: AuditBotStore,
+  limit = 15,
+): Record<string, unknown> {
   const immediateActions = store.traderActions
     .filter((a) => (a.urgency ?? '').toLowerCase() === 'immediate')
     .slice(0, limit)
@@ -321,20 +324,21 @@ export function buildManagerToolsApplyPlan(store: AuditBotStore, limit = 15): Re
       spec: a.recommendedActionSpec ?? '',
     }));
 
-  const hiddenSharps = findSharpLookalikes(store, { unflaggedOnly: true, limit: Math.min(10, limit) }).map(
-    (r) => ({
-      playerId: r.playerId,
-      canonicalStem: r.canonicalStem,
-      agent: r.agent,
-      lookalikeScore: r.lookalikeScore,
-      profit: r.profit,
-      profitExcludingTopWin: r.profitExcludingTopWin,
-      maxLimitSharePct: r.maxLimitSharePct,
-      topSport: r.topSport,
-      topMarket: r.topMarket,
-      recommendedAction: `Move ${r.playerId} to PLAYER_${r.playerId} override ($200-$250 collar, 12-15s live delay)`,
-    }),
-  );
+  const hiddenSharps = findSharpLookalikes(store, {
+    unflaggedOnly: true,
+    limit: Math.min(10, limit),
+  }).map((r) => ({
+    playerId: r.playerId,
+    canonicalStem: r.canonicalStem,
+    agent: r.agent,
+    lookalikeScore: r.lookalikeScore,
+    profit: r.profit,
+    profitExcludingTopWin: r.profitExcludingTopWin,
+    maxLimitSharePct: r.maxLimitSharePct,
+    topSport: r.topSport,
+    topMarket: r.topMarket,
+    recommendedAction: `Move ${r.playerId} to PLAYER_${r.playerId} override ($200-$250 collar, 12-15s live delay)`,
+  }));
 
   const { sportPolicyTiers, bleedingMarkets } = buildSportRoiPolicyMap(store);
 

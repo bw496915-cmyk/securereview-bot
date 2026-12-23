@@ -1,3 +1,4 @@
+import { writeAuditExportBundleZip } from './src/bot/export-bundle.ts';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
@@ -826,6 +827,33 @@ async function main(): Promise<void> {
       messageThreadId: meta.messageThreadId,
       replyToMessageId: meta.replyToMessageId,
     });
+    if (resp.triggerExportBundle) {
+      try {
+        const bundle = await writeAuditExportBundleZip(
+          store,
+          join(store.outDir, 'audit-evidence-bundle.zip'),
+        );
+        resp.documents = [
+          {
+            path: bundle.zipPath,
+            caption:
+              'Audit evidence ZIP bundle (' +
+              bundle.included.length +
+              ' report files, ' +
+              Math.round(bundle.byteSize / 1024) +
+              ' KB)',
+          },
+        ];
+      } catch (err) {
+        resp.documents = [];
+        const msg = err instanceof Error ? err.message : String(err);
+        await client
+          .sendMessage(chatId, 'Evidence bundle build failed: ' + msg, {
+            messageThreadId: meta.messageThreadId,
+          })
+          .catch(() => false);
+      }
+    }
     if (resp.documents) {
       for (const doc of resp.documents) {
         await client.sendChatAction(chatId, 'upload_document').catch(() => false);

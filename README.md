@@ -24,6 +24,8 @@ bun run verify                                         # fmt, lint, typecheck, A
 | `bun run audit-tools -- --help` | Invoke read-only audit tools directly from the CLI                                   |
 | `bun run new-domain -- --help`  | Scaffold and register a domain adapter plus matching test                            |
 
+- **Native Bun 1.5 data/export/runtime paths**: `loadAuditBotStore` fans out 64 report reads via keyed `Promise.allKeyed` (compile-safe named keys) and `Bun.file().text()`; `/export bundle` (aliases `/export zip`, `/export evidence-bundle`) builds a multi-threaded native ZIP of dashboard/CSV/JSON reports via `Bun.Archive` (sent as a Telegram document) and API-key-protected `GET /api/export-bundle` downloads the same `.zip`. Static `/reports/*` responses include `ETag`/`304` caching and `Vary: Accept-Encoding`, compressing text/JSON/CSV on the fly with native Rust `Bun.gzipSync` (cached by mtime/size) when clients send `Accept-Encoding: gzip`. `bun run build` also builds the library entry with `bun build index.ts --library` (JS + full `.d.ts` declarations in `dist/lib`). A native pre-commit hook at `.githooks/pre-commit` runs `bun lint --no-script --max-warnings=0 --staged --fix` (enabled via `git config core.hooksPath .githooks`).
+
 `bun run start` (or `bun run bot`) launches the Telegram bot + Mini App (`bun run dev` runs it with `--watch`). `bun run build` bundles `bot-cli.ts`, `audit-cli.ts`, and `audit-tools-cli.ts` into `dist/`; `bun run compile` builds a standalone executable.
 
 ## Lookalikes, pattern variants & nominal branded types
