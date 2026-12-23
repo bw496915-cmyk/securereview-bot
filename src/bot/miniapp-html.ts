@@ -1012,7 +1012,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
       '<div style="padding:8px 0;border-bottom:1px solid var(--border)"><b>' + esc(f.rule) + '</b> ' + sevBadge(f.severity) + '<div class="meta">' + esc(String(f.players || '').replaceAll(';', ', ')) + ' · ' + esc(f.message) + '</div></div>'
     ).join('');
     const f402PeopleList = ((d.fantasy402 && d.fantasy402.topPlayers) || []).slice(0, 8).map((p) =>
-      '<div class="row-between" style="padding:7px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="openPlayer(\\'' + esc(p.playerId) + '\\')">' +
+      '<div class="row-between" role="button" tabindex="0" style="padding:7px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="openPlayer(\\'' + esc(p.playerId) + '\\')">' +
       '<div><b>' + esc(p.playerId) + '</b> ' + sevBadge(p.crossDomainSeverity) + ' <span class="muted">' + esc(p.agent) + '</span></div>' +
       '<div style="text-align:right"><b>' + money(p.openRisk) + '</b> <span class="muted">(' + p.wagers + 't · ' + p.flagsCount + ' flg)</span></div></div>'
     ).join('');
@@ -1033,7 +1033,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
         }).join('');
 
     const mkList = (title, arr, isPpm) => '<div class="card"><b>' + title + '</b>' + arr.map((p) =>
-      '<div class="row-between" style="padding:7px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="openPlayer(\\'' + esc(p.playerId) + '\\')">' +
+      '<div class="row-between" role="button" tabindex="0" style="padding:7px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="openPlayer(\\'' + esc(p.playerId) + '\\')">' +
       '<div><b>' + esc(p.playerId) + '</b> ' + sevBadge(p.severity) + ' <span class="muted">' + esc(p.agent) + '</span></div>' +
       '<div style="text-align:right"><span class="' + pCls(p.profit) + '">' + moneyS(p.profit) + '</span> <span class="muted">(' + (isPpm ? p.legs + 'L' : p.tickets + 't') + ')</span></div></div>'
     ).join('') + '</div>';
@@ -1387,7 +1387,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
       const parts = [];
       if (d.players && d.players.length) {
         parts.push('<div class="card"><b>Matching Players (' + d.players.length + ')</b>' + d.players.map((p) =>
-          '<div class="row-between" style="padding:6px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="openPlayer(\\'' + esc(p.playerId) + '\\')">' +
+          '<div class="row-between" role="button" tabindex="0" style="padding:6px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="openPlayer(\\'' + esc(p.playerId) + '\\')">' +
           '<div><b>' + esc(p.playerId) + '</b> <span class="muted">' + esc(p.agent) + '</span> ' + sevBadge(p.severity) + '</div>' +
           '<div class="' + pCls(p.profit) + '">' + moneyS(p.profit) + '</div></div>'
         ).join('') + '</div>');
@@ -1621,7 +1621,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
   });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter' && e.key !== ' ') return;
-    const target = e.target && e.target.closest ? e.target.closest('.chain-node[role="button"], .card.clickable[role="button"]') : null;
+    const target = e.target && e.target.closest ? e.target.closest('.chain-node[role="button"], .card.clickable[role="button"], .row-between[role="button"]') : null;
     if (!target || target !== e.target) return;
     e.preventDefault();
     target.click();

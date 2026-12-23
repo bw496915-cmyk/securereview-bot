@@ -480,6 +480,8 @@ th { color:var(--muted); font-weight:600; }
   .toolbar { align-items:flex-start; }
   .hero { padding:16px; }
   .card { padding:14px; }
+  .topology-meta { grid-template-columns:1fr; align-items:flex-start; }
+  .topology-legend { justify-content:flex-start; }
 }`,
     { filename: 'branding-showcase.css' },
   );
