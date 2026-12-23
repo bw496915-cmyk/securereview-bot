@@ -2,12 +2,15 @@ import { describe, expect, test } from 'bun:test';
 
 import {
   canAccessSystemPlayers,
+  extractSystemPlayerMetrics,
   normalizeSystemPlayerRow,
   parseUpstreamBetState,
   scoreSystemPlayerReasons,
+  SYSTEM_PLAYER_AUTOMATION_SIGNS,
   SYSTEM_PLAYER_REASON_CODES,
   SYSTEM_PLAYER_REASONS,
   SYSTEM_PLAYER_TIMING_LABELS,
+  SYSTEM_PLAYER_TIMING_SIGNALS,
   UPSTREAM_BET_STATE_CODES,
 } from './system-players.ts';
 
@@ -95,6 +98,47 @@ describe('systemPlayers official upstream model and P0 betState enum', () => {
       reasons: ['RING_STRONG', 'SHARED_DEVICE'],
       unknownReasons: ['NEW_RULE'],
       computedPoints: 85,
+    });
+  });
+
+  test('encodes official JZ automation signs, RV timing signals, and HP/zP telemetry metrics', () => {
+    expect(Object.keys(SYSTEM_PLAYER_AUTOMATION_SIGNS)).toEqual([
+      'SUB_SECOND',
+      'LONG_DAYS',
+      'FAST_RETRY',
+      'REACTION_CONSISTENT',
+      'BURST',
+    ]);
+    expect(Object.keys(SYSTEM_PLAYER_TIMING_SIGNALS)).toEqual([
+      'PRE_SCORE_ACC',
+      'PRE_SCORE_ATT',
+      'POST_SCORE',
+      'PRE_MOVE',
+    ]);
+    expect(
+      extractSystemPlayerMetrics({
+        wagers: 120,
+        shareGapUnder1s: '0.12',
+        longDays: 6,
+        fastRetryShare: 0.25,
+        medGapSec: 4.5,
+        events500: 18,
+        weighted500: 14.2,
+        overlap: 0.34,
+        lift: 6.1,
+        bursts: 'bad',
+      }),
+    ).toEqual({
+      wagers: 120,
+      shareGapUnder1s: 0.12,
+      longDays: 6,
+      fastRetryShare: 0.25,
+      medGapSec: 4.5,
+      events500: 18,
+      weighted500: 14.2,
+      overlap: 0.34,
+      lift: 6.1,
+      bursts: null,
     });
   });
 });

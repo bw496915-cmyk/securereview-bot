@@ -312,3 +312,80 @@ export function normalizeSystemPlayerRow(raw: unknown): NormalizedSystemPlayerRo
     computedPoints: scored.points,
   };
 }
+
+export type SystemPlayerAutomationSignCode =
+  'SUB_SECOND' | 'LONG_DAYS' | 'FAST_RETRY' | 'REACTION_CONSISTENT' | 'BURST';
+
+/** Official staff-only `JZ` automation signs from `index-CYul3X2D.js`. */
+export const SYSTEM_PLAYER_AUTOMATION_SIGNS: Readonly<
+  Record<SystemPlayerAutomationSignCode, { readonly name: string; readonly threshold: string }>
+> = {
+  SUB_SECOND: {
+    name: 'Sub-second bets',
+    threshold: '>= 5% of consecutive bets < 1s apart',
+  },
+  LONG_DAYS: {
+    name: 'Long betting days',
+    threshold: 'bets in >= 16 distinct UTC hours on >= 5 days',
+  },
+  FAST_RETRY: {
+    name: 'Fast retries',
+    threshold: 'resubmits same selection within 2s of rejection in >= 20% of cases (min 20)',
+  },
+  REACTION_CONSISTENT: {
+    name: 'Machine-steady timing',
+    threshold: 'pre-goal offset IQR <= 3s over >= 8 hits',
+  },
+  BURST: {
+    name: 'Bet bursts',
+    threshold: '>= 3 accepted bets on one selection within 2s on >= 5 occasions in 90 days',
+  },
+};
+
+export type SystemPlayerTimingSignalCode =
+  'PRE_SCORE_ACC' | 'PRE_SCORE_ATT' | 'POST_SCORE' | 'PRE_MOVE';
+
+/** Official staff-only `RV` timing signal codes from `index-CYul3X2D.js`. */
+export const SYSTEM_PLAYER_TIMING_SIGNALS: Readonly<Record<SystemPlayerTimingSignalCode, string>> =
+  {
+    PRE_SCORE_ACC: 'Pre-score (accepted)',
+    PRE_SCORE_ATT: 'Pre-score (attempts)',
+    POST_SCORE: 'Post-score',
+    PRE_MOVE: 'Pre-move',
+  };
+
+/** Official `HP` (automation) and `zP` (co-betting ring) telemetry field names. */
+export interface SystemPlayerTelemetryMetrics {
+  readonly wagers: number | null;
+  readonly shareGapUnder1s: number | null;
+  readonly longDays: number | null;
+  readonly fastRetryShare: number | null;
+  readonly medGapSec: number | null;
+  readonly events500: number | null;
+  readonly weighted500: number | null;
+  readonly overlap: number | null;
+  readonly lift: number | null;
+  readonly bursts: number | null;
+}
+
+function optionalMetric(raw: unknown): number | null {
+  if (raw === null || raw === undefined || raw === '') return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
+}
+
+export function extractSystemPlayerMetrics(raw: unknown): SystemPlayerTelemetryMetrics {
+  const rec = isPlainRecord(raw) ? raw : {};
+  return {
+    wagers: optionalMetric(rec.wagers),
+    shareGapUnder1s: optionalMetric(rec.shareGapUnder1s),
+    longDays: optionalMetric(rec.longDays),
+    fastRetryShare: optionalMetric(rec.fastRetryShare),
+    medGapSec: optionalMetric(rec.medGapSec),
+    events500: optionalMetric(rec.events500),
+    weighted500: optionalMetric(rec.weighted500),
+    overlap: optionalMetric(rec.overlap),
+    lift: optionalMetric(rec.lift),
+    bursts: optionalMetric(rec.bursts),
+  };
+}
