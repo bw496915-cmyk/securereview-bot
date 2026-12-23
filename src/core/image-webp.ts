@@ -9,15 +9,30 @@
  * Hardened defaults for untrusted remote URLs (no silent fallbacks):
  * - HTTPS required unless `allowHttp: true`; embedded userinfo credentials rejected.
  * - Loopback / RFC1918 private / link-local metadata hosts rejected unless `allowPrivateHosts: true`.
- * - `redirect: 'error'` so an allowed public host cannot redirect into 127.0.0.1 or 169.254.169.254.
+ * - `redirect: 'error'` plus optional `allowedHosts` allowlist and DNS resolved-IP pre-check (rejects any private result).
  * - `AbortSignal.timeout` request timeout, max compressed byte cap, and Bun.Image `maxPixels` cap
  *   (checked before pixel allocation to reject decompression bombs).
  */
 
+import { lookup } from 'node:dns/promises';
+import { isIP } from 'node:net';
+
 export const DEFAULT_MAX_IMAGE_PIXELS = 4096 * 4096;
 export const DEFAULT_PROXY_MAX_PIXELS = 2048 * 2048;
 
-export interface FetchWebpOptions {
+export type ResolveHostAddresses = (hostname: string) => Promise<string[]>;
+
+export interface HostGuardOptions {
+  allowPrivateHosts?: boolean;
+  /** Exact host or parent-domain suffix allowlist (e.g. 'example.com' allows example.com & cdn.example.com). Empty array denies all. */
+  allowedHosts?: readonly string[];
+  /** Injectable DNS A/AAAA resolver for hermetic tests. */
+  resolveAddresses?: ResolveHostAddresses;
+  /** Whether to run DNS resolution pre-check (defaults true for production fetch, false for mocked fetchImpl). */
+  runDnsCheck?: boolean;
+}
+
+export interface FetchWebpOptions extends HostGuardOptions {
   width?: number;
   height?: number;
   quality?: number;
@@ -25,10 +40,40 @@ export interface FetchWebpOptions {
   maxPixels?: number;
   timeoutMs?: number;
   allowHttp?: boolean;
-  allowPrivateHosts?: boolean;
   signal?: AbortSignal;
   /** Injectable for hermetic tests — defaults to global fetch. */
   fetchImpl?: typeof fetch;
+}
+
+function isPrivateIpv4(a: number, b: number): boolean {
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT 100.64.0.0/10
+  return false;
+}
+
+/** CIDR-accurate private/loopback/link-local/CGNAT check (handles IPv4-mapped IPv6 like ::ffff:127.0.0.1). */
+export function isPrivateOrSpecialAddress(rawAddress: string): boolean {
+  let ip = rawAddress
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '');
+  if (ip.startsWith('::ffff:')) ip = ip.slice(7);
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip);
+  if (v4) {
+    const nums = v4.slice(1, 5).map(Number);
+    if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+    return isPrivateIpv4(nums[0]!, nums[1]!);
+  }
+  if (ip === '::' || ip === '::1') return true;
+  if (isIP(ip) !== 6) return false;
+  const w0 = Number.parseInt(ip.split(':')[0] ?? '', 16);
+  if (!Number.isFinite(w0)) return false;
+  if ((w0 & 0xfe00) === 0xfc00) return true; // fc00::/7 unique-local (fc00-fdff)
+  if ((w0 & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local (fe80-febf)
+  return false;
 }
 
 export interface FetchWebpResult {
@@ -47,28 +92,65 @@ function isBlockedPrivateHost(hostname: string): boolean {
     .replace(/^\[|\]$/g, '');
   if (
     host === 'localhost' ||
-    host === '0.0.0.0' ||
-    host === '::1' ||
-    host === '::' ||
     host.endsWith('.localhost') ||
     host.endsWith('.local') ||
     host.endsWith('.internal')
   ) {
     return true;
   }
-  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
-  if (m) {
-    const a = Number(m[1]);
-    const b = Number(m[2]);
-    if (!Number.isInteger(a) || !Number.isInteger(b) || a > 255 || b > 255) return true;
-    if (a === 10 || a === 127 || a === 0) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT 100.64.0.0/10
+  return isIP(host) !== 0 && isPrivateOrSpecialAddress(host);
+}
+
+/**
+ * Enforces optional hostname allowlist and (when enabled) DNS resolved-IP pre-flight check
+ * rejecting if ANY resolved A/AAAA record is private/loopback/link-local (stops domain->127.0.0.1 DNS rebinding).
+ */
+export async function assertHostAllowedForFetch(
+  url: URL,
+  options: HostGuardOptions = {},
+): Promise<void> {
+  const allowed = options.allowedHosts;
+  if (allowed !== undefined) {
+    const h = url.hostname.toLowerCase().replace(/\.$/, '');
+    const ok = allowed.some((entry) => {
+      const e = entry.trim().toLowerCase().replace(/\.$/, '');
+      return e.length > 0 && (h === e || h.endsWith('.' + e));
+    });
+    if (!ok) {
+      throw new Error(`Image URL host "${url.hostname}" is not on the allowedHosts allowlist`);
+    }
   }
-  // IPv6 unique-local (fc00::/7) and link-local (fe80::/10)
-  return host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80');
+  if (options.allowPrivateHosts) return;
+
+  const host = url.hostname.replace(/^\[|\]$/g, '');
+  if (isIP(host) !== 0) {
+    if (isPrivateOrSpecialAddress(host)) {
+      throw new Error(`Image URL IP "${host}" is private/loopback/link-local and blocked`);
+    }
+    return;
+  }
+  const runDns = options.runDnsCheck ?? true;
+  if (!runDns) return;
+
+  const resolver: ResolveHostAddresses =
+    options.resolveAddresses ??
+    (async (name: string) => {
+      const records = await lookup(name, { all: true, verbatim: true });
+      return records.map((r) => r.address);
+    });
+  let addresses: string[];
+  try {
+    addresses = await resolver(host);
+  } catch (err) {
+    throw new Error(`DNS lookup failed for image host "${host}"`, { cause: err });
+  }
+  if (addresses.length === 0) {
+    throw new Error(`DNS lookup returned no addresses for image host "${host}"`);
+  }
+  const bad = addresses.find((a) => isPrivateOrSpecialAddress(a));
+  if (bad) {
+    throw new Error(`Image host "${host}" resolves to blocked private/loopback address ${bad}`);
+  }
 }
 
 export function validateRemoteImageUrl(
@@ -103,6 +185,13 @@ export async function fetchImageAsWebp(
     options.allowHttp ?? false,
     options.allowPrivateHosts ?? false,
   );
+  await assertHostAllowedForFetch(new URL(url), {
+    allowPrivateHosts: options.allowPrivateHosts,
+    allowedHosts: options.allowedHosts,
+    resolveAddresses: options.resolveAddresses,
+    // Run DNS pre-check on real fetch by default; mocked fetchImpl runs it only if resolver explicitly injected.
+    runDnsCheck: !options.fetchImpl || options.resolveAddresses !== undefined,
+  });
   const maxBytes = options.maxBytes ?? 8 * 1024 * 1024;
   const maxPixels = options.maxPixels ?? DEFAULT_MAX_IMAGE_PIXELS; // 4096*4096 (~67 MiB RGBA) vs Bun's ~1 GiB default
   if (!Number.isInteger(maxBytes) || maxBytes < 1)
@@ -169,13 +258,12 @@ export async function fetchImageAsWebp(
   };
 }
 
-export interface ImageWebpProxyOptions {
+export interface ImageWebpProxyOptions extends HostGuardOptions {
   maxPixels?: number;
   quality?: number;
   timeoutMs?: number;
   maxBytes?: number;
   allowHttp?: boolean;
-  allowPrivateHosts?: boolean;
   fetchImpl?: typeof fetch;
 }
 
@@ -201,6 +289,12 @@ export async function fetchImageWebpProxyResponse(
       options.allowHttp ?? false,
       options.allowPrivateHosts ?? false,
     );
+    await assertHostAllowedForFetch(new URL(url), {
+      allowPrivateHosts: options.allowPrivateHosts,
+      allowedHosts: options.allowedHosts,
+      resolveAddresses: options.resolveAddresses,
+      runDnsCheck: !options.fetchImpl || options.resolveAddresses !== undefined,
+    });
   } catch (err) {
     return new Response(err instanceof Error ? err.message : 'Invalid image URL', {
       status: 400,

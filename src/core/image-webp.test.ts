@@ -4,6 +4,7 @@ import {
   DEFAULT_PROXY_MAX_PIXELS,
   fetchImageAsWebp,
   fetchImageWebpProxyResponse,
+  isPrivateOrSpecialAddress,
   validateRemoteImageUrl,
 } from './image-webp.ts';
 import { renderAppIconImage } from '../audit/domain-art.ts';
@@ -192,5 +193,124 @@ describe('fetchImageWebpProxyResponse (Bun.Image .blob() proxy Response)', () =>
       fetchImpl: mockFetchReturning(new TextEncoder().encode('not an image')).fn,
     });
     expect(garbage.status).toBe(422);
+  });
+});
+
+describe('SSRF defense-in-depth: allowedHosts allowlist and DNS resolved-IP pre-check', () => {
+  test('isPrivateOrSpecialAddress covers exact CIDR boundaries and IPv4-mapped IPv6', () => {
+    for (const priv of [
+      '127.0.0.1',
+      '127.99.1.2',
+      '10.255.255.255',
+      '169.254.169.254',
+      '172.16.0.1',
+      '172.31.255.254',
+      '192.168.0.1',
+      '100.64.0.1',
+      '100.127.255.255',
+      '0.1.2.3',
+      '::1',
+      '::',
+      '::ffff:127.0.0.1',
+      '::ffff:169.254.169.254',
+      'fd12:3456::1',
+      'fc00::1',
+      'fe90::1',
+      'febf::1',
+    ])
+      expect(isPrivateOrSpecialAddress(priv)).toBe(true);
+
+    for (const pub of [
+      '8.8.8.8',
+      '93.184.216.34',
+      '172.32.0.1',
+      '172.15.255.255',
+      '100.128.0.1',
+      '192.169.0.1',
+      '169.253.0.1',
+      '2001:4860:4860::8888',
+    ])
+      expect(isPrivateOrSpecialAddress(pub)).toBe(false);
+  });
+
+  test('allowedHosts enforces exact/parent-domain suffix matching and blocks lookalike domains pre-fetch', async () => {
+    const icon = (await renderAppIconImage({ format: 'png', size: 64 })).bytes;
+    const mock = mockFetchReturning(icon);
+    // Allowed exact + subdomain of example.com
+    const ok = await fetchImageWebpProxyResponse('https://cdn.example.com/a.png', {
+      allowedHosts: ['example.com'],
+      fetchImpl: mock.fn,
+    });
+    expect(ok.status).toBe(200);
+    expect(mock.calls).toHaveLength(1);
+
+    for (const badHost of ['notexample.com', 'evil.example.com.attacker.io', 'other.org']) {
+      const res = await fetchImageWebpProxyResponse('https://' + badHost + '/a.png', {
+        allowedHosts: ['example.com'],
+        fetchImpl: mock.fn,
+      });
+      expect(res.status).toBe(400);
+      expect(await res.text()).toContain('allowedHosts');
+    }
+    // Empty allowlist denies everything
+    expect(
+      (
+        await fetchImageWebpProxyResponse('https://example.com/a.png', {
+          allowedHosts: [],
+          fetchImpl: mock.fn,
+        })
+      ).status,
+    ).toBe(400);
+    expect(mock.calls).toHaveLength(1); // still only the one allowed fetch above
+
+    // Also enforced on fetchImageAsWebp
+    await expect(
+      fetchImageAsWebp('https://other.org/x.png', {
+        allowedHosts: ['example.com'],
+        fetchImpl: mock.fn,
+      }),
+    ).rejects.toThrow('allowedHosts');
+  });
+
+  test('DNS resolved-IP pre-check rejects domains resolving to private IPs (even mixed with public) before fetch', async () => {
+    const icon = (await renderAppIconImage({ format: 'png', size: 64 })).bytes;
+    const mock = mockFetchReturning(icon);
+
+    const rebinding = await fetchImageWebpProxyResponse('https://evil.example.com/img.png', {
+      fetchImpl: mock.fn,
+      resolveAddresses: () => Promise.resolve(['93.184.216.34', '127.0.0.1']), // mixed round-robin -> blocked by ANY private IP
+    });
+    expect(rebinding.status).toBe(400);
+    expect(await rebinding.text()).toContain('127.0.0.1');
+    expect(mock.calls).toHaveLength(0);
+
+    // Metadata IP via IPv4-mapped IPv6 from resolver
+    const metaRebind = await fetchImageWebpProxyResponse('https://meta.example.com/img.png', {
+      fetchImpl: mock.fn,
+      resolveAddresses: () => Promise.resolve(['::ffff:169.254.169.254']),
+    });
+    expect(metaRebind.status).toBe(400);
+    expect(mock.calls).toHaveLength(0);
+
+    // Public resolution passes through to fetch
+    const cleanDns = await fetchImageWebpProxyResponse('https://cdn.example.com/img.png', {
+      fetchImpl: mock.fn,
+      resolveAddresses: () => Promise.resolve(['93.184.216.34']),
+    });
+    expect(cleanDns.status).toBe(200);
+    expect(mock.calls).toHaveLength(1);
+
+    // DNS failure fails loudly with cause preserved (fetchImageAsWebp path)
+    const boom = new Error('ENOTFOUND synthetic');
+    try {
+      await fetchImageAsWebp('https://nx.example.com/x.png', {
+        fetchImpl: mock.fn,
+        resolveAddresses: () => Promise.reject(boom),
+      });
+      throw new Error('expected rejection');
+    } catch (e) {
+      expect(e).toBeInstanceOf(Error);
+      expect((e as Error).cause).toBe(boom);
+    }
   });
 });

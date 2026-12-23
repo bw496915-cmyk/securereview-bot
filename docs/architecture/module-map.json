@@ -29,11 +29,11 @@
     "modules": 175,
     "sourceModules": 128,
     "testModules": 47,
-    "totalExportedSymbols": 1024,
-    "localFunctions": 489,
+    "totalExportedSymbols": 1028,
+    "localFunctions": 491,
     "classes": 10,
-    "interfaces": 290,
-    "typeAliases": 87,
+    "interfaces": 291,
+    "typeAliases": 88,
     "constExports": 68,
     "brandedTypes": 16,
     "visualBrandingSymbols": 21,
@@ -11035,7 +11035,7 @@
       "path": "src/core/image-webp.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 197,
+      "lineCount": 317,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -11060,16 +11060,20 @@
       "path": "src/core/image-webp.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 275,
+      "lineCount": 369,
       "isTest": false,
       "exportNames": [
         "DEFAULT_MAX_IMAGE_PIXELS",
         "DEFAULT_PROXY_MAX_PIXELS",
         "FetchWebpOptions",
         "FetchWebpResult",
+        "HostGuardOptions",
         "ImageWebpProxyOptions",
+        "ResolveHostAddresses",
+        "assertHostAllowedForFetch",
         "fetchImageAsWebp",
         "fetchImageWebpProxyResponse",
+        "isPrivateOrSpecialAddress",
         "validateRemoteImageUrl"
       ],
       "symbols": [
@@ -11094,9 +11098,24 @@
           "isTypeOnly": true
         },
         {
+          "name": "HostGuardOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
           "name": "ImageWebpProxyOptions",
           "kind": "interface",
           "isTypeOnly": true
+        },
+        {
+          "name": "ResolveHostAddresses",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "assertHostAllowedForFetch",
+          "kind": "function",
+          "isTypeOnly": false
         },
         {
           "name": "fetchImageAsWebp",
@@ -11109,6 +11128,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "isPrivateOrSpecialAddress",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "validateRemoteImageUrl",
           "kind": "function",
           "isTypeOnly": false
@@ -11117,7 +11141,10 @@
       "starReExports": [],
       "localImports": [],
       "dynamicLocalImports": [],
-      "externalImports": [],
+      "externalImports": [
+        "node:dns/promises",
+        "node:net"
+      ],
       "fanIn": 1,
       "fanOut": 0,
       "brandingSymbols": [],
