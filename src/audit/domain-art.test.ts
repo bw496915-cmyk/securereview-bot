@@ -1,16 +1,132 @@
 import { describe, expect, test } from 'bun:test';
+import { inflateSync } from 'node:zlib';
 
 import { createMiniAppFetchHandler } from '../bot/webapp.ts';
+import { sha256Hex } from '../core/artifact-provenance.ts';
 import { loadTestStore } from '../test-support/test-store.ts';
 import {
   ansiPaint,
+  type BadgeImageFormat,
   clampBrandImageSize,
   computeAssetEtag,
   matchesIfNoneMatch,
   renderDomainBadgeImage,
   rgbChannels,
 } from './domain-art.ts';
-import { AUDIT_DOMAIN_BRANDING, isHexColor } from './domains.ts';
+import { AUDIT_DOMAIN_BRANDING, type AuditDomainId, isHexColor } from './domains.ts';
+
+const BADGE_PNG_SHA256: Record<AuditDomainId, string> = {
+  gslive: '82cb5c2bcd75bd52540d01b5cd31e355c231a4dbc98dbc3f464ad62c049e9e5a',
+  gsbuilder: '40d039752305482c117ed84e116faf59388e338c6b6fd6a4a7b5c3813e6c4c7f',
+  fantasy402: 'f8f51d5801ac7f681fe24ba50150c9937483b112d65b3914e420363eeedf3ca7',
+};
+
+const FORMAT_TOLERANCE: Record<BadgeImageFormat, number> = {
+  png: 0,
+  webp: 2,
+  jpeg: 3,
+};
+
+function decodePngRgb(pngBytes: Uint8Array): {
+  width: number;
+  height: number;
+  px: (x: number, y: number) => [number, number, number];
+} {
+  const view = new DataView(pngBytes.buffer, pngBytes.byteOffset, pngBytes.byteLength);
+  let pos = 8;
+  let width = 0;
+  let height = 0;
+  let colorType = 6;
+  const idat: Uint8Array[] = [];
+  while (pos < pngBytes.byteLength) {
+    const len = view.getUint32(pos);
+    const type = String.fromCharCode(
+      pngBytes[pos + 4]!,
+      pngBytes[pos + 5]!,
+      pngBytes[pos + 6]!,
+      pngBytes[pos + 7]!,
+    );
+    const data = pngBytes.subarray(pos + 8, pos + 8 + len);
+    if (type === 'IHDR') {
+      const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+      width = dv.getUint32(0);
+      height = dv.getUint32(4);
+      colorType = data[9]!;
+    } else if (type === 'IDAT') {
+      idat.push(data);
+    } else if (type === 'IEND') {
+      break;
+    }
+    pos += 12 + len;
+  }
+  const bpp = colorType === 6 ? 4 : colorType === 2 ? 3 : 0;
+  if (bpp === 0) throw new Error(`Unsupported PNG colorType: ${colorType}`);
+  const stride = width * bpp;
+  const cat = new Uint8Array(idat.reduce((s, c) => s + c.length, 0));
+  let o = 0;
+  for (const c of idat) {
+    cat.set(c, o);
+    o += c.length;
+  }
+  const raw = new Uint8Array(inflateSync(cat));
+  const out = new Uint8Array(height * stride);
+  const paeth = (a: number, b: number, c: number) => {
+    const p = a + b - c;
+    const pa = Math.abs(p - a);
+    const pb = Math.abs(p - b);
+    const pc = Math.abs(p - c);
+    return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+  };
+  for (let y = 0; y < height; y++) {
+    const f = raw[y * (stride + 1)]!;
+    const src = y * (stride + 1) + 1;
+    const dst = y * stride;
+    for (let i = 0; i < stride; i++) {
+      const x = raw[src + i]!;
+      const a = i >= bpp ? out[dst + i - bpp]! : 0;
+      const b = y > 0 ? out[dst - stride + i]! : 0;
+      const c = y > 0 && i >= bpp ? out[dst - stride + i - bpp]! : 0;
+      out[dst + i] =
+        f === 0
+          ? x
+          : f === 1
+            ? (x + a) & 255
+            : f === 2
+              ? (x + b) & 255
+              : f === 3
+                ? (x + ((a + b) >> 1)) & 255
+                : (x + paeth(a, b, c)) & 255;
+    }
+  }
+  return {
+    width,
+    height,
+    px(x: number, y: number) {
+      const off = (y * width + x) * bpp;
+      return [out[off]!, out[off + 1]!, out[off + 2]!];
+    },
+  };
+}
+
+/** Expected top-left interior pixel rgb at (48,48) for a 256px badge (accent->badgeBg gradient + radial glow). */
+function expectedTopLeftAccentRgb(accentHex: string, badgeBgHex: string): [number, number, number] {
+  const size = 256;
+  const u = (48 + 0.5) / (size / 2) - 1;
+  const v = (48 + 0.5) / (size / 2) - 1;
+  const gradT = Math.max(0, Math.min(1, u * 0.5 + v * 0.5 + 0.5));
+  const a = rgbChannels(accentHex);
+  const b = rgbChannels(badgeBgHex);
+  let r = a.r + (b.r - a.r) * gradT;
+  let g = a.g + (b.g - a.g) * gradT;
+  let bl = a.b + (b.b - a.b) * gradT;
+  const glow = Math.max(0, 1 - Math.hypot(u + 0.35, v + 0.35) * 0.95) * 0.18;
+  r += (255 - r) * glow;
+  g += (255 - g) * glow;
+  bl += (255 - bl) * glow;
+  return [Math.round(r), Math.round(g), Math.round(bl)];
+}
+
+const DOMAIN_IDS = Object.keys(AUDIT_DOMAIN_BRANDING) as AuditDomainId[];
 
 describe('Bun native color & Bun.Image domain art', () => {
   test('Bun.color parses CSS channels and produces 24-bit ANSI sequences', () => {
@@ -223,5 +339,47 @@ describe('Bun native color & Bun.Image domain art', () => {
     expect(computeAssetEtag('x', new Uint8Array([1, 2, 3]))).not.toBe(
       computeAssetEtag('x', new Uint8Array([1, 2, 4])),
     );
+  });
+
+  test('PNG badge bytes stable (re-baseline if Bun upgraded)', async () => {
+    for (const domain of DOMAIN_IDS) {
+      const badge = await renderDomainBadgeImage(domain, { format: 'png', size: 256 });
+      expect(badge).not.toBeNull();
+      const actual = sha256Hex(badge!.bytes);
+      const expected = BADGE_PNG_SHA256[domain];
+      if (actual !== expected) {
+        throw new Error(
+          `PNG badge hash mismatch for "${domain}": got ${actual}, expected ${expected}. ` +
+            'If Bun was upgraded, re-baseline this hash. If only a palette changed, this is a regression.',
+        );
+      }
+    }
+  });
+
+  test.each(DOMAIN_IDS)('badge palette routes correctly across formats (%s)', async (domain) => {
+    const brand = AUDIT_DOMAIN_BRANDING[domain];
+    const expectedBg = rgbChannels(brand.badgeBg);
+    const expectedAccent = expectedTopLeftAccentRgb(brand.accent, brand.badgeBg);
+
+    for (const format of ['png', 'webp', 'jpeg'] as const) {
+      const tol = FORMAT_TOLERANCE[format];
+      const badge = await renderDomainBadgeImage(domain, { format, size: 256 });
+      expect(badge).not.toBeNull();
+      const pngBytes =
+        format === 'png' ? badge!.bytes : await new Bun.Image(badge!.bytes).png().bytes();
+      const decoded = decodePngRgb(pngBytes);
+
+      // Bottom-right interior (216,216) sits at gradT=1 with zero glow -> pure badgeBg.
+      const [brR, brG, brB] = decoded.px(216, 216);
+      expect(Math.abs(brR - expectedBg.r)).toBeLessThanOrEqual(tol);
+      expect(Math.abs(brG - expectedBg.g)).toBeLessThanOrEqual(tol);
+      expect(Math.abs(brB - expectedBg.b)).toBeLessThanOrEqual(tol);
+
+      // Top-left interior (48,48) sits near accent with the deterministic upper-left glow.
+      const [tlR, tlG, tlB] = decoded.px(48, 48);
+      expect(Math.abs(tlR - expectedAccent[0])).toBeLessThanOrEqual(tol);
+      expect(Math.abs(tlG - expectedAccent[1])).toBeLessThanOrEqual(tol);
+      expect(Math.abs(tlB - expectedAccent[2])).toBeLessThanOrEqual(tol);
+    }
   });
 });
