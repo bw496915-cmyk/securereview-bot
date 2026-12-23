@@ -573,7 +573,7 @@ describe('canonical profiling data, 19-dim slices, and cross-domain integration'
       const appHtmlRes = await fetchApp(new Request('http://127.0.0.1:8787/'));
       expect(appHtmlRes.status).toBe(200);
       const appHtml = await appHtmlRes.text();
-      expect(appHtml).toContain('grid-template-columns: repeat(6, 1fr)');
+      expect(appHtml).toMatch(/grid-template-columns:\s*repeat\(6,\s*1fr\)/);
       expect(appHtml).toContain('data-src="canonical"');
       expect(appHtml).toContain('id="slice-dim"');
 

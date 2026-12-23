@@ -37,3 +37,8 @@ typeAware = true
 [test]
 coverageSkipTestFiles = true
 coveragePathIgnorePatterns = ["**/dist/**"]
+
+[serve.static]
+# Option A floor for Telegram Mini App WebViews (iOS 15.4+) + desktop browsers.
+# Note: ignored for bundled/compiled servers — build scripts also pass --css-target explicitly.
+cssTarget = ["chrome100", "edge100", "firefox102", "safari15.4", "ios15.4"]

@@ -1,0 +1,116 @@
+import { describe, expect, test } from 'bun:test';
+import { resolve } from 'node:path';
+import { renderCompiledCssModule, GENERATED_CSS_REL_PATH } from '../../scripts/build-css.ts';
+import {
+  BROWSER_CSS_TARGETS,
+  BROWSER_CSS_TARGET_CLI,
+  BROWSERSLIST_QUERIES,
+  applySafariWebkitPrefixes,
+  compileCssForTargets,
+  findUnpolyfillableCss,
+} from '../core/browser-targets.ts';
+import {
+  DASHBOARD_COMPILED_CSS,
+  MINIAPP_COMPILED_CSS,
+  PPM_DOSSIER_COMPILED_CSS,
+} from '../core/compiled-css.generated.ts';
+import { buildMiniAppHtml } from './miniapp-html.ts';
+
+const PROJECT_ROOT = resolve(import.meta.dirname, '..', '..');
+
+function extractStyleBlocks(html: string): string[] {
+  const blocks: string[] = [];
+  const re = /<style\b[^>]*>([\s\S]*?)<\/style>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(html)) !== null) {
+    const css = (match[1] ?? '').trim();
+    if (css) blocks.push(css);
+  }
+  return blocks;
+}
+
+describe('Option A browser compatibility contract (chrome100,edge100,firefox102,safari15.4,ios15.4)', () => {
+  test('pins identical Option A targets in bunfig.toml, package.json browserslist, and build/compile scripts', async () => {
+    const bunfig = await Bun.file(resolve(PROJECT_ROOT, 'bunfig.toml')).text();
+    expect(bunfig).toContain('[serve.static]');
+    for (const target of BROWSER_CSS_TARGETS) {
+      expect(bunfig).toContain(`"${target}"`);
+    }
+
+    const pkg = (await Bun.file(resolve(PROJECT_ROOT, 'package.json')).json()) as {
+      browserslist?: string[];
+      scripts?: Record<string, string>;
+    };
+    expect(pkg.browserslist).toEqual([...BROWSERSLIST_QUERIES]);
+
+    // Bundled/compiled server scripts must pass --css-target explicitly because bunfig.toml [serve.static] is ignored.
+    for (const scriptName of ['build:audit', 'build:dev', 'compile', 'compile:bytecode', 'compile:shared']) {
+      expect(pkg.scripts?.[scriptName]).toContain(`--css-target ${BROWSER_CSS_TARGET_CLI}`);
+    }
+
+    const buildScript = await Bun.file(resolve(PROJECT_ROOT, 'scripts', 'build.ts')).text();
+    expect(buildScript).toContain('cssTarget: [...BROWSER_CSS_TARGETS]');
+  });
+
+  test('compiled-css.generated.ts is in sync with Bun.build({ cssTarget }) and has automatic Safari prefixes', async () => {
+    const generated = await Bun.file(resolve(PROJECT_ROOT, GENERATED_CSS_REL_PATH)).text();
+    const expected = await renderCompiledCssModule(PROJECT_ROOT);
+    expect(generated).toBe(expected);
+
+    for (const sheet of [MINIAPP_COMPILED_CSS, DASHBOARD_COMPILED_CSS, PPM_DOSSIER_COMPILED_CSS]) {
+      expect(sheet).toContain('-webkit-backdrop-filter:blur(');
+      expect(sheet).toContain('backdrop-filter:blur(');
+    }
+    expect(DASHBOARD_COMPILED_CSS).toContain('-webkit-user-select:none');
+    expect(PPM_DOSSIER_COMPILED_CSS).toContain('-webkit-user-select:none');
+  });
+
+  test('lowers modern CSS syntax (media query ranges) for Option A targets and flags un-polyfillable features', async () => {
+    const sample =
+      '.panel{backdrop-filter:blur(8px);user-select:none}@media (width >= 640px){.panel{display:grid}}';
+    const compiled = await compileCssForTargets(sample, { filename: 'probe.css' });
+    expect(compiled).toContain('-webkit-backdrop-filter:blur(8px)');
+    expect(compiled).toContain('-webkit-user-select:none');
+    // Safari 15.4 / Chrome 100 do not support media query range syntax — Bun must lower it to min-width.
+    expect(compiled).toContain('min-width:640px');
+    expect(compiled).not.toContain('width>=');
+
+    // Bun 1.5 no longer polyfills light-dark() or :dir() even with older cssTarget values.
+    expect(findUnpolyfillableCss('body{color:light-dark(#111,#eee)}')).toEqual(['light-dark()']);
+    expect(findUnpolyfillableCss('p:dir(rtl){text-align:right}')).toEqual([':dir()']);
+    expect(findUnpolyfillableCss(sample)).toEqual([]);
+  });
+
+  test('all HTML surfaces pass Bun CSS parsing, contain zero light-dark()/:dir(), and have zero unprefixed inline <style> drift', async () => {
+    const statusHtml = await Bun.file(resolve(PROJECT_ROOT, 'src', 'bot', 'status-page.html')).text();
+    const showcaseHtml = await Bun.file(
+      resolve(PROJECT_ROOT, 'docs', 'architecture', 'branding-showcase.html'),
+    ).text();
+
+    const surfaces: Array<{ name: string; styles: string[] }> = [
+      { name: 'miniapp-html.ts', styles: extractStyleBlocks(buildMiniAppHtml()) },
+      { name: 'status-page.html', styles: extractStyleBlocks(statusHtml) },
+      { name: 'dashboard.css (html.ts)', styles: [DASHBOARD_COMPILED_CSS] },
+      { name: 'ppm-dossier.css (ppm-html.ts)', styles: [PPM_DOSSIER_COMPILED_CSS] },
+      { name: 'branding-showcase.html', styles: extractStyleBlocks(showcaseHtml) },
+    ];
+
+    for (const surface of surfaces) {
+      expect(surface.styles.length).toBeGreaterThan(0);
+      for (const [idx, css] of surface.styles.entries()) {
+        // 1. Fail on un-polyfillable Bun 1.5 CSS features
+        expect(findUnpolyfillableCss(css)).toEqual([]);
+
+        // 2. Fail on CSS parse errors under Option A targets
+        const compiled = await compileCssForTargets(css, {
+          filename: `${surface.name.replace(/[^a-z0-9]/gi, '_')}_${idx}.css`,
+        });
+        expect(compiled.length).toBeGreaterThan(0);
+
+        // 3. Fail on unprefixed inline <style> drift (e.g., backdrop-filter without -webkit-backdrop-filter)
+        const withPrefixes = applySafariWebkitPrefixes(css);
+        expect(css).toBe(withPrefixes);
+      }
+    }
+  });
+});

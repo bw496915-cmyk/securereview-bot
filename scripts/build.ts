@@ -11,6 +11,7 @@
 import { mkdir, mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
+import { BROWSER_CSS_TARGETS } from '../src/core/browser-targets.ts';
 import { sha256FileBytes } from '../src/core/artifact-provenance.ts';
 
 export const BUILD_FEATURE_FLAGS = [
@@ -394,16 +395,17 @@ export async function runProductionBuild(
   const libMetaJson = join(libOutDir, 'meta.json');
   const libMetaMd = join(libOutDir, 'meta.md');
 
-  // 1. CLI + server bundles: shared chunks, zero env secret inlining, dual metafiles
+  // 1. CLI + server bundles: shared chunks, explicit cssTarget (bunfig.toml [serve.static] is ignored when bundling), zero env secret inlining, dual metafiles
   const cliBuild = await Bun.build({
     entrypoints: CLI_ENTRYPOINTS.map((entry) => join(projectRoot, entry)),
     outdir: outDir,
     root: projectRoot,
     target: 'bun',
+    cssTarget: [...BROWSER_CSS_TARGETS],
     format: 'esm',
     splitting: true,
     minChunkSize: 16 * 1024,
-    minify: true,
+    minify: { whitespace: true, identifiers: true, syntax: true, keepNames: true },
     check,
     env: 'disable',
     drop: ['debugger'],
