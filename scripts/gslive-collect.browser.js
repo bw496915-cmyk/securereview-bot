@@ -167,12 +167,21 @@
       2,
     );
     if (!response || !response.r || !Array.isArray(response.r.bets)) {
-      throw new Error('Unexpected getBetReport response: ' + JSON.stringify(response).slice(0, 300));
+      throw new Error(
+        'Unexpected getBetReport response: ' + JSON.stringify(response).slice(0, 300),
+      );
     }
     return response.r.bets;
   }
 
-  async function fetchBetRangeWithSplit(partnerId, startUnix, endUnix, basis, extraParams, minSpanSeconds) {
+  async function fetchBetRangeWithSplit(
+    partnerId,
+    startUnix,
+    endUnix,
+    basis,
+    extraParams,
+    minSpanSeconds,
+  ) {
     var span = endUnix - startUnix + 1;
     try {
       var rows = await fetchBetChunk(partnerId, startUnix, endUnix, basis, extraParams);
@@ -183,10 +192,30 @@
       if (!isGatewayOrSize || span <= (minSpanSeconds || 7200)) throw err;
       var mid = startUnix + Math.floor((endUnix - startUnix) / 2);
       console.warn(
-        '[gsliveCollect] ' + basis + ' ' + startUnix + '..' + endUnix + ' failed; splitting into 2 sub-chunks',
+        '[gsliveCollect] ' +
+          basis +
+          ' ' +
+          startUnix +
+          '..' +
+          endUnix +
+          ' failed; splitting into 2 sub-chunks',
       );
-      var left = await fetchBetRangeWithSplit(partnerId, startUnix, mid, basis, extraParams, minSpanSeconds);
-      var right = await fetchBetRangeWithSplit(partnerId, mid + 1, endUnix, basis, extraParams, minSpanSeconds);
+      var left = await fetchBetRangeWithSplit(
+        partnerId,
+        startUnix,
+        mid,
+        basis,
+        extraParams,
+        minSpanSeconds,
+      );
+      var right = await fetchBetRangeWithSplit(
+        partnerId,
+        mid + 1,
+        endUnix,
+        basis,
+        extraParams,
+        minSpanSeconds,
+      );
       return {
         rows: left.rows.concat(right.rows),
         chunks: left.chunks + right.chunks,
@@ -194,7 +223,14 @@
     }
   }
 
-  function basisRangeFor(basis, reportFromUnix, reportToUnix, historyLookbackDays, windowPadDays, postWindowDays) {
+  function basisRangeFor(
+    basis,
+    reportFromUnix,
+    reportToUnix,
+    historyLookbackDays,
+    windowPadDays,
+    postWindowDays,
+  ) {
     if (basis === 'logTime') {
       return {
         from: reportFromUnix - Math.max(0, historyLookbackDays) * 86400,
@@ -324,7 +360,14 @@
     }
   }
 
-  async function fetchActivityLogPaginated(partnerId, fromUnix, toUnix, maxPages, extraQuery, errors) {
+  async function fetchActivityLogPaginated(
+    partnerId,
+    fromUnix,
+    toUnix,
+    maxPages,
+    extraQuery,
+    errors,
+  ) {
     var limitPages = Math.max(1, Math.min(50, Math.floor(maxPages || 10)));
     var rows = [];
     var seenIds = new Set();
@@ -455,12 +498,19 @@
       var lim = Number(bd.lim || 0);
       var betAmt = Number(row.bet || 0);
       var toWinAmt = Number(row.betGroupToWin || 0);
-      if (lim > 0 && (betAmt >= lim * 0.95 || toWinAmt >= lim * 0.95) && Math.max(betAmt, toWinAmt) >= 250) {
+      if (
+        lim > 0 &&
+        (betAmt >= lim * 0.95 || toWinAmt >= lim * 0.95) &&
+        Math.max(betAmt, toWinAmt) >= 250
+      ) {
         score += 140;
       }
     }
 
-    if (String(row.profile || '').indexOf('PLAYER_') === 0 && Number(row.betGroupResult || 0) >= 200) {
+    if (
+      String(row.profile || '').indexOf('PLAYER_') === 0 &&
+      Number(row.betGroupResult || 0) >= 200
+    ) {
       score += 135;
     }
 
@@ -470,7 +520,11 @@
       score += 180;
     }
     if (Number(row.ev) >= 10) score += 190;
-    if (row.timeUntilScore !== null && row.timeUntilScore !== undefined && row.timeUntilScore !== '') {
+    if (
+      row.timeUntilScore !== null &&
+      row.timeUntilScore !== undefined &&
+      row.timeUntilScore !== ''
+    ) {
       if (Number(row.timeUntilScore) <= 20) score += 290;
     }
 
@@ -605,7 +659,8 @@
 
   function detectFlavor() {
     if (typeof window.FLAVOR === 'string' && window.FLAVOR) return window.FLAVOR;
-    if (window.location && /ppm\.|gsbuilder/i.test(String(window.location.hostname || ''))) return 'prematch';
+    if (window.location && /ppm\.|gsbuilder/i.test(String(window.location.hostname || '')))
+      return 'prematch';
     return 'live';
   }
 
@@ -638,9 +693,12 @@
     if (!Number.isFinite(partnerId) || partnerId <= 0) {
       throw new Error('gsliveCollect requires a positive numeric partnerId');
     }
-    if (!config.from || !config.to) throw new Error('gsliveCollect requires from and to timestamps');
+    if (!config.from || !config.to)
+      throw new Error('gsliveCollect requires from and to timestamps');
     var fromUnix = toUnixSeconds(config.from, 'from');
-    var toOffset = Number.isFinite(Number(config.toTime)) ? Math.max(0, Math.floor(Number(config.toTime))) : 0;
+    var toOffset = Number.isFinite(Number(config.toTime))
+      ? Math.max(0, Math.floor(Number(config.toTime)))
+      : 0;
     var toUnix = toUnixSeconds(config.to, 'to') + toOffset;
     if (toUnix < fromUnix) throw new Error('to must be after from');
 
@@ -907,9 +965,11 @@
     var config = options || {};
     var partnerId = Number(config.partnerId || 118);
     var playerIds = Array.isArray(config.playerIds)
-      ? config.playerIds.map(function (p) {
-          return String(p).trim();
-        }).filter(Boolean)
+      ? config.playerIds
+          .map(function (p) {
+            return String(p).trim();
+          })
+          .filter(Boolean)
       : [];
     if (playerIds.length === 0) {
       throw new Error('gsliveCollectPlayerDeep requires a non-empty playerIds array');

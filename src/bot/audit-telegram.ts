@@ -143,7 +143,9 @@ export class TelegramClient {
 
   async setMyCommands(
     commands: readonly { command: string; description: string }[],
-    scope?: { type: 'default' | 'all_private_chats' | 'all_group_chats' | 'all_chat_administrators' },
+    scope?: {
+      type: 'default' | 'all_private_chats' | 'all_group_chats' | 'all_chat_administrators';
+    },
   ): Promise<boolean> {
     return this.call('setMyCommands', {
       commands,
@@ -201,9 +203,16 @@ export class TelegramClient {
         text: chunks[i]!,
         ...(options.parseMode ? { parse_mode: options.parseMode } : {}),
         disable_web_page_preview: true,
-        ...(options.messageThreadId !== undefined ? { message_thread_id: options.messageThreadId } : {}),
+        ...(options.messageThreadId !== undefined
+          ? { message_thread_id: options.messageThreadId }
+          : {}),
         ...(i === 0 && options.replyToMessageId !== undefined
-          ? { reply_parameters: { message_id: options.replyToMessageId, allow_sending_without_reply: true } }
+          ? {
+              reply_parameters: {
+                message_id: options.replyToMessageId,
+                allow_sending_without_reply: true,
+              },
+            }
           : {}),
         ...(isLast && options.replyMarkup ? { reply_markup: options.replyMarkup } : {}),
       });

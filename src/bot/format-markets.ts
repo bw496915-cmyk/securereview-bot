@@ -36,7 +36,10 @@ export function groupedClusters(issues: readonly AuditIssue[]): IncidentCluster[
   }
   return [...map.values()]
     .filter((entry) => entry.issues.length >= 2)
-    .sort((a, b) => b.high - a.high || b.issues.length - a.issues.length || b.players.size - a.players.size);
+    .sort(
+      (a, b) =>
+        b.high - a.high || b.issues.length - a.issues.length || b.players.size - a.players.size,
+    );
 }
 
 export function formatIssues(outputs: AuditOutputs, args: readonly string[]): BotTextResponse {
@@ -51,11 +54,22 @@ export function formatIssues(outputs: AuditOutputs, args: readonly string[]): Bo
   for (const issue of outputs.issues) byCode.set(issue.code, (byCode.get(issue.code) ?? 0) + 1);
   const topCodes = [...byCode.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
   const lines = [
-    'Total issues: <b>' + num(outputs.issues.length) + '</b> · critical ' + num(counts.critical ?? 0) + ' · high ' + num(counts.high ?? 0) + ' · medium ' + num(counts.medium ?? 0) + ' · low ' + num(counts.low ?? 0),
+    'Total issues: <b>' +
+      num(outputs.issues.length) +
+      '</b> · critical ' +
+      num(counts.critical ?? 0) +
+      ' · high ' +
+      num(counts.high ?? 0) +
+      ' · medium ' +
+      num(counts.medium ?? 0) +
+      ' · low ' +
+      num(counts.low ?? 0),
     '',
     '<b>Top rule codes</b>',
     topCodes.length
-      ? topCodes.map(([code, count]) => '• <code>' + escapeHtml(code) + '</code> × ' + num(count)).join('\n')
+      ? topCodes
+          .map(([code, count]) => '• <code>' + escapeHtml(code) + '</code> × ' + num(count))
+          .join('\n')
       : '• none',
   ];
   if (query) {
@@ -66,7 +80,14 @@ export function formatIssues(outputs: AuditOutputs, args: readonly string[]): Bo
       .slice(0, 15)
       .forEach((issue) => {
         lines.push(
-          severityBadge(issue.severity) + ' <code>' + escapeHtml(issue.code) + '</code> · ' + escapeHtml(issue.playerId || 'no player') + ' · event <code>' + escapeHtml(issue.eventId || '—') + '</code>',
+          severityBadge(issue.severity) +
+            ' <code>' +
+            escapeHtml(issue.code) +
+            '</code> · ' +
+            escapeHtml(issue.playerId || 'no player') +
+            ' · event <code>' +
+            escapeHtml(issue.eventId || '—') +
+            '</code>',
           '   ' + escapeHtml(issue.message.replace(/\s+/g, ' ').slice(0, 160)),
         );
       });
@@ -87,12 +108,30 @@ export function formatClusters(outputs: AuditOutputs): BotTextResponse {
       .map(([code, count]) => escapeHtml(code) + '×' + count)
       .join(', ');
     lines.push(
-      '<b>' + (index + 1) + '. Event <code>' + escapeHtml(cluster.eventId) + '</code></b> · ' + escapeHtml(cluster.sport || '—'),
-      '   issues ' + num(cluster.issues.length) + ' · high ' + num(cluster.high) + ' · players ' + num(cluster.players.size) + ' · tickets ' + num(cluster.tickets.size),
+      '<b>' +
+        (index + 1) +
+        '. Event <code>' +
+        escapeHtml(cluster.eventId) +
+        '</code></b> · ' +
+        escapeHtml(cluster.sport || '—'),
+      '   issues ' +
+        num(cluster.issues.length) +
+        ' · high ' +
+        num(cluster.high) +
+        ' · players ' +
+        num(cluster.players.size) +
+        ' · tickets ' +
+        num(cluster.tickets.size),
       '   ' + codes,
     );
   });
-  if (clusters.length > 15) lines.push('', '… and ' + num(clusters.length - 15) + ' more clusters. See the dashboard incident cluster table.');
+  if (clusters.length > 15)
+    lines.push(
+      '',
+      '… and ' +
+        num(clusters.length - 15) +
+        ' more clusters. See the dashboard incident cluster table.',
+    );
   return respond('Multi-issue event incident clusters', lines.join('\n'), summaryKeyboard());
 }
 
@@ -104,16 +143,44 @@ export function formatMarkets(outputs: AuditOutputs, args: readonly string[]): B
       (item) => item.marketId.toLowerCase() === requested.toLowerCase(),
     );
     if (!row) {
-      return respond('Market not found', 'No registry entry for market <code>' + escapeHtml(requested) + '</code>. Use <code>/markets</code> to see observed markets.', summaryKeyboard());
+      return respond(
+        'Market not found',
+        'No registry entry for market <code>' +
+          escapeHtml(requested) +
+          '</code>. Use <code>/markets</code> to see observed markets.',
+        summaryKeyboard(),
+      );
     }
     return respond(
       'Market audit · ' + row.marketId,
       [
-        '<b>' + escapeHtml(row.marketId) + ' · ' + escapeHtml(row.description || row.ruleFamily) + '</b>',
-        'Category: ' + escapeHtml(row.category || '—') + ' · behavior ' + escapeHtml(row.behavior || '—') + ' · flags ' + escapeHtml(row.flags || '—'),
-        'Rule: <code>' + escapeHtml(row.ruleKey) + '</code> (' + escapeHtml(row.ruleFamily) + ') · supported ' + (row.supported ? '✅' : '❌'),
+        '<b>' +
+          escapeHtml(row.marketId) +
+          ' · ' +
+          escapeHtml(row.description || row.ruleFamily) +
+          '</b>',
+        'Category: ' +
+          escapeHtml(row.category || '—') +
+          ' · behavior ' +
+          escapeHtml(row.behavior || '—') +
+          ' · flags ' +
+          escapeHtml(row.flags || '—'),
+        'Rule: <code>' +
+          escapeHtml(row.ruleKey) +
+          '</code> (' +
+          escapeHtml(row.ruleFamily) +
+          ') · supported ' +
+          (row.supported ? '✅' : '❌'),
         'Requires: <code>' + escapeHtml(row.requires) + '</code>',
-        'Observed legs: <b>' + num(row.observedLegs) + '</b> · covered ' + num(row.coveredLegs) + ' (' + pct(row.coverageRate) + ') · mismatches <b>' + num(row.mismatches) + '</b>',
+        'Observed legs: <b>' +
+          num(row.observedLegs) +
+          '</b> · covered ' +
+          num(row.coveredLegs) +
+          ' (' +
+          pct(row.coverageRate) +
+          ') · mismatches <b>' +
+          num(row.mismatches) +
+          '</b>',
         'Pushes: ' + num(row.pushes) + ' · skipped ' + num(row.skipped),
         'Skip reasons: <code>' + escapeHtml(JSON.stringify(row.skipReasons)) + '</code>',
         'Notes: ' + escapeHtml(row.notes || '—'),
@@ -126,15 +193,39 @@ export function formatMarkets(outputs: AuditOutputs, args: readonly string[]): B
     .sort((a, b) => b.observedLegs - a.observedLegs)
     .slice(0, 15);
   const lines = [
-    'Templates: <b>' + num(summary.totalTemplates) + '</b> · observed ' + num(summary.observedMarkets) + ' · supported ' + num(summary.supportedObservedMarkets) + ' · external feed ' + num(summary.unsupportedObservedMarkets),
-    'Observed settlement coverage: <b>' + pct(summary.coverageRate) + '</b> · mismatches ' + num(summary.mismatches),
+    'Templates: <b>' +
+      num(summary.totalTemplates) +
+      '</b> · observed ' +
+      num(summary.observedMarkets) +
+      ' · supported ' +
+      num(summary.supportedObservedMarkets) +
+      ' · external feed ' +
+      num(summary.unsupportedObservedMarkets),
+    'Observed settlement coverage: <b>' +
+      pct(summary.coverageRate) +
+      '</b> · mismatches ' +
+      num(summary.mismatches),
     '',
     '<b>Top observed markets</b>',
   ];
   observed.forEach((row) => {
     lines.push(
-      '• <code>' + escapeHtml(row.marketId) + '</code> ' + escapeHtml((row.description || row.ruleFamily).slice(0, 42)) + ' · ' + (row.supported ? '✅' : '⚠️') + ' ' + escapeHtml(row.ruleKey),
-      '   ' + num(row.observedLegs) + ' legs · ' + pct(row.coverageRate) + ' coverage · ' + num(row.mismatches) + ' mismatches · ' + escapeHtml(row.requires),
+      '• <code>' +
+        escapeHtml(row.marketId) +
+        '</code> ' +
+        escapeHtml((row.description || row.ruleFamily).slice(0, 42)) +
+        ' · ' +
+        (row.supported ? '✅' : '⚠️') +
+        ' ' +
+        escapeHtml(row.ruleKey),
+      '   ' +
+        num(row.observedLegs) +
+        ' legs · ' +
+        pct(row.coverageRate) +
+        ' coverage · ' +
+        num(row.mismatches) +
+        ' mismatches · ' +
+        escapeHtml(row.requires),
     );
   });
   lines.push('', 'Use <code>/markets &lt;marketId&gt;</code> for a per-market audit card.');
@@ -147,13 +238,28 @@ export function formatSettlement(outputs: AuditOutputs, args: readonly string[])
   if (requested) {
     const entry = oracle.summary.byMarket[requested];
     if (!entry) {
-      return respond('Settlement market not found', 'No settlement summary for market <code>' + escapeHtml(requested) + '</code>.', summaryKeyboard());
+      return respond(
+        'Settlement market not found',
+        'No settlement summary for market <code>' + escapeHtml(requested) + '</code>.',
+        summaryKeyboard(),
+      );
     }
     return respond(
       'Settlement oracle · market ' + requested,
       [
-        'Legs: <b>' + num(entry.legs) + '</b> · covered ' + num(entry.covered) + ' (' + pct(entry.legs > 0 ? entry.covered / entry.legs : 0) + ')',
-        'Matched: <b>' + num(entry.matched) + '</b> · mismatches <b>' + num(entry.mismatches) + '</b> · pushes ' + num(entry.pushes),
+        'Legs: <b>' +
+          num(entry.legs) +
+          '</b> · covered ' +
+          num(entry.covered) +
+          ' (' +
+          pct(entry.legs > 0 ? entry.covered / entry.legs : 0) +
+          ')',
+        'Matched: <b>' +
+          num(entry.matched) +
+          '</b> · mismatches <b>' +
+          num(entry.mismatches) +
+          '</b> · pushes ' +
+          num(entry.pushes),
         'Skipped: ' + num(entry.skipped),
         'Skip reasons: <code>' + escapeHtml(JSON.stringify(entry.skipReasons)) + '</code>',
       ].join('\n'),
@@ -165,16 +271,40 @@ export function formatSettlement(outputs: AuditOutputs, args: readonly string[])
     .sort((a, b) => b[1].covered - a[1].covered)
     .slice(0, 12);
   const lines = [
-    'Coverage: <b>' + num(oracle.summary.covered) + ' / ' + num(oracle.summary.legs) + '</b> (' + pct(oracle.summary.coverageRate) + ')',
-    'Matched: <b>' + num(oracle.summary.matched) + '</b> · mismatches <b>' + num(oracle.summary.mismatches) + '</b> · pushes ' + num(oracle.summary.pushes),
+    'Coverage: <b>' +
+      num(oracle.summary.covered) +
+      ' / ' +
+      num(oracle.summary.legs) +
+      '</b> (' +
+      pct(oracle.summary.coverageRate) +
+      ')',
+    'Matched: <b>' +
+      num(oracle.summary.matched) +
+      '</b> · mismatches <b>' +
+      num(oracle.summary.mismatches) +
+      '</b> · pushes ' +
+      num(oracle.summary.pushes),
     'Skipped: ' + num(oracle.summary.skipped),
     'Skip reasons: <code>' + escapeHtml(JSON.stringify(oracle.summary.skippedByReason)) + '</code>',
     '',
     '<b>Top covered markets</b>',
   ];
   byMarket.forEach(([marketId, entry]) => {
-    lines.push('• <code>' + escapeHtml(marketId) + '</code> — ' + num(entry.covered) + ' covered · ' + num(entry.mismatches) + ' mismatches · ' + num(entry.pushes) + ' pushes');
+    lines.push(
+      '• <code>' +
+        escapeHtml(marketId) +
+        '</code> — ' +
+        num(entry.covered) +
+        ' covered · ' +
+        num(entry.mismatches) +
+        ' mismatches · ' +
+        num(entry.pushes) +
+        ' pushes',
+    );
   });
-  lines.push('', 'Use <code>/settlement &lt;marketId&gt;</code> for a per-market settlement audit.');
+  lines.push(
+    '',
+    'Use <code>/settlement &lt;marketId&gt;</code> for a per-market settlement audit.',
+  );
   return respond('Independent settlement oracle', lines.join('\n'), summaryKeyboard());
 }

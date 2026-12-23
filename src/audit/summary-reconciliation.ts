@@ -112,9 +112,7 @@ export function reconcileSummaryReport(
     );
     const sumMargins = margins.reduce((sum, value) => sum + value, 0);
     const weights =
-      sumMargins > 0
-        ? margins.map((value) => value / sumMargins)
-        : ticket.legs.map(() => 1 / n);
+      sumMargins > 0 ? margins.map((value) => value / sumMargins) : ticket.legs.map(() => 1 / n);
     const legRisk = gbet / n;
     const legBet = Math.min(gbet, gtw) / n;
     const legWagerCount = Math.round(10000 / n) / 10000;
@@ -190,12 +188,11 @@ export function reconcileSummaryReport(
     if (Math.abs(raw.risk - report.risk) > moneyTolerance(report.risk)) changed.push('risk');
     if (Math.abs(raw.bet - report.bet) > moneyTolerance(report.bet)) changed.push('bet');
     if (Math.abs(raw.toWin - report.toWin) > moneyTolerance(report.toWin)) changed.push('toWin');
-    if (Math.abs(raw.profit - report.profit) > moneyTolerance(report.profit)) changed.push('profit');
+    if (Math.abs(raw.profit - report.profit) > moneyTolerance(report.profit))
+      changed.push('profit');
     if (Math.abs(raw.wagerCount - report.wagerCount) > 0.001) changed.push('wagerCount');
     if (Math.abs(raw.legCount - report.legCount) > 0.001) changed.push('legCount');
-    const rawHasSegment = RECONCILIATION_BASES.some((basis) =>
-      rawByBasis[basis].has(key),
-    );
+    const rawHasSegment = RECONCILIATION_BASES.some((basis) => rawByBasis[basis].has(key));
     const note = match
       ? matchedBasis && matchedBasis !== PRIMARY_BASIS
         ? `timing_basis_matched:${matchedBasis}`

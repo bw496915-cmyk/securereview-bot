@@ -12,7 +12,11 @@ import {
   type Fantasy402Bundle,
   type Fantasy402PeerContext,
 } from './fantasy402.ts';
-import { buildDomainRollups, buildSnapshotDomainRollups, managerToolsBetHistoryUrl } from './domains.ts';
+import {
+  buildDomainRollups,
+  buildSnapshotDomainRollups,
+  managerToolsBetHistoryUrl,
+} from './domains.ts';
 import { createAuditOptions } from './config.ts';
 
 const tempDirs: string[] = [];
@@ -144,11 +148,22 @@ function fixtureBundle(): Fantasy402Bundle {
       pipeline: {
         r2: {
           'f402-bet-ticker': { state: 'fresh', ageSeconds: 120, stale: false, reason: '2m old' },
-          'f402-weblog': { state: 'stale', ageSeconds: 9000, stale: true, reason: '2.5h old (SLA 1h30m)' },
+          'f402-weblog': {
+            state: 'stale',
+            ageSeconds: 9000,
+            stale: true,
+            reason: '2.5h old (SLA 1h30m)',
+          },
         },
       },
       weblog: {
-        flags: { lineShoppers: 5, crossOfficeBeards: 2, botRingAccounts: 1, executionSnipers: 3, sniperTwins: 1 },
+        flags: {
+          lineShoppers: 5,
+          crossOfficeBeards: 2,
+          botRingAccounts: 1,
+          executionSnipers: 3,
+          sniperTwins: 1,
+        },
       },
     },
   };
@@ -275,7 +290,9 @@ describe('fantasy402 domain & cross-domain analysis', () => {
       'https://fantasy402.com/manager.html?player=ALICE1',
     );
     expect(managerToolsBetHistoryUrl('fantasy402')).toBe('https://fantasy402.com/manager.html');
-    expect(managerToolsBetHistoryUrl('gslive', { partnerUserId: 'T1' })).toContain('#/events/bet-history');
+    expect(managerToolsBetHistoryUrl('gslive', { partnerUserId: 'T1' })).toContain(
+      '#/events/bet-history',
+    );
 
     const empty = buildFantasy402Report(null, emptyFantasy402PeerContext());
     expect(empty.summary.wagers).toBe(0);
@@ -296,7 +313,8 @@ describe('fantasy402 domain & cross-domain analysis', () => {
     const seenHeaders: Headers[] = [];
     const urls: string[] = [];
     const fakeFetch = ((input: string | URL | Request, init?: RequestInit): Promise<Response> => {
-      const path = input instanceof URL ? input.toString() : input instanceof Request ? input.url : input;
+      const path =
+        input instanceof URL ? input.toString() : input instanceof Request ? input.url : input;
       urls.push(path);
       seenHeaders.push(new Headers(init?.headers));
       const body = path.includes('live-wagers')
@@ -335,9 +353,9 @@ describe('fantasy402 domain & cross-domain analysis', () => {
           headers: { 'content-type': 'text/html' },
         }),
       )) as unknown as typeof fetch;
-    await expect(fetchFantasy402Bundle({ fetch: htmlFetch, baseUrl: 'https://bridge.example.test' })).rejects.toThrow(
-      /HTML\/Access login response/,
-    );
+    await expect(
+      fetchFantasy402Bundle({ fetch: htmlFetch, baseUrl: 'https://bridge.example.test' }),
+    ).rejects.toThrow(/HTML\/Access login response/);
 
     const failFetch = (() =>
       Promise.resolve(
@@ -346,8 +364,8 @@ describe('fantasy402 domain & cross-domain analysis', () => {
           headers: { 'content-type': 'application/json' },
         }),
       )) as unknown as typeof fetch;
-    await expect(fetchFantasy402Bundle({ fetch: failFetch, baseUrl: 'https://bridge.example.test' })).rejects.toThrow(
-      /token expired/,
-    );
+    await expect(
+      fetchFantasy402Bundle({ fetch: failFetch, baseUrl: 'https://bridge.example.test' }),
+    ).rejects.toThrow(/token expired/);
   });
 });

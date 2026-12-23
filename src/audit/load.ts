@@ -163,7 +163,8 @@ function extractSummary(payload: unknown): SummaryReportRow[] {
   const output: SummaryReportRow[] = [];
   for (const row of rows) {
     if (!isRecord(row)) continue;
-    if (row.sport === undefined && row.wagerType === undefined && row.groupName === undefined) continue;
+    if (row.sport === undefined && row.wagerType === undefined && row.groupName === undefined)
+      continue;
     output.push(row);
   }
   return output;
@@ -232,7 +233,8 @@ function extractReportErrors(payload: unknown): Record<string, string> {
 function extractPriceSnapshots(payload: unknown): PriceSnapshotRow[] {
   let rows: unknown[] = [];
   if (Array.isArray(payload)) rows = payload;
-  else if (isRecord(payload) && Array.isArray(payload.priceSnapshots)) rows = payload.priceSnapshots;
+  else if (isRecord(payload) && Array.isArray(payload.priceSnapshots))
+    rows = payload.priceSnapshots;
   else if (isRecord(payload) && Array.isArray(payload.r)) rows = payload.r;
   const output: PriceSnapshotRow[] = [];
   for (const row of rows) {
@@ -277,9 +279,7 @@ function derivePriceSnapshotsFromEventLogs(
         line: Number.isFinite(lineNum) ? lineNum : undefined,
         odds,
         capturedAt: (item.timestamp ?? item.time ?? item.logTime ?? bet?.eventStartTime) as
-          | string
-          | number
-          | undefined,
+          string | number | undefined,
         source: 'eventLog:' + betId,
       });
     }
@@ -325,7 +325,10 @@ function extractSource(value: unknown): CollectorSource | null {
   if (value.chunks !== undefined && Number.isFinite(Number(value.chunks))) {
     source.chunks = Number(value.chunks);
   }
-  if (value.activityPagesFetched !== undefined && Number.isFinite(Number(value.activityPagesFetched))) {
+  if (
+    value.activityPagesFetched !== undefined &&
+    Number.isFinite(Number(value.activityPagesFetched))
+  ) {
     source.activityPagesFetched = Number(value.activityPagesFetched);
   }
   return Object.keys(source).length > 0 ? source : null;
@@ -362,25 +365,37 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
       .sort((a, b) => a.localeCompare(b))[0];
   const priceSnapshotFile =
     pickFirst(files, ['price-snapshots.json']) ??
-    files.filter((file) => /^price-snapshots-.*\.json$/i.test(file)).sort((a, b) => a.localeCompare(b))[0];
+    files
+      .filter((file) => /^price-snapshots-.*\.json$/i.test(file))
+      .sort((a, b) => a.localeCompare(b))[0];
   const betLogsFile =
     pickFirst(files, ['bet-logs.json', 'betlogs.json']) ??
-    files.filter((file) => /^bet-?logs-.*\.json$/i.test(file)).sort((a, b) => a.localeCompare(b))[0];
+    files
+      .filter((file) => /^bet-?logs-.*\.json$/i.test(file))
+      .sort((a, b) => a.localeCompare(b))[0];
   const eventLogsFile =
     pickFirst(files, ['event-logs.json', 'eventlogs.json']) ??
-    files.filter((file) => /^event-?logs-.*\.json$/i.test(file)).sort((a, b) => a.localeCompare(b))[0];
+    files
+      .filter((file) => /^event-?logs-.*\.json$/i.test(file))
+      .sort((a, b) => a.localeCompare(b))[0];
   const activityLogFile =
     pickFirst(files, ['activity-log.json', 'activitylog.json']) ??
-    files.filter((file) => /^activity-?log-.*\.json$/i.test(file)).sort((a, b) => a.localeCompare(b))[0];
+    files
+      .filter((file) => /^activity-?log-.*\.json$/i.test(file))
+      .sort((a, b) => a.localeCompare(b))[0];
   const systemPlayersFile =
     pickFirst(files, ['system-players.json', 'systemplayers.json']) ??
-    files.filter((file) => /^system-?players-.*\.json$/i.test(file)).sort((a, b) => a.localeCompare(b))[0];
+    files
+      .filter((file) => /^system-?players-.*\.json$/i.test(file))
+      .sort((a, b) => a.localeCompare(b))[0];
   const betFiles = files
     .filter((file) => /^bets-.*\.json$/i.test(file))
     .sort((a, b) => a.localeCompare(b));
 
   if (bundleFiles.length === 0 && betFiles.length === 0) {
-    throw new Error('No bet-history files found (expected bets-*.json or gslive-audit-bundle-*.json).');
+    throw new Error(
+      'No bet-history files found (expected bets-*.json or gslive-audit-bundle-*.json).',
+    );
   }
   if (bundleFiles.length === 0 && !eventsFile) {
     throw new Error('No events file found (expected events-wide-118.json or events-all-118.json).');
@@ -421,7 +436,8 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
   const separateMetadata = metadataFile
     ? ((await Bun.file(join(dataDir, metadataFile)).json()) as ReportingMetadata)
     : null;
-  const bundleMetadata = [...bundles].reverse().find((bundle) => bundle.metadata !== null)?.metadata ?? null;
+  const bundleMetadata =
+    [...bundles].reverse().find((bundle) => bundle.metadata !== null)?.metadata ?? null;
   const metadata: ReportingMetadata = bundleMetadata ?? separateMetadata ?? {};
 
   const eventMap = new Map<string, EventRecord>();
@@ -438,7 +454,8 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
     ? extractUsers(await Bun.file(join(dataDir, userFile)).json())
     : [];
   const usersReport = bundleUsers.length > 0 ? bundleUsers : separateUsers;
-  const bundleSummary = [...bundles].reverse().find((bundle) => bundle.summary.length > 0)?.summary ?? [];
+  const bundleSummary =
+    [...bundles].reverse().find((bundle) => bundle.summary.length > 0)?.summary ?? [];
   const separateSummary = summaryFile
     ? extractSummary(await Bun.file(join(dataDir, summaryFile)).json())
     : [];
@@ -446,7 +463,10 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
 
   const betLogs: Record<string, BetLogEntry[]> = {};
   if (betLogsFile) {
-    Object.assign(betLogs, extractLogMap<BetLogEntry>(await Bun.file(join(dataDir, betLogsFile)).json(), 'betLogs'));
+    Object.assign(
+      betLogs,
+      extractLogMap<BetLogEntry>(await Bun.file(join(dataDir, betLogsFile)).json(), 'betLogs'),
+    );
   }
   for (const bundle of bundles) Object.assign(betLogs, bundle.betLogs);
 
@@ -454,7 +474,10 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
   if (eventLogsFile) {
     Object.assign(
       eventLogs,
-      extractLogMap<EventLogEntry>(await Bun.file(join(dataDir, eventLogsFile)).json(), 'eventLogs'),
+      extractLogMap<EventLogEntry>(
+        await Bun.file(join(dataDir, eventLogsFile)).json(),
+        'eventLogs',
+      ),
     );
   }
   for (const bundle of bundles) Object.assign(eventLogs, bundle.eventLogs);
@@ -474,10 +497,14 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
     systemPlayersFromBundle.length > 0 ? systemPlayersFromBundle : separateSystemPlayers;
 
   const openBets = [...bundles].reverse().find((b) => b.openBets.length > 0)?.openBets ?? [];
-  const bettorReport = [...bundles].reverse().find((b) => b.bettorReport.length > 0)?.bettorReport ?? [];
-  const usersEvReport = [...bundles].reverse().find((b) => b.usersEvReport.length > 0)?.usersEvReport ?? [];
-  const eventsEvReport = [...bundles].reverse().find((b) => b.eventsEvReport.length > 0)?.eventsEvReport ?? [];
-  const summaryEvReport = [...bundles].reverse().find((b) => b.summaryEvReport.length > 0)?.summaryEvReport ?? [];
+  const bettorReport =
+    [...bundles].reverse().find((b) => b.bettorReport.length > 0)?.bettorReport ?? [];
+  const usersEvReport =
+    [...bundles].reverse().find((b) => b.usersEvReport.length > 0)?.usersEvReport ?? [];
+  const eventsEvReport =
+    [...bundles].reverse().find((b) => b.eventsEvReport.length > 0)?.eventsEvReport ?? [];
+  const summaryEvReport =
+    [...bundles].reverse().find((b) => b.summaryEvReport.length > 0)?.summaryEvReport ?? [];
   const reportErrors: Record<string, string> = {};
   for (const bundle of bundles) Object.assign(reportErrors, bundle.reportErrors);
 
@@ -563,7 +590,7 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
     source,
     files: {
       bets: betFiles,
-      events: eventsFile ?? (bundleFiles[0] ?? 'bundle'),
+      events: eventsFile ?? bundleFiles[0] ?? 'bundle',
       metadata: metadataFile ?? latestBundleName,
       bundles: bundleFiles,
       users: bundleUsers.length > 0 ? latestBundleName : (userFile ?? 'none'),
@@ -571,7 +598,7 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
       priceSnapshots:
         bundlePriceSnapshots.length > 0
           ? latestBundleName
-          : priceSnapshotFile ?? (priceSnapshots.length > 0 ? 'derived:eventLogs' : 'none'),
+          : (priceSnapshotFile ?? (priceSnapshots.length > 0 ? 'derived:eventLogs' : 'none')),
       betLogs: bundles.some((b) => Object.keys(b.betLogs).length > 0)
         ? latestBundleName
         : (betLogsFile ?? 'none'),
@@ -581,9 +608,8 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
       activityLog: bundles.some((b) => b.activityLog.length > 0)
         ? latestBundleName
         : (activityLogFile ?? 'none'),
-      systemPlayers: systemPlayersFromBundle.length > 0
-        ? latestBundleName
-        : (systemPlayersFile ?? 'none'),
+      systemPlayers:
+        systemPlayersFromBundle.length > 0 ? latestBundleName : (systemPlayersFile ?? 'none'),
     },
     betFileStats,
   };

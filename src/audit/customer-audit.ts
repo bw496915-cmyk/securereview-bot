@@ -58,19 +58,23 @@ export interface CustomerAuditRuleInfo {
 export const CUSTOMER_RULE_INFO: Record<string, CustomerAuditRuleInfo> = {
   book_alert_clean_elsewhere: {
     label: 'Book ALERT/BLOCKED, active & clean on other book',
-    description: 'Routed to fantasy402 ALERT/BLOCKED writer, active on gsLive and/or gsBuilder, and not flagged (low/med/high) on either (true cross-book blind spot)',
+    description:
+      'Routed to fantasy402 ALERT/BLOCKED writer, active on gsLive and/or gsBuilder, and not flagged (low/med/high) on either (true cross-book blind spot)',
   },
   f402_alert_only_unlinked: {
     label: 'F402 ALERT/BLOCKED only (absent on gsLive/gsB)',
-    description: 'Routed to fantasy402 ALERT/BLOCKED writer and absent from both gsLive and gsBuilder — F402-only, NOT verified clean on other books',
+    description:
+      'Routed to fantasy402 ALERT/BLOCKED writer and absent from both gsLive and gsBuilder — F402-only, NOT verified clean on other books',
   },
   cross_domain_flagged: {
     label: 'Multi-domain flagged',
-    description: 'Flagged (low/med/high severity) or carrying customer-targeted fantasy402 rule flags across 2+ of gsLive, gsBuilder, and fantasy402',
+    description:
+      'Flagged (low/med/high severity) or carrying customer-targeted fantasy402 rule flags across 2+ of gsLive, gsBuilder, and fantasy402',
   },
   closing_line_sharp: {
     label: 'Closing-line / sharp CLV profile',
-    description: 'closing_line_sharp or key-number style, or CLV >= 300 bps corroborated by sharpAxis >= 50 in customer-patterns window',
+    description:
+      'closing_line_sharp or key-number style, or CLV >= 300 bps corroborated by sharpAxis >= 50 in customer-patterns window',
   },
   ring_cluster_member: {
     label: 'Ring / cluster member',
@@ -78,11 +82,13 @@ export const CUSTOMER_RULE_INFO: Record<string, CustomerAuditRuleInfo> = {
   },
   cross_domain_unthrottled: {
     label: 'Sharp flow without throttle',
-    description: 'Flagged/sharp customer on unthrottled gsLive template or >=2 cross-writer tickets into F402',
+    description:
+      'Flagged/sharp customer on unthrottled gsLive template or >=2 cross-writer tickets into F402',
   },
   f402_opposite_side_flags: {
     label: 'Opposite-side rule flag',
-    description: 'Appears in a resolved fantasy402 opposite-side rule flag (same or across customers)',
+    description:
+      'Appears in a resolved fantasy402 opposite-side rule flag (same or across customers)',
   },
   f402_clone_or_replay: {
     label: 'F402 clone / batch-replay flag',
@@ -90,7 +96,8 @@ export const CUSTOMER_RULE_INFO: Record<string, CustomerAuditRuleInfo> = {
   },
   settlement_or_profile_anomaly: {
     label: 'Regrade / profile switch signals',
-    description: 'gsLive custom risk profile switch, >=8 supplemental rejections, or >=12 regrade/clawback legs (top-tail outliers)',
+    description:
+      'gsLive custom risk profile switch, >=8 supplemental rejections, or >=12 regrade/clawback legs (top-tail outliers)',
   },
   statistical_edge_gslive: {
     label: 'gsLive statistical edge',
@@ -243,7 +250,12 @@ export interface CustomerAuditSummary {
   f402TickerAsOf: string | null;
   wagersByState: CustomerWagersByStateInfo | null;
   sourceWarnings: string[];
-  topAgentsByHigh: Array<{ agent: string; highCount: number; mediumCount: number; totalCustomers: number }>;
+  topAgentsByHigh: Array<{
+    agent: string;
+    highCount: number;
+    mediumCount: number;
+    totalCustomers: number;
+  }>;
 }
 
 export interface CustomerAuditReport {
@@ -298,7 +310,9 @@ function lookupMap(
   return map.get(key) ?? map.get(key.toUpperCase());
 }
 
-function extractWagersByStateInfo(raw: Record<string, unknown> | null): CustomerWagersByStateInfo | null {
+function extractWagersByStateInfo(
+  raw: Record<string, unknown> | null,
+): CustomerWagersByStateInfo | null {
   if (!raw) return null;
   const totals = isRecord(raw.totals) ? raw.totals : {};
   const quality = isRecord(raw.quality) ? raw.quality : {};
@@ -332,9 +346,10 @@ export interface CustomerPatternsQuality {
   warnings: string[];
 }
 
-export function analyzeCustomerPatternsQuality(
-  cp: CustomerPatternsCache | null,
-): { quality: CustomerPatternsQuality; byId: Map<string, { pnlConsistent: string; betCountCapped: string }> } {
+export function analyzeCustomerPatternsQuality(cp: CustomerPatternsCache | null): {
+  quality: CustomerPatternsQuality;
+  byId: Map<string, { pnlConsistent: string; betCountCapped: string }>;
+} {
   const byId = new Map<string, { pnlConsistent: string; betCountCapped: string }>();
   if (!cp || cp.rows.length === 0) {
     return {
@@ -467,15 +482,11 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
 
     const customerId =
       str(cp?.customerId) || str(f402?.playerId) || str(gs?.playerId) || str(ppm?.playerId) || key;
-    const agent =
-      str(cp?.agentId) ||
-      str(f402?.agent) ||
-      str(gs?.agent) ||
-      str(ppm?.agent) ||
-      '—';
+    const agent = str(cp?.agentId) || str(f402?.agent) || str(gs?.agent) || str(ppm?.agent) || '—';
     const masterAgent = str(cp?.masterAgentId);
 
-    const styles = cp && Array.isArray(cp.styles) ? cp.styles.map((s) => str(s)).filter(Boolean) : [];
+    const styles =
+      cp && Array.isArray(cp.styles) ? cp.styles.map((s) => str(s)).filter(Boolean) : [];
     const stylesJoined = styles.join(';');
     const cpRing = str(cp?.ringClusterId);
     const gsRing = str(bet?.ringClusterId) || str(pat?.ringClusterId);
@@ -507,11 +518,9 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
       styles.includes('closing_line_sharp') ||
       styles.includes('key_number_buyer') ||
       styles.includes('football_key_number_discipline');
-    const clvSharp =
-      isSharpStyle || (cpClvBps !== '' && num(cpClvBps) >= 300 && cpSharpAxis >= 50);
+    const clvSharp = isSharpStyle || (cpClvBps !== '' && num(cpClvBps) >= 300 && cpSharpAxis >= 50);
 
-    const domainsCount =
-      (gs ? 1 : 0) + (ppm ? 1 : 0) + (f402 ? 1 : 0);
+    const domainsCount = (gs ? 1 : 0) + (ppm ? 1 : 0) + (f402 ? 1 : 0);
 
     let score = 0;
     const ruleCodes: string[] = [];
@@ -587,7 +596,11 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
       );
     }
 
-    const f402RuleList = f402 ? str(f402.flagRules).split(';').map((x) => x.trim()) : [];
+    const f402RuleList = f402
+      ? str(f402.flagRules)
+          .split(';')
+          .map((x) => x.trim())
+      : [];
     const hasClone = f402RuleList.includes('clone_bet');
     const hasReplay = f402RuleList.includes('batch_replay');
     if (hasClone || hasReplay) {
@@ -684,7 +697,10 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
   const tieProfit = (r: CustomerAuditRow): number =>
     Math.max(Math.abs(r.gsProfit), Math.abs(r.ppmProfit), r.f402OpenRisk);
   rows.sort(
-    (a, b) => b.auditScore - a.auditScore || tieProfit(b) - tieProfit(a) || a.customerId.localeCompare(b.customerId),
+    (a, b) =>
+      b.auditScore - a.auditScore ||
+      tieProfit(b) - tieProfit(a) ||
+      a.customerId.localeCompare(b.customerId),
   );
   rows.forEach((r, i) => {
     r.priorityRank = i + 1;
@@ -731,17 +747,30 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
     );
   }
 
-  const agentAgg = new Map<string, { agent: string; highCount: number; mediumCount: number; totalCustomers: number }>();
+  const agentAgg = new Map<
+    string,
+    { agent: string; highCount: number; mediumCount: number; totalCustomers: number }
+  >();
   for (const r of rows) {
     if (!r.agent || r.agent === '—') continue;
-    const a = agentAgg.get(r.agent) ?? { agent: r.agent, highCount: 0, mediumCount: 0, totalCustomers: 0 };
+    const a = agentAgg.get(r.agent) ?? {
+      agent: r.agent,
+      highCount: 0,
+      mediumCount: 0,
+      totalCustomers: 0,
+    };
     a.totalCustomers += 1;
     if (r.tier === 'high') a.highCount += 1;
     if (r.tier === 'medium') a.mediumCount += 1;
     agentAgg.set(r.agent, a);
   }
   const topAgentsByHigh = [...agentAgg.values()]
-    .sort((a, b) => b.highCount - a.highCount || b.mediumCount - a.mediumCount || b.totalCustomers - a.totalCustomers)
+    .sort(
+      (a, b) =>
+        b.highCount - a.highCount ||
+        b.mediumCount - a.mediumCount ||
+        b.totalCustomers - a.totalCustomers,
+    )
     .slice(0, 10);
 
   const f402AsOfRaw = input.fantasy402Report.summary.asOf;
@@ -831,10 +860,22 @@ export async function fetchCustomerAuditCachesFromMcp(
   customerPatterns: CustomerPatternsCache | null;
   wagersByState: Record<string, unknown> | null;
 }> {
-  const fetchOpts = { env: options.env, fetch: options.fetch, timeoutMs: options.timeoutMs ?? 25_000 };
+  const fetchOpts = {
+    env: options.env,
+    fetch: options.fetch,
+    timeoutMs: options.timeoutMs ?? 25_000,
+  };
   const [cpRes, wbsRes] = await Promise.all([
-    callBookdeskOpsTool('r2_get_json_report', { key: 'customer-patterns/latest.json', maxBytes: 2_500_000 }, fetchOpts),
-    callBookdeskOpsTool('r2_get_json_report', { key: 'wagers-by-state/latest.json', maxBytes: 200_000 }, fetchOpts),
+    callBookdeskOpsTool(
+      'r2_get_json_report',
+      { key: 'customer-patterns/latest.json', maxBytes: 2_500_000 },
+      fetchOpts,
+    ),
+    callBookdeskOpsTool(
+      'r2_get_json_report',
+      { key: 'wagers-by-state/latest.json', maxBytes: 200_000 },
+      fetchOpts,
+    ),
   ]);
   const cpObj = isRecord(cpRes) ? cpRes : {};
   const cpData = isRecord(cpObj.data) ? cpObj.data : null;
@@ -852,7 +893,9 @@ export async function fetchCustomerAuditCachesFromMcp(
   const wbsObj = isRecord(wbsRes) ? wbsRes : {};
   const wagersByState = wbsObj.found !== false && isRecord(wbsObj.data) ? wbsObj.data : null;
   if (!customerPatterns && !wagersByState) {
-    throw new Error('bookdeskops MCP did not return customer-patterns or wagers-by-state R2 objects (check bookdeskops MCP auth)');
+    throw new Error(
+      'bookdeskops MCP did not return customer-patterns or wagers-by-state R2 objects (check bookdeskops MCP auth)',
+    );
   }
   return { customerPatterns, wagersByState };
 }
@@ -871,7 +914,14 @@ function money(v: number): string {
 export function buildCustomerAuditHtmlReport(report: CustomerAuditReport): string {
   const s = report.summary;
   const badge = (tier: string): string => {
-    const color = tier === 'high' ? '#ef4444' : tier === 'medium' ? '#f59e0b' : tier === 'watch' ? '#38bdf8' : '#64748b';
+    const color =
+      tier === 'high'
+        ? '#ef4444'
+        : tier === 'medium'
+          ? '#f59e0b'
+          : tier === 'watch'
+            ? '#38bdf8'
+            : '#64748b';
     return `<span style="color:${color};font-weight:700;text-transform:uppercase">${esc(tier)}</span>`;
   };
   const renderRows = (list: CustomerAuditRow[], limit: number): string =>
@@ -885,7 +935,9 @@ export function buildCustomerAuditHtmlReport(report: CustomerAuditReport): strin
 
   const tierRow = (title: string, list: CustomerAuditRow[]): string =>
     `<h2>${esc(title)}</h2><div class="card" style="overflow-x:auto"><table><thead><tr><th>#</th><th>Customer / Agent</th><th>Tier / Score</th><th>Exposure / P&amp;L context</th><th>Why flagged for audit</th></tr></thead><tbody>${
-      list.length ? renderRows(list, 200) : '<tr><td colspan="5" class="muted">No rows in this bucket.</td></tr>'
+      list.length
+        ? renderRows(list, 200)
+        : '<tr><td colspan="5" class="muted">No rows in this bucket.</td></tr>'
     }</tbody></table></div>`;
 
   return `<!doctype html>
@@ -902,8 +954,14 @@ export function buildCustomerAuditHtmlReport(report: CustomerAuditReport): strin
   <div class="card"><div class="muted">Closing-Line Sharp</div><div class="kpi">${s.closingLineSharpCount}</div><div class="muted">styles / CLV window</div></div>
 </div>
 ${s.sourceWarnings.length ? `<div class="card" style="border-color:#f59e0b"><b>⚠️ Source window &amp; pipeline notes</b><ul>${s.sourceWarnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
-${tierRow('🔴 High-priority customer audit candidates', report.rows.filter((r) => r.tier === 'high'))}
-${tierRow('🟠 Medium-priority customer audit candidates', report.rows.filter((r) => r.tier === 'medium'))}
+${tierRow(
+  '🔴 High-priority customer audit candidates',
+  report.rows.filter((r) => r.tier === 'high'),
+)}
+${tierRow(
+  '🟠 Medium-priority customer audit candidates',
+  report.rows.filter((r) => r.tier === 'medium'),
+)}
 <h2>📏 Rule breakdown</h2>
 <div class="card" style="overflow-x:auto"><table><thead><tr><th>Rule code</th><th>Label</th><th>Customers</th><th>What it means</th></tr></thead><tbody>
 ${Object.entries(CUSTOMER_RULE_INFO)

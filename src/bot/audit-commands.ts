@@ -12,18 +12,10 @@ import {
   type BotResponse,
   type BotTextResponse,
 } from './bot-ui.ts';
-import {
-  describeAutomationStatus,
-  loadAutomationState,
-} from './automation.ts';
+import { describeAutomationStatus, loadAutomationState } from './automation.ts';
 import { formatPlayerDetail, resolvePlayerId } from './format-player.ts';
 import { formatPlayers, formatSummary } from './format-summary.ts';
-import {
-  formatClusters,
-  formatIssues,
-  formatMarkets,
-  formatSettlement,
-} from './format-markets.ts';
+import { formatClusters, formatIssues, formatMarkets, formatSettlement } from './format-markets.ts';
 import { formatClv, formatPredictions, formatReconcile, formatReplay } from './format-models.ts';
 import { formatForensics, formatPatterns, formatSearch } from './format-network.ts';
 import {
@@ -33,7 +25,9 @@ import {
   formatPpm,
 } from './format-platforms.ts';
 
-export function parseCallbackData(data: string | undefined): { command: string; args: string[] } | null {
+export function parseCallbackData(
+  data: string | undefined,
+): { command: string; args: string[] } | null {
   if (!data) return null;
   if (data.startsWith('cmd:')) {
     const command = data.slice(4).trim().toLowerCase();
@@ -96,25 +90,50 @@ function formatStatus(workspace: AuditWorkspace, outputs: AuditOutputs | null): 
     '<b>Workspace</b>',
     '• Data directory: <code>' + escapeHtml(cfg.dataDir) + '</code>',
     '• Report output: <code>' + escapeHtml(cfg.outDir) + '</code>',
-    '• Report window: ' + escapeHtml(cfg.reportFrom ? String(cfg.reportFrom) : 'auto') + ' → ' + escapeHtml(cfg.reportTo ? String(cfg.reportTo) : 'auto'),
-    '• Cache TTL: ' + num(cfg.cacheTtlMs / 1000) + 's · loaded ' + (info.loaded ? 'yes' : 'no') + (info.loadedAt ? ' at ' + escapeHtml(info.loadedAt) : ''),
+    '• Report window: ' +
+      escapeHtml(cfg.reportFrom ? String(cfg.reportFrom) : 'auto') +
+      ' → ' +
+      escapeHtml(cfg.reportTo ? String(cfg.reportTo) : 'auto'),
+    '• Cache TTL: ' +
+      num(cfg.cacheTtlMs / 1000) +
+      's · loaded ' +
+      (info.loaded ? 'yes' : 'no') +
+      (info.loadedAt ? ' at ' + escapeHtml(info.loadedAt) : ''),
   ];
   lines.push(
-    ' Auto-grading/backtest refresh: ' + (cfg.autoRefreshMs > 0 ? 'every ' + num(cfg.autoRefreshMs / 1000) + 's (on input changes)' : 'disabled'),
-    ' Alerts: ' + (cfg.alertChatIds.length > 0 ? cfg.alertChatIds.length + ' chat(s)' : 'no alert chats configured'),
-    ' Mini App: ' + (cfg.miniappUrl ? '<code>' + escapeHtml(cfg.miniappUrl) + '</code>' : 'not configured'),
+    ' Auto-grading/backtest refresh: ' +
+      (cfg.autoRefreshMs > 0
+        ? 'every ' + num(cfg.autoRefreshMs / 1000) + 's (on input changes)'
+        : 'disabled'),
+    ' Alerts: ' +
+      (cfg.alertChatIds.length > 0
+        ? cfg.alertChatIds.length + ' chat(s)'
+        : 'no alert chats configured'),
+    ' Mini App: ' +
+      (cfg.miniappUrl ? '<code>' + escapeHtml(cfg.miniappUrl) + '</code>' : 'not configured'),
   );
   if (outputs) {
     lines.push(
       '',
       '<b>Current audit</b>',
       '• Generated: <code>' + escapeHtml(outputs.summary.generatedAt) + '</code>',
-      '• Tickets: ' + num(outputs.summary.tickets) + ' · scored players ' + num(outputs.summary.scoredPlayers),
-      '• Reconciliation gate: ' + (outputs.summary.reconciliationGatePassed ? '✅ passed' : '❌ blocked'),
-      '• Settlement mismatches: ' + num(outputs.summary.settlementMismatches) + ' · deterministic issues ' + num(outputs.issues.length),
+      '• Tickets: ' +
+        num(outputs.summary.tickets) +
+        ' · scored players ' +
+        num(outputs.summary.scoredPlayers),
+      '• Reconciliation gate: ' +
+        (outputs.summary.reconciliationGatePassed ? '✅ passed' : '❌ blocked'),
+      '• Settlement mismatches: ' +
+        num(outputs.summary.settlementMismatches) +
+        ' · deterministic issues ' +
+        num(outputs.issues.length),
     );
   }
-  return respond('Workspace status', lines.join('\n'), summaryKeyboard(workspace.config.miniappUrl));
+  return respond(
+    'Workspace status',
+    lines.join('\n'),
+    summaryKeyboard(workspace.config.miniappUrl),
+  );
 }
 
 export async function executeBotCommand(
@@ -163,19 +182,30 @@ export async function executeBotCommand(
       '<b>Automated grading &amp; backtesting</b>',
       ' Status: ' + (info.enabled ? 'enabled' : 'disabled'),
       ' Input check interval: ' + (info.enabled ? num(info.intervalMs / 1000) + 's' : 'off'),
-      ' Last automatic run: ' + (info.lastRunAt ? '<code>' + escapeHtml(info.lastRunAt) + '</code>' : 'not yet'),
-      ' Last snapshot: ' + (info.lastSnapshotAt ? '<code>' + escapeHtml(info.lastSnapshotAt) + '</code>' : 'none'),
+      ' Last automatic run: ' +
+        (info.lastRunAt ? '<code>' + escapeHtml(info.lastRunAt) + '</code>' : 'not yet'),
+      ' Last snapshot: ' +
+        (info.lastSnapshotAt ? '<code>' + escapeHtml(info.lastSnapshotAt) + '</code>' : 'none'),
       ' Alert chats: ' + info.alertChatCount,
       ' Mini App: ' + (info.miniappConfigured ? 'configured' : 'not configured'),
       '',
       'When input files change, the bot reruns the audit (settlement grading, reconciliation and backtest models), rewrites reports, and alerts configured chats about new issues.',
     ];
-    return respond('Automation status', lines.join('\n'), summaryKeyboard(workspace.config.miniappUrl));
+    return respond(
+      'Automation status',
+      lines.join('\n'),
+      summaryKeyboard(workspace.config.miniappUrl),
+    );
   }
   if (normalized === 'id' || normalized === 'whoami') {
     return respond(
       'Telegram context',
-      'Chat ID: <code>' + context.chatId + '</code>\nUser ID: <code>' + context.userId + '</code>\nUsername: ' + escapeHtml(context.username ? '@' + context.username : '—'),
+      'Chat ID: <code>' +
+        context.chatId +
+        '</code>\nUser ID: <code>' +
+        context.userId +
+        '</code>\nUsername: ' +
+        escapeHtml(context.username ? '@' + context.username : '—'),
       startKeyboard(),
     );
   }
@@ -186,7 +216,10 @@ export async function executeBotCommand(
       const lines = [
         'Available report artifacts in <code>' + escapeHtml(workspace.config.outDir) + '</code>:',
         '',
-        files.slice(0, 80).map((file) => '• <code>' + escapeHtml(file) + '</code>').join('\n') || '• none',
+        files
+          .slice(0, 80)
+          .map((file) => '• <code>' + escapeHtml(file) + '</code>')
+          .join('\n') || '• none',
         files.length > 80 ? '\n… and ' + (files.length - 80) + ' more files.' : '',
         '',
         'Send one with <code>/export &lt;filename&gt;</code>.',
@@ -195,12 +228,26 @@ export async function executeBotCommand(
     }
     const info = await workspace.artifactInfo(requested);
     if (!info) {
-      return respond('Artifact not found', 'No report file matched <code>' + escapeHtml(requested) + '</code>. Use <code>/export</code> to list files.', summaryKeyboard());
+      return respond(
+        'Artifact not found',
+        'No report file matched <code>' +
+          escapeHtml(requested) +
+          '</code>. Use <code>/export</code> to list files.',
+        summaryKeyboard(),
+      );
     }
     return {
       kind: 'document',
       filePath: info.path,
-      caption: BOT_BRAND.emoji + ' <b>' + escapeHtml(BOT_BRAND.name) + '</b>\n<code>' + escapeHtml(requested) + '</code> · ' + num(info.size / 1024, 1) + ' KB',
+      caption:
+        BOT_BRAND.emoji +
+        ' <b>' +
+        escapeHtml(BOT_BRAND.name) +
+        '</b>\n<code>' +
+        escapeHtml(requested) +
+        '</code> · ' +
+        num(info.size / 1024, 1) +
+        ' KB',
     };
   }
   if (normalized === 'refresh' || normalized === 'runaudit') {
@@ -209,9 +256,26 @@ export async function executeBotCommand(
     const body = [
       'Audit refreshed and report artifacts rewritten.',
       '',
-      '• Tickets: <b>' + num(s.tickets) + '</b> · settled ' + num(s.settledTickets) + ' · scored ' + num(s.scoredTickets),
-      '• Players: ' + num(s.scoredPlayers) + ' · alerts ' + num(s.playerAlerts) + ' · issues ' + num(outputs.issues.length),
-      '• Settlement: ' + num(s.settlementCovered) + ' / ' + num(s.settlementLegs) + ' (' + pct(s.settlementCoverageRate) + ') · mismatches ' + num(s.settlementMismatches),
+      '• Tickets: <b>' +
+        num(s.tickets) +
+        '</b> · settled ' +
+        num(s.settledTickets) +
+        ' · scored ' +
+        num(s.scoredTickets),
+      '• Players: ' +
+        num(s.scoredPlayers) +
+        ' · alerts ' +
+        num(s.playerAlerts) +
+        ' · issues ' +
+        num(outputs.issues.length),
+      '• Settlement: ' +
+        num(s.settlementCovered) +
+        ' / ' +
+        num(s.settlementLegs) +
+        ' (' +
+        pct(s.settlementCoverageRate) +
+        ') · mismatches ' +
+        num(s.settlementMismatches),
       '• Reconciliation gate: ' + (s.reconciliationGatePassed ? '✅ passed' : '❌ blocked'),
       '• Generated: <code>' + escapeHtml(s.generatedAt) + '</code>',
     ].join('\n');
@@ -235,9 +299,23 @@ export async function executeBotCommand(
     }
     case 'player': {
       const needle = args.join(' ').trim();
-      if (!needle) return respond('Player lookup', 'Use <code>/player &lt;playerId&gt;</code> or <code>/search &lt;text&gt;</code>.', summaryKeyboard());
+      if (!needle)
+        return respond(
+          'Player lookup',
+          'Use <code>/player &lt;playerId&gt;</code> or <code>/search &lt;text&gt;</code>.',
+          summaryKeyboard(),
+        );
       const playerId = resolvePlayerId(outputs, needle);
-      if (!playerId) return respond('Player not found', 'No player matched <code>' + escapeHtml(needle) + '</code>. Try <code>/search ' + escapeHtml(needle) + '</code>.', summaryKeyboard());
+      if (!playerId)
+        return respond(
+          'Player not found',
+          'No player matched <code>' +
+            escapeHtml(needle) +
+            '</code>. Try <code>/search ' +
+            escapeHtml(needle) +
+            '</code>.',
+          summaryKeyboard(),
+        );
       return formatPlayerDetail(outputs, playerId);
     }
     case 'issues':
@@ -285,10 +363,29 @@ export async function executeBotCommand(
       const body = [
         'Domain: <b>' + escapeHtml(d.label) + ' Live (In-Play)</b>',
         'Manager Tools: <code>' + escapeHtml(d.managerToolsOrigin) + '</code>',
-        'Tickets: <b>' + num(d.tickets) + '</b> · settled ' + num(d.settledTickets) + ' · scored ' + num(d.scoredTickets),
-        'Players: <b>' + num(d.scoredPlayers) + '</b> · alerts ' + num(d.playerAlerts) + ' · dossiers ' + num(d.dossierCount),
-        'Issues: ' + num(d.deterministicIssues) + ' · pricing exceptions ' + num(d.pricingExceptions) + ' · linkage clusters ' + num(d.linkageClusters),
-        'Settlement: ' + pct(d.settlementCoverageRate) + ' coverage · ' + num(d.settlementMismatches) + ' mismatches',
+        'Tickets: <b>' +
+          num(d.tickets) +
+          '</b> · settled ' +
+          num(d.settledTickets) +
+          ' · scored ' +
+          num(d.scoredTickets),
+        'Players: <b>' +
+          num(d.scoredPlayers) +
+          '</b> · alerts ' +
+          num(d.playerAlerts) +
+          ' · dossiers ' +
+          num(d.dossierCount),
+        'Issues: ' +
+          num(d.deterministicIssues) +
+          ' · pricing exceptions ' +
+          num(d.pricingExceptions) +
+          ' · linkage clusters ' +
+          num(d.linkageClusters),
+        'Settlement: ' +
+          pct(d.settlementCoverageRate) +
+          ' coverage · ' +
+          num(d.settlementMismatches) +
+          ' mismatches',
       ].join('\n');
       return respond('gsLive Live domain', body, summaryKeyboard(workspace.config.miniappUrl));
     }
@@ -307,13 +404,34 @@ export async function executeBotCommand(
           )
         : queue;
       const lines = [
-        'Targets: <b>' + num(queue.length) + '</b> · showing <b>' + num(Math.min(12, rows.length)) + '</b>',
+        'Targets: <b>' +
+          num(queue.length) +
+          '</b> · showing <b>' +
+          num(Math.min(12, rows.length)) +
+          '</b>',
         '',
       ];
       rows.slice(0, 12).forEach((r) => {
         lines.push(
-          '• <b>#' + num(r.priorityRank) + ' [' + escapeHtml(r.urgency.toUpperCase()) + '] <code>' + escapeHtml(r.targetId) + '</code></b> (' + escapeHtml(r.agent) + ') — ' + money(r.combinedProfit, true),
-          '  cur ' + money(r.currentCollar) + '/' + num(r.currentDelaySec) + 's → <b>' + escapeHtml(r.recommendedCollar) + '</b> · <b>' + escapeHtml(r.recommendedDelaySec) + '</b>',
+          '• <b>#' +
+            num(r.priorityRank) +
+            ' [' +
+            escapeHtml(r.urgency.toUpperCase()) +
+            '] <code>' +
+            escapeHtml(r.targetId) +
+            '</code></b> (' +
+            escapeHtml(r.agent) +
+            ') — ' +
+            money(r.combinedProfit, true),
+          '  cur ' +
+            money(r.currentCollar) +
+            '/' +
+            num(r.currentDelaySec) +
+            's → <b>' +
+            escapeHtml(r.recommendedCollar) +
+            '</b> · <b>' +
+            escapeHtml(r.recommendedDelaySec) +
+            '</b>',
         );
       });
       return respond('Trader remediation queue', lines.join('\n'), summaryKeyboard());
@@ -324,8 +442,23 @@ export async function executeBotCommand(
       const lines = ['Cross-platform asymmetries: <b>' + num(rows.length) + '</b>', ''];
       rows.slice(0, 12).forEach((r) => {
         lines.push(
-          '• <code>' + escapeHtml(r.playerId) + '</code> (' + escapeHtml(r.agent) + ') [<code>' + escapeHtml(r.asymmetryKind) + '</code>] — ' + money(r.combinedProfit, true),
-          '  gsLive <code>' + escapeHtml(r.gsliveProfile || '—') + '</code> (' + num(r.gsliveMaxDelaySec) + 's) ↔ PPM <code>' + escapeHtml(r.ppmProfile || '—') + '</code> (' + num(r.ppmLegs) + 'L)',
+          '• <code>' +
+            escapeHtml(r.playerId) +
+            '</code> (' +
+            escapeHtml(r.agent) +
+            ') [<code>' +
+            escapeHtml(r.asymmetryKind) +
+            '</code>] — ' +
+            money(r.combinedProfit, true),
+          '  gsLive <code>' +
+            escapeHtml(r.gsliveProfile || '—') +
+            '</code> (' +
+            num(r.gsliveMaxDelaySec) +
+            's) ↔ PPM <code>' +
+            escapeHtml(r.ppmProfile || '—') +
+            '</code> (' +
+            num(r.ppmLegs) +
+            'L)',
         );
       });
       return respond('Cross-platform profile asymmetries', lines.join('\n'), summaryKeyboard());
@@ -339,7 +472,19 @@ export async function executeBotCommand(
       const lines = ['Agents matched: <b>' + num(rows.length) + '</b>', ''];
       rows.slice(0, 14).forEach((a) => {
         lines.push(
-          '• <code>' + escapeHtml(a.agent) + '</code> — ' + num(a.flaggedPlayers) + ' flagged / ' + num(a.players) + ' players · profit ' + money(a.profit, true) + ' (' + signedPct(a.roi) + ') · top <code>' + escapeHtml(a.topFlaggedPlayer || '—') + '</code>',
+          '• <code>' +
+            escapeHtml(a.agent) +
+            '</code> — ' +
+            num(a.flaggedPlayers) +
+            ' flagged / ' +
+            num(a.players) +
+            ' players · profit ' +
+            money(a.profit, true) +
+            ' (' +
+            signedPct(a.roi) +
+            ') · top <code>' +
+            escapeHtml(a.topFlaggedPlayer || '—') +
+            '</code>',
         );
       });
       return respond('Agent rollup', lines.join('\n'), summaryKeyboard());
@@ -347,7 +492,11 @@ export async function executeBotCommand(
     case 'dossier': {
       const needle = (args[0] ?? '').trim();
       if (!needle) {
-        return respond('Player HTML dossier', 'Usage: <code>/dossier &lt;playerId&gt;</code>', summaryKeyboard());
+        return respond(
+          'Player HTML dossier',
+          'Usage: <code>/dossier &lt;playerId&gt;</code>',
+          summaryKeyboard(),
+        );
       }
       const resolvedId = resolvePlayerId(outputs, needle) ?? needle.toUpperCase();
       const safe = safeFileName(resolvedId) + '.html';
@@ -362,7 +511,10 @@ export async function executeBotCommand(
       return formatPlayerDetail(outputs, resolvedId);
     }
     case 'collect': {
-      const focus = args.length > 0 ? args.map((x) => x.toUpperCase()) : ['EMM102', 'GOLF74630', 'CH2817', 'BREN1023', 'RILYYOR569', 'G440'];
+      const focus =
+        args.length > 0
+          ? args.map((x) => x.toUpperCase())
+          : ['EMM102', 'GOLF74630', 'CH2817', 'BREN1023', 'RILYYOR569', 'G440'];
       const snippet =
         'await window.gsliveCollectPlayerDeep({ partnerId: 118, playerIds: ' +
         JSON.stringify(focus) +
@@ -382,7 +534,9 @@ export async function executeBotCommand(
     default:
       return respond(
         'Unknown command',
-        'Unknown command <code>/' + escapeHtml(normalized) + '</code>. Use /help to see every available audit function.',
+        'Unknown command <code>/' +
+          escapeHtml(normalized) +
+          '</code>. Use /help to see every available audit function.',
         helpKeyboard(),
       );
   }

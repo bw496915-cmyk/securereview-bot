@@ -1,14 +1,8 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import {
-  AUDIT_DOMAIN_ADAPTER_LIST,
-  buildSnapshotDomainRollups,
-} from '../audit/domains.ts';
-import {
-  type CrossDomainSummary,
-  type Fantasy402Report,
-} from '../audit/fantasy402.ts';
+import { AUDIT_DOMAIN_ADAPTER_LIST, buildSnapshotDomainRollups } from '../audit/domains.ts';
+import { type CrossDomainSummary, type Fantasy402Report } from '../audit/fantasy402.ts';
 import {
   buildCustomerAuditReport,
   type CustomerAuditReport,
@@ -28,10 +22,7 @@ import type {
   HarvestProfile,
   ProfileLeg,
 } from '../audit/profiling-data.ts';
-import {
-  datasetFromProfileLegs,
-  type ProfilingDataset,
-} from '../audit/profiling-engine.ts';
+import { datasetFromProfileLegs, type ProfilingDataset } from '../audit/profiling-engine.ts';
 
 export type CsvRecord = Record<string, string>;
 
@@ -186,10 +177,7 @@ export function applyConnectionAuditReport(
   store.connectionAudit = audit;
 }
 
-export function applyCustomerAuditReport(
-  store: AuditBotStore,
-  report: CustomerAuditReport,
-): void {
+export function applyCustomerAuditReport(store: AuditBotStore, report: CustomerAuditReport): void {
   store.customerAuditSummary = report.summary;
   store.customerAuditRows = toCsvRows(report.rows);
   store.customerAuditById = indexByUpperMap(store.customerAuditRows, 'customerId');
@@ -236,7 +224,7 @@ export function getOrBuildStoreProfilingDataset(store: AuditBotStore): Profiling
       generatedAt:
         typeof cpMetaRec?.generatedAt === 'string'
           ? cpMetaRec.generatedAt
-          : store.customerAuditSummary?.customerPatternsGeneratedAt ?? null,
+          : (store.customerAuditSummary?.customerPatternsGeneratedAt ?? null),
       uploadedAt: typeof cpMetaRec?.uploadedAt === 'string' ? cpMetaRec.uploadedAt : null,
       rowCount: patternRows.length,
     },
@@ -250,8 +238,7 @@ export function getOrBuildStoreProfilingDataset(store: AuditBotStore): Profiling
         }
       : null,
     fingerprint: typeof summaryRec.fingerprint === 'string' ? summaryRec.fingerprint : '',
-    builtAt:
-      typeof summaryRec.generatedAt === 'string' ? summaryRec.generatedAt : store.loadedAt,
+    builtAt: typeof summaryRec.generatedAt === 'string' ? summaryRec.generatedAt : store.loadedAt,
   });
   store.profilingDataset = ds;
   return ds;
@@ -562,9 +549,15 @@ export async function loadAuditBotStore(outDir: string): Promise<AuditBotStore> 
     readCsvIfExists(join(outDir, 'fantasy402_players.csv')),
     readCsvIfExists(join(outDir, 'fantasy402_flags.csv')),
     readCsvIfExists(join(outDir, 'cross_domain_connections.csv')),
-    readJsonIfExists<CustomerAuditSummary | null>(join(outDir, 'customer_audit_summary.json'), null),
+    readJsonIfExists<CustomerAuditSummary | null>(
+      join(outDir, 'customer_audit_summary.json'),
+      null,
+    ),
     readCsvIfExists(join(outDir, 'customer_audit.csv')),
-    readJsonIfExists<WinnerBreakdownSummary | null>(join(outDir, 'winner_breakdowns_summary.json'), null),
+    readJsonIfExists<WinnerBreakdownSummary | null>(
+      join(outDir, 'winner_breakdowns_summary.json'),
+      null,
+    ),
     readCsvIfExists(join(outDir, 'winner_breakdowns.csv')),
     readJsonIfExists<Record<string, unknown> | null>(join(outDir, 'profiling_summary.json'), null),
     readCsvIfExists(join(outDir, 'player_profiles.csv')),
@@ -578,7 +571,9 @@ export async function loadAuditBotStore(outDir: string): Promise<AuditBotStore> 
   const customerAuditSummary = customerAuditSummaryRaw;
 
   const gsLinkage = await readCsvIfExists(join(outDir, 'account_linkage.csv'));
-  const profileLegs: ProfileLeg[] = Array.isArray(profilingLegsRaw?.legs) ? profilingLegsRaw.legs : [];
+  const profileLegs: ProfileLeg[] = Array.isArray(profilingLegsRaw?.legs)
+    ? profilingLegsRaw.legs
+    : [];
   const profilingPipelineClvByBetId = new Map<string, number>(
     Array.isArray(profilingLegsRaw?.pipelineClvEntries) ? profilingLegsRaw.pipelineClvEntries : [],
   );
@@ -771,9 +766,7 @@ export async function loadWatchlist(path: string): Promise<string[]> {
     if (!Array.isArray(parsed)) return [];
     return [
       ...new Set(
-        parsed
-          .map((x) => (typeof x === 'string' ? x.trim().toUpperCase() : ''))
-          .filter(Boolean),
+        parsed.map((x) => (typeof x === 'string' ? x.trim().toUpperCase() : '')).filter(Boolean),
       ),
     ];
   } catch {

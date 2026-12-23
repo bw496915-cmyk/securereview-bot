@@ -130,14 +130,11 @@ export function buildClvReport(
         byTicketId.get(ticket.ticketId) ??
         byFallback.get(fallbackKey(leg));
       if (!snapshot) continue;
-      const closingOdds = numeric(
-        snapshot.closingOdds ?? snapshot.odds ?? snapshot.price,
-      );
+      const closingOdds = numeric(snapshot.closingOdds ?? snapshot.odds ?? snapshot.price);
       if (!(closingOdds > 1)) continue;
-      const fairRaw = numeric(
-        snapshot.fairProb ?? snapshot.noVigProb ?? snapshot.trueProbability,
-      );
-      const fairProb = Number.isFinite(fairRaw) && fairRaw > 0 && fairRaw < 1 ? fairRaw : 1 / closingOdds;
+      const fairRaw = numeric(snapshot.fairProb ?? snapshot.noVigProb ?? snapshot.trueProbability);
+      const fairProb =
+        Number.isFinite(fairRaw) && fairRaw > 0 && fairRaw < 1 ? fairRaw : 1 / closingOdds;
       const fairProbSource =
         Number.isFinite(fairRaw) && fairRaw > 0 && fairRaw < 1
           ? 'snapshot_fair_prob'
@@ -243,8 +240,6 @@ export function buildPriceMovementProxy(
       liveShare: safeDivide(entry.liveLegs, entry.legs),
     });
   }
-  rows.sort(
-    (a, b) => b.legs - a.legs || a.playerId.localeCompare(b.playerId),
-  );
+  rows.sort((a, b) => b.legs - a.legs || a.playerId.localeCompare(b.playerId));
   return rows;
 }

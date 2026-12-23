@@ -195,7 +195,13 @@ export interface CrossDomainSummary {
     gatePassRate: number;
     r2Fresh: number;
     r2Total: number;
-    r2Feeds: Array<{ key: string; state: string; ageSeconds: number; stale: boolean; reason: string }>;
+    r2Feeds: Array<{
+      key: string;
+      state: string;
+      ageSeconds: number;
+      stale: boolean;
+      reason: string;
+    }>;
   };
   pending: {
     wagers: number;
@@ -377,7 +383,10 @@ export function getF402FlagCounts(row: {
   if (row.customerFlagsCount !== undefined && row.customerFlagsCount !== '') {
     const customer = num(row.customerFlagsCount);
     const context = num(row.contextFlagsCount);
-    return { customer, context: Math.max(context, rules.filter((r) => !isCustomerTargetedF402Rule(r)).length) };
+    return {
+      customer,
+      context: Math.max(context, rules.filter((r) => !isCustomerTargetedF402Rule(r)).length),
+    };
   }
   if (rules.length > 0) {
     const context = rules.filter((r) => !isCustomerTargetedF402Rule(r)).length;
@@ -432,11 +441,17 @@ function normalizeWager(raw: Record<string, unknown>): Fantasy402WagerRow | null
   };
 }
 
-function formatLabelBreakdown(map: Map<string, { count: number; riskCents: number }>, limit = 5): string {
+function formatLabelBreakdown(
+  map: Map<string, { count: number; riskCents: number }>,
+  limit = 5,
+): string {
   return [...map.entries()]
     .sort((a, b) => b[1].riskCents - a[1].riskCents || b[1].count - a[1].count)
     .slice(0, limit)
-    .map(([k, v]) => `${k}: $${(v.riskCents / 100).toLocaleString('en-US', { maximumFractionDigits: 0 })} (${v.count})`)
+    .map(
+      ([k, v]) =>
+        `${k}: $${(v.riskCents / 100).toLocaleString('en-US', { maximumFractionDigits: 0 })} (${v.count})`,
+    )
     .join(' · ');
 }
 
@@ -483,9 +498,7 @@ export function buildFantasy402Report(
       .map((n) => wagerByNumber.get(n))
       .filter((w): w is Fantasy402WagerRow => Boolean(w));
     const playerIds = [...new Set(linkedWagers.map((w) => w.playerId.toUpperCase()))];
-    const displayPlayerIds = [
-      ...new Set(linkedWagers.map((w) => w.playerId)),
-    ];
+    const displayPlayerIds = [...new Set(linkedWagers.map((w) => w.playerId))];
     const agents = [...new Set(linkedWagers.map((w) => w.agent).filter((a) => a && a !== '—'))];
     const targetedRule = isCustomerTargetedF402Rule(rule);
     for (const pid of playerIds) {
@@ -502,14 +515,15 @@ export function buildFantasy402Report(
     const gsFlaggedCount = displayPlayerIds.filter((id) => {
       const gs = lookupPeer(peers.gslivePlayers, id);
       const pm = lookupPeer(peers.gsbuilderPlayers, id);
-      return Boolean(
-        (gs && isPeerFlagged(gs.severity)) || (pm && isPeerFlagged(pm.severity)),
-      );
+      return Boolean((gs && isPeerFlagged(gs.severity)) || (pm && isPeerFlagged(pm.severity)));
     }).length;
     const event = str(evidence.event);
     const market = str(evidence.market);
     const sides = Array.isArray(evidence.sides)
-      ? evidence.sides.map((s) => str(s)).filter(Boolean).join(' vs ')
+      ? evidence.sides
+          .map((s) => str(s))
+          .filter(Boolean)
+          .join(' vs ')
       : '';
     const marketId = linkedWagers[0]?.summary.match(/#(\d+)/)?.[1] ?? '';
     const message =
@@ -742,7 +756,9 @@ export function buildFantasy402Report(
       b.openRisk - a.openRisk
     );
   });
-  crossDomainFlaggedTop.sort((a, b) => b.crossWriterWagers - a.crossWriterWagers || b.openRisk - a.openRisk);
+  crossDomainFlaggedTop.sort(
+    (a, b) => b.crossWriterWagers - a.crossWriterWagers || b.openRisk - a.openRisk,
+  );
 
   const f402Agents = new Set<string>();
   for (const row of players) {
@@ -791,7 +807,10 @@ export function buildFantasy402Report(
     .join(';');
   const jobsText = jobsRaw.length
     ? jobsRaw
-        .map((j) => `${str(j.ok === true ? '✅' : '❌')} ${str(j.label || j.id)} (${Math.round(num(j.durationMs))}ms)`)
+        .map(
+          (j) =>
+            `${str(j.ok === true ? '✅' : '❌')} ${str(j.label || j.id)} (${Math.round(num(j.durationMs))}ms)`,
+        )
         .join(' · ')
     : 'No bridge job telemetry';
 
@@ -812,7 +831,8 @@ export function buildFantasy402Report(
       for (const [gk, gv] of Object.entries(gates)) {
         entries.push({
           id: gk,
-          status: typeof gv === 'string' ? gv.toLowerCase() : str(asRecord(gv).status).toLowerCase(),
+          status:
+            typeof gv === 'string' ? gv.toLowerCase() : str(asRecord(gv).status).toLowerCase(),
         });
       }
     }
@@ -1070,7 +1090,9 @@ export async function loadFantasy402Bundle(dir?: string): Promise<Fantasy402Bund
 
   const findLatest = (prefixes: readonly string[]): string | undefined =>
     files
-      .filter((name) => prefixes.some((p) => name.toLowerCase().startsWith(p)) && name.endsWith('.json'))
+      .filter(
+        (name) => prefixes.some((p) => name.toLowerCase().startsWith(p)) && name.endsWith('.json'),
+      )
       .sort()
       .reverse()[0];
 
@@ -1132,7 +1154,11 @@ export async function fetchFantasy402Bundle(
   options: { baseUrl?: string; env?: EnvLike; fetch?: typeof fetch; timeoutMs?: number } = {},
 ): Promise<Fantasy402Bundle> {
   const env = options.env ?? process.env;
-  const baseUrl = (options.baseUrl ?? env.FANTASY402_BRIDGE_URL ?? 'https://dashboard.bookdeskops.com')
+  const baseUrl = (
+    options.baseUrl ??
+    env.FANTASY402_BRIDGE_URL ??
+    'https://dashboard.bookdeskops.com'
+  )
     .trim()
     .replace(/\/+$/, '');
   const fetchImpl = options.fetch ?? fetch;
@@ -1151,12 +1177,16 @@ export async function fetchFantasy402Bundle(
     const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
     const text = await res.text();
     if (!res.ok || contentType.includes('text/html') || text.trimStart().startsWith('<')) {
-      throw new Error(`Fantasy402 bridge ${path} failed (HTTP ${res.status}${contentType.includes('text/html') ? ', HTML/Access login response' : ''})`);
+      throw new Error(
+        `Fantasy402 bridge ${path} failed (HTTP ${res.status}${contentType.includes('text/html') ? ', HTML/Access login response' : ''})`,
+      );
     }
     const parsed = JSON.parse(text) as unknown;
     if (!isRecord(parsed)) throw new Error(`Fantasy402 bridge ${path} returned non-object JSON`);
     if (parsed.success === false) {
-      throw new Error(`Fantasy402 bridge ${path} returned success=false: ${str(parsed.error, 'unknown error')}`);
+      throw new Error(
+        `Fantasy402 bridge ${path} returned success=false: ${str(parsed.error, 'unknown error')}`,
+      );
     }
     return parsed;
   };
@@ -1198,7 +1228,14 @@ export function buildFantasy402HtmlReport(report: Fantasy402Report): string {
   const s = report.summary;
   const c = report.crossDomain;
   const sevBadge = (sev: string): string => {
-    const color = sev === 'high' ? '#ef4444' : sev === 'medium' ? '#f59e0b' : sev === 'watch' ? '#38bdf8' : '#64748b';
+    const color =
+      sev === 'high'
+        ? '#ef4444'
+        : sev === 'medium'
+          ? '#f59e0b'
+          : sev === 'watch'
+            ? '#38bdf8'
+            : '#64748b';
     return `<span style="color:${color};font-weight:600">${escHtml(sev)}</span>`;
   };
   return `<!doctype html>
@@ -1235,7 +1272,15 @@ ${c.flags.topCrossDomainFlagged.map((p) => `<tr><td><code>${escHtml(p.playerId)}
 </tbody></table></div>
 <h2>⚠️ Fantasy402 Rule Flags (resolved via wager numbers)</h2>
 <div class="card" style="overflow-x:auto"><table><thead><tr><th>Rule</th><th>Severity</th><th>Players</th><th>Agents</th><th>Context</th></tr></thead><tbody>
-${report.flags.slice(0, 80).map((f) => `<tr><td><code>${escHtml(f.rule)}</code></td><td>${sevBadge(f.severity)}</td><td><code>${escHtml(f.playerIds)}</code></td><td>${escHtml(f.agent)}</td><td>${escHtml(f.message)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No rule flags loaded.</td></tr>'}
+${
+  report.flags
+    .slice(0, 80)
+    .map(
+      (f) =>
+        `<tr><td><code>${escHtml(f.rule)}</code></td><td>${sevBadge(f.severity)}</td><td><code>${escHtml(f.playerIds)}</code></td><td>${escHtml(f.agent)}</td><td>${escHtml(f.message)}</td></tr>`,
+    )
+    .join('') || '<tr><td colspan="5" class="muted">No rule flags loaded.</td></tr>'
+}
 </tbody></table></div>
 <h2>📡 Bridge &amp; R2 Pipeline Health</h2>
 <div class="card"><p class="muted">${escHtml(c.bridge.jobsText)}</p><ul>
@@ -1244,14 +1289,33 @@ ${c.bridge.r2Feeds.map((r) => `<li><code>${escHtml(r.key)}</code> — ${escHtml(
 </body></html>`;
 }
 
-export async function writeFantasy402Outputs(outDir: string, report: Fantasy402Report): Promise<void> {
+export async function writeFantasy402Outputs(
+  outDir: string,
+  report: Fantasy402Report,
+): Promise<void> {
   const f402Dir = join(outDir, 'fantasy402');
   await mkdir(f402Dir, { recursive: true });
   await Promise.all([
-    writeFile(join(outDir, 'fantasy402_summary.json'), JSON.stringify(report.summary, null, 2) + '\n', 'utf8'),
-    writeFile(join(outDir, 'cross_domain_audit.json'), JSON.stringify(report.crossDomain, null, 2) + '\n', 'utf8'),
-    writeFile(join(outDir, 'fantasy402_wagers.csv'), toCsv(F402_WAGER_COLUMNS, report.wagers), 'utf8'),
-    writeFile(join(outDir, 'fantasy402_players.csv'), toCsv(F402_PLAYER_COLUMNS, report.players), 'utf8'),
+    writeFile(
+      join(outDir, 'fantasy402_summary.json'),
+      JSON.stringify(report.summary, null, 2) + '\n',
+      'utf8',
+    ),
+    writeFile(
+      join(outDir, 'cross_domain_audit.json'),
+      JSON.stringify(report.crossDomain, null, 2) + '\n',
+      'utf8',
+    ),
+    writeFile(
+      join(outDir, 'fantasy402_wagers.csv'),
+      toCsv(F402_WAGER_COLUMNS, report.wagers),
+      'utf8',
+    ),
+    writeFile(
+      join(outDir, 'fantasy402_players.csv'),
+      toCsv(F402_PLAYER_COLUMNS, report.players),
+      'utf8',
+    ),
     writeFile(join(outDir, 'fantasy402_flags.csv'), toCsv(F402_FLAG_COLUMNS, report.flags), 'utf8'),
     writeFile(
       join(outDir, 'cross_domain_connections.csv'),

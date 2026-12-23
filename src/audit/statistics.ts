@@ -169,9 +169,7 @@ export function buildPlayerStatistics(
 
   rows.sort(
     (a, b) =>
-      a.exactWinP - b.exactWinP ||
-      b.tickets - a.tickets ||
-      a.playerId.localeCompare(b.playerId),
+      a.exactWinP - b.exactWinP || b.tickets - a.tickets || a.playerId.localeCompare(b.playerId),
   );
   return rows;
 }

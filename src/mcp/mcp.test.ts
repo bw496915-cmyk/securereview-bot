@@ -45,11 +45,18 @@ interface FakeRpcOptions {
   headersLog?: Headers[];
 }
 
-function jsonResponse(id: number | undefined, payload: unknown, headers: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify({ jsonrpc: '2.0', ...(id !== undefined ? { id } : {}), ...(payload as object) }), {
-    status: 200,
-    headers: { 'content-type': 'application/json', ...headers },
-  });
+function jsonResponse(
+  id: number | undefined,
+  payload: unknown,
+  headers: Record<string, string> = {},
+): Response {
+  return new Response(
+    JSON.stringify({ jsonrpc: '2.0', ...(id !== undefined ? { id } : {}), ...(payload as object) }),
+    {
+      status: 200,
+      headers: { 'content-type': 'application/json', ...headers },
+    },
+  );
 }
 
 type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
@@ -76,8 +83,7 @@ function makeRpcFetch(options: FakeRpcOptions = {}): typeof fetch {
     if (req.method === 'initialize') {
       const result: Record<string, unknown> = {
         protocolVersion: options.protocolVersion ?? '2025-03-26',
-        capabilities:
-          options.capabilities === undefined ? { tools: {} } : options.capabilities,
+        capabilities: options.capabilities === undefined ? { tools: {} } : options.capabilities,
       };
       if (options.serverInfo !== null) {
         result.serverInfo = options.serverInfo ?? { name: 'fake', version: '1.2.3' };
@@ -91,12 +97,10 @@ function makeRpcFetch(options: FakeRpcOptions = {}): typeof fetch {
       );
     }
     if (req.method === 'tools/list') {
-      const tools =
-        options.tools ??
-        [
-          { name: 'echo', description: 'Echo text', inputSchema: { type: 'object' } },
-          { name: 'no_desc' },
-        ];
+      const tools = options.tools ?? [
+        { name: 'echo', description: 'Echo text', inputSchema: { type: 'object' } },
+        { name: 'no_desc' },
+      ];
       return Promise.resolve(jsonResponse(req.id, { result: { tools } }));
     }
     if (req.method === 'tools/call') {
@@ -131,7 +135,10 @@ function httpServer(overrides: Partial<McpServerConnection> = {}): McpServerConn
   };
 }
 
-function stdioServer(extraArgs: readonly string[] = [], overrides: Partial<McpServerConnection> = {}): McpServerConnection {
+function stdioServer(
+  extraArgs: readonly string[] = [],
+  overrides: Partial<McpServerConnection> = {},
+): McpServerConnection {
   const fixture = join(process.cwd(), 'src', 'mcp', '__fixtures__', 'mcp-stdio-fixture.ts');
   return {
     id: 'fixture',
@@ -232,9 +239,12 @@ describe('MCP registry', () => {
     expect(() => parseCustomMcpServers('{"ok":{"transport":"grpc"}}', {})).toThrow(
       'Unsupported MCP transport for ok: grpc',
     );
-    expect(() => parseCustomMcpServers('[{"id":"a","url":"https://a.test"},{"id":"A","url":"https://b.test"}]', {})).toThrow(
-      'Duplicate MCP server id: a',
-    );
+    expect(() =>
+      parseCustomMcpServers(
+        '[{"id":"a","url":"https://a.test"},{"id":"A","url":"https://b.test"}]',
+        {},
+      ),
+    ).toThrow('Duplicate MCP server id: a');
 
     const parsed = parseCustomMcpServers(
       JSON.stringify({
@@ -356,10 +366,7 @@ describe('MCP registry', () => {
     expect(findMcpServer('missing', {})).toBeUndefined();
     expect(resolveMcpServers().length).toBeGreaterThanOrEqual(3);
 
-    const stdio = parseCustomMcpServers(
-      '{"srv":{"command":"node","args":["server.js"]}}',
-      {},
-    )[0]!;
+    const stdio = parseCustomMcpServers('{"srv":{"command":"node","args":["server.js"]}}', {})[0]!;
     expect(endpointOf(stdio)).toBe('node server.js');
     expect(endpointOf({ ...stdio, command: undefined, args: undefined })).toBe('');
     expect(endpointOf(httpServer())).toBe('https://mcp.example.test/mcp');
@@ -427,11 +434,7 @@ describe('MCP client primitives', () => {
         if (name === 'empty') return {};
         if (name === 'image') {
           return {
-            content: [
-              { type: 'text', text: 'hello' },
-              { type: 'image' },
-              { type: 'text' },
-            ],
+            content: [{ type: 'text', text: 'hello' }, { type: 'image' }, { type: 'text' }],
           };
         }
         return { content: [{ type: 'text', text: 'called:' + name }] };
@@ -483,7 +486,9 @@ describe('MCP client primitives', () => {
     const invalidInitServer = httpServer();
     await expect(
       listMcpTools(invalidInitServer, {
-        fetch: makeRpcFetch({ rawOverride: () => jsonResponse(1, { result: { protocolVersion: 5 } }) }),
+        fetch: makeRpcFetch({
+          rawOverride: () => jsonResponse(1, { result: { protocolVersion: 5 } }),
+        }),
         env: {},
       }),
     ).rejects.toMatchObject({ code: 'rpc_error', message: 'Invalid MCP initialize result' });
@@ -495,13 +500,18 @@ describe('MCP client primitives', () => {
 
     const invalidCall = httpServer();
     await expect(
-      callMcpTool(invalidCall, 'x', {}, {
-        fetch: makeRpcFetch({
-          rawOverride: (req) =>
-            req.method === 'tools/call' ? jsonResponse(req.id, { result: [] }) : undefined,
-        }),
-        env: {},
-      }),
+      callMcpTool(
+        invalidCall,
+        'x',
+        {},
+        {
+          fetch: makeRpcFetch({
+            rawOverride: (req) =>
+              req.method === 'tools/call' ? jsonResponse(req.id, { result: [] }) : undefined,
+          }),
+          env: {},
+        },
+      ),
     ).rejects.toMatchObject({ code: 'rpc_error', message: 'Invalid MCP tools/call result' });
 
     const sparseInfo = await listMcpTools(httpServer(), {
@@ -616,24 +626,20 @@ describe('MCP client primitives', () => {
 
   test('reports HTTP, transport and RPC failures with MCP error codes', async () => {
     const server = httpServer();
-    const unauthorized = asFetch(() =>
-      Promise.resolve(new Response('denied', { status: 401 })),
-    );
+    const unauthorized = asFetch(() => Promise.resolve(new Response('denied', { status: 401 })));
     await expect(listMcpTools(server, { fetch: unauthorized, env: {} })).rejects.toMatchObject({
       code: 'unauthorized',
       message: 'MCP initialize failed: HTTP 401',
     });
 
-    const forbidden = asFetch(() =>
-      Promise.resolve(new Response('denied', { status: 403 })),
+    const forbidden = asFetch(() => Promise.resolve(new Response('denied', { status: 403 })));
+    await expect(callMcpTool(server, 'x', {}, { fetch: forbidden, env: {} })).rejects.toMatchObject(
+      {
+        code: 'unauthorized',
+      },
     );
-    await expect(callMcpTool(server, 'x', {}, { fetch: forbidden, env: {} })).rejects.toMatchObject({
-      code: 'unauthorized',
-    });
 
-    const serverError = asFetch(() =>
-      Promise.resolve(new Response('oops', { status: 500 })),
-    );
+    const serverError = asFetch(() => Promise.resolve(new Response('oops', { status: 500 })));
     await expect(listMcpTools(server, { fetch: serverError, env: {} })).rejects.toMatchObject({
       code: 'http_error',
       message: 'MCP initialize failed: HTTP 500',
@@ -662,7 +668,10 @@ describe('MCP client primitives', () => {
     });
     await expect(
       callMcpTool(server, 'x', {}, { fetch: bareErrorFetch, env: {} }),
-    ).rejects.toMatchObject({ code: 'rpc_error', message: 'MCP tools/call error: Unknown MCP error' });
+    ).rejects.toMatchObject({
+      code: 'rpc_error',
+      message: 'MCP tools/call error: Unknown MCP error',
+    });
   });
 
   test('extracts MCP text content and validates repo names', () => {
@@ -690,9 +699,9 @@ describe('MCP client primitives', () => {
 
   test('runs DeepWiki convenience workflows and error paths', async () => {
     const fetchImpl = deepWikiFetch();
-    expect(await askDeepWiki('owner/repo', ' how does it work? ', { fetch: fetchImpl, env: {} })).toBe(
-      'ask_wiki_question:{"repoName":"owner/repo","question":"how does it work?"}',
-    );
+    expect(
+      await askDeepWiki('owner/repo', ' how does it work? ', { fetch: fetchImpl, env: {} }),
+    ).toBe('ask_wiki_question:{"repoName":"owner/repo","question":"how does it work?"}');
     expect(await readDeepWikiStructure(' owner/repo ', { fetch: fetchImpl, env: {} })).toBe(
       'read_wiki_structure:{"repoName":"owner/repo"}',
     );
@@ -723,7 +732,10 @@ describe('MCP client primitives', () => {
     await expect(
       askDeepWiki('owner/repo', 'q', {
         fetch: makeRpcFetch({
-          toolResult: () => ({ isError: true, content: [{ type: 'text', text: 'deepwiki broke' }] }),
+          toolResult: () => ({
+            isError: true,
+            content: [{ type: 'text', text: 'deepwiki broke' }],
+          }),
         }),
         env: {},
       }),
@@ -774,10 +786,9 @@ describe('MCP client primitives', () => {
     expect(authProbe.status).toBe('needs_token');
     expect(authProbe.error).toContain('HTTP 401');
 
-    const notReadyProbe = await probeMcpServer(
-      httpServer({ command: '', transport: 'stdio' }),
-      { env: {} },
-    );
+    const notReadyProbe = await probeMcpServer(httpServer({ command: '', transport: 'stdio' }), {
+      env: {},
+    });
     expect(notReadyProbe.ok).toBe(false);
     expect(notReadyProbe.status).toBe('misconfigured');
 
@@ -908,7 +919,11 @@ describe('MCP stdio client', () => {
 });
 
 describe('MCP CLI', () => {
-  function capture(): { out: string[]; err: string[]; io: { out: (line: string) => void; err: (line: string) => void } } {
+  function capture(): {
+    out: string[];
+    err: string[];
+    io: { out: (line: string) => void; err: (line: string) => void };
+  } {
     const out: string[] = [];
     const err: string[] = [];
     return {
@@ -1106,9 +1121,7 @@ describe('MCP CLI', () => {
     expect(callNonObject.err.join('\n')).toContain('Tool arguments must be a JSON object');
 
     const callUnknown = capture();
-    expect(
-      await runMcpCli(['call', 'nope', 'echo'], { ...callUnknown.io, env: {} }),
-    ).toBe(1);
+    expect(await runMcpCli(['call', 'nope', 'echo'], { ...callUnknown.io, env: {} })).toBe(1);
     expect(callUnknown.err.join('\n')).toContain('Unknown MCP server: nope');
 
     const callRpcError = capture();
@@ -1136,9 +1149,7 @@ describe('MCP CLI', () => {
     expect(askMissing.err.join('\n')).toContain('Usage: bun mcp-cli.ts ask');
 
     const askError = capture();
-    expect(
-      await runMcpCli(['ask', 'bad', 'question'], { ...askError.io, env: {} }),
-    ).toBe(1);
+    expect(await runMcpCli(['ask', 'bad', 'question'], { ...askError.io, env: {} })).toBe(1);
     expect(askError.err.join('\n')).toContain('Invalid repository name');
 
     const askNetworkError = capture();
@@ -1176,15 +1187,13 @@ describe('MCP CLI', () => {
     expect(wikiMissing.err.join('\n')).toContain('Usage: bun mcp-cli.ts wiki');
 
     const wikiBadMode = capture();
-    expect(
-      await runMcpCli(['wiki', 'owner/repo', 'badmode'], { ...wikiBadMode.io, env: {} }),
-    ).toBe(1);
+    expect(await runMcpCli(['wiki', 'owner/repo', 'badmode'], { ...wikiBadMode.io, env: {} })).toBe(
+      1,
+    );
     expect(wikiBadMode.err.join('\n')).toContain('Unknown wiki mode: badmode');
 
     const wikiError = capture();
-    expect(
-      await runMcpCli(['wiki', 'bad repo'], { ...wikiError.io, env: {} }),
-    ).toBe(1);
+    expect(await runMcpCli(['wiki', 'bad repo'], { ...wikiError.io, env: {} })).toBe(1);
     expect(wikiError.err.join('\n')).toContain('Invalid repository name');
 
     const effectiveServer = httpServer({

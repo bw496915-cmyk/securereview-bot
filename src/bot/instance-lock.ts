@@ -50,7 +50,8 @@ export interface PollerLockHandle {
 }
 
 const BOT_CMDLINE_RE = /(?:bot-cli\.ts|src[\\/]bot\.ts|[\\/]bot\.ts|\bbot\.ts\b|telegram-bot)/i;
-const PROTECTED_NAME_RE = /^(?:services|svchost|wininit|csrss|lsass|smss|explorer|conhost|dwm|sihost|taskhostw)\.exe$/i;
+const PROTECTED_NAME_RE =
+  /^(?:services|svchost|wininit|csrss|lsass|smss|explorer|conhost|dwm|sihost|taskhostw)\.exe$/i;
 
 export function defaultPollerLockPath(): string {
   return resolve(import.meta.dir, '..', '..', 'data', 'telegram-poller.lock.json');
@@ -64,7 +65,8 @@ export function isBotProcessCommandLine(commandLine: string | null | undefined):
 export function isProtectedProcessEntry(entry: ProcessTreeInfo): boolean {
   if (entry.pid <= 4) return true;
   if (PROTECTED_NAME_RE.test(entry.name)) return true;
-  if (/cloudflared/i.test(entry.name) && /tunnel\s+run\s+--token/i.test(entry.commandLine)) return true;
+  if (/cloudflared/i.test(entry.name) && /tunnel\s+run\s+--token/i.test(entry.commandLine))
+    return true;
   return false;
 }
 
@@ -164,7 +166,13 @@ export async function describeWindowsProcessDefault(pid: number): Promise<string
   const ps =
     `$p = Get-CimInstance Win32_Process -Filter "ProcessId = ${pid}" -ErrorAction SilentlyContinue; ` +
     `if ($p) { $p.CommandLine }`;
-  const out = await runCommandText(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', ps]);
+  const out = await runCommandText([
+    'powershell.exe',
+    '-NoProfile',
+    '-NonInteractive',
+    '-Command',
+    ps,
+  ]);
   return out && out.length > 0 ? out : null;
 }
 
@@ -173,11 +181,18 @@ export async function listWindowsProcessTreeDefault(): Promise<ProcessTreeInfo[]
   const ps =
     `Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | ` +
     `Select-Object ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json -Compress -Depth 2`;
-  const out = await runCommandText(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', ps], 15_000);
+  const out = await runCommandText(
+    ['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', ps],
+    15_000,
+  );
   if (!out) return [];
   try {
     const parsed: unknown = JSON.parse(out);
-    const arr = Array.isArray(parsed) ? parsed : parsed && typeof parsed === 'object' ? [parsed] : [];
+    const arr = Array.isArray(parsed)
+      ? parsed
+      : parsed && typeof parsed === 'object'
+        ? [parsed]
+        : [];
     const result: ProcessTreeInfo[] = [];
     for (const item of arr) {
       if (!item || typeof item !== 'object') continue;

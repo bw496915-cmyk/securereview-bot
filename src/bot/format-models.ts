@@ -12,9 +12,24 @@ export function formatReconcile(outputs: AuditOutputs): BotTextResponse {
   if (rec) {
     lines.push(
       '<b>Player reconciliation</b>',
-      '• Players: ' + num(rec.summary.players) + ' · mismatches <b>' + num(rec.summary.mismatches) + '</b>',
-      '• Profit raw ' + money(rec.summary.rawProfit) + ' vs report ' + money(rec.summary.reportProfit) + ' · diff <b>' + money(rec.summary.profitDiff, true) + '</b>',
-      '• Legs raw ' + num(rec.summary.rawLegCount) + ' vs report ' + num(rec.summary.reportLegCount) + ' · diff ' + num(rec.summary.legCountDiff),
+      '• Players: ' +
+        num(rec.summary.players) +
+        ' · mismatches <b>' +
+        num(rec.summary.mismatches) +
+        '</b>',
+      '• Profit raw ' +
+        money(rec.summary.rawProfit) +
+        ' vs report ' +
+        money(rec.summary.reportProfit) +
+        ' · diff <b>' +
+        money(rec.summary.profitDiff, true) +
+        '</b>',
+      '• Legs raw ' +
+        num(rec.summary.rawLegCount) +
+        ' vs report ' +
+        num(rec.summary.reportLegCount) +
+        ' · diff ' +
+        num(rec.summary.legCountDiff),
     );
   } else {
     lines.push('<b>Player reconciliation:</b> not available for this run.');
@@ -23,11 +38,21 @@ export function formatReconcile(outputs: AuditOutputs): BotTextResponse {
     lines.push(
       '',
       '<b>Summary reconciliation</b>',
-      '• Segments ' + num(sumRec.summary.segments) + ' · mismatches <b>' + num(sumRec.summary.mismatches) + '</b>',
-      '• Profit diff ' + money(sumRec.summary.profitDiff, true) + ' · leg diff ' + num(sumRec.summary.legCountDiff),
+      '• Segments ' +
+        num(sumRec.summary.segments) +
+        ' · mismatches <b>' +
+        num(sumRec.summary.mismatches) +
+        '</b>',
+      '• Profit diff ' +
+        money(sumRec.summary.profitDiff, true) +
+        ' · leg diff ' +
+        num(sumRec.summary.legCountDiff),
     );
   }
-  lines.push('', '<b>Gate</b>: ' + (outputs.summary.reconciliationGatePassed ? '✅ passed' : '❌ blocked'));
+  lines.push(
+    '',
+    '<b>Gate</b>: ' + (outputs.summary.reconciliationGatePassed ? '✅ passed' : '❌ blocked'),
+  );
   if (diagnostics.length) {
     lines.push('', '<b>Diagnostic causes</b>');
     [...causes.entries()]
@@ -42,18 +67,43 @@ export function formatClv(outputs: AuditOutputs): BotTextResponse {
   const clv = outputs.clvReport.summary;
   const movement = [...outputs.priceMovement].sort((a, b) => b.legs - a.legs).slice(0, 8);
   const lines = [
-    'Price snapshots: <b>' + num(clv.snapshots) + '</b> · matched legs ' + num(clv.matchedLegs) + ' / ' + num(clv.legsConsidered) + ' (' + pct(clv.coverageRate) + ')',
-    'Average CLV: <b>' + signedPct(clv.averageClv) + '</b> · positive CLV rate ' + pct(clv.positiveClvRate) + ' · avg EV ' + signedPct(clv.averageExpectedValue),
+    'Price snapshots: <b>' +
+      num(clv.snapshots) +
+      '</b> · matched legs ' +
+      num(clv.matchedLegs) +
+      ' / ' +
+      num(clv.legsConsidered) +
+      ' (' +
+      pct(clv.coverageRate) +
+      ')',
+    'Average CLV: <b>' +
+      signedPct(clv.averageClv) +
+      '</b> · positive CLV rate ' +
+      pct(clv.positiveClvRate) +
+      ' · avg EV ' +
+      signedPct(clv.averageExpectedValue),
     'Implied-probability fallback rows: ' + num(clv.impliedFallbackRows),
   ];
   if (clv.snapshots === 0) {
-    lines.push('', 'No closing-line snapshots are currently supplied. The movement proxy below uses opening → accepted odds and is not true CLV.');
+    lines.push(
+      '',
+      'No closing-line snapshots are currently supplied. The movement proxy below uses opening → accepted odds and is not true CLV.',
+    );
   }
   if (movement.length) {
     lines.push('', '<b>Top price-movement proxy rows</b>');
     movement.forEach((row) => {
       lines.push(
-        '• <code>' + escapeHtml(row.playerId) + '</code> — ' + num(row.legs) + ' legs · avg ' + signedPct(row.avgMovement) + ' · positive ' + pct(row.positiveMovementShare) + ' · live ' + pct(row.liveShare),
+        '• <code>' +
+          escapeHtml(row.playerId) +
+          '</code> — ' +
+          num(row.legs) +
+          ' legs · avg ' +
+          signedPct(row.avgMovement) +
+          ' · positive ' +
+          pct(row.positiveMovementShare) +
+          ' · live ' +
+          pct(row.liveShare),
       );
     });
   }
@@ -67,17 +117,38 @@ export function formatReplay(outputs: AuditOutputs): BotTextResponse {
     .sort((a, b) => b.futureRoi - a.futureRoi)
     .slice(0, 8);
   const lines = [
-    'Cutoffs: <b>' + num(summary.cutoffs) + '</b> · alert instances ' + num(summary.alertInstances) + ' · observable ' + num(summary.observableAlertInstances),
-    'Average lift: <b>' + signedPct(summary.averageLift) + '</b> · precision positive ' + pct(summary.averagePrecisionPositive),
-    'Average future ROI: ' + signedPct(summary.averageFutureRoi) + ' · baseline ' + signedPct(summary.averageBaselineFutureRoi),
+    'Cutoffs: <b>' +
+      num(summary.cutoffs) +
+      '</b> · alert instances ' +
+      num(summary.alertInstances) +
+      ' · observable ' +
+      num(summary.observableAlertInstances),
+    'Average lift: <b>' +
+      signedPct(summary.averageLift) +
+      '</b> · precision positive ' +
+      pct(summary.averagePrecisionPositive),
+    'Average future ROI: ' +
+      signedPct(summary.averageFutureRoi) +
+      ' · baseline ' +
+      signedPct(summary.averageBaselineFutureRoi),
     '',
     '<b>Top observable alerts by future ROI</b>',
   ];
   if (!alerts.length) lines.push('No observable replay alerts.');
   alerts.forEach((row) => {
     lines.push(
-      '• <code>' + escapeHtml(row.playerId) + '</code> ' + severityBadge(row.severity) + ' · cutoff ' + escapeHtml(row.cutoffIso.slice(0, 10)),
-      '   future ROI ' + signedPct(row.futureRoi) + ' · future tickets ' + num(row.futureTickets) + ' · future profit ' + money(row.futureProfit, true),
+      '• <code>' +
+        escapeHtml(row.playerId) +
+        '</code> ' +
+        severityBadge(row.severity) +
+        ' · cutoff ' +
+        escapeHtml(row.cutoffIso.slice(0, 10)),
+      '   future ROI ' +
+        signedPct(row.futureRoi) +
+        ' · future tickets ' +
+        num(row.futureTickets) +
+        ' · future profit ' +
+        money(row.futureProfit, true),
     );
   });
   return respond('Chronological replay', lines.join('\n'), summaryKeyboard());
@@ -94,21 +165,53 @@ export function formatPredictions(outputs: AuditOutputs): BotTextResponse {
     .slice(0, 6);
   const lines = [
     '<b>Pattern-lift model</b>',
-    '• AUC ' + pattern.auc.toFixed(3) + ' · precision@0.5 ' + pct(pattern.precisionAtHalf) + ' · recall ' + pct(pattern.recallAtHalf) + ' · Brier ' + pattern.brier.toFixed(4),
+    '• AUC ' +
+      pattern.auc.toFixed(3) +
+      ' · precision@0.5 ' +
+      pct(pattern.precisionAtHalf) +
+      ' · recall ' +
+      pct(pattern.recallAtHalf) +
+      ' · Brier ' +
+      pattern.brier.toFixed(4),
     '• Train/test instances ' + num(pattern.trainInstances) + ' / ' + num(pattern.testInstances),
     '',
     '<b>Snapshot logistic model</b>',
-    '• AUC ' + snapshot.auc.toFixed(3) + ' · precision@0.5 ' + pct(snapshot.precisionAtHalf) + ' · recall ' + pct(snapshot.recallAtHalf) + ' · Brier ' + snapshot.brier.toFixed(4),
+    '• AUC ' +
+      snapshot.auc.toFixed(3) +
+      ' · precision@0.5 ' +
+      pct(snapshot.precisionAtHalf) +
+      ' · recall ' +
+      pct(snapshot.recallAtHalf) +
+      ' · Brier ' +
+      snapshot.brier.toFixed(4),
     '• Train/test instances ' + num(snapshot.trainInstances) + ' / ' + num(snapshot.testInstances),
     '',
     '<b>Highest pattern-model predictions</b>',
   ];
   topPattern.forEach((row) => {
-    lines.push('• <code>' + escapeHtml(row.playerId) + '</code> — ' + pct(row.predictedPositiveProb) + ' · lift ' + signedPct(row.expectedLift) + ' · ' + escapeHtml((row.topDrivers || 'no drivers').slice(0, 80)));
+    lines.push(
+      '• <code>' +
+        escapeHtml(row.playerId) +
+        '</code> — ' +
+        pct(row.predictedPositiveProb) +
+        ' · lift ' +
+        signedPct(row.expectedLift) +
+        ' · ' +
+        escapeHtml((row.topDrivers || 'no drivers').slice(0, 80)),
+    );
   });
   lines.push('', '<b>Highest snapshot-model predictions</b>');
   topSnapshot.forEach((row) => {
-    lines.push('• <code>' + escapeHtml(row.playerId) + '</code> — ' + pct(row.predictedPositiveProb) + ' · lift ' + signedPct(row.expectedLift) + ' · ' + escapeHtml((row.topDrivers || 'no drivers').slice(0, 80)));
+    lines.push(
+      '• <code>' +
+        escapeHtml(row.playerId) +
+        '</code> — ' +
+        pct(row.predictedPositiveProb) +
+        ' · lift ' +
+        signedPct(row.expectedLift) +
+        ' · ' +
+        escapeHtml((row.topDrivers || 'no drivers').slice(0, 80)),
+    );
   });
   return respond('Predictive backtests', lines.join('\n'), summaryKeyboard());
 }

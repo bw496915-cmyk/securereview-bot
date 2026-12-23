@@ -1,5 +1,11 @@
 import { benjaminiHochberg, safeDivide, upperTailP } from './math.ts';
-import type { AuditOptions, MarketScore, NormalizedTicket, PlayerScore, Severity } from './types.ts';
+import type {
+  AuditOptions,
+  MarketScore,
+  NormalizedTicket,
+  PlayerScore,
+  Severity,
+} from './types.ts';
 
 interface PlayerAccumulator {
   playerId: string;
@@ -65,7 +71,10 @@ export function isScorableStraight(ticket: NormalizedTicket): boolean {
   );
 }
 
-export function scorePlayers(tickets: readonly NormalizedTicket[], options: AuditOptions): PlayerScore[] {
+export function scorePlayers(
+  tickets: readonly NormalizedTicket[],
+  options: AuditOptions,
+): PlayerScore[] {
   const players = new Map<string, PlayerAccumulator>();
 
   for (const ticket of tickets) {
@@ -118,7 +127,10 @@ export function scorePlayers(tickets: readonly NormalizedTicket[], options: Audi
     const perLegRisk = ticket.legCount > 0 ? ticket.bet / ticket.legCount : 0;
     for (const leg of ticket.legs) {
       player.sportRisk.set(leg.sportName, (player.sportRisk.get(leg.sportName) ?? 0) + perLegRisk);
-      player.leagueRisk.set(leg.leagueName, (player.leagueRisk.get(leg.leagueName) ?? 0) + perLegRisk);
+      player.leagueRisk.set(
+        leg.leagueName,
+        (player.leagueRisk.get(leg.leagueName) ?? 0) + perLegRisk,
+      );
       const marketKey = (leg.marketId || 'UNKNOWN') + '|' + leg.marketName;
       player.marketRisk.set(marketKey, (player.marketRisk.get(marketKey) ?? 0) + perLegRisk);
     }
@@ -142,7 +154,9 @@ export function scorePlayers(tickets: readonly NormalizedTicket[], options: Audi
     const cusumWinRatio = player.tickets > 0 ? cusumWinPeak / Math.sqrt(player.tickets) : 0;
     const cusumProfitRatio = player.tickets > 0 ? cusumProfitPeak / Math.sqrt(player.tickets) : 0;
     const winZ =
-      player.winVariance > 0 ? (player.wins - player.expectedWins) / Math.sqrt(player.winVariance) : 0;
+      player.winVariance > 0
+        ? (player.wins - player.expectedWins) / Math.sqrt(player.winVariance)
+        : 0;
     const profitZ =
       player.profitVariance > 0 ? player.profit / Math.sqrt(player.profitVariance) : 0;
     const topSport =
@@ -305,9 +319,7 @@ export function scoreMarketSegments(
         ? (segment.wins - segment.expectedWins) / Math.sqrt(segment.winVariance)
         : 0;
     const profitZ =
-      segment.profitVariance > 0
-        ? segment.playerProfit / Math.sqrt(segment.profitVariance)
-        : 0;
+      segment.profitVariance > 0 ? segment.playerProfit / Math.sqrt(segment.profitVariance) : 0;
     const houseProfit = -segment.playerProfit;
     scores.push({
       sport: segment.sport,
@@ -357,8 +369,7 @@ export function scoreMarketSegments(
     let severity: Severity | 'none' = 'none';
     if (
       score.tickets >= 50 &&
-      ((score.winZ >= 4 && score.winQ <= 0.05) ||
-        (score.profitZ >= 3 && score.profitQ <= 0.05))
+      ((score.winZ >= 4 && score.winQ <= 0.05) || (score.profitZ >= 3 && score.profitQ <= 0.05))
     ) {
       severity = 'high';
     } else if (
@@ -366,10 +377,7 @@ export function scoreMarketSegments(
       (score.profitZ >= 2.5 && score.profitQ <= 0.1)
     ) {
       severity = 'medium';
-    } else if (
-      maxZ >= 2 ||
-      (score.hold < -0.03 && score.profitZ >= 1.8 && score.tickets >= 100)
-    ) {
+    } else if (maxZ >= 2 || (score.hold < -0.03 && score.profitZ >= 1.8 && score.tickets >= 100)) {
       severity = 'low';
     }
     score.severity = severity;

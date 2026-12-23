@@ -1,26 +1,28 @@
-# my-app
+# securereview-bot
 
-To install dependencies:
+[![CI](https://github.com/brendadeeznuts1111/securereview-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/brendadeeznuts1111/securereview-bot/actions/workflows/ci.yml)
+
+Cross-domain sportsbook integrity and pricing audit engine (`gsLive`, `gsBuilder`/PPM, `Fantasy402`) with an interactive Telegram bot (`@securereview_bot`), API-key-protected Mini App, and read-only MCP server and CLI audit tools. Built on Bun 1.5+ and strict ESM TypeScript.
+
+## Quickstart
 
 ```bash
 bun install
+
+# Put TELEGRAM_BOT_TOKEN and other secrets in .env (see .env.example — never commit .env)
+bun run audit -- --data-dir <path-to-gsLive-exports>   # materialize reports/audit/latest
+bun run bot                                            # Telegram poller + Mini App server (port 8787)
+bun run verify                                         # fmt, lint, typecheck, AOT, coverage tests, build
 ```
 
-To run:
-
-```bash
-bun run index.ts
-```
-
-To type check:
-
-```bash
-bun check
-```
-
-Run `bun fmt` to format your code.
-
-This project was created using `bun init` in bun v1.4.4. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.
+| Command                         | Purpose                                                                              |
+| ------------------------------- | ------------------------------------------------------------------------------------ |
+| `bun run bot`                   | Run `bot-cli.ts` (single-instance takeover lock, 57 bot commands, Mini App + tunnel) |
+| `bun run bot:automation`        | Input-watcher automation runner and refresh alerts (`bot.ts`)                        |
+| `bun run audit -- --help`       | Audit pipeline CLI flags, `new-domain` scaffold, and `mcp` subcommands               |
+| `bun run mcp -- status --probe` | Probe configured MCP servers (DeepWiki, Cloudflare, BookDeskOps, custom)             |
+| `bun run audit-tools -- --help` | Invoke read-only audit tools directly from the CLI                                   |
+| `bun run new-domain -- --help`  | Scaffold and register a domain adapter plus matching test                            |
 
 ## Automated Betting Audit Pipeline
 
@@ -311,7 +313,7 @@ The pipeline checks for:
 The primary Telegram command center is `bun run bot` (`bot-cli.ts`):
 
 - Interactive Telegram bot for the gsLive + PPM audit engine, with branded command menu and HTML cards.
-- Commands include `/start`, `/app`, `/digest`, `/summary`, `/crossdomain` (alias `/connections`), `/customers` (customer audit triage), `/winners` (winner/P&L breakdowns), `/gslive`, `/gsbuilder`, `/fantasy402` (alias `/f402`), `/player [id]`, `/compare A B`, `/dossier [id]`, `/alerts`, `/ppm`, `/chains`, `/cobet`, `/plays`, `/ip`, `/agent`, `/watch`, `/unwatch`, `/watchlist`, `/issues`, `/ev`, `/recon`, `/settlement`, `/patterns`, `/export`, `/runaudit`, `/mcp [status|tools|ask|wiki|call|docs|f402|audit]`, `/group`, `/domain`, and `/help`.
+- Commands include `/start`, `/app`, `/digest`, `/summary`, `/crossdomain` (alias `/connections`), `/customers` (customer audit triage), `/winners` (winner/P&L breakdowns), `/gslive`, `/gsbuilder`, `/fantasy402` (alias `/f402`), `/player [id]`, `/compare A B`, `/dossier [id]`, `/alerts`, `/ppm`, `/chains`, `/cobet`, `/plays`, `/ip`, `/agent`, `/watch`, `/unwatch`, `/watchlist`, `/issues`, `/ev`, `/recon`, `/settlement`, `/patterns`, `/export`, `/runaudit`, `/mcp [status|tools|ask|wiki|call|docs|f402|audit]`, `/profile [ID|multi|clv|ev|latency|exact <id>]`, `/slices [dimension] [filter]`, `/group`, `/domain`, and `/help`.
 - Starts the Telegram Mini App server on `MINIAPP_PORT` (default `8787`). Auto-tunnel provider is selectable via `MINIAPP_TUNNEL_PROVIDER`: `cloudflare` (native `cloudflared` Quick Tunnel `*.trycloudflare.com` first, SSH fallback; default in `.env.example` for up-to-date `cloudflared` binaries) or `ssh` (`localhost.run` `*.lhr.life` first, Quick Tunnel fallback — set in this machine's local `.env` because its installed `cloudflared` `2024.12.2` binary completes QUIC/HTTP2 connector registration but never creates `trycloudflare.com` DNS records, causing public DoH NXDOMAIN). Set `MINIAPP_PUBLIC_URL` / `MINIAPP_AUTO_TUNNEL=false` for a fixed URL or local-only mode.
 - Mini App authentication: `bot-cli.ts` always runs with an API key — `MINIAPP_API_KEY` if set, otherwise a persistent random key auto-generated in `data/miniapp-api-key.txt` (gitignored). It automatically appends `api_key=` to Telegram `web_app` deep links and the menu button while the Mini App JS sends `x-api-key` on API requests and appends keys to report links. `/api/*` and `/reports/*` return `401` without a valid key on both the public tunnel and LAN; the static HTML shell `/` loads so Telegram WebApp JS can run. Programmatic handler tests (`createMiniAppFetchHandler`) stay unauthenticated unless `apiKey` or `MINIAPP_API_KEY` is supplied.
 - `bun run bot:configure` syncs the bot name, short description, full description, command menu, and menu-button fallback on Telegram. `TELEGRAM_BOT_TOKEN` is read from `.env` (gitignored) or the process environment.
@@ -350,6 +352,7 @@ The primary Telegram command center is `bun run bot` (`bot-cli.ts`):
   - `/slices [dimension] [filter]` slices by 19 dimensions (`sport`, `subSport`, `period`, `periodGroup`, `market`, `marketKind`, `marketId`, `betType`, `profile`, `agent`, `sport_period`, `subSport_period`, `market_period`, `marketKind_period`, `market_subSport`, `player`, `player_sport`, `player_period`, `subSport_market_period`) with inline sort buttons and CLV/latency views.
   - `/profile [ID|multi|clv|ev|latency|exact <id>]` renders canonical multi-book player profiles and leaderboards; group Q&A routes profiling/slice questions here.
   - Outputs: `profiling_summary.json`, `player_profiles.csv`, `slice_breakdowns.csv`, `profiling_legs.json` (cached leg store); exports via `/export slice-breakdowns|player-profiles|profiling-summary`. Read-only MCP/CLI audit tools expose profiling and slice queries (`src/audit/audit-tool-definitions.ts`).
+  - HTTP APIs (all Mini App API-key protected): `GET /api/slices` (`dimension`, `domain`/`scopeDomain`, `sortBy`, `sortOrder`, `minCount`, `limit`, `q`, plus `agent`, `sport`, `subSport`, `period`, `market`, `marketKind`, `marketId`, `betType`, `profile`, `playerId`, `includeSiblings` filters), `GET /api/profiling` (`mode`, `domain`, `q`, `limit`, returns summary + canonical profile rows), and `GET /api/profile/:id` (`siblings=false` for exact-only view). The Mini App Profiles view embeds a 19-dimension slice explorer and the main HTML dashboard links to `index.html#profiling`.
 - Adding a domain: run `bun run audit -- new-domain <id> --label "Label" --host host --origin https://host --aliases "alias1,alias2"` or `bun scripts/new-domain.ts <id> ...` (add `--dry-run` to preview; see `--help`). The scaffold creates `src/audit/domain-adapters/<id>.ts`, a matching adapter test, and registers the adapter between the marker blocks in `src/audit/domains.ts`. Implement domain-specific rollup/analysis hooks, wire any pipeline input loader/collector metadata, add custom bot sub-view routing if needed, then run `bun run verify`.
 - The Mini App server accepts network connections by default: `MINIAPP_HOST=0.0.0.0`, `MINIAPP_PORT=8787`. CORS is enabled via `MINIAPP_ALLOWED_ORIGIN` (default `*`). Key auth on `/api/*` and `/reports/*` is always enabled in `bot-cli` via `MINIAPP_API_KEY` or the auto-generated `data/miniapp-api-key.txt`.
 - Connection registry: `GET /api/connections` (API-key protected) reports `hostname`, `port`, `localUrl`, discovered `lanUrls`, `publicUrl`, `websocketPath`, active WebSocket client count, API-key requirement, and CORS origin.
@@ -361,3 +364,9 @@ For unattended input monitoring and post-refresh alerting, run `bun run bot:auto
 - Every `AUDIT_AUTO_REFRESH_MS` (default `60000`), it fingerprints the audit data directory and PPM files and reruns the audit when inputs change.
 - It diffs persisted automation snapshots (`automation_state.json`) and sends HTML alerts to `TELEGRAM_ALERT_CHAT_IDS` (falling back to `TELEGRAM_ALLOWED_CHAT_IDS`) for new issues, alerts, settlement/reconciliation mismatches, pricing exceptions, PPM issues, or a blocked reconciliation gate.
 - `TELEGRAM_MINIAPP_URL` / `MINIAPP_URL` and `/miniapp` expose the Audit Mini App from this runner as well.
+
+## Testing and continuous integration
+
+- `bun run verify` runs format check, zero-warning lint, typecheck, AOT check, coverage tests, and build. CI (`.github/workflows/ci.yml`) runs this on every push and pull request with Bun 1.5.0 on Ubuntu.
+- Unit and hermetic integration tests run on a clean clone with no local data. Tests that assert specific records from a materialized local snapshot (`reports/audit/latest/run_summary.json`) automatically skip when that snapshot is absent (see `HAS_AUDIT_SNAPSHOT` and `loadTestStore()` in `src/test-support/test-store.ts`).
+- After running `bun run audit -- --data-dir <exports>` locally to generate `reports/audit/latest`, `bun test` runs the full snapshot-backed integration suite as well.

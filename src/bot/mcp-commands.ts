@@ -74,10 +74,16 @@ export function mcpStatusResponse(env?: McpEnv): BotResponse {
           ? '🔑 needs token'
           : '⚠️ misconfigured';
     const authTag =
-      server.authMethod === 'cf-access' ? ' [CF Access]' : server.authMethod === 'bearer' ? ' [Bearer]' : '';
+      server.authMethod === 'cf-access'
+        ? ' [CF Access]'
+        : server.authMethod === 'bearer'
+          ? ' [Bearer]'
+          : '';
     lines.push(
       `• <b>${escapeHtml(server.label)}</b> <code>${escapeHtml(server.id)}</code> — ${badge}${authTag}` +
-        (server.statusDetail && server.status !== 'ready' ? ' — ' + escapeHtml(server.statusDetail.slice(0, 110)) : '') +
+        (server.statusDetail && server.status !== 'ready'
+          ? ' — ' + escapeHtml(server.statusDetail.slice(0, 110))
+          : '') +
         `\n  <code>${escapeHtml(server.endpoint)}</code>` +
         (server.capabilities.length
           ? ' · ' + escapeHtml(server.capabilities.slice(0, 6).join(', '))
@@ -131,10 +137,7 @@ export function mcpErrorResponse(error: unknown): BotResponse {
   const message = error instanceof Error ? error.message : String(error);
   return {
     parseMode: 'HTML',
-    text:
-      '⚠️ <b>MCP error</b>\n<code>' +
-      escapeHtml(truncateMcpText(message, 900)) +
-      '</code>',
+    text: '⚠️ <b>MCP error</b>\n<code>' + escapeHtml(truncateMcpText(message, 900)) + '</code>',
   };
 }
 
@@ -182,12 +185,19 @@ async function handleTools(rest: string, options: McpCommandOptions): Promise<Bo
     const available = mcpCatalog(options.env)
       .servers.map((item) => item.id)
       .join(', ');
-    return { parseMode: 'HTML', text: `Unknown MCP server <code>${escapeHtml(serverId)}</code>. Available: ${escapeHtml(available)}` };
+    return {
+      parseMode: 'HTML',
+      text: `Unknown MCP server <code>${escapeHtml(serverId)}</code>. Available: ${escapeHtml(available)}`,
+    };
   }
   try {
     const result = await listMcpTools(server, options);
     const lines = result.tools.map(
-      (tool) => '• <code>' + escapeHtml(tool.name) + '</code>' + (tool.description ? ' — ' + escapeHtml(tool.description.slice(0, 120)) : ''),
+      (tool) =>
+        '• <code>' +
+        escapeHtml(tool.name) +
+        '</code>' +
+        (tool.description ? ' — ' + escapeHtml(tool.description.slice(0, 120)) : ''),
     );
     const body = lines.length > 0 ? lines.join('\n') : '(no tools returned)';
     return {
@@ -267,7 +277,8 @@ async function handleAsk(rest: string, options: McpCommandOptions): Promise<BotR
 }
 
 async function handleDocs(rest: string, options: McpCommandOptions): Promise<BotResponse> {
-  if (!rest.trim()) return usageResponse('/mcp docs <query> — e.g. /mcp docs Access service token headers');
+  if (!rest.trim())
+    return usageResponse('/mcp docs <query> — e.g. /mcp docs Access service token headers');
   try {
     const chunks = await searchCloudflareDocs(rest, options);
     const blocks = chunks.slice(0, 4).map((c) => {
@@ -300,9 +311,7 @@ function formatBrief(value: unknown): string {
   if (typeof value !== 'object') return '';
   if (Array.isArray(value)) return `[${value.length} items]`;
   const rec = value as Record<string, unknown>;
-  const entries = Object.entries(rec).filter(
-    ([, v]) => v === null || typeof v !== 'object',
-  );
+  const entries = Object.entries(rec).filter(([, v]) => v === null || typeof v !== 'object');
   if (entries.length === 0) {
     const sub = Object.keys(rec).slice(0, 4);
     return '{' + sub.join(', ') + (Object.keys(rec).length > 4 ? ', …' : '') + '}';
@@ -312,7 +321,10 @@ function formatBrief(value: unknown): string {
     .map(([k, v]) => {
       if (k.endsWith('Cents') && typeof v === 'number') {
         const dollars = (v / 100).toLocaleString('en-US', { maximumFractionDigits: 0 });
-        const label = k.replace(/Cents$/, '').replace(/^total/, 'total').toLowerCase();
+        const label = k
+          .replace(/Cents$/, '')
+          .replace(/^total/, 'total')
+          .toLowerCase();
         return `${label}=$${dollars}`;
       }
       return `${k}=${String(v).slice(0, 32)}`;
@@ -327,7 +339,13 @@ function summarizeMcpData(value: unknown, maxItems = 10): string {
       if (Array.isArray(w) && w.length > 0) {
         const wLines = w
           .slice(0, 3)
-          .map((item) => '• ⚠️ ' + escapeHtml(String(typeof item === 'string' ? item : JSON.stringify(item)).slice(0, 220)))
+          .map(
+            (item) =>
+              '• ⚠️ ' +
+              escapeHtml(
+                String(typeof item === 'string' ? item : JSON.stringify(item)).slice(0, 220),
+              ),
+          )
           .join('\n');
         return `<b>⚠️ Data warnings</b>\n${wLines}\n\n` + body;
       }
@@ -342,7 +360,19 @@ function summarizeMcpData(value: unknown, maxItems = 10): string {
   if (value && typeof value === 'object') {
     const rec = value as Record<string, unknown>;
     // Find an array property with rows to display
-    for (const key of ['results', 'items', 'rows', 'cells', 'feeds', 'checks', 'agents', 'matched', 'sources', 'reports', 'keys']) {
+    for (const key of [
+      'results',
+      'items',
+      'rows',
+      'cells',
+      'feeds',
+      'checks',
+      'agents',
+      'matched',
+      'sources',
+      'reports',
+      'keys',
+    ]) {
       if (Array.isArray(rec[key])) {
         const arr = rec[key] as unknown[];
         const headerBits = Object.entries(rec)
@@ -371,7 +401,10 @@ function summarizeMcpData(value: unknown, maxItems = 10): string {
             return `${escapeHtml(k)}: <b>${escapeHtml(text)}</b>`;
           })
           .join(' · ');
-        const body = arr.slice(0, maxItems).map((r) => '• ' + escapeHtml(formatBrief(r))).join('\n');
+        const body = arr
+          .slice(0, maxItems)
+          .map((r) => '• ' + escapeHtml(formatBrief(r)))
+          .join('\n');
         return warningsBlock(
           (headerBits ? headerBits + '\n\n' : '') +
             `<b>${escapeHtml(key)}</b> (${arr.length} total)\n` +
@@ -393,8 +426,11 @@ export function formatF402Freshness(data: unknown): string | null {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
   const rec = data as Record<string, unknown>;
   if (!Array.isArray(rec.keys)) return null;
-  const keys = rec.keys.filter((k): k is Record<string, unknown> => Boolean(k) && typeof k === 'object');
-  const counts = rec.counts && typeof rec.counts === 'object' ? (rec.counts as Record<string, unknown>) : {};
+  const keys = rec.keys.filter(
+    (k): k is Record<string, unknown> => Boolean(k) && typeof k === 'object',
+  );
+  const counts =
+    rec.counts && typeof rec.counts === 'object' ? (rec.counts as Record<string, unknown>) : {};
   const nonFresh = keys.filter(
     (k) => String(typeof k.status === 'string' ? k.status : '').toUpperCase() !== 'FRESH',
   );
@@ -405,12 +441,14 @@ export function formatF402Freshness(data: unknown): string | null {
     return Number(b.ageMinutes ?? 0) - Number(a.ageMinutes ?? 0);
   });
   const staleKeysCount = nonFresh.filter((k) => String(k.status).toUpperCase() === 'STALE').length;
-  const missingKeysCount = nonFresh.filter((k) => String(k.status).toUpperCase() !== 'STALE').length;
-  const freshCount = typeof counts.fresh === 'number' ? counts.fresh : keys.length - nonFresh.length;
+  const missingKeysCount = nonFresh.filter(
+    (k) => String(k.status).toUpperCase() !== 'STALE',
+  ).length;
+  const freshCount =
+    typeof counts.fresh === 'number' ? counts.fresh : keys.length - nonFresh.length;
   const staleCount = typeof counts.stale === 'number' ? counts.stale : staleKeysCount;
   const missingCount = typeof counts.missing === 'number' ? counts.missing : missingKeysCount;
-  const slaMinutes =
-    typeof rec.slaMinutes === 'number' ? String(rec.slaMinutes) : '60';
+  const slaMinutes = typeof rec.slaMinutes === 'number' ? String(rec.slaMinutes) : '60';
   const checkedAt = typeof rec.checkedAt === 'string' ? rec.checkedAt : 'n/a';
   const lines = [
     '<b>📡 R2 Ops Pipeline SLA Audit (bookdeskops MCP)</b>',
@@ -419,7 +457,9 @@ export function formatF402Freshness(data: unknown): string | null {
     '',
   ];
   if (nonFresh.length > 0) {
-    lines.push(`<b>⚠️ Non-fresh / missing keys (${nonFresh.length})</b> — impacting MCP tools reading these snapshots:`);
+    lines.push(
+      `<b>⚠️ Non-fresh / missing keys (${nonFresh.length})</b> — impacting MCP tools reading these snapshots:`,
+    );
     for (const k of nonFresh.slice(0, 12)) {
       const status = String(typeof k.status === 'string' ? k.status : 'UNKNOWN').toUpperCase();
       const keyName = String(typeof k.key === 'string' ? k.key : '');
@@ -433,7 +473,9 @@ export function formatF402Freshness(data: unknown): string | null {
               : `${age.toFixed(1)}m`
             : 'n/a';
       const icon = status === 'MISSING' ? '❌' : '⚠️';
-      lines.push(`• ${icon} <code>${escapeHtml(keyName)}</code> — <b>${escapeHtml(status)}</b> (${escapeHtml(ageText)})`);
+      lines.push(
+        `• ${icon} <code>${escapeHtml(keyName)}</code> — <b>${escapeHtml(status)}</b> (${escapeHtml(ageText)})`,
+      );
     }
     lines.push('');
   } else {
@@ -446,7 +488,10 @@ export function formatF402Freshness(data: unknown): string | null {
   if (freshKeys.length > 0) {
     lines.push('<b>Sample fresh keys</b>', ...freshKeys.map((k) => `• <code>${k}</code>`));
   }
-  lines.push('', '<i>Live infra + R2 findings: <code>/mcp audit</code> or <code>/crossdomain infra</code></i>');
+  lines.push(
+    '',
+    '<i>Live infra + R2 findings: <code>/mcp audit</code> or <code>/crossdomain infra</code></i>',
+  );
   return lines.join('\n');
 }
 
@@ -459,8 +504,11 @@ async function handleBookdeskOpsF402(
     return {
       parseMode: 'HTML',
       text: [
-        '🔑 <b>BookDeskOps R2 Ops MCP</b> (<code>bookdeskops</code>) — ' + escapeHtml(server?.status ?? 'not configured'),
-        escapeHtml(server?.statusDetail ?? 'Set MCP_BOOKDESKOPS_TOKEN or CF Access service token env'),
+        '🔑 <b>BookDeskOps R2 Ops MCP</b> (<code>bookdeskops</code>) — ' +
+          escapeHtml(server?.status ?? 'not configured'),
+        escapeHtml(
+          server?.statusDetail ?? 'Set MCP_BOOKDESKOPS_TOKEN or CF Access service token env',
+        ),
         '',
         '<b>To enable machine-to-machine access through Cloudflare Access:</b>',
         '• Set <code>BOOKDESKOPS_CF_ACCESS_CLIENT_ID</code> + <code>BOOKDESKOPS_CF_ACCESS_CLIENT_SECRET</code> (or shared <code>CF_ACCESS_CLIENT_ID</code> + <code>CF_ACCESS_CLIENT_SECRET</code>) from a Cloudflare Access service token with a Service Auth policy on <code>mcp.bookdeskops.com</code>.',
@@ -522,13 +570,17 @@ async function handleBookdeskOpsF402(
         'key_number_buyer',
         'football_key_number_discipline',
       ]);
-      const cleanTail = subArg.replace(/\b(?:customer|customerid|style|ring(?:clusterid)?)=[^\s]+/gi, '').trim();
+      const cleanTail = subArg
+        .replace(/\b(?:customer|customerid|style|ring(?:clusterid)?)=[^\s]+/gi, '')
+        .trim();
       const args: Record<string, unknown> = { limit: 10 };
       if (custMatch?.[1]) args.customerId = custMatch[1];
       if (styleMatch?.[1]) args.style = styleMatch[1].toLowerCase();
-      else if (cleanTail && knownStyles.has(cleanTail.toLowerCase())) args.style = cleanTail.toLowerCase();
+      else if (cleanTail && knownStyles.has(cleanTail.toLowerCase()))
+        args.style = cleanTail.toLowerCase();
       if (ringMatch?.[1]) args.ringClusterId = ringMatch[1];
-      if (cleanTail && !knownStyles.has(cleanTail.toLowerCase()) && !styleMatch) args.query = cleanTail;
+      if (cleanTail && !knownStyles.has(cleanTail.toLowerCase()) && !styleMatch)
+        args.query = cleanTail;
       data = await callBookdeskOpsTool('customer_pattern_search', args, options);
     } else if (mode === 'describe' || mode === 'schema') {
       title = '🔍 R2 Wager Snapshots Schema';
@@ -548,9 +600,7 @@ async function handleBookdeskOpsF402(
   }
 }
 
-async function handleConnectionAuditCommand(
-  options: McpCommandOptions,
-): Promise<BotResponse> {
+async function handleConnectionAuditCommand(options: McpCommandOptions): Promise<BotResponse> {
   try {
     const report = await runCloudflareConnectionAudit({
       env: options.env,
@@ -582,14 +632,22 @@ async function handleConnectionAuditCommand(
     }
     for (const f of report.findings.slice(0, 10)) {
       const icon =
-        f.severity === 'critical' ? '🔴' : f.severity === 'high' ? '🟠' : f.severity === 'medium' ? '🟡' : 'ℹ️';
+        f.severity === 'critical'
+          ? '🔴'
+          : f.severity === 'high'
+            ? '🟠'
+            : f.severity === 'medium'
+              ? '🟡'
+              : 'ℹ️';
       lines.push(
         `${icon} <code>${escapeHtml(f.domain)}</code> — <b>${escapeHtml(f.title)}</b>`,
         `   ${escapeHtml(f.recommendation.slice(0, 120))}`,
       );
     }
     if (report.findings.length > 10) {
-      lines.push(`<i>…and ${report.findings.length - 10} more. Tap Full Infra Card or export JSON below.</i>`);
+      lines.push(
+        `<i>…and ${report.findings.length - 10} more. Tap Full Infra Card or export JSON below.</i>`,
+      );
     }
     return {
       parseMode: 'HTML',

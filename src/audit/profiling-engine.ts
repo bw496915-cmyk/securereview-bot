@@ -63,7 +63,11 @@ export interface ProfilingDataset {
   harvestByExactId: Map<string, HarvestProfile>;
   harvestByStem: Map<string, HarvestProfile[]>;
   harvestRows: HarvestProfile[];
-  harvestMeta: { fetchedAt: string | null; generatedAt: string | null; sourceKey: string | null } | null;
+  harvestMeta: {
+    fetchedAt: string | null;
+    generatedAt: string | null;
+    sourceKey: string | null;
+  } | null;
   fingerprint: string;
   builtAt: string;
   window: ProfilingWindow;
@@ -179,7 +183,12 @@ export interface CrossDomainPlayerProfile {
   agents: string[];
   profile: PlayerProfileRow | null;
   domains: DomainProfileSummary[];
-  latency: { overall: LatencySummary; gsLive: LatencySummary; gsBuilder: LatencySummary; fantasy402: LatencySummary };
+  latency: {
+    overall: LatencySummary;
+    gsLive: LatencySummary;
+    gsBuilder: LatencySummary;
+    fantasy402: LatencySummary;
+  };
   price: {
     gsLive: PriceValueSummary;
     gsBuilder: PriceValueSummary;
@@ -370,7 +379,9 @@ export function datasetFromProfileLegs(args: {
     const sorted = [...ids].sort((a, b) => a.localeCompare(b));
     canonicalIdentityIds.set(canon, sorted);
     const display =
-      [...sorted].sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0) || a.localeCompare(b))[0] ?? canon;
+      [...sorted].sort(
+        (a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0) || a.localeCompare(b),
+      )[0] ?? canon;
     canonicalDisplayId.set(canon, display);
   }
 
@@ -413,11 +424,15 @@ export function datasetFromProfileLegs(args: {
     );
   }
   if (legs.some((l) => l.domain === 'fantasy402')) {
-    warnings.push('Fantasy402 legs are OPEN ticker allocations only; settled W/L is never fabricated.');
+    warnings.push(
+      'Fantasy402 legs are OPEN ticker allocations only; settled W/L is never fabricated.',
+    );
   }
   const harvestMeasured = harvestRows.filter((h) => h.measuredClvBps !== null).length;
   if (harvestRows.length > 0 && harvestMeasured === 0) {
-    warnings.push('customer-profiles harvest clvBps is 0 (unmeasured placeholder) for every profile in cache.');
+    warnings.push(
+      'customer-profiles harvest clvBps is 0 (unmeasured placeholder) for every profile in cache.',
+    );
   }
 
   return {
@@ -504,7 +519,9 @@ export function filterTicketWindow(
   if (fromSec === null && toSec === null) return [...tickets];
   return tickets.filter((t) =>
     t.legs.some(
-      (leg) => withinWindow(leg.eventStartTime, fromSec, toSec) || withinWindow(leg.calcTime, fromSec, toSec),
+      (leg) =>
+        withinWindow(leg.eventStartTime, fromSec, toSec) ||
+        withinWindow(leg.calcTime, fromSec, toSec),
     ),
   );
 }
@@ -562,7 +579,8 @@ async function readExtendedLegCache(
   if (!existsSync(path)) return null;
   try {
     const parsed = JSON.parse(await readFile(path, 'utf8')) as ExtendedLegCache;
-    if (!isRecord(parsed) || parsed.version !== 1 || parsed.fingerprint !== fingerprint) return null;
+    if (!isRecord(parsed) || parsed.version !== 1 || parsed.fingerprint !== fingerprint)
+      return null;
     if (!Array.isArray(parsed.legs)) return null;
     const pipeline = new Map<string, number>(
       Array.isArray(parsed.pipelineClvEntries) ? parsed.pipelineClvEntries : [],
@@ -607,9 +625,14 @@ export async function loadProfilingDataset(
       }
     : null;
   const harvestMaxAgeMs = options.harvestMaxAgeMs ?? 15 * 60_000;
-  const harvestAgeMs = cachedHarvest?.fetchedAt ? now() - Date.parse(cachedHarvest.fetchedAt) : Number.NaN;
+  const harvestAgeMs = cachedHarvest?.fetchedAt
+    ? now() - Date.parse(cachedHarvest.fetchedAt)
+    : Number.NaN;
   const needsHarvestRefresh =
-    options.refreshHarvest === true || harvestRows.length === 0 || !Number.isFinite(harvestAgeMs) || harvestAgeMs > harvestMaxAgeMs;
+    options.refreshHarvest === true ||
+    harvestRows.length === 0 ||
+    !Number.isFinite(harvestAgeMs) ||
+    harvestAgeMs > harvestMaxAgeMs;
   if (needsHarvestRefresh) {
     try {
       const fetched = await fetchCustomerProfilesHarvest({
@@ -619,7 +642,11 @@ export async function loadProfilingDataset(
       });
       harvestRows = fetched.rows;
       const fetchedAt = new Date(now()).toISOString();
-      harvestMeta = { fetchedAt, generatedAt: fetched.generatedAt, sourceKey: 'customer-profiles/latest.json' };
+      harvestMeta = {
+        fetchedAt,
+        generatedAt: fetched.generatedAt,
+        sourceKey: 'customer-profiles/latest.json',
+      };
       await writeCachedHarvest(paths.outDir, {
         fetchedAt,
         generatedAt: fetched.generatedAt,
@@ -767,7 +794,12 @@ function measuredCustomerClv(
   dataset: ProfilingDataset,
   identityIds: readonly string[],
   canonicalKey: string,
-): { clvBps: number | null; betCount: number | null; asOf: string | null; rows: Array<Record<string, unknown>> } {
+): {
+  clvBps: number | null;
+  betCount: number | null;
+  asOf: string | null;
+  rows: Array<Record<string, unknown>>;
+} {
   const rows: Array<Record<string, unknown>> = [];
   for (const id of identityIds) {
     const row = dataset.customerPatternsByExactId.get(upperId(id));
@@ -814,7 +846,9 @@ export function buildPlayerProfileRow(
   if (!legs || legs.length === 0) return null;
   const identityIds = dataset.canonicalIdentityIds.get(canonicalKey) ?? [canonicalKey];
   const display = dataset.canonicalDisplayId.get(canonicalKey) ?? identityIds[0] ?? canonicalKey;
-  const agents = [...new Set(legs.map((l) => l.agent).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const agents = [...new Set(legs.map((l) => l.agent).filter(Boolean))].sort((a, b) =>
+    a.localeCompare(b),
+  );
   const byDomain = (d: ProfileDomain): ProfileLeg[] => legs.filter((l) => l.domain === d);
   const gsLegs = byDomain('gslive');
   const ppmLegs = byDomain('gsbuilder');
@@ -859,8 +893,8 @@ export function buildPlayerProfileRow(
     canonicalKey,
     playerIds: identityIds,
     agents,
-    domains: (['gslive', 'gsbuilder', 'fantasy402'] as ProfileDomain[]).filter(
-      (d) => legs.some((l) => l.domain === d),
+    domains: (['gslive', 'gsbuilder', 'fantasy402'] as ProfileDomain[]).filter((d) =>
+      legs.some((l) => l.domain === d),
     ),
     domainCount: (['gslive', 'gsbuilder', 'fantasy402'] as ProfileDomain[]).filter((d) =>
       legs.some((l) => l.domain === d),
@@ -887,7 +921,9 @@ export function buildPlayerProfileRow(
     gsPrice,
     ppmPrice,
     pipelineClvLegs: pipelineVals.length,
-    pipelineClvBpsAvg: pipelineVals.length ? round2(pipelineVals.reduce((a, b) => a + b, 0) / pipelineVals.length) : null,
+    pipelineClvBpsAvg: pipelineVals.length
+      ? round2(pipelineVals.reduce((a, b) => a + b, 0) / pipelineVals.length)
+      : null,
     customerPatternsClvBps: custClv.clvBps,
     customerPatternsBetCount: custClv.betCount,
     harvestClvBps: harvest.clvBps,
@@ -939,8 +975,8 @@ export function resolveProfileIdentity(
   const allIds = dataset.canonicalIdentityIds.get(canon) ?? [canon];
   const identityIds = includeSiblings ? allIds : [q];
   const legs = includeSiblings
-    ? dataset.legsByCanonical.get(canon) ?? []
-    : dataset.legsByExactId.get(q) ?? [];
+    ? (dataset.legsByCanonical.get(canon) ?? [])
+    : (dataset.legsByExactId.get(q) ?? []);
   return { canonicalKey: canon, identityIds, legs };
 }
 
@@ -1008,6 +1044,7 @@ export function buildCrossDomainPlayerProfile(
   // while identity context still references the canonical group.
   const effectiveProfile = includeSiblings || !profile ? profile : { ...profile };
   if (!includeSiblings && profile && effectiveProfile) {
+    effectiveProfile.playerId = upperId(query);
     const exactLegs = dataset.legsByExactId.get(upperId(query)) ?? [];
     let w = 0;
     let lss = 0;
@@ -1039,8 +1076,8 @@ export function buildCrossDomainPlayerProfile(
     effectiveProfile.playerNetUsd = round2(net);
     effectiveProfile.roi = risk > 0 ? round4(net / risk) : null;
     effectiveProfile.bookHoldPct = risk > 0 ? round4((-net / risk) * 100) : null;
-    effectiveProfile.domains = (['gslive', 'gsbuilder', 'fantasy402'] as ProfileDomain[]).filter((d) =>
-      exactLegs.some((x) => x.domain === d),
+    effectiveProfile.domains = (['gslive', 'gsbuilder', 'fantasy402'] as ProfileDomain[]).filter(
+      (d) => exactLegs.some((x) => x.domain === d),
     );
     effectiveProfile.domainCount = effectiveProfile.domains.length;
     effectiveProfile.gsLegs = exactLegs.filter((x) => x.domain === 'gslive').length;
@@ -1052,16 +1089,24 @@ export function buildCrossDomainPlayerProfile(
     const mine = dataset.legsByExactId.get(id) ?? [];
     return {
       playerId: id,
-      agents: [...new Set(mine.map((l) => l.agent).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
-      profiles: [...new Set(mine.map((l) => l.profile).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+      agents: [...new Set(mine.map((l) => l.agent).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b),
+      ),
+      profiles: [...new Set(mine.map((l) => l.profile).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b),
+      ),
       legs: mine.length,
       gsLegs: mine.filter((l) => l.domain === 'gslive').length,
       ppmLegs: mine.filter((l) => l.domain === 'gsbuilder').length,
       f402Legs: mine.filter((l) => l.domain === 'fantasy402').length,
       settledLegs: mine.filter((l) => SETTLED.has(l.outcome)).length,
       openLegs: mine.filter((l) => !SETTLED.has(l.outcome)).length,
-      playerNetUsd: round2(mine.filter((l) => SETTLED.has(l.outcome)).reduce((s, l) => s + l.netUsd, 0)),
-      openRiskUsd: round2(mine.filter((l) => !SETTLED.has(l.outcome)).reduce((s, l) => s + l.riskUsd, 0)),
+      playerNetUsd: round2(
+        mine.filter((l) => SETTLED.has(l.outcome)).reduce((s, l) => s + l.netUsd, 0),
+      ),
+      openRiskUsd: round2(
+        mine.filter((l) => !SETTLED.has(l.outcome)).reduce((s, l) => s + l.riskUsd, 0),
+      ),
     };
   });
 
@@ -1091,16 +1136,21 @@ export function buildCrossDomainPlayerProfile(
   ];
   const breakdowns: Partial<Record<SliceDimension, SliceBreakdownRow[]>> = {};
   for (const dim of dims) {
-    breakdowns[dim] = aggregateSlices(legs, dataset.pipelineClvByBetId, {
-      byId: new Map(),
-      byStem: new Map(),
-    }, {
-      dimension: dim,
-      sortBy: 'legs',
-      sortOrder: 'desc',
-      minCount: 1,
-      limit: 5,
-    }).rows;
+    breakdowns[dim] = aggregateSlices(
+      legs,
+      dataset.pipelineClvByBetId,
+      {
+        byId: new Map(),
+        byStem: new Map(),
+      },
+      {
+        dimension: dim,
+        sortBy: 'legs',
+        sortOrder: 'desc',
+        minCount: 1,
+        limit: 5,
+      },
+    ).rows;
   }
 
   const gsLegs = legs.filter((l) => l.domain === 'gslive');
@@ -1114,7 +1164,9 @@ export function buildCrossDomainPlayerProfile(
     includeSiblings,
     identityIds: resolved.identityIds,
     identities,
-    agents: [...new Set(legs.map((l) => l.agent).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    agents: [...new Set(legs.map((l) => l.agent).filter(Boolean))].sort((a, b) =>
+      a.localeCompare(b),
+    ),
     profile: effectiveProfile,
     domains: [
       domainSummaryFor(legs, 'gslive', dataset.pipelineClvByBetId),
@@ -1159,16 +1211,33 @@ export function filterProfileLegs(
   args: AggregateSlicesArgs,
 ): ProfileLeg[] {
   const scope = args.scopeDomain ?? 'all';
-  const playerSet = args.playerIds && args.playerIds.length > 0 ? new Set(args.playerIds.map(upperId)) : null;
+  const playerSet =
+    args.playerIds && args.playerIds.length > 0 ? new Set(args.playerIds.map(upperId)) : null;
   return legs.filter((l) => {
     if (scope !== 'all' && l.domain !== scope) return false;
     if (playerSet && !playerSet.has(upperId(l.playerId))) return false;
     if (args.agent && !l.agent.toLowerCase().includes(args.agent.toLowerCase())) return false;
-    if (args.sport && !(upperId(l.sport) === upperId(args.sport) || upperId(l.sport).includes(upperId(args.sport)))) return false;
+    if (
+      args.sport &&
+      !(upperId(l.sport) === upperId(args.sport) || upperId(l.sport).includes(upperId(args.sport)))
+    )
+      return false;
     if (args.subSport && !upperId(l.subSport).includes(upperId(args.subSport))) return false;
-    if (args.period && !(l.canonicalPeriod === upperId(args.period) || upperId(l.period) === upperId(args.period))) return false;
-    if (args.market && !(l.canonicalMarket === upperId(args.market) || l.canonicalMarket.includes(upperId(args.market)))) return false;
-    if (args.marketKind && l.marketKind.toLowerCase() !== args.marketKind.toLowerCase()) return false;
+    if (
+      args.period &&
+      !(l.canonicalPeriod === upperId(args.period) || upperId(l.period) === upperId(args.period))
+    )
+      return false;
+    if (
+      args.market &&
+      !(
+        l.canonicalMarket === upperId(args.market) ||
+        l.canonicalMarket.includes(upperId(args.market))
+      )
+    )
+      return false;
+    if (args.marketKind && l.marketKind.toLowerCase() !== args.marketKind.toLowerCase())
+      return false;
     if (args.marketId && l.marketId !== args.marketId) return false;
     if (args.betType && l.betType.toLowerCase() !== args.betType.toLowerCase()) return false;
     if (args.profile && !l.profile.toLowerCase().includes(args.profile.toLowerCase())) return false;
@@ -1215,14 +1284,23 @@ export function buildProfilingReport(dataset: ProfilingDataset): ProfilingReport
     outcomes[l.outcome] = (outcomes[l.outcome] ?? 0) + 1;
     ticketKeys.add(`${l.domain}:${l.ticketId}`);
   }
-  const byDomainLegs = (d: ProfileDomain): ProfileLeg[] => dataset.legs.filter((l) => l.domain === d);
+  const byDomainLegs = (d: ProfileDomain): ProfileLeg[] =>
+    dataset.legs.filter((l) => l.domain === d);
   const gsLegs = byDomainLegs('gslive');
   const pipelineEligible = gsLegs.filter((l) => l.odds > 1).length;
-  const profilesWithCustomerClv = playerProfiles.filter((p) => p.customerPatternsClvBps !== null).length;
+  const profilesWithCustomerClv = playerProfiles.filter(
+    (p) => p.customerPatternsClvBps !== null,
+  ).length;
   const profilesWithHarvestClv = playerProfiles.filter((p) => p.harvestClvBps !== null).length;
 
   const topSlices: Partial<Record<SliceDimension, SliceBreakdownRow[]>> = {};
-  for (const dim of ['sport', 'subSport', 'period', 'market', 'market_period'] as SliceDimension[]) {
+  for (const dim of [
+    'sport',
+    'subSport',
+    'period',
+    'market',
+    'market_period',
+  ] as SliceDimension[]) {
     const rows = aggregateSlices(dataset.legs, dataset.pipelineClvByBetId, dataset.customerClv, {
       dimension: dim,
       sortBy: 'netUsd',
@@ -1260,12 +1338,14 @@ export function buildProfilingReport(dataset: ProfilingDataset): ProfilingReport
     clvCoverage: {
       pipelineMatchedLegs: dataset.pipelineClvLegs.length,
       pipelineEligibleGsLegs: pipelineEligible,
-      pipelineCoverageRate: pipelineEligible > 0 ? round4(dataset.pipelineClvLegs.length / pipelineEligible) : null,
+      pipelineCoverageRate:
+        pipelineEligible > 0 ? round4(dataset.pipelineClvLegs.length / pipelineEligible) : null,
       profilesWithCustomerClv,
       profilesWithHarvestClv,
       customerPatternsRows: dataset.customerPatternsMeta.rowCount,
       harvestProfiles: dataset.harvestRows.length,
-      harvestMeasuredClvProfiles: dataset.harvestRows.filter((h) => h.measuredClvBps !== null).length,
+      harvestMeasuredClvProfiles: dataset.harvestRows.filter((h) => h.measuredClvBps !== null)
+        .length,
     },
     harvestMeta: dataset.harvestMeta,
     customerPatternsMeta: dataset.customerPatternsMeta,

@@ -72,7 +72,10 @@ export const EXPORT_FILES: Record<string, { file: string; label: string }> = {
   profiles: { file: 'profile_template_audit.csv', label: 'Risk Profile Templates CSV' },
   slices: { file: 'betlog_special_slices.csv', label: 'Betlog Special Slices CSV' },
   deepevents: { file: 'betlog_deep_events.csv', label: 'Deep Audit Events CSV' },
-  asymmetry: { file: 'cross_platform_profile_asymmetry.csv', label: 'Cross-Platform Asymmetries CSV' },
+  asymmetry: {
+    file: 'cross_platform_profile_asymmetry.csv',
+    label: 'Cross-Platform Asymmetries CSV',
+  },
   ppm: { file: 'ppm_player_scores.csv', label: 'PPM Player Scores CSV' },
   ppmmarkets: { file: 'ppm_market_ev.csv', label: 'PPM Market +EV CSV' },
   cobets: { file: 'ppm_cobet_linkage.csv', label: 'PPM Lead/Lag Co-Bet & IP CSV' },
@@ -109,9 +112,7 @@ function n(val: unknown, fallback = 0): number {
 
 function money(val: unknown, signed = false): string {
   const num = n(val, 0);
-  const absFormatted =
-    '$' +
-    Math.round(Math.abs(num)).toLocaleString('en-US');
+  const absFormatted = '$' + Math.round(Math.abs(num)).toLocaleString('en-US');
   if (num < -0.49) return '-' + absFormatted;
   if (signed && num > 0.49) return '+' + absFormatted;
   return absFormatted;
@@ -223,8 +224,7 @@ export class SecurityAuditBot {
 
   private subscribersPath(): string {
     return (
-      this.config.subscribersFile ??
-      join(this.config.store.getReportDir(), '.bot-subscribers.json')
+      this.config.subscribersFile ?? join(this.config.store.getReportDir(), '.bot-subscribers.json')
     );
   }
 
@@ -314,9 +314,10 @@ export class SecurityAuditBot {
     }
 
     const spaceIdx = rawText.indexOf(' ');
-    const cmdToken = (spaceIdx >= 0 ? rawText.slice(1, spaceIdx) : rawText.slice(1))
-      .split('@')[0]
-      ?.toLowerCase() ?? '';
+    const cmdToken =
+      (spaceIdx >= 0 ? rawText.slice(1, spaceIdx) : rawText.slice(1))
+        .split('@')[0]
+        ?.toLowerCase() ?? '';
     const argText = spaceIdx >= 0 ? rawText.slice(spaceIdx + 1).trim() : '';
 
     const snap = await this.config.store.getSnapshot();
@@ -338,10 +339,18 @@ export class SecurityAuditBot {
           chatId,
           [
             '🛡 <b>@securereview_bot Connection Diagnostics</b>',
-            '• Chat ID: <code>' + tgHtml(chatId) + '</code> (<code>' + tgHtml(msg.chat.type) + '</code>)',
-            '• User: <b>' + tgHtml(msg.from?.first_name ?? 'unknown') + '</b>' +
+            '• Chat ID: <code>' +
+              tgHtml(chatId) +
+              '</code> (<code>' +
+              tgHtml(msg.chat.type) +
+              '</code>)',
+            '• User: <b>' +
+              tgHtml(msg.from?.first_name ?? 'unknown') +
+              '</b>' +
               (msg.from?.username ? ' (@' + tgHtml(msg.from.username) + ')' : ''),
-            '• Auto-Watch Alerts: <b>' + (subscribed ? 'SUBSCRIBED ✅' : 'not subscribed (/subscribe)') + '</b>',
+            '• Auto-Watch Alerts: <b>' +
+              (subscribed ? 'SUBSCRIBED ✅' : 'not subscribed (/subscribe)') +
+              '</b>',
             '• Active Report Dir: <code>' + tgHtml(this.config.store.getReportDir()) + '</code>',
             '• Latest Audit Run: <code>' + tgHtml(snap.summary?.generatedAt ?? 'none') + '</code>',
             '• Loaded Tickets / PPM Legs: <b>' +
@@ -371,7 +380,9 @@ export class SecurityAuditBot {
         await this.saveSubscribers();
         await this.client.sendMessage(
           chatId,
-          '🔕 <b>Unsubscribed</b> chat <code>' + tgHtml(chatId) + '</code> from automatic notifications.',
+          '🔕 <b>Unsubscribed</b> chat <code>' +
+            tgHtml(chatId) +
+            '</code> from automatic notifications.',
           mainMenuKeyboard(),
         );
         return;
@@ -1092,7 +1103,13 @@ export class SecurityAuditBot {
           ' · ' +
           tgHtml((ac.urgency ?? '').toUpperCase()) +
           '):</b>',
-        '<code>' + tgHtml(ac.vulnerability) + '</code> → <b>' + tgHtml(ac.recommendedCollar) + ' · ' + tgHtml(ac.recommendedDelaySec) + '</b>',
+        '<code>' +
+          tgHtml(ac.vulnerability) +
+          '</code> → <b>' +
+          tgHtml(ac.recommendedCollar) +
+          ' · ' +
+          tgHtml(ac.recommendedDelaySec) +
+          '</b>',
         '<i>' + tgHtml(ac.recommendedActionSpec) + '</i>',
       );
     } else if (asy) {
@@ -1351,8 +1368,7 @@ export class SecurityAuditBot {
   ): { html: string; keyboard: InlineKeyboardMarkup } {
     const pid = rawPlayerId.trim().toUpperCase();
     const gsEdges = snap.linkageEdges.filter(
-      (e) =>
-        (e.playerA ?? '').toUpperCase() === pid || (e.playerB ?? '').toUpperCase() === pid,
+      (e) => (e.playerA ?? '').toUpperCase() === pid || (e.playerB ?? '').toUpperCase() === pid,
     );
     const ppmLinks = snap.ppmCoBetLinks.filter(
       (e) =>
@@ -1365,7 +1381,8 @@ export class SecurityAuditBot {
     if (gsEdges.length > 0) {
       lines.push('<b>gsLive Linkage Edges (' + gsEdges.length + '):</b>');
       for (const e of gsEdges.slice(0, 8)) {
-        const peer = (e.playerA ?? '').toUpperCase() === pid ? (e.playerB ?? '') : (e.playerA ?? '');
+        const peer =
+          (e.playerA ?? '').toUpperCase() === pid ? (e.playerB ?? '') : (e.playerA ?? '');
         if (peer) peerIds.push(peer);
         lines.push(
           '• ↔ <b>' +
@@ -1381,7 +1398,10 @@ export class SecurityAuditBot {
       }
     }
     if (ppmLinks.length > 0) {
-      lines.push('', '<b>PPM Lead/Lag &amp; Cross-Platform IP Pairs (' + ppmLinks.length + '):</b>');
+      lines.push(
+        '',
+        '<b>PPM Lead/Lag &amp; Cross-Platform IP Pairs (' + ppmLinks.length + '):</b>',
+      );
       for (const c of ppmLinks.slice(0, 8)) {
         const peer =
           (c.sharpPlayerId ?? '').toUpperCase() === pid
@@ -1398,13 +1418,19 @@ export class SecurityAuditBot {
             '</code> · ' +
             tgHtml(c.matchingPlays) +
             ' plays' +
-            (c.dedicatedSharedIps ? ' · DED IP <code>' + tgHtml(c.dedicatedSharedIps) + '</code>' : '') +
+            (c.dedicatedSharedIps
+              ? ' · DED IP <code>' + tgHtml(c.dedicatedSharedIps) + '</code>'
+              : '') +
             ')',
         );
       }
     }
     if (gsEdges.length === 0 && ppmLinks.length === 0) {
-      lines.push('No dedicated-IP, user-group, or synchronized co-bet edges recorded for ' + tgHtml(pid) + '.');
+      lines.push(
+        'No dedicated-IP, user-group, or synchronized co-bet edges recorded for ' +
+          tgHtml(pid) +
+          '.',
+      );
     }
 
     return {
@@ -1479,7 +1505,9 @@ export class SecurityAuditBot {
             'T) · linked to <code>' +
             tgHtml(sp.linkedFlaggedPlayers) +
             '</code>' +
-            (sp.sharedDedicatedIps ? ' via <code>' + tgHtml(sp.sharedDedicatedIps) + '</code>' : ''),
+            (sp.sharedDedicatedIps
+              ? ' via <code>' + tgHtml(sp.sharedDedicatedIps) + '</code>'
+              : ''),
         );
       }
     }
@@ -1588,7 +1616,10 @@ export class SecurityAuditBot {
       const bleeding = [...snap.profiles]
         .sort((a, b) => n(b.playerProfit) - n(a.playerProfit))
         .slice(0, 12);
-      lines.push('🏷 <b>Top Bleeding Risk Profile Templates</b> (of ' + snap.profiles.length + ')', '');
+      lines.push(
+        '🏷 <b>Top Bleeding Risk Profile Templates</b> (of ' + snap.profiles.length + ')',
+        '',
+      );
       for (const p of bleeding) {
         if (p.topWinningPlayer) quickPlayers.push(p.topWinningPlayer);
         lines.push(
@@ -1812,7 +1843,14 @@ export class SecurityAuditBot {
       html: lines.join('\n'),
       keyboard: this.playerButtonsKeyboard(
         shown.slice(0, 6).map((a) => a.playerId ?? ''),
-        [[{ text: '📥 Download cross_platform_profile_asymmetry.csv', callback_data: 'f:asymmetry' }]],
+        [
+          [
+            {
+              text: '📥 Download cross_platform_profile_asymmetry.csv',
+              callback_data: 'f:asymmetry',
+            },
+          ],
+        ],
       ),
     };
   }
@@ -1892,11 +1930,16 @@ export class SecurityAuditBot {
             ', med Δt: ' +
             tgHtml(c.medianDeltaSec || '—') +
             's)' +
-            (c.dedicatedSharedIps ? ' · DED IP <code>' + tgHtml(c.dedicatedSharedIps) + '</code>' : ''),
+            (c.dedicatedSharedIps
+              ? ' · DED IP <code>' + tgHtml(c.dedicatedSharedIps) + '</code>'
+              : ''),
         );
       }
     } else if (mode === 'issues') {
-      lines.push('⚠️ <b>Top PPM Prematch / Prop Anomaly Issues</b> (' + snap.ppmIssues.length + ')', '');
+      lines.push(
+        '⚠️ <b>Top PPM Prematch / Prop Anomaly Issues</b> (' + snap.ppmIssues.length + ')',
+        '',
+      );
       for (const it of snap.ppmIssues.slice(0, 12)) {
         if (it.playerId) quickPlayers.push(it.playerId);
         lines.push(
@@ -2345,7 +2388,9 @@ export class SecurityAuditBot {
         (snap.summary?.summaryReconciliationSegments ?? 0) +
         '</b> matched',
       '',
-      '<b>Diagnostic Root-Cause Classification (' + snap.reconciliationDiagnostics.length + ' rows):</b>',
+      '<b>Diagnostic Root-Cause Classification (' +
+        snap.reconciliationDiagnostics.length +
+        ' rows):</b>',
     ];
     for (const [cause, cnt] of [...causeCounts.entries()].sort((a, b) => b[1] - a[1])) {
       lines.push('• ' + tgHtml(cause) + ': <b>' + cnt + '</b>');
@@ -2446,9 +2491,7 @@ export class SecurityAuditBot {
       .slice(0, 6);
     const ppmIpHits = snap.ppmCoBetLinks
       .filter(
-        (c) =>
-          (c.dedicatedSharedIps ?? '').includes(q) ||
-          (c.sharedUserGroups ?? '').includes(q),
+        (c) => (c.dedicatedSharedIps ?? '').includes(q) || (c.sharedUserGroups ?? '').includes(q),
       )
       .slice(0, 6);
     if (edgeHits.length > 0 || ppmIpHits.length > 0) {
@@ -2489,8 +2532,7 @@ export class SecurityAuditBot {
     const ppmHits = snap.ppmPlayers
       .filter(
         (p) =>
-          ((p.playerId ?? '').toUpperCase().includes(qu) ||
-            (p.agent ?? '').toUpperCase() === qu) &&
+          ((p.playerId ?? '').toUpperCase().includes(qu) || (p.agent ?? '').toUpperCase() === qu) &&
           !matchedPlayers.has(p.playerId ?? ''),
       )
       .slice(0, 6);
@@ -2632,7 +2674,7 @@ export class SecurityAuditBot {
       ', days: 30, maxLogBets: 500 });';
 
     const fullCmd =
-      "await window.gsliveCollect({ partnerId: " +
+      'await window.gsliveCollect({ partnerId: ' +
       partner +
       ", from: '" +
       fromDate +
@@ -2674,7 +2716,9 @@ export class SecurityAuditBot {
     if (!(await Bun.file(fullPath).exists())) {
       await this.client.sendMessage(
         chatId,
-        '⚠️ File <code>' + tgHtml(spec.file) + '</code> is not present on disk yet. Run /runaudit first.',
+        '⚠️ File <code>' +
+          tgHtml(spec.file) +
+          '</code> is not present on disk yet. Run /runaudit first.',
       );
       return;
     }

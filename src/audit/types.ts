@@ -113,13 +113,7 @@ export interface ReportingMetadata {
 }
 
 export type TicketSettlement =
-  | 'win'
-  | 'loss'
-  | 'push'
-  | 'cashout'
-  | 'pending'
-  | 'partial'
-  | 'invalid';
+  'win' | 'loss' | 'push' | 'cashout' | 'pending' | 'partial' | 'invalid';
 
 export interface NormalizedLeg {
   betId: string;
@@ -399,7 +393,12 @@ export interface ActivityLogEntry {
   actionLabel?: string;
   summary?: string;
   changeCount?: number;
-  changes?: Array<{ field?: string; oldValue?: unknown; newValue?: unknown; [key: string]: unknown }>;
+  changes?: Array<{
+    field?: string;
+    oldValue?: unknown;
+    newValue?: unknown;
+    [key: string]: unknown;
+  }>;
   [key: string]: unknown;
 }
 

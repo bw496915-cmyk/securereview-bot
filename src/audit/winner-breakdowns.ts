@@ -243,7 +243,9 @@ function cleanSubSport(s: unknown, fallback = 'UNKNOWN'): string {
   return u || fallback;
 }
 
-export function gsLiveBetTypeOf(t: Pick<NormalizedTicket, 'legCount' | 'type' | 'hasTeaser' | 'hasIfBet' | 'hasOpenParlay'>): string {
+export function gsLiveBetTypeOf(
+  t: Pick<NormalizedTicket, 'legCount' | 'type' | 'hasTeaser' | 'hasIfBet' | 'hasOpenParlay'>,
+): string {
   if (t.hasTeaser) return 'teaser';
   if (t.hasIfBet) return 'if_bet';
   if (t.hasOpenParlay) return 'open_parlay';
@@ -292,14 +294,7 @@ function emptyBucket(spec: SliceSpec): BucketAcc {
 }
 
 function bucketKey(s: SliceSpec): string {
-  return [
-    s.dimension,
-    s.domain,
-    s.channel,
-    s.betType,
-    s.subSport,
-    s.marketId,
-  ].join('|');
+  return [s.dimension, s.domain, s.channel, s.betType, s.subSport, s.marketId].join('|');
 }
 
 function addSettledToBucket(
@@ -342,7 +337,9 @@ function bucketToRow(b: BucketAcc): WinnerBreakdownRow {
     marketLabel = topName || s.subSport || s.channel || s.betType || s.domain;
   }
   const coords = [s.channel, s.betType, s.subSport, s.marketId].filter(Boolean);
-  const sliceKey = coords.length ? `${s.domain} · ${coords.join(' · ')}` : `${s.domain} · ${s.dimension}`;
+  const sliceKey = coords.length
+    ? `${s.domain} · ${coords.join(' · ')}`
+    : `${s.domain} · ${s.dimension}`;
   return {
     dimension: s.dimension,
     domain: s.domain,
@@ -405,7 +402,16 @@ function sliceSpecsFor(
   metricScope: string,
   unitBasis: string,
 ): SliceSpec[] {
-  const base = { domain, channel: ch, betType: bt, subSport: sub, marketId: mkt, marketLabel: mktLabel, metricScope, unitBasis };
+  const base = {
+    domain,
+    channel: ch,
+    betType: bt,
+    subSport: sub,
+    marketId: mkt,
+    marketLabel: mktLabel,
+    metricScope,
+    unitBasis,
+  };
   const dims: readonly WinnerBreakdownDimension[] = [
     'channel',
     'betType',
@@ -464,7 +470,16 @@ export function buildF402OpenWinnerSlices(wagers: readonly F402OpenSliceInput[])
     const code = (w.wagerType || 'unknown').trim() || 'unknown';
     const bt = `${code} (${w.legsCount === 1 ? '1-leg' : 'multi-leg'})`;
     const sub = cleanSubSport((w.sport || '').split('/')[0], 'UNKNOWN');
-    const specs = sliceSpecsFor('fantasy402', writer, bt, sub, '', '', 'open_liability', 'open_ticket');
+    const specs = sliceSpecsFor(
+      'fantasy402',
+      writer,
+      bt,
+      sub,
+      '',
+      '',
+      'open_liability',
+      'open_ticket',
+    );
     for (const spec of specs) {
       const k = bucketKey(spec);
       let b = map.get(k);
@@ -472,7 +487,12 @@ export function buildF402OpenWinnerSlices(wagers: readonly F402OpenSliceInput[])
         b = emptyBucket(spec);
         map.set(k, b);
       }
-      addOpenToBucket(b, { risk: w.risk, toWin: w.toWin, playerId, ticketId: w.wagerNumber || `${playerId}:${w.risk}` });
+      addOpenToBucket(b, {
+        risk: w.risk,
+        toWin: w.toWin,
+        playerId,
+        ticketId: w.wagerNumber || `${playerId}:${w.risk}`,
+      });
       if (spec.marketLabel) b.marketNames.set(spec.marketLabel, 1);
     }
   }
@@ -487,9 +507,7 @@ export function buildF402OpenWinnerSlices(wagers: readonly F402OpenSliceInput[])
   };
 }
 
-export function f402OpenWagersFromReport(
-  report: Fantasy402Report,
-): F402OpenSliceInput[] {
+export function f402OpenWagersFromReport(report: Fantasy402Report): F402OpenSliceInput[] {
   return report.wagers.map((w) => ({
     playerId: w.playerId,
     wagerType: w.wagerType,
@@ -502,7 +520,9 @@ export function f402OpenWagersFromReport(
   }));
 }
 
-function extractR2StateRollup(raw: Record<string, unknown> | null | undefined): WinnerBreakdownSummary['r2StateRollup'] {
+function extractR2StateRollup(
+  raw: Record<string, unknown> | null | undefined,
+): WinnerBreakdownSummary['r2StateRollup'] {
   if (!raw || !Array.isArray(raw.states)) return null;
   const states: WinnerR2StateRow[] = [];
   for (const item of raw.states) {
@@ -528,7 +548,9 @@ function extractR2StateRollup(raw: Record<string, unknown> | null | undefined): 
   };
 }
 
-function extractF402PendingSubSports(bundle: Fantasy402Bundle | null | undefined): WinnerBreakdownSummary['f402PendingBySubSport'] {
+function extractF402PendingSubSports(
+  bundle: Fantasy402Bundle | null | undefined,
+): WinnerBreakdownSummary['f402PendingBySubSport'] {
   const lb = isRecord(bundle?.liveBets) ? bundle?.liveBets : null;
   const sum = lb && isRecord(lb.summary) ? lb.summary : null;
   const bySub = sum && isRecord(sum.bySubSport) ? sum.bySubSport : null;
@@ -586,16 +608,39 @@ export function buildWinnerBreakdowns(input: WinnerBreakdownBuildInput): WinnerB
     const legN = Math.max(1, t.legs.length);
 
     // Pure ticket-level slices: channel, betType, channel_betType (and domain)
-    const ticketDims: readonly WinnerBreakdownDimension[] = ['channel', 'betType', 'channel_betType'];
+    const ticketDims: readonly WinnerBreakdownDimension[] = [
+      'channel',
+      'betType',
+      'channel_betType',
+    ];
     const tmap = new Map<string, BucketAcc>();
-    pushSpec(tmap, { domain: 'gslive', channel: ch, betType: bt, subSport: '', marketId: '', marketLabel: '', metricScope: 'settled', unitBasis: 'ticket' }, ticketDims);
+    pushSpec(
+      tmap,
+      {
+        domain: 'gslive',
+        channel: ch,
+        betType: bt,
+        subSport: '',
+        marketId: '',
+        marketLabel: '',
+        metricScope: 'settled',
+        unitBasis: 'ticket',
+      },
+      ticketDims,
+    );
     for (const [k, b] of tmap) {
       let target = map.get(k);
       if (!target) {
         target = b;
         map.set(k, target);
       }
-      addSettledToBucket(target, { won, risk: t.bet, net: t.groupResult, playerId: t.playerId, ticketId: t.ticketId });
+      addSettledToBucket(target, {
+        won,
+        risk: t.bet,
+        net: t.groupResult,
+        playerId: t.playerId,
+        ticketId: t.ticketId,
+      });
     }
 
     // Leg-allocated slices for subSport, marketId and cross-tabs with subSport (sums equal ticket totals).
@@ -641,7 +686,13 @@ export function buildWinnerBreakdowns(input: WinnerBreakdownBuildInput): WinnerB
           target = b;
           map.set(k, target);
         }
-        addSettledToBucket(target, { won, risk: legRisk, net: legNet, playerId: t.playerId, ticketId: t.ticketId });
+        addSettledToBucket(target, {
+          won,
+          risk: legRisk,
+          net: legNet,
+          playerId: t.playerId,
+          ticketId: t.ticketId,
+        });
         target.marketNames.set(mLabel, (target.marketNames.get(mLabel) ?? 0) + 1);
       }
     }
@@ -716,7 +767,14 @@ export function buildWinnerBreakdowns(input: WinnerBreakdownBuildInput): WinnerB
         target = b;
         map.set(k, target);
       }
-      addSettledToBucket(target, { won, risk: leg.risk, net: leg.result, playerId: leg.playerId, ticketId: leg.betGroup || leg.ticket || leg.id, ev: evVal });
+      addSettledToBucket(target, {
+        won,
+        risk: leg.risk,
+        net: leg.result,
+        playerId: leg.playerId,
+        ticketId: leg.betGroup || leg.ticket || leg.id,
+        ev: evVal,
+      });
       target.marketNames.set(mLabel, (target.marketNames.get(mLabel) ?? 0) + 1);
     }
   }
@@ -837,8 +895,7 @@ export function buildWinnerBreakdowns(input: WinnerBreakdownBuildInput): WinnerB
     })
     .sort(
       (a, b) =>
-        b.gsliveCount * 10 + b.gsbuilderCount * 2 -
-        (a.gsliveCount * 10 + a.gsbuilderCount * 2),
+        b.gsliveCount * 10 + b.gsbuilderCount * 2 - (a.gsliveCount * 10 + a.gsbuilderCount * 2),
     )
     .slice(0, 20);
 
@@ -995,9 +1052,27 @@ export function buildWinnerBreakdownsHtml(report: WinnerBreakdownReport): string
   const s = report.summary;
   // Compact array payload for client-side filtering (all rows embedded so offline HTML works with zero server).
   const compact = report.rows.map((r) => [
-    r.dimension, r.domain, r.channel, r.betType, r.subSport, r.marketId, r.marketLabel,
-    r.metricScope, r.unitBasis, r.count, r.wins, r.losses, r.winRate, r.riskUsd, r.playerNetUsd,
-    r.bookHoldPct, r.openRiskUsd, r.openToWinUsd, r.evSumUsd, r.customers, r.sampleFlag,
+    r.dimension,
+    r.domain,
+    r.channel,
+    r.betType,
+    r.subSport,
+    r.marketId,
+    r.marketLabel,
+    r.metricScope,
+    r.unitBasis,
+    r.count,
+    r.wins,
+    r.losses,
+    r.winRate,
+    r.riskUsd,
+    r.playerNetUsd,
+    r.bookHoldPct,
+    r.openRiskUsd,
+    r.openToWinUsd,
+    r.evSumUsd,
+    r.customers,
+    r.sampleFlag,
   ]);
   const cardsHtml = s.domainCards
     .map(
@@ -1021,20 +1096,22 @@ export function buildWinnerBreakdownsHtml(report: WinnerBreakdownReport): string
     .join('');
 
   const pendHtml = s.f402PendingBySubSport
-    ? `<h2>🔵 Fantasy402 Pending Liability by Sub-Sport (/Report/Pending)</h2><div class="card" style="overflow-x:auto"><table><thead><tr><th>Sub-Sport</th><th>Games</th><th>Pending Wagered</th><th>To Win</th><th>Risk Share</th></tr></thead><tbody>${
-        s.f402PendingBySubSport.rows
-          .slice(0, 25)
-          .map((r) => `<tr><td><b>${esc(r.subSport)}</b></td><td>${r.games}</td><td>${fmtMoney(r.wageredUsd)}</td><td>${fmtMoney(r.toWinUsd)}</td><td>${r.riskSharePct}%</td></tr>`)
-          .join('')
-      }</tbody></table></div>`
+    ? `<h2>🔵 Fantasy402 Pending Liability by Sub-Sport (/Report/Pending)</h2><div class="card" style="overflow-x:auto"><table><thead><tr><th>Sub-Sport</th><th>Games</th><th>Pending Wagered</th><th>To Win</th><th>Risk Share</th></tr></thead><tbody>${s.f402PendingBySubSport.rows
+        .slice(0, 25)
+        .map(
+          (r) =>
+            `<tr><td><b>${esc(r.subSport)}</b></td><td>${r.games}</td><td>${fmtMoney(r.wageredUsd)}</td><td>${fmtMoney(r.toWinUsd)}</td><td>${r.riskSharePct}%</td></tr>`,
+        )
+        .join('')}</tbody></table></div>`
     : '';
 
   const r2Html = s.r2StateRollup
-    ? `<h2>📦 R2 wagers-by-state gsLive State Cross-Check (independent window)</h2><div class="card" style="overflow-x:auto"><div class="muted">Captured ${esc(s.r2StateRollup.capturedAt ?? '')} · Window ${esc(s.r2StateRollup.windowText)}</div><table><thead><tr><th>Wager State</th><th>Wagers</th><th>Legs</th><th>Leg Risk</th><th>Leg Net Result</th><th>Grade Lag P50 (min)</th></tr></thead><tbody>${
-        s.r2StateRollup.states
-          .map((r) => `<tr><td><code>${esc(r.state)}</code></td><td>${r.wagers.toLocaleString('en-US')}</td><td>${r.legs.toLocaleString('en-US')}</td><td>${fmtMoney(r.legRiskUsd)}</td><td>${fmtMoney(r.legResultUsd)}</td><td>${r.gradeLagP50 ?? '—'}</td></tr>`)
-          .join('')
-      }</tbody></table></div>`
+    ? `<h2>📦 R2 wagers-by-state gsLive State Cross-Check (independent window)</h2><div class="card" style="overflow-x:auto"><div class="muted">Captured ${esc(s.r2StateRollup.capturedAt ?? '')} · Window ${esc(s.r2StateRollup.windowText)}</div><table><thead><tr><th>Wager State</th><th>Wagers</th><th>Legs</th><th>Leg Risk</th><th>Leg Net Result</th><th>Grade Lag P50 (min)</th></tr></thead><tbody>${s.r2StateRollup.states
+        .map(
+          (r) =>
+            `<tr><td><code>${esc(r.state)}</code></td><td>${r.wagers.toLocaleString('en-US')}</td><td>${r.legs.toLocaleString('en-US')}</td><td>${fmtMoney(r.legRiskUsd)}</td><td>${fmtMoney(r.legResultUsd)}</td><td>${r.gradeLagP50 ?? '—'}</td></tr>`,
+        )
+        .join('')}</tbody></table></div>`
     : '';
 
   const dimOptions = WINNER_BREAKDOWN_DIMENSIONS.map(

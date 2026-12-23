@@ -47,7 +47,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function defaultAuditOutDir(env: McpEnv = process.env): string {
-  return env.AUDIT_OUT_DIR?.trim() || join(import.meta.dir, '..', '..', 'reports', 'audit', 'latest');
+  return (
+    env.AUDIT_OUT_DIR?.trim() || join(import.meta.dir, '..', '..', 'reports', 'audit', 'latest')
+  );
 }
 
 function errorResponse(id: unknown, code: number, message: string): Record<string, unknown> {
@@ -58,7 +60,11 @@ function okResponse(id: unknown, result: unknown): Record<string, unknown> {
   return { jsonrpc: '2.0', id: id ?? null, result };
 }
 
-function toolTextResult(text: string, isError: boolean, structured?: Record<string, unknown>): Record<string, unknown> {
+function toolTextResult(
+  text: string,
+  isError: boolean,
+  structured?: Record<string, unknown>,
+): Record<string, unknown> {
   return {
     content: [{ type: 'text', text }],
     ...(structured ? { structuredContent: structured } : {}),
@@ -131,7 +137,8 @@ export function createAuditMcpRequestHandler(options: AuditMcpServerOptions = {}
         return okResponse(id, { tools: AUDIT_TOOL_DEFINITIONS });
       case 'tools/call': {
         const name = typeof params.name === 'string' ? params.name : '';
-        if (!name) return errorResponse(id, -32602, 'Invalid params: tools/call requires params.name');
+        if (!name)
+          return errorResponse(id, -32602, 'Invalid params: tools/call requires params.name');
         const rawArgs = params.arguments;
         if (rawArgs !== undefined && !isRecord(rawArgs)) {
           return okResponse(id, toolTextResult('Tool arguments must be a JSON object.', true));
@@ -144,10 +151,7 @@ export function createAuditMcpRequestHandler(options: AuditMcpServerOptions = {}
             fetch: options.fetch,
           });
           const structured = isRecord(result) ? result : undefined;
-          return okResponse(
-            id,
-            toolTextResult(JSON.stringify(result, null, 2), false, structured),
-          );
+          return okResponse(id, toolTextResult(JSON.stringify(result, null, 2), false, structured));
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
           return okResponse(id, toolTextResult(message, true));
@@ -160,7 +164,9 @@ export function createAuditMcpRequestHandler(options: AuditMcpServerOptions = {}
 
   return {
     handleMessage: handleSingle,
-    handleLine: async (line: string): Promise<Record<string, unknown> | Record<string, unknown>[] | null> => {
+    handleLine: async (
+      line: string,
+    ): Promise<Record<string, unknown> | Record<string, unknown>[] | null> => {
       const trimmed = line.trim();
       if (!trimmed) return null;
       let parsed: unknown;
@@ -193,7 +199,9 @@ export interface RunningAuditMcpServer {
  * Run an MCP JSON-RPC 2.0 server over newline-delimited stdio.
  * Never writes non-JSON lines to the output stream (stdout stays protocol-clean).
  */
-export function startAuditMcpStdioServer(options: AuditMcpServerOptions = {}): RunningAuditMcpServer {
+export function startAuditMcpStdioServer(
+  options: AuditMcpServerOptions = {},
+): RunningAuditMcpServer {
   const input = options.input ?? process.stdin;
   const output = options.output ?? process.stdout;
   const handler = createAuditMcpRequestHandler(options);

@@ -55,7 +55,10 @@ function ticketInWindow(ticket: NormalizedTicket, from?: number, to?: number): b
   );
 }
 
-function minMaxTime(tickets: readonly NormalizedTicket[]): { from: string | null; to: string | null } {
+function minMaxTime(tickets: readonly NormalizedTicket[]): {
+  from: string | null;
+  to: string | null;
+} {
   let min = Number.POSITIVE_INFINITY;
   let max = Number.NEGATIVE_INFINITY;
   for (const ticket of tickets) {
@@ -105,7 +108,11 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     reportFrom !== undefined && reportTo !== undefined && loaded.summaryReport.length > 0
       ? reconcileSummaryReport(tickets, loaded.summaryReport, reportFrom, reportTo)
       : null;
-  const playerStatistics = buildPlayerStatistics(tickets, playerScores, options.minTicketsForPlayer);
+  const playerStatistics = buildPlayerStatistics(
+    tickets,
+    playerScores,
+    options.minTicketsForPlayer,
+  );
   const playerPatterns = buildPlayerPatterns(tickets, playerScores, accountLinkage, linkageReport);
   const patternCatalog = buildPatternCatalog(playerPatterns);
   const patternArchetypes = buildPatternArchetypes(playerPatterns);
@@ -151,7 +158,9 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     ? await loadFantasy402Bundle(options.fantasy402Dir)
     : null;
   const fantasy402Report = buildFantasy402Report(fantasy402Bundle, {
-    gslivePlayers: new Map(playerScores.map((p) => [p.playerId.toUpperCase(), { severity: p.severity }])),
+    gslivePlayers: new Map(
+      playerScores.map((p) => [p.playerId.toUpperCase(), { severity: p.severity }]),
+    ),
     gsbuilderPlayers: new Map(
       (ppmReport?.players ?? []).map((p) => [p.playerId.toUpperCase(), { severity: p.severity }]),
     ),
@@ -171,22 +180,27 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
       playerScores.map((p) => [p.playerId.toUpperCase(), p as unknown as Record<string, unknown>]),
     ),
     gsBetlog: new Map(
-      betlogMetaReport.players.map(
-        (p) => [p.playerId.toUpperCase(), p as unknown as Record<string, unknown>],
-      ),
+      betlogMetaReport.players.map((p) => [
+        p.playerId.toUpperCase(),
+        p as unknown as Record<string, unknown>,
+      ]),
     ),
     gsPatterns: new Map(
-      playerPatterns.map(
-        (p) => [p.playerId.toUpperCase(), p as unknown as Record<string, unknown>],
-      ),
+      playerPatterns.map((p) => [
+        p.playerId.toUpperCase(),
+        p as unknown as Record<string, unknown>,
+      ]),
     ),
     gsBuilderPlayers: new Map(
-      (ppmReport?.players ?? []).map(
-        (p) => [p.playerId.toUpperCase(), p as unknown as Record<string, unknown>],
-      ),
+      (ppmReport?.players ?? []).map((p) => [
+        p.playerId.toUpperCase(),
+        p as unknown as Record<string, unknown>,
+      ]),
     ),
   });
-  const fromLabel = options.from ? new Date(options.from * 1000).toISOString().slice(0, 16) : 'start';
+  const fromLabel = options.from
+    ? new Date(options.from * 1000).toISOString().slice(0, 16)
+    : 'start';
   const toLabel = options.to ? new Date(options.to * 1000).toISOString().slice(0, 16) : 'latest';
   const winnerBreakdownReport = buildWinnerBreakdowns({
     gsLiveTickets: tickets,
@@ -297,7 +311,8 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     agentCount: agentSummary.length,
     deterministicIssues: issues.length,
     playerAlerts: playerScores.filter(
-      (score) => score.severity === 'high' || score.severity === 'medium' || score.severity === 'low',
+      (score) =>
+        score.severity === 'high' || score.severity === 'medium' || score.severity === 'low',
     ).length,
     pricingExceptions: marketScores.filter((score) => score.severity !== 'none').length,
     analysisFrom: windowTimes.from,

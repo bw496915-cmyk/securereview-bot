@@ -74,7 +74,8 @@ export function loadBotConfig(): BotAuditConfig {
   return {
     dataDir: defaultDataDir(),
     outDir: resolve(
-      process.env.AUDIT_OUT_DIR || join(import.meta.dirname, '..', '..', 'reports', 'audit', 'latest'),
+      process.env.AUDIT_OUT_DIR ||
+        join(import.meta.dirname, '..', '..', 'reports', 'audit', 'latest'),
     ),
     gsBuilderDir,
     ppmDir: gsBuilderDir,
@@ -138,9 +139,7 @@ export class AuditWorkspace {
 
   async getOutputs(force = false): Promise<AuditOutputs> {
     const fresh =
-      this.outputs !== null &&
-      Date.now() - this.loadedAt < this.config.cacheTtlMs &&
-      !force;
+      this.outputs !== null && Date.now() - this.loadedAt < this.config.cacheTtlMs && !force;
     if (fresh && this.outputs) return this.outputs;
     await this.refresh(false);
     if (!this.outputs) throw new Error('Audit did not return outputs');

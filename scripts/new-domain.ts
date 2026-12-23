@@ -45,14 +45,16 @@ function normalizeId(raw: string): string {
   return id;
 }
 
-function renderAdapterSource(options: Required<Pick<ScaffoldDomainOptions, 'id'>> & {
-  label: string;
-  host: string;
-  origin: string;
-  emoji: string;
-  aliases: readonly string[];
-  description: string;
-}): string {
+function renderAdapterSource(
+  options: Required<Pick<ScaffoldDomainOptions, 'id'>> & {
+    label: string;
+    host: string;
+    origin: string;
+    emoji: string;
+    aliases: readonly string[];
+    description: string;
+  },
+): string {
   const { id, label, host, origin, emoji, aliases, description } = options;
   const adapterName = camelCase(id) + 'Adapter';
   return `import { recordNumber, type DomainAdapter } from './types.ts';
@@ -168,7 +170,9 @@ export function scaffoldDomain(
     throw new Error(`domains registry not found at ${domainsPath}`);
   }
   if (!options.force && (existsSync(adapterPath) || existsSync(testPath))) {
-    throw new Error(`Adapter for "${id}" already exists. Pass --force to overwrite scaffold files.`);
+    throw new Error(
+      `Adapter for "${id}" already exists. Pass --force to overwrite scaffold files.`,
+    );
   }
 
   const adapterContent = renderAdapterSource({
@@ -200,7 +204,8 @@ export function scaffoldDomain(
       if (importsEnd < 0) {
         throw new Error('Missing // @domain-adapter-imports:end marker in src/audit/domains.ts');
       }
-      domainsSource = domainsSource.slice(0, importsEnd) + importLine + '\n' + domainsSource.slice(importsEnd);
+      domainsSource =
+        domainsSource.slice(0, importsEnd) + importLine + '\n' + domainsSource.slice(importsEnd);
     }
     if (!domainsSource.includes(adapterEntry.trim())) {
       const registryMarker = '// @domain-adapters:end';
@@ -208,7 +213,11 @@ export function scaffoldDomain(
       if (registryEnd < 0) {
         throw new Error('Missing // @domain-adapters:end marker in src/audit/domains.ts');
       }
-      domainsSource = domainsSource.slice(0, registryEnd) + adapterEntry + '\n' + domainsSource.slice(registryEnd);
+      domainsSource =
+        domainsSource.slice(0, registryEnd) +
+        adapterEntry +
+        '\n' +
+        domainsSource.slice(registryEnd);
     }
     writeFileSync(domainsPath, domainsSource, 'utf8');
   }
@@ -263,9 +272,7 @@ export function parseArgs(argv: readonly string[]): ParsedScaffoldArgs {
   }
   const id = positional[0];
   if (!id) {
-    throw new Error(
-      'Missing domain id. Run "bun scripts/new-domain.ts --help" for usage.',
-    );
+    throw new Error('Missing domain id. Run "bun scripts/new-domain.ts --help" for usage.');
   }
   return { id, ...options, help };
 }
@@ -315,7 +322,9 @@ export function runNewDomainCli(
   console.log('');
   console.log('Next steps:');
   console.log('  1. Implement domain-specific analyzer/rollup logic in the adapter rollup hooks.');
-  console.log('  2. Add input loading/collector metadata if this domain has its own export folder or collector script.');
+  console.log(
+    '  2. Add input loading/collector metadata if this domain has its own export folder or collector script.',
+  );
   console.log('  3. Add custom bot sub-view routing in src/bot/audit-handlers.ts if needed.');
   console.log('  4. Update README.md and .env.example for the new domain.');
   console.log('  5. Run: bun run verify');

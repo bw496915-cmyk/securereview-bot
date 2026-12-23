@@ -100,14 +100,19 @@ export function helpText(): string {
     '  --to <iso|unix>      Optional analysis-window end',
     '  --report-from <iso|unix>  Report snapshot window start for reconciliation',
     '  --report-to <iso|unix>    Report snapshot window end for reconciliation',
-    '  --min-player <n>     Minimum tickets for player FDR testing (default: ' + AUDIT_DEFAULTS.minTicketsForPlayer + ')',
-    '  --min-market <n>     Minimum tickets for market tests (default: ' + AUDIT_DEFAULTS.minTicketsForMarket + ')',
+    '  --min-player <n>     Minimum tickets for player FDR testing (default: ' +
+      AUDIT_DEFAULTS.minTicketsForPlayer +
+      ')',
+    '  --min-market <n>     Minimum tickets for market tests (default: ' +
+      AUDIT_DEFAULTS.minTicketsForMarket +
+      ')',
     '  --watch              Re-run when input files change',
     '  --fail-on-reconciliation  Exit with code 2 when player or summary reconciliation has mismatches',
     '  --help, -h           Show this help',
     '',
     'Domain adapters:',
-    '  Registered domains: ' + AUDIT_DOMAIN_LIST.map((spec) => `${spec.id} (/${spec.id})`).join(', '),
+    '  Registered domains: ' +
+      AUDIT_DOMAIN_LIST.map((spec) => `${spec.id} (/${spec.id})`).join(', '),
     '  new-domain <id>      Scaffold an adapter + test and register it in src/audit/domains.ts',
     '                       (same as "bun scripts/new-domain.ts <id>")',
     '  new-domain --help    Show scaffold options (--label, --host, --origin, --aliases, --dry-run, ...)',
@@ -130,16 +135,95 @@ export function helpText(): string {
 function logSummary(outputs: Awaited<ReturnType<typeof runAudit>>): void {
   const { summary } = outputs;
   console.log('Audit complete');
-  console.log('  tickets: ' + summary.tickets + ' | settled: ' + summary.settledTickets + ' | scored: ' + summary.scoredTickets);
-  console.log('  players scored: ' + summary.scoredPlayers + ' | player alerts: ' + summary.playerAlerts + ' | agents: ' + summary.agentCount);
-  console.log('  evidence rows: ' + summary.playerEvidenceRows + ' | dossiers: ' + summary.dossierCount + ' | pricing exceptions: ' + summary.pricingExceptions + ' | deterministic issues: ' + summary.deterministicIssues);
-  console.log('  forensic rows: ' + summary.forensicRows + ' | linkage rows: ' + summary.accountLinkageRows + ' | reconciliation diagnostics: ' + summary.reconciliationDiagnosticRows);
-  console.log('  statistics rows: ' + summary.statisticsRows + ' | summary recon segments: ' + summary.summaryReconciliationSegments + ' | summary recon mismatches: ' + summary.summaryReconciliationMismatches);
-  console.log('  pattern rows: ' + summary.patternRows + ' | replay cutoffs: ' + summary.replayCutoffs + ' | replay alerts: ' + summary.replayAlertInstances + ' | replay snapshots: ' + summary.replaySnapshotRows);
-  console.log('  pattern model backtest AUC: ' + summary.predictionBacktestAuc.toFixed(3) + ' | snapshot model backtest AUC: ' + summary.snapshotPredictionBacktestAuc.toFixed(3));
-  console.log('  settlement coverage: ' + summary.settlementCovered + '/' + summary.settlementLegs + ' (' + (summary.settlementCoverageRate * 100).toFixed(1) + '%) | settlement mismatches: ' + summary.settlementMismatches);
-  console.log('  CLV snapshots: ' + summary.clvSnapshots + ' | CLV matched legs: ' + summary.clvMatchedLegs + ' | CLV coverage: ' + (summary.clvCoverageRate * 100).toFixed(1) + '% | avg CLV: ' + (summary.clvAverage * 100).toFixed(2) + '%');
-  console.log('  market registry: ' + summary.registryTemplates + ' templates | observed markets: ' + summary.registryObservedMarkets + ' | supported: ' + summary.registrySupportedObservedMarkets + ' | unsupported: ' + summary.registryUnsupportedObservedMarkets);
+  console.log(
+    '  tickets: ' +
+      summary.tickets +
+      ' | settled: ' +
+      summary.settledTickets +
+      ' | scored: ' +
+      summary.scoredTickets,
+  );
+  console.log(
+    '  players scored: ' +
+      summary.scoredPlayers +
+      ' | player alerts: ' +
+      summary.playerAlerts +
+      ' | agents: ' +
+      summary.agentCount,
+  );
+  console.log(
+    '  evidence rows: ' +
+      summary.playerEvidenceRows +
+      ' | dossiers: ' +
+      summary.dossierCount +
+      ' | pricing exceptions: ' +
+      summary.pricingExceptions +
+      ' | deterministic issues: ' +
+      summary.deterministicIssues,
+  );
+  console.log(
+    '  forensic rows: ' +
+      summary.forensicRows +
+      ' | linkage rows: ' +
+      summary.accountLinkageRows +
+      ' | reconciliation diagnostics: ' +
+      summary.reconciliationDiagnosticRows,
+  );
+  console.log(
+    '  statistics rows: ' +
+      summary.statisticsRows +
+      ' | summary recon segments: ' +
+      summary.summaryReconciliationSegments +
+      ' | summary recon mismatches: ' +
+      summary.summaryReconciliationMismatches,
+  );
+  console.log(
+    '  pattern rows: ' +
+      summary.patternRows +
+      ' | replay cutoffs: ' +
+      summary.replayCutoffs +
+      ' | replay alerts: ' +
+      summary.replayAlertInstances +
+      ' | replay snapshots: ' +
+      summary.replaySnapshotRows,
+  );
+  console.log(
+    '  pattern model backtest AUC: ' +
+      summary.predictionBacktestAuc.toFixed(3) +
+      ' | snapshot model backtest AUC: ' +
+      summary.snapshotPredictionBacktestAuc.toFixed(3),
+  );
+  console.log(
+    '  settlement coverage: ' +
+      summary.settlementCovered +
+      '/' +
+      summary.settlementLegs +
+      ' (' +
+      (summary.settlementCoverageRate * 100).toFixed(1) +
+      '%) | settlement mismatches: ' +
+      summary.settlementMismatches,
+  );
+  console.log(
+    '  CLV snapshots: ' +
+      summary.clvSnapshots +
+      ' | CLV matched legs: ' +
+      summary.clvMatchedLegs +
+      ' | CLV coverage: ' +
+      (summary.clvCoverageRate * 100).toFixed(1) +
+      '% | avg CLV: ' +
+      (summary.clvAverage * 100).toFixed(2) +
+      '%',
+  );
+  console.log(
+    '  market registry: ' +
+      summary.registryTemplates +
+      ' templates | observed markets: ' +
+      summary.registryObservedMarkets +
+      ' | supported: ' +
+      summary.registrySupportedObservedMarkets +
+      ' | unsupported: ' +
+      summary.registryUnsupportedObservedMarkets,
+  );
   if ((summary.ppmLegs ?? 0) > 0) {
     console.log(
       '  gsBuilder (PPM) domain: ' +

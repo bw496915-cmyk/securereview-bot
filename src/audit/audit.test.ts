@@ -357,7 +357,15 @@ describe('extended deterministic checks', () => {
   });
 
   test('flags extreme opening-to-final odds movement', () => {
-    const [ticket] = normalized([rawBet({ fVal: '2', fVal_new: '5', betGroupFinalOdds: '5', betGroupToWin: '400', betGroupResult: '400' })]);
+    const [ticket] = normalized([
+      rawBet({
+        fVal: '2',
+        fVal_new: '5',
+        betGroupFinalOdds: '5',
+        betGroupToWin: '400',
+        betGroupResult: '400',
+      }),
+    ]);
     if (!ticket) throw new Error('missing ticket');
     const codes = checkExtremeOddsMovement(ticket).map((item) => item.code);
     expect(codes).toContain('EXTREME_ODDS_MOVEMENT');
@@ -1196,18 +1204,46 @@ describe('deep forensics and diagnostics', () => {
 
   test('resolves domain market metadata into the registry', () => {
     const templates = {
-      '5': { description: 'TOTAL', category: 'Main Lines', behavior: 5, isTotal: true, hasFigure: true },
-      '88': { description: 'TOTAL PLAYER RECEIVING YDS', category: 'Player Props', behavior: 74, isPlayerProp: true, hasFigure: true },
-      '999': { description: 'CUSTOM SPREAD', category: 'Main Lines', behavior: 6, isSpread: true, hasFigure: true },
-      '347': { description: '30 MINUTE RESULT', category: 'Game Props', behavior: 1, isMoneyLine: true, isThreeWay: true },
+      '5': {
+        description: 'TOTAL',
+        category: 'Main Lines',
+        behavior: 5,
+        isTotal: true,
+        hasFigure: true,
+      },
+      '88': {
+        description: 'TOTAL PLAYER RECEIVING YDS',
+        category: 'Player Props',
+        behavior: 74,
+        isPlayerProp: true,
+        hasFigure: true,
+      },
+      '999': {
+        description: 'CUSTOM SPREAD',
+        category: 'Main Lines',
+        behavior: 6,
+        isSpread: true,
+        hasFigure: true,
+      },
+      '347': {
+        description: '30 MINUTE RESULT',
+        category: 'Game Props',
+        behavior: 1,
+        isMoneyLine: true,
+        isThreeWay: true,
+      },
     };
     expect(resolveMarketRule('5', templates['5']).ruleKey).toBe('total');
     expect(resolveMarketRule('88', templates['88']).requires).toBe('player_stat_feed');
     expect(resolveMarketRule('999', templates['999']).ruleKey).toBe('generic_spread');
     expect(resolveMarketRule('16', undefined).ruleKey).toBe('exact_score');
     expect(resolveMarketRule('60', undefined).ruleKey).toBe('winning_margin_band');
-    expect(resolveMarketRule('347', templates['347']).ruleKey).toBe('period_or_component_three_way');
-    expect(resolveMarketRule('347', templates['347']).requires).toBe('period_or_component_score_feed');
+    expect(resolveMarketRule('347', templates['347']).ruleKey).toBe(
+      'period_or_component_three_way',
+    );
+    expect(resolveMarketRule('347', templates['347']).requires).toBe(
+      'period_or_component_score_feed',
+    );
     const built = buildMarketRegistry(templates, {
       '5': { legs: 10, covered: 8, matched: 8, mismatches: 0, skipped: 2 },
     });
@@ -1276,7 +1312,9 @@ describe('deep forensics and diagnostics', () => {
     expect(report.clusters[0]?.members).toContain('BREN1023');
     expect(report.clusters[0]?.members).toContain('BREN1005');
     expect(report.clusters[0]?.members).not.toContain('OTHER99');
-    expect(report.shadowPeers.some((s) => s.playerId === 'BREN1005' && s.role === 'profitable_shadow')).toBe(true);
+    expect(
+      report.shadowPeers.some((s) => s.playerId === 'BREN1005' && s.role === 'profitable_shadow'),
+    ).toBe(true);
 
     const accountLinkage = buildAccountLinkage(tickets, scores);
     const patterns = buildPlayerPatterns(tickets, scores, accountLinkage, report);
@@ -1306,9 +1344,15 @@ describe('deep forensics and diagnostics', () => {
     expect(ringCat?.alertLift).toBeGreaterThan(1);
 
     const archetypes = buildPatternArchetypes(patterns);
-    expect(archetypes.some((a) => a.archetype === 'syndicate_ring_member' && a.shadowRingCount === 1)).toBe(true);
+    expect(
+      archetypes.some((a) => a.archetype === 'syndicate_ring_member' && a.shadowRingCount === 1),
+    ).toBe(true);
     const cooccurrence = buildPatternCooccurrence(patterns);
-    expect(cooccurrence.some((c) => c.patternA === 'dedicated_ip_linked' && c.patternB === 'ring_member')).toBe(true);
+    expect(
+      cooccurrence.some(
+        (c) => c.patternA === 'dedicated_ip_linked' && c.patternB === 'ring_member',
+      ),
+    ).toBe(true);
   });
 
   test('parses PPM calcTime CSVs, scores cross-platform players, and detects +EV and payout anomalies', () => {
@@ -1349,7 +1393,9 @@ describe('deep forensics and diagnostics', () => {
     }
     const sharpLegs = parsePpmCsvText(sharpCsvRows.join('\n'));
     const gsPeer = scorePlayers(
-      normalized(history(17, 3).map((r) => ({ ...r, partnerUserID: 'AE119_0', agent: 'ANTEATER' }))),
+      normalized(
+        history(17, 3).map((r) => ({ ...r, partnerUserID: 'AE119_0', agent: 'ANTEATER' })),
+      ),
       options,
     );
     const sharpReport = buildPpmReport(sharpLegs, 1, gsPeer);
@@ -1367,7 +1413,11 @@ describe('deep forensics and diagnostics', () => {
     expect(indexHtml).toContain('gsBuilder Sharp Player Dossiers Showcase');
     expect(indexHtml).toContain('player_prop');
 
-    const dossierHtml = buildPpmDossierHtml(sharpReport.sharpPlayers[0]!, sharpReport, gsliveDossierSet);
+    const dossierHtml = buildPpmDossierHtml(
+      sharpReport.sharpPlayers[0]!,
+      sharpReport,
+      gsliveDossierSet,
+    );
     expect(dossierHtml).toContain('SHARP_PPM');
     expect(dossierHtml).toContain('211987230');
     expect(dossierHtml).toContain('88');
@@ -1413,10 +1463,29 @@ describe('deep forensics and diagnostics', () => {
       '"Buckeye 2","211987300"," FOLLOWER1  (OTHER) ","OTHER","602","952","Football / NFL","Game / TD","100","200","22:00:20 12/14/2026","parlay","852","0","FOLLOWER1","200","-2.0","200","Game","TD","2630","1","0.5","23:55:00 12/14/2026","win","Accept if increase"',
     ];
     const gsIpTickets = normalized([
-      rawBet({ partnerUserID: 'BURST7', agent: 'FRANK', ipAddress: '174.221.190.208', id: 'ip-1', betGroupId: 'ip-g1' }),
-      rawBet({ partnerUserID: 'LEADER1', agent: 'FRANK', ipAddress: '174.221.190.208', id: 'ip-2', betGroupId: 'ip-g2' }),
+      rawBet({
+        partnerUserID: 'BURST7',
+        agent: 'FRANK',
+        ipAddress: '174.221.190.208',
+        id: 'ip-1',
+        betGroupId: 'ip-g1',
+      }),
+      rawBet({
+        partnerUserID: 'LEADER1',
+        agent: 'FRANK',
+        ipAddress: '174.221.190.208',
+        id: 'ip-2',
+        betGroupId: 'ip-g2',
+      }),
     ]);
-    const cobetReport = buildPpmReport(parsePpmCsvText(cobetRows.join('\n')), 1, gsPeer, {}, null, gsIpTickets);
+    const cobetReport = buildPpmReport(
+      parsePpmCsvText(cobetRows.join('\n')),
+      1,
+      gsPeer,
+      {},
+      null,
+      gsIpTickets,
+    );
     const leaderLink = cobetReport.coBetLinks?.find(
       (r) => r.sharpPlayerId === 'BURST7' && r.peerPlayerId === 'LEADER1',
     );
@@ -1429,7 +1498,12 @@ describe('deep forensics and diagnostics', () => {
     expect(cobetReport.coBetEvidence?.length).toBeGreaterThan(0);
     expect(cobetReport.coBetEvidence?.[0]?.priceImpact).toBe('same_price');
     expect(cobetReport.coBetChains?.length).toBeGreaterThan(0);
-    expect(cobetReport.sharpPlayers.some((p) => p.playerId === 'LEADER1' && p.qualificationChannels.includes('syndicate_linked_peer'))).toBe(true);
+    expect(
+      cobetReport.sharpPlayers.some(
+        (p) =>
+          p.playerId === 'LEADER1' && p.qualificationChannels.includes('syndicate_linked_peer'),
+      ),
+    ).toBe(true);
     const showcaseHtml = buildPpmDossierIndexHtml(cobetReport, gsliveDossierSet);
     expect(showcaseHtml).toContain('Matching-Play Lead/Lag');
     expect(showcaseHtml).toContain('Directed Firing-Order Syndicate Chains');
@@ -1508,7 +1582,9 @@ describe('CSV writer', () => {
     const newline = 'x' + String.fromCharCode(10) + 'y';
     const rows = [{ name: 'A,B', note: 'He said "hi"', line: newline }];
     const csv = toCsv(['name', 'note', 'line'] as const, rows);
-    expect(csv).toBe('name,note,line\r\n"A,B","He said ""hi""","x' + String.fromCharCode(10) + 'y"\r\n');
+    expect(csv).toBe(
+      'name,note,line\r\n"A,B","He said ""hi""","x' + String.fromCharCode(10) + 'y"\r\n',
+    );
   });
 });
 
@@ -1549,7 +1625,13 @@ describe('Betlog metadata, profile templates, bot-delays & deep bundle pull-in',
             m: 5,
             sk: '1',
             lim: 200,
-            lg: { m: 1, s: [[1, 2], [2, 3]] },
+            lg: {
+              m: 1,
+              s: [
+                [1, 2],
+                [2, 3],
+              ],
+            },
             ms: 1,
           }),
           supplementalConfirmation: JSON.stringify({
@@ -1619,7 +1701,14 @@ describe('Betlog metadata, profile templates, bot-delays & deep bundle pull-in',
         summary: [],
         bets,
         betLogs: {
-          'b-switch-1': [{ time: 1797138010, action: 'BET_ACCEPTED', admin: 'system', message: 'Accepted after 5.45s hold' }],
+          'b-switch-1': [
+            {
+              time: 1797138010,
+              action: 'BET_ACCEPTED',
+              admin: 'system',
+              message: 'Accepted after 5.45s hold',
+            },
+          ],
         },
         eventLogs: {
           'b-switch-1': [
@@ -1663,7 +1752,10 @@ describe('Betlog metadata, profile templates, bot-delays & deep bundle pull-in',
         ],
       };
 
-      await writeFile(join(dir, 'gslive-audit-bundle-2026-12-22.json'), JSON.stringify(bundlePayload));
+      await writeFile(
+        join(dir, 'gslive-audit-bundle-2026-12-22.json'),
+        JSON.stringify(bundlePayload),
+      );
       const loaded = await loadInput(dir);
 
       expect(loaded.rawBets).toHaveLength(3);
@@ -1706,7 +1798,14 @@ describe('Betlog metadata, profile templates, bot-delays & deep bundle pull-in',
       ].join('\n');
       const ppmRep = buildPpmReport(parsePpmCsvText(ppmCsv), 1, scores, {}, null, tickets);
       const microRep = buildMicrostructureReport(tickets, scores, undefined, ppmRep);
-      const betlogReport = buildBetlogMetaReport(tickets, scores, loaded, undefined, ppmRep, microRep);
+      const betlogReport = buildBetlogMetaReport(
+        tickets,
+        scores,
+        loaded,
+        undefined,
+        ppmRep,
+        microRep,
+      );
 
       expect(betlogReport.summary.profileSwitchPlayers).toBe(1);
       expect(betlogReport.summary.elevatedBotDelayPlayers).toBe(1);
@@ -1746,7 +1845,14 @@ describe('Betlog metadata, profile templates, bot-delays & deep bundle pull-in',
           generatedAt: new Date().toISOString(),
           dataDir: dir,
           outDir: dir,
-          inputFiles: { bets: [], events: 'bundle', metadata: 'bundle', bundles: ['bundle.json'], users: 'none', summary: 'none' },
+          inputFiles: {
+            bets: [],
+            events: 'bundle',
+            metadata: 'bundle',
+            bundles: ['bundle.json'],
+            users: 'none',
+            summary: 'none',
+          },
           rawLegs: 3,
           duplicateLegsSkipped: 0,
           tickets: tickets.length,
@@ -1881,7 +1987,9 @@ describe('gsLive & gsBuilder domain split', () => {
       const dossierHtml = buildPpmDossierHtml(sharp, ppmRep, new Set(['SHARP1']));
       expect(dossierHtml).toContain('gsBuilder Dossiers');
       expect(dossierHtml).toContain('Peer gsBuilder P&amp;L');
-      expect(dossierHtml).toContain('https://ppm.sportswidgets.pro/manager-tools/#/events/bet-history?');
+      expect(dossierHtml).toContain(
+        'https://ppm.sportswidgets.pro/manager-tools/#/events/bet-history?',
+      );
       expect(dossierHtml).toContain('eventId=211987300');
     }
   });

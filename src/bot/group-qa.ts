@@ -1,11 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import {
-  extractPpmChainId,
-  extractRingClusterId,
-  isRingOrChainId,
-} from '../audit/cluster-id.ts';
+import { extractPpmChainId, extractRingClusterId, isRingOrChainId } from '../audit/cluster-id.ts';
 import {
   AUDIT_DOMAIN_LIST,
   detectDomainInText,
@@ -46,9 +42,11 @@ export async function loadConnectedGroups(path: string): Promise<ConnectedGroup[
       })
       .map((item) => ({
         chatId: item.chatId,
-        title: typeof item.title === 'string' && item.title.trim() ? item.title : `Group ${item.chatId}`,
+        title:
+          typeof item.title === 'string' && item.title.trim() ? item.title : `Group ${item.chatId}`,
         chatType: typeof item.chatType === 'string' ? item.chatType : 'group',
-        connectedAt: typeof item.connectedAt === 'string' ? item.connectedAt : new Date().toISOString(),
+        connectedAt:
+          typeof item.connectedAt === 'string' ? item.connectedAt : new Date().toISOString(),
         connectedBy: typeof item.connectedBy === 'string' ? item.connectedBy : undefined,
         qaMode: item.qaMode === 'mentions' ? 'mentions' : 'open',
         defaultDomain: normalizeGroupDomain(item.defaultDomain),
@@ -58,9 +56,13 @@ export async function loadConnectedGroups(path: string): Promise<ConnectedGroup[
             ? Math.max(0, Math.floor(item.questionCount))
             : 0,
         lastQuestionAt:
-          typeof item.lastQuestionAt === 'string' && item.lastQuestionAt ? item.lastQuestionAt : undefined,
+          typeof item.lastQuestionAt === 'string' && item.lastQuestionAt
+            ? item.lastQuestionAt
+            : undefined,
         lastQuestionBy:
-          typeof item.lastQuestionBy === 'string' && item.lastQuestionBy ? item.lastQuestionBy : undefined,
+          typeof item.lastQuestionBy === 'string' && item.lastQuestionBy
+            ? item.lastQuestionBy
+            : undefined,
       }));
   } catch {
     return [];
@@ -124,7 +126,13 @@ export function recordGroupQuestion(
 export function parseGroupDomain(raw: string): GroupDefaultDomain | null {
   const value = raw.trim().toLowerCase();
   if (!value) return null;
-  if (value === 'all' || value === 'both' || value === 'any' || value === 'combined' || value === 'unified') {
+  if (
+    value === 'all' ||
+    value === 'both' ||
+    value === 'any' ||
+    value === 'combined' ||
+    value === 'unified'
+  ) {
     return 'all';
   }
   return normalizeAuditDomain(value);
@@ -181,7 +189,10 @@ export function removeConnectedGroup(
 export function stripBotMention(text: string, botUsername?: string): string {
   if (!botUsername) return text.trim();
   const escaped = botUsername.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return text.replace(new RegExp(`@${escaped}\\b`, 'gi'), ' ').replace(/\s+/g, ' ').trim();
+  return text
+    .replace(new RegExp(`@${escaped}\\b`, 'gi'), ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export function isGroupChatType(chatType?: string): boolean {
@@ -234,7 +245,8 @@ export function shouldHandleGroupMessage(params: {
     store.gsPlayerById.has(upper) ||
     store.ppmPlayerById.has(upper) ||
     store.fantasy402PlayerById.has(upper) ||
-    store.customerAuditById.has(upper)
+    store.customerAuditById.has(upper) ||
+    Boolean(store.playerProfileById?.has(upper))
   ) {
     return true;
   }
@@ -355,7 +367,8 @@ function extractKnownPlayers(text: string, store: AuditBotStore): string[] {
       (store.gsPlayerById.has(tok) ||
         store.ppmPlayerById.has(tok) ||
         store.fantasy402PlayerById.has(tok) ||
-        store.customerAuditById.has(tok)) &&
+        store.customerAuditById.has(tok) ||
+        Boolean(store.playerProfileById?.has(tok))) &&
       !found.includes(tok)
     ) {
       found.push(tok);
@@ -420,7 +433,10 @@ export function classifyAuditQuestion(rawQuestion: string, store: AuditBotStore)
     if (/\b(copy|copying|copycats?)\b/i.test(text)) {
       return { command: 'anomalies', arg: `copy ${pid}`, domainHint };
     }
-    if (/\b(ticket|tickets|bet|bets|leg|legs)\b/i.test(text) && !/\bwhy|flag|explain\b/i.test(text)) {
+    if (
+      /\b(ticket|tickets|bet|bets|leg|legs)\b/i.test(text) &&
+      !/\bwhy|flag|explain\b/i.test(text)
+    ) {
       return { command: 'tickets', arg: pid, domainHint };
     }
     if (/\b(play|plays|co-?bet|match|matching|follow|lead)\b/i.test(text)) {
@@ -441,7 +457,11 @@ export function classifyAuditQuestion(rawQuestion: string, store: AuditBotStore)
     if (/\b(customer audit|audit score|cross[- ]book|cross[- ]domain audit)\b/i.test(text)) {
       return { command: 'customers', arg: pid, domainHint };
     }
-    if (/\b(sibling|siblings|canonical|period|quarter|half|1h|2h|q1|q2|q3|q4|slippage|slice|slices|profiling)\b/i.test(text)) {
+    if (
+      /\b(sibling|siblings|canonical|period|quarter|half|1h|2h|q1|q2|q3|q4|slippage|slice|slices|profiling)\b/i.test(
+        text,
+      )
+    ) {
       return { command: 'profile', arg: pid, domainHint };
     }
     return { command: 'player', arg: pid, domainHint };
@@ -464,17 +484,29 @@ export function classifyAuditQuestion(rawQuestion: string, store: AuditBotStore)
   if (/\b(past[- ]?post(?:ing)?|courtsid\w*|delay\s+bypass)\b/i.test(lower)) {
     return { command: 'anomalies', arg: 'pastpost' + anomalySuffix, domainHint };
   }
-  if (/\b(sharp\s+copy\w*|copycats?|wager\s+copy\w*|copying\s+(?:sharp|wagers|bets))\b/i.test(lower)) {
+  if (
+    /\b(sharp\s+copy\w*|copycats?|wager\s+copy\w*|copying\s+(?:sharp|wagers|bets))\b/i.test(lower)
+  ) {
     return { command: 'anomalies', arg: 'copy' + anomalySuffix, domainHint };
   }
-  if (/\b(slow\s*feeds?|feed\s+(?:lag|latency|stall\w*|slowness)|latency\s+spikes?)\b/i.test(lower)) {
+  if (
+    /\b(slow\s*feeds?|feed\s+(?:lag|latency|stall\w*|slowness)|latency\s+spikes?)\b/i.test(lower)
+  ) {
     return { command: 'anomalies', arg: 'slowfeed' + anomalySuffix, domainHint };
   }
-  if (/\b(backend\s+errors?|system\s+errors?|grading\s+errors?|settlement\s+errors?)\b/i.test(lower)) {
+  if (
+    /\b(backend\s+errors?|system\s+errors?|grading\s+errors?|settlement\s+errors?)\b/i.test(lower)
+  ) {
     return { command: 'anomalies', arg: 'errors' + anomalySuffix, domainHint };
   }
   if (/\b(customer audit|audit customers?|customer triage|cross[- ]book audit)\b/i.test(lower)) {
-    const cArg = /\balert/.test(lower) ? 'alerts' : /\bsharp|clv\b/.test(lower) ? 'sharp' : /\bhigh|top\b/.test(lower) ? 'high' : '';
+    const cArg = /\balert/.test(lower)
+      ? 'alerts'
+      : /\bsharp|clv\b/.test(lower)
+        ? 'sharp'
+        : /\bhigh|top\b/.test(lower)
+          ? 'high'
+          : '';
     return { command: 'customers', arg: cArg, domainHint };
   }
   if (/\b(book alert|alert writer|blocked writer|clean elsewhere)\b/i.test(lower)) {
@@ -483,7 +515,11 @@ export function classifyAuditQuestion(rawQuestion: string, store: AuditBotStore)
   if (/\b(closing line sharp|closing-line sharp|sharp customers?)\b/i.test(lower)) {
     return { command: 'customers', arg: 'sharp', domainHint };
   }
-  if (/\b(winners|winner breakdown|win rate|winrate|who is winning|bettors winning|house hold|book hold)\b/i.test(lower)) {
+  if (
+    /\b(winners|winner breakdown|win rate|winrate|who is winning|bettors winning|house hold|book hold)\b/i.test(
+      lower,
+    )
+  ) {
     const wArg = /\bchannel|writer\b/.test(lower)
       ? 'channel'
       : /\bmarket\b/.test(lower)
@@ -514,14 +550,22 @@ export function classifyAuditQuestion(rawQuestion: string, store: AuditBotStore)
       return { command: 'fantasy402', arg: 'wagers', domainHint };
     }
   }
-  if (/\b(action|actions|remediat|collar|recommend|what should traders|cut limit|raise delay)\b/i.test(lower)) {
+  if (
+    /\b(action|actions|remediat|collar|recommend|what should traders|cut limit|raise delay)\b/i.test(
+      lower,
+    )
+  ) {
     const urg = /\bimmediate\b/i.test(lower) ? 'immediate' : /\bhigh\b/i.test(lower) ? 'high' : '';
     return { command: 'actions', arg: urg, domainHint };
   }
   if (/\b(asymmetr|mismatch between|profile gap)\b/i.test(lower)) {
     return { command: 'asymmetry', arg: '', domainHint };
   }
-  if (/\b(delay|hold|throttle|bot[- ]?delay|profile template|switched|betlog|supplemental)\b/i.test(lower)) {
+  if (
+    /\b(delay|hold|throttle|bot[- ]?delay|profile template|switched|betlog|supplemental)\b/i.test(
+      lower,
+    )
+  ) {
     const mode = /\bprofile|template|switch\b/i.test(lower)
       ? 'profiles'
       : /\bdelay|hold|throttle\b/i.test(lower)
@@ -544,7 +588,9 @@ export function classifyAuditQuestion(rawQuestion: string, store: AuditBotStore)
   if (/\b(dedicated ip|shared ip|relay ip|ip match|ip cross)\b/i.test(lower)) {
     return { command: 'ip', arg: '', domainHint };
   }
-  if (/\b(issue|issues|regrade|clawback|bad[- ]?credit|payout|contradiction|latency)\b/i.test(lower)) {
+  if (
+    /\b(issue|issues|regrade|clawback|bad[- ]?credit|payout|contradiction|latency)\b/i.test(lower)
+  ) {
     return { command: 'issues', arg: domainHint ?? '', domainHint };
   }
   if (/\b(cluster|incident)\b/i.test(lower)) {
@@ -559,7 +605,11 @@ export function classifyAuditQuestion(rawQuestion: string, store: AuditBotStore)
   if (/\b(reconcil|recon|basis|calctime|logtime)\b/i.test(lower)) {
     return { command: 'recon', arg: '', domainHint: 'gslive' };
   }
-  if (/\b(slice|slices|by period|1st half|2nd half|\b1h\b|\b2h\b|\bq[1-4]\b|sport\s*x\s*period|market\s*x\s*period|slippage|latency p90)\b/i.test(lower)) {
+  if (
+    /\b(slice|slices|by period|1st half|2nd half|\b1h\b|\b2h\b|\bq[1-4]\b|sport\s*x\s*period|market\s*x\s*period|slippage|latency p90)\b/i.test(
+      lower,
+    )
+  ) {
     const sArg = /\blatency|p90\b/.test(lower)
       ? 'latency'
       : /\bslippage\b/.test(lower)
@@ -571,7 +621,11 @@ export function classifyAuditQuestion(rawQuestion: string, store: AuditBotStore)
             : 'sport_period';
     return { command: 'slices', arg: sArg + (domainHint ? ' ' + domainHint : ''), domainHint };
   }
-  if (/\b(canonical profile|sibling profile|player profiling|multi[- ]domain profiles?)\b/i.test(lower)) {
+  if (
+    /\b(canonical profile|sibling profile|player profiling|multi[- ]domain profiles?)\b/i.test(
+      lower,
+    )
+  ) {
     const pArg = /\bmulti\b/.test(lower) ? 'multi' : /\bclv\b/.test(lower) ? 'clv' : 'top';
     return { command: 'profile', arg: pArg, domainHint };
   }
@@ -604,7 +658,11 @@ export function classifyAuditQuestion(rawQuestion: string, store: AuditBotStore)
     }
     return { command: 'digest', arg: '', domainHint };
   }
-  if (/\b(summary|overview|status|how many|total|stats|kpi|digest|briefing|domain|domains)\b/i.test(lower)) {
+  if (
+    /\b(summary|overview|status|how many|total|stats|kpi|digest|briefing|domain|domains)\b/i.test(
+      lower,
+    )
+  ) {
     if (domainHint) return { command: domainHint, arg: '', domainHint };
     return { command: 'summary', arg: '', domainHint };
   }

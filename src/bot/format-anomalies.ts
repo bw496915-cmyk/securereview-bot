@@ -5,11 +5,7 @@ import type { AuditBotStore } from './store.ts';
 
 function esc(v: unknown): string {
   const s =
-    typeof v === 'string'
-      ? v
-      : typeof v === 'number' || typeof v === 'boolean'
-        ? String(v)
-        : '';
+    typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : '';
   return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
@@ -167,7 +163,11 @@ export function parseAnomalyCommandArgs(store: AuditBotStore, arg: string): Pars
       continue;
     }
     const upper = tok.toUpperCase();
-    if (store.gsPlayerById.has(upper) || store.ppmPlayerById.has(upper) || store.customerAuditById.has(upper)) {
+    if (
+      store.gsPlayerById.has(upper) ||
+      store.ppmPlayerById.has(upper) ||
+      store.customerAuditById.has(upper)
+    ) {
       playerId = upper;
       continue;
     }
@@ -235,7 +235,9 @@ export function handleAnomaliesCommand(store: AuditBotStore, arg: string): BotRe
 
   const headLines = lines.join('\n');
   const feedLine =
-    parsed.category === 'all' || parsed.category === 'slow_feed' || parsed.category === 'past_posting'
+    parsed.category === 'all' ||
+    parsed.category === 'slow_feed' ||
+    parsed.category === 'past_posting'
       ? `\n\n📡 <b>Feed / betlog check:</b> suppRejected <b>${esc(headline.supplementalRejectedLegs ?? 0)}</b> · non-Omega legs <b>${esc(headline.nonOmegaFeedLegs ?? 0)}</b> · elevated delay profiles <b>${esc(headline.elevatedBotDelayPlayers ?? 0)}</b>`
       : '';
   const tipLine =
@@ -257,7 +259,8 @@ export function handleAnomaliesCommand(store: AuditBotStore, arg: string): BotRe
 
   let notice = '';
   if (omitted) {
-    notice = '\n\n<i>Output truncated for Telegram length limit — narrow filters or use /export.</i>';
+    notice =
+      '\n\n<i>Output truncated for Telegram length limit — narrow filters or use /export.</i>';
   } else if (parsed.category !== 'all' && Number(result.totalMatched) > kept.length) {
     notice = `\n\n<i>…and ${esc(Number(result.totalMatched) - kept.length)} more. Narrow by player, IP or domain.</i>`;
   }

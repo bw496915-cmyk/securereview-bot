@@ -7,7 +7,10 @@ import type {
 } from './types.ts';
 
 function magnitudeTolerance(...values: number[]): number {
-  const magnitude = Math.max(1, ...values.map((value) => (Number.isFinite(value) ? Math.abs(value) : 0)));
+  const magnitude = Math.max(
+    1,
+    ...values.map((value) => (Number.isFinite(value) ? Math.abs(value) : 0)),
+  );
   return Math.max(0.02, magnitude * 0.0001);
 }
 
@@ -223,8 +226,7 @@ export function checkTimestampOrderAnomalies(ticket: NormalizedTicket): AuditIss
             resultTime: leg.resultTime,
             calcTime: leg.calcTime,
             eventStartTime: leg.eventStartTime,
-            secondsAfterResult:
-              leg.resultTime !== null ? leg.logTime - leg.resultTime : null,
+            secondsAfterResult: leg.resultTime !== null ? leg.logTime - leg.resultTime : null,
             isWin: leg.isWin,
             bet: ticket.bet,
             groupResult: ticket.groupResult,
@@ -427,7 +429,9 @@ export function checkSupplementalAndFeedSignals(ticket: NormalizedTicket): Audit
     if (
       leg.supplementalConfirmationState === 'REJECTED' &&
       (leg.isWin !== '-2' ||
-        (ticket.legCount === 1 && Number.isFinite(ticket.groupResult) && Math.abs(ticket.groupResult) > 0.02))
+        (ticket.legCount === 1 &&
+          Number.isFinite(ticket.groupResult) &&
+          Math.abs(ticket.groupResult) > 0.02))
     ) {
       issues.push(
         makeIssue(

@@ -11,12 +11,7 @@ import { buildPpmDossierHtml, buildPpmDossierIndexHtml } from './ppm-html.ts';
 import { round } from './math.ts';
 import type { AgentSummaryRow, PlayerEvidenceRow } from './evidence.ts';
 import type { AccountLinkageRow, OddsBucketRow, PlayerForensicRow } from './forensics.ts';
-import type {
-  LinkageClusterRow,
-  LinkageEdgeRow,
-  LinkageReport,
-  ShadowPeerRow,
-} from './linkage.ts';
+import type { LinkageClusterRow, LinkageEdgeRow, LinkageReport, ShadowPeerRow } from './linkage.ts';
 import type { ReportReconciliationRow, ReportReconciliationSummary } from './reconcile.ts';
 import type { ReconciliationDiagnosticRow } from './reconciliation-diagnostics.ts';
 import type { PlayerStatisticalRow } from './statistics.ts';
@@ -44,19 +39,11 @@ import type {
   PatternCooccurrenceRow,
   PlayerPatternRow,
 } from './patterns.ts';
-import type {
-  ReplayAlertRow,
-  ReplayEventRow,
-  ReplaySnapshotRow,
-  ReplaySummary,
-} from './replay.ts';
+import type { ReplayAlertRow, ReplayEventRow, ReplaySnapshotRow, ReplaySummary } from './replay.ts';
 import type { ClvReport, ClvRow, PriceMovementRow } from './clv.ts';
 import { writeFantasy402Outputs, type Fantasy402Report } from './fantasy402.ts';
 import { writeCustomerAuditOutputs, type CustomerAuditReport } from './customer-audit.ts';
-import {
-  writeWinnerBreakdownOutputs,
-  type WinnerBreakdownReport,
-} from './winner-breakdowns.ts';
+import { writeWinnerBreakdownOutputs, type WinnerBreakdownReport } from './winner-breakdowns.ts';
 import type { ProfilingReport } from './profiling-engine.ts';
 import { writeProfilingOutputs } from './profiling-output.ts';
 import type {
@@ -71,10 +58,7 @@ import type {
   PpmPlayerScoreRow,
   PpmReport,
 } from './ppm.ts';
-import type {
-  SettlementOracleResult,
-  SettlementOracleRow,
-} from './settlement-oracle.ts';
+import type { SettlementOracleResult, SettlementOracleRow } from './settlement-oracle.ts';
 import type { MarketRegistryRow, MarketRegistrySummary } from './market-registry.ts';
 import type {
   LogisticModel,
@@ -86,12 +70,7 @@ import type {
   SnapshotPredictionBacktestRow,
   SnapshotPredictionBacktestSummary,
 } from './predictor.ts';
-import type {
-  AuditIssue,
-  AuditRunSummary,
-  MarketScore,
-  PlayerScore,
-} from './types.ts';
+import type { AuditIssue, AuditRunSummary, MarketScore, PlayerScore } from './types.ts';
 
 export interface AuditOutputs {
   summary: AuditRunSummary;
@@ -1536,7 +1515,9 @@ function roundedSnapshotPrediction(row: SnapshotPlayerPredictionRow): SnapshotPl
   };
 }
 
-function roundedSnapshotBacktest(row: SnapshotPredictionBacktestRow): SnapshotPredictionBacktestRow {
+function roundedSnapshotBacktest(
+  row: SnapshotPredictionBacktestRow,
+): SnapshotPredictionBacktestRow {
   return {
     ...row,
     actualFutureRoi: round(row.actualFutureRoi, 6),
@@ -1674,10 +1655,7 @@ export async function writeAuditOutputs(outputs: AuditOutputs): Promise<void> {
     ),
   );
   dossierWrites.push(
-    writeFile(
-      join(dossiersDir, 'index.html'),
-      buildDossierIndexHtml(dossierPlayers, outputs),
-    ),
+    writeFile(join(dossiersDir, 'index.html'), buildDossierIndexHtml(dossierPlayers, outputs)),
   );
 
   const ppmDossierWrites: Promise<void>[] = [];
@@ -1740,10 +1718,7 @@ export async function writeAuditOutputs(outputs: AuditOutputs): Promise<void> {
       join(summary.outDir, 'reconciliation_diagnostics.csv'),
       toCsv(DIAGNOSTIC_COLUMNS, diagnosticRows),
     ),
-    writeFile(
-      join(summary.outDir, 'player_forensics.csv'),
-      toCsv(FORENSIC_COLUMNS, forensicRows),
-    ),
+    writeFile(join(summary.outDir, 'player_forensics.csv'), toCsv(FORENSIC_COLUMNS, forensicRows)),
     writeFile(
       join(summary.outDir, 'player_odds_buckets.csv'),
       toCsv(ODDS_BUCKET_COLUMNS, oddsBucketRows),
@@ -1920,10 +1895,7 @@ export async function writeAuditOutputs(outputs: AuditOutputs): Promise<void> {
       join(summary.outDir, 'market_registry_summary.json'),
       JSON.stringify(marketRegistry.summary, null, 2) + '\n',
     ),
-    writeFile(
-      join(summary.outDir, 'clv_report.csv'),
-      toCsv(CLV_COLUMNS, clvRows),
-    ),
+    writeFile(join(summary.outDir, 'clv_report.csv'), toCsv(CLV_COLUMNS, clvRows)),
     writeFile(
       join(summary.outDir, 'clv_summary.json'),
       JSON.stringify(clvReport.summary, null, 2) + '\n',
@@ -1976,14 +1948,8 @@ export async function writeAuditOutputs(outputs: AuditOutputs): Promise<void> {
           ),
         ]
       : []),
-    writeFile(
-      join(summary.outDir, 'market_pricing_scores.csv'),
-      toCsv(MARKET_COLUMNS, marketRows),
-    ),
-    writeFile(
-      join(summary.outDir, 'pricing_exceptions.csv'),
-      toCsv(MARKET_COLUMNS, marketAlerts),
-    ),
+    writeFile(join(summary.outDir, 'market_pricing_scores.csv'), toCsv(MARKET_COLUMNS, marketRows)),
+    writeFile(join(summary.outDir, 'pricing_exceptions.csv'), toCsv(MARKET_COLUMNS, marketAlerts)),
     writeFile(join(summary.outDir, 'run_summary.json'), JSON.stringify(summary, null, 2) + '\n'),
     ...(summary.domains
       ? [
@@ -2003,7 +1969,9 @@ export async function writeAuditOutputs(outputs: AuditOutputs): Promise<void> {
     ...(outputs.winnerBreakdownReport
       ? [writeWinnerBreakdownOutputs(summary.outDir, outputs.winnerBreakdownReport)]
       : []),
-    ...(outputs.profilingReport ? [writeProfilingOutputs(summary.outDir, outputs.profilingReport)] : []),
+    ...(outputs.profilingReport
+      ? [writeProfilingOutputs(summary.outDir, outputs.profilingReport)]
+      : []),
     ...dossierWrites,
     ...ppmDossierWrites,
   ]);

@@ -28,11 +28,13 @@ describe('domain adapter registry', () => {
     expect(getDomainAdapterByCommand('live')?.spec.id).toBe('gslive');
     expect(getDomainAdapterByCommand('builder')?.spec.id).toBe('gsbuilder');
     expect(getDomainAdapter('gsbuilder')?.miniApp.chipLabel).toBe('gsBuilder (PPM)');
-    expect(getDomainAdapter('gslive')?.miniApp.dossierIndexPath).toBe('/reports/dossiers/index.html');
-    expect(getDomainAdapter('gslive')?.miniApp.metrics.length).toBeGreaterThan(0);
-    expect(getDomainAdapter('gsbuilder')?.views.some((view) => view.command === '/gsbuilder ev')).toBe(
-      true,
+    expect(getDomainAdapter('gslive')?.miniApp.dossierIndexPath).toBe(
+      '/reports/dossiers/index.html',
     );
+    expect(getDomainAdapter('gslive')?.miniApp.metrics.length).toBeGreaterThan(0);
+    expect(
+      getDomainAdapter('gsbuilder')?.views.some((view) => view.command === '/gsbuilder ev'),
+    ).toBe(true);
     expect(normalizeAuditDomain('prematch')).toBe('gsbuilder');
     expect(detectDomainInText('show gsBuilder props')).toBe('gsbuilder');
     expect(detectDomainInText('show plive live alerts')).toBe('gslive');

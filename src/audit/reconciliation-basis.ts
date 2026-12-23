@@ -9,7 +9,10 @@ export const RECONCILIATION_BASES: readonly ReconciliationBasis[] = [
   'resultTime',
 ];
 
-export function reconciliationLegTime(leg: NormalizedLeg, basis: ReconciliationBasis): number | null {
+export function reconciliationLegTime(
+  leg: NormalizedLeg,
+  basis: ReconciliationBasis,
+): number | null {
   if (basis === 'eventStart') return leg.eventStartTime;
   if (basis === 'calcTime') return leg.calcTime;
   if (basis === 'logTime') return leg.logTime;

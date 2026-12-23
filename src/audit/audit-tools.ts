@@ -7,10 +7,7 @@ import {
 } from './domains.ts';
 import { CUSTOMER_RULE_INFO } from './customer-audit.ts';
 import { classifySharedIp, isKnownRelayOrCgnatIp } from './linkage.ts';
-import {
-  buildCrossDomainPlayerProfile,
-  resolveProfileIdentity,
-} from './profiling-engine.ts';
+import { buildCrossDomainPlayerProfile, resolveProfileIdentity } from './profiling-engine.ts';
 import {
   SLICE_DIMENSIONS,
   SLICE_SORT_FIELDS,
@@ -20,7 +17,11 @@ import {
   type SliceSortField,
 } from './slice-analytics.ts';
 import { buildCustomerFlagBreakdown } from '../bot/player-explainer.ts';
-import { getOrBuildStoreProfilingDataset, type AuditBotStore, type CsvRecord } from '../bot/store.ts';
+import {
+  getOrBuildStoreProfilingDataset,
+  type AuditBotStore,
+  type CsvRecord,
+} from '../bot/store.ts';
 import {
   AUDIT_TOOL_DEFINITIONS,
   WAGER_ISSUE_CATEGORIES,
@@ -86,11 +87,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function optStr(
-  args: Record<string, unknown>,
-  key: string,
-  maxLength = 200,
-): string | undefined {
+function optStr(args: Record<string, unknown>, key: string, maxLength = 200): string | undefined {
   const raw = args[key];
   if (raw === undefined || raw === null || raw === '') return undefined;
   if (typeof raw !== 'string' && typeof raw !== 'number') {
@@ -229,7 +226,8 @@ function primitiveMetrics(
         for (const [k, v] of Object.entries(parsed)) {
           if (added >= 12) break;
           if (typeof v === 'string' || typeof v === 'number') {
-            out[k] = typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10000) / 10000 : v;
+            out[k] =
+              typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10000) / 10000 : v;
             added += 1;
           } else if (typeof v === 'boolean') {
             out[k] = String(v);
@@ -263,7 +261,8 @@ function signalInfo(code: string): WagerSignalInfo {
     WAGER_SIGNAL_CATALOG[code] ?? {
       label: code,
       meaning: `Rule/signal code ${code} from loaded audit outputs.`,
-      recommendation: 'Inspect the row metrics, related tickets and player dossier for corroboration.',
+      recommendation:
+        'Inspect the row metrics, related tickets and player dossier for corroboration.',
     }
   );
 }
@@ -686,7 +685,11 @@ function buildWagerFindings(store: AuditBotStore): WagerIssueFinding[] {
       ticketIds: [],
       eventIds: [],
       ips: [],
-      metrics: { gatesPass: num(f402.gatesPass), gatesFail: num(f402.gatesFail), gatesSkipped: num(f402.gatesSkipped) },
+      metrics: {
+        gatesPass: num(f402.gatesPass),
+        gatesFail: num(f402.gatesFail),
+        gatesSkipped: num(f402.gatesSkipped),
+      },
     });
   }
   if (num(f402.r2Total) > 0 && num(f402.r2Fresh) < num(f402.r2Total)) {
@@ -756,10 +759,19 @@ function buildWagerFindings(store: AuditBotStore): WagerIssueFinding[] {
 }
 
 function buildSlowFeedContext(store: AuditBotStore): Record<string, unknown> {
-  const byFeed = new Map<string, { latencies: number[]; rows: number; over20: number; under2: number; suppNonAccepted: number }>();
+  const byFeed = new Map<
+    string,
+    { latencies: number[]; rows: number; over20: number; under2: number; suppNonAccepted: number }
+  >();
   for (const r of store.gsEvidence) {
     const feed = str(r.feedSource) || 'unknown';
-    const entry = byFeed.get(feed) ?? { latencies: [], rows: 0, over20: 0, under2: 0, suppNonAccepted: 0 };
+    const entry = byFeed.get(feed) ?? {
+      latencies: [],
+      rows: 0,
+      over20: 0,
+      under2: 0,
+      suppNonAccepted: 0,
+    };
     entry.rows += 1;
     const acc = numOrNull(r.acceptLatencySec);
     const delay = num(r.configuredDelay);
@@ -786,10 +798,17 @@ function buildSlowFeedContext(store: AuditBotStore): Record<string, unknown> {
     .sort((a, b) => b.p90AcceptSec - a.p90AcceptSec);
 
   const profileOutliers = [...store.playerBetlogMeta]
-    .filter((r) => num(r.acceptOverrunLegs) > 0 || num(r.suppRejectedLegs) >= 3 || num(r.nonOmegaFeedLegs) >= 2)
+    .filter(
+      (r) =>
+        num(r.acceptOverrunLegs) > 0 ||
+        num(r.suppRejectedLegs) >= 3 ||
+        num(r.nonOmegaFeedLegs) >= 2,
+    )
     .sort(
       (a, b) =>
-        num(b.acceptOverrunLegs) + num(b.suppRejectedLegs) * 2 + num(b.nonOmegaFeedLegs) -
+        num(b.acceptOverrunLegs) +
+        num(b.suppRejectedLegs) * 2 +
+        num(b.nonOmegaFeedLegs) -
         (num(a.acceptOverrunLegs) + num(a.suppRejectedLegs) * 2 + num(a.nonOmegaFeedLegs)),
     )
     .slice(0, 8)
@@ -815,7 +834,11 @@ function buildSlowFeedContext(store: AuditBotStore): Record<string, unknown> {
       ? {
           capturedAt: r2.capturedAt,
           windowText: r2.windowText,
-          states: r2.states.map((s) => ({ state: s.state, wagers: s.wagers, gradeLagP50: s.gradeLagP50 })),
+          states: r2.states.map((s) => ({
+            state: s.state,
+            wagers: s.wagers,
+            gradeLagP50: s.gradeLagP50,
+          })),
         }
       : null,
     betlogHeadline: {
@@ -835,8 +858,7 @@ export function queryWagerIssues(
 ): Record<string, unknown> {
   const args = input as Record<string, unknown>;
   const category = optEnum(args, 'category', ['all', ...WAGER_ISSUE_CATEGORIES], 'all') as
-    | WagerIssueCategory
-    | 'all';
+    WagerIssueCategory | 'all';
   const playerId = optStr(args, 'playerId', 80)?.toUpperCase();
   const ip = optStr(args, 'ip', 64)?.toLowerCase();
   const eventId = optStr(args, 'eventId', 80);
@@ -906,13 +928,24 @@ export function queryWagerIssues(
     const ca = typeof a.metrics.confidenceScore === 'number' ? a.metrics.confidenceScore : 0;
     const cb = typeof b.metrics.confidenceScore === 'number' ? b.metrics.confidenceScore : 0;
     if (cb !== ca) return cb - ca;
-    return a.code.localeCompare(b.code) || (a.playerIds[0] ?? '').localeCompare(b.playerIds[0] ?? '');
+    return (
+      a.code.localeCompare(b.code) || (a.playerIds[0] ?? '').localeCompare(b.playerIds[0] ?? '')
+    );
   });
 
   const byCategory: Record<string, number> = {};
   for (const c of WAGER_ISSUE_CATEGORIES) byCategory[c] = 0;
-  const byCodeMap = new Map<string, { code: string; category: WagerIssueCategory; count: number; label: string }>();
-  const severityCounts: Record<SeverityLabel, number> = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
+  const byCodeMap = new Map<
+    string,
+    { code: string; category: WagerIssueCategory; count: number; label: string }
+  >();
+  const severityCounts: Record<SeverityLabel, number> = {
+    critical: 0,
+    high: 0,
+    medium: 0,
+    low: 0,
+    info: 0,
+  };
   const playerCounts = new Map<string, number>();
   const ipCounts = new Map<string, number>();
   const presentCodes = new Map<string, WagerSignalInfo>();
@@ -920,7 +953,12 @@ export function queryWagerIssues(
   for (const f of filtered) {
     byCategory[f.category] = (byCategory[f.category] ?? 0) + 1;
     severityCounts[f.severity] += 1;
-    const entry = byCodeMap.get(f.code) ?? { code: f.code, category: f.category, count: 0, label: f.title };
+    const entry = byCodeMap.get(f.code) ?? {
+      code: f.code,
+      category: f.category,
+      count: 0,
+      label: f.title,
+    };
     entry.count += 1;
     byCodeMap.set(f.code, entry);
     for (const pid of new Set(f.playerIds)) playerCounts.set(pid, (playerCounts.get(pid) ?? 0) + 1);
@@ -1027,7 +1065,9 @@ export function queryCustomerBase(
     if (tier === 'flagged' && !['high', 'medium', 'watch'].includes(str(r.tier))) return false;
     if (tier && tier !== 'flagged' && str(r.tier) !== tier) return false;
     if (rule) {
-      const rules = str(r.rules).split(';').map((s) => s.trim().toLowerCase());
+      const rules = str(r.rules)
+        .split(';')
+        .map((s) => s.trim().toLowerCase());
       if (!rules.includes(rule)) return false;
     }
     if (agent) {
@@ -1037,7 +1077,16 @@ export function queryCustomerBase(
     if (minScore !== undefined && num(r.auditScore) < minScore) return false;
     if (minDomains !== undefined && num(r.domainsCount) < minDomains) return false;
     if (query) {
-      const hay = [r.customerId, r.baseStem, r.agent, r.masterAgent, r.rules, r.cpStyles, r.f402Rules, r.reasons]
+      const hay = [
+        r.customerId,
+        r.baseStem,
+        r.agent,
+        r.masterAgent,
+        r.rules,
+        r.cpStyles,
+        r.f402Rules,
+        r.reasons,
+      ]
         .join(' ')
         .toLowerCase();
       if (!hay.includes(query)) return false;
@@ -1047,7 +1096,10 @@ export function queryCustomerBase(
 
   const tierCounts = { high: 0, medium: 0, watch: 0, none: 0 };
   const ruleCounts = new Map<string, number>();
-  const agentStats = new Map<string, { agent: string; high: number; medium: number; watch: number; none: number; total: number }>();
+  const agentStats = new Map<
+    string,
+    { agent: string; high: number; medium: number; watch: number; none: number; total: number }
+  >();
   for (const r of matched) {
     const t = str(r.tier);
     if (t === 'high' || t === 'medium' || t === 'watch' || t === 'none') tierCounts[t] += 1;
@@ -1055,7 +1107,14 @@ export function queryCustomerBase(
       ruleCounts.set(code, (ruleCounts.get(code) ?? 0) + 1);
     }
     const aName = str(r.agent) || 'UNKNOWN';
-    const entry = agentStats.get(aName) ?? { agent: aName, high: 0, medium: 0, watch: 0, none: 0, total: 0 };
+    const entry = agentStats.get(aName) ?? {
+      agent: aName,
+      high: 0,
+      medium: 0,
+      watch: 0,
+      none: 0,
+      total: 0,
+    };
     if (t === 'high' || t === 'medium' || t === 'watch' || t === 'none') entry[t] += 1;
     entry.total += 1;
     agentStats.set(aName, entry);
@@ -1065,13 +1124,24 @@ export function queryCustomerBase(
   const ruleInfo = Object.fromEntries(
     sortedRules
       .slice(0, 20)
-      .map(([code]) => [code, CUSTOMER_RULE_INFO[code] ?? { label: code, description: 'Custom audit rule code.' }]),
+      .map(([code]) => [
+        code,
+        CUSTOMER_RULE_INFO[code] ?? { label: code, description: 'Custom audit rule code.' },
+      ]),
   );
   const s = store.customerAuditSummary;
 
   return {
     snapshotLoadedAt: store.loadedAt,
-    filters: { tier: tier || null, rule: rule ?? null, agent: agent ?? null, query: query ?? null, minScore: minScore ?? null, minDomains: minDomains ?? null, limit },
+    filters: {
+      tier: tier || null,
+      rule: rule ?? null,
+      agent: agent ?? null,
+      query: query ?? null,
+      minScore: minScore ?? null,
+      minDomains: minDomains ?? null,
+      limit,
+    },
     totalMatched: matched.length,
     returned: Math.min(limit, matched.length),
     matchedTierCounts: tierCounts,
@@ -1151,8 +1221,7 @@ export function queryWinners(
   ];
   const dimension = optEnum(input, 'dimension', dimensions, '');
   const rawDomain = optStr(input, 'domain', 30)?.toLowerCase();
-  const domain =
-    rawDomain && rawDomain !== 'all' ? (normalizeAuditDomain(rawDomain) ?? '') : '';
+  const domain = rawDomain && rawDomain !== 'all' ? (normalizeAuditDomain(rawDomain) ?? '') : '';
   if (rawDomain && rawDomain !== 'all' && !domain) {
     throw new AuditToolInputError('"domain" must be gslive, gsbuilder, fantasy402 or all');
   }
@@ -1173,7 +1242,13 @@ export function queryWinners(
   const filtered = store.winnerBreakdownRows.filter((r) => {
     if (dimension && str(r.dimension) !== dimension) return false;
     if (domain && str(r.domain) !== domain) return false;
-    if (channel && !(str(r.channel).toLowerCase().includes(channel) || str(r.sliceKey).toLowerCase().includes(channel))) {
+    if (
+      channel &&
+      !(
+        str(r.channel).toLowerCase().includes(channel) ||
+        str(r.sliceKey).toLowerCase().includes(channel)
+      )
+    ) {
       return false;
     }
     if (betType && !str(r.betType).toLowerCase().includes(betType)) return false;
@@ -1196,7 +1271,18 @@ export function queryWinners(
 
   const s = store.winnerBreakdownSummary;
   return {
-    filters: { dimension: dimension || null, domain: domain || null, channel: channel ?? null, betType: betType ?? null, subSport: subSport ?? null, marketId: marketId ?? null, sortBy, sortOrder, minCount, limit },
+    filters: {
+      dimension: dimension || null,
+      domain: domain || null,
+      channel: channel ?? null,
+      betType: betType ?? null,
+      subSport: subSport ?? null,
+      marketId: marketId ?? null,
+      sortBy,
+      sortOrder,
+      minCount,
+      limit,
+    },
     totalMatched: sorted.length,
     returned: Math.min(limit, sorted.length),
     windowText: s?.windowText ?? null,
@@ -1243,17 +1329,40 @@ export function queryChannelDomain(
       managerToolsHost: adapter.spec.managerToolsHost,
       managerToolsUrl: adapter.spec.managerToolsUrl,
       botSubviewsHint: adapter.bot.subviewsHint,
-      views: adapter.views.map((v) => ({ label: v.label, command: v.command, description: v.description })),
+      views: adapter.views.map((v) => ({
+        label: v.label,
+        command: v.command,
+        description: v.description,
+      })),
       stats: { ...(store.domainsSummary[id] ?? {}) },
       winnerChannels,
     };
 
     if (id === 'fantasy402') {
-      const byWriter = new Map<string, { writer: string; wagers: number; riskUsd: number; volumeUsd: number; customers: Set<string>; liveWagers: number; volumeMismatches: number }>();
+      const byWriter = new Map<
+        string,
+        {
+          writer: string;
+          wagers: number;
+          riskUsd: number;
+          volumeUsd: number;
+          customers: Set<string>;
+          liveWagers: number;
+          volumeMismatches: number;
+        }
+      >();
       for (const w of store.fantasy402Wagers) {
         const writer = str(w.writer) || 'unknown';
         if (channelFilter && !writer.toLowerCase().includes(channelFilter)) continue;
-        const entry = byWriter.get(writer) ?? { writer, wagers: 0, riskUsd: 0, volumeUsd: 0, customers: new Set<string>(), liveWagers: 0, volumeMismatches: 0 };
+        const entry = byWriter.get(writer) ?? {
+          writer,
+          wagers: 0,
+          riskUsd: 0,
+          volumeUsd: 0,
+          customers: new Set<string>(),
+          liveWagers: 0,
+          volumeMismatches: 0,
+        };
         entry.wagers += 1;
         entry.riskUsd += num(w.risk);
         entry.volumeUsd += num(w.volume);
@@ -1285,12 +1394,32 @@ export function queryChannelDomain(
     }
 
     if (id === 'gsbuilder') {
-      const byChannel = new Map<string, { channel: string; players: number; flaggedPlayers: number; totalLegs: number; totalProfitUsd: number; posEvLegs: number }>();
+      const byChannel = new Map<
+        string,
+        {
+          channel: string;
+          players: number;
+          flaggedPlayers: number;
+          totalLegs: number;
+          totalProfitUsd: number;
+          posEvLegs: number;
+        }
+      >();
       for (const p of store.ppmPlayers) {
-        const channels = str(p.qualificationChannels).split(/[;,]+/).map((s) => s.trim()).filter(Boolean);
+        const channels = str(p.qualificationChannels)
+          .split(/[;,]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
         for (const ch of channels) {
           if (channelFilter && !ch.toLowerCase().includes(channelFilter)) continue;
-          const entry = byChannel.get(ch) ?? { channel: ch, players: 0, flaggedPlayers: 0, totalLegs: 0, totalProfitUsd: 0, posEvLegs: 0 };
+          const entry = byChannel.get(ch) ?? {
+            channel: ch,
+            players: 0,
+            flaggedPlayers: 0,
+            totalLegs: 0,
+            totalProfitUsd: 0,
+            posEvLegs: 0,
+          };
           entry.players += 1;
           if (['high', 'medium', 'low'].includes(str(p.severity))) entry.flaggedPlayers += 1;
           entry.totalLegs += num(p.legs);
@@ -1306,7 +1435,9 @@ export function queryChannelDomain(
 
     if (id === 'gslive') {
       base.profileTemplates = store.profileTemplates
-        .filter((p) => (channelFilter ? str(p.profile).toLowerCase().includes(channelFilter) : true))
+        .filter((p) =>
+          channelFilter ? str(p.profile).toLowerCase().includes(channelFilter) : true,
+        )
         .sort((a, b) => num(b.playerProfit) - num(a.playerProfit))
         .slice(0, limit)
         .map((p) => ({
@@ -1327,7 +1458,11 @@ export function queryChannelDomain(
           topWinningProfit: num(p.topWinningProfit),
         }));
       base.betlogSlices = store.betlogSlices
-        .filter((s) => (channelFilter ? (str(s.sliceKey) + ' ' + str(s.category)).toLowerCase().includes(channelFilter) : true))
+        .filter((s) =>
+          channelFilter
+            ? (str(s.sliceKey) + ' ' + str(s.category)).toLowerCase().includes(channelFilter)
+            : true,
+        )
         .slice(0, limit)
         .map((s) => ({
           sliceKey: str(s.sliceKey),
@@ -1357,7 +1492,10 @@ export function queryChannelDomain(
           generatedAt: cross.generatedAt,
           asOf: cross.asOf,
           overlap: cross.overlap,
-          flags: { ...cross.flags, topCrossDomainFlagged: cross.flags.topCrossDomainFlagged.slice(0, 10) },
+          flags: {
+            ...cross.flags,
+            topCrossDomainFlagged: cross.flags.topCrossDomainFlagged.slice(0, 10),
+          },
         }
       : null,
     crossDomainConnectionsCount: store.crossDomainConnections.length,
@@ -1412,7 +1550,9 @@ export function queryOverview(
       ppmCoBetLinks: store.ppmCoBetLinks.length,
       ppmCoBetChains: store.ppmCoBetChains.length,
       linkageClusters: store.linkageClusters.length,
-      dedicatedIpCoBetLinks: store.ppmCoBetLinks.filter((r) => r.ipCrossRefStatus === 'dedicated_ip_match').length,
+      dedicatedIpCoBetLinks: store.ppmCoBetLinks.filter(
+        (r) => r.ipCrossRefStatus === 'dedicated_ip_match',
+      ).length,
       topGsIssueCodes: [...codeCounts.entries()]
         .sort((a, b) => b[1] - a[1])
         .slice(0, 10)
@@ -1430,7 +1570,10 @@ export function queryOverview(
         ? store.connectionAudit.summary.criticalCount + store.connectionAudit.summary.highCount
         : null,
     },
-    availableTools: AUDIT_TOOL_DEFINITIONS.map((t) => ({ name: t.name, description: t.description.split('.')[0] })),
+    availableTools: AUDIT_TOOL_DEFINITIONS.map((t) => ({
+      name: t.name,
+      description: t.description.split('.')[0],
+    })),
     ...(includeRules ? { customerRuleInfo: CUSTOMER_RULE_INFO } : {}),
   };
 }
@@ -1481,15 +1624,24 @@ export function queryIpLookup(
 
   const matchedClusters = store.linkageClusters.filter((c) => {
     const byIp = rowHasIp(c.dedicatedIps);
-    const byPlayer = !!playerRaw && splitTokens(c.members).some((m) => m.toUpperCase() === playerRaw);
+    const byPlayer =
+      !!playerRaw && splitTokens(c.members).some((m) => m.toUpperCase() === playerRaw);
     return byIp || byPlayer;
   });
 
-  const counterpartyMap = new Map<string, { playerId: string; agents: Set<string>; relations: Set<string>; maxConfidence: number }>();
+  const counterpartyMap = new Map<
+    string,
+    { playerId: string; agents: Set<string>; relations: Set<string>; maxConfidence: number }
+  >();
   const touchPlayer = (id: unknown, agent: unknown, rel: string, conf: number): void => {
     const pid = str(id).trim().toUpperCase();
     if (!pid) return;
-    const entry = counterpartyMap.get(pid) ?? { playerId: str(id).trim(), agents: new Set<string>(), relations: new Set<string>(), maxConfidence: 0 };
+    const entry = counterpartyMap.get(pid) ?? {
+      playerId: str(id).trim(),
+      agents: new Set<string>(),
+      relations: new Set<string>(),
+      maxConfidence: 0,
+    };
     if (str(agent)) entry.agents.add(str(agent));
     entry.relations.add(rel);
     entry.maxConfidence = Math.max(entry.maxConfidence, conf);
@@ -1512,8 +1664,8 @@ export function queryIpLookup(
     ipClassification = classifySharedIp(ipRaw, degree);
   }
 
-  const accountLinkage = playerRaw ? store.gsLinkageById.get(playerRaw) ?? null : null;
-  const gsForensic = playerRaw ? store.gsPlayerById.get(playerRaw) ?? null : null;
+  const accountLinkage = playerRaw ? (store.gsLinkageById.get(playerRaw) ?? null) : null;
+  const gsForensic = playerRaw ? (store.gsPlayerById.get(playerRaw) ?? null) : null;
 
   return {
     query: { ip: ipRaw ?? null, playerId: playerRaw ?? null },
@@ -1523,7 +1675,9 @@ export function queryIpLookup(
       'relay_or_nat / high-degree shared IPs can be shared carrier NAT or corporate egress — require co-bet timing or additional linkage signals.',
     summary: {
       ppmLinksMatched: matchedPpmLinks.length,
-      ppmDedicatedLinks: matchedPpmLinks.filter((r) => str(r.ipCrossRefStatus) === 'dedicated_ip_match').length,
+      ppmDedicatedLinks: matchedPpmLinks.filter(
+        (r) => str(r.ipCrossRefStatus) === 'dedicated_ip_match',
+      ).length,
       gsEdgesMatched: matchedGsEdges.length,
       gsDedicatedEdges: matchedGsEdges.filter((e) => str(e.dedicatedIps).trim() !== '').length,
       coBetPlaysMatched: matchedCoBetPlays.length,
@@ -1543,9 +1697,15 @@ export function queryIpLookup(
               }
             : null,
           forensicsSummary: (() => {
-            const f = store.playerForensics.find((row) => str(row.playerId).toUpperCase() === playerRaw);
+            const f = store.playerForensics.find(
+              (row) => str(row.playerId).toUpperCase() === playerRaw,
+            );
             return f
-              ? { ipCount: num(f.ipCount), sameIpFlaggedPeers: str(f.sameIpFlaggedPeers), userGroupIds: str(f.userGroupIds) }
+              ? {
+                  ipCount: num(f.ipCount),
+                  sameIpFlaggedPeers: str(f.sameIpFlaggedPeers),
+                  userGroupIds: str(f.userGroupIds),
+                }
               : null;
           })(),
         }
@@ -1631,7 +1791,14 @@ export async function queryConnectionHealth(
   const filteredFindings = report
     ? report.findings
         .filter((f) => {
-          const rank = f.severity === 'critical' ? 4 : f.severity === 'high' ? 3 : f.severity === 'medium' ? 2 : 1;
+          const rank =
+            f.severity === 'critical'
+              ? 4
+              : f.severity === 'high'
+                ? 3
+                : f.severity === 'medium'
+                  ? 2
+                  : 1;
           return rank >= (connMinRank[severity] ?? -1);
         })
         .slice(0, limit)
@@ -1651,7 +1818,8 @@ export async function queryConnectionHealth(
   if (bridgeJobsTotal > 0 && bridgeJobsOk < bridgeJobsTotal) {
     warnings.push(`Fantasy402 bridge jobs OK ${bridgeJobsOk}/${bridgeJobsTotal}.`);
   }
-  if (gatesFail > 0) warnings.push(`${gatesFail} reconciliation gate(s) failing on Fantasy402 bridge.`);
+  if (gatesFail > 0)
+    warnings.push(`${gatesFail} reconciliation gate(s) failing on Fantasy402 bridge.`);
   if (r2Total > 0 && r2Fresh < r2Total) warnings.push(`R2 snapshots fresh ${r2Fresh}/${r2Total}.`);
   if (oracleMismatches > 0) warnings.push(`Settlement oracle mismatches: ${oracleMismatches}.`);
   if (store.customerAuditSummary?.customerPatternsStale) {
@@ -1720,10 +1888,12 @@ export async function queryConnectionHealth(
         bestMatchingBasis: str(r.bestMatchingBasis),
         causeHint: str(r.causeHint),
       })),
-    sourceWarnings: [...new Set([
-      ...(store.customerAuditSummary?.sourceWarnings ?? []),
-      ...(store.winnerBreakdownSummary?.sourceWarnings ?? []),
-    ])],
+    sourceWarnings: [
+      ...new Set([
+        ...(store.customerAuditSummary?.sourceWarnings ?? []),
+        ...(store.winnerBreakdownSummary?.sourceWarnings ?? []),
+      ]),
+    ],
     connectionAudit: report
       ? {
           source,
@@ -1735,7 +1905,8 @@ export async function queryConnectionHealth(
       : {
           source: 'none',
           liveError,
-          message: 'No cached Cloudflare connection audit report. Call connection_health with { live: true } or run /mcp audit.',
+          message:
+            'No cached Cloudflare connection audit report. Call connection_health with { live: true } or run /mcp audit.',
         },
   };
 }
@@ -1886,12 +2057,7 @@ export function querySliceAnalytics(
   store: AuditBotStore,
   input: Record<string, unknown> = {},
 ): Record<string, unknown> {
-  const dimension = optEnum(
-    input,
-    'dimension',
-    SLICE_DIMENSIONS,
-    'sport_period',
-  ) as SliceDimension;
+  const dimension = optEnum(input, 'dimension', SLICE_DIMENSIONS, 'sport_period') as SliceDimension;
   const scopeDomain = optEnum(
     input,
     'scopeDomain',
@@ -1916,7 +2082,8 @@ export function querySliceAnalytics(
   if (ds) {
     if (singlePlayerId) {
       const resolved = resolveProfileIdentity(ds, singlePlayerId, includeSiblings);
-      const ids = resolved.identityIds.length > 0 ? resolved.identityIds : [singlePlayerId.toUpperCase()];
+      const ids =
+        resolved.identityIds.length > 0 ? resolved.identityIds : [singlePlayerId.toUpperCase()];
       playerIds = playerIds ? [...new Set([...playerIds, ...ids])] : ids;
     }
     const result = aggregateSlices(ds.legs, ds.pipelineClvByBetId, ds.customerClv, {
@@ -1987,9 +2154,7 @@ export function queryPlayerProfile(
   const includeSiblings = optBool(input, 'includeSiblings', true);
   const key = playerId.trim().toUpperCase();
   const ds = getOrBuildStoreProfilingDataset(store);
-  const crossProfile = ds
-    ? buildCrossDomainPlayerProfile(ds, key, { includeSiblings })
-    : null;
+  const crossProfile = ds ? buildCrossDomainPlayerProfile(ds, key, { includeSiblings }) : null;
   const csvProfile = store.playerProfileById?.get(key) ?? null;
   const flagBreakdown = buildCustomerFlagBreakdown(store, key);
   const customerAudit = store.customerAuditById.get(key) ?? null;
@@ -1997,11 +2162,11 @@ export function queryPlayerProfile(
   return {
     found: Boolean(
       crossProfile?.found ||
-        csvProfile ||
-        store.gsPlayerById.has(key) ||
-        store.ppmPlayerById.has(key) ||
-        store.fantasy402PlayerById.has(key) ||
-        customerAudit,
+      csvProfile ||
+      store.gsPlayerById.has(key) ||
+      store.ppmPlayerById.has(key) ||
+      store.fantasy402PlayerById.has(key) ||
+      customerAudit,
     ),
     query: playerId,
     includeSiblings,

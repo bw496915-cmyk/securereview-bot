@@ -33,6 +33,7 @@
 ## MCP integrations status interpretation
 
 Built-ins in `src/mcp/registry.ts`:
+
 - `deepwiki`: public (`https://mcp.deepwiki.com/mcp`) — repo Q&A and wiki structure.
 - `cloudflare-docs`: public (`https://docs.mcp.cloudflare.com/mcp`) — Cloudflare docs search (`/mcp docs <query>`).
 - `github`: needs `MCP_GITHUB_TOKEN` / `GITHUB_TOKEN` / `GH_TOKEN` (`needs_token` until set).

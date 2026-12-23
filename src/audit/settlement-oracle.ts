@@ -159,7 +159,8 @@ function periodScore(
       return segment ? [segment[0], segment[1]] : null;
     }
     if (score.segments.length === 0 && index === 1) return [score.team1, score.team2];
-    if (score.segments.length === 1 && index === 1) return [score.segments[0]?.[0] ?? 0, score.segments[0]?.[1] ?? 0];
+    if (score.segments.length === 1 && index === 1)
+      return [score.segments[0]?.[0] ?? 0, score.segments[0]?.[1] ?? 0];
     return null;
   }
   if (period === 'h1') {
@@ -304,19 +305,14 @@ function expectedOutcome(
   const selectionIndex = Math.round(line);
   const selectionKey = leg.selectionKey.trim();
   const periodPair = leg.period === 'm' ? null : periodScore(score, leg, eventSegmentCount);
-  if (
-    leg.period !== 'm' &&
-    !periodPair &&
-    marketId !== '17' &&
-    marketId !== '196'
-  ) {
+  if (leg.period !== 'm' && !periodPair && marketId !== '17' && marketId !== '196') {
     return 'unsupported';
   }
   const outcomePair = periodPair ?? [score.team1, score.team2];
   const aggregatePair: [number, number] =
     leg.period === 'm'
       ? [score.points1, score.points2]
-      : periodPair ?? [score.points1, score.points2];
+      : (periodPair ?? [score.points1, score.points2]);
   const outcome = leg.sportGroup.toUpperCase().includes('GOLF')
     ? outcomeCode(outcomePair[1], outcomePair[0])
     : outcomeCode(outcomePair[0], outcomePair[1]);
@@ -494,7 +490,10 @@ function expectedOutcome(
     if (leg.marketBehavior === '1' && [1, 2, 3].includes(selectionIndex)) {
       return selectionIndex === outcome ? 'win' : 'loss';
     }
-    if ((leg.marketBehavior === '3' || leg.marketBehavior === '4') && (selectionIndex === 1 || selectionIndex === 2)) {
+    if (
+      (leg.marketBehavior === '3' || leg.marketBehavior === '4') &&
+      (selectionIndex === 1 || selectionIndex === 2)
+    ) {
       if (outcome === 3 && leg.marketBehavior === '4') return 'push';
       return (selectionIndex === 1 && outcome === 1) || (selectionIndex === 2 && outcome === 2)
         ? 'win'

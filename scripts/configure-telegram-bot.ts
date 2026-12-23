@@ -57,12 +57,17 @@ async function main(): Promise<void> {
       Boolean(me.can_read_all_group_messages),
   );
   if (me.username) {
-    console.log('Create/connect Q&A group link: https://t.me/' + me.username + '?startgroup=audit_qa');
+    console.log(
+      'Create/connect Q&A group link: https://t.me/' + me.username + '?startgroup=audit_qa',
+    );
   }
   if (miniappUrl) console.log('Mini App URL: ' + miniappUrl);
   for (const result of results) {
     console.log(
-      (result.ok ? '✅' : '⚠️') + ' ' + result.action + (result.detail ? ' — ' + result.detail : ''),
+      (result.ok ? '✅' : '⚠️') +
+        ' ' +
+        result.action +
+        (result.detail ? ' — ' + result.detail : ''),
     );
   }
   if (results.some((result) => !result.ok)) process.exitCode = 1;

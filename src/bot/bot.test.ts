@@ -26,7 +26,10 @@ function stubWorkspace(): AuditWorkspace {
 
 describe('Telegram audit bot helpers', () => {
   test('parses commands with bot mention and arguments', () => {
-    expect(parseBotCommand('/player@securereview_bot EMM102')).toEqual({ command: 'player', args: ['EMM102'] });
+    expect(parseBotCommand('/player@securereview_bot EMM102')).toEqual({
+      command: 'player',
+      args: ['EMM102'],
+    });
     expect(parseBotCommand('not a command')).toBeNull();
     expect(parseCallbackData('cmd:summary')).toEqual({ command: 'summary', args: [] });
     expect(parseCallbackData('unknown')).toBeNull();

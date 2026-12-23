@@ -158,7 +158,11 @@ function fixtureInventory(): CloudflareInventory {
       },
     ],
     pagesProjects: [
-      { name: 'bet-ticker-ui', subdomain: 'bet-ticker-ui.pages.dev', domains: ['bet-ticker-ui.pages.dev'] },
+      {
+        name: 'bet-ticker-ui',
+        subdomain: 'bet-ticker-ui.pages.dev',
+        domains: ['bet-ticker-ui.pages.dev'],
+      },
     ],
   };
 }
@@ -279,7 +283,9 @@ describe('MCP registry Cloudflare Access & header env auth', () => {
         }),
       ),
     );
-    await expect(listMcpTools(server, { fetch: oauthFetch })).rejects.toThrow('OAuth/Bearer required');
+    await expect(listMcpTools(server, { fetch: oauthFetch })).rejects.toThrow(
+      'OAuth/Bearer required',
+    );
   });
 });
 
@@ -292,7 +298,10 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     expect(parseCloudflareDocsXml(xml)[0]?.title).toBe('Access & Tokens');
 
     const fakeFetch = asFetch((_input, init) => {
-      const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as { id?: number; method?: string };
+      const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
+        id?: number;
+        method?: string;
+      };
       if (body.method === 'notifications/initialized') {
         return Promise.resolve(new Response('', { status: 202 }));
       }
@@ -301,10 +310,15 @@ describe('Cloudflare Docs MCP & connection audit', () => {
           ? { protocolVersion: '2025-03-26', capabilities: { tools: {} } }
           : { content: [{ type: 'text', text: xml }] };
       return Promise.resolve(
-        new Response('event: message\ndata: ' + JSON.stringify({ jsonrpc: '2.0', id: body.id, result }) + '\n\n', {
-          status: 200,
-          headers: { 'content-type': 'text/event-stream' },
-        }),
+        new Response(
+          'event: message\ndata: ' +
+            JSON.stringify({ jsonrpc: '2.0', id: body.id, result }) +
+            '\n\n',
+          {
+            status: 200,
+            headers: { 'content-type': 'text/event-stream' },
+          },
+        ),
       );
     });
     const chunks = await searchCloudflareDocs('access tokens', { fetch: fakeFetch });
@@ -337,7 +351,9 @@ describe('Cloudflare Docs MCP & connection audit', () => {
         );
       });
 
-    await expect(searchCloudflareDocs('   ', { env: {} })).rejects.toThrow('Provide a search query');
+    await expect(searchCloudflareDocs('   ', { env: {} })).rejects.toThrow(
+      'Provide a search query',
+    );
     await expect(
       searchCloudflareDocs('docs', { env: {}, fetch: mcpTextFetch('denied', true) }),
     ).rejects.toThrow('Cloudflare Docs search failed: denied');
@@ -362,9 +378,7 @@ describe('Cloudflare Docs MCP & connection audit', () => {
       env: {},
       fetch: mcpTextFetch('plain docs answer'),
     });
-    expect(plainChunks).toEqual([
-      { url: '', title: 'Cloudflare Docs', text: 'plain docs answer' },
-    ]);
+    expect(plainChunks).toEqual([{ url: '', title: 'Cloudflare Docs', text: 'plain docs answer' }]);
 
     const env = {
       BOOKDESKOPS_CF_ACCESS_CLIENT_ID: 'cid',
@@ -374,7 +388,11 @@ describe('Cloudflare Docs MCP & connection audit', () => {
       callBookdeskOpsTool('ops_freshness_summary', {}, { env, fetch: mcpTextFetch('bad', true) }),
     ).rejects.toThrow('bookdeskops ops_freshness_summary failed: bad');
     expect(
-      await callBookdeskOpsTool('ops_freshness_summary', {}, { env, fetch: mcpTextFetch('plain text') }),
+      await callBookdeskOpsTool(
+        'ops_freshness_summary',
+        {},
+        { env, fetch: mcpTextFetch('plain text') },
+      ),
     ).toBe('plain text');
   });
 
@@ -428,12 +446,21 @@ describe('Cloudflare Docs MCP & connection audit', () => {
 
     expect(
       findings.some(
-        (f) => f.category === 'access' && f.domain === 'dashboard.bookdeskops.com' && f.severity === 'critical' && f.title.includes('without Cloudflare Access'),
+        (f) =>
+          f.category === 'access' &&
+          f.domain === 'dashboard.bookdeskops.com' &&
+          f.severity === 'critical' &&
+          f.title.includes('without Cloudflare Access'),
       ),
     ).toBe(true);
     expect(byKey('tunnel', 'dashboard.bookdeskops.com')?.severity).toBe('high');
     expect(
-      findings.some((f) => f.category === 'access' && f.domain === 'dashboard.bookdeskops.com' && f.title.includes('audTag')),
+      findings.some(
+        (f) =>
+          f.category === 'access' &&
+          f.domain === 'dashboard.bookdeskops.com' &&
+          f.title.includes('audTag'),
+      ),
     ).toBe(true);
 
     // Matching audTag on desk-ws must NOT be flagged as mismatch
@@ -441,10 +468,14 @@ describe('Cloudflare Docs MCP & connection audit', () => {
       findings.some((f) => f.domain === 'desk-ws.bookdeskops.com' && f.title.includes('audTag')),
     ).toBe(false);
 
-    expect(byKey('cname', 'dashboards.misson-control.com')?.title).toContain('Dangling Pages CNAME');
+    expect(byKey('cname', 'dashboards.misson-control.com')?.title).toContain(
+      'Dangling Pages CNAME',
+    );
     expect(byKey('cname', 'www.misson-control.com')?.title).toContain('non-existent host');
     expect(byKey('tunnel', 'dsh.bookdeskops.com')?.title).toContain('down');
-    expect(byKey('dns', 'ticker.bookdeskops.com')?.title).toBe('Host "ticker.bookdeskops.com" has no DNS record');
+    expect(byKey('dns', 'ticker.bookdeskops.com')?.title).toBe(
+      'Host "ticker.bookdeskops.com" has no DNS record',
+    );
     expect(byKey('dns', 'terminal.factory-wager.com')).toBeDefined();
 
     // No duplicate DNS findings for CNAME/Tunnel root-caused hosts
@@ -470,7 +501,9 @@ describe('Cloudflare Docs MCP & connection audit', () => {
         if (p === '/login') {
           return new Response(null, {
             status: 302,
-            headers: { location: 'https://team.cloudflareaccess.com/cdn-cgi/access/login/127.0.0.1' },
+            headers: {
+              location: 'https://team.cloudflareaccess.com/cdn-cgi/access/login/127.0.0.1',
+            },
           });
         }
         if (p === '/oauth') {
@@ -510,7 +543,8 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     const seenAuth: string[] = [];
     const restFetch = asFetch((input, init) => {
       seenAuth.push(new Headers(init?.headers).get('authorization') ?? '');
-      const url = input instanceof URL ? input.toString() : input instanceof Request ? input.url : input;
+      const url =
+        input instanceof URL ? input.toString() : input instanceof Request ? input.url : input;
       let result: unknown = [];
       if (url.includes('/zones?')) {
         result = [{ id: 'z1', name: 'bookdeskops.com', status: 'active' }];
@@ -533,7 +567,16 @@ describe('Cloudflare Docs MCP & connection audit', () => {
           },
         };
       } else if (url.includes('/access/apps')) {
-        result = [{ id: 'app1', name: 'App', domain: 'a.bookdeskops.com', type: 'self_hosted', aud: 'aud-1', policies: [{ decision: 'allow' }] }];
+        result = [
+          {
+            id: 'app1',
+            name: 'App',
+            domain: 'a.bookdeskops.com',
+            type: 'self_hosted',
+            aud: 'aud-1',
+            policies: [{ decision: 'allow' }],
+          },
+        ];
       } else if (url.includes('/pages/projects')) {
         result = [{ name: 'p1', subdomain: 'p1.pages.dev', domains: ['p1.pages.dev'] }];
       }
@@ -560,7 +603,8 @@ describe('Cloudflare Docs MCP & connection audit', () => {
         method: string;
         params?: { name?: string; arguments?: { code?: string } };
       };
-      if (body.method === 'notifications/initialized') return Promise.resolve(new Response('', { status: 202 }));
+      if (body.method === 'notifications/initialized')
+        return Promise.resolve(new Response('', { status: 202 }));
       let result: unknown = {};
       if (body.method === 'initialize') {
         result = { protocolVersion: '2025-03-26', capabilities: { tools: {} } };
@@ -670,9 +714,9 @@ describe('Cloudflare Docs MCP & connection audit', () => {
       ],
     });
     expect(findings.some((f) => f.id === 'missing-tunnel-ghost.example.test')).toBe(true);
-    expect(findings.some((f) => f.title.includes('Host "extra.example.test" has no DNS record'))).toBe(
-      true,
-    );
+    expect(
+      findings.some((f) => f.title.includes('Host "extra.example.test" has no DNS record')),
+    ).toBe(true);
     expect(findings.some((f) => f.id === 'aud-mismatch-string-aud-string-aud.example.test')).toBe(
       false,
     );
@@ -742,7 +786,8 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     ).toBeNull();
 
     const sparseFetch = asFetch((input) => {
-      const url = input instanceof URL ? input.toString() : input instanceof Request ? input.url : input;
+      const url =
+        input instanceof URL ? input.toString() : input instanceof Request ? input.url : input;
       let result: unknown = [];
       if (url.includes('/zones?')) {
         result = [{ id: 1, name: 'example.test', status: 'active' }];
@@ -766,7 +811,9 @@ describe('Cloudflare Docs MCP & connection audit', () => {
           },
         };
       } else if (url.includes('/access/apps')) {
-        result = [{ id: 'a1', name: 'A', domain: 'a.example.test', type: 'self_hosted', aud: 'aud-str' }];
+        result = [
+          { id: 'a1', name: 'A', domain: 'a.example.test', type: 'self_hosted', aud: 'aud-str' },
+        ];
       } else if (url.includes('/pages/projects')) {
         result = [{ name: 'p1' }];
       }
@@ -782,9 +829,7 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     expect(sparse.tunnels[0]?.ingress[1]?.accessRequired).toBe(false);
     expect(sparse.accessApps[0]?.policies).toEqual([]);
 
-    const failedRest = asFetch(() =>
-      Promise.resolve(new Response('{}', { status: 500 })),
-    );
+    const failedRest = asFetch(() => Promise.resolve(new Response('{}', { status: 500 })));
     await expect(
       fetchCloudflareInventoryViaRest({ token: 'tok', accountId: 'acc', fetch: failedRest }),
     ).rejects.toThrow('Cloudflare API /zones failed (HTTP 500)');
@@ -827,7 +872,8 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     expect((await loadCachedCloudflareInventory(mcpCache))?.source).toBe('test-fixture');
 
     const restFetch = asFetch((input, init) => {
-      const url = input instanceof URL ? input.toString() : input instanceof Request ? input.url : input;
+      const url =
+        input instanceof URL ? input.toString() : input instanceof Request ? input.url : input;
       if (url.includes('mcp.cloudflare.com')) {
         const req = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
           id?: number;
@@ -843,7 +889,8 @@ describe('Cloudflare Docs MCP & connection audit', () => {
         return Promise.resolve(Response.json({ jsonrpc: '2.0', id: req.id, result }));
       }
       let result: unknown = [];
-      if (url.includes('/zones?')) result = [{ id: 'z1', name: 'bookdeskops.com', status: 'active' }];
+      if (url.includes('/zones?'))
+        result = [{ id: 'z1', name: 'bookdeskops.com', status: 'active' }];
       else if (url.includes('/dns_records')) result = [];
       else if (url.includes('/workers/domains')) result = [];
       else if (url.endsWith('/cfd_tunnel')) result = [];
@@ -863,7 +910,8 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     expect((await loadCachedCloudflareInventory(restCache))?.source).toBe('cloudflare-api');
 
     const failingRestFetch = asFetch((input, init) => {
-      const url = input instanceof URL ? input.toString() : input instanceof Request ? input.url : input;
+      const url =
+        input instanceof URL ? input.toString() : input instanceof Request ? input.url : input;
       if (url.includes('mcp.cloudflare.com')) {
         const req = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
           id?: number;
@@ -932,7 +980,11 @@ describe('Cloudflare Docs MCP & connection audit', () => {
   });
 
   test('runs MCP CLI docs and audit commands including JSON, findings and failures', async () => {
-    const capture = (): { out: string[]; err: string[]; io: { out: (l: string) => void; err: (l: string) => void } } => {
+    const capture = (): {
+      out: string[];
+      err: string[];
+      io: { out: (l: string) => void; err: (l: string) => void };
+    } => {
       const out: string[] = [];
       const err: string[] = [];
       return {

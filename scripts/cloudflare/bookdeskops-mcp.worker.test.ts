@@ -42,7 +42,11 @@ function makeMockBucket(initial: Record<string, MockObj>) {
       const objs = [...store.entries()]
         .filter(([k]) => k.startsWith(prefix))
         .slice(0, opts?.limit ?? 100)
-        .map(([k, o]) => ({ key: k, size: JSON.stringify(o.json).length, uploaded: new Date(o.uploaded) }));
+        .map(([k, o]) => ({
+          key: k,
+          size: JSON.stringify(o.json).length,
+          uploaded: new Date(o.uploaded),
+        }));
       return Promise.resolve({ objects: objs, truncated: false });
     },
   };
@@ -87,10 +91,38 @@ function patternFixture() {
       windowDays: 30,
       rowCount: 4,
       rows: [
-        { customerId: 'AL1183', agentId: 'BRENTA', masterAgentId: 'NOLAWOLF', styles: ['closing_line_sharp'], ringClusterId: 'ring-NOLAWOLF', clvBps: 136 },
-        { customerId: '36401_8', agentId: 'DANHOFER', masterAgentId: 'NOLAWOLF', styles: ['closing_line_sharp'], ringClusterId: 'ring-NOLAWOLF', clvBps: 2880 },
-        { customerId: 'ABP202', agentId: 'ABP101', masterAgentId: 'ABP101', styles: ['closing_line_sharp'], ringClusterId: null, clvBps: 763 },
-        { customerId: 'REC100', agentId: 'BROBOA50', masterAgentId: null, styles: ['recreational'], ringClusterId: null, clvBps: null },
+        {
+          customerId: 'AL1183',
+          agentId: 'BRENTA',
+          masterAgentId: 'NOLAWOLF',
+          styles: ['closing_line_sharp'],
+          ringClusterId: 'ring-NOLAWOLF',
+          clvBps: 136,
+        },
+        {
+          customerId: '36401_8',
+          agentId: 'DANHOFER',
+          masterAgentId: 'NOLAWOLF',
+          styles: ['closing_line_sharp'],
+          ringClusterId: 'ring-NOLAWOLF',
+          clvBps: 2880,
+        },
+        {
+          customerId: 'ABP202',
+          agentId: 'ABP101',
+          masterAgentId: 'ABP101',
+          styles: ['closing_line_sharp'],
+          ringClusterId: null,
+          clvBps: 763,
+        },
+        {
+          customerId: 'REC100',
+          agentId: 'BROBOA50',
+          masterAgentId: null,
+          styles: ['recreational'],
+          ringClusterId: null,
+          clvBps: null,
+        },
       ],
     },
   };
@@ -180,8 +212,20 @@ describe('bookdeskops-mcp Worker v1.2.3', () => {
         uploaded: freshUpload,
         json: {
           LIST: [
-            { WagerNumber: 1, CustomerID: 'C1', InsertDateTime: '2026-12-14 10:00:00.000', AmountWagered: 5000, ShortDesc: 'NFL #901' },
-            { WagerNumber: 2, CustomerID: 'C2', InsertDateTime: '2026-12-15 12:30:00.000', AmountWagered: 10000, ShortDesc: 'NBA #902' },
+            {
+              WagerNumber: 1,
+              CustomerID: 'C1',
+              InsertDateTime: '2026-12-14 10:00:00.000',
+              AmountWagered: 5000,
+              ShortDesc: 'NFL #901',
+            },
+            {
+              WagerNumber: 2,
+              CustomerID: 'C2',
+              InsertDateTime: '2026-12-15 12:30:00.000',
+              AmountWagered: 10000,
+              ShortDesc: 'NBA #902',
+            },
           ],
         },
       },
@@ -195,7 +239,12 @@ describe('bookdeskops-mcp Worker v1.2.3', () => {
       matchedCount: number;
       returnedCount: number;
       sources: Array<{ key: string; contentWindow?: { minDate: string; maxDate: string } | null }>;
-      freshness: { stale: boolean; uploadStale: boolean; contentStale: boolean; contentMaxDate: string };
+      freshness: {
+        stale: boolean;
+        uploadStale: boolean;
+        contentStale: boolean;
+        contentMaxDate: string;
+      };
       warnings?: string[];
     };
     expect(q.matchedCount).toBe(2);

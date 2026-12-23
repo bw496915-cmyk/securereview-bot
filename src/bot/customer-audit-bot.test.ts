@@ -47,12 +47,48 @@ async function buildPopulatedStore(): Promise<{
       sourceUrl: 'https://example.test/api',
       liveWagers: {
         wagers: [
-          { wagerNumber: 'W1', customerId: 'ALERT_ACTIVE', agentId: 'FRANK', amountWagered: 50000, writer: 'alert' },
-          { wagerNumber: 'W2', customerId: 'ALERT_ACTIVE', agentId: 'FRANK', amountWagered: 50000, writer: 'alert' },
-          { wagerNumber: 'W3', customerId: 'ALERT_ACTIVE', agentId: 'FRANK', amountWagered: 50000, writer: 'alert' },
-          { wagerNumber: 'W4', customerId: 'ALERT_ONLY', agentId: 'FRANK', amountWagered: 50000, writer: 'alert' },
-          { wagerNumber: 'W5', customerId: 'SHARP_X', agentId: 'FRANK', amountWagered: 100000, writer: 'internet' },
-          { wagerNumber: 'W6', customerId: 'CLEAN_Y', agentId: 'OTHER', amountWagered: 10000, writer: 'internet' },
+          {
+            wagerNumber: 'W1',
+            customerId: 'ALERT_ACTIVE',
+            agentId: 'FRANK',
+            amountWagered: 50000,
+            writer: 'alert',
+          },
+          {
+            wagerNumber: 'W2',
+            customerId: 'ALERT_ACTIVE',
+            agentId: 'FRANK',
+            amountWagered: 50000,
+            writer: 'alert',
+          },
+          {
+            wagerNumber: 'W3',
+            customerId: 'ALERT_ACTIVE',
+            agentId: 'FRANK',
+            amountWagered: 50000,
+            writer: 'alert',
+          },
+          {
+            wagerNumber: 'W4',
+            customerId: 'ALERT_ONLY',
+            agentId: 'FRANK',
+            amountWagered: 50000,
+            writer: 'alert',
+          },
+          {
+            wagerNumber: 'W5',
+            customerId: 'SHARP_X',
+            agentId: 'FRANK',
+            amountWagered: 100000,
+            writer: 'internet',
+          },
+          {
+            wagerNumber: 'W6',
+            customerId: 'CLEAN_Y',
+            agentId: 'OTHER',
+            amountWagered: 10000,
+            writer: 'internet',
+          },
         ],
         flags: [],
       },
@@ -102,8 +138,21 @@ async function buildPopulatedStore(): Promise<{
     windowDays: 30,
     rowCount: 2,
     rows: [
-      { customerId: 'SHARP_X', agentId: 'FRANK', styles: ['closing_line_sharp'], sharpAxisScore: 80, clvBps: 620, ringClusterId: 'ring-FRANK' },
-      { customerId: 'CLEAN_Y', agentId: 'OTHER', styles: ['recreational'], sharpAxisScore: 40, clvBps: null },
+      {
+        customerId: 'SHARP_X',
+        agentId: 'FRANK',
+        styles: ['closing_line_sharp'],
+        sharpAxisScore: 80,
+        clvBps: 620,
+        ringClusterId: 'ring-FRANK',
+      },
+      {
+        customerId: 'CLEAN_Y',
+        agentId: 'OTHER',
+        styles: ['recreational'],
+        sharpAxisScore: 40,
+        clvBps: null,
+      },
     ],
   };
   const wagersByState = {
@@ -148,7 +197,9 @@ describe('customer audit bot, Mini App and MCP integration', () => {
       .flat()
       .map((b) => b.web_app?.url ?? '')
       .filter(Boolean);
-    expect(webAppUrls.some((u) => u.includes('api_key=k123') && u.includes('source=customers'))).toBe(true);
+    expect(
+      webAppUrls.some((u) => u.includes('api_key=k123') && u.includes('source=customers')),
+    ).toBe(true);
 
     const alerts = routeBotMessage('/customers alerts', store);
     expect(alerts.text).toContain('ALERT_ACTIVE');
@@ -189,9 +240,9 @@ describe('customer audit bot, Mini App and MCP integration', () => {
 
     const player = routeBotMessage('/player ALERT_ACTIVE', store);
     expect(player.text).toContain('Customer Audit');
-    const hasAuditBtn = (player.replyMarkup?.inline_keyboard ?? []).flat().some(
-      (b) => b.callback_data === 'cmd:customers ALERT_ACTIVE',
-    );
+    const hasAuditBtn = (player.replyMarkup?.inline_keyboard ?? [])
+      .flat()
+      .some((b) => b.callback_data === 'cmd:customers ALERT_ACTIVE');
     expect(hasAuditBtn).toBe(true);
 
     // Customer-only player (not in gsLive, PPM or F402) still gets /player and audit card
@@ -213,7 +264,10 @@ describe('customer audit bot, Mini App and MCP integration', () => {
       rules: 'closing_line_sharp',
       reasons: 'Sharp style [closing_line_sharp]',
     });
-    store.customerAuditById.set('CP_ONLY_77', store.customerAuditRows[store.customerAuditRows.length - 1]!);
+    store.customerAuditById.set(
+      'CP_ONLY_77',
+      store.customerAuditRows[store.customerAuditRows.length - 1]!,
+    );
     const cpOnlyPlayer = routeBotMessage('/player CP_ONLY_77', store);
     expect(cpOnlyPlayer.text).toContain('CP_ONLY_77');
 
@@ -225,7 +279,11 @@ describe('customer audit bot, Mini App and MCP integration', () => {
     expect(expHtml.documents?.[0]?.path).toBe(join(outDir, 'customer_audit', 'index.html'));
 
     const start = routeBotMessage('/start', store);
-    expect((start.replyMarkup?.inline_keyboard ?? []).flat().some((b) => b.callback_data === 'cmd:customers')).toBe(true);
+    expect(
+      (start.replyMarkup?.inline_keyboard ?? [])
+        .flat()
+        .some((b) => b.callback_data === 'cmd:customers'),
+    ).toBe(true);
   });
 
   test('group Q&A intents route customer audit questions properly', async () => {
@@ -240,7 +298,9 @@ describe('customer audit bot, Mini App and MCP integration', () => {
       command: 'customers',
       arg: 'ALERT_ACTIVE',
     });
-    expect(shouldHandleGroupMessage({ text: 'ALERT_ACTIVE', chatType: 'group', qaMode: 'open', store })).toBe(true);
+    expect(
+      shouldHandleGroupMessage({ text: 'ALERT_ACTIVE', chatType: 'group', qaMode: 'open', store }),
+    ).toBe(true);
   });
 
   test('Mini App API enforces key on /api/customers and serves customerAudit profiles & drawers', async () => {
@@ -263,7 +323,9 @@ describe('customer audit bot, Mini App and MCP integration', () => {
     expect(unauth.status).toBe(401);
 
     const okRes = await handler(
-      new Request('http://local/api/customers?tier=high', { headers: { 'x-api-key': 'secret-test-key' } }),
+      new Request('http://local/api/customers?tier=high', {
+        headers: { 'x-api-key': 'secret-test-key' },
+      }),
     );
     expect(okRes.status).toBe(200);
     const okJson = (await okRes.json()) as {
@@ -316,7 +378,9 @@ describe('customer audit bot, Mini App and MCP integration', () => {
       reasons: 'Ring/cluster member',
     });
     const drawerRes = await handler(
-      new Request('http://local/api/player/CP_ONLY_88', { headers: { 'x-api-key': 'secret-test-key' } }),
+      new Request('http://local/api/player/CP_ONLY_88', {
+        headers: { 'x-api-key': 'secret-test-key' },
+      }),
     );
     expect(drawerRes.status).toBe(200);
     const drawerJson = (await drawerRes.json()) as { customerAudit: { customerId: string } | null };
@@ -354,7 +418,11 @@ describe('customer audit bot, Mini App and MCP integration', () => {
             JSON.stringify({
               jsonrpc: '2.0',
               id: body.id ?? 1,
-              result: { protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'bookdeskops-mcp', version: '1.2.3' } },
+              result: {
+                protocolVersion: '2025-03-26',
+                capabilities: { tools: {} },
+                serverInfo: { name: 'bookdeskops-mcp', version: '1.2.3' },
+              },
             }),
             { status: 200, headers: { 'content-type': 'application/json' } },
           ),
@@ -377,8 +445,17 @@ describe('customer audit bot, Mini App and MCP integration', () => {
                       exists: true,
                       totalRows: 2470,
                       matchedCount: 1,
-                      matched: [{ customerId: 'AL1183', styles: ['closing_line_sharp'], clvBps: 136, sharpAxisScore: 61 }],
-                      warnings: ['customer-patterns snapshot is stale: ~6.9 days old — not current behavior.'],
+                      matched: [
+                        {
+                          customerId: 'AL1183',
+                          styles: ['closing_line_sharp'],
+                          clvBps: 136,
+                          sharpAxisScore: 61,
+                        },
+                      ],
+                      warnings: [
+                        'customer-patterns snapshot is stale: ~6.9 days old — not current behavior.',
+                      ],
                     }),
                   },
                 ],
@@ -411,7 +488,9 @@ describe('customer audit bot, Mini App and MCP integration', () => {
           ),
         );
       }
-      return Promise.resolve(new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } }));
+      return Promise.resolve(
+        new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } }),
+      );
     }) as typeof fetch;
 
     const env = {
@@ -419,14 +498,22 @@ describe('customer audit bot, Mini App and MCP integration', () => {
       MCP_BOOKDESKOPS_TOKEN: 'test-token',
     };
 
-    const res = await handleMcpCommandAsync('f402 patterns closing_line_sharp', {}, { env, fetch: mockFetch, store });
+    const res = await handleMcpCommandAsync(
+      'f402 patterns closing_line_sharp',
+      {},
+      { env, fetch: mockFetch, store },
+    );
     expect(res.text).toContain('Customer Patterns Search');
     expect(res.text).toContain('AL1183');
     expect(res.text).toContain('Data warnings');
     expect(res.text).toContain('stale');
     expect(seenArgs[0]).toMatchObject({ style: 'closing_line_sharp', limit: 10 });
 
-    const cbStyle = await handleMcpCommandAsync('f402 patterns style=closing_line_sharp limit=5', {}, { env, fetch: mockFetch });
+    const cbStyle = await handleMcpCommandAsync(
+      'f402 patterns style=closing_line_sharp limit=5',
+      {},
+      { env, fetch: mockFetch },
+    );
     expect(cbStyle.text).toContain('AL1183');
 
     const wag = await handleMcpCommandAsync('f402 wagers', {}, { env, fetch: mockFetch });
@@ -450,7 +537,11 @@ describe('customer audit bot, Mini App and MCP integration', () => {
       if (body.method === 'initialize') {
         return Promise.resolve(
           new Response(
-            JSON.stringify({ jsonrpc: '2.0', id: body.id ?? 1, result: { protocolVersion: '2025-03-26', capabilities: { tools: {} } } }),
+            JSON.stringify({
+              jsonrpc: '2.0',
+              id: body.id ?? 1,
+              result: { protocolVersion: '2025-03-26', capabilities: { tools: {} } },
+            }),
             { status: 200, headers: { 'content-type': 'application/json' } },
           ),
         );
@@ -465,7 +556,14 @@ describe('customer audit bot, Mini App and MCP integration', () => {
                 generatedAt: new Date().toISOString(),
                 windowDays: 30,
                 rowCount: 1,
-                rows: [{ customerId: 'LIVE_CP_1', agentId: 'NEWAG', styles: ['closing_line_sharp'], clvBps: 410 }],
+                rows: [
+                  {
+                    customerId: 'LIVE_CP_1',
+                    agentId: 'NEWAG',
+                    styles: ['closing_line_sharp'],
+                    clvBps: 410,
+                  },
+                ],
               },
             }
           : { found: true, uploaded: new Date().toISOString(), data: { totals: { wagers: 77 } } };
@@ -482,7 +580,10 @@ describe('customer audit bot, Mini App and MCP integration', () => {
     }) as typeof fetch;
 
     const env = { MCP_BOOKDESKOPS_URL: 'https://mock-bdo.local/mcp', MCP_BOOKDESKOPS_TOKEN: 'tok' };
-    const report = await refreshCustomerAuditFromMcp(store, cacheDir, outDir, { env, fetch: mockFetch });
+    const report = await refreshCustomerAuditFromMcp(store, cacheDir, outDir, {
+      env,
+      fetch: mockFetch,
+    });
     expect(report.summary.customerPatternsStale).toBe(false);
     expect(store.customerAuditById.has('LIVE_CP_1')).toBe(true);
     const readSummary = (s: AuditBotStore): CustomerAuditSummary | null => s.customerAuditSummary;

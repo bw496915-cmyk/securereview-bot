@@ -43,16 +43,19 @@ export class TelegramAuditBot {
   private lastSnapshot: AutomationSnapshot | null = null;
   private lastFailureFingerprint: string | null = null;
 
-  constructor(options: {
-    token?: string;
-    workspace?: AuditWorkspace;
-    allowedChatIds?: Set<string> | null;
-    alertChatIds?: Set<string> | null;
-    monitor?: boolean;
-  } = {}) {
+  constructor(
+    options: {
+      token?: string;
+      workspace?: AuditWorkspace;
+      allowedChatIds?: Set<string> | null;
+      alertChatIds?: Set<string> | null;
+      monitor?: boolean;
+    } = {},
+  ) {
     this.client = new TelegramClient(options.token);
     this.workspace = options.workspace ?? new AuditWorkspace();
-    this.allowedChatIds = options.allowedChatIds === undefined ? parseAllowedChatIds() : options.allowedChatIds;
+    this.allowedChatIds =
+      options.allowedChatIds === undefined ? parseAllowedChatIds() : options.allowedChatIds;
     const configAlerts = this.workspace.config.alertChatIds;
     this.alertChatIds =
       options.alertChatIds === undefined
@@ -99,7 +102,10 @@ export class TelegramAuditBot {
       escapeHtml(message.slice(0, 600)) +
       '</code>\n\nUse /help to retry a supported command.';
     try {
-      await this.client.sendMessage(chatId, text, { parse_mode: 'HTML', disable_web_page_preview: true });
+      await this.client.sendMessage(chatId, text, {
+        parse_mode: 'HTML',
+        disable_web_page_preview: true,
+      });
     } catch {
       // Best-effort error response.
     }
@@ -120,7 +126,12 @@ export class TelegramAuditBot {
     }
   }
 
-  private async runCommand(chatId: number, command: string, args: string[], message?: TelegramMessage): Promise<void> {
+  private async runCommand(
+    chatId: number,
+    command: string,
+    args: string[],
+    message?: TelegramMessage,
+  ): Promise<void> {
     try {
       await this.client.sendChatAction(chatId, 'typing').catch(() => false);
       const response = await executeBotCommand(command, args, this.workspace, {
@@ -186,8 +197,16 @@ export class TelegramAuditBot {
         }
       } else {
         console.log(
-          '[' + BOT_BRAND.name + '] automation baseline captured: ' + outputs.issues.length + ' issues, ' +
-            outputs.summary.playerAlerts + ' player alerts, settlement ' + outputs.summary.settlementCovered + '/' + outputs.summary.settlementLegs,
+          '[' +
+            BOT_BRAND.name +
+            '] automation baseline captured: ' +
+            outputs.issues.length +
+            ' issues, ' +
+            outputs.summary.playerAlerts +
+            ' player alerts, settlement ' +
+            outputs.summary.settlementCovered +
+            '/' +
+            outputs.summary.settlementLegs,
         );
       }
       this.lastSnapshot = snapshot;
@@ -199,14 +218,20 @@ export class TelegramAuditBot {
         lastRunAt: new Date().toISOString(),
         snapshot,
       });
-      console.log('[' + BOT_BRAND.name + '] automated audit refresh complete: grading, reconciliation & backtests updated');
+      console.log(
+        '[' +
+          BOT_BRAND.name +
+          '] automated audit refresh complete: grading, reconciliation & backtests updated',
+      );
     } catch (error) {
       const message = this.sanitizeError(error);
       console.error('[bot] automated audit refresh failed:', message);
       if (this.lastFailureFingerprint !== fingerprint) {
         this.lastFailureFingerprint = fingerprint;
         await this.sendAlert(
-          '<b>Automated audit refresh failed</b>\n<code>' + escapeHtml(message.slice(0, 800)) + '</code>',
+          '<b>Automated audit refresh failed</b>\n<code>' +
+            escapeHtml(message.slice(0, 800)) +
+            '</code>',
         );
       }
     } finally {
@@ -227,15 +252,24 @@ export class TelegramAuditBot {
       void this.runAutomationTick();
     }, cfg.autoRefreshMs);
     console.log(
-      '[' + BOT_BRAND.name + '] auto-grading/backtest monitor every ' + Math.round(cfg.autoRefreshMs / 1000) + 's' +
-        (this.alertChatIds && this.alertChatIds.size > 0 ? ' | alert chats=' + this.alertChatIds.size : ' | alerts: no chat IDs configured'),
+      '[' +
+        BOT_BRAND.name +
+        '] auto-grading/backtest monitor every ' +
+        Math.round(cfg.autoRefreshMs / 1000) +
+        's' +
+        (this.alertChatIds && this.alertChatIds.size > 0
+          ? ' | alert chats=' + this.alertChatIds.size
+          : ' | alerts: no chat IDs configured'),
     );
   }
 
   private async handleMessage(message: TelegramMessage): Promise<void> {
     const chatId = message.chat.id;
     if (!this.isAllowed(chatId)) {
-      await this.client.sendMessage(chatId, BOT_BRAND.emoji + ' This audit bot is restricted to approved chats.');
+      await this.client.sendMessage(
+        chatId,
+        BOT_BRAND.emoji + ' This audit bot is restricted to approved chats.',
+      );
       return;
     }
     const text = (message.text ?? message.caption ?? '').trim();

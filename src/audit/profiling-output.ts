@@ -388,7 +388,10 @@ export function playerProfileToCsv(p: PlayerProfileRow): PlayerProfileCsvRow {
   };
 }
 
-export async function writeProfilingOutputs(outDir: string, report: ProfilingReport): Promise<void> {
+export async function writeProfilingOutputs(
+  outDir: string,
+  report: ProfilingReport,
+): Promise<void> {
   const sliceCsvRows = report.sliceRows.map(sliceRowToCsv);
   const profileCsvRows = report.playerProfiles.map(playerProfileToCsv);
   const envelope: CachedLegsEnvelope = {

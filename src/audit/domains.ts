@@ -72,8 +72,7 @@ export function getDomainAdapterByCommand(
   const clean = command.trim().toLowerCase();
   if (!clean) return undefined;
   return AUDIT_DOMAIN_ADAPTER_LIST.find(
-    (adapter) =>
-      adapter.spec.id === clean || adapter.bot.commandAliases.includes(clean),
+    (adapter) => adapter.spec.id === clean || adapter.bot.commandAliases.includes(clean),
   );
 }
 

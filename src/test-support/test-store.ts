@@ -1,0 +1,24 @@
+import { existsSync } from 'node:fs';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { loadAuditBotStore, type AuditBotStore } from '../bot/store.ts';
+
+export const LATEST_DIR = join(process.cwd(), 'reports', 'audit', 'latest');
+export const HAS_AUDIT_SNAPSHOT = existsSync(join(LATEST_DIR, 'run_summary.json'));
+
+let emptyStorePromise: Promise<AuditBotStore> | null = null;
+
+/**
+ * Loads the local materialized snapshot when available, otherwise a shared empty
+ * store in a temp directory so unit/integration tests also run on clean CI clones.
+ */
+export function loadTestStore(): Promise<AuditBotStore> {
+  if (HAS_AUDIT_SNAPSHOT) return loadAuditBotStore(LATEST_DIR);
+  if (!emptyStorePromise) {
+    emptyStorePromise = mkdtemp(join(tmpdir(), 'audit-test-store-')).then((dir) =>
+      loadAuditBotStore(dir),
+    );
+  }
+  return emptyStorePromise;
+}

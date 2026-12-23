@@ -133,7 +133,12 @@ export function buildMarketContext(
       );
       const templateName = marketId ? templates[marketId]?.description : undefined;
       const simple = marketId ? simpleNames[marketId] : undefined;
-      const name = fromLeague ?? fromSport ?? templateName ?? simple ?? (marketId ? 'MARKET_' + marketId : 'UNKNOWN MARKET');
+      const name =
+        fromLeague ??
+        fromSport ??
+        templateName ??
+        simple ??
+        (marketId ? 'MARKET_' + marketId : 'UNKNOWN MARKET');
       return String(name).toUpperCase();
     },
     marketKind(details: BetDetails, resolvedName: string): string {
@@ -149,7 +154,7 @@ export function buildMarketContext(
       }
       const sportId = raw.sID ? String(raw.sID) : '';
       const sport = sports[sportId];
-      return String(sport?.n ?? ('SPORT_' + (sportId || 'UNKNOWN'))).toUpperCase();
+      return String(sport?.n ?? 'SPORT_' + (sportId || 'UNKNOWN')).toUpperCase();
     },
     sportName(raw: RawBet): string {
       const eventId = raw.eID ? String(raw.eID) : '';
@@ -162,11 +167,10 @@ export function buildMarketContext(
       const leagueId = raw.lID ? String(raw.lID) : '';
       const leagueEntry = leagues[leagueId];
       const fallbackSportId =
-        leagueEntry?.platformSport ??
-        (leagueEntry?.s !== undefined ? String(leagueEntry.s) : '');
-      const sportId = raw.sID ? String(raw.sID) : (displaySportId || fallbackSportId);
+        leagueEntry?.platformSport ?? (leagueEntry?.s !== undefined ? String(leagueEntry.s) : '');
+      const sportId = raw.sID ? String(raw.sID) : displaySportId || fallbackSportId;
       const sport = sports[sportId];
-      return String(sport?.n ?? ('SPORT_' + (sportId || 'UNKNOWN'))).toUpperCase();
+      return String(sport?.n ?? 'SPORT_' + (sportId || 'UNKNOWN')).toUpperCase();
     },
     leagueName(raw: RawBet): string {
       const eventId = raw.eID ? String(raw.eID) : '';
@@ -337,7 +341,10 @@ function roundRobinAverageOdds(legOdds: readonly number[], rrMask: number): numb
   return totalCombos > 0 ? sumProducts / totalCombos : Number.NaN;
 }
 
-export function normalizeTickets(rawBets: readonly RawBet[], context: MarketContext): NormalizedTicket[] {
+export function normalizeTickets(
+  rawBets: readonly RawBet[],
+  context: MarketContext,
+): NormalizedTicket[] {
   const grouped = new Map<string, RawBet[]>();
   for (const raw of rawBets) {
     const key = raw.betGroupId || 'single:' + raw.id;
@@ -401,7 +408,10 @@ export function normalizeTickets(rawBets: readonly RawBet[], context: MarketCont
         marketKind: context.marketKind(details, resolvedMarketName),
         marketName: resolvedMarketName,
         marketTypeCategory: String(raw.marketTypeCategory ?? '').toUpperCase(),
-        marketBehavior: template?.behavior === null || template?.behavior === undefined ? '' : String(template.behavior),
+        marketBehavior:
+          template?.behavior === null || template?.behavior === undefined
+            ? ''
+            : String(template.behavior),
         marketIsTotal: template?.isTotal === true,
         marketIsSpread: template?.isSpread === true,
         marketIsMoneyLine: template?.isMoneyLine === true,
@@ -441,10 +451,7 @@ export function normalizeTickets(rawBets: readonly RawBet[], context: MarketCont
         ipAddress: textOf(raw.ipAddress),
         userGroupId: textOf(raw.userGroupId),
         isSuspectedBot: textOf(raw.isSuspectedBot) === '1',
-        live:
-          logTimeSec !== null &&
-          eventStartSec !== null &&
-          logTimeSec > eventStartSec,
+        live: logTimeSec !== null && eventStartSec !== null && logTimeSec > eventStartSec,
         delay: Number.isFinite(toNumber(raw.delay)) ? toNumber(raw.delay) : 0,
         accept: textOf(raw.accept),
         acceptTimeIso: textOf(raw.acceptTime),
@@ -514,12 +521,14 @@ export function normalizeTickets(rawBets: readonly RawBet[], context: MarketCont
       ? '2'
       : rawStates.every((value) => value === '3')
         ? '3'
-        : rawStates[0] ?? '';
+        : (rawStates[0] ?? '');
 
     const eventTimes = legs
       .map((leg) => leg.eventStartTime)
       .filter((value): value is number => value !== null);
-    const logTimes = legs.map((leg) => leg.logTime).filter((value): value is number => value !== null);
+    const logTimes = legs
+      .map((leg) => leg.logTime)
+      .filter((value): value is number => value !== null);
     const calcTimes = legs
       .map((leg) => leg.calcTime)
       .filter((value): value is number => value !== null);
@@ -557,7 +566,7 @@ export function normalizeTickets(rawBets: readonly RawBet[], context: MarketCont
       ? 'REJECTED'
       : suppStates.includes('PENDING')
         ? 'PENDING'
-        : suppStates[0] ?? '';
+        : (suppStates[0] ?? '');
     const feedSources = [...new Set(legs.map((leg) => leg.feedSource).filter(Boolean))];
     const hasCorrelatedSgp = legs.some((leg) => leg.hasCorrelatedLegGroup);
     const hasMarketSet = legs.some((leg) => leg.isMarketSet);
@@ -565,9 +574,7 @@ export function normalizeTickets(rawBets: readonly RawBet[], context: MarketCont
     const premiumAwarded = Number.isFinite(rawPremium) ? rawPremium : 0;
     const freeCampaigns = [
       ...new Set(
-        legs
-          .map((leg) => (leg.freeBetName ? leg.freeBetName : leg.freeBetId))
-          .filter(Boolean),
+        legs.map((leg) => (leg.freeBetName ? leg.freeBetName : leg.freeBetId)).filter(Boolean),
       ),
     ];
 

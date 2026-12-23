@@ -27,13 +27,15 @@ function issue(overrides: Partial<AuditIssue> = {}): AuditIssue {
   };
 }
 
-function fakeOutputs(options: {
-  issues?: AuditIssue[];
-  settlementMismatches?: number;
-  reconciliationMismatchPlayers?: string[];
-  gatePassed?: boolean;
-  highPlayers?: string[];
-} = {}): AuditOutputs {
+function fakeOutputs(
+  options: {
+    issues?: AuditIssue[];
+    settlementMismatches?: number;
+    reconciliationMismatchPlayers?: string[];
+    gatePassed?: boolean;
+    highPlayers?: string[];
+  } = {},
+): AuditOutputs {
   return {
     summary: {
       generatedAt: '2026-12-22T12:00:00.000Z',

@@ -166,7 +166,7 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
   const apiKey =
     options.apiKey !== undefined
       ? options.apiKey.trim()
-      : (process.env.MINIAPP_API_KEY?.trim() || '');
+      : process.env.MINIAPP_API_KEY?.trim() || '';
 
   const inner = async (req: Request): Promise<Response> => {
     const url = new URL(req.url);
@@ -198,9 +198,7 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
         localUrl: 'http://127.0.0.1:' + String(port),
         lanUrls: [...new Set(lanUrls)].sort(),
         publicUrl:
-          process.env.MINIAPP_PUBLIC_URL?.trim() ||
-          process.env.TELEGRAM_MINIAPP_URL?.trim() ||
-          '',
+          process.env.MINIAPP_PUBLIC_URL?.trim() || process.env.TELEGRAM_MINIAPP_URL?.trim() || '',
         websocketPath: '/ws',
         websocketClients: options.getWsClientCount?.() ?? 0,
         apiKeyRequired: Boolean(apiKey),
@@ -355,7 +353,9 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
         settlementCoverage: numVal(so.coverageRate),
         settlementMismatches: numVal(so.mismatches),
         traderActionCount: store.traderActions.length,
-        immediateActionCount: store.traderActions.filter((a) => (a.urgency ?? '').toLowerCase() === 'immediate').length,
+        immediateActionCount: store.traderActions.filter(
+          (a) => (a.urgency ?? '').toLowerCase() === 'immediate',
+        ).length,
         asymmetryCount: store.asymmetries.length,
         watchlist: options.getWatchlist(),
         topChains: store.ppmCoBetChains.slice(0, 5),
@@ -386,14 +386,17 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
         if (!matchText(p)) return false;
         if (filter === 'flagged') return numVal(p.flagsCount) > 0;
         if (filter === 'overlap') return p.inGsLive === 'true' || p.inGsBuilder === 'true';
-        if (filter === 'high') return p.crossDomainSeverity === 'high' || p.crossDomainSeverity === 'medium';
+        if (filter === 'high')
+          return p.crossDomainSeverity === 'high' || p.crossDomainSeverity === 'medium';
         return true;
       });
       const wagers = store.fantasy402Wagers.filter((w) => {
         if (!matchText(w)) return false;
         if (writer && w.writer !== writer) return false;
         if (filter === 'flagged') {
-          return numVal(store.fantasy402PlayerById.get((w.playerId ?? '').toUpperCase())?.flagsCount) > 0;
+          return (
+            numVal(store.fantasy402PlayerById.get((w.playerId ?? '').toUpperCase())?.flagsCount) > 0
+          );
         }
         if (filter === 'overlap') {
           const k = (w.playerId ?? '').toUpperCase();
@@ -411,7 +414,10 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
         counts: { players: players.length, wagers: wagers.length, flags: flags.length },
         players: view === 'wagers' ? [] : players.slice(0, 120),
         wagers: view === 'players' ? [] : wagers.slice(0, 120),
-        flags: view === 'players' || view === 'wagers' ? store.fantasy402Flags.slice(0, 40) : flags.slice(0, 100),
+        flags:
+          view === 'players' || view === 'wagers'
+            ? store.fantasy402Flags.slice(0, 40)
+            : flags.slice(0, 100),
       });
     }
 
@@ -425,7 +431,9 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       const sort = (url.searchParams.get('sort') ?? 'risk').trim().toLowerCase();
       const limitRaw = Number(url.searchParams.get('limit') ?? 60);
-      const limit = Number.isFinite(limitRaw) ? Math.min(500, Math.max(1, Math.floor(limitRaw))) : 60;
+      const limit = Number.isFinite(limitRaw)
+        ? Math.min(500, Math.max(1, Math.floor(limitRaw)))
+        : 60;
       const numV = (v: unknown): number => {
         const n = Number(v ?? 0);
         return Number.isFinite(n) ? n : 0;
@@ -471,7 +479,8 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
     }
 
     if (pathname === '/api/slices' && req.method === 'GET') {
-      const dimension = (url.searchParams.get('dimension') ?? 'sport_period').trim() || 'sport_period';
+      const dimension =
+        (url.searchParams.get('dimension') ?? 'sport_period').trim() || 'sport_period';
       const rawDomain = (
         url.searchParams.get('scopeDomain') ??
         url.searchParams.get('domain') ??
@@ -487,15 +496,29 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
             : rawDomain === 'f402'
               ? 'fantasy402'
               : 'all';
-      const sortBy = (url.searchParams.get('sortBy') ?? url.searchParams.get('sort') ?? 'netUsd').trim() || 'netUsd';
-      const sortOrder = (url.searchParams.get('sortOrder') ?? 'desc').trim().toLowerCase() === 'asc' ? 'asc' : 'desc';
+      const sortBy =
+        (url.searchParams.get('sortBy') ?? url.searchParams.get('sort') ?? 'netUsd').trim() ||
+        'netUsd';
+      const sortOrder =
+        (url.searchParams.get('sortOrder') ?? 'desc').trim().toLowerCase() === 'asc'
+          ? 'asc'
+          : 'desc';
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       const minCountRaw = Number(url.searchParams.get('minCount') ?? 5);
-      const minCount = Number.isFinite(minCountRaw) ? Math.min(10_000, Math.max(1, Math.floor(minCountRaw))) : 5;
+      const minCount = Number.isFinite(minCountRaw)
+        ? Math.min(10_000, Math.max(1, Math.floor(minCountRaw)))
+        : 5;
       const limitRaw = Number(url.searchParams.get('limit') ?? 40);
-      const limit = Number.isFinite(limitRaw) ? Math.min(200, Math.max(1, Math.floor(limitRaw))) : 40;
-      const playerId = (url.searchParams.get('playerId') ?? url.searchParams.get('player') ?? '').trim();
-      const includeSiblings = (url.searchParams.get('includeSiblings') ?? 'true').toLowerCase() !== 'false';
+      const limit = Number.isFinite(limitRaw)
+        ? Math.min(200, Math.max(1, Math.floor(limitRaw)))
+        : 40;
+      const playerId = (
+        url.searchParams.get('playerId') ??
+        url.searchParams.get('player') ??
+        ''
+      ).trim();
+      const includeSiblings =
+        (url.searchParams.get('includeSiblings') ?? 'true').toLowerCase() !== 'false';
       const toolInput: Record<string, unknown> = {
         dimension,
         scopeDomain,
@@ -505,7 +528,17 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
         limit: q ? 200 : limit,
         includeSiblings,
       };
-      for (const field of ['agent', 'sport', 'subSport', 'period', 'market', 'marketKind', 'marketId', 'betType', 'profile'] as const) {
+      for (const field of [
+        'agent',
+        'sport',
+        'subSport',
+        'period',
+        'market',
+        'marketKind',
+        'marketId',
+        'betType',
+        'profile',
+      ] as const) {
         const val = (url.searchParams.get(field) ?? '').trim();
         if (val) toolInput[field] = val;
       }
@@ -535,8 +568,14 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
       const normDom = rawDom ? (normalizeAuditDomain(rawDom) ?? rawDom) : '';
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       const limitRaw = Number(url.searchParams.get('limit') ?? 120);
-      const limit = Number.isFinite(limitRaw) ? Math.min(500, Math.max(1, Math.floor(limitRaw))) : 120;
-      let rows = filterCanonicalProfiles(store.playerProfiles ?? [], mode, normDom === 'all' ? '' : normDom);
+      const limit = Number.isFinite(limitRaw)
+        ? Math.min(500, Math.max(1, Math.floor(limitRaw)))
+        : 120;
+      let rows = filterCanonicalProfiles(
+        store.playerProfiles ?? [],
+        mode,
+        normDom === 'all' ? '' : normDom,
+      );
       if (q) {
         rows = rows.filter((r) => Object.values(r).join(' ').toLowerCase().includes(q));
       }
@@ -553,7 +592,12 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
     if (pathname.startsWith('/api/profile/') && req.method === 'GET') {
       const rawId = decodeURIComponent(pathname.slice('/api/profile/'.length)).trim();
       if (!rawId) return json({ error: 'Missing player ID' }, 400);
-      const includeSiblings = (url.searchParams.get('siblings') ?? url.searchParams.get('includeSiblings') ?? 'true').toLowerCase() !== 'false';
+      const includeSiblings =
+        (
+          url.searchParams.get('siblings') ??
+          url.searchParams.get('includeSiblings') ??
+          'true'
+        ).toLowerCase() !== 'false';
       try {
         const result = queryPlayerProfile(store, { playerId: rawId, includeSiblings });
         if (!result.found) return json({ error: 'Player profile not found' }, 404);
@@ -569,13 +613,19 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
       const rule = (url.searchParams.get('rule') ?? '').trim().toLowerCase();
       const agent = (url.searchParams.get('agent') ?? '').trim().toLowerCase();
       // Explicit rule/agent queries default to tier=all so context rules below watch (score <10) aren't hidden.
-      const tier = (url.searchParams.get('tier') ?? (rule || agent ? 'all' : 'active')).toLowerCase();
+      const tier = (
+        url.searchParams.get('tier') ?? (rule || agent ? 'all' : 'active')
+      ).toLowerCase();
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       const rows = store.customerAuditRows.filter((r) => {
         if (tier === 'active' && (r.tier ?? 'none') === 'none') return false;
         if (['high', 'medium', 'watch', 'none'].includes(tier) && r.tier !== tier) return false;
         if (rule && !(r.rules ?? '').split(';').includes(rule)) return false;
-        if (agent && (r.agent ?? '').toLowerCase() !== agent && (r.masterAgent ?? '').toLowerCase() !== agent) {
+        if (
+          agent &&
+          (r.agent ?? '').toLowerCase() !== agent &&
+          (r.masterAgent ?? '').toLowerCase() !== agent
+        ) {
           return false;
         }
         if (q && !Object.values(r).join(' ').toLowerCase().includes(q)) return false;
@@ -657,7 +707,15 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
         if (flt === 'ded_ip' && r.ipCrossRefStatus !== 'dedicated_ip_match') return false;
         if (flt === 'sameprice' && r.mechanism !== 'same_price_collar_split') return false;
         if (q) {
-          const hay = [r.sharpPlayerId, r.peerPlayerId, r.sharpAgent, r.peerAgent, r.dedicatedSharedIps, r.relaySharedIps, r.sampleMatches]
+          const hay = [
+            r.sharpPlayerId,
+            r.peerPlayerId,
+            r.sharpAgent,
+            r.peerAgent,
+            r.dedicatedSharedIps,
+            r.relaySharedIps,
+            r.sampleMatches,
+          ]
             .join(' ')
             .toLowerCase();
           if (!hay.includes(q)) return false;
@@ -671,7 +729,15 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       const rows = store.ppmCoBetEvidence.filter((p) => {
         if (!q) return true;
-        const hay = [p.leaderId, p.followerId, p.eventId, p.marketId, p.market, p.eventDetails, p.sharedIp]
+        const hay = [
+          p.leaderId,
+          p.followerId,
+          p.eventId,
+          p.marketId,
+          p.market,
+          p.eventDetails,
+          p.sharedIp,
+        ]
           .join(' ')
           .toLowerCase();
         return hay.includes(q);
@@ -748,7 +814,10 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
         });
       } else {
         rows = store.ppmSharps.filter((p) => {
-          if (channel !== 'all' && !(p.qualificationChannels ?? '').toLowerCase().includes(channel)) {
+          if (
+            channel !== 'all' &&
+            !(p.qualificationChannels ?? '').toLowerCase().includes(channel)
+          ) {
             return false;
           }
           return true;
@@ -810,7 +879,8 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       if (!q) return json({ players: [], ipMatches: [], events: [] });
       const seen = new Set<string>();
-      const players: Array<{ playerId: string; agent: string; severity: string; profit: number }> = [];
+      const players: Array<{ playerId: string; agent: string; severity: string; profit: number }> =
+        [];
       for (const p of store.ppmPlayers) {
         if (
           (p.playerId ?? '').toLowerCase().includes(q) ||
@@ -932,7 +1002,9 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
         (canonicalProfile?.agents ?? '').split(';').filter(Boolean)[0] ||
         '—';
       const coBetLinks = store.ppmCoBetLinks
-        .filter((r) => r.sharpPlayerId?.toUpperCase() === key || r.peerPlayerId?.toUpperCase() === key)
+        .filter(
+          (r) => r.sharpPlayerId?.toUpperCase() === key || r.peerPlayerId?.toUpperCase() === key,
+        )
         .map((r) => {
           if (r.sharpPlayerId?.toUpperCase() === key) return r;
           const flippedRole =
@@ -976,9 +1048,7 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
         crossDomainProfile,
         fantasy402Wagers: (store.fantasy402WagersByPlayer.get(key) ?? []).slice(0, 30),
         fantasy402Flags: store.fantasy402Flags
-          .filter((r) =>
-            (';' + (r.playerIds ?? '') + ';').includes(';' + key + ';'),
-          )
+          .filter((r) => (';' + (r.playerIds ?? '') + ';').includes(';' + key + ';'))
           .slice(0, 20),
         domainsActive: breakdown.activeDomains,
         managerToolsUrls: Object.fromEntries(
@@ -1085,10 +1155,7 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
       apiKey &&
       (requestUrl.pathname.startsWith('/api/') || requestUrl.pathname.startsWith('/reports/'))
     ) {
-      const supplied =
-        req.headers.get('x-api-key') ||
-        requestUrl.searchParams.get('api_key') ||
-        '';
+      const supplied = req.headers.get('x-api-key') || requestUrl.searchParams.get('api_key') || '';
       if (supplied !== apiKey) {
         return new Response(JSON.stringify({ error: 'Unauthorized' }), {
           status: 401,
@@ -1119,7 +1186,7 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
   const apiKey =
     options.apiKey !== undefined
       ? options.apiKey.trim()
-      : (process.env.MINIAPP_API_KEY?.trim() || '');
+      : process.env.MINIAPP_API_KEY?.trim() || '';
   let broadcastEvent: (payload: Record<string, unknown>) => void = () => {};
   const runtimeOptions: MiniAppFetchHandlerOptions = {
     ...options,
@@ -1165,8 +1232,7 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
       const url = new URL(req.url);
       if (url.pathname === '/ws') {
         if (apiKey) {
-          const supplied =
-            req.headers.get('x-api-key') || url.searchParams.get('api_key') || '';
+          const supplied = req.headers.get('x-api-key') || url.searchParams.get('api_key') || '';
           if (supplied !== apiKey) {
             return new Response(JSON.stringify({ error: 'Unauthorized' }), {
               status: 401,

@@ -122,9 +122,7 @@ export function buildAutomationSnapshot(outputs: AuditOutputs): AutomationSnapsh
       .map((row) => [row.ticketId, row.betId, row.marketId, row.period].join('|')),
   );
   const reconciliationMismatches = uniqueSorted(
-    (outputs.reconciliation?.rows ?? [])
-      .filter((row) => !row.match)
-      .map((row) => row.playerId),
+    (outputs.reconciliation?.rows ?? []).filter((row) => !row.match).map((row) => row.playerId),
   );
   const summaryReconciliationMismatches = uniqueSorted(
     (outputs.summaryReconciliation?.rows ?? [])
@@ -207,10 +205,7 @@ export function diffAutomationSnapshots(
     previous.summaryReconciliationMismatches,
     current.summaryReconciliationMismatches,
   );
-  const addedPricingExceptions = addedKeys(
-    previous.pricingExceptions,
-    current.pricingExceptions,
-  );
+  const addedPricingExceptions = addedKeys(previous.pricingExceptions, current.pricingExceptions);
   const gateBecameBlocked = previous.gatePassed && !current.gatePassed;
   const settlementMismatchIncrease =
     current.settlementMismatchCount - previous.settlementMismatchCount;
@@ -275,7 +270,10 @@ export function formatAutomationAlert(
 
   if (newIssues.length > 0) {
     lines.push('<b>New gsLive deterministic issues:</b> ' + newIssues.length);
-    for (const [label, count] of countBy(newIssues, (issue) => issue.severity + ' · ' + issue.code).slice(0, 8)) {
+    for (const [label, count] of countBy(
+      newIssues,
+      (issue) => issue.severity + ' · ' + issue.code,
+    ).slice(0, 8)) {
       lines.push('• ' + escapeHtml(label) + ' ×' + count);
     }
     const samples = newIssues.slice(0, 5);
@@ -370,7 +368,10 @@ export function formatAutomationAlert(
 
   if (newPpmIssues.length > 0) {
     lines.push('<b>New gsBuilder (PPM) issues:</b> ' + newPpmIssues.length);
-    for (const [label, count] of countBy(newPpmIssues, (issue) => issue.severity + ' · ' + issue.code).slice(0, 8)) {
+    for (const [label, count] of countBy(
+      newPpmIssues,
+      (issue) => issue.severity + ' · ' + issue.code,
+    ).slice(0, 8)) {
       lines.push('• ' + escapeHtml(label) + ' ×' + count);
     }
     lines.push('');
@@ -401,7 +402,8 @@ export async function loadAutomationState(outDir: string): Promise<AutomationSta
   if (!existsSync(path)) return null;
   try {
     const parsed = JSON.parse(await readFile(path, 'utf8')) as Partial<AutomationState>;
-    if (!parsed || parsed.version !== 1 || !parsed.snapshot || !parsed.inputFingerprint) return null;
+    if (!parsed || parsed.version !== 1 || !parsed.snapshot || !parsed.inputFingerprint)
+      return null;
     return parsed as AutomationState;
   } catch {
     return null;

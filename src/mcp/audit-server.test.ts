@@ -32,7 +32,11 @@ afterAll(async () => {
   }
 });
 
-function rpc(id: number | string | null | undefined, method: string, params?: unknown): Record<string, unknown> {
+function rpc(
+  id: number | string | null | undefined,
+  method: string,
+  params?: unknown,
+): Record<string, unknown> {
   const msg: Record<string, unknown> = { jsonrpc: '2.0', method };
   if (id !== undefined) msg.id = id;
   if (params !== undefined) msg.params = params;
@@ -73,11 +77,16 @@ describe('Audit MCP JSON-RPC request handler', () => {
       error: { code: -32600, message: 'Missing method' },
     });
     expect(await h.handleMessage({ jsonrpc: '2.0', method: 123 })).toBeNull();
-    expect(await h.handleMessage(rpc(5, 'server/discover'))).toMatchObject({ error: { code: -32601 } });
+    expect(await h.handleMessage(rpc(5, 'server/discover'))).toMatchObject({
+      error: { code: -32601 },
+    });
     expect(await h.handleMessage(rpc(null, 'unknown/method'))).toBeNull(); // null id treated as notification-less
     const nullIdInit = await h.handleMessage({ jsonrpc: '2.0', id: null, method: 'ping' });
     expect(nullIdInit).toBeNull();
-    expect(await h.handleMessage(rpc(6, 'unknown/method'))).toMatchObject({ id: 6, error: { code: -32601 } });
+    expect(await h.handleMessage(rpc(6, 'unknown/method'))).toMatchObject({
+      id: 6,
+      error: { code: -32601 },
+    });
   });
 
   test('lists and calls tools via MCP envelopes, returning structuredContent and isError on failures', async () => {
@@ -89,9 +98,16 @@ describe('Audit MCP JSON-RPC request handler', () => {
     expect(tools).toHaveLength(10);
 
     const called = await h.handleMessage(
-      rpc(11, 'tools/call', { name: 'wager_issues', arguments: { category: 'past_posting', limit: 1 } }),
+      rpc(11, 'tools/call', {
+        name: 'wager_issues',
+        arguments: { category: 'past_posting', limit: 1 },
+      }),
     );
-    const res = called!.result as { content: Array<{ text: string }>; structuredContent: { totalMatched: number }; isError?: boolean };
+    const res = called!.result as {
+      content: Array<{ text: string }>;
+      structuredContent: { totalMatched: number };
+      isError?: boolean;
+    };
     expect(res.isError).toBeUndefined();
     expect(res.structuredContent.totalMatched).toBeGreaterThanOrEqual(0);
     const parsedText = JSON.parse(res.content[0]!.text) as { filters: { category: string } };
@@ -100,7 +116,9 @@ describe('Audit MCP JSON-RPC request handler', () => {
     const noArgs = await h.handleMessage(rpc(12, 'tools/call', { name: 'overview' }));
     expect(noArgs!.result).toHaveProperty('structuredContent');
 
-    const badArgsType = await h.handleMessage(rpc(13, 'tools/call', { name: 'overview', arguments: [1, 2] }));
+    const badArgsType = await h.handleMessage(
+      rpc(13, 'tools/call', { name: 'overview', arguments: [1, 2] }),
+    );
     expect(badArgsType!.result).toMatchObject({ isError: true });
 
     const unknownTool = await h.handleMessage(rpc(14, 'tools/call', { name: 'nope' }));
@@ -111,8 +129,12 @@ describe('Audit MCP JSON-RPC request handler', () => {
     );
     expect(badInput!.result).toMatchObject({ isError: true });
 
-    expect(await h.handleMessage(rpc(16, 'tools/call', {}))).toMatchObject({ error: { code: -32602 } });
-    expect(await h.handleMessage(rpc(17, 'tools/call', 'bad-params'))).toMatchObject({ error: { code: -32602 } });
+    expect(await h.handleMessage(rpc(16, 'tools/call', {}))).toMatchObject({
+      error: { code: -32602 },
+    });
+    expect(await h.handleMessage(rpc(17, 'tools/call', 'bad-params'))).toMatchObject({
+      error: { code: -32602 },
+    });
   });
 
   test('store cache TTL, in-flight dedupe, failure retry and getStore override', async () => {
@@ -138,7 +160,9 @@ describe('Audit MCP JSON-RPC request handler', () => {
       h.handleMessage(rpc(21, 'tools/call', { name: 'overview' })),
     ]);
     // Both share one in-flight promise, so both see the rejection result or one reloads depending on timing.
-    expect([fail, ok].some((r) => (r?.result as { isError?: boolean } | undefined)?.isError)).toBe(true);
+    expect([fail, ok].some((r) => (r?.result as { isError?: boolean } | undefined)?.isError)).toBe(
+      true,
+    );
 
     // Sequential retry succeeds and caches.
     const r1 = await h.handleMessage(rpc(22, 'tools/call', { name: 'overview' }));
@@ -153,10 +177,7 @@ describe('Audit MCP JSON-RPC request handler', () => {
 
     // In-flight dedupe on cache miss: fire two concurrent calls after expiry.
     clock += 200;
-    const concurrent = await Promise.all([
-      h.resolveStore(),
-      h.resolveStore(),
-    ]);
+    const concurrent = await Promise.all([h.resolveStore(), h.resolveStore()]);
     expect(concurrent[0]).toBe(concurrent[1]);
 
     // Explicit getStore takes precedence and never invokes loadStore.
@@ -177,8 +198,14 @@ describe('Audit MCP JSON-RPC request handler', () => {
     const h = createAuditMcpRequestHandler({ getStore: () => store });
     expect(await h.handleLine('   ')).toBeNull();
     expect(await h.handleLine('{not json')).toMatchObject({ error: { code: -32700 } });
-    expect(await h.handleLine(JSON.stringify([rpc(30, 'ping'), rpc(undefined, 'notifications/initialized')]))).toHaveLength(1);
-    expect(await h.handleLine(JSON.stringify([rpc(undefined, 'notifications/initialized'), null]))).toHaveLength(1);
+    expect(
+      await h.handleLine(
+        JSON.stringify([rpc(30, 'ping'), rpc(undefined, 'notifications/initialized')]),
+      ),
+    ).toHaveLength(1);
+    expect(
+      await h.handleLine(JSON.stringify([rpc(undefined, 'notifications/initialized'), null])),
+    ).toHaveLength(1);
     expect(await h.handleLine(JSON.stringify([]))).toBeNull();
     expect(await h.handleLine(JSON.stringify(rpc(31, 'ping')))).toMatchObject({ id: 31 });
   });
@@ -256,7 +283,9 @@ describe('MCP stdio transport and real child process', () => {
         messages.push(item as Record<string, unknown>);
       }
     }
-    expect(messages.some((m) => (m.error as { code?: number } | undefined)?.code === -32700)).toBe(true);
+    expect(messages.some((m) => (m.error as { code?: number } | undefined)?.code === -32700)).toBe(
+      true,
+    );
     expect(messages.some((m) => m.id === 1)).toBe(true);
     expect(messages.some((m) => m.id === 2)).toBe(true);
     expect(messages.some((m) => m.id === 3)).toBe(true);
@@ -303,7 +332,10 @@ describe('MCP stdio transport and real child process', () => {
 
       const res = await client.callTool('wager_issues', { category: 'past_posting', limit: 5 });
       expect(res.isError).toBeFalsy();
-      const structured = res.structuredContent as { totalMatched: number; findings: Array<{ playerIds: string[] }> };
+      const structured = res.structuredContent as {
+        totalMatched: number;
+        findings: Array<{ playerIds: string[] }>;
+      };
       expect(structured.totalMatched).toBe(1);
       expect(structured.findings[0]?.playerIds).toEqual(['PL1']);
 

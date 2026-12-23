@@ -3,7 +3,8 @@ export const BOT_BRAND = {
   name: 'Betting Integrity & Pricing Audit',
   profileName: 'Betting Integrity Audit',
   tagline: 'Independent settlement, pricing, reconciliation & player-integrity intelligence',
-  shortDescription: 'Independent betting integrity, pricing, settlement & forensic audit assistant.',
+  shortDescription:
+    'Independent betting integrity, pricing, settlement & forensic audit assistant.',
   description:
     '🛡️ Betting Integrity & Pricing Audit\n' +
     'Independent audit split across gsLive (in-play) and gsBuilder (Props & Parlays / PPM) domains: pricing, settlement, reconciliation, account linkage, and player behavior.\n\n' +
@@ -57,10 +58,7 @@ export function escapeHtml(value: unknown): string {
       : typeof value === 'number' || typeof value === 'boolean'
         ? String(value)
         : '';
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 export function num(value: number, digits = 0): string {

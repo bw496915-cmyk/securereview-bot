@@ -3,7 +3,16 @@ import { getF402FlagCounts } from '../audit/fantasy402.ts';
 import type { AuditBotStore, CsvRecord } from './store.ts';
 
 export interface FlagReasonItem {
-  category: 'rule' | 'stats' | 'execution' | 'ring' | 'ppm' | 'gsbuilder' | 'fantasy402' | 'action' | 'unflagged';
+  category:
+    | 'rule'
+    | 'stats'
+    | 'execution'
+    | 'ring'
+    | 'ppm'
+    | 'gsbuilder'
+    | 'fantasy402'
+    | 'action'
+    | 'unflagged';
   domain?: AuditDomainId | 'cross';
   label: string;
   detail: string;
@@ -36,7 +45,8 @@ const GS_FLAG_LABELS: Record<string, string> = {
   high_roi: 'High ROI (≥ 15% over ≥ 10 tickets)',
   persistent_win_streak: 'Sustained winning run (CUSUM win ratio ≥ 3.0)',
   persistent_profit_streak: 'Sustained profit accumulation (CUSUM profit ratio ≥ 3.0)',
-  single_win_dependent: 'Single-win dependent (top ticket accounts for >75% of net profit on ≥5 tickets)',
+  single_win_dependent:
+    'Single-win dependent (top ticket accounts for >75% of net profit on ≥5 tickets)',
   low_sample_hot_start: 'Hot start on small sample (4–9 tickets with Z ≥ 3.5)',
   non_profitable: 'Net non-profitable over window',
   statistical_screen: 'Passed statistical anomaly screen',
@@ -149,22 +159,25 @@ export function buildCustomerFlagBreakdown(
   const traderAction = store.traderActionByPlayer?.get(q) ?? null;
   const asymmetry = store.asymmetryByPlayer?.get(q) ?? null;
 
-  const ringId = (pat?.ringClusterId || micro?.ringClusterId || betlog?.ringClusterId || '').trim().toUpperCase();
+  const ringId = (pat?.ringClusterId || micro?.ringClusterId || betlog?.ringClusterId || '')
+    .trim()
+    .toUpperCase();
   const ringCluster = ringId
-    ? store.linkageClusterById?.get(ringId) ??
+    ? (store.linkageClusterById?.get(ringId) ??
       store.linkageClusters.find((c) => (c.clusterId ?? '').trim().toUpperCase() === ringId) ??
-      null
+      null)
     : null;
   const collarGroup = ringId
-    ? store.collarGroupById?.get(ringId) ??
+    ? (store.collarGroupById?.get(ringId) ??
       store.collarGroups?.find((g) => (g.groupId ?? '').trim().toUpperCase() === ringId) ??
-      null
+      null)
     : null;
   const gsEdges = store.linkageEdges.filter(
     (e) => (e.playerA ?? '').toUpperCase() === q || (e.playerB ?? '').toUpperCase() === q,
   );
   const ppmLinks = store.ppmCoBetLinks.filter(
-    (r) => (r.sharpPlayerId ?? '').toUpperCase() === q || (r.peerPlayerId ?? '').toUpperCase() === q,
+    (r) =>
+      (r.sharpPlayerId ?? '').toUpperCase() === q || (r.peerPlayerId ?? '').toUpperCase() === q,
   );
   const shadowPeer =
     store.linkageShadowPeers.find((s) => (s.playerId ?? '').toUpperCase() === q) ?? null;
@@ -173,9 +186,7 @@ export function buildCustomerFlagBreakdown(
   const ppmSev = (ppm?.severity ?? 'none').toLowerCase();
   // Match playerAlerts semantics: 'watch' is exploratory context, not a statistical flag.
   const gsFlagged = Boolean(gs && (gsSev === 'low' || gsSev === 'medium' || gsSev === 'high'));
-  const ppmFlagged = Boolean(
-    ppm && (ppmSev === 'low' || ppmSev === 'medium' || ppmSev === 'high'),
-  );
+  const ppmFlagged = Boolean(ppm && (ppmSev === 'low' || ppmSev === 'medium' || ppmSev === 'high'));
   const fCounts = f402
     ? getF402FlagCounts({
         flagsCount: f402.flagsCount,
@@ -232,7 +243,12 @@ export function buildCustomerFlagBreakdown(
       ruleText = `WATCH hot-start context (NOT counted in flagged alerts): max Z ${maxZ.toFixed(2)} on ${tickets} tickets below minimum sample (${moneySigned(profit)})`;
     }
     if (ruleText) {
-      reasons.push({ category: 'rule', domain: 'gslive', label: `gsLive [${gsSev.toUpperCase()}] trigger`, detail: ruleText });
+      reasons.push({
+        category: 'rule',
+        domain: 'gslive',
+        label: `gsLive [${gsSev.toUpperCase()}] trigger`,
+        detail: ruleText,
+      });
     }
 
     const actualWinRate = tickets > 0 ? wins / tickets : 0;
@@ -268,12 +284,12 @@ export function buildCustomerFlagBreakdown(
 
   // 2. PPM flagging channels & proof
   const ppmChannelsRaw = (ppm?.qualificationChannels ?? '').split(';').filter(Boolean);
-  const ppmChannelLabels = ppmChannelsRaw.map((c) => PPM_CHANNEL_LABELS[c] ?? c.replaceAll('_', ' '));
+  const ppmChannelLabels = ppmChannelsRaw.map(
+    (c) => PPM_CHANNEL_LABELS[c] ?? c.replaceAll('_', ' '),
+  );
 
   if (ppm && ppmFlagged) {
-    const chDetail = ppmChannelsRaw.length
-      ? ppmChannelsRaw.map((c) => c).join(', ')
-      : ppmSev;
+    const chDetail = ppmChannelsRaw.length ? ppmChannelsRaw.map((c) => c).join(', ') : ppmSev;
     const parts: string[] = [];
     if (num(ppm.winZ) >= 2 || num(ppm.profitZ) >= 2 || num(ppm.evAlphaZ) >= 2) {
       parts.push(
@@ -285,7 +301,9 @@ export function buildCustomerFlagBreakdown(
         `${ppm.positiveEvLegs} +EV legs (${pct(num(ppm.positiveEvShare))}), Book EV ${moneySigned(num(ppm.evSum))}`,
       );
     }
-    parts.push(`Profit ${moneySigned(num(ppm.profit))} (ex-top ${moneySigned(num(ppm.profitExTopLeg))})`);
+    parts.push(
+      `Profit ${moneySigned(num(ppm.profit))} (ex-top ${moneySigned(num(ppm.profitExTopLeg))})`,
+    );
     reasons.push({
       category: 'ppm',
       domain: 'gsbuilder',
@@ -295,10 +313,7 @@ export function buildCustomerFlagBreakdown(
   }
 
   // 2b. Fantasy402 rule flags & cross-domain writer bridge signals
-  if (
-    f402 &&
-    (f402Flagged || f402ContextCount > 0 || num(f402.crossWriterWagers) > 0)
-  ) {
+  if (f402 && (f402Flagged || f402ContextCount > 0 || num(f402.crossWriterWagers) > 0)) {
     const f402Bits: string[] = [];
     f402Bits.push(
       `${f402.wagers} open tickets · open risk ${money(num(f402.openRisk))} · to-win ${money(num(f402.toWin))}`,
@@ -355,7 +370,9 @@ export function buildCustomerFlagBreakdown(
         execBits.push(`${pct(num(micro.altLineShare))} alt-lines`);
       }
       if (num(micro.lateGameLiveShare) >= 0.35) {
-        execBits.push(`${pct(num(micro.lateGameLiveShare))} late-game live (med ${num(micro.medianLiveElapsedMin).toFixed(0)}m)`);
+        execBits.push(
+          `${pct(num(micro.lateGameLiveShare))} late-game live (med ${num(micro.medianLiveElapsedMin).toFixed(0)}m)`,
+        );
       }
       if (sharpScore >= 60 && execBits.length > 0) {
         execBits.unshift(`Sharp execution ${sharpScore}/100`);
@@ -415,7 +432,9 @@ export function buildCustomerFlagBreakdown(
         );
       }
       if (num(linkage.dedicatedIpPeerCount) > 0) {
-        netBits.push(`dedicated IP shared with ${(linkage.dedicatedIpPeers ?? '').replaceAll(';', ', ')}`);
+        netBits.push(
+          `dedicated IP shared with ${(linkage.dedicatedIpPeers ?? '').replaceAll(';', ', ')}`,
+        );
       }
       if (num(linkage.syncCoBetPeerCount) > 0) {
         netBits.push(`sync co-bets with ${(linkage.syncCoBetPeers ?? '').replaceAll(';', ', ')}`);
@@ -497,7 +516,8 @@ export function buildCustomerFlagBreakdown(
   const headlineParts: string[] = [];
   if (gsFlagged) headlineParts.push(`gsLive ${gsSev.toUpperCase()}`);
   if (ppmFlagged) headlineParts.push(`gsBuilder ${ppmSev.toUpperCase()}`);
-  if (f402Flagged) headlineParts.push(`Fantasy402 ${f402FlagCount} flag${f402FlagCount === 1 ? '' : 's'}`);
+  if (f402Flagged)
+    headlineParts.push(`Fantasy402 ${f402FlagCount} flag${f402FlagCount === 1 ? '' : 's'}`);
   if (ringCluster) headlineParts.push(`Ring ${ringCluster.clusterId}`);
   else if (shadowPeer) headlineParts.push('Shadow Ring Peer');
   const watchParts: string[] = [];

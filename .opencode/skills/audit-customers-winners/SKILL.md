@@ -6,12 +6,14 @@ description: Audit the sportsbook customer base (cross-domain customer triage, s
 # Customer Base & Winners Audit
 
 Use this skill for questions about:
+
 - Auditing our customer base: who is flagged across books, sharp customers, closing-line sharps, syndicate/ring customers, unthrottled sharps, clone/replay accounts, book ALERT/BLOCKED blind spots, agent concentration.
 - Winners: which customers, channels, bet types, sub-sports or markets are winning, losing, beating closing line, or generating negative house hold / open liability risk.
 
 ## Tools to use
 
 Read-only audit tools (MCP `audit-bot`, CLI `bun audit-tools-cli.ts call <tool> '<json>'`, or HTTP `POST /api/tools/call`):
+
 1. `overview` — check `loadedAt`, `reportGeneratedAt`, `customerPatternsStale` and domain rollups first. Never quote stale customer-patterns as current without noting its age.
 2. `customer_base` — customer-level triage from `customer_audit.csv` + `customer_audit_summary.json`:
    - `tier`: `high` | `medium` | `watch` | `none` | `flagged` (high+medium+watch).
@@ -36,6 +38,6 @@ Read-only audit tools (MCP `audit-bot`, CLI `bun audit-tools-cli.ts call <tool> 
 3. **Winner & hold audit**:
    - Biggest winning channels: `winners` with `dimension: "channel"`, `sortBy: "playerNetUsd"`, `sortOrder: "desc"`; then repeat `sortOrder: "asc"` to find house-profitable channels and compare hold %.
    - Drill down into `subSport` or `marketId` slices and `subSport_betType` where small samples are filtered with `minCount` (e.g. `>= 20`).
-4. **Explain & verify**: distinguish *statistical/CLV sharp evidence* from *integrity violations* (past posting, IP/copy, backend errors). A profitable CLV sharp is a pricing/limits problem (`/actions` collar & delay queue), not automatically fraud.
+4. **Explain & verify**: distinguish _statistical/CLV sharp evidence_ from _integrity violations_ (past posting, IP/copy, backend errors). A profitable CLV sharp is a pricing/limits problem (`/actions` collar & delay queue), not automatically fraud.
 
 See `references/customer-rules-and-winners.md` for rule definitions, field meanings and interpretation pitfalls.

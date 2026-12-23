@@ -222,9 +222,15 @@ function dimParts(leg: ProfileLeg, dim: SliceDimension): { key: string; label: s
     case 'market':
       return { key: leg.canonicalMarket, label: leg.canonicalMarket };
     case 'marketKind':
-      return { key: leg.marketKind || 'UNKNOWN', label: leg.marketKind || leg.marketLabel || 'UNKNOWN' };
+      return {
+        key: leg.marketKind || 'UNKNOWN',
+        label: leg.marketKind || leg.marketLabel || 'UNKNOWN',
+      };
     case 'marketId':
-      return { key: leg.marketId || 'UNKNOWN', label: `${leg.marketId || '?'} ${leg.marketLabel}`.trim() };
+      return {
+        key: leg.marketId || 'UNKNOWN',
+        label: `${leg.marketId || '?'} ${leg.marketLabel}`.trim(),
+      };
     case 'betType':
       return { key: leg.betType || 'unknown', label: leg.betType || 'unknown' };
     case 'profile':
@@ -232,15 +238,30 @@ function dimParts(leg: ProfileLeg, dim: SliceDimension): { key: string; label: s
     case 'agent':
       return { key: leg.agent || 'UNKNOWN', label: leg.agent || 'UNKNOWN' };
     case 'sport_period':
-      return { key: `${leg.sport}|${leg.canonicalPeriod}`, label: `${leg.sport} · ${leg.canonicalPeriod}` };
+      return {
+        key: `${leg.sport}|${leg.canonicalPeriod}`,
+        label: `${leg.sport} · ${leg.canonicalPeriod}`,
+      };
     case 'subSport_period':
-      return { key: `${leg.subSport || 'UNKNOWN'}|${leg.canonicalPeriod}`, label: `${leg.subSport || 'UNKNOWN'} · ${leg.canonicalPeriod}` };
+      return {
+        key: `${leg.subSport || 'UNKNOWN'}|${leg.canonicalPeriod}`,
+        label: `${leg.subSport || 'UNKNOWN'} · ${leg.canonicalPeriod}`,
+      };
     case 'market_period':
-      return { key: `${leg.canonicalMarket}|${leg.canonicalPeriod}`, label: `${leg.canonicalMarket} · ${leg.canonicalPeriod}` };
+      return {
+        key: `${leg.canonicalMarket}|${leg.canonicalPeriod}`,
+        label: `${leg.canonicalMarket} · ${leg.canonicalPeriod}`,
+      };
     case 'marketKind_period':
-      return { key: `${leg.marketKind}|${leg.canonicalPeriod}`, label: `${leg.marketKind} · ${leg.canonicalPeriod}` };
+      return {
+        key: `${leg.marketKind}|${leg.canonicalPeriod}`,
+        label: `${leg.marketKind} · ${leg.canonicalPeriod}`,
+      };
     case 'market_subSport':
-      return { key: `${leg.canonicalMarket}|${leg.subSport || 'UNKNOWN'}`, label: `${leg.canonicalMarket} · ${leg.subSport || 'UNKNOWN'}` };
+      return {
+        key: `${leg.canonicalMarket}|${leg.subSport || 'UNKNOWN'}`,
+        label: `${leg.canonicalMarket} · ${leg.subSport || 'UNKNOWN'}`,
+      };
     case 'player':
       return { key: (leg.playerId || 'UNKNOWN').toUpperCase(), label: leg.playerId || 'UNKNOWN' };
     case 'player_sport':
@@ -337,7 +358,8 @@ export function aggregateSlices(
   args: AggregateSlicesArgs,
 ): AggregateSlicesResult {
   const scopeDomain = args.scopeDomain ?? 'all';
-  const playerIdFilter = args.playerIds && args.playerIds.length > 0 ? new Set(args.playerIds.map(upper)) : null;
+  const playerIdFilter =
+    args.playerIds && args.playerIds.length > 0 ? new Set(args.playerIds.map(upper)) : null;
   const agentNeedle = args.agent?.trim().toLowerCase() || null;
   const sportNeedle = args.sport ? upper(args.sport) : null;
   const subSportNeedle = args.subSport ? upper(args.subSport) : null;
@@ -360,10 +382,17 @@ export function aggregateSlices(
     if (scopeDomain !== 'all' && leg.domain !== scopeDomain) continue;
     if (playerIdFilter && !playerIdFilter.has(upper(leg.playerId))) continue;
     if (agentNeedle && !leg.agent.toLowerCase().includes(agentNeedle)) continue;
-    if (sportNeedle && upper(leg.sport) !== sportNeedle && !upper(leg.sport).includes(sportNeedle)) continue;
+    if (sportNeedle && upper(leg.sport) !== sportNeedle && !upper(leg.sport).includes(sportNeedle))
+      continue;
     if (subSportNeedle && !upper(leg.subSport).includes(subSportNeedle)) continue;
-    if (periodNeedle && leg.canonicalPeriod !== periodNeedle && upper(leg.period) !== periodNeedle) continue;
-    if (marketNeedle && leg.canonicalMarket !== marketNeedle && !leg.canonicalMarket.includes(marketNeedle)) continue;
+    if (periodNeedle && leg.canonicalPeriod !== periodNeedle && upper(leg.period) !== periodNeedle)
+      continue;
+    if (
+      marketNeedle &&
+      leg.canonicalMarket !== marketNeedle &&
+      !leg.canonicalMarket.includes(marketNeedle)
+    )
+      continue;
     if (marketKindNeedle && leg.marketKind.toLowerCase() !== marketKindNeedle) continue;
     if (marketIdNeedle && leg.marketId !== marketIdNeedle) continue;
     if (betTypeNeedle && leg.betType.toLowerCase() !== betTypeNeedle) continue;
@@ -447,7 +476,7 @@ export function aggregateSlices(
 
     if (leg.odds > 1) acc.oddsVals.push(leg.odds);
     if (leg.domain === 'gslive' && leg.odds > 1 && leg.openingOdds > 1) {
-      acc.slippages.push(((leg.odds / leg.openingOdds) - 1) * 10_000);
+      acc.slippages.push((leg.odds / leg.openingOdds - 1) * 10_000);
     }
     if (leg.evUsd !== null) {
       acc.evLegs += 1;
@@ -456,7 +485,7 @@ export function aggregateSlices(
       if (leg.evUsd > 0) acc.posEvCount += 1;
     }
     if (leg.uncorrelatedOdds > 1 && leg.odds > 1) {
-      acc.uncorrVals.push(((leg.odds / leg.uncorrelatedOdds) - 1) * 10_000);
+      acc.uncorrVals.push((leg.odds / leg.uncorrelatedOdds - 1) * 10_000);
     }
     const clvLeg = pipelineClvByBetId.get(leg.legId);
     if (clvLeg !== undefined) acc.clvVals.push(clvLeg);
@@ -468,7 +497,8 @@ export function aggregateSlices(
         acc.deltaVals.push(delta);
         if (delta > 5) acc.over5 += 1;
         if (delta > 20) acc.over20 += 1;
-        if (leg.configuredDelaySec >= 3 && delta < -2 && leg.acceptLatencySec >= -1) acc.bypass += 1;
+        if (leg.configuredDelaySec >= 3 && delta < -2 && leg.acceptLatencySec >= -1)
+          acc.bypass += 1;
       }
     }
     if (leg.configuredDelaySec !== null) acc.delayVals.push(leg.configuredDelaySec);
@@ -543,11 +573,25 @@ export function aggregateSlices(
       playerNetUsd: round2(acc.net),
       roi: acc.risk > 0 ? round4(acc.net / acc.risk) : null,
       bookHoldPct: acc.risk > 0 ? round4((-acc.net / acc.risk) * 100) : null,
-      avgOdds: acc.oddsVals.length ? round3(acc.oddsVals.reduce((a, b) => a + b, 0) / acc.oddsVals.length) : null,
+      avgOdds: acc.oddsVals.length
+        ? round3(acc.oddsVals.reduce((a, b) => a + b, 0) / acc.oddsVals.length)
+        : null,
       byDomain: {
-        gslive: { legs: acc.dom.gslive.legs, playerNetUsd: round2(acc.dom.gslive.playerNetUsd), openRiskUsd: round2(acc.dom.gslive.openRiskUsd) },
-        gsbuilder: { legs: acc.dom.gsbuilder.legs, playerNetUsd: round2(acc.dom.gsbuilder.playerNetUsd), openRiskUsd: round2(acc.dom.gsbuilder.openRiskUsd) },
-        fantasy402: { legs: acc.dom.fantasy402.legs, playerNetUsd: round2(acc.dom.fantasy402.playerNetUsd), openRiskUsd: round2(acc.dom.fantasy402.openRiskUsd) },
+        gslive: {
+          legs: acc.dom.gslive.legs,
+          playerNetUsd: round2(acc.dom.gslive.playerNetUsd),
+          openRiskUsd: round2(acc.dom.gslive.openRiskUsd),
+        },
+        gsbuilder: {
+          legs: acc.dom.gsbuilder.legs,
+          playerNetUsd: round2(acc.dom.gsbuilder.playerNetUsd),
+          openRiskUsd: round2(acc.dom.gsbuilder.openRiskUsd),
+        },
+        fantasy402: {
+          legs: acc.dom.fantasy402.legs,
+          playerNetUsd: round2(acc.dom.fantasy402.playerNetUsd),
+          openRiskUsd: round2(acc.dom.fantasy402.openRiskUsd),
+        },
       },
       slippageLegs: acc.slippages.length,
       slippageAvgBps: slipMean !== null ? round2(slipMean) : null,
@@ -555,12 +599,15 @@ export function aggregateSlices(
       slippagePositiveShare: slipPos !== null ? round4(slipPos) : null,
       evLegs: acc.evLegs,
       evSumUsd: acc.evLegs > 0 ? round2(acc.evSum) : null,
-      evEdgeBps: acc.evLegs > 0 && acc.evRisk > 0 ? round2((acc.evSum / acc.evRisk) * 10_000) : null,
+      evEdgeBps:
+        acc.evLegs > 0 && acc.evRisk > 0 ? round2((acc.evSum / acc.evRisk) * 10_000) : null,
       positiveEvLegShare: acc.evLegs > 0 ? round4(acc.posEvCount / acc.evLegs) : null,
       uncorrelatedLegs: acc.uncorrVals.length,
       uncorrelatedEdgeBpsAvg: uncorrMean !== null ? round2(uncorrMean) : null,
       clvLegs: acc.clvVals.length,
-      clvBpsAvg: acc.clvVals.length ? round2(acc.clvVals.reduce((a, b) => a + b, 0) / acc.clvVals.length) : null,
+      clvBpsAvg: acc.clvVals.length
+        ? round2(acc.clvVals.reduce((a, b) => a + b, 0) / acc.clvVals.length)
+        : null,
       customerClvCount: clvCount,
       customerClvBpsAvg: clvCount > 0 ? round2(clvSum / clvCount) : null,
       latencyLegs: acc.latVals.length,
@@ -579,7 +626,8 @@ export function aggregateSlices(
       nonOmegaCount: acc.nonOmega,
       medianGradeAfterResultSec: medianOf(acc.gradeVals),
       negativeGradeLagCount: acc.negGrade,
-      betToGradeMedianHours: medianOf(acc.betToGrade) !== null ? round3(medianOf(acc.betToGrade)!) : null,
+      betToGradeMedianHours:
+        medianOf(acc.betToGrade) !== null ? round3(medianOf(acc.betToGrade)!) : null,
       topPlayers,
     });
   }
@@ -775,7 +823,7 @@ export function summarizePriceValue(
   let posEv = 0;
   for (const l of legs) {
     if (l.domain === 'gslive' && l.odds > 1 && l.openingOdds > 1) {
-      slips.push(((l.odds / l.openingOdds) - 1) * 10_000);
+      slips.push((l.odds / l.openingOdds - 1) * 10_000);
     }
     if (l.evUsd !== null) {
       evLegs += 1;
@@ -784,7 +832,7 @@ export function summarizePriceValue(
       if (l.evUsd > 0) posEv += 1;
     }
     if (l.uncorrelatedOdds > 1 && l.odds > 1) {
-      uncorr.push(((l.odds / l.uncorrelatedOdds) - 1) * 10_000);
+      uncorr.push((l.odds / l.uncorrelatedOdds - 1) * 10_000);
     }
     const c = pipelineClvByBetId.get(l.legId);
     if (c !== undefined) clv.push(c);
@@ -798,13 +846,17 @@ export function summarizePriceValue(
     slippageLegs: slips.length,
     slippageAvgBps: slipMean !== null ? round2(slipMean) : null,
     slippageMedianBps: slips.length ? round2(medianOf(slips)!) : null,
-    slippagePositiveShare: slips.length ? round4(slips.filter((v) => v > 0).length / slips.length) : null,
+    slippagePositiveShare: slips.length
+      ? round4(slips.filter((v) => v > 0).length / slips.length)
+      : null,
     evLegs,
     evSumUsd: evLegs ? round2(evSum) : null,
     evEdgeBps: evLegs && evRisk > 0 ? round2((evSum / evRisk) * 10_000) : null,
     positiveEvLegShare: evLegs ? round4(posEv / evLegs) : null,
     uncorrelatedLegs: uncorr.length,
-    uncorrelatedEdgeBpsAvg: uncorr.length ? round2(uncorr.reduce((a, b) => a + b, 0) / uncorr.length) : null,
+    uncorrelatedEdgeBpsAvg: uncorr.length
+      ? round2(uncorr.reduce((a, b) => a + b, 0) / uncorr.length)
+      : null,
     clvLegs: clv.length,
     clvBpsAvg: clv.length ? round2(clv.reduce((a, b) => a + b, 0) / clv.length) : null,
   };

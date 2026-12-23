@@ -78,7 +78,14 @@ function logit(probability: number): number {
 }
 
 function splitPatterns(value: string): string[] {
-  return [...new Set(value.split(';').map((part) => part.trim()).filter(Boolean))];
+  return [
+    ...new Set(
+      value
+        .split(';')
+        .map((part) => part.trim())
+        .filter(Boolean),
+    ),
+  ];
 }
 
 export function fitPatternModel(alerts: readonly ReplayAlertRow[]): PatternModel {
@@ -103,8 +110,7 @@ export function fitPatternModel(alerts: readonly ReplayAlertRow[]): PatternModel
     .map(([pattern, entry]) => {
       const priorStrength = 4;
       const positiveRate =
-        (entry.positives + priorStrength * basePositiveRate) /
-        (entry.support + priorStrength);
+        (entry.positives + priorStrength * basePositiveRate) / (entry.support + priorStrength);
       const shrinkage = entry.support / (entry.support + 8);
       const weight = shrinkage * (logit(positiveRate) - baseLogit);
       return {
@@ -255,8 +261,7 @@ export function runPatternPredictions(
     });
   }
   backtest.sort(
-    (a, b) =>
-      a.cutoffIso.localeCompare(b.cutoffIso) || a.playerId.localeCompare(b.playerId),
+    (a, b) => a.cutoffIso.localeCompare(b.cutoffIso) || a.playerId.localeCompare(b.playerId),
   );
 
   const backtestSummary = summarizeBacktest(
@@ -615,7 +620,8 @@ function predictLogistic(
   const probability = sigmoid(z);
   const topDrivers = contributions
     .filter((item) => {
-      if (item.feature.startsWith('pattern:')) return patternSet.has(item.feature.slice(8)) && item.value > 0;
+      if (item.feature.startsWith('pattern:'))
+        return patternSet.has(item.feature.slice(8)) && item.value > 0;
       return item.value > 0;
     })
     .sort((a, b) => b.value - a.value)
@@ -683,7 +689,8 @@ export function runSnapshotPredictions(
   const rows = snapshots.filter((row) => row.observable).map(snapshotToInternal);
   const patternSet = new Set<string>();
   for (const row of rows) for (const flag of splitPatterns(row.patterns)) patternSet.add(flag);
-  for (const row of patternRows) for (const flag of splitPatterns(row.patterns)) patternSet.add(flag);
+  for (const row of patternRows)
+    for (const flag of splitPatterns(row.patterns)) patternSet.add(flag);
   const featureNames = [
     ...NUMERIC_FEATURES,
     ...[...patternSet].sort().map((flag) => 'pattern:' + flag),
@@ -718,8 +725,7 @@ export function runSnapshotPredictions(
     });
   }
   backtest.sort(
-    (a, b) =>
-      a.cutoffIso.localeCompare(b.cutoffIso) || a.playerId.localeCompare(b.playerId),
+    (a, b) => a.cutoffIso.localeCompare(b.cutoffIso) || a.playerId.localeCompare(b.playerId),
   );
   const backtestSummary = summarizeSnapshotBacktest(
     backtest,

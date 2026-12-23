@@ -1,13 +1,13 @@
-import { AUDIT_DOMAINS, AUDIT_DOMAIN_LIST, getDomainAdapter, managerToolsBetHistoryUrl } from './domains.ts';
+import {
+  AUDIT_DOMAINS,
+  AUDIT_DOMAIN_LIST,
+  getDomainAdapter,
+  managerToolsBetHistoryUrl,
+} from './domains.ts';
 import { round } from './math.ts';
 import type { AgentSummaryRow, PlayerEvidenceRow } from './evidence.ts';
 import type { AccountLinkageRow, OddsBucketRow, PlayerForensicRow } from './forensics.ts';
-import type {
-  LinkageClusterRow,
-  LinkageEdgeRow,
-  LinkageReport,
-  ShadowPeerRow,
-} from './linkage.ts';
+import type { LinkageClusterRow, LinkageEdgeRow, LinkageReport, ShadowPeerRow } from './linkage.ts';
 import type { ReportReconciliationRow, ReportReconciliationSummary } from './reconcile.ts';
 import type { ReconciliationDiagnosticRow } from './reconciliation-diagnostics.ts';
 import type { PlayerStatisticalRow } from './statistics.ts';
@@ -40,12 +40,7 @@ import type {
   SnapshotPlayerPredictionRow,
   SnapshotPredictionBacktestSummary,
 } from './predictor.ts';
-import type {
-  AuditIssue,
-  AuditRunSummary,
-  MarketScore,
-  PlayerScore,
-} from './types.ts';
+import type { AuditIssue, AuditRunSummary, MarketScore, PlayerScore } from './types.ts';
 
 export interface HtmlReportData {
   summary: AuditRunSummary;
@@ -161,7 +156,12 @@ function num(value: number, digits = 2): string {
 
 function cell(
   text: string | number,
-  options: { numeric?: boolean; sortValue?: string | number; className?: string; rawHtml?: string } = {},
+  options: {
+    numeric?: boolean;
+    sortValue?: string | number;
+    className?: string;
+    rawHtml?: string;
+  } = {},
 ): Cell {
   return {
     html: options.rawHtml ?? htmlEscape(text),
@@ -398,7 +398,14 @@ function renderHorizontalBarChart(
   items: readonly { label: string; value: number; display?: string; tone?: string }[],
   emptyText = 'No data.',
 ): string {
-  if (!items.length) return '<div class="chart-card"><h3>' + htmlEscape(title) + '</h3><p class="muted">' + htmlEscape(emptyText) + '</p></div>';
+  if (!items.length)
+    return (
+      '<div class="chart-card"><h3>' +
+      htmlEscape(title) +
+      '</h3><p class="muted">' +
+      htmlEscape(emptyText) +
+      '</p></div>'
+    );
   const maxVal = Math.max(...items.map((item) => Math.abs(item.value)), 1);
   const rows = items
     .map((item) => {
@@ -424,7 +431,13 @@ function renderHorizontalBarChart(
       );
     })
     .join('');
-  return '<div class="chart-card"><h3>' + htmlEscape(title) + '</h3><div class="hbar-list">' + rows + '</div></div>';
+  return (
+    '<div class="chart-card"><h3>' +
+    htmlEscape(title) +
+    '</h3><div class="hbar-list">' +
+    rows +
+    '</div></div>'
+  );
 }
 
 function renderForensicComparisonChart(
@@ -556,13 +569,22 @@ function renderEvidenceBreakdown(
 }
 
 function renderCumulativeProfitSvg(evidence: readonly PlayerEvidenceRow[]): string {
-  const ordered = [...evidence].sort((a, b) =>
-    a.eventStartTimeIso.localeCompare(b.eventStartTimeIso) || a.ticketId.localeCompare(b.ticketId),
+  const ordered = [...evidence].sort(
+    (a, b) =>
+      a.eventStartTimeIso.localeCompare(b.eventStartTimeIso) ||
+      a.ticketId.localeCompare(b.ticketId),
   );
   if (ordered.length < 2) {
     return '<div class="chart-card"><h3>Cumulative Profit Curve</h3><p class="muted">Not enough ticket rows to plot a curve.</p></div>';
   }
-  const points: { x: number; y: number; profit: number; ticketId: string; date: string; delta: number }[] = [];
+  const points: {
+    x: number;
+    y: number;
+    profit: number;
+    ticketId: string;
+    date: string;
+    delta: number;
+  }[] = [];
   let running = 0;
   let maxDeltaIdx = 0;
   let maxDelta = Number.NEGATIVE_INFINITY;
@@ -573,7 +595,14 @@ function renderCumulativeProfitSvg(evidence: readonly PlayerEvidenceRow[]): stri
       maxDelta = row.groupResult;
       maxDeltaIdx = i;
     }
-    points.push({ x: i, y: running, profit: running, ticketId: row.ticketId, date: row.eventStartTimeIso.slice(0, 10), delta: row.groupResult });
+    points.push({
+      x: i,
+      y: running,
+      profit: running,
+      ticketId: row.ticketId,
+      date: row.eventStartTimeIso.slice(0, 10),
+      delta: row.groupResult,
+    });
   }
   const values = [0, ...points.map((p) => p.y)];
   const minY = Math.min(...values);
@@ -859,13 +888,19 @@ function renderClusterCards(
           const ag = p?.agent ?? sh?.agent ?? '';
           const badge = isFlagged
             ? severityBadge(sev)
-            : '<span class="pill' + (pnl > 0 ? ' pill-warn' : '') + '">shadow · ' + tks + 't</span>';
+            : '<span class="pill' +
+              (pnl > 0 ? ' pill-warn' : '') +
+              '">shadow · ' +
+              tks +
+              't</span>';
           return (
             '<div class="ring-member">' +
             playerLink(id, dossierSet) +
             ' ' +
             badge +
-            (ag ? ' <span class="muted" style="font-size:11px">' + htmlEscape(ag) + '</span>' : '') +
+            (ag
+              ? ' <span class="muted" style="font-size:11px">' + htmlEscape(ag) + '</span>'
+              : '') +
             '<span class="ring-profit ' +
             (pnl >= 0 ? 'pos' : 'neg') +
             '">' +
@@ -875,9 +910,16 @@ function renderClusterCards(
         })
         .join('');
       const metaBits: string[] = [];
-      if (c.userGroups) metaBits.push('Groups: <code>' + htmlEscape(c.userGroups.replaceAll(';', ', ')) + '</code>');
-      if (c.dedicatedIps) metaBits.push('Dedicated IP: <code>' + htmlEscape(c.dedicatedIps.replaceAll(';', ', ')) + '</code>');
-      if (c.agents) metaBits.push('Agents: <b>' + htmlEscape(c.agents.replaceAll(';', ', ')) + '</b>');
+      if (c.userGroups)
+        metaBits.push(
+          'Groups: <code>' + htmlEscape(c.userGroups.replaceAll(';', ', ')) + '</code>',
+        );
+      if (c.dedicatedIps)
+        metaBits.push(
+          'Dedicated IP: <code>' + htmlEscape(c.dedicatedIps.replaceAll(';', ', ')) + '</code>',
+        );
+      if (c.agents)
+        metaBits.push('Agents: <b>' + htmlEscape(c.agents.replaceAll(';', ', ')) + '</b>');
 
       return (
         '<div class="ring-card">' +
@@ -943,9 +985,11 @@ function renderLinkageNetworkSvg(
   const nodeColor = (id: string): { fill: string; stroke: string; dashed: boolean } => {
     const sev = playerById.get(id)?.severity ?? 'none';
     if (sev === 'high') return { fill: 'rgba(248,113,113,0.22)', stroke: '#f87171', dashed: false };
-    if (sev === 'medium') return { fill: 'rgba(251,191,36,0.20)', stroke: '#fbbf24', dashed: false };
+    if (sev === 'medium')
+      return { fill: 'rgba(251,191,36,0.20)', stroke: '#fbbf24', dashed: false };
     if (sev === 'low') return { fill: 'rgba(96,165,250,0.20)', stroke: '#60a5fa', dashed: false };
-    if (sev === 'watch') return { fill: 'rgba(167,139,250,0.20)', stroke: '#a78bfa', dashed: false };
+    if (sev === 'watch')
+      return { fill: 'rgba(167,139,250,0.20)', stroke: '#a78bfa', dashed: false };
     const pnl = playerById.get(id)?.profit ?? shadowById.get(id)?.profit ?? 0;
     return pnl > 0
       ? { fill: 'rgba(52,211,153,0.15)', stroke: '#34d399', dashed: true }
@@ -955,7 +999,8 @@ function renderLinkageNetworkSvg(
   const edgeStyle = (e: LinkageEdgeRow): { stroke: string; width: number; dash: string } => {
     if (e.dedicatedIps) return { stroke: '#fbbf24', width: 2.5, dash: '' };
     if (e.sameAgent && e.handleStem) return { stroke: '#60a5fa', width: 2.2, dash: '' };
-    if (e.primarySignal === 'flagged_user_group') return { stroke: '#a78bfa', width: 1.7, dash: '5 3' };
+    if (e.primarySignal === 'flagged_user_group')
+      return { stroke: '#a78bfa', width: 1.7, dash: '5 3' };
     if (e.syncCoBets >= 2) return { stroke: '#22d3ee', width: 1.6, dash: '2 3' };
     return { stroke: '#64748b', width: 1.2, dash: '3 3' };
   };
@@ -1147,7 +1192,10 @@ function renderRingCards(
   const groups = new Map<string, AccountLinkageRow[]>();
   for (const row of accountLinkage) {
     if (!row.sameGroupIds) continue;
-    for (const gid of row.sameGroupIds.split(/[,;|]+/).map((s) => s.trim()).filter(Boolean)) {
+    for (const gid of row.sameGroupIds
+      .split(/[,;|]+/)
+      .map((s) => s.trim())
+      .filter(Boolean)) {
       const list = groups.get(gid) ?? [];
       list.push(row);
       groups.set(gid, list);
@@ -1159,7 +1207,10 @@ function renderRingCards(
   if (!multi.length) return '';
   const cards = multi
     .map(([gid, members]) => {
-      const combinedProfit = members.reduce((sum, m) => sum + (playerById.get(m.playerId)?.profit ?? 0), 0);
+      const combinedProfit = members.reduce(
+        (sum, m) => sum + (playerById.get(m.playerId)?.profit ?? 0),
+        0,
+      );
       const memberHtml = members
         .map((m) => {
           const p = playerById.get(m.playerId);
@@ -1684,7 +1735,9 @@ function pageShell(title: string, topbarHtml: string, body: string[]): string {
 export function buildDossierHtml(
   player: PlayerScore,
   outputs: HtmlReportData,
-  dossierPlayers: readonly PlayerScore[] = outputs.playerScores.filter((s) => s.severity !== 'none'),
+  dossierPlayers: readonly PlayerScore[] = outputs.playerScores.filter(
+    (s) => s.severity !== 'none',
+  ),
 ): string {
   const dossierSet = new Set(dossierPlayers.map((p) => p.playerId));
   const idx = dossierPlayers.findIndex((p) => p.playerId === player.playerId);
@@ -1693,14 +1746,22 @@ export function buildDossierHtml(
 
   const forensic = outputs.playerForensics.find((row) => row.playerId === player.playerId);
   const linkage = outputs.accountLinkage.find((row) => row.playerId === player.playerId);
-  const diagnostic = outputs.reconciliationDiagnostics.find((row) => row.playerId === player.playerId);
+  const diagnostic = outputs.reconciliationDiagnostics.find(
+    (row) => row.playerId === player.playerId,
+  );
   const statRow = outputs.playerStatistics?.find((row) => row.playerId === player.playerId);
   const patternRow = outputs.playerPatterns?.find((row) => row.playerId === player.playerId);
   const predictionRow = outputs.playerPredictions?.find((row) => row.playerId === player.playerId);
-  const snapshotPredictionRow = outputs.snapshotPlayerPredictions?.find((row) => row.playerId === player.playerId);
+  const snapshotPredictionRow = outputs.snapshotPlayerPredictions?.find(
+    (row) => row.playerId === player.playerId,
+  );
   const ppmPlayerRow = outputs.ppmReport?.players.find((row) => row.playerId === player.playerId);
-  const microRow = outputs.microstructureReport?.players.find((row) => row.playerId === player.playerId);
-  const betlogRow = outputs.betlogMetaReport?.players.find((row) => row.playerId === player.playerId);
+  const microRow = outputs.microstructureReport?.players.find(
+    (row) => row.playerId === player.playerId,
+  );
+  const betlogRow = outputs.betlogMetaReport?.players.find(
+    (row) => row.playerId === player.playerId,
+  );
   const traderAction = outputs.betlogMetaReport?.traderActions.find(
     (act) =>
       act.targetId === player.playerId ||
@@ -1730,23 +1791,94 @@ export function buildDossierHtml(
     '<a href="#evidence">Evidence</a>' +
     '</nav>' +
     '<div class="pager">' +
-    (prev ? '<a href="' + htmlEscape(safeFileName(prev.playerId)) + '.html">← ' + htmlEscape(prev.playerId) + '</a>' : '') +
-    (next ? '<a href="' + htmlEscape(safeFileName(next.playerId)) + '.html">' + htmlEscape(next.playerId) + ' →</a>' : '') +
+    (prev
+      ? '<a href="' +
+        htmlEscape(safeFileName(prev.playerId)) +
+        '.html">← ' +
+        htmlEscape(prev.playerId) +
+        '</a>'
+      : '') +
+    (next
+      ? '<a href="' +
+        htmlEscape(safeFileName(next.playerId)) +
+        '.html">' +
+        htmlEscape(next.playerId) +
+        ' →</a>'
+      : '') +
     '</div></div></header>';
 
   const profitCardCls = player.profit >= 0 ? 'card card-pos' : 'card card-neg';
   const exTop = forensic?.profitExcludingTopWin ?? 0;
-  const exTopCls = exTop >= 0 ? ((forensic?.topWinShare ?? 0) >= 0.5 ? 'card card-warn' : 'card card-pos') : 'card card-neg';
+  const exTopCls =
+    exTop >= 0
+      ? (forensic?.topWinShare ?? 0) >= 0.5
+        ? 'card card-warn'
+        : 'card card-pos'
+      : 'card card-neg';
 
   const cards = [
     '<div class="cards" id="overview">',
-    '<div class="card card-accent"><span class="card-label">Tickets</span><b>' + player.tickets + '</b><span class="card-sub">' + player.wins + 'W / ' + player.losses + 'L · exp ' + num(player.expectedWins, 1) + '</span></div>',
-    '<div class="' + profitCardCls + '"><span class="card-label">Profit</span><b class="' + (player.profit >= 0 ? 'pos' : 'neg') + '">' + htmlEscape(moneySigned(player.profit)) + '</b><span class="card-sub">ROI ' + htmlEscape(percent(player.roi)) + ' · Risk ' + htmlEscape(money(player.risk)) + '</span></div>',
-    '<div class="' + exTopCls + '"><span class="card-label">Profit ex-top win</span><b class="' + (exTop >= 0 ? 'pos' : 'neg') + '">' + htmlEscape(moneySigned(exTop)) + '</b><span class="card-sub">Top win ' + htmlEscape(money(forensic?.maxWin ?? 0)) + ' (' + percent(forensic?.topWinShare ?? 0) + ')</span></div>',
-    '<div class="card"><span class="card-label">Win Z / Profit Z</span><b>' + num(player.winZ, 2) + ' / ' + num(player.profitZ, 2) + '</b><span class="card-sub">Win Q ' + num(player.winQ, 4) + '</span></div>',
-    '<div class="card"><span class="card-label">CUSUM ratio</span><b>' + num(player.cusumWinRatio, 2) + '</b><span class="card-sub">Profit CUSUM ' + num(player.cusumProfitRatio, 2) + '</span></div>',
-    '<div class="card"><span class="card-label">Live / Parlay share</span><b>' + percent(forensic?.liveShare ?? 0) + '</b><span class="card-sub">Parlay ' + percent(forensic?.parlayShare ?? 0) + ' · ' + (forensic?.longestWinStreak ?? 0) + 'W max streak</span></div>',
-    '<div class="card"><span class="card-label">Predicted + next window</span><b>' + percent(predictionRow?.predictedPositiveProb ?? 0) + '</b><span class="card-sub">' + htmlEscape((predictionRow?.topDrivers || 'no drivers').split(/[,;|]+/).map((s) => s.trim()).filter(Boolean).join(' · ')) + '</span></div>',
+    '<div class="card card-accent"><span class="card-label">Tickets</span><b>' +
+      player.tickets +
+      '</b><span class="card-sub">' +
+      player.wins +
+      'W / ' +
+      player.losses +
+      'L · exp ' +
+      num(player.expectedWins, 1) +
+      '</span></div>',
+    '<div class="' +
+      profitCardCls +
+      '"><span class="card-label">Profit</span><b class="' +
+      (player.profit >= 0 ? 'pos' : 'neg') +
+      '">' +
+      htmlEscape(moneySigned(player.profit)) +
+      '</b><span class="card-sub">ROI ' +
+      htmlEscape(percent(player.roi)) +
+      ' · Risk ' +
+      htmlEscape(money(player.risk)) +
+      '</span></div>',
+    '<div class="' +
+      exTopCls +
+      '"><span class="card-label">Profit ex-top win</span><b class="' +
+      (exTop >= 0 ? 'pos' : 'neg') +
+      '">' +
+      htmlEscape(moneySigned(exTop)) +
+      '</b><span class="card-sub">Top win ' +
+      htmlEscape(money(forensic?.maxWin ?? 0)) +
+      ' (' +
+      percent(forensic?.topWinShare ?? 0) +
+      ')</span></div>',
+    '<div class="card"><span class="card-label">Win Z / Profit Z</span><b>' +
+      num(player.winZ, 2) +
+      ' / ' +
+      num(player.profitZ, 2) +
+      '</b><span class="card-sub">Win Q ' +
+      num(player.winQ, 4) +
+      '</span></div>',
+    '<div class="card"><span class="card-label">CUSUM ratio</span><b>' +
+      num(player.cusumWinRatio, 2) +
+      '</b><span class="card-sub">Profit CUSUM ' +
+      num(player.cusumProfitRatio, 2) +
+      '</span></div>',
+    '<div class="card"><span class="card-label">Live / Parlay share</span><b>' +
+      percent(forensic?.liveShare ?? 0) +
+      '</b><span class="card-sub">Parlay ' +
+      percent(forensic?.parlayShare ?? 0) +
+      ' · ' +
+      (forensic?.longestWinStreak ?? 0) +
+      'W max streak</span></div>',
+    '<div class="card"><span class="card-label">Predicted + next window</span><b>' +
+      percent(predictionRow?.predictedPositiveProb ?? 0) +
+      '</b><span class="card-sub">' +
+      htmlEscape(
+        (predictionRow?.topDrivers || 'no drivers')
+          .split(/[,;|]+/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .join(' · '),
+      ) +
+      '</span></div>',
     '</div>',
   ];
 
@@ -1798,7 +1930,10 @@ export function buildDossierHtml(
       .join(' ');
   };
 
-  const preMatchTickets = Math.max(0, (forensic?.tickets ?? player.tickets) - (forensic?.liveTickets ?? 0));
+  const preMatchTickets = Math.max(
+    0,
+    (forensic?.tickets ?? player.tickets) - (forensic?.liveTickets ?? 0),
+  );
   const firstAt = forensic?.firstTicketAt ? forensic.firstTicketAt.slice(0, 10) : '—';
   const lastAt = forensic?.lastTicketAt ? forensic.lastTicketAt.slice(0, 10) : '—';
   const identityCard = renderKvCard('Identity, Concentration & Activity', [
@@ -1973,7 +2108,9 @@ export function buildDossierHtml(
         num(forensic?.stakeHhi ?? 0, 4) +
         '</b>' +
         (patternRow
-          ? ' <span class="muted">·</span> <b>' + num(patternRow.stakeEscalation, 2) + '×</b> late/early'
+          ? ' <span class="muted">·</span> <b>' +
+            num(patternRow.stakeEscalation, 2) +
+            '×</b> late/early'
           : ''),
     },
     {
@@ -2148,7 +2285,9 @@ export function buildDossierHtml(
               htmlEscape(patternRow.archetype) +
               '</code>' +
               (patternRow.ringClusterId
-                ? ' <span class="pill pill-warn">' + htmlEscape(patternRow.ringClusterId) + '</span>'
+                ? ' <span class="pill pill-warn">' +
+                  htmlEscape(patternRow.ringClusterId) +
+                  '</span>'
                 : ''),
           },
           {
@@ -2323,7 +2462,10 @@ export function buildDossierHtml(
   );
   const startTimeCounts = new Map<string, number>();
   for (const row of allEvidence) {
-    startTimeCounts.set(row.eventStartTimeIso, (startTimeCounts.get(row.eventStartTimeIso) ?? 0) + 1);
+    startTimeCounts.set(
+      row.eventStartTimeIso,
+      (startTimeCounts.get(row.eventStartTimeIso) ?? 0) + 1,
+    );
   }
   const cumProfitByTicket = new Map<string, number>();
   let runningPnl = 0;
@@ -2393,7 +2535,9 @@ export function buildDossierHtml(
         cell(row.ticketLeague),
         cell(row.ticketMarketId, {
           numeric: true,
-          sortValue: /^\d+$/.test(row.ticketMarketId) ? Number(row.ticketMarketId) : row.ticketMarketId,
+          sortValue: /^\d+$/.test(row.ticketMarketId)
+            ? Number(row.ticketMarketId)
+            : row.ticketMarketId,
           rawHtml: '<code>' + htmlEscape(row.ticketMarketId) + '</code>',
         }),
         cell(row.ticketMarketKind || 'other', {
@@ -2402,9 +2546,15 @@ export function buildDossierHtml(
         cell(row.ticketMarket, {
           rawHtml:
             htmlEscape(row.ticketMarket) +
-            (row.hasAltLine ? ' <span class="pill pill-warn" title="Alternate / derivative line">ALT</span>' : '') +
-            (row.hasCorrelatedSgp ? ' <span class="pill" title="Correlated / SGP leg group (betDetails.lg)">SGP</span>' : '') +
-            (row.hasMarketSet ? ' <span class="pill" title="Market-set flag (betDetails.ms=1)">MS</span>' : ''),
+            (row.hasAltLine
+              ? ' <span class="pill pill-warn" title="Alternate / derivative line">ALT</span>'
+              : '') +
+            (row.hasCorrelatedSgp
+              ? ' <span class="pill" title="Correlated / SGP leg group (betDetails.lg)">SGP</span>'
+              : '') +
+            (row.hasMarketSet
+              ? ' <span class="pill" title="Market-set flag (betDetails.ms=1)">MS</span>'
+              : ''),
         }),
         cell(
           (row.acceptLatencySec !== null ? num(row.acceptLatencySec, 1) + 's' : '—') +
@@ -2460,7 +2610,11 @@ export function buildDossierHtml(
         cell(money(row.toWin), { numeric: true, sortValue: row.toWin }),
         profitCell(row.groupResult),
         profitCell(cumPnl),
-        cell(row.won ? 'win' : 'loss', { rawHtml: row.won ? '<span class="badge badge-low">win</span>' : '<span class="badge badge-none">loss</span>' }),
+        cell(row.won ? 'win' : 'loss', {
+          rawHtml: row.won
+            ? '<span class="badge badge-low">win</span>'
+            : '<span class="badge badge-none">loss</span>',
+        }),
         cell(num(row.expectedWinProb, 4), { numeric: true, sortValue: row.expectedWinProb }),
         zCell(row.winZContribution),
         zCell(row.profitZContribution),
@@ -2908,15 +3062,21 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     '<a href="#replay">Replay</a>' +
     '<a href="#patterns">Patterns</a>' +
     (summary.domains ? '<a href="#domains">Domains</a>' : '') +
-    (profilingReport ? '<a href="#profiling" style="color:var(--pos)">Slices &amp; Profiling</a>' : '') +
+    (profilingReport
+      ? '<a href="#profiling" style="color:var(--pos)">Slices &amp; Profiling</a>'
+      : '') +
     (microstructureReport ? '<a href="#microstructure">Microstructure</a>' : '') +
-    (betlogMetaReport ? '<a href="#betlogs">Betlogs</a><a href="#trader-actions" style="color:var(--warn)">Actions</a>' : '') +
+    (betlogMetaReport
+      ? '<a href="#betlogs">Betlogs</a><a href="#trader-actions" style="color:var(--warn)">Actions</a>'
+      : '') +
     '<a href="#predictions">Predictions</a>' +
     '<a href="#settlement">Settlement</a>' +
     '<a href="#clv">CLV</a>' +
     (ppmReport ? '<a href="#gsbuilder" style="color:var(--watch)">gsBuilder</a>' : '') +
     '<a href="#issues">Issues</a>' +
-    '<a href="dossiers/index.html" style="color:var(--accent)">gsLive Dossiers (' + dossierPlayers.length + ')</a>' +
+    '<a href="dossiers/index.html" style="color:var(--accent)">gsLive Dossiers (' +
+    dossierPlayers.length +
+    ')</a>' +
     (ppmReport && ppmReport.sharpPlayers.length > 0
       ? '<a href="ppm-dossiers/index.html" style="color:var(--watch)">gsBuilder Dossiers (' +
         ppmReport.sharpPlayers.length +
@@ -2940,7 +3100,11 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
       label: cause,
       value: count,
       display: count + ' players',
-      tone: cause.toLowerCase().includes('missing') ? 'warn' : cause.toLowerCase().includes('calc') || cause.toLowerCase().includes('settlement') ? 'accent' : 'watch',
+      tone: cause.toLowerCase().includes('missing')
+        ? 'warn'
+        : cause.toLowerCase().includes('calc') || cause.toLowerCase().includes('settlement')
+          ? 'accent'
+          : 'watch',
     }));
 
   const issueCounts = Object.entries(summary.issueCounts).sort((a, b) => b[1] - a[1]);
@@ -2993,7 +3157,9 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
         cell(row.longestWinStreak, { numeric: true }),
         cell(row.sameGroupFlaggedPeers, { numeric: true }),
         cell(row.suspectedBot ? 'yes' : 'no', {
-          rawHtml: row.suspectedBot ? '<span class="pill pill-warn">yes</span>' : '<span class="muted">no</span>',
+          rawHtml: row.suspectedBot
+            ? '<span class="pill pill-warn">yes</span>'
+            : '<span class="muted">no</span>',
         }),
       ],
     }));
@@ -3021,14 +3187,18 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
         rawHtml:
           playerLink(e.playerA, dossierSet) +
           ' ' +
-          (e.severityA !== 'none' ? severityBadge(e.severityA) : '<span class="pill">shadow</span>'),
+          (e.severityA !== 'none'
+            ? severityBadge(e.severityA)
+            : '<span class="pill">shadow</span>'),
       }),
       cell(e.agentA),
       cell(e.playerB, {
         rawHtml:
           playerLink(e.playerB, dossierSet) +
           ' ' +
-          (e.severityB !== 'none' ? severityBadge(e.severityB) : '<span class="pill">shadow</span>'),
+          (e.severityB !== 'none'
+            ? severityBadge(e.severityB)
+            : '<span class="pill">shadow</span>'),
       }),
       cell(e.agentB),
       cell(e.confidenceScore + '%', {
@@ -3045,12 +3215,22 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
         rawHtml: e.dedicatedIps
           ? e.dedicatedIps
               .split(';')
-              .map((ip) => '<span class="pill pill-warn" title="Dedicated residential/office IP (≤5 users)">' + htmlEscape(ip) + '</span>')
+              .map(
+                (ip) =>
+                  '<span class="pill pill-warn" title="Dedicated residential/office IP (≤5 users)">' +
+                  htmlEscape(ip) +
+                  '</span>',
+              )
               .join(' ')
           : e.relayIps
             ? e.relayIps
                 .split(';')
-                .map((ip) => '<span class="pill" title="Apple Private Relay / Carrier CGNAT">' + htmlEscape(ip) + ' (relay)</span>')
+                .map(
+                  (ip) =>
+                    '<span class="pill" title="Apple Private Relay / Carrier CGNAT">' +
+                    htmlEscape(ip) +
+                    ' (relay)</span>',
+                )
                 .join(' ')
             : '<span class="muted">—</span>',
       }),
@@ -3106,9 +3286,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
 
   const linkageRows: TableRow[] = accountLinkage.slice(0, 50).map((row) => {
     const isLinked =
-      row.flags !== '' ||
-      (row.dedicatedIpPeerCount ?? 0) > 0 ||
-      (row.syncCoBetPeerCount ?? 0) > 0;
+      row.flags !== '' || (row.dedicatedIpPeerCount ?? 0) > 0 || (row.syncCoBetPeerCount ?? 0) > 0;
     return {
       attrs: { 'data-linked': isLinked ? 'linked' : 'unlinked' },
       cells: [
@@ -3136,7 +3314,11 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
         cell(row.relayIpPeerCount ?? row.sharedIpPeerCount, { numeric: true }),
         cell(row.sameGroupIds || '—', {
           rawHtml: row.sameGroupIds
-            ? '<code>' + htmlEscape(row.sameGroupIds) + '</code> <span class="muted">(' + row.sameGroupPeerCount + ')</span>'
+            ? '<code>' +
+              htmlEscape(row.sameGroupIds) +
+              '</code> <span class="muted">(' +
+              row.sameGroupPeerCount +
+              ')</span>'
             : '<span class="muted">—</span>',
         }),
         cell(row.sameGroupFlaggedPeers || '—', {
@@ -3200,7 +3382,9 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
       cell(row.logLegs, { numeric: true }),
       cell(row.resultLegs, { numeric: true }),
       profitCell(row.profitDiff),
-      cell(row.bestMatchingBasis, { rawHtml: '<code>' + htmlEscape(row.bestMatchingBasis) + '</code>' }),
+      cell(row.bestMatchingBasis, {
+        rawHtml: '<code>' + htmlEscape(row.bestMatchingBasis) + '</code>',
+      }),
       cell(row.causeHint),
     ],
   }));
@@ -3242,19 +3426,32 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
   };
   const formatIssueEvidence = (raw: string): string => {
     const parsed = parseIssueEvidence(raw);
-    const entries = Object.entries(parsed).filter(([, v]) => v !== null && v !== undefined && v !== '');
+    const entries = Object.entries(parsed).filter(
+      ([, v]) => v !== null && v !== undefined && v !== '',
+    );
     if (!entries.length) return htmlEscape(raw);
     return entries
       .slice(0, 8)
       .map(([k, v]) => {
-        const val = typeof v === 'number' ? String(round(v, 3)) : typeof v === 'string' ? v : JSON.stringify(v);
+        const val =
+          typeof v === 'number'
+            ? String(round(v, 3))
+            : typeof v === 'string'
+              ? v
+              : JSON.stringify(v);
         const warn =
           k === 'reversedCredit' ||
           k === 'deltaSec' ||
           k === 'secondsAfterResult' ||
           k === 'secondsBeforeStart' ||
           k === 'timeUntilScoreSec';
-        return '<span class="pill' + (warn ? ' pill-warn' : '') + '">' + htmlEscape(k + '=' + val) + '</span>';
+        return (
+          '<span class="pill' +
+          (warn ? ' pill-warn' : '') +
+          '">' +
+          htmlEscape(k + '=' + val) +
+          '</span>'
+        );
       })
       .join(' ');
   };
@@ -3275,7 +3472,9 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
       betGroupId,
     });
 
-  const issueHighCount = issues.filter((i) => i.severity === 'critical' || i.severity === 'high').length;
+  const issueHighCount = issues.filter(
+    (i) => i.severity === 'critical' || i.severity === 'high',
+  ).length;
   const issueMedCount = issues.filter((i) => i.severity === 'medium').length;
   const issueLowCount = issues.filter((i) => i.severity === 'low').length;
 
@@ -3350,10 +3549,18 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
         ticketId: item.ticketId,
         message: item.message,
       });
-      if (item.ticketId && Number.isFinite(betVal) && betVal > (inc.ticketStake.get(item.ticketId) ?? 0)) {
+      if (
+        item.ticketId &&
+        Number.isFinite(betVal) &&
+        betVal > (inc.ticketStake.get(item.ticketId) ?? 0)
+      ) {
         inc.ticketStake.set(item.ticketId, betVal);
       }
-      if (item.ticketId && Number.isFinite(revVal) && revVal > (inc.ticketRev.get(item.ticketId) ?? 0)) {
+      if (
+        item.ticketId &&
+        Number.isFinite(revVal) &&
+        revVal > (inc.ticketRev.get(item.ticketId) ?? 0)
+      ) {
         inc.ticketRev.set(item.ticketId, revVal);
       }
     }
@@ -3368,206 +3575,216 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
 
   const allIncidentClusters = [...eventIncidentMap.values()]
     .filter((inc) => inc.issues >= 2)
-    .sort((a, b) => b.highCount - a.highCount || b.issues - a.issues || b.players.size - a.players.size);
+    .sort(
+      (a, b) => b.highCount - a.highCount || b.issues - a.issues || b.players.size - a.players.size,
+    );
   const clusterHighEventCount = allIncidentClusters.filter((inc) => inc.highCount > 0).length;
   const clusterMajorEventCount = allIncidentClusters.filter((inc) => inc.issues >= 5).length;
-  const incidentClusterRows: TableRow[] = allIncidentClusters
-    .slice(0, 100)
-    .map((inc) => {
-      const stake = [...inc.ticketStake.values()].reduce((s, v) => s + v, 0);
-      const rev = [...inc.ticketRev.values()].reduce((s, v) => s + v, 0);
-      const codeSummary = [...inc.codes.entries()]
-        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-        .map(
-          ([code, cnt]) =>
-            '<button type="button" class="cluster-code-chip" data-quick-drill-for="tbl-issues" data-quick-event="' +
-            htmlEscape(inc.eventId) +
-            '" data-quick-code="' +
-            htmlEscape(code) +
-            '" title="Filter issues to this event and rule code">' +
-            htmlEscape(code + ' ×' + cnt) +
-            '</button>',
-        )
-        .join(' ');
-      const sortedPlayers = [...inc.playerCounts.entries()].sort(
-        (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
-      );
-      const topPlayerEntry = sortedPlayers[0];
-      const topPlayerHtml = topPlayerEntry
-        ? playerLink(topPlayerEntry[0], dossierSet) +
-          ' <span class="muted">×' +
-          topPlayerEntry[1] +
-          '</span> <button type="button" class="cluster-code-chip" data-quick-drill-for="tbl-issues" data-quick-event="' +
+  const incidentClusterRows: TableRow[] = allIncidentClusters.slice(0, 100).map((inc) => {
+    const stake = [...inc.ticketStake.values()].reduce((s, v) => s + v, 0);
+    const rev = [...inc.ticketRev.values()].reduce((s, v) => s + v, 0);
+    const codeSummary = [...inc.codes.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(
+        ([code, cnt]) =>
+          '<button type="button" class="cluster-code-chip" data-quick-drill-for="tbl-issues" data-quick-event="' +
           htmlEscape(inc.eventId) +
-          '" data-quick-player="' +
-          htmlEscape(topPlayerEntry[0]) +
-          '" title="Filter issues to this event and player">Filter</button>'
-        : '—';
-      const severityOrder: Record<string, number> = {
-        critical: 0,
-        high: 1,
-        medium: 2,
-        low: 3,
-      };
-      const sampleIssues = [...inc.issueList]
-        .sort(
-          (a, b) =>
-            (severityOrder[a.severity] ?? 9) - (severityOrder[b.severity] ?? 9) ||
-            a.code.localeCompare(b.code),
-        )
-        .slice(0, 8);
-      const sampleIssuesHtml = sampleIssues.length
-        ? '<ul class="cluster-issue-list">' +
-          sampleIssues
-            .map(
-              (issue) =>
-                '<li><span class="pill' +
-                (issue.severity === 'critical' || issue.severity === 'high' ? ' pill-warn' : '') +
-                '">' +
-                htmlEscape(issue.severity) +
-                '</span> <code>' +
-                htmlEscape(issue.code) +
-                '</code>' +
-                (issue.playerId
-                  ? ' · ' + playerLink(issue.playerId, dossierSet)
-                  : '') +
-                (issue.ticketId
-                  ? ' · <span class="copy-id" data-copy="' +
-                    htmlEscape(issue.ticketId) +
-                    '">' +
-                    htmlEscape(issue.ticketId) +
-                    '</span>'
-                  : '') +
-                '<div class="muted">' +
-                htmlEscape(issue.message) +
-                '</div></li>',
-            )
-            .join('') +
-          '</ul>' +
-          (inc.issueList.length > sampleIssues.length
-            ? '<div class="muted">+' + (inc.issueList.length - sampleIssues.length) + ' more issues</div>'
-            : '')
-        : '<div class="muted">No issue samples.</div>';
-      const playerBreakdownHtml = sortedPlayers
-        .slice(0, 6)
-        .map(
-          ([playerId, count]) =>
-            playerLink(playerId, dossierSet) + ' <span class="muted">×' + count + '</span>',
-        )
-        .join(' · ');
-      const inspectHtml =
-        '<button type="button" class="filter-btn" data-quick-event-for="tbl-issues" data-quick-event-val="' +
+          '" data-quick-code="' +
+          htmlEscape(code) +
+          '" title="Filter issues to this event and rule code">' +
+          htmlEscape(code + ' ×' + cnt) +
+          '</button>',
+      )
+      .join(' ');
+    const sortedPlayers = [...inc.playerCounts.entries()].sort(
+      (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+    );
+    const topPlayerEntry = sortedPlayers[0];
+    const topPlayerHtml = topPlayerEntry
+      ? playerLink(topPlayerEntry[0], dossierSet) +
+        ' <span class="muted">×' +
+        topPlayerEntry[1] +
+        '</span> <button type="button" class="cluster-code-chip" data-quick-drill-for="tbl-issues" data-quick-event="' +
         htmlEscape(inc.eventId) +
-        '" title="Filter the issue workbench to this event">Filter ↓</button>' +
-        '<details class="cluster-inline-details"><summary>Inspect</summary>' +
-        '<div class="cluster-detail-panel">' +
-        '<div><b>Players:</b> ' +
-        (playerBreakdownHtml || '—') +
-        '</div>' +
-        '<div style="margin-top:5px"><b>Sample issues</b>' +
-        sampleIssuesHtml +
-        '</div></div></details>';
-      return {
-        attrs: {
-          'data-event': inc.eventId,
-          'data-sport': inc.sport,
-          'data-cluster-issues': String(inc.issues),
-          'data-cluster-high': String(inc.highCount),
-          'data-cluster-has-high': inc.highCount > 0 ? 'yes' : 'no',
-          'data-cluster-size': inc.issues >= 5 ? 'major' : 'minor',
-          'data-cluster-codes': [...inc.codes.keys()].join(';'),
-        },
-        cells: [
-          cell(inc.eventId, {
-            rawHtml:
-              '<span class="copy-id" data-copy="' +
-              htmlEscape(inc.eventId) +
-              '" title="Click to copy event ID">' +
-              htmlEscape(inc.eventId) +
-              '</span> <a href="' +
-              htmlEscape(mtEventLink(inc.eventId)) +
-              '" target="_blank" rel="noopener" class="muted" style="font-size:11px" title="Open in Manager Tools Bet History">↗</a>',
-          }),
-          cell(inc.sport),
-          cell(inc.issues, { numeric: true }),
-          cell(inc.highCount, {
-            numeric: true,
-            className: inc.highCount > 0 ? 'neg' : 'muted',
-          }),
-          cell(inc.tickets.size, { numeric: true }),
-          cell(inc.players.size, { numeric: true }),
-          cell(topPlayerEntry ? topPlayerEntry[0] : '—', {
-            rawHtml: topPlayerHtml,
-            sortValue: topPlayerEntry ? topPlayerEntry[1] : 0,
-          }),
-          cell(money(stake), { numeric: true, sortValue: stake }),
-          cell(rev > 0 ? money(rev) : '—', {
-            numeric: true,
-            sortValue: rev,
-            className: rev > 0 ? 'amber' : 'muted',
-          }),
-          cell([...inc.codes.keys()].join(';'), { rawHtml: codeSummary }),
-          cell('Filter', { rawHtml: inspectHtml }),
-        ],
-      };
-    });
+        '" data-quick-player="' +
+        htmlEscape(topPlayerEntry[0]) +
+        '" title="Filter issues to this event and player">Filter</button>'
+      : '—';
+    const severityOrder: Record<string, number> = {
+      critical: 0,
+      high: 1,
+      medium: 2,
+      low: 3,
+    };
+    const sampleIssues = [...inc.issueList]
+      .sort(
+        (a, b) =>
+          (severityOrder[a.severity] ?? 9) - (severityOrder[b.severity] ?? 9) ||
+          a.code.localeCompare(b.code),
+      )
+      .slice(0, 8);
+    const sampleIssuesHtml = sampleIssues.length
+      ? '<ul class="cluster-issue-list">' +
+        sampleIssues
+          .map(
+            (issue) =>
+              '<li><span class="pill' +
+              (issue.severity === 'critical' || issue.severity === 'high' ? ' pill-warn' : '') +
+              '">' +
+              htmlEscape(issue.severity) +
+              '</span> <code>' +
+              htmlEscape(issue.code) +
+              '</code>' +
+              (issue.playerId ? ' · ' + playerLink(issue.playerId, dossierSet) : '') +
+              (issue.ticketId
+                ? ' · <span class="copy-id" data-copy="' +
+                  htmlEscape(issue.ticketId) +
+                  '">' +
+                  htmlEscape(issue.ticketId) +
+                  '</span>'
+                : '') +
+              '<div class="muted">' +
+              htmlEscape(issue.message) +
+              '</div></li>',
+          )
+          .join('') +
+        '</ul>' +
+        (inc.issueList.length > sampleIssues.length
+          ? '<div class="muted">+' +
+            (inc.issueList.length - sampleIssues.length) +
+            ' more issues</div>'
+          : '')
+      : '<div class="muted">No issue samples.</div>';
+    const playerBreakdownHtml = sortedPlayers
+      .slice(0, 6)
+      .map(
+        ([playerId, count]) =>
+          playerLink(playerId, dossierSet) + ' <span class="muted">×' + count + '</span>',
+      )
+      .join(' · ');
+    const inspectHtml =
+      '<button type="button" class="filter-btn" data-quick-event-for="tbl-issues" data-quick-event-val="' +
+      htmlEscape(inc.eventId) +
+      '" title="Filter the issue workbench to this event">Filter ↓</button>' +
+      '<details class="cluster-inline-details"><summary>Inspect</summary>' +
+      '<div class="cluster-detail-panel">' +
+      '<div><b>Players:</b> ' +
+      (playerBreakdownHtml || '—') +
+      '</div>' +
+      '<div style="margin-top:5px"><b>Sample issues</b>' +
+      sampleIssuesHtml +
+      '</div></div></details>';
+    return {
+      attrs: {
+        'data-event': inc.eventId,
+        'data-sport': inc.sport,
+        'data-cluster-issues': String(inc.issues),
+        'data-cluster-high': String(inc.highCount),
+        'data-cluster-has-high': inc.highCount > 0 ? 'yes' : 'no',
+        'data-cluster-size': inc.issues >= 5 ? 'major' : 'minor',
+        'data-cluster-codes': [...inc.codes.keys()].join(';'),
+      },
+      cells: [
+        cell(inc.eventId, {
+          rawHtml:
+            '<span class="copy-id" data-copy="' +
+            htmlEscape(inc.eventId) +
+            '" title="Click to copy event ID">' +
+            htmlEscape(inc.eventId) +
+            '</span> <a href="' +
+            htmlEscape(mtEventLink(inc.eventId)) +
+            '" target="_blank" rel="noopener" class="muted" style="font-size:11px" title="Open in Manager Tools Bet History">↗</a>',
+        }),
+        cell(inc.sport),
+        cell(inc.issues, { numeric: true }),
+        cell(inc.highCount, {
+          numeric: true,
+          className: inc.highCount > 0 ? 'neg' : 'muted',
+        }),
+        cell(inc.tickets.size, { numeric: true }),
+        cell(inc.players.size, { numeric: true }),
+        cell(topPlayerEntry ? topPlayerEntry[0] : '—', {
+          rawHtml: topPlayerHtml,
+          sortValue: topPlayerEntry ? topPlayerEntry[1] : 0,
+        }),
+        cell(money(stake), { numeric: true, sortValue: stake }),
+        cell(rev > 0 ? money(rev) : '—', {
+          numeric: true,
+          sortValue: rev,
+          className: rev > 0 ? 'amber' : 'muted',
+        }),
+        cell([...inc.codes.keys()].join(';'), { rawHtml: codeSummary }),
+        cell('Filter', { rawHtml: inspectHtml }),
+      ],
+    };
+  });
 
-  const sortedIssueCodes = [...issueCodeCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const sortedIssueCodes = [...issueCodeCounts.entries()].sort(
+    (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+  );
 
   const clusterEventIds = new Set(allIncidentClusters.map((inc) => inc.eventId));
   const pinnedClusterIssues = sortedIssues
     .slice(750)
     .filter((item) => clusterEventIds.has(item.eventId));
-  const issueRows: TableRow[] = [...sortedIssues.slice(0, 750), ...pinnedClusterIssues].map((item) => {
-    const evObj = parseIssueEvidence(item.evidence);
-    const betAttr = Number.isFinite(Number(evObj.bet)) ? String(Number(evObj.bet)) : '0';
-    const revAttr = Number.isFinite(Number(evObj.reversedCredit)) ? String(Number(evObj.reversedCredit)) : '0';
-    return {
-      attrs: {
-        'data-severity': item.severity,
-        'data-code': item.code,
-        'data-ticket': item.ticketId,
-        'data-player': item.playerId,
-        'data-event': item.eventId,
-        'data-bet': betAttr,
-        'data-rev': revAttr,
-      },
-      cells: [
-        cell(item.severity, { rawHtml: severityBadge(item.severity) }),
-        cell(item.code, { rawHtml: '<code>' + htmlEscape(item.code) + '</code>' }),
-        cell(item.playerId, { rawHtml: playerLink(item.playerId, dossierSet) }),
-        cell(item.ticketId, {
-          rawHtml:
-            '<span class="copy-id" data-copy="' +
-            htmlEscape(item.ticketId) +
-            '" title="Click to copy ticket ID">' +
-            htmlEscape(item.ticketId) +
-            '</span>',
-        }),
-        cell(item.eventId || '—', {
-          rawHtml: item.eventId
-            ? '<span class="copy-id" data-copy="' +
-              htmlEscape(item.eventId) +
-              '" title="Click to copy event ID">' +
-              htmlEscape(item.eventId) +
-              '</span>'
-            : '<span class="muted">—</span>',
-        }),
-        cell(item.sport),
-        cell(item.marketId || '—', {
-          numeric: true,
-          sortValue: /^\d+$/.test(item.marketId) ? Number(item.marketId) : item.marketId,
-          rawHtml: item.marketId ? '<code>' + htmlEscape(item.marketId) + '</code>' : '<span class="muted">—</span>',
-        }),
-        cell(item.marketKind || '—', {
-          rawHtml: item.marketKind ? '<span class="pill">' + htmlEscape(item.marketKind) + '</span>' : '<span class="muted">—</span>',
-        }),
-        cell(item.market),
-        cell(item.message),
-        cell(item.evidence, { rawHtml: formatIssueEvidence(item.evidence) }),
-      ],
-    };
-  });
+  const issueRows: TableRow[] = [...sortedIssues.slice(0, 750), ...pinnedClusterIssues].map(
+    (item) => {
+      const evObj = parseIssueEvidence(item.evidence);
+      const betAttr = Number.isFinite(Number(evObj.bet)) ? String(Number(evObj.bet)) : '0';
+      const revAttr = Number.isFinite(Number(evObj.reversedCredit))
+        ? String(Number(evObj.reversedCredit))
+        : '0';
+      return {
+        attrs: {
+          'data-severity': item.severity,
+          'data-code': item.code,
+          'data-ticket': item.ticketId,
+          'data-player': item.playerId,
+          'data-event': item.eventId,
+          'data-bet': betAttr,
+          'data-rev': revAttr,
+        },
+        cells: [
+          cell(item.severity, { rawHtml: severityBadge(item.severity) }),
+          cell(item.code, { rawHtml: '<code>' + htmlEscape(item.code) + '</code>' }),
+          cell(item.playerId, { rawHtml: playerLink(item.playerId, dossierSet) }),
+          cell(item.ticketId, {
+            rawHtml:
+              '<span class="copy-id" data-copy="' +
+              htmlEscape(item.ticketId) +
+              '" title="Click to copy ticket ID">' +
+              htmlEscape(item.ticketId) +
+              '</span>',
+          }),
+          cell(item.eventId || '—', {
+            rawHtml: item.eventId
+              ? '<span class="copy-id" data-copy="' +
+                htmlEscape(item.eventId) +
+                '" title="Click to copy event ID">' +
+                htmlEscape(item.eventId) +
+                '</span>'
+              : '<span class="muted">—</span>',
+          }),
+          cell(item.sport),
+          cell(item.marketId || '—', {
+            numeric: true,
+            sortValue: /^\d+$/.test(item.marketId) ? Number(item.marketId) : item.marketId,
+            rawHtml: item.marketId
+              ? '<code>' + htmlEscape(item.marketId) + '</code>'
+              : '<span class="muted">—</span>',
+          }),
+          cell(item.marketKind || '—', {
+            rawHtml: item.marketKind
+              ? '<span class="pill">' + htmlEscape(item.marketKind) + '</span>'
+              : '<span class="muted">—</span>',
+          }),
+          cell(item.market),
+          cell(item.message),
+          cell(item.evidence, { rawHtml: formatIssueEvidence(item.evidence) }),
+        ],
+      };
+    },
+  );
 
   const ppmIssueCodeCounts = new Map<string, number>();
   for (const it of ppmReport?.issues ?? []) {
@@ -3668,7 +3885,12 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
         cell(num(row.alertLift ?? 0, 2) + '×', {
           numeric: true,
           sortValue: row.alertLift ?? 0,
-          className: (row.alertLift ?? 0) >= 3 ? 'z-high' : (row.alertLift ?? 0) >= 1.5 ? 'z-med' : undefined,
+          className:
+            (row.alertLift ?? 0) >= 3
+              ? 'z-high'
+              : (row.alertLift ?? 0) >= 1.5
+                ? 'z-med'
+                : undefined,
         }),
         cell(percent(flagRate), {
           numeric: true,
@@ -3743,11 +3965,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
         value: row.alertLift ?? 0,
         display: num(row.alertLift ?? 0, 1) + '× lift',
         tone:
-          row.category === 'linkage_ring'
-            ? 'warn'
-            : (row.alertLift ?? 0) >= 2
-              ? 'pos'
-              : 'accent',
+          row.category === 'linkage_ring' ? 'warn' : (row.alertLift ?? 0) >= 2 ? 'pos' : 'accent',
       })),
     'No pattern data.',
   );
@@ -3972,11 +4190,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
         ]
       : []),
     ...(profilingReport
-      ? [
-          'slice_breakdowns.csv',
-          'player_profiles.csv',
-          'profiling_summary.json',
-        ]
+      ? ['slice_breakdowns.csv', 'player_profiles.csv', 'profiling_summary.json']
       : []),
     'agent_summary.csv',
     'pricing_exceptions.csv',
@@ -4046,12 +4260,51 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     '</div>',
 
     '<div class="cards">',
-    '<div class="card card-accent"><span class="card-label">gsLive Tickets</span><b>' + summary.tickets.toLocaleString('en-US') + '</b><span class="card-sub">' + summary.settledTickets.toLocaleString('en-US') + ' settled · ' + summary.scoredTickets.toLocaleString('en-US') + ' scored</span></div>',
-    '<div class="card"><span class="card-label">gsLive Scored Players</span><b>' + summary.scoredPlayers.toLocaleString('en-US') + '</b><span class="card-sub">' + summary.agentCount + ' agents · ' + summary.playerEvidenceRows.toLocaleString('en-US') + ' evidence rows</span></div>',
-    '<div class="card card-neg"><span class="card-label">gsLive Player Alerts</span><b>' + summary.playerAlerts + '</b><span class="card-sub">' + highAlerts + ' high · ' + medAlerts + ' med · ' + lowAlerts + ' low · ' + watchCount + ' watch</span></div>',
-    '<div class="card card-warn"><span class="card-label">gsLive Reconciliation</span><b>' + (reconSummary ? reconMatchPct + '%' : 'n/a') + '</b><span class="card-sub">' + (reconSummary ? reconSummary.mismatches + ' mismatches of ' + reconSummary.players + ' (' + moneySigned(reconSummary.profitDiff) + ')' : 'not run') + '</span></div>',
-    '<div class="card"><span class="card-label">gsLive Pricing Exceptions</span><b>' + summary.pricingExceptions + '</b><span class="card-sub">' + summary.deterministicIssues + ' deterministic issues</span></div>',
-    '<div class="card card-accent"><span class="card-label">gsLive Dossiers</span><b>' + summary.dossierCount + '</b><span class="card-sub"><a href="dossiers/index.html">Browse gsLive dossiers →</a></span></div>',
+    '<div class="card card-accent"><span class="card-label">gsLive Tickets</span><b>' +
+      summary.tickets.toLocaleString('en-US') +
+      '</b><span class="card-sub">' +
+      summary.settledTickets.toLocaleString('en-US') +
+      ' settled · ' +
+      summary.scoredTickets.toLocaleString('en-US') +
+      ' scored</span></div>',
+    '<div class="card"><span class="card-label">gsLive Scored Players</span><b>' +
+      summary.scoredPlayers.toLocaleString('en-US') +
+      '</b><span class="card-sub">' +
+      summary.agentCount +
+      ' agents · ' +
+      summary.playerEvidenceRows.toLocaleString('en-US') +
+      ' evidence rows</span></div>',
+    '<div class="card card-neg"><span class="card-label">gsLive Player Alerts</span><b>' +
+      summary.playerAlerts +
+      '</b><span class="card-sub">' +
+      highAlerts +
+      ' high · ' +
+      medAlerts +
+      ' med · ' +
+      lowAlerts +
+      ' low · ' +
+      watchCount +
+      ' watch</span></div>',
+    '<div class="card card-warn"><span class="card-label">gsLive Reconciliation</span><b>' +
+      (reconSummary ? reconMatchPct + '%' : 'n/a') +
+      '</b><span class="card-sub">' +
+      (reconSummary
+        ? reconSummary.mismatches +
+          ' mismatches of ' +
+          reconSummary.players +
+          ' (' +
+          moneySigned(reconSummary.profitDiff) +
+          ')'
+        : 'not run') +
+      '</span></div>',
+    '<div class="card"><span class="card-label">gsLive Pricing Exceptions</span><b>' +
+      summary.pricingExceptions +
+      '</b><span class="card-sub">' +
+      summary.deterministicIssues +
+      ' deterministic issues</span></div>',
+    '<div class="card card-accent"><span class="card-label">gsLive Dossiers</span><b>' +
+      summary.dossierCount +
+      '</b><span class="card-sub"><a href="dossiers/index.html">Browse gsLive dossiers →</a></span></div>',
     ...(ppmReport && ppmReport.sharpPlayers.length > 0
       ? [
           '<div class="card card-watch"><span class="card-label">gsBuilder Sharp Dossiers</span><b style="color:var(--watch)">' +
@@ -4133,8 +4386,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
           const ps = profilingReport.summary;
           const fmtOptBps = (v: number | null): string =>
             v === null ? '—' : (v > 0 ? '+' : '') + num(v, 1) + ' bps';
-          const fmtOptSec = (v: number | null): string =>
-            v === null ? '—' : num(v, 1) + 's';
+          const fmtOptSec = (v: number | null): string => (v === null ? '—' : num(v, 1) + 's');
 
           const showcaseDims = new Set([
             'sport_period',
@@ -4161,14 +4413,11 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
                 }),
                 cell(r.legs, { numeric: true }),
                 cell(r.customers, { numeric: true }),
-                cell(
-                  r.winRate !== null ? percent(r.winRate) : 'OPEN',
-                  {
-                    numeric: true,
-                    sortValue: r.winRate ?? -1,
-                    className: r.winRate === null ? 'muted' : undefined,
-                  },
-                ),
+                cell(r.winRate !== null ? percent(r.winRate) : 'OPEN', {
+                  numeric: true,
+                  sortValue: r.winRate ?? -1,
+                  className: r.winRate === null ? 'muted' : undefined,
+                }),
                 cell(money(r.settledRiskUsd), { numeric: true, sortValue: r.settledRiskUsd }),
                 cell(r.openRiskUsd > 0 ? money(r.openRiskUsd) : '—', {
                   numeric: true,
@@ -4281,9 +4530,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
                     numeric: true,
                     sortValue: p.openRiskUsd,
                   }),
-                  cell(
-                    [p.topSport, p.topPeriod, p.topMarket].filter(Boolean).join(' · ') || '—',
-                  ),
+                  cell([p.topSport, p.topPeriod, p.topMarket].filter(Boolean).join(' · ') || '—'),
                   cell(fmtOptBps(p.gsPrice.slippageAvgBps), {
                     numeric: true,
                     sortValue: p.gsPrice.slippageAvgBps ?? -1e9,
@@ -4667,7 +4914,11 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     diagnosticCauseItems.length
       ? '<div class="grid-2">' +
         renderHorizontalBarChart('Mismatch Root Causes', diagnosticCauseItems) +
-        renderHorizontalBarChart('Deterministic Issues by Code', issueItems, 'No deterministic issues found.') +
+        renderHorizontalBarChart(
+          'Deterministic Issues by Code',
+          issueItems,
+          'No deterministic issues found.',
+        ) +
         '</div>'
       : '',
     reconciliationDiagnostics.length
@@ -4719,7 +4970,19 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     '<section id="replay"><h2>Chronological replay</h2>',
     '<p class="muted">' +
       (replaySummary
-        ? 'Cutoffs ' + replaySummary.cutoffs + ' · alert instances ' + replaySummary.alertInstances + ' · observable ' + replaySummary.observableAlertInstances + ' · unique players ' + replaySummary.uniquePlayers + ' · average lift ' + htmlEscape(percent(replaySummary.averageLift)) + ' · average precision ' + htmlEscape(percent(replaySummary.averagePrecisionPositive)) + '.'
+        ? 'Cutoffs ' +
+          replaySummary.cutoffs +
+          ' · alert instances ' +
+          replaySummary.alertInstances +
+          ' · observable ' +
+          replaySummary.observableAlertInstances +
+          ' · unique players ' +
+          replaySummary.uniquePlayers +
+          ' · average lift ' +
+          htmlEscape(percent(replaySummary.averageLift)) +
+          ' · average precision ' +
+          htmlEscape(percent(replaySummary.averagePrecisionPositive)) +
+          '.'
         : 'No replay cutoffs available for this time range.') +
       '</p>',
     renderTable(
@@ -4792,10 +5055,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
         : 'No pattern with 20+ players') +
       '</span></div>',
     '</div>',
-    '<div class="grid-2">' +
-      patternLiftChart +
-      archetypeProfitChart +
-      '</div>',
+    '<div class="grid-2">' + patternLiftChart + archetypeProfitChart + '</div>',
     renderPatternFingerprintMatrix(playerPatterns, dossierSet),
 
     '<h3 style="margin-top:20px">Pattern catalog with alert-lift &amp; cohort P&amp;L (' +
@@ -4918,7 +5178,9 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
 
           const collarGroupRows: TableRow[] = microstructureReport.collarGroups.map((g) => ({
             cells: [
-              cell(g.groupId, { rawHtml: '<span class="pill pill-warn">' + htmlEscape(g.groupId) + '</span>' }),
+              cell(g.groupId, {
+                rawHtml: '<span class="pill pill-warn">' + htmlEscape(g.groupId) + '</span>',
+              }),
               cell(g.platform, { rawHtml: '<code>' + htmlEscape(g.platform) + '</code>' }),
               cell(g.mechanism),
               cell(g.agentSummary),
@@ -4993,19 +5255,28 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
               profitCell(r.gsliveProfit),
               cell(
                 r.ppmLegs > 0
-                  ? r.ppmLegs + 'L · ' + moneySigned(r.ppmProfit) + ' (EV ' + moneySigned(r.ppmEvSum) + ')'
+                  ? r.ppmLegs +
+                      'L · ' +
+                      moneySigned(r.ppmProfit) +
+                      ' (EV ' +
+                      moneySigned(r.ppmEvSum) +
+                      ')'
                   : '—',
                 { numeric: true, sortValue: r.ppmProfit },
               ),
               profitCell(r.combinedPlatformProfit),
-              cell(r.recommendedAction, { rawHtml: '<code>' + htmlEscape(r.recommendedAction) + '</code>' }),
+              cell(r.recommendedAction, {
+                rawHtml: '<code>' + htmlEscape(r.recommendedAction) + '</code>',
+              }),
             ],
           }));
 
           const limitHammerChart = renderHorizontalBarChart(
             'Max-Limit Hit Rate (≥95% of Offered Collar) — Alerts & Ring Accounts',
             microstructureReport.players
-              .filter((p) => (p.severity !== 'none' || p.ringClusterId !== '') && p.maxLimitShare > 0)
+              .filter(
+                (p) => (p.severity !== 'none' || p.ringClusterId !== '') && p.maxLimitShare > 0,
+              )
               .sort((a, b) => b.maxLimitShare - a.maxLimitShare || b.gsliveProfit - a.gsliveProfit)
               .slice(0, 12)
               .map((p) => ({
@@ -5209,20 +5480,24 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
                 {
                   numeric: true,
                   sortValue: r.maxDelaySec,
-                  className: r.maxDelaySec >= 15 ? 'amber' : r.maxDelaySec >= 10 ? 'pos' : undefined,
+                  className:
+                    r.maxDelaySec >= 15 ? 'amber' : r.maxDelaySec >= 10 ? 'pos' : undefined,
                 },
               ),
-              cell(num(r.medianAcceptLatencySec, 2) + 's / ' + num(r.maxAcceptLatencySec, 1) + 's', {
-                numeric: true,
-                sortValue: r.maxAcceptLatencySec,
-              }),
+              cell(
+                num(r.medianAcceptLatencySec, 2) + 's / ' + num(r.maxAcceptLatencySec, 1) + 's',
+                {
+                  numeric: true,
+                  sortValue: r.maxAcceptLatencySec,
+                },
+              ),
               cell(
                 r.suppTriggeredLegs > 0
                   ? r.suppTriggeredLegs +
-                    ' (' +
-                    percent(r.suppTriggerShare) +
-                    (r.suppRejectedLegs > 0 ? ' · ' + r.suppRejectedLegs + ' rej' : '') +
-                    ')'
+                      ' (' +
+                      percent(r.suppTriggerShare) +
+                      (r.suppRejectedLegs > 0 ? ' · ' + r.suppRejectedLegs + ' rej' : '') +
+                      ')'
                   : '—',
                 {
                   numeric: true,
@@ -5306,7 +5581,9 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
 
           const sliceRows: TableRow[] = betlogMetaReport.specialSlices.map((s) => ({
             cells: [
-              cell(s.category, { rawHtml: '<span class="pill">' + htmlEscape(s.category) + '</span>' }),
+              cell(s.category, {
+                rawHtml: '<span class="pill">' + htmlEscape(s.category) + '</span>',
+              }),
               cell(s.sliceKey, { rawHtml: '<code>' + htmlEscape(s.sliceKey) + '</code>' }),
               cell(s.legs, { numeric: true }),
               cell(s.tickets, { numeric: true }),
@@ -5375,7 +5652,8 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
               .sort((a, b) => b.playerProfit - a.playerProfit)
               .slice(0, 12)
               .map((p) => ({
-                label: p.profile + ' (' + p.players + 'p · $' + round(p.avgOfferedLimit, 0) + ' lim)',
+                label:
+                  p.profile + ' (' + p.players + 'p · $' + round(p.avgOfferedLimit, 0) + ' lim)',
                 value: p.playerProfit,
                 display: moneySigned(p.playerProfit) + ' · ' + p.flaggedPlayers + ' flagged',
                 tone: p.flaggedPlayers > 0 || p.ringPlayers > 0 ? 'neg' : 'warn',
@@ -5411,7 +5689,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
             focusJson +
             ', days: 30, maxLogBets: 500 })';
           const fullPullCmd =
-            "await window.gsliveCollect({ partnerId: " +
+            'await window.gsliveCollect({ partnerId: ' +
             htmlEscape(bSum.partnerId) +
             ", from: '" +
             htmlEscape(summary.analysisFrom?.slice(0, 10) ?? '2026-12-13') +
@@ -5628,12 +5906,15 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
                         rawHtml:
                           ppmPlayerLink(a.playerId) +
                           (a.ringClusterId
-                            ? ' <span class="pill pill-warn">' + htmlEscape(a.ringClusterId) + '</span>'
+                            ? ' <span class="pill pill-warn">' +
+                              htmlEscape(a.ringClusterId) +
+                              '</span>'
                             : ''),
                       }),
                       cell(a.agent),
                       cell(a.asymmetryKind, {
-                        rawHtml: '<span class="pill pill-warn">' + htmlEscape(a.asymmetryKind) + '</span>',
+                        rawHtml:
+                          '<span class="pill pill-warn">' + htmlEscape(a.asymmetryKind) + '</span>',
                       }),
                       cell(a.gsliveProfile + ' (' + a.gsliveMaxDelaySec + 's)', {
                         rawHtml:
@@ -5836,7 +6117,23 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     '<section id="prediction"><h2>Predictive backtest</h2>',
     '<p class="muted">' +
       (predictionBacktestSummary
-        ? 'Temporal holdout: ' + predictionBacktestSummary.trainCutoffs + ' train cutoffs / ' + predictionBacktestSummary.testCutoffs + ' test cutoffs · train instances ' + predictionBacktestSummary.trainInstances + ' · test instances ' + predictionBacktestSummary.testInstances + ' · AUC ' + num(predictionBacktestSummary.auc, 3) + ' · precision@0.5 ' + htmlEscape(percent(predictionBacktestSummary.precisionAtHalf)) + ' · recall@0.5 ' + htmlEscape(percent(predictionBacktestSummary.recallAtHalf)) + ' · Brier ' + num(predictionBacktestSummary.brier, 4) + '.'
+        ? 'Temporal holdout: ' +
+          predictionBacktestSummary.trainCutoffs +
+          ' train cutoffs / ' +
+          predictionBacktestSummary.testCutoffs +
+          ' test cutoffs · train instances ' +
+          predictionBacktestSummary.trainInstances +
+          ' · test instances ' +
+          predictionBacktestSummary.testInstances +
+          ' · AUC ' +
+          num(predictionBacktestSummary.auc, 3) +
+          ' · precision@0.5 ' +
+          htmlEscape(percent(predictionBacktestSummary.precisionAtHalf)) +
+          ' · recall@0.5 ' +
+          htmlEscape(percent(predictionBacktestSummary.recallAtHalf)) +
+          ' · Brier ' +
+          num(predictionBacktestSummary.brier, 4) +
+          '.'
         : 'No predictive backtest available.') +
       '</p>',
     renderTable(
@@ -5877,7 +6174,23 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     '<section id="snapshot-predictions"><h2>Snapshot logistic predictions</h2>',
     '<p class="muted">' +
       (snapshotPredictionBacktestSummary
-        ? 'Trained on replay snapshots with temporal holdout: ' + snapshotPredictionBacktestSummary.trainCutoffs + ' train cutoffs / ' + snapshotPredictionBacktestSummary.testCutoffs + ' test cutoffs · train instances ' + snapshotPredictionBacktestSummary.trainInstances + ' · test instances ' + snapshotPredictionBacktestSummary.testInstances + ' · AUC ' + num(snapshotPredictionBacktestSummary.auc, 3) + ' · precision@0.5 ' + htmlEscape(percent(snapshotPredictionBacktestSummary.precisionAtHalf)) + ' · recall@0.5 ' + htmlEscape(percent(snapshotPredictionBacktestSummary.recallAtHalf)) + ' · Brier ' + num(snapshotPredictionBacktestSummary.brier, 4) + '.'
+        ? 'Trained on replay snapshots with temporal holdout: ' +
+          snapshotPredictionBacktestSummary.trainCutoffs +
+          ' train cutoffs / ' +
+          snapshotPredictionBacktestSummary.testCutoffs +
+          ' test cutoffs · train instances ' +
+          snapshotPredictionBacktestSummary.trainInstances +
+          ' · test instances ' +
+          snapshotPredictionBacktestSummary.testInstances +
+          ' · AUC ' +
+          num(snapshotPredictionBacktestSummary.auc, 3) +
+          ' · precision@0.5 ' +
+          htmlEscape(percent(snapshotPredictionBacktestSummary.precisionAtHalf)) +
+          ' · recall@0.5 ' +
+          htmlEscape(percent(snapshotPredictionBacktestSummary.recallAtHalf)) +
+          ' · Brier ' +
+          num(snapshotPredictionBacktestSummary.brier, 4) +
+          '.'
         : 'No snapshot backtest available.') +
       '</p>',
     renderTable(
@@ -5912,7 +6225,18 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     '<section id="settlement"><h2>Settlement oracle</h2>',
     '<p class="muted">' +
       (settlementOracle
-        ? settlementOracle.summary.covered + ' of ' + settlementOracle.summary.legs + ' settled legs independently reconstructed (' + htmlEscape(percent(settlementOracle.summary.coverageRate)) + ' coverage) · ' + settlementOracle.summary.matched + ' matched · ' + settlementOracle.summary.mismatches + ' mismatches · ' + settlementOracle.summary.pushes + ' pushes.'
+        ? settlementOracle.summary.covered +
+          ' of ' +
+          settlementOracle.summary.legs +
+          ' settled legs independently reconstructed (' +
+          htmlEscape(percent(settlementOracle.summary.coverageRate)) +
+          ' coverage) · ' +
+          settlementOracle.summary.matched +
+          ' matched · ' +
+          settlementOracle.summary.mismatches +
+          ' mismatches · ' +
+          settlementOracle.summary.pushes +
+          ' pushes.'
         : 'No settlement oracle results.') +
       '</p>',
     renderTable(
@@ -5950,7 +6274,21 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     '<section id="clv"><h2>CLV and price movement</h2>',
     '<p class="muted">' +
       (clvReport
-        ? 'Price snapshots: ' + clvReport.summary.snapshots + ' · matched legs: ' + clvReport.summary.matchedLegs + ' / ' + clvReport.summary.legsConsidered + ' (' + htmlEscape(percent(clvReport.summary.coverageRate)) + ') · average CLV: ' + htmlEscape(percent(clvReport.summary.averageClv)) + ' · positive CLV rate: ' + htmlEscape(percent(clvReport.summary.positiveClvRate)) + ' · implied-probability fallback rows: ' + clvReport.summary.impliedFallbackRows + '.'
+        ? 'Price snapshots: ' +
+          clvReport.summary.snapshots +
+          ' · matched legs: ' +
+          clvReport.summary.matchedLegs +
+          ' / ' +
+          clvReport.summary.legsConsidered +
+          ' (' +
+          htmlEscape(percent(clvReport.summary.coverageRate)) +
+          ') · average CLV: ' +
+          htmlEscape(percent(clvReport.summary.averageClv)) +
+          ' · positive CLV rate: ' +
+          htmlEscape(percent(clvReport.summary.positiveClvRate)) +
+          ' · implied-probability fallback rows: ' +
+          clvReport.summary.impliedFallbackRows +
+          '.'
         : 'No CLV report.') +
       '</p>',
     '<p class="muted">Price-movement proxy uses opening odds fVal and accepted odds fVal_new. It is not a true closing-line CLV measurement for live bets.</p>',
@@ -5973,11 +6311,22 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     '<section id="market-registry"><h2>Market registry</h2>',
     '<p class="muted">' +
       (marketRegistry
-        ? marketRegistry.summary.totalTemplates + ' metadata templates · ' + marketRegistry.summary.observedMarkets + ' observed markets · ' + marketRegistry.summary.supportedObservedMarkets + ' with registered rules · ' + marketRegistry.summary.unsupportedObservedMarkets + ' needing external feeds · settlement coverage ' + htmlEscape(percent(marketRegistry.summary.coverageRate)) + '.'
+        ? marketRegistry.summary.totalTemplates +
+          ' metadata templates · ' +
+          marketRegistry.summary.observedMarkets +
+          ' observed markets · ' +
+          marketRegistry.summary.supportedObservedMarkets +
+          ' with registered rules · ' +
+          marketRegistry.summary.unsupportedObservedMarkets +
+          ' needing external feeds · settlement coverage ' +
+          htmlEscape(percent(marketRegistry.summary.coverageRate)) +
+          '.'
         : 'No market registry data.') +
       '</p>',
     marketRegistry && marketRegistry.summary.observedUnsupportedMarketIds.length
-      ? '<p class="muted">Observed markets without registered score-based rules: <code>' + htmlEscape(marketRegistry.summary.observedUnsupportedMarketIds.slice(0, 50).join(', ')) + '</code></p>'
+      ? '<p class="muted">Observed markets without registered score-based rules: <code>' +
+        htmlEscape(marketRegistry.summary.observedUnsupportedMarketIds.slice(0, 50).join(', ')) +
+        '</code></p>'
       : '',
     renderTable(
       'tbl-market-registry',
@@ -6096,7 +6445,9 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
                 cell(p.playerId, { rawHtml: ppmPlayerLink(p.playerId) }),
                 cell(p.agent),
                 cell(p.severity, { rawHtml: severityBadge(p.severity) }),
-                cell(p.qualificationChannels || '—', { rawHtml: flagPills(p.qualificationChannels) }),
+                cell(p.qualificationChannels || '—', {
+                  rawHtml: flagPills(p.qualificationChannels),
+                }),
                 cell(p.topEventId || '—', {
                   rawHtml: p.topEventId
                     ? '<span class="copy-id" data-copy="' +
@@ -6239,13 +6590,12 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
                 const coRows: TableRow[] = links.map((r) => ({
                   attrs: {
                     'data-corole':
-                      r.ipCrossRefStatus === 'dedicated_ip_match'
-                        ? 'dedicated_ip'
-                        : r.timingRole,
+                      r.ipCrossRefStatus === 'dedicated_ip_match' ? 'dedicated_ip' : r.timingRole,
                   },
                   cells: [
                     cell(r.sharpPlayerId, {
-                      rawHtml: ppmPlayerLink(r.sharpPlayerId) + ' ' + severityBadge(r.sharpSeverity),
+                      rawHtml:
+                        ppmPlayerLink(r.sharpPlayerId) + ' ' + severityBadge(r.sharpSeverity),
                     }),
                     cell(r.peerPlayerId, {
                       rawHtml:
@@ -6390,16 +6740,24 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
             '<input type="search" class="search-input" data-search-for="tbl-ppm-issues" placeholder="Search code, player, event ID, market ID, kind…">' +
             '<div class="filter-group" data-filter-for="tbl-ppm-issues" data-filter-attr="data-severity">' +
             '<button type="button" class="filter-btn active" data-filter-val="all">All</button>' +
-            '<button type="button" class="filter-btn" data-filter-val="high">High (' + ppmIssueHighCount + ')</button>' +
-            '<button type="button" class="filter-btn" data-filter-val="medium">Medium (' + ppmIssueMedCount + ')</button>' +
-            '<button type="button" class="filter-btn" data-filter-val="low">Low (' + ppmIssueLowCount + ')</button>' +
+            '<button type="button" class="filter-btn" data-filter-val="high">High (' +
+            ppmIssueHighCount +
+            ')</button>' +
+            '<button type="button" class="filter-btn" data-filter-val="medium">Medium (' +
+            ppmIssueMedCount +
+            ')</button>' +
+            '<button type="button" class="filter-btn" data-filter-val="low">Low (' +
+            ppmIssueLowCount +
+            ')</button>' +
             '</div>' +
             '<button type="button" class="export-btn" data-export-for="tbl-ppm-issues" data-export-name="ppm-issues-filtered.csv">Export visible CSV</button>' +
             '<span class="row-count muted" data-count-for="tbl-ppm-issues">Showing ' +
             Math.min(ppmReport.issues.length, 500) +
             ' of ' +
             Math.min(ppmReport.issues.length, 500) +
-            (ppmReport.issues.length > 500 ? ' (' + ppmReport.issues.length + ' total in ppm_issues.csv)' : '') +
+            (ppmReport.issues.length > 500
+              ? ' (' + ppmReport.issues.length + ' total in ppm_issues.csv)'
+              : '') +
             '</span></div>',
           sortedPpmIssueCodes.length > 1
             ? '<div class="toolbar" style="margin-top:-4px"><div class="filter-group" data-filter-for="tbl-ppm-issues" data-filter-attr="data-code">' +
@@ -6493,7 +6851,9 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     '<p class="section-desc">Rule-based data, timestamp, acceptance-latency, regrade, confirmation, manual-intervention, and payout checks across all ' +
       summary.tickets.toLocaleString('en-US') +
       ' gsLive tickets' +
-      (ppmReport ? ' + ' + ppmReport.summary.legs.toLocaleString('en-US') + ' PPM prematch legs' : '') +
+      (ppmReport
+        ? ' + ' + ppmReport.summary.legs.toLocaleString('en-US') + ' PPM prematch legs'
+        : '') +
       '. Click any incident cluster or rule-code chip to filter the workbench.</p>',
     '<div class="cards">' +
       '<div class="card card-neg"><span class="card-label">gsLive Issues</span><b>' +
@@ -6550,7 +6910,14 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
                 label: code,
                 value: cnt,
                 display: String(cnt),
-                tone: code.includes('REGRADE') || code.includes('NONZERO') || code.includes('AFTER_GRADE') ? 'neg' : code.includes('POSITIVE_EV') ? 'accent' : 'warn',
+                tone:
+                  code.includes('REGRADE') ||
+                  code.includes('NONZERO') ||
+                  code.includes('AFTER_GRADE')
+                    ? 'neg'
+                    : code.includes('POSITIVE_EV')
+                      ? 'accent'
+                      : 'warn',
               })),
             )
           : '') +
@@ -6564,12 +6931,16 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
         '<input type="search" class="search-input" data-search-for="tbl-issue-clusters" placeholder="Search event, sport, player, rule code…">' +
         '<div class="filter-group" data-filter-for="tbl-issue-clusters" data-filter-attr="data-cluster-has-high">' +
         '<button type="button" class="filter-btn active" data-filter-val="all">All severity</button>' +
-        '<button type="button" class="filter-btn" data-filter-val="yes">Has high (' + clusterHighEventCount + ')</button>' +
+        '<button type="button" class="filter-btn" data-filter-val="yes">Has high (' +
+        clusterHighEventCount +
+        ')</button>' +
         '<button type="button" class="filter-btn" data-filter-val="no">No high</button>' +
         '</div>' +
         '<div class="filter-group" data-filter-for="tbl-issue-clusters" data-filter-attr="data-cluster-size">' +
         '<button type="button" class="filter-btn active" data-filter-val="all">All sizes</button>' +
-        '<button type="button" class="filter-btn" data-filter-val="major">5+ issues (' + clusterMajorEventCount + ')</button>' +
+        '<button type="button" class="filter-btn" data-filter-val="major">5+ issues (' +
+        clusterMajorEventCount +
+        ')</button>' +
         '<button type="button" class="filter-btn" data-filter-val="minor">2–4 issues</button>' +
         '</div>' +
         '<button type="button" class="export-btn" data-export-for="tbl-issue-clusters" data-export-name="incident-clusters.csv">Export visible CSV</button>' +
@@ -6604,16 +6975,24 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
       '<span class="quick-filter-status" data-quick-status-for="tbl-issues"></span>' +
       '<div class="filter-group" data-filter-for="tbl-issues" data-filter-attr="data-severity">' +
       '<button type="button" class="filter-btn active" data-filter-val="all">All</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="high">High (' + issueHighCount + ')</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="medium">Medium (' + issueMedCount + ')</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="low">Low (' + issueLowCount + ')</button>' +
+      '<button type="button" class="filter-btn" data-filter-val="high">High (' +
+      issueHighCount +
+      ')</button>' +
+      '<button type="button" class="filter-btn" data-filter-val="medium">Medium (' +
+      issueMedCount +
+      ')</button>' +
+      '<button type="button" class="filter-btn" data-filter-val="low">Low (' +
+      issueLowCount +
+      ')</button>' +
       '</div>' +
       '<button type="button" class="export-btn" data-export-for="tbl-issues" data-export-name="audit-issues-filtered.csv">Export visible CSV</button>' +
       '<span class="row-count muted" data-count-for="tbl-issues">Showing ' +
       issueRows.length +
       ' of ' +
       issueRows.length +
-      (issues.length > issueRows.length ? ' (' + issues.length + ' total in data_quality_issues.csv)' : '') +
+      (issues.length > issueRows.length
+        ? ' (' + issues.length + ' total in data_quality_issues.csv)'
+        : '') +
       '</span></div>',
     sortedIssueCodes.length > 1
       ? '<div class="toolbar" style="margin-top:-4px"><div class="filter-group" data-filter-for="tbl-issues" data-filter-attr="data-code">' +

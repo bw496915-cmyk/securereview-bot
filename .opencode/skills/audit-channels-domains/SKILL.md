@@ -6,6 +6,7 @@ description: Audit each sportsbook domain (gsLive, gsBuilder/PPM, Fantasy402) an
 # Channel & Domain Audit
 
 Use this skill when auditing:
+
 - A specific book/domain: `gslive` (live in-play, host `plive.sportswidgets.pro`), `gsbuilder` / PPM (prematch props, host `ppm.sportswidgets.pro`), `fantasy402` / F402 / Buckeye (book & writer bridge, host `fantasy402.com`).
 - Channels within or across domains: winner-breakdown channels (`channel` = writer / stage / primary player qualification channel), Fantasy402 writers (`internet`, `gslive`, `gsbuilder`, `alert`), gsBuilder qualification channels (`stat_edge`, `ev_hunter`, `near_threshold_z`, `high_persistent_profit`, `syndicate_linked_peer`, `gslive_flagged_overlap`, `low_leg_high_z`, etc.), gsLive risk-profile templates and delay profiles.
 - Cross-domain overlap and infrastructure: shared customers, writer bridges, Cloudflare Access, DNS/CNAME/tunnel health and public ops exposure.

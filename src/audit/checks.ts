@@ -1,16 +1,14 @@
-import type {
-  AuditIssue,
-  EventRecord,
-  NormalizedTicket,
-  Severity,
-} from './types.ts';
+import type { AuditIssue, EventRecord, NormalizedTicket, Severity } from './types.ts';
 
 function near(a: number, b: number, tolerance: number): boolean {
   return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= tolerance;
 }
 
 function magnitudeTolerance(...values: number[]): number {
-  const magnitude = Math.max(1, ...values.map((value) => (Number.isFinite(value) ? Math.abs(value) : 0)));
+  const magnitude = Math.max(
+    1,
+    ...values.map((value) => (Number.isFinite(value) ? Math.abs(value) : 0)),
+  );
   return Math.max(0.02, magnitude * 0.0001);
 }
 
@@ -122,7 +120,9 @@ export function auditTicket(
           groupResult: ticket.groupResult,
           state: ticket.state,
           isWin: ticket.legs[0]?.isWin,
-          legFinalOdds: Number.isFinite(ticket.legs[0]?.odds ?? Number.NaN) ? ticket.legs[0]?.odds : null,
+          legFinalOdds: Number.isFinite(ticket.legs[0]?.odds ?? Number.NaN)
+            ? ticket.legs[0]?.odds
+            : null,
           eventResult: ticket.legs[0]?.eventResult || undefined,
           voidZeroed,
         },
@@ -305,7 +305,11 @@ export function auditTicket(
         'low',
         'MISSING_SETTLEMENT_TIMESTAMP',
         'Settled ticket is missing a logging or grading timestamp.',
-        { logTime: ticket.logTime, calcTime: ticket.calcTime, eventStartTime: ticket.eventStartTime },
+        {
+          logTime: ticket.logTime,
+          calcTime: ticket.calcTime,
+          eventStartTime: ticket.eventStartTime,
+        },
       ),
     );
   }

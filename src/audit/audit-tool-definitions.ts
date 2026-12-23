@@ -26,12 +26,7 @@ export interface AuditToolDefinition {
 }
 
 export type WagerIssueCategory =
-  | 'past_posting'
-  | 'sharp_copy'
-  | 'ip_match'
-  | 'slow_feed'
-  | 'system_error'
-  | 'other_flags';
+  'past_posting' | 'sharp_copy' | 'ip_match' | 'slow_feed' | 'system_error' | 'other_flags';
 
 export const WAGER_ISSUE_CATEGORIES: readonly WagerIssueCategory[] = [
   'past_posting',
@@ -52,7 +47,8 @@ export interface WagerSignalInfo {
 export const WAGER_SIGNAL_CATALOG: Record<string, WagerSignalInfo> = {
   LOW_TIME_UNTIL_SCORE: {
     label: 'Bet near scoring play (past-posting / courtsiding)',
-    meaning: 'timeUntilScore is between 0 and 15 seconds on a live leg — placed right before a scoring event.',
+    meaning:
+      'timeUntilScore is between 0 and 15 seconds on a live leg — placed right before a scoring event.',
     recommendation:
       'Review video/scoreboard timestamps vs book logTime and acceptTime; check delay profile, account peers and prior low-time legs.',
     caveat:
@@ -60,14 +56,17 @@ export const WAGER_SIGNAL_CATALOG: Record<string, WagerSignalInfo> = {
   },
   ACCEPT_DELAY_BYPASS: {
     label: 'Acceptance delay bypass',
-    meaning: 'Configured live delay >= 3s, but acceptLatency was >2s faster than configured (and >= -1s).',
+    meaning:
+      'Configured live delay >= 3s, but acceptLatency was >2s faster than configured (and >= -1s).',
     recommendation:
       'Inspect account risk profile, supplemental confirmation config and backend accept queue; check sibling accounts on same profile.',
-    caveat: 'Client clock vs server clock skew or cached delay config can create apparent bypasses.',
+    caveat:
+      'Client clock vs server clock skew or cached delay config can create apparent bypasses.',
   },
   ACCEPT_DELAY_BYPASS_EVIDENCE: {
     label: 'Evidence-level acceptance faster than configured delay',
-    meaning: 'Player anomaly evidence row has acceptLatencySec at least 2s below configuredDelay (delay > 0).',
+    meaning:
+      'Player anomaly evidence row has acceptLatencySec at least 2s below configuredDelay (delay > 0).',
     recommendation:
       'Pull full ticket legs via /tickets and cross-check acceptMode, supplementalState and feedSource.',
   },
@@ -88,45 +87,55 @@ export const WAGER_SIGNAL_CATALOG: Record<string, WagerSignalInfo> = {
   },
   GS_LINKAGE_RING: {
     label: 'gsLive multi-account linkage ring',
-    meaning: 'Cluster of accounts linked by shared IPs, user groups, handle families, same agent and/or co-bets.',
+    meaning:
+      'Cluster of accounts linked by shared IPs, user groups, handle families, same agent and/or co-bets.',
     recommendation:
       'Compare combined cluster profit, shadow (unflagged) member profits and profile collars; set group-level limits.',
   },
   clone_bet: {
     label: 'F402 clone bet flag',
-    meaning: 'Fantasy402 clone_bet rule matched near-duplicate wager structure/selections across accounts.',
-    recommendation: 'Cross-reference playerIds with gsLive/PPM co-bet and IP links before applying book-wide blocks.',
+    meaning:
+      'Fantasy402 clone_bet rule matched near-duplicate wager structure/selections across accounts.',
+    recommendation:
+      'Cross-reference playerIds with gsLive/PPM co-bet and IP links before applying book-wide blocks.',
   },
   batch_replay: {
     label: 'F402 batch replay flag',
     meaning: 'Fantasy402 batch_replay rule matched repeated/replayed wager submissions.',
-    recommendation: 'Check agent routing, writer bridge logs and whether replays were client retries vs coordinated multi-account batches.',
+    recommendation:
+      'Check agent routing, writer bridge logs and whether replays were client retries vs coordinated multi-account batches.',
   },
   IP_DEDICATED_MATCH: {
     label: 'Dedicated IP match',
     meaning: 'Two accounts share non-relay IP(s) with other corroborating signals.',
-    recommendation: 'Cross-check IP geolocation/ASN against customer location, userGroups and bet timing; verify household/shared office plausibility.',
+    recommendation:
+      'Cross-check IP geolocation/ASN against customer location, userGroups and bet timing; verify household/shared office plausibility.',
   },
   IP_RELAY_MATCH: {
     label: 'Relay / NAT IP match',
-    meaning: 'Accounts share an IP classified as relay, carrier NAT or high-account-degree shared egress.',
-    recommendation: 'Treat relay IP overlap alone as weak evidence; require co-bet timing, handle stem, group or device correlation.',
+    meaning:
+      'Accounts share an IP classified as relay, carrier NAT or high-account-degree shared egress.',
+    recommendation:
+      'Treat relay IP overlap alone as weak evidence; require co-bet timing, handle stem, group or device correlation.',
   },
   IP_CO_BET_EVIDENCE_PLAY: {
     label: 'Co-bet matching play with shared IP',
     meaning: 'A specific PPM matching play pair recorded sharedIp between leader and follower.',
-    recommendation: 'Compare leaderBetTimeIso, followerBetTimeIso, deltaSec and oddsMove on this event to separate origin from copy.',
+    recommendation:
+      'Compare leaderBetTimeIso, followerBetTimeIso, deltaSec and oddsMove on this event to separate origin from copy.',
   },
   ACCEPT_LATENCY_SPIKE: {
     label: 'Acceptance latency spike (slow feed / engine stall)',
     meaning: 'acceptLatencySeconds exceeded configured delay by more than 20 seconds.',
     recommendation:
       'Correlate by feedSource and time window; if many accounts spike together, suspect feed/provider lag or acceptance engine saturation.',
-    caveat: 'A cluster of simultaneous spikes across unrelated accounts points to infra/feed lag, not customer skill.',
+    caveat:
+      'A cluster of simultaneous spikes across unrelated accounts points to infra/feed lag, not customer skill.',
   },
   SUPPLEMENTAL_CONFIRMATION_MISMATCH: {
     label: 'Supplemental confirmation state mismatch',
-    meaning: 'Supplemental confirmation was REJECTED or PENDING, yet leg/ticket settled with non-zero result or complete state.',
+    meaning:
+      'Supplemental confirmation was REJECTED or PENDING, yet leg/ticket settled with non-zero result or complete state.',
     recommendation:
       'Escalate to backend settlement engineering with ticketId, betId, confirmationState and acceptTime; verify supplemental reject queue.',
   },
@@ -145,12 +154,14 @@ export const WAGER_SIGNAL_CATALOG: Record<string, WagerSignalInfo> = {
   DUPLICATE_TICKET_NUMBER: {
     label: 'Duplicate ticket number',
     meaning: 'Multiple rows share the same human ticket number.',
-    recommendation: 'Deduplicate by canonical ticketId/legId and verify backend ticket-number generator or export overlap.',
+    recommendation:
+      'Deduplicate by canonical ticketId/legId and verify backend ticket-number generator or export overlap.',
   },
   DUPLICATE_LEG_IN_TICKET: {
     label: 'Duplicate leg inside ticket',
     meaning: 'Ticket contains duplicate leg selections/markets.',
-    recommendation: 'Verify whether this is a correlated/SGP construct or a backend leg duplication bug.',
+    recommendation:
+      'Verify whether this is a correlated/SGP construct or a backend leg duplication bug.',
   },
   INCONSISTENT_TICKET_FIELDS: {
     label: 'Inconsistent ticket-level fields',
@@ -165,7 +176,8 @@ export const WAGER_SIGNAL_CATALOG: Record<string, WagerSignalInfo> = {
   ODDS_PRODUCT_MISMATCH: {
     label: 'Parlay odds product mismatch',
     meaning: 'Parlay finalOdds differs materially from product of leg odds.',
-    recommendation: 'Check for partial cashout, leg voids, re-grades or stale odds-product caching.',
+    recommendation:
+      'Check for partial cashout, leg voids, re-grades or stale odds-product caching.',
   },
   RESULT_OUT_OF_RANGE: {
     label: 'Settlement result out of expected range',
@@ -175,12 +187,14 @@ export const WAGER_SIGNAL_CATALOG: Record<string, WagerSignalInfo> = {
   SETTLEMENT_CONTRADICTION: {
     label: 'Parlay settlement contradiction',
     meaning: 'Parlay groupResult contradicts binary leg win/loss outcomes.',
-    recommendation: 'High-priority backend settlement investigation; check leg grading timestamps and manual overrides.',
+    recommendation:
+      'High-priority backend settlement investigation; check leg grading timestamps and manual overrides.',
   },
   WIN_TO_LOSS_REGRADE: {
     label: 'Win-to-loss regrade / clawback',
     meaning: 'Leg flipped from win to loss after initial grade (or reversed credit).',
-    recommendation: 'Review official stat correction vs feed/provider grade error and customer notification log.',
+    recommendation:
+      'Review official stat correction vs feed/provider grade error and customer notification log.',
   },
   PARTIAL_WIN_TO_LOSS_REGRADE: {
     label: 'Partial win-to-loss regrade',
@@ -189,15 +203,18 @@ export const WAGER_SIGNAL_CATALOG: Record<string, WagerSignalInfo> = {
   },
   BET_LOGGED_AFTER_RESULT: {
     label: 'Bet logged after result time (post-result / clock-skew check)',
-    meaning: 'logTime occurs after recorded resultTime/grade timestamp — flagged in past_posting review as a timing integrity signal.',
+    meaning:
+      'logTime occurs after recorded resultTime/grade timestamp — flagged in past_posting review as a timing integrity signal.',
     recommendation:
       'Distinguish clock skew / late log ingestion from genuine post-result bet acceptance; check acceptTime and server ingestion logs.',
-    caveat: 'Grouped under past_posting for timing review, but often caused by ingestion lag or clock skew rather than bettor action.',
+    caveat:
+      'Grouped under past_posting for timing review, but often caused by ingestion lag or clock skew rather than bettor action.',
   },
   SETTLED_BEFORE_EVENT_START: {
     label: 'Settled before scheduled event start',
     meaning: 'calcTime occurs before eventStartTime on a binary leg.',
-    recommendation: 'Check eventStartTime metadata accuracy (live-start edits) and backend grading trigger.',
+    recommendation:
+      'Check eventStartTime metadata accuracy (live-start edits) and backend grading trigger.',
   },
   PENDING_WITH_SETTLEMENT_DATA: {
     label: 'Pending ticket has settlement data',
@@ -207,7 +224,8 @@ export const WAGER_SIGNAL_CATALOG: Record<string, WagerSignalInfo> = {
   MANUALLY_GRADED_SETTLEMENT: {
     label: 'Manually graded settlement',
     meaning: 'Leg/ticket was graded by manual admin intervention.',
-    recommendation: 'Cross-check adminUser, official result and whether manual grade matches independent oracle.',
+    recommendation:
+      'Cross-check adminUser, official result and whether manual grade matches independent oracle.',
   },
   MANUAL_LOG_INTERVENTION: {
     label: 'Manual log / balance intervention',
@@ -222,7 +240,8 @@ export const WAGER_SIGNAL_CATALOG: Record<string, WagerSignalInfo> = {
   CONFIRMATION_FAILED_VOID: {
     label: 'Confirmation-failed void',
     meaning: 'Ticket was voided/canceled following confirmation failure.',
-    recommendation: 'Aggregate by time bucket and feedSource — bursts indicate feed/confirmation service outage.',
+    recommendation:
+      'Aggregate by time bucket and feedSource — bursts indicate feed/confirmation service outage.',
   },
   CASHOUT_RESULT_OUT_OF_RANGE: {
     label: 'Cashout result out of range',
@@ -237,7 +256,8 @@ export const WAGER_SIGNAL_CATALOG: Record<string, WagerSignalInfo> = {
   MISSING_EVENT_METADATA: {
     label: 'Missing event metadata',
     meaning: 'Ticket references an eventId absent from loaded event metadata.',
-    recommendation: 'Low severity: verify event-feed retention window before treating as backend fault.',
+    recommendation:
+      'Low severity: verify event-feed retention window before treating as backend fault.',
   },
   PPM_REVERSED_CREDIT_REGRADE: {
     label: 'PPM reversed-credit / bad-credit regrade',
@@ -252,12 +272,14 @@ export const WAGER_SIGNAL_CATALOG: Record<string, WagerSignalInfo> = {
   SETTLEMENT_ORACLE_MISMATCH: {
     label: 'Independent settlement oracle mismatch',
     meaning: 'Independent score/settlement reconstruction disagrees with book-graded leg results.',
-    recommendation: 'Investigate market-scoped mismatch patterns in settlement_oracle_market_summary.csv.',
+    recommendation:
+      'Investigate market-scoped mismatch patterns in settlement_oracle_market_summary.csv.',
   },
   F402_BRIDGE_JOBS_FAILING: {
     label: 'Fantasy402 bridge jobs failing',
     meaning: 'bridgeJobsOk < bridgeJobsTotal in latest Fantasy402 summary.',
-    recommendation: 'Run /fantasy402 bridge and check writer bridge worker logs and R2 upload steps.',
+    recommendation:
+      'Run /fantasy402 bridge and check writer bridge worker logs and R2 upload steps.',
   },
   F402_RECON_GATES_FAILING: {
     label: 'Fantasy402 reconciliation gates failing',
@@ -267,12 +289,14 @@ export const WAGER_SIGNAL_CATALOG: Record<string, WagerSignalInfo> = {
   F402_R2_SNAPSHOTS_STALE: {
     label: 'Fantasy402 R2 snapshots stale',
     meaning: 'r2Fresh < r2Total — one or more R2 ops snapshots exceeded freshness SLA.',
-    recommendation: 'Run /mcp f402 freshness or bookdeskops ops_freshness_summary to identify missing/stale keys.',
+    recommendation:
+      'Run /mcp f402 freshness or bookdeskops ops_freshness_summary to identify missing/stale keys.',
   },
   INFRA_CONNECTION_AUDIT: {
     label: 'Cloudflare / domain connection finding',
     meaning: 'Cross-domain DNS, HTTP, tunnel, CNAME, Access or origin exposure finding.',
-    recommendation: 'Review recommendation text and run /crossdomain infra or bun mcp-cli.ts audit.',
+    recommendation:
+      'Review recommendation text and run /crossdomain infra or bun mcp-cli.ts audit.',
   },
   EXTREME_ODDS_MOVEMENT: {
     label: 'Extreme odds movement',
@@ -287,12 +311,14 @@ export const WAGER_SIGNAL_CATALOG: Record<string, WagerSignalInfo> = {
   PPM_CANCELED_POSITIVE_EV: {
     label: 'PPM canceled positive-EV leg',
     meaning: 'Positive-EV PPM leg ended in canceled/void state.',
-    recommendation: 'Check cancellation reason distribution — venue postponements vs selective voids.',
+    recommendation:
+      'Check cancellation reason distribution — venue postponements vs selective voids.',
   },
   PPM_REJECTED_HIGH_EV_OR_STAKE: {
     label: 'PPM risk-engine rejected high-EV / large-stake bet',
     meaning: 'Bet was rejected by book risk/stake limits on a high-EV or high-stake selection.',
-    recommendation: 'Review rejection timestamps and limits; high rejection rates confirm risk engine is intercepting flow.',
+    recommendation:
+      'Review rejection timestamps and limits; high rejection rates confirm risk engine is intercepting flow.',
   },
   PPM_REJECTED_PLAYER_BURST: {
     label: 'PPM player burst rejection',
@@ -307,12 +333,14 @@ export const WAGER_SIGNAL_CATALOG: Record<string, WagerSignalInfo> = {
   velocity_customer: {
     label: 'F402 customer wager velocity spike',
     meaning: 'Customer placed wagers at unusually high frequency in a short window.',
-    recommendation: 'Check timing against line moves / scoring windows to separate bot automation from steam chasing.',
+    recommendation:
+      'Check timing against line moves / scoring windows to separate bot automation from steam chasing.',
   },
   velocity_market: {
     label: 'F402 market wager velocity spike (context)',
     meaning: 'Market-level burst of wagers across bettors.',
-    recommendation: 'Context-only signal — indicates market-wide steam, not necessarily an individual customer violation.',
+    recommendation:
+      'Context-only signal — indicates market-wide steam, not necessarily an individual customer violation.',
   },
   opposite_sides_same_customer: {
     label: 'Opposite sides within same customer',
@@ -322,7 +350,8 @@ export const WAGER_SIGNAL_CATALOG: Record<string, WagerSignalInfo> = {
   opposite_sides_across_customers: {
     label: 'Opposite sides across linked customers',
     meaning: 'Multiple customer IDs take opposing sides of the same market.',
-    recommendation: 'Cross-reference with IP/handle/co-bet linkage to detect arbitrage between house-favorable accounts.',
+    recommendation:
+      'Cross-reference with IP/handle/co-bet linkage to detect arbitrage between house-favorable accounts.',
   },
 };
 
@@ -357,7 +386,8 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
     inputSchema: objSchema({
       includeRules: {
         type: 'boolean',
-        description: 'Include full CUSTOMER_RULE_INFO rule explanations in the response (default false).',
+        description:
+          'Include full CUSTOMER_RULE_INFO rule explanations in the response (default false).',
       },
     }),
     annotations: {
@@ -380,12 +410,14 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
       },
       rule: {
         type: 'string',
-        description: 'Audit rule code to filter on (exact code from rules column or CUSTOMER_RULE_INFO).',
+        description:
+          'Audit rule code to filter on (exact code from rules column or CUSTOMER_RULE_INFO).',
       },
       agent: { type: 'string', description: 'Agent name substring (case-insensitive).' },
       query: {
         type: 'string',
-        description: 'Free-text match across customerId, baseStem, agent, styles, rules and reasons.',
+        description:
+          'Free-text match across customerId, baseStem, agent, styles, rules and reasons.',
       },
       minScore: { type: 'number', minimum: 0, description: 'Minimum auditScore.' },
       minDomains: {
@@ -425,7 +457,10 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
         description: 'Slice dimension (default: all dimensions).',
       },
       domain: { type: 'string', description: 'Domain filter: gslive, gsbuilder or fantasy402.' },
-      channel: { type: 'string', description: 'Channel/writer/qualification-channel substring filter.' },
+      channel: {
+        type: 'string',
+        description: 'Channel/writer/qualification-channel substring filter.',
+      },
       betType: { type: 'string', description: 'Bet type filter (straight, parlay, etc.).' },
       subSport: { type: 'string', description: 'Sub-sport or league substring filter.' },
       marketId: { type: 'string', description: 'Exact market ID filter.' },
@@ -463,7 +498,8 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
       },
       channel: {
         type: 'string',
-        description: 'Optional channel, writer or profile substring filter (e.g. alert, gslive, internet, ev_hunter, AGENT_).',
+        description:
+          'Optional channel, writer or profile substring filter (e.g. alert, gslive, internet, ev_hunter, AGENT_).',
       },
       limit: LIMIT_PROP(20),
     }),
@@ -499,18 +535,24 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
         type: 'string',
         enum: [...SEVERITY_ENUM],
         default: 'low',
-        description: 'Minimum severity rank (default low; use info or all to include info-level findings).',
+        description:
+          'Minimum severity rank (default low; use info or all to include info-level findings).',
       },
       minConfidence: {
         type: 'number',
         minimum: 0,
         maximum: 100,
-        description: 'Minimum confidenceScore (0-100) for link/edge findings that carry a confidence score.',
+        description:
+          'Minimum confidenceScore (0-100) for link/edge findings that carry a confidence score.',
       },
-      code: { type: 'string', description: 'Rule/signal code filter (case-insensitive substring).' },
+      code: {
+        type: 'string',
+        description: 'Rule/signal code filter (case-insensitive substring).',
+      },
       query: {
         type: 'string',
-        description: 'General substring filter over codes, messages, playerIds, ticketIds, eventIds and agents.',
+        description:
+          'General substring filter over codes, messages, playerIds, ticketIds, eventIds and agents.',
       },
       limit: LIMIT_PROP(25),
     }),
@@ -614,23 +656,41 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
       includeSiblings: {
         type: 'boolean',
         default: true,
-        description: 'When playerId is set, include canonical _0/_1/_2 sibling handles (default true).',
+        description:
+          'When playerId is set, include canonical _0/_1/_2 sibling handles (default true).',
       },
       agent: { type: 'string', description: 'Agent substring filter.' },
       sport: { type: 'string', description: 'Sport filter (e.g. BASKETBALL, FOOTBALL, SOCCER).' },
-      subSport: { type: 'string', description: 'League / sub-sport filter (e.g. NBA, NFL, NCAAB).' },
-      period: { type: 'string', description: 'Canonical period filter (FULL_GAME, 1H, 2H, Q1, Q2, Q3, Q4, OT).' },
-      market: { type: 'string', description: 'Canonical market filter (SPREAD, TOTAL, MONEYLINE, PLAYER_PROP, TEAM_TOTAL, GAME_PROP).' },
+      subSport: {
+        type: 'string',
+        description: 'League / sub-sport filter (e.g. NBA, NFL, NCAAB).',
+      },
+      period: {
+        type: 'string',
+        description: 'Canonical period filter (FULL_GAME, 1H, 2H, Q1, Q2, Q3, Q4, OT).',
+      },
+      market: {
+        type: 'string',
+        description:
+          'Canonical market filter (SPREAD, TOTAL, MONEYLINE, PLAYER_PROP, TEAM_TOTAL, GAME_PROP).',
+      },
       marketKind: { type: 'string', description: 'Exact marketKind filter.' },
       marketId: { type: 'string', description: 'Exact marketId filter.' },
-      betType: { type: 'string', description: 'Exact betType filter (straight, parlay, teaser, etc.).' },
-      profile: { type: 'string', description: 'Risk profile template substring filter (e.g. AGENT_UNITED, PLAYER_).' },
+      betType: {
+        type: 'string',
+        description: 'Exact betType filter (straight, parlay, teaser, etc.).',
+      },
+      profile: {
+        type: 'string',
+        description: 'Risk profile template substring filter (e.g. AGENT_UNITED, PLAYER_).',
+      },
       minCount: {
         type: 'integer',
         minimum: 1,
         maximum: 10000,
         default: 5,
-        description: 'Minimum settled legs (or total legs when sorting by legs/latency) per slice (default 5).',
+        description:
+          'Minimum settled legs (or total legs when sorting by legs/latency) per slice (default 5).',
       },
       sortBy: {
         type: 'string',
@@ -674,12 +734,14 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
           type: 'string',
           minLength: 1,
           maxLength: 80,
-          description: 'Player ID or canonical handle stem (e.g. "EMM102", "TOWN111", "DP12_1", "DR137").',
+          description:
+            'Player ID or canonical handle stem (e.g. "EMM102", "TOWN111", "DP12_1", "DR137").',
         },
         includeSiblings: {
           type: 'boolean',
           default: true,
-          description: 'Merge canonical _0/_1/_2 sibling handles into unified profile (default true).',
+          description:
+            'Merge canonical _0/_1/_2 sibling handles into unified profile (default true).',
         },
       },
       ['playerId'],
@@ -702,7 +764,8 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
           type: 'string',
           minLength: 1,
           maxLength: 500,
-          description: 'Bot command string, e.g. "/winners channel" or "anomalies pastpost" or "/ask past posting".',
+          description:
+            'Bot command string, e.g. "/winners channel" or "anomalies pastpost" or "/ask past posting".',
         },
       },
       ['command'],

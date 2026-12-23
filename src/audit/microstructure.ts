@@ -6,11 +6,7 @@ import { isScorableTicket } from './scoring.ts';
 import type { NormalizedTicket, PlayerScore, Severity } from './types.ts';
 
 export type CollarStatus =
-  | 'collar_evasion_ring'
-  | 'uncollared_sharp'
-  | 'collared_maxing'
-  | 'already_cut'
-  | 'standard';
+  'collar_evasion_ring' | 'uncollared_sharp' | 'collared_maxing' | 'already_cut' | 'standard';
 
 export interface PlayerMicrostructureRow {
   playerId: string;
@@ -192,15 +188,12 @@ export function buildMicrostructureReport(
         : 0;
     const lastSlice = orderedLimits.slice(-sliceN);
     const lastOfferedLimit =
-      lastSlice.length > 0
-        ? lastSlice.reduce((s, x) => s + x.limit, 0) / lastSlice.length
-        : 0;
+      lastSlice.length > 0 ? lastSlice.reduce((s, x) => s + x.limit, 0) / lastSlice.length : 0;
     const avgOfferedLimit =
       orderedLimits.length > 0
         ? orderedLimits.reduce((s, x) => s + x.limit, 0) / orderedLimits.length
         : 0;
-    const limitChangeRatio =
-      firstOfferedLimit > 0 ? lastOfferedLimit / firstOfferedLimit : 1;
+    const limitChangeRatio = firstOfferedLimit > 0 ? lastOfferedLimit / firstOfferedLimit : 1;
 
     const maxLimitShare = safeDivide(acc.maxLimitTickets, acc.tickets);
     const toWinSizingShare = safeDivide(acc.toWinSizedTickets, acc.tickets);
@@ -223,7 +216,8 @@ export function buildMicrostructureReport(
     let rawSharp = 0;
     const maxZ = Math.max(score.winZ, score.profitZ);
     if (score.profit > 0 && maxZ > 0) rawSharp += Math.min(34, maxZ * 8.5);
-    if (score.cusumWinRatio >= 2.2 && score.profit > 0) rawSharp += Math.min(12, (score.cusumWinRatio - 2) * 5);
+    if (score.cusumWinRatio >= 2.2 && score.profit > 0)
+      rawSharp += Math.min(12, (score.cusumWinRatio - 2) * 5);
     if (acc.tickets >= 5) {
       rawSharp += maxLimitShare * 20;
       rawSharp += Math.min(14, toWinSizingShare * 26);
@@ -257,7 +251,12 @@ export function buildMicrostructureReport(
         lastOfferedLimit >= 1000
           ? 'urgent_collar_reduction_and_live_delay'
           : 'reduce_collar_to_50_100_and_audit_alt_lines';
-    } else if (acc.tickets >= 5 && maxLimitShare >= 0.5 && lastOfferedLimit > 0 && lastOfferedLimit <= 150) {
+    } else if (
+      acc.tickets >= 5 &&
+      maxLimitShare >= 0.5 &&
+      lastOfferedLimit > 0 &&
+      lastOfferedLimit <= 150
+    ) {
       collarStatus = 'collared_maxing';
       recommendedAction = 'watch_for_multi_account_splitting';
     }
@@ -355,7 +354,7 @@ export function buildMicrostructureReport(
       const isSharpOrEv =
         (p.profit > 150 && Math.max(p.winZ, p.profitZ) >= 2.2) ||
         (p.evSum >= 15 && p.positiveEvLegs >= 3) ||
-        p.gsliveSeverity !== 'none' && p.gsliveSeverity !== 'not_in_gslive';
+        (p.gsliveSeverity !== 'none' && p.gsliveSeverity !== 'not_in_gslive');
       if (!isSharpOrEv) continue;
       const list = byPpmAgent.get(p.agent) ?? [];
       list.push(p);
@@ -383,13 +382,9 @@ export function buildMicrostructureReport(
         .map((m) => microMap.get(m.playerId))
         .filter((m): m is PlayerMicrostructureRow => m !== undefined);
       const avgLim =
-        micros.length > 0
-          ? micros.reduce((s, m) => s + m.avgOfferedLimit, 0) / micros.length
-          : 0;
+        micros.length > 0 ? micros.reduce((s, m) => s + m.avgOfferedLimit, 0) / micros.length : 0;
       const avgMaxLim =
-        micros.length > 0
-          ? micros.reduce((s, m) => s + m.maxLimitShare, 0) / micros.length
-          : 0;
+        micros.length > 0 ? micros.reduce((s, m) => s + m.maxLimitShare, 0) / micros.length : 0;
 
       collarGroups.push({
         groupId: buildPpmAgentClusterId(agent),

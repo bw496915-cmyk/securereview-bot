@@ -2,19 +2,15 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  BOT_COMMANDS,
-  routeBotCallback,
-  routeBotMessage,
-} from './audit-handlers.ts';
-import { applyFantasy402Report, loadAuditBotStore, type AuditBotStore } from './store.ts';
+import { BOT_COMMANDS, routeBotCallback, routeBotMessage } from './audit-handlers.ts';
+import { applyFantasy402Report, type AuditBotStore } from './store.ts';
+import { HAS_AUDIT_SNAPSHOT, loadTestStore } from '../test-support/test-store.ts';
 import { buildFantasy402Report, emptyFantasy402PeerContext } from '../audit/fantasy402.ts';
 import { classifyAuditQuestion, shouldHandleGroupMessage } from './group-qa.ts';
 import { createMiniAppFetchHandler } from './webapp.ts';
 import { handleMcpCommandAsync } from './mcp-commands.ts';
 import type { ConnectionAuditReport } from '../mcp/cloudflare-audit.ts';
 
-const LATEST_DIR = join(import.meta.dir, '..', '..', 'reports', 'audit', 'latest');
 const tempDirs: string[] = [];
 
 afterEach(async () => {
@@ -46,7 +42,16 @@ function makeMcpFetch(
         ? { protocolVersion: '2025-03-26', capabilities: { tools: {} } }
         : req.method === 'tools/list'
           ? { tools: [{ name: 'echo' }] }
-          : { content: [{ type: 'text', text: JSON.stringify(onToolCall?.(req.params?.name ?? '', req.params?.arguments ?? {}) ?? {}) }] };
+          : {
+              content: [
+                {
+                  type: 'text',
+                  text: JSON.stringify(
+                    onToolCall?.(req.params?.name ?? '', req.params?.arguments ?? {}) ?? {},
+                  ),
+                },
+              ],
+            };
     const payload = JSON.stringify({ jsonrpc: '2.0', id: req.id, result });
     return Promise.resolve(
       new Response(sse ? 'event: message\ndata: ' + payload + '\n\n' : payload, {
@@ -92,193 +97,245 @@ function syntheticReportWithSoloPlayer(): ReturnType<typeof buildFantasy402Repor
 }
 
 describe('Fantasy402 Telegram bot domain & cross-domain flows', () => {
-  test('routes /fantasy402 subviews, aliases, callbacks, /crossdomain and /summary', async () => {
-    const store = await loadAuditBotStore(LATEST_DIR);
-    const ctx = { miniAppUrl: 'https://example.trycloudflare.com' };
+  test.skipIf(!HAS_AUDIT_SNAPSHOT)(
+    'routes /fantasy402 subviews, aliases, callbacks, /crossdomain and /summary',
+    async () => {
+      const store = await loadTestStore();
+      const ctx = { miniAppUrl: 'https://example.trycloudflare.com' };
 
-    const ov = routeBotMessage('/fantasy402', store, ctx);
-    expect(ov.text).toContain('Fantasy402 (Buckeye PPH) Domain');
-    expect(ov.text).toContain('https://fantasy402.com');
-    expect(ov.text).toContain('Open book risk');
-    expect(ov.replyMarkup?.inline_keyboard.some((row) => row.some((b) => b.callback_data === 'f402:wagers'))).toBe(true);
+      const ov = routeBotMessage('/fantasy402', store, ctx);
+      expect(ov.text).toContain('Fantasy402 (Buckeye PPH) Domain');
+      expect(ov.text).toContain('https://fantasy402.com');
+      expect(ov.text).toContain('Open book risk');
+      expect(
+        ov.replyMarkup?.inline_keyboard.some((row) =>
+          row.some((b) => b.callback_data === 'f402:wagers'),
+        ),
+      ).toBe(true);
 
-    expect(routeBotMessage('/f402', store, ctx).text).toContain('Fantasy402 (Buckeye PPH) Domain');
-    expect(routeBotMessage('/fantasy402 wagers', store, ctx).text).toContain('Fantasy402 Live Ticker Wagers');
-    expect(routeBotMessage('/fantasy402 wagers gslive', store, ctx).text).toContain('(gslive)');
-    expect(routeBotMessage('/fantasy402 flags', store, ctx).text).toContain('Fantasy402 Rule Flags');
-    expect(routeBotMessage('/fantasy402 pending', store, ctx).text).toContain('Fantasy402 Pending Liability');
-    expect(routeBotMessage('/fantasy402 links', store, ctx).text).toContain('Fantasy402 Cross-Domain Connections');
-    expect(routeBotMessage('/fantasy402 bridge', store, ctx).text).toContain('Bridge, Gates &amp; R2 Pipeline Health');
+      expect(routeBotMessage('/f402', store, ctx).text).toContain(
+        'Fantasy402 (Buckeye PPH) Domain',
+      );
+      expect(routeBotMessage('/fantasy402 wagers', store, ctx).text).toContain(
+        'Fantasy402 Live Ticker Wagers',
+      );
+      expect(routeBotMessage('/fantasy402 wagers gslive', store, ctx).text).toContain('(gslive)');
+      expect(routeBotMessage('/fantasy402 flags', store, ctx).text).toContain(
+        'Fantasy402 Rule Flags',
+      );
+      expect(routeBotMessage('/fantasy402 pending', store, ctx).text).toContain(
+        'Fantasy402 Pending Liability',
+      );
+      expect(routeBotMessage('/fantasy402 links', store, ctx).text).toContain(
+        'Fantasy402 Cross-Domain Connections',
+      );
+      expect(routeBotMessage('/fantasy402 bridge', store, ctx).text).toContain(
+        'Bridge, Gates &amp; R2 Pipeline Health',
+      );
 
-    expect(routeBotMessage('/fantasy402 refresh', store, ctx).triggerFantasy402Refresh).toBe(true);
-    expect(routeBotCallback('f402:refresh', store, ctx).triggerFantasy402Refresh).toBe(true);
-    expect(routeBotCallback('f402:flags', store, ctx).text).toContain('Fantasy402 Rule Flags');
+      expect(routeBotMessage('/fantasy402 refresh', store, ctx).triggerFantasy402Refresh).toBe(
+        true,
+      );
+      expect(routeBotCallback('f402:refresh', store, ctx).triggerFantasy402Refresh).toBe(true);
+      expect(routeBotCallback('f402:flags', store, ctx).text).toContain('Fantasy402 Rule Flags');
 
-    const cd = routeBotMessage('/crossdomain', store, ctx);
-    expect(cd.text).toContain('Cross-Domain Audit &amp; Connections');
-    expect(routeBotMessage('/connections', store, ctx).text).toContain('Cross-Domain Audit');
+      const cd = routeBotMessage('/crossdomain', store, ctx);
+      expect(cd.text).toContain('Cross-Domain Audit &amp; Connections');
+      expect(routeBotMessage('/connections', store, ctx).text).toContain('Cross-Domain Audit');
 
-    const infra = routeBotMessage('/crossdomain infra', store, ctx);
-    expect(infra.text).toContain('Cross-Domain Infrastructure &amp; Cloudflare Connections');
-    expect(infra.text).toContain('Findings:');
-    expect(routeBotCallback('crossdomain:infra-live', store, ctx).triggerConnectionAudit).toBe(true);
+      const infra = routeBotMessage('/crossdomain infra', store, ctx);
+      expect(infra.text).toContain('Cross-Domain Infrastructure &amp; Cloudflare Connections');
+      expect(infra.text).toContain('Findings:');
+      expect(routeBotCallback('crossdomain:infra-live', store, ctx).triggerConnectionAudit).toBe(
+        true,
+      );
 
-    expect(routeBotMessage('/summary', store, ctx).text).toContain('Cross-Domain Connections');
-    expect(routeBotMessage('/summary', store, ctx).text).toContain('Fantasy402');
-    expect(routeBotMessage('/issues fantasy402', store, ctx).text).toContain('Fantasy402 Rule Flags by Code');
-    expect(routeBotMessage('/issues clone_bet', store, ctx).text).toContain('clone_bet');
+      expect(routeBotMessage('/summary', store, ctx).text).toContain('Cross-Domain Connections');
+      expect(routeBotMessage('/summary', store, ctx).text).toContain('Fantasy402');
+      expect(routeBotMessage('/issues fantasy402', store, ctx).text).toContain(
+        'Fantasy402 Rule Flags by Code',
+      );
+      expect(routeBotMessage('/issues clone_bet', store, ctx).text).toContain('clone_bet');
 
-    // Export entries exist for the new reports
-    expect(routeBotMessage('/export fantasy402-flags', store, ctx).documents?.[0]?.path).toContain('fantasy402_flags.csv');
-    expect(routeBotMessage('/export cross-domain-connections', store, ctx).documents?.[0]?.path).toContain('cross_domain_connections.csv');
-    expect(routeBotMessage('/export fantasy402-html', store, ctx).documents?.[0]?.path).toContain('index.html');
+      // Export entries exist for the new reports
+      expect(
+        routeBotMessage('/export fantasy402-flags', store, ctx).documents?.[0]?.path,
+      ).toContain('fantasy402_flags.csv');
+      expect(
+        routeBotMessage('/export cross-domain-connections', store, ctx).documents?.[0]?.path,
+      ).toContain('cross_domain_connections.csv');
+      expect(routeBotMessage('/export fantasy402-html', store, ctx).documents?.[0]?.path).toContain(
+        'index.html',
+      );
 
-    // Command menu includes fantasy402 and crossdomain without exceeding Telegram limits
-    expect(BOT_COMMANDS.some((c) => c.command === 'fantasy402')).toBe(true);
-    expect(BOT_COMMANDS.some((c) => c.command === 'crossdomain')).toBe(true);
-    expect(new Set(BOT_COMMANDS.map((c) => c.command)).size).toBe(BOT_COMMANDS.length);
-  });
+      // Command menu includes fantasy402 and crossdomain without exceeding Telegram limits
+      expect(BOT_COMMANDS.some((c) => c.command === 'fantasy402')).toBe(true);
+      expect(BOT_COMMANDS.some((c) => c.command === 'crossdomain')).toBe(true);
+      expect(new Set(BOT_COMMANDS.map((c) => c.command)).size).toBe(BOT_COMMANDS.length);
+    },
+  );
 
-  test('integrates fantasy402 into group Q&A, /domain options and unified player/agent cards', async () => {
-    const store: AuditBotStore = await loadAuditBotStore(LATEST_DIR);
-    applyFantasy402Report(store, syntheticReportWithSoloPlayer());
+  test.skipIf(!HAS_AUDIT_SNAPSHOT)(
+    'integrates fantasy402 into group Q&A, /domain options and unified player/agent cards',
+    async () => {
+      const store: AuditBotStore = await loadTestStore();
+      applyFantasy402Report(store, syntheticReportWithSoloPlayer());
 
-    const groupCtx = {
-      chatId: -100987,
-      chatType: 'supergroup',
-      chatTitle: 'F402 Q&A',
-      groupAdmin: true,
-      botUsername: 'securereview_bot',
-    };
-
-    const dom = routeBotMessage('/domain fantasy402', store, groupCtx);
-    expect(dom.groupAction).toEqual({ op: 'domain', defaultDomain: 'fantasy402' });
-
-    const domDefaultAsk = routeBotMessage('/ask summary', store, { ...groupCtx, defaultDomain: 'fantasy402' });
-    expect(domDefaultAsk.text).toContain('[🔵 Fantasy402]');
-    expect(domDefaultAsk.text).toContain('Fantasy402 (Buckeye PPH) Domain');
-    expect(routeBotMessage('/ask fantasy402 flags', store, groupCtx).text).toContain('Fantasy402 Rule Flags');
-
-    expect(classifyAuditQuestion('what are the fantasy402 flags?', store).command).toBe('fantasy402');
-    expect(classifyAuditQuestion('cross-domain overlap', store).command).toBe('crossdomain');
-    expect(classifyAuditQuestion('dns tunnels status', store).arg).toBe('infra');
-
-    // F402-only player resolves via /player and smart text lookup
-    const solo = routeBotMessage('/player F402SOLO99', store, {});
-    expect(solo.text).toContain('Unified Profile');
-    expect(solo.text).toContain('Fantasy402 (Buckeye PPH)');
-    expect(solo.text).toContain('clone_bet');
-    expect(
-      solo.replyMarkup?.inline_keyboard.some((row) =>
-        row.some((b) => b.url === 'https://fantasy402.com/manager.html?player=F402SOLO99'),
-      ),
-    ).toBe(true);
-    expect(routeBotMessage('F402SOLO99', store, {}).text).toContain('F402SOLO99');
-    expect(routeBotMessage('/tickets F402SOLO99', store, {}).text).toContain('Fantasy402 Open Wagers');
-    expect(routeBotMessage('/agent F402AGENT', store, {}).text).toContain('Fantasy402:');
-    expect(routeBotMessage('/search F402SOLO99', store, {}).text).toContain('F402SOLO99');
-
-    expect(
-      shouldHandleGroupMessage({
-        text: 'F402SOLO99',
+      const groupCtx = {
+        chatId: -100987,
         chatType: 'supergroup',
-        qaMode: 'open',
-        store,
-      }),
-    ).toBe(true);
-    expect(
-      shouldHandleGroupMessage({
-        text: 'tell me about F402SOLO99',
-        chatType: 'supergroup',
-        qaMode: 'open',
-        store,
-      }),
-    ).toBe(true);
-  });
+        chatTitle: 'F402 Q&A',
+        groupAdmin: true,
+        botUsername: 'securereview_bot',
+      };
 
-  test('serves fantasy402 and cross-domain Mini App APIs and HTML report', async () => {
-    const store = await loadAuditBotStore(LATEST_DIR);
-    let refreshed = 0;
-    const handler = createMiniAppFetchHandler({
-      getStore: () => store,
-      getWatchlist: () => [],
-      addWatch: (id) => Promise.resolve([id]),
-      removeWatch: () => Promise.resolve([]),
-      runAuditAndReload: () => Promise.resolve(),
-      refreshFantasy402: () => {
-        refreshed += 1;
-        return Promise.resolve(true);
-      },
-    });
+      const dom = routeBotMessage('/domain fantasy402', store, groupCtx);
+      expect(dom.groupAction).toEqual({ op: 'domain', defaultDomain: 'fantasy402' });
 
-    const domJson = (await (await handler(new Request('http://localhost/api/domains'))).json()) as {
-      domains: Array<{ id: string; dossierIndexPath: string }>;
-    };
-    expect(domJson.domains.map((d) => d.id)).toEqual(['gslive', 'gsbuilder', 'fantasy402']);
-    expect(domJson.domains[2]?.dossierIndexPath).toBe('/reports/fantasy402/index.html');
+      const domDefaultAsk = routeBotMessage('/ask summary', store, {
+        ...groupCtx,
+        defaultDomain: 'fantasy402',
+      });
+      expect(domDefaultAsk.text).toContain('[🔵 Fantasy402]');
+      expect(domDefaultAsk.text).toContain('Fantasy402 (Buckeye PPH) Domain');
+      expect(routeBotMessage('/ask fantasy402 flags', store, groupCtx).text).toContain(
+        'Fantasy402 Rule Flags',
+      );
 
-    const fRes = await handler(new Request('http://localhost/api/fantasy402'));
-    expect(fRes.status).toBe(200);
-    const fJson = (await fRes.json()) as {
-      summary: { wagers: number };
-      wagers: unknown[];
-      flags: unknown[];
-    };
-    expect(fJson.summary.wagers).toBeGreaterThan(0);
-    expect(fJson.wagers.length).toBeGreaterThan(0);
+      expect(classifyAuditQuestion('what are the fantasy402 flags?', store).command).toBe(
+        'fantasy402',
+      );
+      expect(classifyAuditQuestion('cross-domain overlap', store).command).toBe('crossdomain');
+      expect(classifyAuditQuestion('dns tunnels status', store).arg).toBe('infra');
 
-    const wOnly = (await (
-      await handler(new Request('http://localhost/api/fantasy402?view=wagers&writer=gslive'))
-    ).json()) as { players: unknown[]; wagers: Array<{ writer: string }> };
-    expect(wOnly.players).toHaveLength(0);
-    expect(wOnly.wagers.every((w) => w.writer === 'gslive')).toBe(true);
+      // F402-only player resolves via /player and smart text lookup
+      const solo = routeBotMessage('/player F402SOLO99', store, {});
+      expect(solo.text).toContain('Unified Profile');
+      expect(solo.text).toContain('Fantasy402 (Buckeye PPH)');
+      expect(solo.text).toContain('clone_bet');
+      expect(
+        solo.replyMarkup?.inline_keyboard.some((row) =>
+          row.some((b) => b.url === 'https://fantasy402.com/manager.html?player=F402SOLO99'),
+        ),
+      ).toBe(true);
+      expect(routeBotMessage('F402SOLO99', store, {}).text).toContain('F402SOLO99');
+      expect(routeBotMessage('/tickets F402SOLO99', store, {}).text).toContain(
+        'Fantasy402 Open Wagers',
+      );
+      expect(routeBotMessage('/agent F402AGENT', store, {}).text).toContain('Fantasy402:');
+      expect(routeBotMessage('/search F402SOLO99', store, {}).text).toContain('F402SOLO99');
 
-    const cdJson = (await (await handler(new Request('http://localhost/api/cross-domain'))).json()) as {
-      summary: { overlap: { threeWay: number } } | null;
-      connections: unknown[];
-      infra: ConnectionAuditReport | null;
-    };
-    expect(cdJson.summary).not.toBeNull();
-    expect(cdJson.infra).not.toBeNull();
-    expect(typeof cdJson.infra?.summary.criticalCount).toBe('number');
+      expect(
+        shouldHandleGroupMessage({
+          text: 'F402SOLO99',
+          chatType: 'supergroup',
+          qaMode: 'open',
+          store,
+        }),
+      ).toBe(true);
+      expect(
+        shouldHandleGroupMessage({
+          text: 'tell me about F402SOLO99',
+          chatType: 'supergroup',
+          qaMode: 'open',
+          store,
+        }),
+      ).toBe(true);
+    },
+  );
 
-    const profJson = (await (
-      await handler(new Request('http://localhost/api/profiles?source=fantasy402'))
-    ).json()) as { total: number; rows: Array<{ openRisk?: string }> };
-    expect(profJson.total).toBeGreaterThan(0);
-    expect(profJson.rows[0]?.openRisk).toBeDefined();
+  test.skipIf(!HAS_AUDIT_SNAPSHOT)(
+    'serves fantasy402 and cross-domain Mini App APIs and HTML report',
+    async () => {
+      const store = await loadTestStore();
+      let refreshed = 0;
+      const handler = createMiniAppFetchHandler({
+        getStore: () => store,
+        getWatchlist: () => [],
+        addWatch: (id) => Promise.resolve([id]),
+        removeWatch: () => Promise.resolve([]),
+        runAuditAndReload: () => Promise.resolve(),
+        refreshFantasy402: () => {
+          refreshed += 1;
+          return Promise.resolve(true);
+        },
+      });
 
-    const issJson = (await (
-      await handler(new Request('http://localhost/api/issues?source=fantasy402'))
-    ).json()) as { source: string; total: number };
-    expect(issJson.source).toBe('fantasy402');
-    expect(issJson.total).toBeGreaterThan(0);
+      const domJson = (await (
+        await handler(new Request('http://localhost/api/domains'))
+      ).json()) as {
+        domains: Array<{ id: string; dossierIndexPath: string }>;
+      };
+      expect(domJson.domains.map((d) => d.id)).toEqual(['gslive', 'gsbuilder', 'fantasy402']);
+      expect(domJson.domains[2]?.dossierIndexPath).toBe('/reports/fantasy402/index.html');
 
-    const fPlayerRow = store.fantasy402Players[0];
-    const fPlayerId = fPlayerRow?.playerId ?? '';
-    const pJson = (await (
-      await handler(new Request('http://localhost/api/player/' + encodeURIComponent(fPlayerId)))
-    ).json()) as {
-      fantasy402: Record<string, string> | null;
-      managerToolsUrls: { fantasy402: string };
-    };
-    expect(pJson.fantasy402).not.toBeNull();
-    expect(pJson.managerToolsUrls.fantasy402).toContain('manager.html?player=');
+      const fRes = await handler(new Request('http://localhost/api/fantasy402'));
+      expect(fRes.status).toBe(200);
+      const fJson = (await fRes.json()) as {
+        summary: { wagers: number };
+        wagers: unknown[];
+        flags: unknown[];
+      };
+      expect(fJson.summary.wagers).toBeGreaterThan(0);
+      expect(fJson.wagers.length).toBeGreaterThan(0);
 
-    const refRes = await handler(new Request('http://localhost/api/fantasy402/refresh', { method: 'POST' }));
-    expect(refRes.status).toBe(200);
-    expect(refreshed).toBe(1);
+      const wOnly = (await (
+        await handler(new Request('http://localhost/api/fantasy402?view=wagers&writer=gslive'))
+      ).json()) as { players: unknown[]; wagers: Array<{ writer: string }> };
+      expect(wOnly.players).toHaveLength(0);
+      expect(wOnly.wagers.every((w) => w.writer === 'gslive')).toBe(true);
 
-    const htmlRes = await handler(new Request('http://localhost/reports/fantasy402/index.html'));
-    expect(htmlRes.status).toBe(200);
-    expect(await htmlRes.text()).toContain('Fantasy402 Domain &amp; Cross-Domain Audit');
+      const cdJson = (await (
+        await handler(new Request('http://localhost/api/cross-domain'))
+      ).json()) as {
+        summary: { overlap: { threeWay: number } } | null;
+        connections: unknown[];
+        infra: ConnectionAuditReport | null;
+      };
+      expect(cdJson.summary).not.toBeNull();
+      expect(cdJson.infra).not.toBeNull();
+      expect(typeof cdJson.infra?.summary.criticalCount).toBe('number');
 
-    // Mini App HTML contains the new domain chip and cross-domain container
-    const appHtml = await (await handler(new Request('http://localhost/'))).text();
-    expect(appHtml).toContain('data-dom="fantasy402"');
-    expect(appHtml).toContain('id="ov-cross-domain"');
-    expect(appHtml).toContain('renderProfChannels');
-  });
+      const profJson = (await (
+        await handler(new Request('http://localhost/api/profiles?source=fantasy402'))
+      ).json()) as { total: number; rows: Array<{ openRisk?: string }> };
+      expect(profJson.total).toBeGreaterThan(0);
+      expect(profJson.rows[0]?.openRisk).toBeDefined();
+
+      const issJson = (await (
+        await handler(new Request('http://localhost/api/issues?source=fantasy402'))
+      ).json()) as { source: string; total: number };
+      expect(issJson.source).toBe('fantasy402');
+      expect(issJson.total).toBeGreaterThan(0);
+
+      const fPlayerRow = store.fantasy402Players[0];
+      const fPlayerId = fPlayerRow?.playerId ?? '';
+      const pJson = (await (
+        await handler(new Request('http://localhost/api/player/' + encodeURIComponent(fPlayerId)))
+      ).json()) as {
+        fantasy402: Record<string, string> | null;
+        managerToolsUrls: { fantasy402: string };
+      };
+      expect(pJson.fantasy402).not.toBeNull();
+      expect(pJson.managerToolsUrls.fantasy402).toContain('manager.html?player=');
+
+      const refRes = await handler(
+        new Request('http://localhost/api/fantasy402/refresh', { method: 'POST' }),
+      );
+      expect(refRes.status).toBe(200);
+      expect(refreshed).toBe(1);
+
+      const htmlRes = await handler(new Request('http://localhost/reports/fantasy402/index.html'));
+      expect(htmlRes.status).toBe(200);
+      expect(await htmlRes.text()).toContain('Fantasy402 Domain &amp; Cross-Domain Audit');
+
+      // Mini App HTML contains the new domain chip and cross-domain container
+      const appHtml = await (await handler(new Request('http://localhost/'))).text();
+      expect(appHtml).toContain('data-dom="fantasy402"');
+      expect(appHtml).toContain('id="ov-cross-domain"');
+      expect(appHtml).toContain('renderProfChannels');
+    },
+  );
 });
 
 describe('MCP Telegram commands for Cloudflare & BookDeskOps', () => {
@@ -294,7 +351,10 @@ describe('MCP Telegram commands for Cloudflare & BookDeskOps', () => {
     const xml =
       '<result><url>https://developers.cloudflare.com/tokens/</url><title>Service Tokens &amp; Access</title><text>Use CF-Access-Client-Id headers for bots.</text></result>';
     const fakeFetch = ((_i: string | URL | Request, init?: RequestInit): Promise<Response> => {
-      const req = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as { id?: number; method?: string };
+      const req = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
+        id?: number;
+        method?: string;
+      };
       if (req.method === 'notifications/initialized') {
         return Promise.resolve(new Response('', { status: 202 }));
       }
@@ -303,14 +363,23 @@ describe('MCP Telegram commands for Cloudflare & BookDeskOps', () => {
           ? { protocolVersion: '2025-03-26', capabilities: {} }
           : { content: [{ type: 'text', text: xml }] };
       return Promise.resolve(
-        new Response('event: message\ndata: ' + JSON.stringify({ jsonrpc: '2.0', id: req.id, result }) + '\n\n', {
-          status: 200,
-          headers: { 'content-type': 'text/event-stream' },
-        }),
+        new Response(
+          'event: message\ndata: ' +
+            JSON.stringify({ jsonrpc: '2.0', id: req.id, result }) +
+            '\n\n',
+          {
+            status: 200,
+            headers: { 'content-type': 'text/event-stream' },
+          },
+        ),
       );
     }) as unknown as typeof fetch;
 
-    const res = await handleMcpCommandAsync('docs service tokens', {}, { fetch: fakeFetch, env: {} });
+    const res = await handleMcpCommandAsync(
+      'docs service tokens',
+      {},
+      { fetch: fakeFetch, env: {} },
+    );
     expect(res.text).toContain('Cloudflare Docs MCP');
     expect(res.text).toContain('Service Tokens &amp; Access');
     expect(res.text).not.toContain('<result>');
@@ -324,7 +393,10 @@ describe('MCP Telegram commands for Cloudflare & BookDeskOps', () => {
 
     const seenHeaders: Headers[] = [];
     const fakeFetch = makeMcpFetch(
-      (name) => ({ tool: name, results: [{ key: 'f402-bet-ticker', status: 'fresh', ageMinutes: 4 }] }),
+      (name) => ({
+        tool: name,
+        results: [{ key: 'f402-bet-ticker', status: 'fresh', ageMinutes: 4 }],
+      }),
       (h) => seenHeaders.push(h),
     );
     const env = {
@@ -334,7 +406,13 @@ describe('MCP Telegram commands for Cloudflare & BookDeskOps', () => {
     const res = await handleMcpCommandAsync('f402 freshness', {}, { env, fetch: fakeFetch });
     expect(res.text).toContain('Ops R2 Freshness Summary');
     expect(res.text).toContain('f402-bet-ticker');
-    expect(seenHeaders.some((h) => h.get('cf-access-client-id') === 'bot-cid' && h.get('cf-access-client-secret') === 'bot-sec')).toBe(true);
+    expect(
+      seenHeaders.some(
+        (h) =>
+          h.get('cf-access-client-id') === 'bot-cid' &&
+          h.get('cf-access-client-secret') === 'bot-sec',
+      ),
+    ).toBe(true);
 
     const pending = await handleMcpCommandAsync('f402 pending NFL', {}, { env, fetch: fakeFetch });
     expect(pending.text).toContain('F402 Pending Summary');
@@ -345,7 +423,7 @@ describe('MCP Telegram commands for Cloudflare & BookDeskOps', () => {
     const cacheDir = await mkdtemp(join(tmpdir(), 'mcp-audit-cache-'));
     tempDirs.push(outDir, cacheDir);
 
-    const store = await loadAuditBotStore(LATEST_DIR);
+    const store = await loadTestStore();
     store.outDir = outDir;
 
     const srv = Bun.serve({
@@ -367,7 +445,9 @@ describe('MCP Telegram commands for Cloudflare & BookDeskOps', () => {
       expect(res.text).toContain('Live Cross-Domain &amp; Cloudflare Connection Audit');
       expect(res.text).toContain('Probed <b>1</b> hosts');
       expect(store.connectionAudit?.summary.hostsProbed).toBe(1);
-      expect(res.replyMarkup?.inline_keyboard[0]?.some((b) => b.callback_data === 'crossdomain:infra')).toBe(true);
+      expect(
+        res.replyMarkup?.inline_keyboard[0]?.some((b) => b.callback_data === 'crossdomain:infra'),
+      ).toBe(true);
     } finally {
       await srv.stop(true);
     }

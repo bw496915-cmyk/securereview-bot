@@ -4,7 +4,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildMarketContext, normalizeTickets } from '../audit/normalize.ts';
-import { buildFantasy402Report, emptyFantasy402PeerContext, type Fantasy402Report } from '../audit/fantasy402.ts';
+import {
+  buildFantasy402Report,
+  emptyFantasy402PeerContext,
+  type Fantasy402Report,
+} from '../audit/fantasy402.ts';
 import { buildPpmReport, parsePpmCsvText, type PpmPlayerScoreRow } from '../audit/ppm.ts';
 import {
   buildWinnerBreakdowns,
@@ -141,7 +145,16 @@ function lsSport(league: string): string {
 }
 
 function ppmCsvText(
-  rows: Array<{ player: string; group: string; id: string; risk: string; result: string; state: string; ev: string; league?: string }>,
+  rows: Array<{
+    player: string;
+    group: string;
+    id: string;
+    risk: string;
+    result: string;
+    state: string;
+    ev: string;
+    league?: string;
+  }>,
 ): string {
   const header =
     '"Partner","Event Id","Player","Agent","Ticket","Bet Group","Sport / League","Event Details","Risk","To Win","Bet Time","Type","Id","Player Id","Profile","Result","EV","Bet price","Period","Market","Market Id","Side","Figure","Grade Time","State","Accept Type"';
@@ -192,9 +205,18 @@ function buildF402(
 
 function buildFixtureReport(): WinnerBreakdownReport {
   const gsTickets: NormalizedTicket[] = [
-    makeTicket('G1', 'GS_WIN1', [{ league: 'NFL', marketId: '3', marketName: 'SPREAD' }], { bet: 100, win: true }),
-    makeTicket('G2', 'GS_WIN2', [{ league: 'NFL', marketId: '3', marketName: 'SPREAD' }], { bet: 200, win: true }),
-    makeTicket('G3', 'GS_LOSS', [{ league: 'NFL', marketId: '3', marketName: 'SPREAD' }], { bet: 300, win: false }),
+    makeTicket('G1', 'GS_WIN1', [{ league: 'NFL', marketId: '3', marketName: 'SPREAD' }], {
+      bet: 100,
+      win: true,
+    }),
+    makeTicket('G2', 'GS_WIN2', [{ league: 'NFL', marketId: '3', marketName: 'SPREAD' }], {
+      bet: 200,
+      win: true,
+    }),
+    makeTicket('G3', 'GS_LOSS', [{ league: 'NFL', marketId: '3', marketName: 'SPREAD' }], {
+      bet: 300,
+      win: false,
+    }),
     // Multi-leg parlay across NFL + NBA (leg-allocated market/subSport slices must not double-count $500 stake)
     makeTicket(
       'G4',
@@ -206,19 +228,80 @@ function buildFixtureReport(): WinnerBreakdownReport {
       { bet: 500, win: false },
     ),
     // Live (in-play) ticket
-    makeTicket('G5', 'GS_LIVE', [{ league: 'NBA', marketId: '5', marketName: 'TOTAL', live: true }], { bet: 80, win: true }),
+    makeTicket(
+      'G5',
+      'GS_LIVE',
+      [{ league: 'NBA', marketId: '5', marketName: 'TOTAL', live: true }],
+      { bet: 80, win: true },
+    ),
     // Push & free must be excluded from isScorableTicket settled winners
-    makeTicket('G6', 'GS_PUSH', [{ league: 'NFL', marketId: '3', marketName: 'SPREAD' }], { bet: 100, push: true }),
-    makeTicket('G7', 'GS_FREE', [{ league: 'NFL', marketId: '3', marketName: 'SPREAD' }], { bet: 100, win: true, free: true }),
+    makeTicket('G6', 'GS_PUSH', [{ league: 'NFL', marketId: '3', marketName: 'SPREAD' }], {
+      bet: 100,
+      push: true,
+    }),
+    makeTicket('G7', 'GS_FREE', [{ league: 'NFL', marketId: '3', marketName: 'SPREAD' }], {
+      bet: 100,
+      win: true,
+      free: true,
+    }),
   ];
   const ppmLegs = parsePpmCsvText(
     ppmCsvText([
-      { player: 'PPM_SHARP', group: 'B1', id: 'PL1', risk: '100', result: '100', state: 'win', ev: '8' },
-      { player: 'PPM_SHARP', group: 'B2', id: 'PL2', risk: '100', result: '-100', state: 'lose', ev: '6' },
-      { player: 'PPM_EV', group: 'B3', id: 'PL3', risk: '50', result: '50', state: 'win', ev: '10', league: 'NBA' },
-      { player: 'PPM_LOSER', group: 'B4', id: 'PL4', risk: '80', result: '-80', state: 'lose', ev: '-5' },
-      { player: 'PPM_OTHER', group: 'B5', id: 'PL5', risk: '40', result: '0', state: 'push', ev: '0' },
-      { player: 'PPM_OTHER', group: 'B6', id: 'PL6', risk: '40', result: '0', state: 'cancel', ev: '0' },
+      {
+        player: 'PPM_SHARP',
+        group: 'B1',
+        id: 'PL1',
+        risk: '100',
+        result: '100',
+        state: 'win',
+        ev: '8',
+      },
+      {
+        player: 'PPM_SHARP',
+        group: 'B2',
+        id: 'PL2',
+        risk: '100',
+        result: '-100',
+        state: 'lose',
+        ev: '6',
+      },
+      {
+        player: 'PPM_EV',
+        group: 'B3',
+        id: 'PL3',
+        risk: '50',
+        result: '50',
+        state: 'win',
+        ev: '10',
+        league: 'NBA',
+      },
+      {
+        player: 'PPM_LOSER',
+        group: 'B4',
+        id: 'PL4',
+        risk: '80',
+        result: '-80',
+        state: 'lose',
+        ev: '-5',
+      },
+      {
+        player: 'PPM_OTHER',
+        group: 'B5',
+        id: 'PL5',
+        risk: '40',
+        result: '0',
+        state: 'push',
+        ev: '0',
+      },
+      {
+        player: 'PPM_OTHER',
+        group: 'B6',
+        id: 'PL6',
+        risk: '40',
+        result: '0',
+        state: 'cancel',
+        ev: '0',
+      },
     ]),
   );
   const basePpm = buildPpmReport(ppmLegs, 1, []);
@@ -255,7 +338,14 @@ function buildFixtureReport(): WinnerBreakdownReport {
     wagersByState: {
       capturedAt: '2026-12-22T20:00:00Z',
       states: [
-        { state: 'win', wagers: 10, legs: 12, legRisk: 1200, legResult: 500, gradeLagMinutes: { p50: 5 } },
+        {
+          state: 'win',
+          wagers: 10,
+          legs: 12,
+          legRisk: 1200,
+          legResult: 500,
+          gradeLagMinutes: { p50: 5 },
+        },
         { state: 'lose', wagers: 8, legs: 9, legRisk: 900, legResult: -800 },
       ],
     },
@@ -263,7 +353,11 @@ function buildFixtureReport(): WinnerBreakdownReport {
   });
 }
 
-async function makeStoreWithReport(): Promise<{ store: AuditBotStore; outDir: string; report: WinnerBreakdownReport }> {
+async function makeStoreWithReport(): Promise<{
+  store: AuditBotStore;
+  outDir: string;
+  report: WinnerBreakdownReport;
+}> {
   const outDir = await mkdtemp(join(tmpdir(), 'win-brk-out-'));
   tempDirs.push(outDir);
   const report = buildFixtureReport();
@@ -286,7 +380,10 @@ describe('winner & P&L breakdowns engine, store, bot and Mini App', () => {
     const gsCh = report.rows.filter((r) => r.dimension === 'channel' && r.domain === 'gslive');
     expect(gsCh.every((r) => r.unitBasis === 'ticket')).toBe(true);
     expect(gsCh.reduce((sum, r) => sum + r.count, 0)).toBe(5);
-    expect(gsCh.reduce((sum, r) => sum + Number(r.riskUsd), 0)).toBeCloseTo(gsCard.settledRiskUsd, 0);
+    expect(gsCh.reduce((sum, r) => sum + Number(r.riskUsd), 0)).toBeCloseTo(
+      gsCard.settledRiskUsd,
+      0,
+    );
 
     // Leg-allocated marketId slices sum to exact ticket risk ($100+$200+$300+$500+$80 = $1180), NOT per-leg multiplied
     const gsMkt = report.rows.filter((r) => r.dimension === 'marketId' && r.domain === 'gslive');
@@ -343,7 +440,9 @@ describe('winner & P&L breakdowns engine, store, bot and Mini App', () => {
     applyFantasy402Report(store, newF.report);
 
     const fRowsAfter = store.winnerBreakdownRows.filter((r) => r.domain === 'fantasy402');
-    expect(store.winnerBreakdownRows.filter((r) => r.domain !== 'fantasy402').length).toBe(nonFBefore);
+    expect(store.winnerBreakdownRows.filter((r) => r.domain !== 'fantasy402').length).toBe(
+      nonFBefore,
+    );
     const fDomRow = fRowsAfter.find((r) => r.dimension === 'domain');
     expect(Number(fDomRow?.openRiskUsd)).toBeCloseTo(3000, 1); // ($2000 + $1000)
     const chRows = fRowsAfter.filter((r) => r.dimension === 'channel');
@@ -360,9 +459,28 @@ describe('winner & P&L breakdowns engine, store, bot and Mini App', () => {
     expect(overview.parseMode).toBe('HTML');
     expect(overview.text).toContain('Fantasy402');
     expect(overview.text).toContain('OPEN');
-    expect(overview.replyMarkup?.inline_keyboard.flat().some((b) => b.callback_data === 'cmd:winners channel')).toBe(true);
+    expect(
+      overview.replyMarkup?.inline_keyboard
+        .flat()
+        .some((b) => b.callback_data === 'cmd:winners channel'),
+    ).toBe(true);
 
-    for (const sub of ['domain', 'channel', 'type', 'sub', 'market', 'sub-type', 'channel-sub', 'sub-market', 'net', 'winrate', 'pending', 'states', 'NFL', 'gslive channel']) {
+    for (const sub of [
+      'domain',
+      'channel',
+      'type',
+      'sub',
+      'market',
+      'sub-type',
+      'channel-sub',
+      'sub-market',
+      'net',
+      'winrate',
+      'pending',
+      'states',
+      'NFL',
+      'gslive channel',
+    ]) {
       const res = routeBotMessage('/winners ' + sub, store, ctx);
       expect(res.text.length).toBeGreaterThan(20);
     }
@@ -401,17 +519,24 @@ describe('winner & P&L breakdowns engine, store, bot and Mini App', () => {
       }),
     );
     expect(subRes.status).toBe(200);
-    const subJson = (await subRes.json()) as { rows: Array<{ dimension: string; domain: string }>; summary: unknown };
+    const subJson = (await subRes.json()) as {
+      rows: Array<{ dimension: string; domain: string }>;
+      summary: unknown;
+    };
     expect(subJson.summary).toBeTruthy();
     expect(subJson.rows.length).toBeGreaterThan(0);
-    expect(subJson.rows.every((r) => r.dimension === 'subSport' && r.domain === 'gslive')).toBe(true);
+    expect(subJson.rows.every((r) => r.dimension === 'subSport' && r.domain === 'gslive')).toBe(
+      true,
+    );
 
     // Win-rate sort enforces n>=20 on settled slices
-    const wr = await (
+    const wr = (await (
       await handler(
-        new Request('http://local/api/winners?dimension=subSport&sort=winrate', { headers: { 'x-api-key': 'win-key' } }),
+        new Request('http://local/api/winners?dimension=subSport&sort=winrate', {
+          headers: { 'x-api-key': 'win-key' },
+        }),
       )
-    ).json() as { rows: Array<{ count: number | string; metricScope: string }> };
+    ).json()) as { rows: Array<{ count: number | string; metricScope: string }> };
     for (const r of wr.rows) {
       if (r.metricScope === 'settled') expect(Number(r.count)).toBeGreaterThanOrEqual(20);
     }

@@ -98,8 +98,20 @@ function renderSparklineSvg(legs: readonly PpmLegEvidenceRow[]): string {
   const sx = (i: number) => pad + (i / Math.max(pts.length - 1, 1)) * (w - pad * 2);
   const sy = (v: number) => pad + ((maxY - v) / span) * (h - pad * 2);
   const zeroY = sy(0);
-  const path = pts.map((v, i) => (i === 0 ? 'M' : 'L') + round(sx(i), 1) + ',' + round(sy(v), 1)).join(' ');
-  const area = path + ' L' + round(sx(pts.length - 1), 1) + ',' + round(zeroY, 1) + ' L' + round(sx(0), 1) + ',' + round(zeroY, 1) + ' Z';
+  const path = pts
+    .map((v, i) => (i === 0 ? 'M' : 'L') + round(sx(i), 1) + ',' + round(sy(v), 1))
+    .join(' ');
+  const area =
+    path +
+    ' L' +
+    round(sx(pts.length - 1), 1) +
+    ',' +
+    round(zeroY, 1) +
+    ' L' +
+    round(sx(0), 1) +
+    ',' +
+    round(zeroY, 1) +
+    ' Z';
   const stroke = running >= 0 ? '#34d399' : '#f87171';
   const fill = running >= 0 ? 'rgba(52,211,153,0.16)' : 'rgba(248,113,113,0.16)';
   return (
@@ -108,9 +120,25 @@ function renderSparklineSvg(legs: readonly PpmLegEvidenceRow[]): string {
     ' ' +
     h +
     '" class="spark-svg" aria-hidden="true">' +
-    '<line x1="' + pad + '" y1="' + round(zeroY, 1) + '" x2="' + (w - pad) + '" y2="' + round(zeroY, 1) + '" stroke="#2b3344" stroke-dasharray="3 3"/>' +
-    '<path d="' + area + '" fill="' + fill + '"/>' +
-    '<path d="' + path + '" fill="none" stroke="' + stroke + '" stroke-width="1.8" stroke-linejoin="round"/>' +
+    '<line x1="' +
+    pad +
+    '" y1="' +
+    round(zeroY, 1) +
+    '" x2="' +
+    (w - pad) +
+    '" y2="' +
+    round(zeroY, 1) +
+    '" stroke="#2b3344" stroke-dasharray="3 3"/>' +
+    '<path d="' +
+    area +
+    '" fill="' +
+    fill +
+    '"/>' +
+    '<path d="' +
+    path +
+    '" fill="none" stroke="' +
+    stroke +
+    '" stroke-width="1.8" stroke-linejoin="round"/>' +
     '</svg>'
   );
 }
@@ -132,7 +160,13 @@ function renderDualCurveSvg(legs: readonly PpmLegEvidenceRow[]): string {
       maxDelta = leg.result;
       maxIdx = i;
     }
-    points.push({ y: running, ev: runningEv, delta: leg.result, date: leg.betTimeIso.slice(0, 10), ticket: leg.ticket });
+    points.push({
+      y: running,
+      ev: runningEv,
+      delta: leg.result,
+      date: leg.betTimeIso.slice(0, 10),
+      ticket: leg.ticket,
+    });
   }
   const allVals = [0, ...points.flatMap((p) => [p.y, p.ev])];
   const minY = Math.min(...allVals);
@@ -148,33 +182,111 @@ function renderDualCurveSvg(legs: readonly PpmLegEvidenceRow[]): string {
   const sy = (v: number) => padT + ((maxY - v) / spanY) * (h - padT - padB);
   const zeroY = sy(0);
 
-  const linePath = points.map((p, i) => (i === 0 ? 'M' : 'L') + round(sx(i), 1) + ',' + round(sy(p.y), 1)).join(' ');
-  const evPath = points.map((p, i) => (i === 0 ? 'M' : 'L') + round(sx(i), 1) + ',' + round(sy(p.ev), 1)).join(' ');
+  const linePath = points
+    .map((p, i) => (i === 0 ? 'M' : 'L') + round(sx(i), 1) + ',' + round(sy(p.y), 1))
+    .join(' ');
+  const evPath = points
+    .map((p, i) => (i === 0 ? 'M' : 'L') + round(sx(i), 1) + ',' + round(sy(p.ev), 1))
+    .join(' ');
   const areaPath =
     linePath +
-    ' L' + round(sx(points.length - 1), 1) + ',' + round(zeroY, 1) +
-    ' L' + round(sx(0), 1) + ',' + round(zeroY, 1) + ' Z';
+    ' L' +
+    round(sx(points.length - 1), 1) +
+    ',' +
+    round(zeroY, 1) +
+    ' L' +
+    round(sx(0), 1) +
+    ',' +
+    round(zeroY, 1) +
+    ' Z';
   const peak = points[maxIdx]!;
   const last = points[points.length - 1]!;
   const pos = last.y >= 0;
 
   return (
     '<div class="chart-card">' +
-    '<div class="chart-head"><h3>Cumulative gsBuilder Profit vs. Bookmaker EV (' + points.length + ' legs)</h3>' +
-    '<div class="legend"><span class="dot dot-ex"></span>Actual ' + htmlEscape(moneySigned(last.y)) +
-    ' <span class="dot dot-warn"></span>Book EV ' + htmlEscape(moneySigned(last.ev)) + '</div></div>' +
-    '<svg viewBox="0 0 ' + w + ' ' + h + '" class="svg-chart" role="img" aria-label="Cumulative gsBuilder profit vs EV">' +
-    '<line x1="' + padL + '" y1="' + round(zeroY, 1) + '" x2="' + (w - padR) + '" y2="' + round(zeroY, 1) + '" stroke="#3b4252" stroke-dasharray="4 4"/>' +
-    '<text x="' + (padL - 6) + '" y="' + round(padT + 4, 1) + '" text-anchor="end" fill="#98a2b3" font-size="10">' + htmlEscape(money(maxY)) + '</text>' +
-    '<text x="' + (padL - 6) + '" y="' + round(zeroY + 3, 1) + '" text-anchor="end" fill="#98a2b3" font-size="10">$0</text>' +
-    (minY < 0 ? '<text x="' + (padL - 6) + '" y="' + round(h - padB, 1) + '" text-anchor="end" fill="#98a2b3" font-size="10">' + htmlEscape(money(minY)) + '</text>' : '') +
-    '<path d="' + areaPath + '" fill="' + (pos ? 'rgba(52,211,153,0.14)' : 'rgba(248,113,113,0.14)') + '"/>' +
-    '<path d="' + evPath + '" fill="none" stroke="#fbbf24" stroke-width="1.6" stroke-dasharray="5 3"/>' +
-    '<path d="' + linePath + '" fill="none" stroke="' + (pos ? '#34d399' : '#f87171') + '" stroke-width="2.2" stroke-linejoin="round"/>' +
-    '<circle cx="' + round(sx(maxIdx), 1) + '" cy="' + round(sy(peak.y), 1) + '" r="4.5" fill="#fbbf24" stroke="#0d1015" stroke-width="1.5">' +
-    '<title>Largest win ' + htmlEscape(money(maxDelta)) + ' on ' + htmlEscape(peak.date) + ' (ticket ' + htmlEscape(peak.ticket) + ')</title></circle>' +
-    '<text x="' + padL + '" y="' + (h - 8) + '" fill="#6e788a" font-size="10">' + htmlEscape(points[0]!.date) + '</text>' +
-    '<text x="' + (w - padR) + '" y="' + (h - 8) + '" text-anchor="end" fill="#6e788a" font-size="10">' + htmlEscape(last.date) + '</text>' +
+    '<div class="chart-head"><h3>Cumulative gsBuilder Profit vs. Bookmaker EV (' +
+    points.length +
+    ' legs)</h3>' +
+    '<div class="legend"><span class="dot dot-ex"></span>Actual ' +
+    htmlEscape(moneySigned(last.y)) +
+    ' <span class="dot dot-warn"></span>Book EV ' +
+    htmlEscape(moneySigned(last.ev)) +
+    '</div></div>' +
+    '<svg viewBox="0 0 ' +
+    w +
+    ' ' +
+    h +
+    '" class="svg-chart" role="img" aria-label="Cumulative gsBuilder profit vs EV">' +
+    '<line x1="' +
+    padL +
+    '" y1="' +
+    round(zeroY, 1) +
+    '" x2="' +
+    (w - padR) +
+    '" y2="' +
+    round(zeroY, 1) +
+    '" stroke="#3b4252" stroke-dasharray="4 4"/>' +
+    '<text x="' +
+    (padL - 6) +
+    '" y="' +
+    round(padT + 4, 1) +
+    '" text-anchor="end" fill="#98a2b3" font-size="10">' +
+    htmlEscape(money(maxY)) +
+    '</text>' +
+    '<text x="' +
+    (padL - 6) +
+    '" y="' +
+    round(zeroY + 3, 1) +
+    '" text-anchor="end" fill="#98a2b3" font-size="10">$0</text>' +
+    (minY < 0
+      ? '<text x="' +
+        (padL - 6) +
+        '" y="' +
+        round(h - padB, 1) +
+        '" text-anchor="end" fill="#98a2b3" font-size="10">' +
+        htmlEscape(money(minY)) +
+        '</text>'
+      : '') +
+    '<path d="' +
+    areaPath +
+    '" fill="' +
+    (pos ? 'rgba(52,211,153,0.14)' : 'rgba(248,113,113,0.14)') +
+    '"/>' +
+    '<path d="' +
+    evPath +
+    '" fill="none" stroke="#fbbf24" stroke-width="1.6" stroke-dasharray="5 3"/>' +
+    '<path d="' +
+    linePath +
+    '" fill="none" stroke="' +
+    (pos ? '#34d399' : '#f87171') +
+    '" stroke-width="2.2" stroke-linejoin="round"/>' +
+    '<circle cx="' +
+    round(sx(maxIdx), 1) +
+    '" cy="' +
+    round(sy(peak.y), 1) +
+    '" r="4.5" fill="#fbbf24" stroke="#0d1015" stroke-width="1.5">' +
+    '<title>Largest win ' +
+    htmlEscape(money(maxDelta)) +
+    ' on ' +
+    htmlEscape(peak.date) +
+    ' (ticket ' +
+    htmlEscape(peak.ticket) +
+    ')</title></circle>' +
+    '<text x="' +
+    padL +
+    '" y="' +
+    (h - 8) +
+    '" fill="#6e788a" font-size="10">' +
+    htmlEscape(points[0]!.date) +
+    '</text>' +
+    '<text x="' +
+    (w - padR) +
+    '" y="' +
+    (h - 8) +
+    '" text-anchor="end" fill="#6e788a" font-size="10">' +
+    htmlEscape(last.date) +
+    '</text>' +
     '</svg></div>'
   );
 }
@@ -183,21 +295,42 @@ function renderBarCard(
   title: string,
   items: readonly { label: string; value: number; display: string; tone: string }[],
 ): string {
-  if (!items.length) return '<div class="chart-card"><h3>' + htmlEscape(title) + '</h3><p class="muted">No data.</p></div>';
+  if (!items.length)
+    return (
+      '<div class="chart-card"><h3>' +
+      htmlEscape(title) +
+      '</h3><p class="muted">No data.</p></div>'
+    );
   const maxVal = Math.max(...items.map((i) => Math.abs(i.value)), 1);
   const rows = items
     .map((item) => {
       const pct = Math.max(2, round((Math.abs(item.value) / maxVal) * 100, 1));
       return (
         '<div class="hbar-row">' +
-        '<div class="hbar-label" title="' + htmlEscape(item.label) + '">' + htmlEscape(item.label) + '</div>' +
-        '<div class="hbar-track"><div class="hbar-fill hbar-' + item.tone + '" style="width:' + pct + '%"></div></div>' +
-        '<div class="hbar-val">' + htmlEscape(item.display) + '</div>' +
+        '<div class="hbar-label" title="' +
+        htmlEscape(item.label) +
+        '">' +
+        htmlEscape(item.label) +
+        '</div>' +
+        '<div class="hbar-track"><div class="hbar-fill hbar-' +
+        item.tone +
+        '" style="width:' +
+        pct +
+        '%"></div></div>' +
+        '<div class="hbar-val">' +
+        htmlEscape(item.display) +
+        '</div>' +
         '</div>'
       );
     })
     .join('');
-  return '<div class="chart-card"><h3>' + htmlEscape(title) + '</h3><div class="hbar-list">' + rows + '</div></div>';
+  return (
+    '<div class="chart-card"><h3>' +
+    htmlEscape(title) +
+    '</h3><div class="hbar-list">' +
+    rows +
+    '</div></div>'
+  );
 }
 
 function renderBreakdownCard(
@@ -227,7 +360,11 @@ function renderBreakdownCard(
   return renderBarCard(title, items);
 }
 
-function renderKvCard(title: string, rows: readonly { label: string; html: string }[], id?: string): string {
+function renderKvCard(
+  title: string,
+  rows: readonly { label: string; html: string }[],
+  id?: string,
+): string {
   const items = rows
     .map(
       (r) =>
@@ -570,18 +707,34 @@ function ipCrossRefCellHtml(row: PpmCoBetLinkRow): string {
     return row.dedicatedSharedIps
       .split(';')
       .filter(Boolean)
-      .map((ip) => '<span class="pill pill-warn" title="Dedicated residential/office IP (≤5 users)">DED ' + htmlEscape(ip) + '</span>')
+      .map(
+        (ip) =>
+          '<span class="pill pill-warn" title="Dedicated residential/office IP (≤5 users)">DED ' +
+          htmlEscape(ip) +
+          '</span>',
+      )
       .join(' ');
   }
   if (row.relaySharedIps) {
     return row.relaySharedIps
       .split(';')
       .filter(Boolean)
-      .map((ip) => '<span class="pill" title="Shared Apple Private Relay / carrier CGNAT IP">RELAY ' + htmlEscape(ip) + '</span>')
+      .map(
+        (ip) =>
+          '<span class="pill" title="Shared Apple Private Relay / carrier CGNAT IP">RELAY ' +
+          htmlEscape(ip) +
+          '</span>',
+      )
       .join(' ');
   }
   if (row.ipCrossRefStatus === 'both_have_ips_no_overlap') {
-    return '<span class="muted">No IP overlap (' + row.sharpIpCount + '/' + row.peerIpCount + ' IPs)</span>';
+    return (
+      '<span class="muted">No IP overlap (' +
+      row.sharpIpCount +
+      '/' +
+      row.peerIpCount +
+      ' IPs)</span>'
+    );
   }
   return '<span class="muted">No IP (' + row.sharpIpCount + '/' + row.peerIpCount + ')</span>';
 }
@@ -632,9 +785,17 @@ function mechanismBadge(m: PpmCoBetLinkRow['mechanism']): string {
 function priceImpactBadge(impact: PpmCoBetPlayRow['priceImpact'], oddsMove: number): string {
   if (impact === 'same_price') return '<span class="pill pill-warn">same price</span>';
   if (impact === 'worse_for_follower') {
-    return '<span class="pill" style="color:#fca5a5;border-color:rgba(248,113,113,0.4)" title="Line worsened for follower">worse (' + num(oddsMove, 2) + ')</span>';
+    return (
+      '<span class="pill" style="color:#fca5a5;border-color:rgba(248,113,113,0.4)" title="Line worsened for follower">worse (' +
+      num(oddsMove, 2) +
+      ')</span>'
+    );
   }
-  return '<span class="pill" style="color:#6ee7b7;border-color:rgba(52,211,153,0.4)" title="Follower got a better price">better (+' + num(oddsMove, 2) + ')</span>';
+  return (
+    '<span class="pill" style="color:#6ee7b7;border-color:rgba(52,211,153,0.4)" title="Follower got a better price">better (+' +
+    num(oddsMove, 2) +
+    ')</span>'
+  );
 }
 
 function eventMtLinkHtml(eventId: string): string {
@@ -660,13 +821,28 @@ function renderCoBetEvidenceTableHtml(
   const linkAcc = (id: string): string => {
     const gsBadge =
       sharpSet.has(id) && gsliveDossierSet.has(id)
-        ? ' <a class="pill" href="../dossiers/' + htmlEscape(safeFileName(id)) + '.html" title="Also has gsLive dossier">gsLive ↗</a>'
+        ? ' <a class="pill" href="../dossiers/' +
+          htmlEscape(safeFileName(id)) +
+          '.html" title="Also has gsLive dossier">gsLive ↗</a>'
         : '';
     if (sharpSet.has(id)) {
-      return '<a class="player-link" href="' + htmlEscape(safeFileName(id)) + '.html">' + htmlEscape(id) + '</a>' + gsBadge;
+      return (
+        '<a class="player-link" href="' +
+        htmlEscape(safeFileName(id)) +
+        '.html">' +
+        htmlEscape(id) +
+        '</a>' +
+        gsBadge
+      );
     }
     if (gsliveDossierSet.has(id)) {
-      return '<a class="player-link" href="../dossiers/' + htmlEscape(safeFileName(id)) + '.html">' + htmlEscape(id) + '</a> <span class="pill">gsLive</span>';
+      return (
+        '<a class="player-link" href="../dossiers/' +
+        htmlEscape(safeFileName(id)) +
+        '.html">' +
+        htmlEscape(id) +
+        '</a> <span class="pill">gsLive</span>'
+      );
     }
     return '<b>' + htmlEscape(id) + '</b>';
   };
@@ -676,23 +852,101 @@ function renderCoBetEvidenceTableHtml(
   const rowsHtml = plays
     .map((p) => {
       const lTime = p.leaderBetTimeIso ? p.leaderBetTimeIso.replace('T', ' ').slice(5, 19) : '—';
-      const fTime = p.followerBetTimeIso ? p.followerBetTimeIso.replace('T', ' ').slice(5, 19) : '—';
+      const fTime = p.followerBetTimeIso
+        ? p.followerBetTimeIso.replace('T', ' ').slice(5, 19)
+        : '—';
       const speedTag = p.deltaSec <= 60 ? 'sync60' : p.deltaSec <= 300 ? 'sync300' : 'later';
       const domainTag =
-        gsliveDossierSet.has(p.leaderId) || gsliveDossierSet.has(p.followerId) ? 'cross_domain' : 'gsbuilder_only';
+        gsliveDossierSet.has(p.leaderId) || gsliveDossierSet.has(p.followerId)
+          ? 'cross_domain'
+          : 'gsbuilder_only';
       return (
-        '<tr data-impact="' + htmlEscape(p.priceImpact) + '" data-speed="' + speedTag + '" data-domain="' + domainTag + '">' +
-        '<td class="num" data-sort="' + p.deltaSec + '"><b>' + htmlEscape(formatDeltaSec(p.deltaSec)) + '</b></td>' +
-        '<td>' + linkAcc(p.leaderId) + ' <span class="muted" style="font-size:11px">' + htmlEscape(p.leaderAgent) + '</span><div class="muted" style="font-size:10.5px">' + htmlEscape(lTime) + '</div></td>' +
-        '<td>' + linkAcc(p.followerId) + ' <span class="muted" style="font-size:11px">' + htmlEscape(p.followerAgent) + '</span><div class="muted" style="font-size:10.5px">' + htmlEscape(fTime) + '</div></td>' +
-        '<td><span class="copy-id" data-copy="' + htmlEscape(p.eventId) + '"><code>' + htmlEscape(p.eventId) + '</code></span>' + eventMtLinkHtml(p.eventId) + '<div class="muted" style="font-size:11px">' + htmlEscape(p.sport + ' / ' + p.league) + '</div></td>' +
-        '<td><code>' + htmlEscape(p.marketId) + '</code> <span class="pill">' + htmlEscape(p.marketKind) + '</span> ' + htmlEscape(p.market) + '<div class="muted" style="font-size:11px">' + htmlEscape(p.eventDetails) + '</div></td>' +
-        '<td class="num" data-sort="' + p.leaderOdds + '">' + num(p.leaderOdds, 2) + ' → ' + num(p.followerOdds, 2) + '</td>' +
-        '<td>' + priceImpactBadge(p.priceImpact, p.oddsMove) + '</td>' +
-        '<td class="num" data-sort="' + (p.leaderRisk + p.followerRisk) + '">' + htmlEscape(money(p.leaderRisk)) + ' / ' + htmlEscape(money(p.followerRisk)) + '</td>' +
-        '<td class="num ' + pCls(p.leaderResult + p.followerResult) + '" data-sort="' + (p.leaderResult + p.followerResult) + '">' + htmlEscape(moneySigned(p.leaderResult + p.followerResult)) + ' <span class="muted">(' + htmlEscape(p.leaderState) + ')</span></td>' +
-        '<td class="num ' + (p.leaderEv > 0 || p.followerEv > 0 ? 'pos' : 'muted') + '" data-sort="' + (p.leaderEv + p.followerEv) + '">' + htmlEscape(moneySigned(p.leaderEv)) + ' / ' + htmlEscape(moneySigned(p.followerEv)) + '</td>' +
-        '<td>' + (p.sharedIp ? '<span class="pill pill-warn">' + htmlEscape(p.sharedIp.split(';')[0] ?? '') + '</span>' : p.sameAgent ? '<span class="pill">same agent</span>' : '<span class="muted">cross-agent</span>') + '</td>' +
+        '<tr data-impact="' +
+        htmlEscape(p.priceImpact) +
+        '" data-speed="' +
+        speedTag +
+        '" data-domain="' +
+        domainTag +
+        '">' +
+        '<td class="num" data-sort="' +
+        p.deltaSec +
+        '"><b>' +
+        htmlEscape(formatDeltaSec(p.deltaSec)) +
+        '</b></td>' +
+        '<td>' +
+        linkAcc(p.leaderId) +
+        ' <span class="muted" style="font-size:11px">' +
+        htmlEscape(p.leaderAgent) +
+        '</span><div class="muted" style="font-size:10.5px">' +
+        htmlEscape(lTime) +
+        '</div></td>' +
+        '<td>' +
+        linkAcc(p.followerId) +
+        ' <span class="muted" style="font-size:11px">' +
+        htmlEscape(p.followerAgent) +
+        '</span><div class="muted" style="font-size:10.5px">' +
+        htmlEscape(fTime) +
+        '</div></td>' +
+        '<td><span class="copy-id" data-copy="' +
+        htmlEscape(p.eventId) +
+        '"><code>' +
+        htmlEscape(p.eventId) +
+        '</code></span>' +
+        eventMtLinkHtml(p.eventId) +
+        '<div class="muted" style="font-size:11px">' +
+        htmlEscape(p.sport + ' / ' + p.league) +
+        '</div></td>' +
+        '<td><code>' +
+        htmlEscape(p.marketId) +
+        '</code> <span class="pill">' +
+        htmlEscape(p.marketKind) +
+        '</span> ' +
+        htmlEscape(p.market) +
+        '<div class="muted" style="font-size:11px">' +
+        htmlEscape(p.eventDetails) +
+        '</div></td>' +
+        '<td class="num" data-sort="' +
+        p.leaderOdds +
+        '">' +
+        num(p.leaderOdds, 2) +
+        ' → ' +
+        num(p.followerOdds, 2) +
+        '</td>' +
+        '<td>' +
+        priceImpactBadge(p.priceImpact, p.oddsMove) +
+        '</td>' +
+        '<td class="num" data-sort="' +
+        (p.leaderRisk + p.followerRisk) +
+        '">' +
+        htmlEscape(money(p.leaderRisk)) +
+        ' / ' +
+        htmlEscape(money(p.followerRisk)) +
+        '</td>' +
+        '<td class="num ' +
+        pCls(p.leaderResult + p.followerResult) +
+        '" data-sort="' +
+        (p.leaderResult + p.followerResult) +
+        '">' +
+        htmlEscape(moneySigned(p.leaderResult + p.followerResult)) +
+        ' <span class="muted">(' +
+        htmlEscape(p.leaderState) +
+        ')</span></td>' +
+        '<td class="num ' +
+        (p.leaderEv > 0 || p.followerEv > 0 ? 'pos' : 'muted') +
+        '" data-sort="' +
+        (p.leaderEv + p.followerEv) +
+        '">' +
+        htmlEscape(moneySigned(p.leaderEv)) +
+        ' / ' +
+        htmlEscape(moneySigned(p.followerEv)) +
+        '</td>' +
+        '<td>' +
+        (p.sharedIp
+          ? '<span class="pill pill-warn">' + htmlEscape(p.sharedIp.split(';')[0] ?? '') + '</span>'
+          : p.sameAgent
+            ? '<span class="pill">same agent</span>'
+            : '<span class="muted">cross-agent</span>') +
+        '</td>' +
         '</tr>'
       );
     })
@@ -700,20 +954,46 @@ function renderCoBetEvidenceTableHtml(
 
   return (
     '<div class="toolbar">' +
-    '<input type="search" class="search-input" data-search-for="' + htmlEscape(tableId) + '" placeholder="Search leader, follower, event ID, market ID, prop, IP…">' +
-    '<div class="filter-group" data-filter-for="' + htmlEscape(tableId) + '" data-filter-attr="data-impact">' +
-    '<button type="button" class="filter-btn active" data-filter-val="all">All Prices (' + plays.length + ')</button>' +
-    '<button type="button" class="filter-btn" data-filter-val="same_price">Same Price (' + sameCnt + ')</button>' +
-    '<button type="button" class="filter-btn" data-filter-val="worse_for_follower">Worse / Steam (' + worseCnt + ')</button>' +
+    '<input type="search" class="search-input" data-search-for="' +
+    htmlEscape(tableId) +
+    '" placeholder="Search leader, follower, event ID, market ID, prop, IP…">' +
+    '<div class="filter-group" data-filter-for="' +
+    htmlEscape(tableId) +
+    '" data-filter-attr="data-impact">' +
+    '<button type="button" class="filter-btn active" data-filter-val="all">All Prices (' +
+    plays.length +
+    ')</button>' +
+    '<button type="button" class="filter-btn" data-filter-val="same_price">Same Price (' +
+    sameCnt +
+    ')</button>' +
+    '<button type="button" class="filter-btn" data-filter-val="worse_for_follower">Worse / Steam (' +
+    worseCnt +
+    ')</button>' +
     '</div>' +
-    '<div class="filter-group" data-filter-for="' + htmlEscape(tableId) + '" data-filter-attr="data-speed">' +
+    '<div class="filter-group" data-filter-for="' +
+    htmlEscape(tableId) +
+    '" data-filter-attr="data-speed">' +
     '<button type="button" class="filter-btn active" data-filter-val="all">All Speeds</button>' +
-    '<button type="button" class="filter-btn" data-filter-val="sync60">≤60s (' + tightCnt + ')</button>' +
+    '<button type="button" class="filter-btn" data-filter-val="sync60">≤60s (' +
+    tightCnt +
+    ')</button>' +
     '<button type="button" class="filter-btn" data-filter-val="sync300">61s–5m</button>' +
     '</div>' +
-    '<button type="button" class="export-btn" data-export-for="' + htmlEscape(tableId) + '" data-export-name="' + htmlEscape(exportName) + '">Export visible CSV</button>' +
-    '<span class="row-count muted" data-count-for="' + htmlEscape(tableId) + '">Showing ' + plays.length + ' of ' + plays.length + '</span></div>' +
-    '<div class="table-wrap"><table id="' + htmlEscape(tableId) + '" data-table><thead><tr>' +
+    '<button type="button" class="export-btn" data-export-for="' +
+    htmlEscape(tableId) +
+    '" data-export-name="' +
+    htmlEscape(exportName) +
+    '">Export visible CSV</button>' +
+    '<span class="row-count muted" data-count-for="' +
+    htmlEscape(tableId) +
+    '">Showing ' +
+    plays.length +
+    ' of ' +
+    plays.length +
+    '</span></div>' +
+    '<div class="table-wrap"><table id="' +
+    htmlEscape(tableId) +
+    '" data-table><thead><tr>' +
     '<th class="sortable num" data-col="0" data-type="num">Δt<span class="sort-ind"></span></th>' +
     '<th class="sortable" data-col="1" data-type="text">1st (Leader)<span class="sort-ind"></span></th>' +
     '<th class="sortable" data-col="2" data-type="text">2nd (Follower)<span class="sort-ind"></span></th>' +
@@ -725,7 +1005,9 @@ function renderCoBetEvidenceTableHtml(
     '<th class="sortable num" data-col="8" data-type="num">Combined P&amp;L<span class="sort-ind"></span></th>' +
     '<th class="sortable num" data-col="9" data-type="num">EV (1st/2nd)<span class="sort-ind"></span></th>' +
     '<th class="sortable" data-col="10" data-type="text">Link<span class="sort-ind"></span></th>' +
-    '</tr></thead><tbody>' + rowsHtml + '</tbody></table></div>'
+    '</tr></thead><tbody>' +
+    rowsHtml +
+    '</tbody></table></div>'
   );
 }
 
@@ -743,25 +1025,68 @@ function renderChainCardsHtml(
         const chainFlow = nodes
           .map((id, i) => {
             const linked = sharpSet.has(id)
-              ? '<a class="player-link" href="' + htmlEscape(safeFileName(id)) + '.html">' + htmlEscape(id) + '</a>'
+              ? '<a class="player-link" href="' +
+                htmlEscape(safeFileName(id)) +
+                '.html">' +
+                htmlEscape(id) +
+                '</a>'
               : gsliveDossierSet.has(id)
-                ? '<a class="player-link" href="../dossiers/' + htmlEscape(safeFileName(id)) + '.html">' + htmlEscape(id) + '</a>'
+                ? '<a class="player-link" href="../dossiers/' +
+                  htmlEscape(safeFileName(id)) +
+                  '.html">' +
+                  htmlEscape(id) +
+                  '</a>'
                 : '<b>' + htmlEscape(id) + '</b>';
-            return (i === 0 ? '<span class="pill pill-warn">1st</span> ' : ' <span class="muted">→</span> ') + linked;
+            return (
+              (i === 0
+                ? '<span class="pill pill-warn">1st</span> '
+                : ' <span class="muted">→</span> ') + linked
+            );
           })
           .join('');
         const meta: string[] = [];
-        if (c.dedicatedIps) meta.push('<span class="pill pill-warn">DED IP ' + htmlEscape(c.dedicatedIps.replaceAll(';', ', ')) + '</span>');
-        if (c.relayIps) meta.push('<span class="pill">RELAY ' + htmlEscape(c.relayIps.split(';')[0] ?? '') + '</span>');
-        if (c.sharedGroups) meta.push('<code>grp:' + htmlEscape(c.sharedGroups.replaceAll(';', ',')) + '</code>');
+        if (c.dedicatedIps)
+          meta.push(
+            '<span class="pill pill-warn">DED IP ' +
+              htmlEscape(c.dedicatedIps.replaceAll(';', ', ')) +
+              '</span>',
+          );
+        if (c.relayIps)
+          meta.push(
+            '<span class="pill">RELAY ' + htmlEscape(c.relayIps.split(';')[0] ?? '') + '</span>',
+          );
+        if (c.sharedGroups)
+          meta.push('<code>grp:' + htmlEscape(c.sharedGroups.replaceAll(';', ',')) + '</code>');
         return (
           '<div class="ring-card">' +
-          '<div class="ring-head"><div><span class="pill pill-warn">' + htmlEscape(c.chainId) + '</span> <b>' + htmlEscape(c.label) + '</b></div>' +
-          '<span class="badge badge-watch">' + c.memberCount + ' accts</span></div>' +
-          '<div style="font-size:13px;line-height:1.7;margin:6px 0 8px">' + chainFlow + '</div>' +
-          (meta.length ? '<div style="margin-bottom:8px;display:flex;flex-wrap:wrap;gap:4px">' + meta.join(' ') + '</div>' : '') +
-          '<div class="ring-foot muted"><span>' + c.totalEdgeMatches + ' matches · ' + c.tightSync60s + ' ≤60s · ' + percent(c.samePriceShare) + ' same price</span>' +
-          '<span>P&amp;L: <b class="' + pCls(c.combinedProfit) + '">' + htmlEscape(moneySigned(c.combinedProfit)) + '</b></span></div></div>'
+          '<div class="ring-head"><div><span class="pill pill-warn">' +
+          htmlEscape(c.chainId) +
+          '</span> <b>' +
+          htmlEscape(c.label) +
+          '</b></div>' +
+          '<span class="badge badge-watch">' +
+          c.memberCount +
+          ' accts</span></div>' +
+          '<div style="font-size:13px;line-height:1.7;margin:6px 0 8px">' +
+          chainFlow +
+          '</div>' +
+          (meta.length
+            ? '<div style="margin-bottom:8px;display:flex;flex-wrap:wrap;gap:4px">' +
+              meta.join(' ') +
+              '</div>'
+            : '') +
+          '<div class="ring-foot muted"><span>' +
+          c.totalEdgeMatches +
+          ' matches · ' +
+          c.tightSync60s +
+          ' ≤60s · ' +
+          percent(c.samePriceShare) +
+          ' same price</span>' +
+          '<span>P&amp;L: <b class="' +
+          pCls(c.combinedProfit) +
+          '">' +
+          htmlEscape(moneySigned(c.combinedProfit)) +
+          '</b></span></div></div>'
         );
       })
       .join('') +
@@ -778,12 +1103,27 @@ function renderCoBetLinkRowsHtml(
   const linkAccount = (id: string, isSharp: boolean): string => {
     if (isSharp || sharpSet.has(id)) {
       const gsOverlap = gsliveDossierSet.has(id)
-        ? ' <a class="pill" href="../dossiers/' + htmlEscape(safeFileName(id)) + '.html" title="Cross-domain overlap: also flagged in gsLive">gsLive ↗</a>'
+        ? ' <a class="pill" href="../dossiers/' +
+          htmlEscape(safeFileName(id)) +
+          '.html" title="Cross-domain overlap: also flagged in gsLive">gsLive ↗</a>'
         : '';
-      return '<a class="player-link" href="' + htmlEscape(safeFileName(id)) + '.html">' + htmlEscape(id) + '</a>' + gsOverlap;
+      return (
+        '<a class="player-link" href="' +
+        htmlEscape(safeFileName(id)) +
+        '.html">' +
+        htmlEscape(id) +
+        '</a>' +
+        gsOverlap
+      );
     }
     if (gsliveDossierSet.has(id)) {
-      return '<a class="player-link" href="../dossiers/' + htmlEscape(safeFileName(id)) + '.html">' + htmlEscape(id) + '</a> <span class="pill">gsLive</span>';
+      return (
+        '<a class="player-link" href="../dossiers/' +
+        htmlEscape(safeFileName(id)) +
+        '.html">' +
+        htmlEscape(id) +
+        '</a> <span class="pill">gsLive</span>'
+      );
     }
     return '<b>' + htmlEscape(id) + '</b>';
   };
@@ -802,38 +1142,120 @@ function renderCoBetLinkRowsHtml(
           ? 'cross_domain'
           : 'gsbuilder_only';
       const structBits: string[] = [];
-      if (r.sameAgent) structBits.push('<span class="pill pill-warn">same agent: ' + htmlEscape(r.sharpAgent) + '</span>');
+      if (r.sameAgent)
+        structBits.push(
+          '<span class="pill pill-warn">same agent: ' + htmlEscape(r.sharpAgent) + '</span>',
+        );
       else structBits.push(htmlEscape((r.sharpAgent || '—') + ' / ' + (r.peerAgent || '—')));
-      if (r.sharedUserGroups) structBits.push('<code>grp:' + htmlEscape(r.sharedUserGroups.replaceAll(';', ',')) + '</code>');
+      if (r.sharedUserGroups)
+        structBits.push(
+          '<code>grp:' + htmlEscape(r.sharedUserGroups.replaceAll(';', ',')) + '</code>',
+        );
       const ratioStr =
         r.matchingPlays > 0
-          ? r.peerBeforeCount + ' before / ' + r.peerAfterCount + ' after' + (r.sameSecondCount > 0 ? ' (' + r.sameSecondCount + ' =0s)' : '')
+          ? r.peerBeforeCount +
+            ' before / ' +
+            r.peerAfterCount +
+            ' after' +
+            (r.sameSecondCount > 0 ? ' (' + r.sameSecondCount + ' =0s)' : '')
           : '—';
       const priceStr =
         r.matchingPlays > 0
-          ? r.samePriceCount + ' same / ' + r.worseForFollowerCount + ' worse / ' + r.betterForFollowerCount + ' better'
+          ? r.samePriceCount +
+            ' same / ' +
+            r.worseForFollowerCount +
+            ' worse / ' +
+            r.betterForFollowerCount +
+            ' better'
           : '—';
       return (
-        '<tr data-role="' + htmlEscape(r.timingRole) + '" data-ip="' + htmlEscape(ipTag) + '" data-domain="' + domainTag + '">' +
+        '<tr data-role="' +
+        htmlEscape(r.timingRole) +
+        '" data-ip="' +
+        htmlEscape(ipTag) +
+        '" data-domain="' +
+        domainTag +
+        '">' +
         (includeSharpCol
-          ? '<td>' + linkAccount(r.sharpPlayerId, true) + ' ' + severityBadge(r.sharpSeverity) + '</td>'
+          ? '<td>' +
+            linkAccount(r.sharpPlayerId, true) +
+            ' ' +
+            severityBadge(r.sharpSeverity) +
+            '</td>'
           : '') +
-        '<td>' + linkAccount(r.peerPlayerId, r.peerIsSharp) + ' ' + (r.peerIsSharp ? severityBadge(r.peerSeverity) : '<span class="pill">peer</span>') + '</td>' +
-        '<td>' + timingRoleBadge(r.timingRole) + ' ' + mechanismBadge(r.mechanism) + '</td>' +
-        '<td data-sort="' + (r.peerBeforeCount - r.peerAfterCount) + '">' + htmlEscape(ratioStr) + '</td>' +
-        '<td class="num" data-sort="' + (r.medianDeltaSec ?? 999999) + '">' + htmlEscape(formatDeltaSec(r.medianDeltaSec)) + '</td>' +
-        '<td class="num" data-sort="' + (r.minAbsDeltaSec ?? 999999) + '">' + htmlEscape(r.minAbsDeltaSec !== null ? formatDeltaSec(r.minAbsDeltaSec) : '—') + '</td>' +
-        '<td class="num" data-sort="' + r.matchingPlays + '"><b>' + r.matchingPlays + '</b> <span class="muted">(' + r.syncWithin60s + ' ≤60s · ' + r.syncWithin300s + ' ≤5m · ' + r.distinctEvents + 'ev)</span></td>' +
-        '<td data-sort="' + r.samePriceCount + '"><span class="muted" style="font-size:11.5px">' + htmlEscape(priceStr) + '</span></td>' +
-        '<td class="num ' + pCls(r.sharedCombinedProfit) + '" data-sort="' + r.sharedCombinedProfit + '">' +
+        '<td>' +
+        linkAccount(r.peerPlayerId, r.peerIsSharp) +
+        ' ' +
+        (r.peerIsSharp ? severityBadge(r.peerSeverity) : '<span class="pill">peer</span>') +
+        '</td>' +
+        '<td>' +
+        timingRoleBadge(r.timingRole) +
+        ' ' +
+        mechanismBadge(r.mechanism) +
+        '</td>' +
+        '<td data-sort="' +
+        (r.peerBeforeCount - r.peerAfterCount) +
+        '">' +
+        htmlEscape(ratioStr) +
+        '</td>' +
+        '<td class="num" data-sort="' +
+        (r.medianDeltaSec ?? 999999) +
+        '">' +
+        htmlEscape(formatDeltaSec(r.medianDeltaSec)) +
+        '</td>' +
+        '<td class="num" data-sort="' +
+        (r.minAbsDeltaSec ?? 999999) +
+        '">' +
+        htmlEscape(r.minAbsDeltaSec !== null ? formatDeltaSec(r.minAbsDeltaSec) : '—') +
+        '</td>' +
+        '<td class="num" data-sort="' +
+        r.matchingPlays +
+        '"><b>' +
+        r.matchingPlays +
+        '</b> <span class="muted">(' +
+        r.syncWithin60s +
+        ' ≤60s · ' +
+        r.syncWithin300s +
+        ' ≤5m · ' +
+        r.distinctEvents +
+        'ev)</span></td>' +
+        '<td data-sort="' +
+        r.samePriceCount +
+        '"><span class="muted" style="font-size:11.5px">' +
+        htmlEscape(priceStr) +
+        '</span></td>' +
+        '<td class="num ' +
+        pCls(r.sharedCombinedProfit) +
+        '" data-sort="' +
+        r.sharedCombinedProfit +
+        '">' +
         (r.matchingPlays > 0
-          ? htmlEscape(moneySigned(r.sharedCombinedProfit)) + ' <span class="muted">(' + percent(r.sharedWinRate) + ' WR · ' + htmlEscape(money(r.sharedCombinedRisk)) + ')</span>'
+          ? htmlEscape(moneySigned(r.sharedCombinedProfit)) +
+            ' <span class="muted">(' +
+            percent(r.sharedWinRate) +
+            ' WR · ' +
+            htmlEscape(money(r.sharedCombinedRisk)) +
+            ')</span>'
           : '<span class="muted">—</span>') +
         '</td>' +
-        '<td>' + ipCrossRefCellHtml(r) + '</td>' +
-        '<td>' + structBits.join(' ') + '</td>' +
-        '<td class="num ' + pCls(r.peerProfit) + '" data-sort="' + r.peerProfit + '">' + htmlEscape(moneySigned(r.peerProfit)) + '</td>' +
-        '<td class="num" data-sort="' + r.confidenceScore + '">' + miniBar(r.confidenceScore / 100, r.confidenceScore >= 65 ? 'warn' : 'accent') + '</td>' +
+        '<td>' +
+        ipCrossRefCellHtml(r) +
+        '</td>' +
+        '<td>' +
+        structBits.join(' ') +
+        '</td>' +
+        '<td class="num ' +
+        pCls(r.peerProfit) +
+        '" data-sort="' +
+        r.peerProfit +
+        '">' +
+        htmlEscape(moneySigned(r.peerProfit)) +
+        '</td>' +
+        '<td class="num" data-sort="' +
+        r.confidenceScore +
+        '">' +
+        miniBar(r.confidenceScore / 100, r.confidenceScore >= 65 ? 'warn' : 'accent') +
+        '</td>' +
         '</tr>'
       );
     })
@@ -868,15 +1290,31 @@ export function buildPpmDossierHtml(
     '</div>' +
     '<nav class="nav-links">' +
     '<a href="#overview">Overview</a><a href="#charts">Charts</a><a href="#profile">Profile</a>' +
-    (playerLinks.length > 0 ? '<a href="#linkage">Co-Bet &amp; IP (' + playerLinks.length + ')</a>' : '') +
+    (playerLinks.length > 0
+      ? '<a href="#linkage">Co-Bet &amp; IP (' + playerLinks.length + ')</a>'
+      : '') +
     '<a href="#odds">Odds</a><a href="#evidence">Evidence</a>' +
     (gsliveDossierSet.has(player.playerId)
-      ? '<a href="../dossiers/' + htmlEscape(safeFileName(player.playerId)) + '.html" style="color:var(--accent)">gsLive Dossier →</a>'
+      ? '<a href="../dossiers/' +
+        htmlEscape(safeFileName(player.playerId)) +
+        '.html" style="color:var(--accent)">gsLive Dossier →</a>'
       : '') +
     '</nav>' +
     '<div class="pager">' +
-    (prev ? '<a href="' + htmlEscape(safeFileName(prev.playerId)) + '.html">← ' + htmlEscape(prev.playerId) + '</a>' : '') +
-    (next ? '<a href="' + htmlEscape(safeFileName(next.playerId)) + '.html">' + htmlEscape(next.playerId) + ' →</a>' : '') +
+    (prev
+      ? '<a href="' +
+        htmlEscape(safeFileName(prev.playerId)) +
+        '.html">← ' +
+        htmlEscape(prev.playerId) +
+        '</a>'
+      : '') +
+    (next
+      ? '<a href="' +
+        htmlEscape(safeFileName(next.playerId)) +
+        '.html">' +
+        htmlEscape(next.playerId) +
+        ' →</a>'
+      : '') +
     '</div></div></header>';
 
   const peerLinks = (raw: string): string => {
@@ -886,10 +1324,22 @@ export function buildPpmDossierHtml(
       .filter(Boolean)
       .map((id) => {
         if (sharpSet.has(id)) {
-          return '<a class="player-link" href="' + htmlEscape(safeFileName(id)) + '.html">' + htmlEscape(id) + '</a> <span class="pill">gsBuilder</span>';
+          return (
+            '<a class="player-link" href="' +
+            htmlEscape(safeFileName(id)) +
+            '.html">' +
+            htmlEscape(id) +
+            '</a> <span class="pill">gsBuilder</span>'
+          );
         }
         if (gsliveDossierSet.has(id)) {
-          return '<a class="player-link" href="../dossiers/' + htmlEscape(safeFileName(id)) + '.html">' + htmlEscape(id) + '</a> <span class="pill">gsLive</span>';
+          return (
+            '<a class="player-link" href="../dossiers/' +
+            htmlEscape(safeFileName(id)) +
+            '.html">' +
+            htmlEscape(id) +
+            '</a> <span class="pill">gsLive</span>'
+          );
         }
         return htmlEscape(id);
       })
@@ -903,26 +1353,108 @@ export function buildPpmDossierHtml(
       const bt = leg.betTimeIso ? leg.betTimeIso.replace('T', ' ').slice(0, 16) : '—';
       const gt = leg.gradeTimeIso ? leg.gradeTimeIso.replace('T', ' ').slice(0, 16) : '—';
       return (
-        '<tr data-outcome="' + (leg.won ? 'win' : 'loss') + '" data-bet="' + leg.risk + '" data-result="' + leg.result + '" data-ev="' + leg.ev + '">' +
-        '<td data-sort="' + htmlEscape(leg.betTimeIso) + '">' + htmlEscape(bt) + '</td>' +
-        '<td data-sort="' + htmlEscape(leg.gradeTimeIso) + '">' + htmlEscape(gt) + '</td>' +
-        '<td><span class="copy-id" data-copy="' + htmlEscape(leg.ticket) + '">' + htmlEscape(leg.ticket) + '</span></td>' +
-        '<td><span class="copy-id" data-copy="' + htmlEscape(leg.eventId) + '">' + htmlEscape(leg.eventId) + '</span>' + eventMtLinkHtml(leg.eventId) + '</td>' +
-        '<td>' + htmlEscape(leg.sport) + '</td>' +
-        '<td>' + htmlEscape(leg.league) + '</td>' +
-        '<td class="num" data-sort="' + htmlEscape(leg.marketId) + '"><code>' + htmlEscape(leg.marketId) + '</code></td>' +
-        '<td><span class="pill">' + htmlEscape(leg.marketKind) + '</span></td>' +
-        '<td>' + htmlEscape(leg.market) + '</td>' +
-        '<td>' + htmlEscape(leg.eventDetails) + '</td>' +
-        '<td>' + htmlEscape(leg.type) + '</td>' +
-        '<td class="num" data-sort="' + leg.risk + '">' + htmlEscape(money(leg.risk)) + '</td>' +
-        '<td class="num" data-sort="' + leg.decimalOdds + '">' + num(leg.decimalOdds, 3) + '</td>' +
-        '<td class="num" data-sort="' + leg.toWin + '">' + htmlEscape(money(leg.toWin)) + '</td>' +
-        '<td class="num ' + pCls(leg.result) + '" data-sort="' + leg.result + '">' + htmlEscape(moneySigned(leg.result)) + '</td>' +
-        '<td class="num ' + pCls(runningPnl) + '" data-sort="' + round(runningPnl, 3) + '">' + htmlEscape(moneySigned(runningPnl)) + '</td>' +
-        '<td class="num ' + (leg.ev > 0 ? 'pos' : 'muted') + '" data-sort="' + leg.ev + '">' + htmlEscape(moneySigned(leg.ev)) + '</td>' +
-        '<td>' + (leg.won ? '<span class="badge badge-low">win</span>' : '<span class="badge badge-none">loss</span>') + '</td>' +
-        '<td class="num ' + zCls(leg.winZContribution) + '" data-sort="' + leg.winZContribution + '">' + num(leg.winZContribution, 2) + '</td>' +
+        '<tr data-outcome="' +
+        (leg.won ? 'win' : 'loss') +
+        '" data-bet="' +
+        leg.risk +
+        '" data-result="' +
+        leg.result +
+        '" data-ev="' +
+        leg.ev +
+        '">' +
+        '<td data-sort="' +
+        htmlEscape(leg.betTimeIso) +
+        '">' +
+        htmlEscape(bt) +
+        '</td>' +
+        '<td data-sort="' +
+        htmlEscape(leg.gradeTimeIso) +
+        '">' +
+        htmlEscape(gt) +
+        '</td>' +
+        '<td><span class="copy-id" data-copy="' +
+        htmlEscape(leg.ticket) +
+        '">' +
+        htmlEscape(leg.ticket) +
+        '</span></td>' +
+        '<td><span class="copy-id" data-copy="' +
+        htmlEscape(leg.eventId) +
+        '">' +
+        htmlEscape(leg.eventId) +
+        '</span>' +
+        eventMtLinkHtml(leg.eventId) +
+        '</td>' +
+        '<td>' +
+        htmlEscape(leg.sport) +
+        '</td>' +
+        '<td>' +
+        htmlEscape(leg.league) +
+        '</td>' +
+        '<td class="num" data-sort="' +
+        htmlEscape(leg.marketId) +
+        '"><code>' +
+        htmlEscape(leg.marketId) +
+        '</code></td>' +
+        '<td><span class="pill">' +
+        htmlEscape(leg.marketKind) +
+        '</span></td>' +
+        '<td>' +
+        htmlEscape(leg.market) +
+        '</td>' +
+        '<td>' +
+        htmlEscape(leg.eventDetails) +
+        '</td>' +
+        '<td>' +
+        htmlEscape(leg.type) +
+        '</td>' +
+        '<td class="num" data-sort="' +
+        leg.risk +
+        '">' +
+        htmlEscape(money(leg.risk)) +
+        '</td>' +
+        '<td class="num" data-sort="' +
+        leg.decimalOdds +
+        '">' +
+        num(leg.decimalOdds, 3) +
+        '</td>' +
+        '<td class="num" data-sort="' +
+        leg.toWin +
+        '">' +
+        htmlEscape(money(leg.toWin)) +
+        '</td>' +
+        '<td class="num ' +
+        pCls(leg.result) +
+        '" data-sort="' +
+        leg.result +
+        '">' +
+        htmlEscape(moneySigned(leg.result)) +
+        '</td>' +
+        '<td class="num ' +
+        pCls(runningPnl) +
+        '" data-sort="' +
+        round(runningPnl, 3) +
+        '">' +
+        htmlEscape(moneySigned(runningPnl)) +
+        '</td>' +
+        '<td class="num ' +
+        (leg.ev > 0 ? 'pos' : 'muted') +
+        '" data-sort="' +
+        leg.ev +
+        '">' +
+        htmlEscape(moneySigned(leg.ev)) +
+        '</td>' +
+        '<td>' +
+        (leg.won
+          ? '<span class="badge badge-low">win</span>'
+          : '<span class="badge badge-none">loss</span>') +
+        '</td>' +
+        '<td class="num ' +
+        zCls(leg.winZContribution) +
+        '" data-sort="' +
+        leg.winZContribution +
+        '">' +
+        num(leg.winZContribution, 2) +
+        '</td>' +
         '</tr>'
       );
     })
@@ -930,19 +1462,45 @@ export function buildPpmDossierHtml(
 
   const outcomeStrip =
     '<div class="chart-card" style="margin-bottom:14px"><div class="chart-head"><h3>Chronological outcome strip</h3>' +
-    '<span class="muted">Hover any pill · ' + player.wins + 'W – ' + player.losses + 'L · ' + player.positiveEvLegs + ' +EV legs</span></div>' +
+    '<span class="muted">Hover any pill · ' +
+    player.wins +
+    'W – ' +
+    player.losses +
+    'L · ' +
+    player.positiveEvLegs +
+    ' +EV legs</span></div>' +
     '<div class="wl-strip">' +
     legs
       .map((l) => {
         const tip =
           l.betTimeIso.slice(0, 10) +
-          ' · #' + l.ticket +
-          ' · ev ' + l.eventId +
-          ' · ' + l.sport + ' / ' + l.league +
-          ' · [' + l.marketId + ' ' + l.marketKind + '] ' + l.market +
-          ' · ' + moneySigned(l.result) +
-          ' · EV ' + moneySigned(l.ev);
-        return '<span class="wl-pip ' + (l.won ? 'wl-win' : 'wl-loss') + '" title="' + htmlEscape(tip) + '">' + (l.won ? 'W' : 'L') + '</span>';
+          ' · #' +
+          l.ticket +
+          ' · ev ' +
+          l.eventId +
+          ' · ' +
+          l.sport +
+          ' / ' +
+          l.league +
+          ' · [' +
+          l.marketId +
+          ' ' +
+          l.marketKind +
+          '] ' +
+          l.market +
+          ' · ' +
+          moneySigned(l.result) +
+          ' · EV ' +
+          moneySigned(l.ev);
+        return (
+          '<span class="wl-pip ' +
+          (l.won ? 'wl-win' : 'wl-loss') +
+          '" title="' +
+          htmlEscape(tip) +
+          '">' +
+          (l.won ? 'W' : 'L') +
+          '</span>'
+        );
       })
       .join('') +
     '</div></div>';
@@ -957,35 +1515,149 @@ export function buildPpmDossierHtml(
   const bucketRowsHtml = buckets
     .map(
       (b) =>
-        '<tr><td>' + htmlEscape(b.bucket) + '</td>' +
-        '<td class="num">' + b.legs + '</td>' +
-        '<td class="num">' + b.wins + '</td>' +
-        '<td class="num">' + num(b.expectedWins, 2) + '</td>' +
-        '<td class="num ' + zCls(b.winZ) + '">' + num(b.winZ, 2) + '</td>' +
-        '<td class="num ' + pCls(b.profit) + '">' + htmlEscape(moneySigned(b.profit)) + '</td>' +
-        '<td class="num ' + pCls(b.roi) + '">' + (b.roi > 0 ? '+' : '') + percent(b.roi) + '</td>' +
-        '<td class="num ' + pCls(b.evSum) + '">' + htmlEscape(moneySigned(b.evSum)) + '</td></tr>',
+        '<tr><td>' +
+        htmlEscape(b.bucket) +
+        '</td>' +
+        '<td class="num">' +
+        b.legs +
+        '</td>' +
+        '<td class="num">' +
+        b.wins +
+        '</td>' +
+        '<td class="num">' +
+        num(b.expectedWins, 2) +
+        '</td>' +
+        '<td class="num ' +
+        zCls(b.winZ) +
+        '">' +
+        num(b.winZ, 2) +
+        '</td>' +
+        '<td class="num ' +
+        pCls(b.profit) +
+        '">' +
+        htmlEscape(moneySigned(b.profit)) +
+        '</td>' +
+        '<td class="num ' +
+        pCls(b.roi) +
+        '">' +
+        (b.roi > 0 ? '+' : '') +
+        percent(b.roi) +
+        '</td>' +
+        '<td class="num ' +
+        pCls(b.evSum) +
+        '">' +
+        htmlEscape(moneySigned(b.evSum)) +
+        '</td></tr>',
     )
     .join('');
 
   return shell('gsBuilder Dossier ' + player.playerId, topbar, [
     '<div class="hero">',
-    '<h1>' + htmlEscape(player.playerId) + ' ' + severityBadge(player.severity) + ' <span class="badge badge-watch">gsBuilder (PPM)</span></h1>',
-    '<p class="subhead">Domain <code>' + AUDIT_DOMAINS.gsbuilder.managerToolsHost + '</code> · Agent <b>' + htmlEscape(player.agent) + '</b>' +
+    '<h1>' +
+      htmlEscape(player.playerId) +
+      ' ' +
+      severityBadge(player.severity) +
+      ' <span class="badge badge-watch">gsBuilder (PPM)</span></h1>',
+    '<p class="subhead">Domain <code>' +
+      AUDIT_DOMAINS.gsbuilder.managerToolsHost +
+      '</code> · Agent <b>' +
+      htmlEscape(player.agent) +
+      '</b>' +
       (player.primaryProfile ? ' · <code>' + htmlEscape(player.primaryProfile) + '</code>' : '') +
-      ' · Top Event <span class="copy-id" data-copy="' + htmlEscape(player.topEventId) + '"><code>' + htmlEscape(player.topEventId || '—') + '</code></span>' + eventMtLinkHtml(player.topEventId) + ' · ' +
-      htmlEscape(player.topSport) + ' / ' + htmlEscape(player.topLeague) + ' · <code>' + htmlEscape(player.topMarketId) + '</code> <span class="pill">' + htmlEscape(player.topMarketKind) + '</span> ' + htmlEscape(player.topMarket) + '</p>',
+      ' · Top Event <span class="copy-id" data-copy="' +
+      htmlEscape(player.topEventId) +
+      '"><code>' +
+      htmlEscape(player.topEventId || '—') +
+      '</code></span>' +
+      eventMtLinkHtml(player.topEventId) +
+      ' · ' +
+      htmlEscape(player.topSport) +
+      ' / ' +
+      htmlEscape(player.topLeague) +
+      ' · <code>' +
+      htmlEscape(player.topMarketId) +
+      '</code> <span class="pill">' +
+      htmlEscape(player.topMarketKind) +
+      '</span> ' +
+      htmlEscape(player.topMarket) +
+      '</p>',
     '<div style="margin-top:8px">' + flagPills(player.flags) + '</div>',
     '</div>',
 
     '<div class="cards" id="overview">',
-    '<div class="card card-accent"><span class="card-label">gsBuilder Legs / Tickets</span><b>' + player.legs + ' / ' + player.tickets + '</b><span class="card-sub">' + player.wins + 'W–' + player.losses + 'L · exp ' + num(player.expectedWins, 1) + 'W</span></div>',
-    '<div class="card card-pos"><span class="card-label">gsBuilder Profit</span><b class="' + pCls(player.profit) + '">' + htmlEscape(moneySigned(player.profit)) + '</b><span class="card-sub">ROI ' + (player.roi > 0 ? '+' : '') + percent(player.roi) + ' · Risk ' + htmlEscape(money(player.risk)) + '</span></div>',
-    '<div class="card ' + (player.topWinShare >= 0.5 ? 'card-warn' : 'card-pos') + '"><span class="card-label">Profit ex-Top Leg</span><b class="' + pCls(player.profitExTopLeg) + '">' + htmlEscape(moneySigned(player.profitExTopLeg)) + '</b><span class="card-sub">Max win ' + htmlEscape(money(player.maxWin)) + ' (' + percent(player.topWinShare) + ')</span></div>',
-    '<div class="card card-neg"><span class="card-label">Win Z / Profit Z</span><b>' + num(player.winZ, 2) + ' / ' + num(player.profitZ, 2) + '</b><span class="card-sub">EV-Alpha Z ' + num(player.evAlphaZ, 2) + ' · CUSUM ' + num(player.cusumWinRatio, 2) + ' · Q ' + num(player.winQ, 4) + '</span></div>',
-    '<div class="card card-warn"><span class="card-label">Bookmaker EV / Alpha</span><b>' + htmlEscape(moneySigned(player.evSum)) + '</b><span class="card-sub">Alpha ' + htmlEscape(moneySigned(player.alphaOverEv)) + ' · ' + player.positiveEvLegs + ' +EV legs (' + percent(player.positiveEvShare) + ')</span></div>',
-    '<div class="card"><span class="card-label">Avg / Median Odds</span><b>' + num(player.avgOdds, 2) + ' / ' + num(player.medianOdds, 2) + '</b><span class="card-sub">Parlay ' + percent(player.parlayShare) + ' · Avg stake ' + htmlEscape(money(player.avgStake)) + '</span></div>',
-    '<div class="card card-watch"><span class="card-label">gsLive / Combined</span><b class="' + pCls(player.combinedProfit) + '">' + htmlEscape(moneySigned(player.combinedProfit)) + '</b><span class="card-sub">gsLive ' + (player.gsliveSeverity === 'not_in_gslive' ? 'none' : htmlEscape(moneySigned(player.gsliveProfit)) + ' (' + htmlEscape(player.gsliveSeverity) + ')') + '</span></div>',
+    '<div class="card card-accent"><span class="card-label">gsBuilder Legs / Tickets</span><b>' +
+      player.legs +
+      ' / ' +
+      player.tickets +
+      '</b><span class="card-sub">' +
+      player.wins +
+      'W–' +
+      player.losses +
+      'L · exp ' +
+      num(player.expectedWins, 1) +
+      'W</span></div>',
+    '<div class="card card-pos"><span class="card-label">gsBuilder Profit</span><b class="' +
+      pCls(player.profit) +
+      '">' +
+      htmlEscape(moneySigned(player.profit)) +
+      '</b><span class="card-sub">ROI ' +
+      (player.roi > 0 ? '+' : '') +
+      percent(player.roi) +
+      ' · Risk ' +
+      htmlEscape(money(player.risk)) +
+      '</span></div>',
+    '<div class="card ' +
+      (player.topWinShare >= 0.5 ? 'card-warn' : 'card-pos') +
+      '"><span class="card-label">Profit ex-Top Leg</span><b class="' +
+      pCls(player.profitExTopLeg) +
+      '">' +
+      htmlEscape(moneySigned(player.profitExTopLeg)) +
+      '</b><span class="card-sub">Max win ' +
+      htmlEscape(money(player.maxWin)) +
+      ' (' +
+      percent(player.topWinShare) +
+      ')</span></div>',
+    '<div class="card card-neg"><span class="card-label">Win Z / Profit Z</span><b>' +
+      num(player.winZ, 2) +
+      ' / ' +
+      num(player.profitZ, 2) +
+      '</b><span class="card-sub">EV-Alpha Z ' +
+      num(player.evAlphaZ, 2) +
+      ' · CUSUM ' +
+      num(player.cusumWinRatio, 2) +
+      ' · Q ' +
+      num(player.winQ, 4) +
+      '</span></div>',
+    '<div class="card card-warn"><span class="card-label">Bookmaker EV / Alpha</span><b>' +
+      htmlEscape(moneySigned(player.evSum)) +
+      '</b><span class="card-sub">Alpha ' +
+      htmlEscape(moneySigned(player.alphaOverEv)) +
+      ' · ' +
+      player.positiveEvLegs +
+      ' +EV legs (' +
+      percent(player.positiveEvShare) +
+      ')</span></div>',
+    '<div class="card"><span class="card-label">Avg / Median Odds</span><b>' +
+      num(player.avgOdds, 2) +
+      ' / ' +
+      num(player.medianOdds, 2) +
+      '</b><span class="card-sub">Parlay ' +
+      percent(player.parlayShare) +
+      ' · Avg stake ' +
+      htmlEscape(money(player.avgStake)) +
+      '</span></div>',
+    '<div class="card card-watch"><span class="card-label">gsLive / Combined</span><b class="' +
+      pCls(player.combinedProfit) +
+      '">' +
+      htmlEscape(moneySigned(player.combinedProfit)) +
+      '</b><span class="card-sub">gsLive ' +
+      (player.gsliveSeverity === 'not_in_gslive'
+        ? 'none'
+        : htmlEscape(moneySigned(player.gsliveProfit)) +
+          ' (' +
+          htmlEscape(player.gsliveSeverity) +
+          ')') +
+      '</span></div>',
     '</div>',
 
     '<section id="charts"><div class="grid-2">' +
@@ -995,8 +1667,18 @@ export function buildPpmDossierHtml(
 
     '<section id="profile"><h2>Forensic profile</h2><div class="grid-2">' +
       renderKvCard('Identity, Concentration & Activity', [
-        { label: 'Player / Agent', html: '<b>' + htmlEscape(player.playerId) + '</b> <span class="muted">·</span> ' + htmlEscape(player.agent) },
-        { label: 'gsBuilder Severity', html: severityBadge(player.severity) + ' ' + flagPills(player.qualificationChannels) },
+        {
+          label: 'Player / Agent',
+          html:
+            '<b>' +
+            htmlEscape(player.playerId) +
+            '</b> <span class="muted">·</span> ' +
+            htmlEscape(player.agent),
+        },
+        {
+          label: 'gsBuilder Severity',
+          html: severityBadge(player.severity) + ' ' + flagPills(player.qualificationChannels),
+        },
         ...(player.primaryProfile
           ? [
               {
@@ -1021,20 +1703,134 @@ export function buildPpmDossierHtml(
               },
             ]
           : []),
-        { label: 'Top Event ID', html: '<span class="copy-id" data-copy="' + htmlEscape(player.topEventId) + '"><code>' + htmlEscape(player.topEventId || '—') + '</code></span>' + eventMtLinkHtml(player.topEventId) },
-        { label: 'Top Sport / League', html: '<b>' + htmlEscape(player.topSport) + '</b> <span class="muted">/</span> ' + htmlEscape(player.topLeague) },
-        { label: 'Top Market', html: '<code>' + htmlEscape(player.topMarketId) + '</code> <span class="pill">' + htmlEscape(player.topMarketKind) + '</span> ' + htmlEscape(player.topMarket) },
-        { label: 'Active Window', html: htmlEscape((player.firstBetAt.slice(0, 10) || '—') + ' → ' + (player.lastBetAt.slice(0, 10) || '—')) + ' <span class="muted">(' + player.activeDays + 'd · ' + player.distinctEvents + ' events)</span>' },
-        { label: 'Parlay vs Straight', html: '<b>' + percent(player.parlayShare) + '</b> parlay legs' },
+        {
+          label: 'Top Event ID',
+          html:
+            '<span class="copy-id" data-copy="' +
+            htmlEscape(player.topEventId) +
+            '"><code>' +
+            htmlEscape(player.topEventId || '—') +
+            '</code></span>' +
+            eventMtLinkHtml(player.topEventId),
+        },
+        {
+          label: 'Top Sport / League',
+          html:
+            '<b>' +
+            htmlEscape(player.topSport) +
+            '</b> <span class="muted">/</span> ' +
+            htmlEscape(player.topLeague),
+        },
+        {
+          label: 'Top Market',
+          html:
+            '<code>' +
+            htmlEscape(player.topMarketId) +
+            '</code> <span class="pill">' +
+            htmlEscape(player.topMarketKind) +
+            '</span> ' +
+            htmlEscape(player.topMarket),
+        },
+        {
+          label: 'Active Window',
+          html:
+            htmlEscape(
+              (player.firstBetAt.slice(0, 10) || '—') +
+                ' → ' +
+                (player.lastBetAt.slice(0, 10) || '—'),
+            ) +
+            ' <span class="muted">(' +
+            player.activeDays +
+            'd · ' +
+            player.distinctEvents +
+            ' events)</span>',
+        },
+        {
+          label: 'Parlay vs Straight',
+          html: '<b>' + percent(player.parlayShare) + '</b> parlay legs',
+        },
       ]) +
       renderKvCard('Stake, Pricing & Bookmaker EV', [
-        { label: 'Risk / Profit / ROI', html: htmlEscape(money(player.risk)) + ' / <b class="' + pCls(player.profit) + '">' + htmlEscape(moneySigned(player.profit)) + '</b> / <b class="' + pCls(player.roi) + '">' + (player.roi > 0 ? '+' : '') + percent(player.roi) + '</b>' },
-        { label: 'Profit ex-Top Leg', html: '<b class="' + pCls(player.profitExTopLeg) + '">' + htmlEscape(moneySigned(player.profitExTopLeg)) + '</b>' },
-        { label: 'Top-Win Share / Streaks', html: miniBar(player.topWinShare, player.topWinShare >= 0.5 ? 'warn' : 'accent') + ' <span class="muted">· ' + player.longestWinStreak + 'W max / ' + player.currentWinStreak + 'W cur</span>' },
-        { label: 'Bookmaker EV / Alpha', html: htmlEscape(moneySigned(player.evSum)) + ' <span class="muted">· Alpha</span> <b class="' + pCls(player.alphaOverEv) + '">' + htmlEscape(moneySigned(player.alphaOverEv)) + '</b> <span class="muted">(Z ' + num(player.evAlphaZ, 2) + ')</span>' },
-        { label: 'Positive-EV Legs', html: '<b>' + player.positiveEvLegs + '</b> / ' + player.legs + ' (' + percent(player.positiveEvShare) + ')' },
-        { label: 'Avg Stake / Odds', html: htmlEscape(money(player.avgStake)) + ' <span class="muted">·</span> ' + num(player.avgOdds, 2) + ' avg / ' + num(player.medianOdds, 2) + ' med' },
-        { label: 'Cross-Platform & Peers', html: 'gsLive: <b>' + (player.gsliveSeverity === 'not_in_gslive' ? 'none' : htmlEscape(moneySigned(player.gsliveProfit))) + '</b> · Same-agent peers: ' + peerLinks(player.sameAgentPeers) + ' · Issues: <b>' + playerIssues.length + '</b>' },
+        {
+          label: 'Risk / Profit / ROI',
+          html:
+            htmlEscape(money(player.risk)) +
+            ' / <b class="' +
+            pCls(player.profit) +
+            '">' +
+            htmlEscape(moneySigned(player.profit)) +
+            '</b> / <b class="' +
+            pCls(player.roi) +
+            '">' +
+            (player.roi > 0 ? '+' : '') +
+            percent(player.roi) +
+            '</b>',
+        },
+        {
+          label: 'Profit ex-Top Leg',
+          html:
+            '<b class="' +
+            pCls(player.profitExTopLeg) +
+            '">' +
+            htmlEscape(moneySigned(player.profitExTopLeg)) +
+            '</b>',
+        },
+        {
+          label: 'Top-Win Share / Streaks',
+          html:
+            miniBar(player.topWinShare, player.topWinShare >= 0.5 ? 'warn' : 'accent') +
+            ' <span class="muted">· ' +
+            player.longestWinStreak +
+            'W max / ' +
+            player.currentWinStreak +
+            'W cur</span>',
+        },
+        {
+          label: 'Bookmaker EV / Alpha',
+          html:
+            htmlEscape(moneySigned(player.evSum)) +
+            ' <span class="muted">· Alpha</span> <b class="' +
+            pCls(player.alphaOverEv) +
+            '">' +
+            htmlEscape(moneySigned(player.alphaOverEv)) +
+            '</b> <span class="muted">(Z ' +
+            num(player.evAlphaZ, 2) +
+            ')</span>',
+        },
+        {
+          label: 'Positive-EV Legs',
+          html:
+            '<b>' +
+            player.positiveEvLegs +
+            '</b> / ' +
+            player.legs +
+            ' (' +
+            percent(player.positiveEvShare) +
+            ')',
+        },
+        {
+          label: 'Avg Stake / Odds',
+          html:
+            htmlEscape(money(player.avgStake)) +
+            ' <span class="muted">·</span> ' +
+            num(player.avgOdds, 2) +
+            ' avg / ' +
+            num(player.medianOdds, 2) +
+            ' med',
+        },
+        {
+          label: 'Cross-Platform & Peers',
+          html:
+            'gsLive: <b>' +
+            (player.gsliveSeverity === 'not_in_gslive'
+              ? 'none'
+              : htmlEscape(moneySigned(player.gsliveProfit))) +
+            '</b> · Same-agent peers: ' +
+            peerLinks(player.sameAgentPeers) +
+            ' · Issues: <b>' +
+            playerIssues.length +
+            '</b>',
+        },
       ]) +
       '</div></section>',
 
@@ -1089,9 +1885,13 @@ export function buildPpmDossierHtml(
       '<th class="sortable num" data-col="5" data-type="num">Profit<span class="sort-ind"></span></th>' +
       '<th class="sortable num" data-col="6" data-type="num">ROI<span class="sort-ind"></span></th>' +
       '<th class="sortable num" data-col="7" data-type="num">Book EV<span class="sort-ind"></span></th>' +
-      '</tr></thead><tbody>' + bucketRowsHtml + '</tbody></table></div></section>',
+      '</tr></thead><tbody>' +
+      bucketRowsHtml +
+      '</tbody></table></div></section>',
 
-    '<section id="evidence"><h2>gsBuilder (PPM) leg evidence <span class="muted" style="font-size:13px;font-weight:400">(' + legs.length + ' scored legs, chronological)</span></h2>' +
+    '<section id="evidence"><h2>gsBuilder (PPM) leg evidence <span class="muted" style="font-size:13px;font-weight:400">(' +
+      legs.length +
+      ' scored legs, chronological)</span></h2>' +
       outcomeStrip +
       '<div class="grid-4">' +
       renderBreakdownCard('By Sport', legs, (l) => l.sport) +
@@ -1108,8 +1908,14 @@ export function buildPpmDossierHtml(
       '<button type="button" class="filter-btn" data-filter-val="loss">Loss</button>' +
       '<button type="button" class="filter-btn" data-filter-val="posev">+EV Only</button>' +
       '</div>' +
-      '<button type="button" class="export-btn" data-export-for="ppm-evidence" data-export-name="' + htmlEscape(safeFileName(player.playerId)) + '-gsbuilder-evidence.csv">Export visible CSV</button>' +
-      '<span class="row-count muted" data-count-for="ppm-evidence">Showing ' + legs.length + ' of ' + legs.length + '</span></div>' +
+      '<button type="button" class="export-btn" data-export-for="ppm-evidence" data-export-name="' +
+      htmlEscape(safeFileName(player.playerId)) +
+      '-gsbuilder-evidence.csv">Export visible CSV</button>' +
+      '<span class="row-count muted" data-count-for="ppm-evidence">Showing ' +
+      legs.length +
+      ' of ' +
+      legs.length +
+      '</span></div>' +
       '<div class="table-wrap"><table id="ppm-evidence" data-table><thead><tr>' +
       '<th class="sortable" data-col="0" data-type="text">Bet time<span class="sort-ind"></span></th>' +
       '<th class="sortable" data-col="1" data-type="text">Grade time<span class="sort-ind"></span></th>' +
@@ -1130,7 +1936,9 @@ export function buildPpmDossierHtml(
       '<th class="sortable num" data-col="16" data-type="num">EV<span class="sort-ind"></span></th>' +
       '<th class="sortable" data-col="17" data-type="text">Outcome<span class="sort-ind"></span></th>' +
       '<th class="sortable num" data-col="18" data-type="num">Win Z Δ<span class="sort-ind"></span></th>' +
-      '</tr></thead><tbody>' + evRowsHtml + '</tbody></table></div></section>',
+      '</tr></thead><tbody>' +
+      evRowsHtml +
+      '</tbody></table></div></section>',
   ]);
 }
 
@@ -1148,16 +1956,26 @@ export function buildPpmDossierIndexHtml(
     (r) => gsliveDossierSet.has(r.sharpPlayerId) || gsliveDossierSet.has(r.peerPlayerId),
   ).length;
   const gsbuilderOnlyLinksCount = coBetLinks.length - crossDomainLinksCount;
-  const chLinked = sharp.filter((p) => p.qualificationChannels.includes('syndicate_linked_peer')).length;
+  const chLinked = sharp.filter((p) =>
+    p.qualificationChannels.includes('syndicate_linked_peer'),
+  ).length;
   const highCount = sharp.filter((p) => p.severity === 'high').length;
   const medCount = sharp.filter((p) => p.severity === 'medium').length;
   const lowCount = sharp.filter((p) => p.severity === 'low').length;
   const watchCount = sharp.filter((p) => p.severity === 'watch').length;
-  const chStat = sharp.filter((p) => p.qualificationChannels.includes('stat_edge') || p.qualificationChannels.includes('near_threshold_z')).length;
+  const chStat = sharp.filter(
+    (p) =>
+      p.qualificationChannels.includes('stat_edge') ||
+      p.qualificationChannels.includes('near_threshold_z'),
+  ).length;
   const chLowLeg = sharp.filter((p) => p.qualificationChannels.includes('low_leg_high_z')).length;
-  const chProfit = sharp.filter((p) => p.qualificationChannels.includes('high_persistent_profit')).length;
+  const chProfit = sharp.filter((p) =>
+    p.qualificationChannels.includes('high_persistent_profit'),
+  ).length;
   const chEv = sharp.filter((p) => p.qualificationChannels.includes('ev_hunter')).length;
-  const chGs = sharp.filter((p) => p.qualificationChannels.includes('gslive_flagged_overlap')).length;
+  const chGs = sharp.filter((p) =>
+    p.qualificationChannels.includes('gslive_flagged_overlap'),
+  ).length;
   const totalProfit = sharp.reduce((s, p) => s + p.profit, 0);
   const totalExTop = sharp.reduce((s, p) => s + p.profitExTopLeg, 0);
   const totalEv = sharp.reduce((s, p) => s + p.evSum, 0);
@@ -1181,7 +1999,11 @@ export function buildPpmDossierIndexHtml(
   }
   const agentClusters = [...byAgent.entries()]
     .filter(([, members]) => members.length >= 2)
-    .sort((a, b) => b[1].length - a[1].length || b[1].reduce((s, m) => s + m.profit, 0) - a[1].reduce((s, m) => s + m.profit, 0));
+    .sort(
+      (a, b) =>
+        b[1].length - a[1].length ||
+        b[1].reduce((s, m) => s + m.profit, 0) - a[1].reduce((s, m) => s + m.profit, 0),
+    );
 
   const clusterCardsHtml = agentClusters
     .map(([agent, members]) => {
@@ -1192,19 +2014,45 @@ export function buildPpmDossierIndexHtml(
         .map(
           (m) =>
             '<div class="ring-member">' +
-            '<a class="player-link" href="' + htmlEscape(safeFileName(m.playerId)) + '.html">' + htmlEscape(m.playerId) + '</a> ' +
+            '<a class="player-link" href="' +
+            htmlEscape(safeFileName(m.playerId)) +
+            '.html">' +
+            htmlEscape(m.playerId) +
+            '</a> ' +
             severityBadge(m.severity) +
-            ' <span class="muted">' + m.legs + 'L' + (m.positiveEvLegs > 0 ? ' · ' + m.positiveEvLegs + '+EV' : '') + '</span>' +
-            '<span class="ring-profit ' + pCls(m.profit) + '">' + htmlEscape(moneySigned(m.profit)) + '</span></div>',
+            ' <span class="muted">' +
+            m.legs +
+            'L' +
+            (m.positiveEvLegs > 0 ? ' · ' + m.positiveEvLegs + '+EV' : '') +
+            '</span>' +
+            '<span class="ring-profit ' +
+            pCls(m.profit) +
+            '">' +
+            htmlEscape(moneySigned(m.profit)) +
+            '</span></div>',
         )
         .join('');
       return (
         '<div class="ring-card">' +
-        '<div class="ring-head"><div><span class="muted">Agent</span> <b>' + htmlEscape(agent) + '</b></div>' +
-        '<span class="badge badge-watch">' + members.length + ' profiles</span></div>' +
-        '<div class="ring-members">' + memHtml + '</div>' +
-        '<div class="ring-foot muted"><span>' + sumLegs + ' legs · ' + sumPosEv + ' +EV</span>' +
-        '<span>Combined: <b class="' + pCls(sumProfit) + '">' + htmlEscape(moneySigned(sumProfit)) + '</b></span></div></div>'
+        '<div class="ring-head"><div><span class="muted">Agent</span> <b>' +
+        htmlEscape(agent) +
+        '</b></div>' +
+        '<span class="badge badge-watch">' +
+        members.length +
+        ' profiles</span></div>' +
+        '<div class="ring-members">' +
+        memHtml +
+        '</div>' +
+        '<div class="ring-foot muted"><span>' +
+        sumLegs +
+        ' legs · ' +
+        sumPosEv +
+        ' +EV</span>' +
+        '<span>Combined: <b class="' +
+        pCls(sumProfit) +
+        '">' +
+        htmlEscape(moneySigned(sumProfit)) +
+        '</b></span></div></div>'
       );
     })
     .join('');
@@ -1213,8 +2061,14 @@ export function buildPpmDossierIndexHtml(
     '<header class="topbar"><div class="topbar-inner">' +
     '<div class="brand"><span class="brand-dot"></span><a href="../index.html#gsbuilder" style="color:inherit">Betting Audit</a> <span class="muted">/</span> gsBuilder Sharp Dossiers Showcase</div>' +
     '<nav class="nav-links">' +
-    (agentClusters.length > 0 ? '<a href="#clusters">Agent Clusters (' + agentClusters.length + ')</a>' : '') +
-    (coBetLinks.length > 0 ? '<a href="#linkage" style="color:var(--warn)">Co-Bet &amp; IP Linkage (' + coBetLinks.length + ')</a>' : '') +
+    (agentClusters.length > 0
+      ? '<a href="#clusters">Agent Clusters (' + agentClusters.length + ')</a>'
+      : '') +
+    (coBetLinks.length > 0
+      ? '<a href="#linkage" style="color:var(--warn)">Co-Bet &amp; IP Linkage (' +
+        coBetLinks.length +
+        ')</a>'
+      : '') +
     '<a href="#spotlight">Spotlight Cards</a>' +
     '<a href="#comparison">Ex-Top Comparison</a>' +
     '<a href="#matrix">Full Matrix</a>' +
@@ -1227,28 +2081,85 @@ export function buildPpmDossierIndexHtml(
       const pLegs = legsByPlayer.get(p.playerId) ?? [];
       const href = htmlEscape(safeFileName(p.playerId)) + '.html';
       return (
-        '<div class="spot-card" data-severity="' + htmlEscape(p.severity) + '" data-channels="' + htmlEscape(p.qualificationChannels) + '">' +
+        '<div class="spot-card" data-severity="' +
+        htmlEscape(p.severity) +
+        '" data-channels="' +
+        htmlEscape(p.qualificationChannels) +
+        '">' +
         '<div class="spot-head">' +
-        '<div><div class="spot-title"><a href="' + href + '">' + htmlEscape(p.playerId) + '</a> ' + severityBadge(p.severity) + '</div>' +
-        '<div class="spot-meta">Agent <b>' + htmlEscape(p.agent) + '</b> · ' + htmlEscape(p.topSport) + ' / ' + htmlEscape(p.topLeague) + '</div></div>' +
-        '<div style="text-align:right"><b class="' + pCls(p.profit) + '" style="font-size:17px">' + htmlEscape(moneySigned(p.profit)) + '</b><div class="spot-meta">' + (p.roi > 0 ? '+' : '') + percent(p.roi) + ' ROI</div></div>' +
+        '<div><div class="spot-title"><a href="' +
+        href +
+        '">' +
+        htmlEscape(p.playerId) +
+        '</a> ' +
+        severityBadge(p.severity) +
+        '</div>' +
+        '<div class="spot-meta">Agent <b>' +
+        htmlEscape(p.agent) +
+        '</b> · ' +
+        htmlEscape(p.topSport) +
+        ' / ' +
+        htmlEscape(p.topLeague) +
+        '</div></div>' +
+        '<div style="text-align:right"><b class="' +
+        pCls(p.profit) +
+        '" style="font-size:17px">' +
+        htmlEscape(moneySigned(p.profit)) +
+        '</b><div class="spot-meta">' +
+        (p.roi > 0 ? '+' : '') +
+        percent(p.roi) +
+        ' ROI</div></div>' +
         '</div>' +
         renderSparklineSvg(pLegs) +
         '<div class="spot-kpis">' +
-        '<div class="spot-kpi"><span>Legs / W-L</span><b>' + p.legs + ' (' + p.wins + '-' + p.losses + ')</b></div>' +
-        '<div class="spot-kpi"><span>Win Z / Prof Z</span><b class="' + zCls(Math.max(p.winZ, p.profitZ)) + '">' + num(p.winZ, 2) + ' / ' + num(p.profitZ, 2) + '</b></div>' +
-        '<div class="spot-kpi"><span>Ex-Top / +EV</span><b>' + htmlEscape(moneySigned(p.profitExTopLeg)) + ' · ' + p.positiveEvLegs + '+EV</b></div>' +
+        '<div class="spot-kpi"><span>Legs / W-L</span><b>' +
+        p.legs +
+        ' (' +
+        p.wins +
+        '-' +
+        p.losses +
+        ')</b></div>' +
+        '<div class="spot-kpi"><span>Win Z / Prof Z</span><b class="' +
+        zCls(Math.max(p.winZ, p.profitZ)) +
+        '">' +
+        num(p.winZ, 2) +
+        ' / ' +
+        num(p.profitZ, 2) +
+        '</b></div>' +
+        '<div class="spot-kpi"><span>Ex-Top / +EV</span><b>' +
+        htmlEscape(moneySigned(p.profitExTopLeg)) +
+        ' · ' +
+        p.positiveEvLegs +
+        '+EV</b></div>' +
         '</div>' +
-        '<div class="spot-meta">Top: <code>' + htmlEscape(p.topMarketId) + '</code> <span class="pill">' + htmlEscape(p.topMarketKind) + '</span> ' + htmlEscape(p.topMarket) + ' · Ev <code>' + htmlEscape(p.topEventId || '—') + '</code>' + eventMtLinkHtml(p.topEventId) + '</div>' +
-        '<div>' + flagPills(p.qualificationChannels) + '</div>' +
+        '<div class="spot-meta">Top: <code>' +
+        htmlEscape(p.topMarketId) +
+        '</code> <span class="pill">' +
+        htmlEscape(p.topMarketKind) +
+        '</span> ' +
+        htmlEscape(p.topMarket) +
+        ' · Ev <code>' +
+        htmlEscape(p.topEventId || '—') +
+        '</code>' +
+        eventMtLinkHtml(p.topEventId) +
+        '</div>' +
+        '<div>' +
+        flagPills(p.qualificationChannels) +
+        '</div>' +
         '<div class="spot-foot">' +
         '<span class="muted">gsLive: ' +
         (p.gsliveSeverity === 'not_in_gslive'
           ? 'gsBuilder-only'
-          : '<b class="' + pCls(p.gsliveProfit) + '">' + htmlEscape(moneySigned(p.gsliveProfit)) + '</b>') +
+          : '<b class="' +
+            pCls(p.gsliveProfit) +
+            '">' +
+            htmlEscape(moneySigned(p.gsliveProfit)) +
+            '</b>') +
         (p.sameAgentPeers ? ' · <span class="pill pill-warn">agent peer</span>' : '') +
         '</span>' +
-        '<a class="spot-cta" href="' + href + '">Open Dossier →</a>' +
+        '<a class="spot-cta" href="' +
+        href +
+        '">Open Dossier →</a>' +
         '</div></div>'
       );
     })
@@ -1258,17 +2169,38 @@ export function buildPpmDossierIndexHtml(
     .filter((p) => p.profit > 0)
     .sort((a, b) => b.profit - a.profit)
     .slice(0, 30);
-  const maxAbs = Math.max(...topProfitProfiles.flatMap((p) => [Math.abs(p.profit), Math.abs(p.profitExTopLeg)]), 1);
+  const maxAbs = Math.max(
+    ...topProfitProfiles.flatMap((p) => [Math.abs(p.profit), Math.abs(p.profitExTopLeg)]),
+    1,
+  );
   const cmpRows = topProfitProfiles
     .map((p) => {
       const pPct = Math.max(2, round((Math.max(0, p.profit) / maxAbs) * 100, 1));
       const exPct = Math.max(2, round((Math.abs(p.profitExTopLeg) / maxAbs) * 100, 1));
       return (
         '<div class="cmp-row">' +
-        '<div class="cmp-name"><a class="player-link" href="' + htmlEscape(safeFileName(p.playerId)) + '.html">' + htmlEscape(p.playerId) + '</a> ' + severityBadge(p.severity) + '</div>' +
+        '<div class="cmp-name"><a class="player-link" href="' +
+        htmlEscape(safeFileName(p.playerId)) +
+        '.html">' +
+        htmlEscape(p.playerId) +
+        '</a> ' +
+        severityBadge(p.severity) +
+        '</div>' +
         '<div class="cmp-bars">' +
-        '<div class="cmp-track"><div class="cmp-fill cmp-total" style="width:' + pPct + '%"></div><span class="cmp-txt">' + htmlEscape(moneySigned(p.profit)) + '</span></div>' +
-        '<div class="cmp-track"><div class="cmp-fill ' + (p.profitExTopLeg >= 0 ? (p.topWinShare >= 0.5 ? 'cmp-warn' : 'cmp-ex') : 'cmp-neg') + '" style="width:' + exPct + '%"></div><span class="cmp-txt">' + htmlEscape(moneySigned(p.profitExTopLeg)) + ' ex-top (' + percent(p.topWinShare) + ' max)</span></div>' +
+        '<div class="cmp-track"><div class="cmp-fill cmp-total" style="width:' +
+        pPct +
+        '%"></div><span class="cmp-txt">' +
+        htmlEscape(moneySigned(p.profit)) +
+        '</span></div>' +
+        '<div class="cmp-track"><div class="cmp-fill ' +
+        (p.profitExTopLeg >= 0 ? (p.topWinShare >= 0.5 ? 'cmp-warn' : 'cmp-ex') : 'cmp-neg') +
+        '" style="width:' +
+        exPct +
+        '%"></div><span class="cmp-txt">' +
+        htmlEscape(moneySigned(p.profitExTopLeg)) +
+        ' ex-top (' +
+        percent(p.topWinShare) +
+        ' max)</span></div>' +
         '</div></div>'
       );
     })
@@ -1277,52 +2209,180 @@ export function buildPpmDossierIndexHtml(
   const matrixRows = sharp
     .map(
       (p) =>
-        '<tr data-severity="' + htmlEscape(p.severity) + '" data-channels="' + htmlEscape(p.qualificationChannels) + '" data-bet="' + p.risk + '" data-result="' + p.profit + '" data-ev="' + p.evSum + '" data-outcome="' + (p.profit > 0 ? 'win' : 'loss') + '">' +
-        '<td><a class="player-link" href="' + htmlEscape(safeFileName(p.playerId)) + '.html">' + htmlEscape(p.playerId) + '</a></td>' +
-        '<td>' + htmlEscape(p.agent) + '</td>' +
-        '<td>' + severityBadge(p.severity) + '</td>' +
-        '<td>' + flagPills(p.qualificationChannels) + '</td>' +
-        '<td><span class="copy-id" data-copy="' + htmlEscape(p.topEventId) + '">' + htmlEscape(p.topEventId || '—') + '</span>' + eventMtLinkHtml(p.topEventId) + '</td>' +
-        '<td>' + htmlEscape(p.topSport) + ' <span class="muted">/ ' + htmlEscape(p.topLeague) + '</span></td>' +
-        '<td class="num" data-sort="' + htmlEscape(p.topMarketId) + '"><code>' + htmlEscape(p.topMarketId) + '</code></td>' +
-        '<td><span class="pill">' + htmlEscape(p.topMarketKind) + '</span> ' + htmlEscape(p.topMarket) + '</td>' +
-        '<td class="num">' + p.legs + '</td>' +
-        '<td class="num ' + pCls(p.profit) + '" data-sort="' + p.profit + '">' + htmlEscape(moneySigned(p.profit)) + '</td>' +
-        '<td class="num ' + pCls(p.profitExTopLeg) + '" data-sort="' + p.profitExTopLeg + '">' + htmlEscape(moneySigned(p.profitExTopLeg)) + '</td>' +
-        '<td class="num" data-sort="' + p.topWinShare + '">' + miniBar(p.topWinShare, p.topWinShare >= 0.5 ? 'warn' : 'accent') + '</td>' +
-        '<td class="num ' + zCls(p.winZ) + '" data-sort="' + p.winZ + '">' + num(p.winZ, 2) + '</td>' +
-        '<td class="num ' + zCls(p.profitZ) + '" data-sort="' + p.profitZ + '">' + num(p.profitZ, 2) + '</td>' +
-        '<td class="num ' + pCls(p.evSum) + '" data-sort="' + p.evSum + '">' + htmlEscape(moneySigned(p.evSum)) + '</td>' +
-        '<td class="num">' + p.positiveEvLegs + '</td>' +
-        '<td class="num">' + p.longestWinStreak + '</td>' +
-        '<td class="num ' + pCls(p.gsliveProfit) + '" data-sort="' + p.gsliveProfit + '">' +
+        '<tr data-severity="' +
+        htmlEscape(p.severity) +
+        '" data-channels="' +
+        htmlEscape(p.qualificationChannels) +
+        '" data-bet="' +
+        p.risk +
+        '" data-result="' +
+        p.profit +
+        '" data-ev="' +
+        p.evSum +
+        '" data-outcome="' +
+        (p.profit > 0 ? 'win' : 'loss') +
+        '">' +
+        '<td><a class="player-link" href="' +
+        htmlEscape(safeFileName(p.playerId)) +
+        '.html">' +
+        htmlEscape(p.playerId) +
+        '</a></td>' +
+        '<td>' +
+        htmlEscape(p.agent) +
+        '</td>' +
+        '<td>' +
+        severityBadge(p.severity) +
+        '</td>' +
+        '<td>' +
+        flagPills(p.qualificationChannels) +
+        '</td>' +
+        '<td><span class="copy-id" data-copy="' +
+        htmlEscape(p.topEventId) +
+        '">' +
+        htmlEscape(p.topEventId || '—') +
+        '</span>' +
+        eventMtLinkHtml(p.topEventId) +
+        '</td>' +
+        '<td>' +
+        htmlEscape(p.topSport) +
+        ' <span class="muted">/ ' +
+        htmlEscape(p.topLeague) +
+        '</span></td>' +
+        '<td class="num" data-sort="' +
+        htmlEscape(p.topMarketId) +
+        '"><code>' +
+        htmlEscape(p.topMarketId) +
+        '</code></td>' +
+        '<td><span class="pill">' +
+        htmlEscape(p.topMarketKind) +
+        '</span> ' +
+        htmlEscape(p.topMarket) +
+        '</td>' +
+        '<td class="num">' +
+        p.legs +
+        '</td>' +
+        '<td class="num ' +
+        pCls(p.profit) +
+        '" data-sort="' +
+        p.profit +
+        '">' +
+        htmlEscape(moneySigned(p.profit)) +
+        '</td>' +
+        '<td class="num ' +
+        pCls(p.profitExTopLeg) +
+        '" data-sort="' +
+        p.profitExTopLeg +
+        '">' +
+        htmlEscape(moneySigned(p.profitExTopLeg)) +
+        '</td>' +
+        '<td class="num" data-sort="' +
+        p.topWinShare +
+        '">' +
+        miniBar(p.topWinShare, p.topWinShare >= 0.5 ? 'warn' : 'accent') +
+        '</td>' +
+        '<td class="num ' +
+        zCls(p.winZ) +
+        '" data-sort="' +
+        p.winZ +
+        '">' +
+        num(p.winZ, 2) +
+        '</td>' +
+        '<td class="num ' +
+        zCls(p.profitZ) +
+        '" data-sort="' +
+        p.profitZ +
+        '">' +
+        num(p.profitZ, 2) +
+        '</td>' +
+        '<td class="num ' +
+        pCls(p.evSum) +
+        '" data-sort="' +
+        p.evSum +
+        '">' +
+        htmlEscape(moneySigned(p.evSum)) +
+        '</td>' +
+        '<td class="num">' +
+        p.positiveEvLegs +
+        '</td>' +
+        '<td class="num">' +
+        p.longestWinStreak +
+        '</td>' +
+        '<td class="num ' +
+        pCls(p.gsliveProfit) +
+        '" data-sort="' +
+        p.gsliveProfit +
+        '">' +
         (p.gsliveSeverity === 'not_in_gslive'
           ? '<span class="muted">gsBuilder-only</span>'
           : gsliveDossierSet.has(p.playerId)
-            ? '<a href="../dossiers/' + htmlEscape(safeFileName(p.playerId)) + '.html">' + htmlEscape(moneySigned(p.gsliveProfit)) + '</a>'
+            ? '<a href="../dossiers/' +
+              htmlEscape(safeFileName(p.playerId)) +
+              '.html">' +
+              htmlEscape(moneySigned(p.gsliveProfit)) +
+              '</a>'
             : htmlEscape(moneySigned(p.gsliveProfit))) +
         '</td>' +
-        '<td class="num ' + pCls(p.combinedProfit) + '" data-sort="' + p.combinedProfit + '">' + htmlEscape(moneySigned(p.combinedProfit)) + '</td>' +
-        '<td>' + flagPills(p.flags) + '</td></tr>',
+        '<td class="num ' +
+        pCls(p.combinedProfit) +
+        '" data-sort="' +
+        p.combinedProfit +
+        '">' +
+        htmlEscape(moneySigned(p.combinedProfit)) +
+        '</td>' +
+        '<td>' +
+        flagPills(p.flags) +
+        '</td></tr>',
     )
     .join('');
 
   return shell('gsBuilder Sharp Player Dossiers Showcase', topbar, [
     '<div class="hero">',
-    '<h1>gsBuilder Sharp Player Dossiers Showcase <span class="badge badge-watch">' + sharp.length + ' profiles</span></h1>',
-    '<p class="subhead">Domain: <code>' + AUDIT_DOMAINS.gsbuilder.managerToolsHost + '</code> (Props &amp; Parlays / PPM) · 5-channel multi-signal qualification (<b>Statistical Edge</b> Z≥2.0 / CUSUM, <b>Low-Leg High-Z Burst</b> 5–9 legs, <b>High Persistent Profit</b> ≥$1k / ≥$750 ex-top, <b>Bookmaker +EV Hunters</b>, and <b>Cross-Domain gsLive Flagged Overlap</b>) — 100% of profiles surfaced in <code>#gsbuilder</code> have an individual dossier.</p>',
+    '<h1>gsBuilder Sharp Player Dossiers Showcase <span class="badge badge-watch">' +
+      sharp.length +
+      ' profiles</span></h1>',
+    '<p class="subhead">Domain: <code>' +
+      AUDIT_DOMAINS.gsbuilder.managerToolsHost +
+      '</code> (Props &amp; Parlays / PPM) · 5-channel multi-signal qualification (<b>Statistical Edge</b> Z≥2.0 / CUSUM, <b>Low-Leg High-Z Burst</b> 5–9 legs, <b>High Persistent Profit</b> ≥$1k / ≥$750 ex-top, <b>Bookmaker +EV Hunters</b>, and <b>Cross-Domain gsLive Flagged Overlap</b>) — 100% of profiles surfaced in <code>#gsbuilder</code> have an individual dossier.</p>',
     '</div>',
 
     '<div class="cards">',
-    '<div class="card card-watch"><span class="card-label">gsBuilder Dossiers (All Tiers)</span><b>' + sharp.length + '</b><span class="card-sub">' + highCount + ' high · ' + medCount + ' med · ' + lowCount + ' low · ' + watchCount + ' watch</span></div>',
-    '<div class="card card-pos"><span class="card-label">Combined gsBuilder Profit</span><b class="' + pCls(totalProfit) + '">' + htmlEscape(moneySigned(totalProfit)) + '</b><span class="card-sub">Ex-top leg: ' + htmlEscape(moneySigned(totalExTop)) + '</span></div>',
-    '<div class="card card-warn"><span class="card-label">Book EV vs. Realized Alpha</span><b>' + htmlEscape(moneySigned(totalProfit - totalEv)) + '</b><span class="card-sub">Book EV ' + htmlEscape(moneySigned(totalEv)) + ' · ' + totalPosEvLegs + ' +EV legs</span></div>',
-    '<div class="card card-accent"><span class="card-label">Multi-Account Agent Clusters</span><b>' + agentClusters.length + '</b><span class="card-sub">' + agentPeerCount + ' profiles share agent with a peer</span></div>',
+    '<div class="card card-watch"><span class="card-label">gsBuilder Dossiers (All Tiers)</span><b>' +
+      sharp.length +
+      '</b><span class="card-sub">' +
+      highCount +
+      ' high · ' +
+      medCount +
+      ' med · ' +
+      lowCount +
+      ' low · ' +
+      watchCount +
+      ' watch</span></div>',
+    '<div class="card card-pos"><span class="card-label">Combined gsBuilder Profit</span><b class="' +
+      pCls(totalProfit) +
+      '">' +
+      htmlEscape(moneySigned(totalProfit)) +
+      '</b><span class="card-sub">Ex-top leg: ' +
+      htmlEscape(moneySigned(totalExTop)) +
+      '</span></div>',
+    '<div class="card card-warn"><span class="card-label">Book EV vs. Realized Alpha</span><b>' +
+      htmlEscape(moneySigned(totalProfit - totalEv)) +
+      '</b><span class="card-sub">Book EV ' +
+      htmlEscape(moneySigned(totalEv)) +
+      ' · ' +
+      totalPosEvLegs +
+      ' +EV legs</span></div>',
+    '<div class="card card-accent"><span class="card-label">Multi-Account Agent Clusters</span><b>' +
+      agentClusters.length +
+      '</b><span class="card-sub">' +
+      agentPeerCount +
+      ' profiles share agent with a peer</span></div>',
     '</div>',
 
     ...(agentClusters.length > 0
       ? [
-          '<section id="clusters"><h2>Same-Agent gsBuilder Clusters (' + agentClusters.length + ' rings)</h2>',
+          '<section id="clusters"><h2>Same-Agent gsBuilder Clusters (' +
+            agentClusters.length +
+            ' rings)</h2>',
           '<div class="ring-grid">' + clusterCardsHtml + '</div>',
           '</section>',
         ]
@@ -1383,22 +2443,36 @@ export function buildPpmDossierIndexHtml(
             '<input type="search" class="search-input" data-search-for="ppm-cobet-monitor" placeholder="Search sharp, peer, agent, IP, group, event ID…">' +
             '<div class="filter-group" data-filter-for="ppm-cobet-monitor" data-filter-attr="data-role">' +
             '<button type="button" class="filter-btn active" data-filter-val="all">All Timing</button>' +
-            '<button type="button" class="filter-btn" data-filter-val="peer_before_leader">Peer BEFORE (' + (coBetSummary?.peerBeforeLeaders ?? 0) + ')</button>' +
-            '<button type="button" class="filter-btn" data-filter-val="peer_after_follower">Peer AFTER (' + (coBetSummary?.peerAfterFollowers ?? 0) + ')</button>' +
-            '<button type="button" class="filter-btn" data-filter-val="simultaneous">Simultaneous (' + (coBetSummary?.simultaneousPairs ?? 0) + ')</button>' +
+            '<button type="button" class="filter-btn" data-filter-val="peer_before_leader">Peer BEFORE (' +
+            (coBetSummary?.peerBeforeLeaders ?? 0) +
+            ')</button>' +
+            '<button type="button" class="filter-btn" data-filter-val="peer_after_follower">Peer AFTER (' +
+            (coBetSummary?.peerAfterFollowers ?? 0) +
+            ')</button>' +
+            '<button type="button" class="filter-btn" data-filter-val="simultaneous">Simultaneous (' +
+            (coBetSummary?.simultaneousPairs ?? 0) +
+            ')</button>' +
             '<button type="button" class="filter-btn" data-filter-val="mixed">Mixed</button>' +
             '<button type="button" class="filter-btn" data-filter-val="ip_only">IP Only</button>' +
             '</div>' +
             '<div class="filter-group" data-filter-for="ppm-cobet-monitor" data-filter-attr="data-ip">' +
             '<button type="button" class="filter-btn active" data-filter-val="all">All Link Types</button>' +
-            '<button type="button" class="filter-btn" data-filter-val="dedicated_ip">Dedicated IP (' + (coBetSummary?.dedicatedIpMatches ?? 0) + ')</button>' +
-            '<button type="button" class="filter-btn" data-filter-val="relay_ip">Relay IP (' + (coBetSummary?.relayIpMatches ?? 0) + ')</button>' +
+            '<button type="button" class="filter-btn" data-filter-val="dedicated_ip">Dedicated IP (' +
+            (coBetSummary?.dedicatedIpMatches ?? 0) +
+            ')</button>' +
+            '<button type="button" class="filter-btn" data-filter-val="relay_ip">Relay IP (' +
+            (coBetSummary?.relayIpMatches ?? 0) +
+            ')</button>' +
             '<button type="button" class="filter-btn" data-filter-val="same_agent">Same Agent</button>' +
             '</div>' +
             '<div class="filter-group" data-filter-for="ppm-cobet-monitor" data-filter-attr="data-domain">' +
             '<button type="button" class="filter-btn active" data-filter-val="all">All Domains</button>' +
-            '<button type="button" class="filter-btn" data-filter-val="cross_domain">gsBuilder + gsLive (' + crossDomainLinksCount + ')</button>' +
-            '<button type="button" class="filter-btn" data-filter-val="gsbuilder_only">gsBuilder Only (' + gsbuilderOnlyLinksCount + ')</button>' +
+            '<button type="button" class="filter-btn" data-filter-val="cross_domain">gsBuilder + gsLive (' +
+            crossDomainLinksCount +
+            ')</button>' +
+            '<button type="button" class="filter-btn" data-filter-val="gsbuilder_only">gsBuilder Only (' +
+            gsbuilderOnlyLinksCount +
+            ')</button>' +
             '</div>' +
             '<button type="button" class="export-btn" data-export-for="ppm-cobet-monitor" data-export-name="gsbuilder-cobet-ip-linkage.csv">Export visible CSV</button>' +
             '<span class="row-count muted" data-count-for="ppm-cobet-monitor">Showing ' +
@@ -1445,39 +2519,85 @@ export function buildPpmDossierIndexHtml(
     '<div class="toolbar">' +
       '<input type="search" class="search-input" data-search-for="ppm-spotlight-grid" placeholder="Filter spotlight cards by player, agent, sport, market, event ID…">' +
       '<div class="filter-group" data-filter-for="ppm-spotlight-grid" data-filter-attr="data-severity">' +
-      '<button type="button" class="filter-btn active" data-filter-val="all">All (' + sharp.length + ')</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="high">High (' + highCount + ')</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="medium">Medium (' + medCount + ')</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="low">Low (' + lowCount + ')</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="watch">Watch (' + watchCount + ')</button>' +
+      '<button type="button" class="filter-btn active" data-filter-val="all">All (' +
+      sharp.length +
+      ')</button>' +
+      '<button type="button" class="filter-btn" data-filter-val="high">High (' +
+      highCount +
+      ')</button>' +
+      '<button type="button" class="filter-btn" data-filter-val="medium">Medium (' +
+      medCount +
+      ')</button>' +
+      '<button type="button" class="filter-btn" data-filter-val="low">Low (' +
+      lowCount +
+      ')</button>' +
+      '<button type="button" class="filter-btn" data-filter-val="watch">Watch (' +
+      watchCount +
+      ')</button>' +
       '</div>' +
       '<div class="filter-group" data-filter-for="ppm-spotlight-grid" data-filter-attr="data-channels">' +
       '<button type="button" class="filter-btn active" data-filter-val="all">All Channels</button>' +
       '<button type="button" class="filter-btn" data-filter-val="stat_edge">Stat Edge</button>' +
       '<button type="button" class="filter-btn" data-filter-val="near_threshold_z">Near Z (2.0–2.5)</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="low_leg_high_z">Low-Leg (' + chLowLeg + ')</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="high_persistent_profit">High Profit (' + chProfit + ')</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="ev_hunter">+EV Hunter (' + chEv + ')</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="gslive_flagged_overlap">gsLive Overlap (' + chGs + ')</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="syndicate_linked_peer">Linked Peer (' + chLinked + ')</button>' +
+      '<button type="button" class="filter-btn" data-filter-val="low_leg_high_z">Low-Leg (' +
+      chLowLeg +
+      ')</button>' +
+      '<button type="button" class="filter-btn" data-filter-val="high_persistent_profit">High Profit (' +
+      chProfit +
+      ')</button>' +
+      '<button type="button" class="filter-btn" data-filter-val="ev_hunter">+EV Hunter (' +
+      chEv +
+      ')</button>' +
+      '<button type="button" class="filter-btn" data-filter-val="gslive_flagged_overlap">gsLive Overlap (' +
+      chGs +
+      ')</button>' +
+      '<button type="button" class="filter-btn" data-filter-val="syndicate_linked_peer">Linked Peer (' +
+      chLinked +
+      ')</button>' +
       '</div>' +
-      '<span class="row-count muted" data-count-for="ppm-spotlight-grid">Showing ' + sharp.length + ' of ' + sharp.length + '</span></div>',
+      '<span class="row-count muted" data-count-for="ppm-spotlight-grid">Showing ' +
+      sharp.length +
+      ' of ' +
+      sharp.length +
+      '</span></div>',
     '<div class="spotlight-grid" id="ppm-spotlight-grid">' + spotlightCards + '</div>',
     '</section>',
 
     '<section id="comparison"><div class="chart-card"><div class="chart-head"><h3>Top 30 Profitable gsBuilder Profiles: Total Profit vs. Ex-Top Leg</h3>' +
       '<div class="legend"><span class="dot dot-total"></span>Total profit <span class="dot dot-ex"></span>Ex-top leg <span class="dot dot-warn"></span>≥50% single-leg share</div></div>' +
-      '<div class="cmp-list">' + cmpRows + '</div></div></section>',
+      '<div class="cmp-list">' +
+      cmpRows +
+      '</div></div></section>',
 
-    '<section id="matrix"><h2>Full gsBuilder Qualified Triage Matrix (' + sharp.length + ' profiles · Stat ' + chStat + ' · Low-Leg ' + chLowLeg + ' · Profit ' + chProfit + ' · +EV ' + chEv + ' · gsLive ' + chGs + ')</h2>',
+    '<section id="matrix"><h2>Full gsBuilder Qualified Triage Matrix (' +
+      sharp.length +
+      ' profiles · Stat ' +
+      chStat +
+      ' · Low-Leg ' +
+      chLowLeg +
+      ' · Profit ' +
+      chProfit +
+      ' · +EV ' +
+      chEv +
+      ' · gsLive ' +
+      chGs +
+      ')</h2>',
     '<div class="toolbar">' +
       '<input type="search" class="search-input" data-search-for="ppm-dossier-matrix" placeholder="Search player, agent, event ID, sport, league, market ID, kind, channel, flag…">' +
       '<div class="filter-group" data-filter-for="ppm-dossier-matrix" data-filter-attr="data-severity">' +
       '<button type="button" class="filter-btn active" data-filter-val="all">All</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="high">High (' + highCount + ')</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="medium">Medium (' + medCount + ')</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="low">Low (' + lowCount + ')</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="watch">Watch (' + watchCount + ')</button>' +
+      '<button type="button" class="filter-btn" data-filter-val="high">High (' +
+      highCount +
+      ')</button>' +
+      '<button type="button" class="filter-btn" data-filter-val="medium">Medium (' +
+      medCount +
+      ')</button>' +
+      '<button type="button" class="filter-btn" data-filter-val="low">Low (' +
+      lowCount +
+      ')</button>' +
+      '<button type="button" class="filter-btn" data-filter-val="watch">Watch (' +
+      watchCount +
+      ')</button>' +
       '</div>' +
       '<div class="filter-group" data-filter-for="ppm-dossier-matrix" data-filter-attr="data-channels">' +
       '<button type="button" class="filter-btn active" data-filter-val="all">All Channels</button>' +
@@ -1490,7 +2610,11 @@ export function buildPpmDossierIndexHtml(
       '<button type="button" class="filter-btn" data-filter-val="syndicate_linked_peer">Linked Peer</button>' +
       '</div>' +
       '<button type="button" class="export-btn" data-export-for="ppm-dossier-matrix" data-export-name="gsbuilder-sharp-dossiers.csv">Export visible CSV</button>' +
-      '<span class="row-count muted" data-count-for="ppm-dossier-matrix">Showing ' + sharp.length + ' of ' + sharp.length + '</span></div>',
+      '<span class="row-count muted" data-count-for="ppm-dossier-matrix">Showing ' +
+      sharp.length +
+      ' of ' +
+      sharp.length +
+      '</span></div>',
     '<div class="table-wrap"><table id="ppm-dossier-matrix" data-table><thead><tr>' +
       '<th class="sortable" data-col="0" data-type="text">Player<span class="sort-ind"></span></th>' +
       '<th class="sortable" data-col="1" data-type="text">Agent<span class="sort-ind"></span></th>' +
@@ -1512,6 +2636,8 @@ export function buildPpmDossierIndexHtml(
       '<th class="sortable num" data-col="17" data-type="num">gsLive<span class="sort-ind"></span></th>' +
       '<th class="sortable num" data-col="18" data-type="num">Combined<span class="sort-ind"></span></th>' +
       '<th class="sortable" data-col="19" data-type="text">Flags<span class="sort-ind"></span></th>' +
-      '</tr></thead><tbody>' + matrixRows + '</tbody></table></div></section>',
+      '</tr></thead><tbody>' +
+      matrixRows +
+      '</tbody></table></div></section>',
   ]);
 }

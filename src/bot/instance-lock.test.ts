@@ -90,8 +90,7 @@ describe('telegram poller single-instance lock', () => {
       mode: 'refuse',
       pid: 2222,
       isAlive: (pid) => pid === 1111,
-      describeProcess: (pid) =>
-        Promise.resolve(pid === 1111 ? 'bun.exe bot-cli.ts' : null),
+      describeProcess: (pid) => Promise.resolve(pid === 1111 ? 'bun.exe bot-cli.ts' : null),
       terminateProcessTree: () => {
         terminateCalled += 1;
         return Promise.resolve(true);
@@ -233,9 +232,19 @@ describe('telegram poller single-instance lock', () => {
   test('process tree collection protects system tunnel processes and bot command line matcher', () => {
     const tree: ProcessTreeInfo[] = [
       { pid: 100, parentPid: 1, name: 'bun.exe', commandLine: 'bun bot-cli.ts' },
-      { pid: 101, parentPid: 100, name: 'ssh.exe', commandLine: 'ssh -R 80:localhost:8787 ssh.localhost.run' },
+      {
+        pid: 101,
+        parentPid: 100,
+        name: 'ssh.exe',
+        commandLine: 'ssh -R 80:localhost:8787 ssh.localhost.run',
+      },
       { pid: 102, parentPid: 101, name: 'cmd.exe', commandLine: 'cmd child' },
-      { pid: 1696, parentPid: 100, name: 'cloudflared.exe', commandLine: 'cloudflared.exe tunnel run --token abc' },
+      {
+        pid: 1696,
+        parentPid: 100,
+        name: 'cloudflared.exe',
+        commandLine: 'cloudflared.exe tunnel run --token abc',
+      },
       { pid: 200, parentPid: 1, name: 'bun.exe', commandLine: 'bun unrelated-server.ts' },
     ];
     const victims = collectDescendantPids(100, tree, 9999);

@@ -67,18 +67,65 @@ function baseInput(overrides: Partial<CustomerAuditBuildInput> = {}): CustomerAu
 describe('customer-audit rule engine', () => {
   test('book_alert_clean_elsewhere requires presence on another book; F402-only ALERT is separated', () => {
     const f402 = f402SliceFromWagers([
-      { wagerNumber: '1', customerId: 'ALONE1', agentId: 'AG1', amountWagered: 50000, writer: 'alert' },
-      { wagerNumber: '2', customerId: 'ALONE1', agentId: 'AG1', amountWagered: 40000, writer: 'ALERT' },
-      { wagerNumber: '3', customerId: 'BOTHFLG', agentId: 'AG2', amountWagered: 30000, writer: 'alert' },
-      { wagerNumber: '4', customerId: 'CLEAN1', agentId: 'AG3', amountWagered: 10000, writer: 'internet' },
-      { wagerNumber: '5', customerId: 'VOLONLY', agentId: 'AG4', amountWagered: 100000, volumeAmount: 32000, writer: 'internet' },
-      { wagerNumber: '6', customerId: 'F402ONLY', agentId: 'AG5', amountWagered: 25000, writer: 'alert' },
+      {
+        wagerNumber: '1',
+        customerId: 'ALONE1',
+        agentId: 'AG1',
+        amountWagered: 50000,
+        writer: 'alert',
+      },
+      {
+        wagerNumber: '2',
+        customerId: 'ALONE1',
+        agentId: 'AG1',
+        amountWagered: 40000,
+        writer: 'ALERT',
+      },
+      {
+        wagerNumber: '3',
+        customerId: 'BOTHFLG',
+        agentId: 'AG2',
+        amountWagered: 30000,
+        writer: 'alert',
+      },
+      {
+        wagerNumber: '4',
+        customerId: 'CLEAN1',
+        agentId: 'AG3',
+        amountWagered: 10000,
+        writer: 'internet',
+      },
+      {
+        wagerNumber: '5',
+        customerId: 'VOLONLY',
+        agentId: 'AG4',
+        amountWagered: 100000,
+        volumeAmount: 32000,
+        writer: 'internet',
+      },
+      {
+        wagerNumber: '6',
+        customerId: 'F402ONLY',
+        agentId: 'AG5',
+        amountWagered: 25000,
+        writer: 'alert',
+      },
     ]);
     const input = baseInput({
       fantasy402Report: f402,
       gsLivePlayers: new Map([
         ['ALONE1', { playerId: 'ALONE1', severity: 'none', tickets: 12, profit: -100 }],
-        ['BOTHFLG', { playerId: 'BOTHFLG', severity: 'high', winZ: 3.5, profitZ: 3.1, tickets: 30, profit: 5000 }],
+        [
+          'BOTHFLG',
+          {
+            playerId: 'BOTHFLG',
+            severity: 'high',
+            winZ: 3.5,
+            profitZ: 3.1,
+            tickets: 30,
+            profit: 5000,
+          },
+        ],
         // 'watch' on gsBuilder must NOT disqualify cross-book clean (watch != flagged) and presence counts
         ['BOTHFLG_W', { playerId: 'BOTHFLG_W', severity: 'watch' }],
       ]),
@@ -203,8 +250,24 @@ describe('customer-audit rule engine', () => {
         customerPatterns: cp,
         fantasy402Report: f402,
         gsBetlog: new Map([
-          ['SHARP1', { throttleStatus: 'unthrottled_sharp', profileSwitched: true, suppRejectedLegs: 1, regradeClawbackLegs: 0 }],
-          ['OPP_A', { throttleStatus: 'standard_5s', profileSwitched: false, suppRejectedLegs: 9, regradeClawbackLegs: 1 }],
+          [
+            'SHARP1',
+            {
+              throttleStatus: 'unthrottled_sharp',
+              profileSwitched: true,
+              suppRejectedLegs: 1,
+              regradeClawbackLegs: 0,
+            },
+          ],
+          [
+            'OPP_A',
+            {
+              throttleStatus: 'standard_5s',
+              profileSwitched: false,
+              suppRejectedLegs: 9,
+              regradeClawbackLegs: 1,
+            },
+          ],
         ]),
       }),
     );
@@ -348,19 +411,28 @@ describe('customer-audit rule engine', () => {
       if (body.method === 'initialize') {
         result = { protocolVersion: '2025-03-26', capabilities: { tools: {} } };
         return Promise.resolve(
-          new Response(
-            JSON.stringify({ jsonrpc: '2.0', id: body.id ?? 1, result }),
-            { status: 200, headers: { 'content-type': 'application/json' } },
-          ),
+          new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id ?? 1, result }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }),
         );
       } else if (key === 'customer-patterns/latest.json') {
         result = {
           found: true,
           uploaded: '2026-12-15T22:16:00Z',
-          data: { generatedAt: '2026-12-15T22:15:00Z', windowDays: 30, rowCount: 1, rows: [{ customerId: 'MCP1', styles: ['closing_line_sharp'] }] },
+          data: {
+            generatedAt: '2026-12-15T22:15:00Z',
+            windowDays: 30,
+            rowCount: 1,
+            rows: [{ customerId: 'MCP1', styles: ['closing_line_sharp'] }],
+          },
         };
       } else if (key === 'wagers-by-state/latest.json') {
-        result = { found: true, uploaded: '2026-12-22T20:00:00Z', data: { totals: { wagers: 100 } } };
+        result = {
+          found: true,
+          uploaded: '2026-12-22T20:00:00Z',
+          data: { totals: { wagers: 100 } },
+        };
       }
       return Promise.resolve(
         new Response(

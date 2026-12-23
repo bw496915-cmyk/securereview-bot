@@ -5,11 +5,7 @@ import type { AuditBotStore } from './store.ts';
 
 function esc(v: unknown): string {
   const text =
-    typeof v === 'string'
-      ? v
-      : typeof v === 'number' || typeof v === 'boolean'
-        ? String(v)
-        : '';
+    typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : '';
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
@@ -91,10 +87,7 @@ function f402BackRow(ctx: BotRouteContext): InlineButton[][] {
   return rows;
 }
 
-export function handleF402Overview(
-  store: AuditBotStore,
-  ctx: BotRouteContext = {},
-): BotResponse {
+export function handleF402Overview(store: AuditBotStore, ctx: BotRouteContext = {}): BotResponse {
   const s = store.fantasy402Summary;
   const c = store.crossDomainSummary;
   const hasData = num(s.wagers) > 0 || num(s.customers) > 0;
@@ -102,7 +95,7 @@ export function handleF402Overview(
   const counted = num(s.countedWagers);
   const openRisk = num(s.openRisk);
   const exclRisk = num(s.excludedRisk);
-  const asOf = typeof s.asOf === 'string' ? s.asOf : c?.asOf ?? null;
+  const asOf = typeof s.asOf === 'string' ? s.asOf : (c?.asOf ?? null);
 
   const lines = [
     '🔵 <b>Fantasy402 (Buckeye PPH) Domain</b>',
@@ -197,7 +190,9 @@ function handleF402Wagers(store: AuditBotStore, arg: string, ctx: BotRouteContex
     );
   }
   if (filtered.length === 0) {
-    lines.push('<i>No live ticker wagers matched this filter. Tap 🔄 Refresh Live if data is empty.</i>');
+    lines.push(
+      '<i>No live ticker wagers matched this filter. Tap 🔄 Refresh Live if data is empty.</i>',
+    );
   }
 
   const playerButtons: InlineButton[] = [];
@@ -261,9 +256,14 @@ function handleF402Flags(store: AuditBotStore, arg: string, ctx: BotRouteContext
   for (const r of filtered.slice(0, 16)) {
     const players = (r.playerIds ?? '').split(';').filter(Boolean);
     const pLabel =
-      players.slice(0, 3).map((p) => '<code>' + esc(p) + '</code>').join(', ') +
-      (players.length > 3 ? ` +${players.length - 3}` : '');
-    const crossTag = num(r.crossDomainFlagged) > 0 ? ` · ⚠️ <b>${esc(r.crossDomainFlagged)}</b> flagged on gsLive/PPM` : '';
+      players
+        .slice(0, 3)
+        .map((p) => '<code>' + esc(p) + '</code>')
+        .join(', ') + (players.length > 3 ? ` +${players.length - 3}` : '');
+    const crossTag =
+      num(r.crossDomainFlagged) > 0
+        ? ` · ⚠️ <b>${esc(r.crossDomainFlagged)}</b> flagged on gsLive/PPM`
+        : '';
     lines.push(
       `${sevIcon(r.severity ?? 'watch')} <code>${esc(r.rule)}</code>${crossTag}`,
       `   ${pLabel || '<i>unresolved</i>'} (${esc(r.agent || '—')}) — ${esc((r.message ?? '').slice(0, 95))}`,
@@ -285,7 +285,11 @@ function handleF402Flags(store: AuditBotStore, arg: string, ctx: BotRouteContext
 
   const kb: InlineButton[][] = [];
   for (let i = 0; i < topPlayerIds.length; i += 3) {
-    kb.push(topPlayerIds.slice(i, i + 3).map((id) => ({ text: '🔎 ' + id, callback_data: 'player:' + id })));
+    kb.push(
+      topPlayerIds
+        .slice(i, i + 3)
+        .map((id) => ({ text: '🔎 ' + id, callback_data: 'player:' + id })),
+    );
   }
   kb.push(
     [
@@ -357,7 +361,9 @@ function handleF402Links(store: AuditBotStore, ctx: BotRouteContext): BotRespons
   if (c) {
     lines.push(
       '',
-      '<b>🚨 Top Cross-Domain Flagged Accounts</b> (' + c.flags.crossDomainFlaggedCustomers + ' total)',
+      '<b>🚨 Top Cross-Domain Flagged Accounts</b> (' +
+        c.flags.crossDomainFlaggedCustomers +
+        ' total)',
     );
     for (const p of c.flags.topCrossDomainFlagged.slice(0, 10)) {
       lines.push(
@@ -365,7 +371,11 @@ function handleF402Links(store: AuditBotStore, ctx: BotRouteContext): BotRespons
       );
     }
     if (c.agents.topShared.length > 0) {
-      lines.push('', '<b>Shared Agents Sample</b>', `<code>${esc(c.agents.topShared.slice(0, 12).join(', '))}</code>`);
+      lines.push(
+        '',
+        '<b>Shared Agents Sample</b>',
+        `<code>${esc(c.agents.topShared.slice(0, 12).join(', '))}</code>`,
+      );
     }
   }
 
@@ -401,7 +411,9 @@ function handleF402Bridge(store: AuditBotStore, ctx: BotRouteContext): BotRespon
   if (b?.r2Feeds.length) {
     for (const r of b.r2Feeds) {
       const icon = r.state === 'fresh' && !r.stale ? '✅' : '⚠️';
-      lines.push(`• ${icon} <code>${esc(r.key)}</code> — <b>${esc(r.state)}</b> (${r.ageSeconds}s) · ${esc(r.reason)}`);
+      lines.push(
+        `• ${icon} <code>${esc(r.key)}</code> — <b>${esc(r.state)}</b> (${r.ageSeconds}s) · ${esc(r.reason)}`,
+      );
     }
   } else {
     lines.push('<i>No R2 pipeline feed telemetry loaded yet.</i>');
@@ -447,7 +459,8 @@ export function handleFantasy402Command(
     return handleF402Flags(store, subArg, ctx);
   }
   if (sub === 'pending' || sub === 'liability') return handleF402Pending(store, ctx);
-  if (sub === 'links' || sub === 'overlap' || sub === 'connections') return handleF402Links(store, ctx);
+  if (sub === 'links' || sub === 'overlap' || sub === 'connections')
+    return handleF402Links(store, ctx);
   if (sub === 'bridge' || sub === 'pipeline' || sub === 'health' || sub === 'r2') {
     return handleF402Bridge(store, ctx);
   }
@@ -555,11 +568,22 @@ export function formatInfraConnectionAudit(
     }
     for (const f of audit.findings.slice(0, 14)) {
       const icon =
-        f.severity === 'critical' ? '🔴' : f.severity === 'high' ? '🟠' : f.severity === 'medium' ? '🟡' : 'ℹ️';
-      lines.push(`${icon} <code>${esc(f.domain)}</code> — <b>${esc(f.title)}</b>`, `   <i>${esc(f.detail.slice(0, 130))}</i>`);
+        f.severity === 'critical'
+          ? '🔴'
+          : f.severity === 'high'
+            ? '🟠'
+            : f.severity === 'medium'
+              ? '🟡'
+              : 'ℹ️';
+      lines.push(
+        `${icon} <code>${esc(f.domain)}</code> — <b>${esc(f.title)}</b>`,
+        `   <i>${esc(f.detail.slice(0, 130))}</i>`,
+      );
     }
     if (audit.findings.length > 14) {
-      lines.push(`<i>…and ${audit.findings.length - 14} more findings in the exported JSON report.</i>`);
+      lines.push(
+        `<i>…and ${audit.findings.length - 14} more findings in the exported JSON report.</i>`,
+      );
     }
     lines.push('', `Generated: <code>${esc(s.generatedAt)}</code>`);
   } else {
@@ -578,7 +602,10 @@ export function formatInfraConnectionAudit(
 
   const kb: InlineButton[][] = [
     [
-      { text: liveRunning ? '⏳ Running…' : '🔄 Run Live Infra Audit', callback_data: 'crossdomain:infra-live' },
+      {
+        text: liveRunning ? '⏳ Running…' : '🔄 Run Live Infra Audit',
+        callback_data: 'crossdomain:infra-live',
+      },
       { text: '📥 Audit JSON', callback_data: 'export:infra-audit' },
     ],
     [
@@ -589,7 +616,10 @@ export function formatInfraConnectionAudit(
   ];
   if (isHttpsUrl(ctx.miniAppUrl)) {
     kb.unshift([
-      { text: '📱 Open Cross-Domain in Mini App', web_app: { url: miniAppLink(ctx, 'domain=all&tab=overview') } },
+      {
+        text: '📱 Open Cross-Domain in Mini App',
+        web_app: { url: miniAppLink(ctx, 'domain=all&tab=overview') },
+      },
     ]);
   }
   return { parseMode: 'HTML', text: lines.join('\n'), replyMarkup: { inline_keyboard: kb } };

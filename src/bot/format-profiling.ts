@@ -16,11 +16,7 @@ import { getOrBuildStoreProfilingDataset, type AuditBotStore, type CsvRecord } f
 
 function esc(v: unknown): string {
   const s =
-    typeof v === 'string'
-      ? v
-      : typeof v === 'number' || typeof v === 'boolean'
-        ? String(v)
-        : '';
+    typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : '';
   return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
@@ -137,8 +133,10 @@ function parseSliceQuery(rawArg: string): ParsedSliceQuery {
         if (hit) q.dimension = hit;
       } else if (k === 'domain' || k === 'book') {
         if (val.toLowerCase() === 'gslive') q.scopeDomain = 'gslive';
-        else if (val.toLowerCase() === 'gsbuilder' || val.toLowerCase() === 'ppm') q.scopeDomain = 'gsbuilder';
-        else if (val.toLowerCase() === 'fantasy402' || val.toLowerCase() === 'f402') q.scopeDomain = 'fantasy402';
+        else if (val.toLowerCase() === 'gsbuilder' || val.toLowerCase() === 'ppm')
+          q.scopeDomain = 'gsbuilder';
+        else if (val.toLowerCase() === 'fantasy402' || val.toLowerCase() === 'f402')
+          q.scopeDomain = 'fantasy402';
         else q.scopeDomain = 'all';
       } else if (k === 'sort' || k === 'sortby') {
         const hit = SLICE_SORT_FIELDS.find((s) => s.toLowerCase() === val.toLowerCase());
@@ -301,7 +299,9 @@ function formatSliceRowLine(r: SliceBreakdownRow, idx: number): string {
     );
   }
   const topP = r.topPlayers[0];
-  const topStr = topP ? ` · top <code>${esc(topP.playerId)}</code> (${moneySigned(topP.netUsd)})` : '';
+  const topStr = topP
+    ? ` · top <code>${esc(topP.playerId)}</code> (${moneySigned(topP.netUsd)})`
+    : '';
   return [
     `${idx + 1}. <b>${esc(r.label)}</b> — <b>${moneySigned(r.playerNetUsd)}</b> · ${wrStr}${holdStr ? ' · ' + holdStr : ''}`,
     `   ${r.legs.toLocaleString('en-US')}L (${r.customers} cust · risk ${money(r.settledRiskUsd)}${openStr})${valParts.length ? ' · ' + valParts.join(' · ') : ''}${topStr}`,
@@ -353,7 +353,9 @@ export function handleSlicesCommand(store: AuditBotStore, rawArg: string): BotRe
     ];
 
     if (agg.rows.length === 0) {
-      lines.push('No slices matched your filters. Try lowering <code>min=1</code> or clearing filters.');
+      lines.push(
+        'No slices matched your filters. Try lowering <code>min=1</code> or clearing filters.',
+      );
     } else {
       agg.rows.forEach((row, idx) => {
         lines.push(formatSliceRowLine(row, idx));
@@ -381,7 +383,9 @@ export function handleSlicesCommand(store: AuditBotStore, rawArg: string): BotRe
     return {
       parseMode: 'HTML',
       text: '📐 <b>Slice Analytics cache not generated yet.</b>\nRun <code>/runaudit</code> once to materialize <code>slice_breakdowns.csv</code>, <code>player_profiles.csv</code>, and <code>profiling_legs.json</code>.',
-      replyMarkup: { inline_keyboard: [[{ text: '🔄 Run Audit Now', callback_data: 'cmd:runaudit' }]] },
+      replyMarkup: {
+        inline_keyboard: [[{ text: '🔄 Run Audit Now', callback_data: 'cmd:runaudit' }]],
+      },
     };
   }
   const sorted = [...csvRows]
@@ -406,7 +410,9 @@ function profileLeaderboardKeyboard(playerIds: readonly string[]): InlineButton[
   const rows: InlineButton[][] = [];
   const top = playerIds.slice(0, 6);
   for (let i = 0; i < top.length; i += 3) {
-    rows.push(top.slice(i, i + 3).map((id) => ({ text: '📐 ' + id, callback_data: 'profile:' + id })));
+    rows.push(
+      top.slice(i, i + 3).map((id) => ({ text: '📐 ' + id, callback_data: 'profile:' + id })),
+    );
   }
   rows.push([
     { text: '💰 Top Net', callback_data: 'profile:top' },
@@ -431,7 +437,9 @@ function renderProfileLeaderboard(store: AuditBotStore, mode: string): BotRespon
       return {
         parseMode: 'HTML',
         text: '📐 <b>Canonical Player Profiles not generated yet.</b>\nRun <code>/runaudit</code> once to materialize <code>player_profiles.csv</code> and <code>profiling_summary.json</code>.',
-        replyMarkup: { inline_keyboard: [[{ text: '🔄 Run Audit Now', callback_data: 'cmd:runaudit' }]] },
+        replyMarkup: {
+          inline_keyboard: [[{ text: '🔄 Run Audit Now', callback_data: 'cmd:runaudit' }]],
+        },
       };
     }
   }
@@ -441,7 +449,11 @@ function renderProfileLeaderboard(store: AuditBotStore, mode: string): BotRespon
   if (mode === 'multi') {
     filtered = filtered
       .filter((p) => numVal(p.domainCount) >= 2)
-      .sort((a, b) => numVal(b.domainCount) - numVal(a.domainCount) || numVal(b.playerNetUsd) - numVal(a.playerNetUsd));
+      .sort(
+        (a, b) =>
+          numVal(b.domainCount) - numVal(a.domainCount) ||
+          numVal(b.playerNetUsd) - numVal(a.playerNetUsd),
+      );
     modeLabel = 'Multi-Domain Canonical Identities (2–3 Books)';
   } else if (mode === 'clv') {
     filtered = filtered
@@ -498,12 +510,17 @@ function renderProfileLeaderboard(store: AuditBotStore, mode: string): BotRespon
       `   ${esc(p.legs)}L (${esc(p.topSubSport || p.topSport)} · ${esc(p.topPeriod)} · ${esc(p.topMarket)})${extras ? ' · ' + extras : ''}`,
     );
   }
-  lines.push('', 'Inspect any customer or stem: <code>/profile EMM102</code> · <code>/profile TOWN111</code> · <code>/profile exact DP12_1</code>');
+  lines.push(
+    '',
+    'Inspect any customer or stem: <code>/profile EMM102</code> · <code>/profile TOWN111</code> · <code>/profile exact DP12_1</code>',
+  );
   return {
     parseMode: 'HTML',
     text: lines.join('\n'),
     replyMarkup: {
-      inline_keyboard: profileLeaderboardKeyboard(shown.map((p) => p.playerId ?? '').filter(Boolean)),
+      inline_keyboard: profileLeaderboardKeyboard(
+        shown.map((p) => p.playerId ?? '').filter(Boolean),
+      ),
     },
   };
 }
@@ -544,7 +561,10 @@ export function handleProfileCommand(
       prof.identities.length > 1
         ? `Siblings (${prof.identities.length}, ${includeSiblings ? 'MERGED' : 'EXACT ONLY'}): ` +
           prof.identities
-            .map((id) => `<code>${esc(id.playerId)}</code> (${id.legs}L, ${moneySigned(id.playerNetUsd)})`)
+            .map(
+              (id) =>
+                `<code>${esc(id.playerId)}</code> (${id.legs}L, ${moneySigned(id.playerNetUsd)})`,
+            )
             .join(' · ')
         : `Handle: <code>${esc(p.playerId)}</code> (stem <code>${esc(prof.canonicalKey)}</code>)`;
 
@@ -559,9 +579,16 @@ export function handleProfileCommand(
 
     for (const d of prof.domains) {
       if (d.legs === 0) continue;
-      const icon = d.domain === 'gslive' ? '🟢 gsLive' : d.domain === 'gsbuilder' ? '🟣 gsBuilder' : '🔵 Fantasy402';
+      const icon =
+        d.domain === 'gslive'
+          ? '🟢 gsLive'
+          : d.domain === 'gsbuilder'
+            ? '🟣 gsBuilder'
+            : '🔵 Fantasy402';
       if (d.domain === 'fantasy402') {
-        lines.push(`• <b>${icon}:</b> ${d.openLegs} open legs · Open Risk <b>${money(d.openRiskUsd)}</b> (open ticker only)`);
+        lines.push(
+          `• <b>${icon}:</b> ${d.openLegs} open legs · Open Risk <b>${money(d.openRiskUsd)}</b> (open ticker only)`,
+        );
       } else {
         lines.push(
           `• <b>${icon}:</b> ${d.legs}L (${d.wins}W-${d.losses}L, ${pct(d.winRate)}) · Risk ${money(d.settledRiskUsd)} · Net <b>${moneySigned(d.playerNetUsd)}</b> (${pct(d.roi)} ROI)`,
@@ -601,7 +628,7 @@ export function handleProfileCommand(
     }
     const mc = prof.measuredClv;
     lines.push(
-      `• Closing CLV: pipeline snapshots <b>${prof.price.pipelineClvLegs > 0 ? bpsSigned(prof.price.pipelineClvBpsAvg) + ' (' + prof.price.pipelineClvLegs + 'L)' : '0 snapshots'}</b> · R2 customer-patterns <b>${ bpsSigned(mc.customerPatternsClvBps)}</b>${mc.customerPatternsBetCount ? ' (' + mc.customerPatternsBetCount + ' bets)' : ''}${mc.harvestClvBps !== null || mc.harvestSharpScore !== null ? ' · R2 harvest CLV ' + bpsSigned(mc.harvestClvBps) + ' (sharp ' + (mc.harvestSharpScore ?? '—') + ')' : ''}`,
+      `• Closing CLV: pipeline snapshots <b>${prof.price.pipelineClvLegs > 0 ? bpsSigned(prof.price.pipelineClvBpsAvg) + ' (' + prof.price.pipelineClvLegs + 'L)' : '0 snapshots'}</b> · R2 customer-patterns <b>${bpsSigned(mc.customerPatternsClvBps)}</b>${mc.customerPatternsBetCount ? ' (' + mc.customerPatternsBetCount + ' bets)' : ''}${mc.harvestClvBps !== null || mc.harvestSharpScore !== null ? ' · R2 harvest CLV ' + bpsSigned(mc.harvestClvBps) + ' (sharp ' + (mc.harvestSharpScore ?? '—') + ')' : ''}`,
     );
 
     const spRows = prof.breakdowns.sport_period ?? [];
@@ -627,7 +654,9 @@ export function handleProfileCommand(
     if (prof.identities.length > 1) {
       buttons.push([
         {
-          text: includeSiblings ? '🎯 Exact Handle Only (' + upper + ')' : '🔗 Merge All ' + prof.identities.length + ' Siblings',
+          text: includeSiblings
+            ? '🎯 Exact Handle Only (' + upper + ')'
+            : '🔗 Merge All ' + prof.identities.length + ' Siblings',
           callback_data: (includeSiblings ? 'profile_exact:' : 'profile:') + upper,
         },
       ]);
@@ -661,7 +690,9 @@ export function handleProfileCommand(
       `• Top Focus: ${esc(csvRow.topSport)} / ${esc(csvRow.topSubSport)} · ${esc(csvRow.topPeriod)} · ${esc(csvRow.topMarket)}`,
     ].join('\n'),
     replyMarkup: {
-      inline_keyboard: [[{ text: '🔎 360° Alert Card', callback_data: 'player:' + csvRow.playerId }]],
+      inline_keyboard: [
+        [{ text: '🔎 360° Alert Card', callback_data: 'player:' + csvRow.playerId }],
+      ],
     },
   };
 }

@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test';
-import { join } from 'node:path';
 import { routeBotCallback, routeBotMessage } from './audit-handlers.ts';
 import {
   handleMcpCommandAsync,
@@ -9,7 +8,7 @@ import {
   parseMcpBotArg,
   truncateMcpText,
 } from './mcp-commands.ts';
-import { loadAuditBotStore } from './store.ts';
+import { loadTestStore } from '../test-support/test-store.ts';
 import { createMiniAppFetchHandler } from './webapp.ts';
 
 type JsonRpcRequest = {
@@ -57,11 +56,10 @@ function makeRpcFetch(options: FakeFetchOptions = {}): typeof fetch {
       return send({ result });
     }
     if (req.method === 'tools/list') {
-      const tools =
-        options.tools ?? [
-          { name: 'echo', description: 'Echo text from the fake MCP server' },
-          { name: 'plain' },
-        ];
+      const tools = options.tools ?? [
+        { name: 'echo', description: 'Echo text from the fake MCP server' },
+        { name: 'plain' },
+      ];
       return send({ result: { tools } });
     }
     if (req.method === 'tools/call') {
@@ -162,7 +160,11 @@ describe('MCP bot commands', () => {
     expect(askError.text).toContain('MCP error');
     expect(askError.text).toContain('Invalid repository name');
 
-    const wikiDefault = await handleMcpCommandAsync('wiki owner/repo', {}, { env: {}, fetch: fetchImpl });
+    const wikiDefault = await handleMcpCommandAsync(
+      'wiki owner/repo',
+      {},
+      { env: {}, fetch: fetchImpl },
+    );
     expect(wikiDefault.text).toContain('structure');
     expect(wikiDefault.text).toContain('read_wiki_structure');
 
@@ -202,7 +204,8 @@ describe('MCP bot commands', () => {
         { name: 'long', description: 'd'.repeat(200) },
       ],
       toolResult: (name) => {
-        if (name === 'fail') return { isError: true, content: [{ type: 'text', text: 'tool failed' }] };
+        if (name === 'fail')
+          return { isError: true, content: [{ type: 'text', text: 'tool failed' }] };
         if (name === 'empty') return {};
         return { content: [{ type: 'text', text: 'called:' + name }] };
       },
@@ -290,7 +293,11 @@ describe('MCP bot commands', () => {
         ],
       }),
     });
-    const docs = await handleMcpCommandAsync('docs access tokens', {}, { env: {}, fetch: docsFetch });
+    const docs = await handleMcpCommandAsync(
+      'docs access tokens',
+      {},
+      { env: {}, fetch: docsFetch },
+    );
     expect(docs.text).toContain('Cloudflare Docs MCP');
     expect(docs.text).toContain('CF-Access-Client-Id');
 
@@ -330,11 +337,7 @@ describe('MCP bot commands', () => {
         })),
       ),
       wager_query: JSON.stringify({
-        results: [
-          { wager: 1 },
-          { wager: 2 },
-          { nested: { a: 1 }, extra: { b: 2 } },
-        ],
+        results: [{ wager: 1 }, { wager: 2 }, { nested: { a: 1 }, extra: { b: 2 } }],
         customerId: 'C1',
       }),
       customer_pattern_search: JSON.stringify({
@@ -398,7 +401,11 @@ describe('MCP bot commands', () => {
     const primitiveFetch = makeRpcFetch({
       toolResult: () => ({ content: [{ type: 'text', text: JSON.stringify('plain result') }] }),
     });
-    const primitive = await handleMcpCommandAsync('f402 describe', {}, { env, fetch: primitiveFetch });
+    const primitive = await handleMcpCommandAsync(
+      'f402 describe',
+      {},
+      { env, fetch: primitiveFetch },
+    );
     expect(primitive.text).toContain('plain result');
 
     const freshness = await handleMcpCommandAsync('f402 freshness', {}, { env, fetch: f402Fetch });
@@ -418,7 +425,11 @@ describe('MCP bot commands', () => {
         ],
       }),
     });
-    const allFresh = await handleMcpCommandAsync('f402 freshness', {}, { env, fetch: allFreshFetch });
+    const allFresh = await handleMcpCommandAsync(
+      'f402 freshness',
+      {},
+      { env, fetch: allFreshFetch },
+    );
     expect(allFresh.text).toContain('All checked R2 ops keys are within SLA');
 
     const badMode = await handleMcpCommandAsync('f402 nope', {}, { env, fetch: f402Fetch });
@@ -503,7 +514,7 @@ describe('MCP bot commands', () => {
   });
 
   test('routes synchronous /mcp commands and callbacks with group admin guard', async () => {
-    const store = await loadAuditBotStore(join(process.cwd(), 'reports', 'audit', 'latest'));
+    const store = await loadTestStore();
     const status = routeBotMessage('/mcp', store, {});
     expect(status.text).toContain('MCP Integrations');
     const denied = routeBotMessage('/mcp', store, { groupAdmin: false });
@@ -515,7 +526,7 @@ describe('MCP bot commands', () => {
 
 describe('Mini App MCP endpoints', () => {
   test('returns MCP catalog and serves safe DeepWiki Q&A', async () => {
-    const store = await loadAuditBotStore(join(process.cwd(), 'reports', 'audit', 'latest'));
+    const store = await loadTestStore();
     const fetchImpl = makeRpcFetch({
       toolResult: (name) => ({
         content: [{ type: 'text', text: JSON.stringify({ result: 'answer from ' + name }) }],
@@ -608,7 +619,7 @@ describe('Mini App MCP endpoints', () => {
   });
 
   test('returns 502 when DeepWiki fails from the Mini App', async () => {
-    const store = await loadAuditBotStore(join(process.cwd(), 'reports', 'audit', 'latest'));
+    const store = await loadTestStore();
     const handler = createMiniAppFetchHandler({
       getStore: () => store,
       getWatchlist: () => [],

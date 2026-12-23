@@ -38,7 +38,12 @@ interface Totals {
 
 const BASES = RECONCILIATION_BASES;
 
-function inWindow(ticket: NormalizedTicket, basis: ReconciliationBasis, from: number, to: number): boolean {
+function inWindow(
+  ticket: NormalizedTicket,
+  basis: ReconciliationBasis,
+  from: number,
+  to: number,
+): boolean {
   return ticketInReconciliationWindow(ticket, basis, from, to);
 }
 
@@ -157,10 +162,7 @@ export function diagnoseReconciliation(
     }
   }
 
-  const playerIds = new Set<string>([
-    ...rawByBasis.eventStart.keys(),
-    ...reportByPlayer.keys(),
-  ]);
+  const playerIds = new Set<string>([...rawByBasis.eventStart.keys(), ...reportByPlayer.keys()]);
   const rows: ReconciliationDiagnosticRow[] = [];
   for (const playerId of playerIds) {
     const event = rawByBasis.eventStart.get(playerId);

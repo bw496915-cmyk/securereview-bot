@@ -9,12 +9,7 @@ import type {
 } from './types.ts';
 
 export type McpErrorCode =
-  | 'not_ready'
-  | 'unauthorized'
-  | 'http_error'
-  | 'rpc_error'
-  | 'transport_error'
-  | 'timeout';
+  'not_ready' | 'unauthorized' | 'http_error' | 'rpc_error' | 'transport_error' | 'timeout';
 
 export class McpError extends Error {
   readonly code: McpErrorCode;
@@ -169,11 +164,7 @@ class HttpMcpClient extends BaseMcpClient {
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
 
-  protected async request(
-    method: string,
-    params: unknown,
-    notification = false,
-  ): Promise<unknown> {
+  protected async request(method: string, params: unknown, notification = false): Promise<unknown> {
     const id = notification ? undefined : this.nextId++;
     const message: JsonRpcRequestMessage = { jsonrpc: '2.0', method };
     if (id !== undefined) message.id = id;
@@ -357,11 +348,7 @@ class StdioMcpClient extends BaseMcpClient {
     }
   }
 
-  protected async request(
-    method: string,
-    params: unknown,
-    notification = false,
-  ): Promise<unknown> {
+  protected async request(method: string, params: unknown, notification = false): Promise<unknown> {
     const reader = this.ensureStarted();
     const id = notification ? undefined : this.nextId++;
     const message: JsonRpcRequestMessage = { jsonrpc: '2.0', method };
@@ -372,7 +359,9 @@ class StdioMcpClient extends BaseMcpClient {
     const requestId = id as number;
     return await new Promise<unknown>((resolve, reject) => {
       const timer = setTimeout(() => {
-        reject(new McpError('MCP ' + method + ' timed out after ' + this.timeoutMs + 'ms', 'timeout'));
+        reject(
+          new McpError('MCP ' + method + ' timed out after ' + this.timeoutMs + 'ms', 'timeout'),
+        );
       }, this.timeoutMs);
       this.readResponse(method, requestId, reader).then(
         (value) => {
@@ -535,10 +524,7 @@ export function isValidRepoName(value: string): boolean {
 function readDeepWikiResult(result: McpCallResult, tool: string): string {
   const text = extractMcpText(result);
   if (result.isError) {
-    throw new McpError(
-      'DeepWiki ' + tool + ' failed: ' + (text || 'unknown error'),
-      'rpc_error',
-    );
+    throw new McpError('DeepWiki ' + tool + ' failed: ' + (text || 'unknown error'), 'rpc_error');
   }
   let parsed: unknown;
   try {
@@ -569,10 +555,7 @@ export interface McpToolOptions {
 function assertRepoName(repo: string): string {
   const trimmed = repo.trim();
   if (!isValidRepoName(trimmed)) {
-    throw new McpError(
-      'Invalid repository name "' + repo + '" (expected owner/repo)',
-      'rpc_error',
-    );
+    throw new McpError('Invalid repository name "' + repo + '" (expected owner/repo)', 'rpc_error');
   }
   return trimmed;
 }
@@ -583,11 +566,7 @@ export async function askDeepWiki(
   options: McpToolOptions = {},
 ): Promise<string> {
   const repoName = assertRepoName(repo);
-  return await callDeepWiki(
-    'ask_wiki_question',
-    { repoName, question: question.trim() },
-    options,
-  );
+  return await callDeepWiki('ask_wiki_question', { repoName, question: question.trim() }, options);
 }
 
 export async function readDeepWikiStructure(
@@ -623,7 +602,8 @@ export interface CloudflareDocChunk {
 
 export function parseCloudflareDocsXml(xml: string): CloudflareDocChunk[] {
   const out: CloudflareDocChunk[] = [];
-  const re = /<result>\s*<url>([\s\S]*?)<\/url>\s*<title>([\s\S]*?)<\/title>\s*<text>([\s\S]*?)<\/text>\s*<\/result>/g;
+  const re =
+    /<result>\s*<url>([\s\S]*?)<\/url>\s*<title>([\s\S]*?)<\/title>\s*<text>([\s\S]*?)<\/text>\s*<\/result>/g;
   for (const m of xml.matchAll(re)) {
     out.push({
       url: decodeXmlText(m[1] ?? '').trim(),
@@ -658,11 +638,14 @@ export async function searchCloudflareDocs(
   try {
     const parsed = JSON.parse(text) as unknown;
     if (Array.isArray(parsed)) {
-      return parsed.filter(isRecord).slice(0, 6).map((item) => ({
-        url: typeof item.url === 'string' ? item.url : '',
-        title: typeof item.title === 'string' ? item.title : '',
-        text: typeof item.text === 'string' ? item.text : text,
-      }));
+      return parsed
+        .filter(isRecord)
+        .slice(0, 6)
+        .map((item) => ({
+          url: typeof item.url === 'string' ? item.url : '',
+          title: typeof item.title === 'string' ? item.title : '',
+          text: typeof item.text === 'string' ? item.text : text,
+        }));
     }
   } catch {
     // Plain text response — wrap as single chunk.

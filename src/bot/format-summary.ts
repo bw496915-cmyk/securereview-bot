@@ -39,34 +39,92 @@ export function formatSummary(outputs: AuditOutputs): BotTextResponse {
 
   const lines = [
     '<b>Run:</b> <code>' + escapeHtml(s.generatedAt.replace('T', ' ').slice(0, 19)) + ' UTC</code>',
-    '<b>Window:</b> ' + escapeHtml(s.analysisFrom ?? 'n/a') + ' → ' + escapeHtml(s.analysisTo ?? 'n/a'),
+    '<b>Window:</b> ' +
+      escapeHtml(s.analysisFrom ?? 'n/a') +
+      ' → ' +
+      escapeHtml(s.analysisTo ?? 'n/a'),
     '<b>Data:</b> <code>' + escapeHtml(s.dataDir) + '</code>',
     '<b>Report folder:</b> <code>' + escapeHtml(s.outDir) + '</code>',
     '',
     '<b>Volume</b>',
-    '• Tickets: <b>' + num(s.tickets) + '</b> · settled ' + num(s.settledTickets) + ' · scored ' + num(s.scoredTickets),
-    '• Players scored: <b>' + num(s.scoredPlayers) + '</b> · alerts ' + num(s.playerAlerts) + ' · agents ' + num(s.agentCount),
+    '• Tickets: <b>' +
+      num(s.tickets) +
+      '</b> · settled ' +
+      num(s.settledTickets) +
+      ' · scored ' +
+      num(s.scoredTickets),
+    '• Players scored: <b>' +
+      num(s.scoredPlayers) +
+      '</b> · alerts ' +
+      num(s.playerAlerts) +
+      ' · agents ' +
+      num(s.agentCount),
     '• Dossiers: ' + num(s.dossierCount) + ' · pricing exceptions: ' + num(s.pricingExceptions),
     '',
     '<b>Integrity</b>',
-    '• Deterministic issues: <b>' + num(outputs.issues.length) + '</b> (' + num(highIssues) + ' high/critical)',
-    '• Reconciliation: ' + (rec ? num(rec.mismatches) + ' player mismatches' : 'not available') + ' · summary mismatches ' + (sumRec ? num(sumRec.mismatches) : 'n/a'),
+    '• Deterministic issues: <b>' +
+      num(outputs.issues.length) +
+      '</b> (' +
+      num(highIssues) +
+      ' high/critical)',
+    '• Reconciliation: ' +
+      (rec ? num(rec.mismatches) + ' player mismatches' : 'not available') +
+      ' · summary mismatches ' +
+      (sumRec ? num(sumRec.mismatches) : 'n/a'),
     '• Gate: ' + (s.reconciliationGatePassed ? '✅ passed' : '❌ blocked'),
     '',
     '<b>Settlement oracle</b>',
-    '• Coverage: <b>' + num(settle.covered) + ' / ' + num(settle.legs) + '</b> (' + pct(settle.coverageRate) + ')',
-    '• Matched: ' + num(settle.matched) + ' · mismatches <b>' + num(settle.mismatches) + '</b> · pushes ' + num(settle.pushes),
+    '• Coverage: <b>' +
+      num(settle.covered) +
+      ' / ' +
+      num(settle.legs) +
+      '</b> (' +
+      pct(settle.coverageRate) +
+      ')',
+    '• Matched: ' +
+      num(settle.matched) +
+      ' · mismatches <b>' +
+      num(settle.mismatches) +
+      '</b> · pushes ' +
+      num(settle.pushes),
     '',
     '<b>Market registry</b>',
-    '• Templates: ' + num(reg.totalTemplates) + ' · observed ' + num(reg.observedMarkets) + ' · supported ' + num(reg.supportedObservedMarkets) + ' · external feed ' + num(reg.unsupportedObservedMarkets),
+    '• Templates: ' +
+      num(reg.totalTemplates) +
+      ' · observed ' +
+      num(reg.observedMarkets) +
+      ' · supported ' +
+      num(reg.supportedObservedMarkets) +
+      ' · external feed ' +
+      num(reg.unsupportedObservedMarkets),
     '',
     '<b>CLV & pricing movement</b>',
-    '• Snapshots: ' + num(clv.snapshots) + ' · matched legs ' + num(clv.matchedLegs) + ' (' + pct(clv.coverageRate) + ')',
-    '• Average CLV: ' + signedPct(clv.averageClv) + ' · price-movement rows ' + num(outputs.priceMovement.length),
+    '• Snapshots: ' +
+      num(clv.snapshots) +
+      ' · matched legs ' +
+      num(clv.matchedLegs) +
+      ' (' +
+      pct(clv.coverageRate) +
+      ')',
+    '• Average CLV: ' +
+      signedPct(clv.averageClv) +
+      ' · price-movement rows ' +
+      num(outputs.priceMovement.length),
     '',
     '<b>Replay & prediction</b>',
-    '• Replay: ' + num(replay.cutoffs) + ' cutoffs · ' + num(replay.alertInstances) + ' alerts · lift ' + signedPct(replay.averageLift) + ' · precision ' + pct(replay.averagePrecisionPositive),
-    '• Pattern AUC: <b>' + pattern.auc.toFixed(3) + '</b> · snapshot AUC: <b>' + snapshot.auc.toFixed(3) + '</b>',
+    '• Replay: ' +
+      num(replay.cutoffs) +
+      ' cutoffs · ' +
+      num(replay.alertInstances) +
+      ' alerts · lift ' +
+      signedPct(replay.averageLift) +
+      ' · precision ' +
+      pct(replay.averagePrecisionPositive),
+    '• Pattern AUC: <b>' +
+      pattern.auc.toFixed(3) +
+      '</b> · snapshot AUC: <b>' +
+      snapshot.auc.toFixed(3) +
+      '</b>',
   ];
 
   if (outputs.linkageReport) {
@@ -74,23 +132,50 @@ export function formatSummary(outputs: AuditOutputs): BotTextResponse {
     lines.push(
       '',
       '<b>Account linkage</b>',
-      '• Clusters: ' + num(l.clusters) + ' · edges ' + num(l.edges) + ' · shadow peers ' + num(l.shadowPeers) + ' · suspected bot accounts ' + num(l.suspectedBotAccounts),
+      '• Clusters: ' +
+        num(l.clusters) +
+        ' · edges ' +
+        num(l.edges) +
+        ' · shadow peers ' +
+        num(l.shadowPeers) +
+        ' · suspected bot accounts ' +
+        num(l.suspectedBotAccounts),
     );
   }
   if (ppm) {
     lines.push(
       '',
       '<b>gsBuilder (PPM · Props &amp; Parlays)</b>',
-      '• Legs: ' + num(ppm.legs) + ' · tickets ' + num(ppm.tickets) + ' · players ' + num(ppm.players) + ' · gsLive overlap ' + num(ppm.gsliveOverlapPlayers),
-      '• +EV legs: ' + num(ppm.positiveEvLegs) + ' · sharp candidates ' + num(ppm.sharpCandidates) + ' · issues ' + num(ppm.issues),
+      '• Legs: ' +
+        num(ppm.legs) +
+        ' · tickets ' +
+        num(ppm.tickets) +
+        ' · players ' +
+        num(ppm.players) +
+        ' · gsLive overlap ' +
+        num(ppm.gsliveOverlapPlayers),
+      '• +EV legs: ' +
+        num(ppm.positiveEvLegs) +
+        ' · sharp candidates ' +
+        num(ppm.sharpCandidates) +
+        ' · issues ' +
+        num(ppm.issues),
     );
   }
   if (betlog) {
     lines.push(
       '',
       '<b>Betlog telemetry</b>',
-      '• Custom profiles: ' + num(betlog.customPlayerProfiles) + ' · switched ' + num(betlog.profileSwitchPlayers) + ' · elevated delay ' + num(betlog.elevatedBotDelayPlayers),
-      '• Supplemental confirms: ' + num(betlog.supplementalConfirmLegs) + ' · rejected ' + num(betlog.supplementalRejectedLegs),
+      '• Custom profiles: ' +
+        num(betlog.customPlayerProfiles) +
+        ' · switched ' +
+        num(betlog.profileSwitchPlayers) +
+        ' · elevated delay ' +
+        num(betlog.elevatedBotDelayPlayers),
+      '• Supplemental confirms: ' +
+        num(betlog.supplementalConfirmLegs) +
+        ' · rejected ' +
+        num(betlog.supplementalRejectedLegs),
     );
   }
   return respond('Audit summary', lines.join('\n'), summaryKeyboard());
@@ -101,18 +186,51 @@ export function formatPlayers(outputs: AuditOutputs, args: readonly string[]): B
   const limit = Number.isFinite(requested) ? Math.max(1, Math.min(30, Math.round(requested))) : 12;
   const rows = [...outputs.playerScores]
     .filter((row) => row.severity !== 'none')
-    .sort((a, b) => severityRank(a.severity) - severityRank(b.severity) || b.score - a.score || b.profit - a.profit)
+    .sort(
+      (a, b) =>
+        severityRank(a.severity) - severityRank(b.severity) ||
+        b.score - a.score ||
+        b.profit - a.profit,
+    )
     .slice(0, limit);
   const body = [
-    'Showing top <b>' + rows.length + '</b> of <b>' + num(outputs.summary.scoredPlayers) + '</b> scored players · <b>' + num(outputs.summary.playerAlerts) + '</b> alerts.',
+    'Showing top <b>' +
+      rows.length +
+      '</b> of <b>' +
+      num(outputs.summary.scoredPlayers) +
+      '</b> scored players · <b>' +
+      num(outputs.summary.playerAlerts) +
+      '</b> alerts.',
     '',
   ];
   if (!rows.length) body.push('No flagged players in the current report.');
   rows.forEach((row, index) => {
     body.push(
-      '<b>' + (index + 1) + '. ' + escapeHtml(row.playerId) + '</b> ' + severityBadge(row.severity) + ' · score <b>' + num(row.score, 1) + '</b>',
-      '   tickets ' + num(row.tickets) + ' · ROI ' + signedPct(row.roi) + ' · profit ' + money(row.profit, true) + ' · winZ ' + row.winZ.toFixed(2) + ' · profitZ ' + row.profitZ.toFixed(2),
-      '   agent ' + escapeHtml(row.agent) + ' · ' + escapeHtml(row.topSport) + ' · ' + escapeHtml((row.flags || 'no flags').slice(0, 110)),
+      '<b>' +
+        (index + 1) +
+        '. ' +
+        escapeHtml(row.playerId) +
+        '</b> ' +
+        severityBadge(row.severity) +
+        ' · score <b>' +
+        num(row.score, 1) +
+        '</b>',
+      '   tickets ' +
+        num(row.tickets) +
+        ' · ROI ' +
+        signedPct(row.roi) +
+        ' · profit ' +
+        money(row.profit, true) +
+        ' · winZ ' +
+        row.winZ.toFixed(2) +
+        ' · profitZ ' +
+        row.profitZ.toFixed(2),
+      '   agent ' +
+        escapeHtml(row.agent) +
+        ' · ' +
+        escapeHtml(row.topSport) +
+        ' · ' +
+        escapeHtml((row.flags || 'no flags').slice(0, 110)),
     );
   });
   return respond('Flagged players', body.join('\n'), summaryKeyboard());

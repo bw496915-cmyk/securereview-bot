@@ -7,13 +7,10 @@ import { isScorableTicket } from './scoring.ts';
 import type { NormalizedTicket, PlayerScore, Severity } from './types.ts';
 
 export type ThrottleStatus =
-  | 'bot_flagged'
-  | 'heavy_bot_delay'
-  | 'elevated_delay'
-  | 'unthrottled_sharp'
-  | 'standard_5s';
+  'bot_flagged' | 'heavy_bot_delay' | 'elevated_delay' | 'unthrottled_sharp' | 'standard_5s';
 
-export type ProfileKind = 'custom_player_override' | 'agent_template' | 'mixed_switched' | 'unassigned';
+export type ProfileKind =
+  'custom_player_override' | 'agent_template' | 'mixed_switched' | 'unassigned';
 
 export interface PlayerBetlogMetaRow {
   playerId: string;
@@ -282,17 +279,22 @@ export function buildBetlogMetaReport(
 
   const systemStatusByPlayer = new Map<string, string>();
   for (const sp of loaded.systemPlayers) {
-    const name = String(sp.playerName ?? '').trim().toUpperCase();
+    const name = String(sp.playerName ?? '')
+      .trim()
+      .toUpperCase();
     if (!name) continue;
     const status = String(sp.status ?? 'listed');
     const score = sp.score !== undefined ? ':' + String(sp.score) : '';
-    const reasons = Array.isArray(sp.reasons) && sp.reasons.length > 0 ? '[' + sp.reasons.join(',') + ']' : '';
+    const reasons =
+      Array.isArray(sp.reasons) && sp.reasons.length > 0 ? '[' + sp.reasons.join(',') + ']' : '';
     systemStatusByPlayer.set(name, status + score + reasons);
   }
 
   const activityCountByPlayer = new Map<string, number>();
   for (const act of loaded.activityLog) {
-    const pName = String(act.playerName ?? '').trim().toUpperCase();
+    const pName = String(act.playerName ?? '')
+      .trim()
+      .toUpperCase();
     if (pName) activityCountByPlayer.set(pName, (activityCountByPlayer.get(pName) ?? 0) + 1);
   }
 
@@ -508,7 +510,11 @@ export function buildBetlogMetaReport(
         profAcc.liveLegs += 1;
       }
       if (leg.delay > 0) {
-        pAcc.delays.push({ order: leg.logTime ?? order, delay: leg.delay, ticketId: ticket.ticketId });
+        pAcc.delays.push({
+          order: leg.logTime ?? order,
+          delay: leg.delay,
+          ticketId: ticket.ticketId,
+        });
         profAcc.delays.push(leg.delay);
       }
       if (leg.acceptLatencySeconds !== null) {
@@ -559,7 +565,9 @@ export function buildBetlogMetaReport(
         touchSlice(
           'feed:' + feed,
           'Pricing Feed',
-          rawFeed === 'omega' ? 'Primary automated in-play pricing feed' : 'Secondary / main board feed source',
+          rawFeed === 'omega'
+            ? 'Primary automated in-play pricing feed'
+            : 'Secondary / main board feed source',
           ticket,
           legShareRisk,
           legShareProfit,
@@ -727,7 +735,8 @@ export function buildBetlogMetaReport(
       if (leg.free) {
         totalFreeBetLegs += 1;
         pAcc.freeBetLegs += 1;
-        const camp = leg.freeBetName || (leg.freeBetId ? 'Campaign #' + leg.freeBetId : 'Free Play');
+        const camp =
+          leg.freeBetName || (leg.freeBetId ? 'Campaign #' + leg.freeBetId : 'Free Play');
         touchSlice(
           'promo:' + camp,
           'Free Play / Promo',
@@ -802,7 +811,8 @@ export function buildBetlogMetaReport(
     const firstDelay = orderedDelays[0]?.delay ?? 0;
     const lastDelayEntry = orderedDelays[orderedDelays.length - 1];
     const lastDelay = lastDelayEntry?.delay ?? 0;
-    const delayIncreased = orderedDelays.length >= 2 && lastDelay >= firstDelay + 3 && maxDelaySec >= 8;
+    const delayIncreased =
+      orderedDelays.length >= 2 && lastDelay >= firstDelay + 3 && maxDelaySec >= 8;
 
     if (maxDelaySec >= 10) elevatedBotDelayPlayersCount += 1;
     if (maxDelaySec >= 15) heavyBotDelayPlayersCount += 1;
@@ -954,9 +964,7 @@ export function buildBetlogMetaReport(
   }
   profiles.sort(
     (a, b) =>
-      b.flaggedPlayers - a.flaggedPlayers ||
-      b.playerProfit - a.playerProfit ||
-      b.risk - a.risk,
+      b.flaggedPlayers - a.flaggedPlayers || b.playerProfit - a.playerProfit || b.risk - a.risk,
   );
 
   // Special slices table
@@ -979,7 +987,10 @@ export function buildBetlogMetaReport(
     .sort((a, b) => a.category.localeCompare(b.category) || b.legs - a.legs);
 
   // Deep audit log events: pulled betLogs + eventLogs + activityLog + systemPlayers + high-signal synthetic row events
-  const betMetaLookup = new Map<string, { ticketId: string; playerId: string; agent: string; eventId: string }>();
+  const betMetaLookup = new Map<
+    string,
+    { ticketId: string; playerId: string; agent: string; eventId: string }
+  >();
   for (const ticket of tickets) {
     for (const leg of ticket.legs) {
       betMetaLookup.set(leg.betId, {
@@ -1055,7 +1066,9 @@ export function buildBetlogMetaReport(
       betId: '',
       eventId: act.entityType === 'event' ? textOf(act.entityId) : '',
       actor: textOf(act.admin) || 'admin',
-      detail: [act.summary, changeSummary].filter(Boolean).join(' · ') || JSON.stringify(act).slice(0, 220),
+      detail:
+        [act.summary, changeSummary].filter(Boolean).join(' · ') ||
+        JSON.stringify(act).slice(0, 220),
     });
   }
 
@@ -1093,8 +1106,7 @@ export function buildBetlogMetaReport(
                 ? 2
                 : 1;
       return (
-        sourceRank(b.source) - sourceRank(a.source) ||
-        b.timestampIso.localeCompare(a.timestampIso)
+        sourceRank(b.source) - sourceRank(a.source) || b.timestampIso.localeCompare(a.timestampIso)
       );
     })
     .slice(0, 600);
@@ -1120,25 +1132,31 @@ export function buildBetlogMetaReport(
     const gsAvgCollar = micro?.avgOfferedLimit ?? 0;
     const gsIsCustom = row.primaryProfile.startsWith('PLAYER_') || row.profileSwitched;
     const gsIsThrottled = gsIsCustom || row.maxDelaySec >= 8 || row.severity !== 'none';
-    const ppmIsCustom = (ppm.primaryProfile ?? '').startsWith('PLAYER_') || ppm.profileSwitched === true;
+    const ppmIsCustom =
+      (ppm.primaryProfile ?? '').startsWith('PLAYER_') || ppm.profileSwitched === true;
     const ppmIsSharp =
-      ppm.severity !== 'none' ||
-      (ppm.positiveEvLegs >= 3 && ppm.evSum > 5) ||
-      ppm.profit >= 400;
-    const hasCrossRing =
-      row.ringClusterId !== '' || ppmDedIpPeers.has(row.playerId);
+      ppm.severity !== 'none' || (ppm.positiveEvLegs >= 3 && ppm.evSum > 5) || ppm.profit >= 400;
+    const hasCrossRing = row.ringClusterId !== '' || ppmDedIpPeers.has(row.playerId);
 
     let kind: AsymmetryKind | null = null;
     let note = '';
 
-    if (hasCrossRing && (row.profit + ppm.profit > 0 || row.severity !== 'none' || ppm.severity !== 'none')) {
+    if (
+      hasCrossRing &&
+      (row.profit + ppm.profit > 0 || row.severity !== 'none' || ppm.severity !== 'none')
+    ) {
       kind = 'cross_platform_ring_member';
       const dedPeers = [...(ppmDedIpPeers.get(row.playerId) ?? [])];
       note =
         'Active across gsLive & PPM inside ' +
         (row.ringClusterId || 'dedicated-IP pair (' + dedPeers.join(', ') + ')') +
         '; unify shared limit & hold delay across both platforms.';
-    } else if ((ppmIsCustom || ppm.severity !== 'none') && !gsIsCustom && row.maxDelaySec <= 6 && (row.profit > 0 || ppm.profit > 200)) {
+    } else if (
+      (ppmIsCustom || ppm.severity !== 'none') &&
+      !gsIsCustom &&
+      row.maxDelaySec <= 6 &&
+      (row.profit > 0 || ppm.profit > 200)
+    ) {
       kind = 'ppm_override_gslive_open';
       note =
         'Flagged/custom-profiled on PPM (' +
@@ -1228,10 +1246,12 @@ export function buildBetlogMetaReport(
         : 0;
     const minRingDelay =
       memberMetas.length > 0 ? Math.min(...memberMetas.map((m) => m.maxDelaySec)) : 5;
-    const gsProfiles = [...new Set(memberMetas.map((m) => m.primaryProfile).filter(Boolean))].join(';');
-    const ppmProfiles = [
-      ...new Set(memberMetas.map((m) => m.ppmProfile).filter(Boolean)),
-    ].join(';');
+    const gsProfiles = [...new Set(memberMetas.map((m) => m.primaryProfile).filter(Boolean))].join(
+      ';',
+    );
+    const ppmProfiles = [...new Set(memberMetas.map((m) => m.ppmProfile).filter(Boolean))].join(
+      ';',
+    );
     const ppmProfit = memberIds.reduce((s, id) => s + (ppmByPlayer.get(id)?.profit ?? 0), 0);
     const ppmEvSum = memberIds.reduce((s, id) => s + (ppmByPlayer.get(id)?.evSum ?? 0), 0);
     const combined = cluster.combinedProfit + ppmProfit;
@@ -1252,7 +1272,12 @@ export function buildBetlogMetaReport(
       ppmProfit: round(ppmProfit, 2),
       ppmEvSum: round(ppmEvSum, 2),
       combinedProfit: round(combined, 2),
-      recommendedCollar: '$50–$100 shared group cap (currently $' + round(avgCollar, 0) + ' × ' + memberIds.length + ')',
+      recommendedCollar:
+        '$50–$100 shared group cap (currently $' +
+        round(avgCollar, 0) +
+        ' × ' +
+        memberIds.length +
+        ')',
       recommendedDelaySec: '15s across all ' + memberIds.length + ' linked accounts',
       recommendedActionSpec:
         'Assign shared PLAYER_* group collar across ' +
@@ -1283,7 +1308,9 @@ export function buildBetlogMetaReport(
       row.profit >= 5000 &&
       maxLim >= 0.25;
     const isAsymmetricWinner =
-      asym !== undefined && row.combinedProfit >= 750 && (row.severity !== 'none' || (ppm?.severity ?? 'none') !== 'none');
+      asym !== undefined &&
+      row.combinedProfit >= 750 &&
+      (row.severity !== 'none' || (ppm?.severity ?? 'none') !== 'none');
 
     if (!isAlertWinner && !isBleedingHighCollar && !isAsymmetricWinner) continue;
 
@@ -1296,18 +1323,22 @@ export function buildBetlogMetaReport(
           ? 'high'
           : 'review';
 
-    const vulnerability = isBleedingHighCollar && row.severity === 'none'
-      ? 'high_collar_custom_override_bleed'
-      : asym
-        ? asym.asymmetryKind
-        : row.throttleStatus === 'unthrottled_sharp'
-          ? 'unthrottled_5s_live_sharp'
-          : 'persistent_statistical_edge';
+    const vulnerability =
+      isBleedingHighCollar && row.severity === 'none'
+        ? 'high_collar_custom_override_bleed'
+        : asym
+          ? asym.asymmetryKind
+          : row.throttleStatus === 'unthrottled_sharp'
+            ? 'unthrottled_5s_live_sharp'
+            : 'persistent_statistical_edge';
 
-    const targetCollar =
-      collar >= 1000 ? '$200–$250' : collar >= 200 ? '$50–$100' : '$25–$50';
+    const targetCollar = collar >= 1000 ? '$200–$250' : collar >= 200 ? '$50–$100' : '$25–$50';
     const targetDelay =
-      row.maxDelaySec < 12 ? '12–15s' : row.maxDelaySec < 20 ? '20s' : row.maxDelaySec + 's (maintain)';
+      row.maxDelaySec < 12
+        ? '12–15s'
+        : row.maxDelaySec < 20
+          ? '20s'
+          : row.maxDelaySec + 's (maintain)';
     const needCustomProfile = !row.primaryProfile.startsWith('PLAYER_');
 
     rawActions.push({
@@ -1355,7 +1386,11 @@ export function buildBetlogMetaReport(
   const queuedIds = new Set(rawActions.map((a) => a.targetId));
   for (const ppm of ppmReport?.sharpPlayers ?? []) {
     if (queuedIds.has(ppm.playerId) || handledRingMembers.has(ppm.playerId)) continue;
-    if (ppm.severity !== 'high' && ppm.severity !== 'medium' && !(ppm.evSum >= 35 && ppm.profit >= 1000)) {
+    if (
+      ppm.severity !== 'high' &&
+      ppm.severity !== 'medium' &&
+      !(ppm.evSum >= 35 && ppm.profit >= 1000)
+    ) {
       continue;
     }
     const dedPeers = [...(ppmDedIpPeers.get(ppm.playerId) ?? [])];
@@ -1367,7 +1402,8 @@ export function buildBetlogMetaReport(
       targetId: ppm.playerId,
       agent: ppm.agent,
       linkedAccounts: dedPeers.length > 0 ? dedPeers.join(';') : ppm.sameAgentPeers,
-      vulnerability: ppm.positiveEvLegs >= 5 ? 'ppm_positive_ev_prop_hunter' : 'ppm_statistical_sharp',
+      vulnerability:
+        ppm.positiveEvLegs >= 5 ? 'ppm_positive_ev_prop_hunter' : 'ppm_statistical_sharp',
       gsliveProfile: playerMetaMap.get(ppm.playerId)?.primaryProfile ?? 'not_in_gslive',
       ppmProfile: ppm.primaryProfile || 'AGENT_*',
       currentCollar: round(ppm.avgStake * 1.5, 2),
@@ -1391,7 +1427,8 @@ export function buildBetlogMetaReport(
         ' to $25–$50 (' +
         ppm.positiveEvLegs +
         ' +EV legs), and pre-emptively apply 12s live delay on gsLive.',
-      sortScore: (urgency === 'high' ? 1800 : 700) + Math.min(1500, Math.max(0, ppm.combinedProfit / 10)),
+      sortScore:
+        (urgency === 'high' ? 1800 : 700) + Math.min(1500, Math.max(0, ppm.combinedProfit / 10)),
     });
   }
 
@@ -1419,7 +1456,9 @@ export function buildBetlogMetaReport(
   const roundDownPartners = (loaded.metadata.roundUSOddsDownPartnerIds ?? []).map(String);
 
   const summary: PullDiagnosticsSummary = {
-    collectorVersion: loaded.source?.collectorVersion ?? (loaded.files.bundles.length > 0 ? '1.0-bundle' : 'standalone-json'),
+    collectorVersion:
+      loaded.source?.collectorVersion ??
+      (loaded.files.bundles.length > 0 ? '1.0-bundle' : 'standalone-json'),
     flavor: String(loaded.source?.flavor ?? loaded.metadata.FLAVOR ?? 'live'),
     partnerId: partnerIdStr,
     reportsAreByRisk: loaded.metadata.reportsAreByRisk === true,
@@ -1427,7 +1466,9 @@ export function buildBetlogMetaReport(
     roundUsOddsDown: roundDownPartners.includes(partnerIdStr),
     dateFilterBasesObserved:
       loaded.source?.dateFilterBy ??
-      (loaded.files.bets.some((f) => /event/i.test(f)) ? 'logTime,eventStartTime (standalone)' : 'logTime (standalone)'),
+      (loaded.files.bets.some((f) => /event/i.test(f))
+        ? 'logTime,eventStartTime (standalone)'
+        : 'logTime (standalone)'),
     betFilesLoaded: loaded.files.bets.length,
     bundlesLoaded: loaded.files.bundles.length,
     rawLegsLoaded: loaded.rawBets.length,

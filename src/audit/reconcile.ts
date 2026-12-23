@@ -177,9 +177,7 @@ export function reconcilePlayerReport(
     const changed = Object.entries(matches)
       .filter(([, matched]) => !matched)
       .map(([name]) => name);
-    const rawHasPlayer = RECONCILIATION_BASES.some((basis) =>
-      rawByBasis[basis].has(playerId),
-    );
+    const rawHasPlayer = RECONCILIATION_BASES.some((basis) => rawByBasis[basis].has(playerId));
     const note = match
       ? matchedBasis && matchedBasis !== PRIMARY_BASIS
         ? `timing_basis_matched:${matchedBasis}`

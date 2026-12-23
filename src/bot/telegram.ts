@@ -69,10 +69,7 @@ export function tgHtml(value: unknown): string {
       : typeof value === 'number' || typeof value === 'boolean'
         ? String(value)
         : '';
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 export function chunkMessage(text: string, maxLen = 3900): string[] {
@@ -171,15 +168,27 @@ export class TelegramClient {
   async sendMessage(
     chatId: number,
     text: string,
-    third?: InlineKeyboardMarkup | { parse_mode?: 'HTML'; parseMode?: 'HTML'; reply_markup?: InlineKeyboardMarkup; replyMarkup?: InlineKeyboardMarkup },
+    third?:
+      | InlineKeyboardMarkup
+      | {
+          parse_mode?: 'HTML';
+          parseMode?: 'HTML';
+          reply_markup?: InlineKeyboardMarkup;
+          replyMarkup?: InlineKeyboardMarkup;
+        },
   ): Promise<void> {
     const keyboard =
       third && 'inline_keyboard' in third
         ? third
         : third
-          ? third.reply_markup ?? third.replyMarkup
+          ? (third.reply_markup ?? third.replyMarkup)
           : undefined;
-    const parseMode = third && 'parse_mode' in third ? third.parse_mode : third && 'parseMode' in third ? third.parseMode : 'HTML';
+    const parseMode =
+      third && 'parse_mode' in third
+        ? third.parse_mode
+        : third && 'parseMode' in third
+          ? third.parseMode
+          : 'HTML';
     const chunks = chunkMessage(text, 3900);
     for (let i = 0; i < chunks.length; i += 1) {
       const isLast = i === chunks.length - 1;
@@ -236,15 +245,18 @@ export class TelegramClient {
     form.append(
       'document',
       new Blob([bytes]),
-      filename ?? (typeof pathOrDoc === 'string' ? basename(path) : pathOrDoc.filename ?? basename(path)),
+      filename ??
+        (typeof pathOrDoc === 'string' ? basename(path) : (pathOrDoc.filename ?? basename(path))),
     );
-    const resolvedCaption = caption ?? (typeof pathOrDoc === 'string' ? undefined : pathOrDoc.caption);
+    const resolvedCaption =
+      caption ?? (typeof pathOrDoc === 'string' ? undefined : pathOrDoc.caption);
     if (resolvedCaption) {
       form.append('caption', resolvedCaption.slice(0, 1000));
       form.append('parse_mode', 'HTML');
     }
     const res = await fetch(this.baseUrl + '/sendDocument', { method: 'POST', body: form });
     const body = (await res.json()) as TelegramApiResponse<unknown>;
-    if (!body.ok) throw new Error('Telegram sendDocument failed: ' + (body.description ?? res.statusText));
+    if (!body.ok)
+      throw new Error('Telegram sendDocument failed: ' + (body.description ?? res.statusText));
   }
 }

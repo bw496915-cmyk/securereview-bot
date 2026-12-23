@@ -2,11 +2,11 @@
 
 Canonical domain adapters: `src/audit/domain-adapters/{gslive,gsbuilder,fantasy402}.ts`, exported through `src/audit/domains.ts`.
 
-| Domain ID | Aliases | Label | Manager Tools / host | Bundle prefix | Subviews / commands |
-| --- | --- | --- | --- | --- | --- |
-| `gslive` | `gs-live`, `live`, `plive` | gsLive (Live / In-Play) | `https://plive.sportswidgets.pro/manager-tools/` | `gslive-audit-bundle-` | `/gslive`, `/gslive alerts\|issues\|recon\|settlement\|pricing` |
-| `gsbuilder` | `gs-builder`, `ppm` | gsBuilder / PPM | `https://ppm.sportswidgets.pro` | `ppm-` / gsbuilder bundles | `/gsbuilder` (adapter views), `/ppm` (sharp profiles), `/cobet`, `/chains` |
-| `fantasy402` | `f402`, `buckeye` | Fantasy402 (Buckeye PPH Book) | `https://fantasy402.com/manager.html` | `fantasy402-bundle-` | `/fantasy402 wagers\|flags\|pending\|links\|bridge` |
+| Domain ID    | Aliases                    | Label                         | Manager Tools / host                             | Bundle prefix              | Subviews / commands                                                        |
+| ------------ | -------------------------- | ----------------------------- | ------------------------------------------------ | -------------------------- | -------------------------------------------------------------------------- |
+| `gslive`     | `gs-live`, `live`, `plive` | gsLive (Live / In-Play)       | `https://plive.sportswidgets.pro/manager-tools/` | `gslive-audit-bundle-`     | `/gslive`, `/gslive alerts\|issues\|recon\|settlement\|pricing`            |
+| `gsbuilder`  | `gs-builder`, `ppm`        | gsBuilder / PPM               | `https://ppm.sportswidgets.pro`                  | `ppm-` / gsbuilder bundles | `/gsbuilder` (adapter views), `/ppm` (sharp profiles), `/cobet`, `/chains` |
+| `fantasy402` | `f402`, `buckeye`          | Fantasy402 (Buckeye PPH Book) | `https://fantasy402.com/manager.html`            | `fantasy402-bundle-`       | `/fantasy402 wagers\|flags\|pending\|links\|bridge`                        |
 
 ## Meaning of "channel" across datasets (do not mix these up!)
 

@@ -5,7 +5,9 @@ export const AUDIT_DEFAULTS = {
   minTicketsForMarket: 20,
 } as const;
 
-export function createAuditOptions(input: Partial<AuditOptions> & Pick<AuditOptions, 'dataDir' | 'outDir'>): AuditOptions {
+export function createAuditOptions(
+  input: Partial<AuditOptions> & Pick<AuditOptions, 'dataDir' | 'outDir'>,
+): AuditOptions {
   return {
     ...input,
     minTicketsForPlayer: input.minTicketsForPlayer ?? AUDIT_DEFAULTS.minTicketsForPlayer,

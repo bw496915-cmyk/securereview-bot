@@ -126,12 +126,7 @@ export function extractHandleStem(playerId: string): string {
 }
 
 function isFlaggedSeverity(severity: string): boolean {
-  return (
-    severity === 'high' ||
-    severity === 'medium' ||
-    severity === 'low' ||
-    severity === 'watch'
-  );
+  return severity === 'high' || severity === 'medium' || severity === 'low' || severity === 'watch';
 }
 
 function pairKey(a: string, b: string): [string, string, string] {
@@ -235,7 +230,11 @@ export function buildLinkageReport(
         const lineStr = Number.isFinite(leg.line) ? String(round(leg.line, 2)) : 'na';
         const key = leg.eventId + '|' + leg.marketId + '|' + leg.period + '|' + lineStr;
         const list = lineBets.get(key) ?? [];
-        list.push({ playerId: ticket.playerId, time: leg.logTime ?? betTime, ticketId: ticket.ticketId });
+        list.push({
+          playerId: ticket.playerId,
+          time: leg.logTime ?? betTime,
+          ticketId: ticket.ticketId,
+        });
         lineBets.set(key, list);
       }
     }
@@ -277,7 +276,11 @@ export function buildLinkageReport(
     const members = [...memberSet];
     const hasRelevant =
       cls === 'dedicated'
-        ? members.some((m) => isFlaggedSeverity(nodes.get(m)?.severity ?? 'none') || (nodes.get(m)?.suspectedBot ?? false))
+        ? members.some(
+            (m) =>
+              isFlaggedSeverity(nodes.get(m)?.severity ?? 'none') ||
+              (nodes.get(m)?.suspectedBot ?? false),
+          )
         : members.some((m) => isFlaggedSeverity(nodes.get(m)?.severity ?? 'none'));
     if (!hasRelevant) continue;
 
@@ -289,7 +292,11 @@ export function buildLinkageReport(
         const n2 = nodes.get(m2);
         if (!n1 || !n2) continue;
         // For relay/NAT IPs, only record pairs involving at least one flagged account
-        if (cls === 'relay_or_nat' && !isFlaggedSeverity(n1.severity) && !isFlaggedSeverity(n2.severity)) {
+        if (
+          cls === 'relay_or_nat' &&
+          !isFlaggedSeverity(n1.severity) &&
+          !isFlaggedSeverity(n2.severity)
+        ) {
           continue;
         }
         const p = ensurePair(m1, m2);
@@ -329,7 +336,9 @@ export function buildLinkageReport(
   // 4. Synchronized co-betting (exact eventId|marketId|period|line within <= 180s)
   for (const [lineKey, bets] of lineBets) {
     if (bets.length < 2 || bets.length > 35) continue;
-    const hasFlagged = bets.some((b) => isFlaggedSeverity(nodes.get(b.playerId)?.severity ?? 'none'));
+    const hasFlagged = bets.some((b) =>
+      isFlaggedSeverity(nodes.get(b.playerId)?.severity ?? 'none'),
+    );
     if (!hasFlagged) continue;
     const eventMarketKey = lineKey.split('|').slice(0, 2).join('|');
     for (let i = 0; i < bets.length; i += 1) {
@@ -505,7 +514,9 @@ export function buildLinkageReport(
     const internalEdges = clusterEdges.filter(
       (e) => memberSet.has(e.playerA) && memberSet.has(e.playerB),
     );
-    const dedIps = [...new Set(internalEdges.flatMap((e) => e.dedicatedIps.split(';').filter(Boolean)))].sort();
+    const dedIps = [
+      ...new Set(internalEdges.flatMap((e) => e.dedicatedIps.split(';').filter(Boolean))),
+    ].sort();
     const groups = [...new Set(memberNodes.flatMap((n) => [...n.groups]))].sort();
     const agents = [...new Set(memberNodes.map((n) => n.agent).filter(Boolean))].sort();
     const signalSet = [
@@ -520,9 +531,18 @@ export function buildLinkageReport(
     ];
 
     const totalTickets = memberNodes.reduce((s, n) => s + n.tickets, 0);
-    const totalRisk = round(memberNodes.reduce((s, n) => s + n.risk, 0), 2);
-    const flaggedProfit = round(flaggedNodes.reduce((s, n) => s + n.profit, 0), 2);
-    const shadowProfit = round(shadowNodes.reduce((s, n) => s + n.profit, 0), 2);
+    const totalRisk = round(
+      memberNodes.reduce((s, n) => s + n.risk, 0),
+      2,
+    );
+    const flaggedProfit = round(
+      flaggedNodes.reduce((s, n) => s + n.profit, 0),
+      2,
+    );
+    const shadowProfit = round(
+      shadowNodes.reduce((s, n) => s + n.profit, 0),
+      2,
+    );
     const combinedProfit = round(flaggedProfit + shadowProfit, 2);
 
     let label = 'Linked Account Cluster';
@@ -625,7 +645,10 @@ export function buildLinkageReport(
     if (!node) continue;
     let whyUnflagged = 'z_below_alert_threshold';
     if (node.suspectedBot && acc.linkedFlagged.size === 0) {
-      whyUnflagged = node.profit <= 0 ? 'platform_bot_net_loser' : 'platform_bot_low_sample (' + node.tickets + ' < ' + minTicketsForPlayer + ')';
+      whyUnflagged =
+        node.profit <= 0
+          ? 'platform_bot_net_loser'
+          : 'platform_bot_low_sample (' + node.tickets + ' < ' + minTicketsForPlayer + ')';
     } else if (node.profit <= 0) {
       whyUnflagged = 'net_negative_pnl';
     } else if (node.tickets < minTicketsForPlayer) {
@@ -686,7 +709,10 @@ export function buildLinkageReport(
       syncCoBetEdges: edges.filter((e) => e.syncCoBets >= 2).length,
       shadowPeers: shadowPeers.length,
       profitableShadowPeers: profitableShadows.length,
-      shadowCombinedProfit: round(profitableShadows.reduce((s, r) => s + r.profit, 0), 2),
+      shadowCombinedProfit: round(
+        profitableShadows.reduce((s, r) => s + r.profit, 0),
+        2,
+      ),
       suspectedBotAccounts: suspectedBotsCount,
     },
   };

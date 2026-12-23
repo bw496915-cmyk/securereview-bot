@@ -306,7 +306,10 @@ export function buildPlayerForensics(
       currentWinStreak,
       avgStake: safeDivide(entry.risk, entry.tickets),
       stakeHhi,
-      avgOdds: safeDivide(entry.odds.reduce((sum, value) => sum + value, 0), entry.odds.length),
+      avgOdds: safeDivide(
+        entry.odds.reduce((sum, value) => sum + value, 0),
+        entry.odds.length,
+      ),
       medianOdds: median(entry.odds),
       ipCount: meta?.ips.size ?? 0,
       userGroupIds: [...(meta?.groups ?? [])].sort().join(';'),
@@ -381,9 +384,7 @@ export function buildOddsBucketBreakdown(
   const rows: OddsBucketRow[] = [];
   for (const entry of buckets.values()) {
     const winZ =
-      entry.winVariance > 0
-        ? (entry.wins - entry.expectedWins) / Math.sqrt(entry.winVariance)
-        : 0;
+      entry.winVariance > 0 ? (entry.wins - entry.expectedWins) / Math.sqrt(entry.winVariance) : 0;
     rows.push({
       playerId: entry.playerId,
       userId: entry.userId,

@@ -19,15 +19,17 @@ Every tool is **read-only**. None of them run the audit pipeline, modify watchli
 
 Skills follow the OpenCode V2 skill spec (`SKILL.md` with `name` and `description` frontmatter plus bundled `references/*.md` files).
 
-| Skill ID (directory) | Purpose |
-| --- | --- |
-| `telegram-audit-bot` | Operate, query, troubleshoot and safely extend `@securereview_bot`, group Q&A, Mini App API keys/endpoints, tunnels and MCP servers. |
-| `audit-customers-winners` | Customer-base triage (tiers, rules, cross-domain flags, sharp CLV, rings, ALERT/BLOCKED blind spots) and winner/hold breakdowns by channel, bet type, sub-sport, market. |
-| `audit-channels-domains` | Per-domain audits (`gslive`, `gsbuilder`, `fantasy402`) and per-channel audits (F402 writers `internet`/`gslive`/`gsbuilder`/`alert`, PPM qualification channels, gsLive profile templates/delays/slices), cross-domain overlaps and Cloudflare/Access/tunnel health. |
-| `audit-wager-integrity` | Past posting/courtsiding, sharp wager copying/co-bet chains, dedicated vs relay IP matching, slow feeds/acceptance latency spikes, and backend settlement/bridge/oracle errors. |
+| Skill ID (directory)      | Purpose                                                                                                                                                                                                                                                               |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `telegram-audit-bot`      | Operate, query, troubleshoot and safely extend `@securereview_bot`, group Q&A, Mini App API keys/endpoints, tunnels and MCP servers.                                                                                                                                  |
+| `audit-customers-winners` | Customer-base triage (tiers, rules, cross-domain flags, sharp CLV, rings, ALERT/BLOCKED blind spots) and winner/hold breakdowns by channel, bet type, sub-sport, market.                                                                                              |
+| `audit-channels-domains`  | Per-domain audits (`gslive`, `gsbuilder`, `fantasy402`) and per-channel audits (F402 writers `internet`/`gslive`/`gsbuilder`/`alert`, PPM qualification channels, gsLive profile templates/delays/slices), cross-domain overlaps and Cloudflare/Access/tunnel health. |
+| `audit-wager-integrity`   | Past posting/courtsiding, sharp wager copying/co-bet chains, dedicated vs relay IP matching, slow feeds/acceptance latency spikes, and backend settlement/bridge/oracle errors.                                                                                       |
 
 ### How OpenCode discovers them
+
 OpenCode searches `.opencode/skills` (and `.claude/skills` / `.agents/skills`) from the current working directory up to the filesystem root.
+
 - Open `C:\Users\bobby\dev\apps\my-app` as your OpenCode workspace: both the 4 skills and the `audit-bot` MCP server in `opencode.json` are loaded automatically.
 - If you run OpenCode from a parent directory instead, add the skills directory to `skills` in `opencode.json` (paths in `skills` resolve from active working directory):
   ```jsonc
@@ -39,10 +41,10 @@ OpenCode searches `.opencode/skills` (and `.claude/skills` / `.agents/skills`) f
           "type": "local",
           "command": ["bun", "audit-mcp-server.ts"],
           "cwd": "apps/my-app",
-          "protocol": "legacy"
-        }
-      }
-    }
+          "protocol": "legacy",
+        },
+      },
+    },
   }
   ```
 
@@ -51,6 +53,7 @@ OpenCode searches `.opencode/skills` (and `.claude/skills` / `.agents/skills`) f
 ## 2. MCP server (`audit-bot`)
 
 `opencode.json` in `my-app` defines:
+
 - Local stdio server: `command: ["bun", "audit-mcp-server.ts"]`, `cwd: "."`.
 - `"protocol": "legacy"` avoids the extra 2026-07-28 `server/discover` probe process on startup (the server also answers `server/discover` with `-32601` so auto-probe falls back cleanly if configured manually).
 - Initialize response includes `instructions` summarizing how to use the tools.
@@ -59,6 +62,7 @@ OpenCode searches `.opencode/skills` (and `.claude/skills` / `.agents/skills`) f
 In Code Mode (`execute`), tools are reachable as `tools.audit_bot.<tool>(args)` because OpenCode normalizes server `audit-bot` to `audit_bot`. With `codemode: false`, OpenCode exposes them as `audit_bot_<tool>`.
 
 Manual registration from another directory:
+
 ```powershell
 opencode mcp add audit-bot -- bun C:\Users\bobby\dev\apps\my-app\audit-mcp-server.ts
 ```
@@ -69,16 +73,16 @@ MCP responses return both `content` (pretty-printed JSON text for `StdioMcpClien
 
 ## 3. Tool definitions (8 read-only tools)
 
-| Tool name | Inputs | Output highlights |
-| --- | --- | --- |
-| `overview` | `includeRules?` | Snapshot timestamps/freshness, per-domain rollups, customer-audit tiers & staleness, winner domain cards, wager signal totals, backend bridge/oracle/Cloudflare headline health. |
-| `customer_base` | `tier` (`high\|medium\|watch\|none\|flagged`), `rule`, `agent`, `query`, `minScore`, `minDomains`, `limit` | `totalMatched` (pre-limit), matched tier/rule/agent summaries, `ruleInfo` descriptions, curated prioritized customer rows with cross-book severities, CLV and F402 writer/risk fields. |
-| `winners` | `dimension` (9 dimensions), `domain`, `channel`, `betType`, `subSport`, `marketId`, `sortBy` (`playerNetUsd\|winRate\|bookHoldPct\|count\|riskUsd\|openRiskUsd`), `sortOrder` (`desc\|asc`), `minCount`, `limit` | Typed slice rows with explicit `metricScope` & `unitBasis` (settled vs open liability, ticket vs leg), domain cards, sub-sport comparison, basis notes & source warnings. |
-| `channel_domain` | `domain` (`all\|gslive\|gsbuilder\|fantasy402`), `channel`, `limit` | Per-domain stats, bot subview commands, `winnerChannels`, F402 `writers` aggregate (wagers, risk, customers, volume mismatches), PPM `ppmQualificationChannels`, gsLive `profileTemplates` & `betlogSlices`, cross-domain overlap. |
-| `wager_issues` | `category` (`all\|past_posting\|sharp_copy\|ip_match\|slow_feed\|system_error\|other_flags`), `playerId`, `ip`, `eventId`, `agent`, `domain`, `minSeverity`, `minConfidence`, `code`, `query`, `limit` | Normalized findings across gsLive, PPM and F402 with `byCategory` (selected slice), `categoryTotals` (all categories under non-category filters), `severityCounts`, `byCode`, `topPlayers`, `topIps`, `signalInfo` (meaning/recommendation/caveat per code) and `slowFeedContext` (feed-source median/p90 latency, profile outliers, grade lag p50, betlog totals). |
-| `ip_lookup` | `ip` (or prefix), `playerId`, `limit` | `ipClassification` (`dedicated`/`relay_or_nat` via `classifySharedIp`), `isKnownRelayOrCgnat`, PPM links, gsLive edges, `coBetSharedIpPlays` with leader/follower timestamps & `deltaSec`, clusters, `playerContext` (`accountLinkage` peers). |
-| `connection_health` | `live` (default false), `severity`, `limit` | `healthy`/`degraded`/`critical` `verdict` + `verdictReasons`, F402 bridge/gates/R2 counters, settlement oracle coverage/mismatches, `gradeLagStates`, top reconciliation discrepancies with `causeHint`, source warnings, cached or live Cloudflare connection audit findings. |
-| `telegram_command` | `command` (required, max 500 chars) | Runs a command from the explicit read-only allowlist through the real `routeBotMessage` router (with `chatType: 'private'`, `groupAdmin: false`, no API key in context) and returns `text` (Telegram HTML), `plainText`, `buttons` (URLs stripped of `api_key`), and document filenames. State-changing commands return an input error. |
+| Tool name           | Inputs                                                                                                                                                                                                           | Output highlights                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `overview`          | `includeRules?`                                                                                                                                                                                                  | Snapshot timestamps/freshness, per-domain rollups, customer-audit tiers & staleness, winner domain cards, wager signal totals, backend bridge/oracle/Cloudflare headline health.                                                                                                                                                                                    |
+| `customer_base`     | `tier` (`high\|medium\|watch\|none\|flagged`), `rule`, `agent`, `query`, `minScore`, `minDomains`, `limit`                                                                                                       | `totalMatched` (pre-limit), matched tier/rule/agent summaries, `ruleInfo` descriptions, curated prioritized customer rows with cross-book severities, CLV and F402 writer/risk fields.                                                                                                                                                                              |
+| `winners`           | `dimension` (9 dimensions), `domain`, `channel`, `betType`, `subSport`, `marketId`, `sortBy` (`playerNetUsd\|winRate\|bookHoldPct\|count\|riskUsd\|openRiskUsd`), `sortOrder` (`desc\|asc`), `minCount`, `limit` | Typed slice rows with explicit `metricScope` & `unitBasis` (settled vs open liability, ticket vs leg), domain cards, sub-sport comparison, basis notes & source warnings.                                                                                                                                                                                           |
+| `channel_domain`    | `domain` (`all\|gslive\|gsbuilder\|fantasy402`), `channel`, `limit`                                                                                                                                              | Per-domain stats, bot subview commands, `winnerChannels`, F402 `writers` aggregate (wagers, risk, customers, volume mismatches), PPM `ppmQualificationChannels`, gsLive `profileTemplates` & `betlogSlices`, cross-domain overlap.                                                                                                                                  |
+| `wager_issues`      | `category` (`all\|past_posting\|sharp_copy\|ip_match\|slow_feed\|system_error\|other_flags`), `playerId`, `ip`, `eventId`, `agent`, `domain`, `minSeverity`, `minConfidence`, `code`, `query`, `limit`           | Normalized findings across gsLive, PPM and F402 with `byCategory` (selected slice), `categoryTotals` (all categories under non-category filters), `severityCounts`, `byCode`, `topPlayers`, `topIps`, `signalInfo` (meaning/recommendation/caveat per code) and `slowFeedContext` (feed-source median/p90 latency, profile outliers, grade lag p50, betlog totals). |
+| `ip_lookup`         | `ip` (or prefix), `playerId`, `limit`                                                                                                                                                                            | `ipClassification` (`dedicated`/`relay_or_nat` via `classifySharedIp`), `isKnownRelayOrCgnat`, PPM links, gsLive edges, `coBetSharedIpPlays` with leader/follower timestamps & `deltaSec`, clusters, `playerContext` (`accountLinkage` peers).                                                                                                                      |
+| `connection_health` | `live` (default false), `severity`, `limit`                                                                                                                                                                      | `healthy`/`degraded`/`critical` `verdict` + `verdictReasons`, F402 bridge/gates/R2 counters, settlement oracle coverage/mismatches, `gradeLagStates`, top reconciliation discrepancies with `causeHint`, source warnings, cached or live Cloudflare connection audit findings.                                                                                      |
+| `telegram_command`  | `command` (required, max 500 chars)                                                                                                                                                                              | Runs a command from the explicit read-only allowlist through the real `routeBotMessage` router (with `chatType: 'private'`, `groupAdmin: false`, no API key in context) and returns `text` (Telegram HTML), `plainText`, `buttons` (URLs stripped of `api_key`), and document filenames. State-changing commands return an input error.                             |
 
 Input validation is strict and rejects unknown enum values, non-numeric limits, out-of-range numbers and strings over length caps with `AuditToolInputError`.
 
@@ -122,13 +126,17 @@ Use `options.getStore()` per request so calls always read the bot's currently lo
 ## 6. Telegram bot & group Q&A
 
 ### `/anomalies` command
+
 Aliases: `/anomaly`, `/wagerissues`, `/wager_issues`.
 
 Grammar:
+
 ```
 /anomalies [category] [playerId | IPv4 | domain | severity]
 ```
+
 Categories and keywords:
+
 - `all` (default) — cross-category summary with per-category counts and top findings from each category.
 - `pastpost` (`past_posting`) — `LOW_TIME_UNTIL_SCORE`, `ACCEPT_DELAY_BYPASS`, `ACCEPT_DELAY_BYPASS_EVIDENCE`, `BET_LOGGED_AFTER_RESULT`.
 - `copy` (`sharp_copy`) — PPM co-bet follower links, firing chains, gsLive linkage rings, F402 clone/replay flags.
@@ -138,6 +146,7 @@ Categories and keywords:
 - `other` (`other_flags`) — velocity, opposite-side, high-EV and pricing movement flags.
 
 Examples in Telegram:
+
 - `/anomalies`
 - `/anomalies pastpost`
 - `/anomalies copy S1520`
@@ -146,6 +155,7 @@ Examples in Telegram:
 - `/anomalies errors fantasy402`
 
 Natural-language group Q&A (`/ask ...` or group mention) routes automatically via `classifyAuditQuestion` to `/anomalies`:
+
 - "any past posting on S1520?", "show courtsiding or delay bypass"
 - "is P123 copying sharp wagers?", "show sharp copycats"
 - "slow feed spikes on S1520?", "show feed latency spikes"
@@ -158,7 +168,7 @@ Group admin rules are unchanged: `/connect`, `/disconnect`, `/domain`, `/mcp` an
 ## 7. Signal interpretation guardrails
 
 1. **Past-posting vs clock skew**: `BET_LOGGED_AFTER_RESULT` and `SETTLED_BEFORE_EVENT_START` often stem from timestamp basis or event-start metadata edits — check `acceptTime`, `calcTime` and feed ingestion logs before concluding a bettor past-posted. `LOW_TIME_UNTIL_SCORE` (<=15s to score) should be corroborated with official scoreboard timing.
-2. **Sharp copy leader vs follower**: `timingRole = peer_after_follower` indicates the peer usually bets *after* the reference sharp (potential mirror). Limit/collar chain leaders (`PPM-CHAIN-*` early members) before mirrors; compare `worseForFollowerCount` and `oddsMove` so you don't cut a profitable origin account by mistake.
+2. **Sharp copy leader vs follower**: `timingRole = peer_after_follower` indicates the peer usually bets _after_ the reference sharp (potential mirror). Limit/collar chain leaders (`PPM-CHAIN-*` early members) before mirrors; compare `worseForFollowerCount` and `oddsMove` so you don't cut a profitable origin account by mistake.
 3. **Dedicated vs relay IP**: `IP_DEDICATED_MATCH` / `dedicated_ip_match` is strong linkage evidence when combined with co-bets or userGroups. `IP_RELAY_MATCH` / `relay_or_nat` can be carrier NAT or shared office egress — never act on relay IP overlap alone.
 4. **Slow feeds vs sharp play**: simultaneous `ACCEPT_LATENCY_SPIKE` clusters across unrelated accounts or non-`omega` `feedSource` points to feed/engine lag (infrastructure ticket), whereas isolated `ACCEPT_DELAY_BYPASS` on one profile/customer points to config gaps or targeted exploitation. `slowFeedContext` provides feed-source medians/p90s (computed on the evidence sample — `betlog_meta_summary` holds full-stream totals).
 5. **Winner bases**: never mix `open_liability` with `settled`, or `leg` counts with `ticket` counts; always surface `sourceWarnings` and `customerPatternsStale`.

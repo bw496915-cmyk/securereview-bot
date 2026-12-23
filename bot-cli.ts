@@ -57,11 +57,7 @@ import {
 import { acquireTelegramPollerLock } from './src/bot/instance-lock.ts';
 import { TelegramClient } from './src/bot/audit-telegram.ts';
 import { broadcastMiniAppEvent, startMiniAppServer } from './src/bot/webapp.ts';
-import {
-  handleMcpCommandAsync,
-  isMcpBotMessage,
-  parseMcpBotArg,
-} from './src/bot/mcp-commands.ts';
+import { handleMcpCommandAsync, isMcpBotMessage, parseMcpBotArg } from './src/bot/mcp-commands.ts';
 
 function parseUnix(raw?: string): number | undefined {
   if (!raw) return undefined;
@@ -266,7 +262,9 @@ async function startMiniAppTunnel(
   if (provider === 'ssh') {
     const ssh = await startSshTunnel(localPort, apiKey);
     if (ssh) return ssh;
-    console.error('SSH localhost.run tunnel unavailable; falling back to native Cloudflare Quick Tunnel');
+    console.error(
+      'SSH localhost.run tunnel unavailable; falling back to native Cloudflare Quick Tunnel',
+    );
     return startNativeCloudflareTunnel(localPort, apiKey);
   }
   const native = await startNativeCloudflareTunnel(localPort, apiKey);
@@ -302,7 +300,14 @@ async function loadSubscriberIds(path: string, seedIds: readonly string[]): Prom
 
 async function saveSubscriberIds(path: string, set: ReadonlySet<number>): Promise<void> {
   try {
-    await Bun.write(path, JSON.stringify([...set].sort((a, b) => a - b), null, 2) + '\n');
+    await Bun.write(
+      path,
+      JSON.stringify(
+        [...set].sort((a, b) => a - b),
+        null,
+        2,
+      ) + '\n',
+    );
   } catch {
     // Best-effort persistence.
   }
@@ -319,7 +324,9 @@ async function main(): Promise<void> {
     console.error('[poller-lock] ' + pollerLock.reason);
     process.exit(1);
   }
-  console.log('[poller-lock] Acquired single-instance Telegram poller lock (pid ' + process.pid + ')');
+  console.log(
+    '[poller-lock] Acquired single-instance Telegram poller lock (pid ' + process.pid + ')',
+  );
   const dataDir = process.env.AUDIT_DATA_DIR?.trim() || 'C:\\Users\\bobby\\Downloads';
   const outDir =
     process.env.AUDIT_OUT_DIR?.trim() || join(import.meta.dirname, 'reports', 'audit', 'latest');
@@ -334,12 +341,11 @@ async function main(): Promise<void> {
   const f402BridgeUrl = process.env.FANTASY402_BRIDGE_URL?.trim() || undefined;
   const f402RefreshMs = Number(process.env.FANTASY402_REFRESH_MS ?? 60_000);
   const watchlistPath =
-    process.env.BOT_WATCHLIST_PATH?.trim() || join(import.meta.dirname, 'data', 'bot-watchlist.json');
+    process.env.BOT_WATCHLIST_PATH?.trim() ||
+    join(import.meta.dirname, 'data', 'bot-watchlist.json');
   const miniAppApiKey =
     process.env.MINIAPP_API_KEY?.trim() ||
-    (await loadOrCreateMiniAppApiKey(
-      join(import.meta.dirname, 'data', 'miniapp-api-key.txt'),
-    ));
+    (await loadOrCreateMiniAppApiKey(join(import.meta.dirname, 'data', 'miniapp-api-key.txt')));
   const subscribersPath =
     process.env.BOT_SUBSCRIBERS_PATH?.trim() ||
     join(import.meta.dirname, 'data', 'bot-subscribers.json');
@@ -439,10 +445,17 @@ async function main(): Promise<void> {
       applyFantasy402Report(store, report);
       await writeFantasy402Outputs(outDir, report);
       try {
-        const caReport = rebuildCustomerAuditSyncFromCache(store, customerPatternsCache, wagersByStateCache);
+        const caReport = rebuildCustomerAuditSyncFromCache(
+          store,
+          customerPatternsCache,
+          wagersByStateCache,
+        );
         await writeCustomerAuditOutputs(outDir, caReport);
       } catch (caErr) {
-        console.error('Customer audit rebuild after F402 refresh failed:', caErr instanceof Error ? caErr.message : caErr);
+        console.error(
+          'Customer audit rebuild after F402 refresh failed:',
+          caErr instanceof Error ? caErr.message : caErr,
+        );
       }
       return true;
     } finally {
@@ -503,7 +516,10 @@ async function main(): Promise<void> {
       try {
         return await refreshCustomerAuditLive();
       } catch (err) {
-        console.error('Mini App customer audit refresh failed:', err instanceof Error ? err.message : err);
+        console.error(
+          'Mini App customer audit refresh failed:',
+          err instanceof Error ? err.message : err,
+        );
         return false;
       }
     },
@@ -516,9 +532,7 @@ async function main(): Promise<void> {
   };
 
   let miniAppUrl =
-    process.env.MINIAPP_PUBLIC_URL?.trim() ||
-    process.env.TELEGRAM_MINIAPP_URL?.trim() ||
-    '';
+    process.env.MINIAPP_PUBLIC_URL?.trim() || process.env.TELEGRAM_MINIAPP_URL?.trim() || '';
   if (miniAppUrl && !(await waitForTunnelHealth(miniAppUrl, 8000, miniAppApiKey))) {
     console.error('Configured Mini App URL is unreachable; ignoring:', miniAppUrl);
     miniAppUrl = '';
@@ -546,7 +560,10 @@ async function main(): Promise<void> {
     await client
       .setChatMenuButton(withApiKeyQuery(miniAppUrl, miniAppApiKey), '🛡️ Audit App')
       .catch((err) => {
-        console.error('setChatMenuButton warning:', err instanceof Error ? err.message : String(err));
+        console.error(
+          'setChatMenuButton warning:',
+          err instanceof Error ? err.message : String(err),
+        );
       });
   } else {
     await client.setChatMenuButton('commands').catch(() => false);
@@ -584,11 +601,17 @@ async function main(): Promise<void> {
 
   if (f402RefreshMs > 0) {
     void refreshFantasy402Live().catch((err) => {
-      console.error('Initial fantasy402 bridge pull failed:', err instanceof Error ? err.message : String(err));
+      console.error(
+        'Initial fantasy402 bridge pull failed:',
+        err instanceof Error ? err.message : String(err),
+      );
     });
     const f402Timer = setInterval(() => {
       void refreshFantasy402Live().catch((err) => {
-        console.error('fantasy402 live refresh failed:', err instanceof Error ? err.message : String(err));
+        console.error(
+          'fantasy402 live refresh failed:',
+          err instanceof Error ? err.message : String(err),
+        );
       });
     }, f402RefreshMs);
     f402Timer.unref?.();
@@ -597,11 +620,17 @@ async function main(): Promise<void> {
   const customerAuditRefreshMs = Number(process.env.CUSTOMER_AUDIT_REFRESH_MS ?? 600_000);
   if (customerAuditRefreshMs > 0) {
     void refreshCustomerAuditLive().catch((err) => {
-      console.error('Initial customer audit R2 refresh failed (using cached R2 data if present):', err instanceof Error ? err.message : err);
+      console.error(
+        'Initial customer audit R2 refresh failed (using cached R2 data if present):',
+        err instanceof Error ? err.message : err,
+      );
     });
     const caTimer = setInterval(() => {
       void refreshCustomerAuditLive().catch((err) => {
-        console.error('Customer audit R2 refresh failed:', err instanceof Error ? err.message : err);
+        console.error(
+          'Customer audit R2 refresh failed:',
+          err instanceof Error ? err.message : err,
+        );
       });
     }, customerAuditRefreshMs);
     caTimer.unref?.();
@@ -675,7 +704,8 @@ async function main(): Promise<void> {
     chatTitle?: string,
     groupAdmin?: boolean,
   ): BotRouteContext => {
-    const group = chatId !== undefined ? connectedGroups.find((g) => g.chatId === chatId) : undefined;
+    const group =
+      chatId !== undefined ? connectedGroups.find((g) => g.chatId === chatId) : undefined;
     return {
       miniAppUrl,
       miniAppApiKey,
@@ -845,11 +875,15 @@ async function main(): Promise<void> {
           store,
           routeCtx(chatId, meta.userId, meta.username, meta.chatType, meta.chatTitle),
         );
-        await client.sendMessage(chatId, '✅ Fantasy402 live bridge refreshed!\n\n' + updated.text, {
-          parseMode: 'HTML',
-          replyMarkup: updated.replyMarkup,
-          messageThreadId: meta.messageThreadId,
-        });
+        await client.sendMessage(
+          chatId,
+          '✅ Fantasy402 live bridge refreshed!\n\n' + updated.text,
+          {
+            parseMode: 'HTML',
+            replyMarkup: updated.replyMarkup,
+            messageThreadId: meta.messageThreadId,
+          },
+        );
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         await client.sendMessage(chatId, '❌ Fantasy402 live refresh failed: ' + msg, {
@@ -871,11 +905,15 @@ async function main(): Promise<void> {
           store,
           routeCtx(chatId, meta.userId, meta.username, meta.chatType, meta.chatTitle),
         );
-        await client.sendMessage(chatId, '✅ Customer audit R2 snapshots refreshed!\n\n' + updated.text, {
-          parseMode: 'HTML',
-          replyMarkup: updated.replyMarkup,
-          messageThreadId: meta.messageThreadId,
-        });
+        await client.sendMessage(
+          chatId,
+          '✅ Customer audit R2 snapshots refreshed!\n\n' + updated.text,
+          {
+            parseMode: 'HTML',
+            replyMarkup: updated.replyMarkup,
+            messageThreadId: meta.messageThreadId,
+          },
+        );
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         await client.sendMessage(chatId, '❌ Customer audit R2 refresh failed: ' + msg, {
@@ -885,9 +923,13 @@ async function main(): Promise<void> {
     }
     if (resp.triggerConnectionAudit) {
       if (connectionAuditRunning) {
-        await client.sendMessage(chatId, '⏳ An infrastructure connection audit is already running.', {
-          messageThreadId: meta.messageThreadId,
-        });
+        await client.sendMessage(
+          chatId,
+          '⏳ An infrastructure connection audit is already running.',
+          {
+            messageThreadId: meta.messageThreadId,
+          },
+        );
         return;
       }
       try {
@@ -956,8 +998,8 @@ async function main(): Promise<void> {
           const existingGroup = connectedGroups.find((g) => g.chatId === chatId);
           const isReplyToBot = Boolean(
             msgObj.reply_to_message?.from?.id === me.id ||
-              (me.username &&
-                msgObj.reply_to_message?.from?.username?.toLowerCase() === me.username.toLowerCase()),
+            (me.username &&
+              msgObj.reply_to_message?.from?.username?.toLowerCase() === me.username.toLowerCase()),
           );
           if (
             !shouldHandleGroupMessage({

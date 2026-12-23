@@ -51,11 +51,7 @@ function ipAnchorSlug(ip: string): string {
 }
 
 function shortStableHash(canonicalFingerprint: string): string {
-  return createHash('sha256')
-    .update(canonicalFingerprint)
-    .digest('hex')
-    .slice(0, 4)
-    .toUpperCase();
+  return createHash('sha256').update(canonicalFingerprint).digest('hex').slice(0, 4).toUpperCase();
 }
 
 /**

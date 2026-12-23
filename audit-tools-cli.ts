@@ -1,12 +1,7 @@
 import { join } from 'node:path';
 import { loadAuditBotStore, type AuditBotStore } from './src/bot/store.ts';
-import {
-  AUDIT_TOOL_DEFINITIONS,
-} from './src/audit/audit-tool-definitions.ts';
-import {
-  AuditToolInputError,
-  callAuditTool,
-} from './src/audit/audit-tools.ts';
+import { AUDIT_TOOL_DEFINITIONS } from './src/audit/audit-tool-definitions.ts';
+import { AuditToolInputError, callAuditTool } from './src/audit/audit-tools.ts';
 import type { McpEnv } from './src/mcp/types.ts';
 
 export interface AuditToolsCliIo {
@@ -61,9 +56,7 @@ export async function runAuditToolsCli(
     if (asJson) {
       io.out(JSON.stringify(AUDIT_TOOL_DEFINITIONS, null, 2));
     } else {
-      io.out(
-        AUDIT_TOOL_DEFINITIONS.map((t) => `${t.name}\n  ${t.description}`).join('\n\n'),
-      );
+      io.out(AUDIT_TOOL_DEFINITIONS.map((t) => `${t.name}\n  ${t.description}`).join('\n\n'));
     }
     return 0;
   }

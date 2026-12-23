@@ -1,8 +1,4 @@
-import type {
-  McpEnv,
-  McpServerConnection,
-  McpServerStatusView,
-} from './types.ts';
+import type { McpEnv, McpServerConnection, McpServerStatusView } from './types.ts';
 
 interface BuiltinMcpDefinition {
   id: string;
@@ -45,13 +41,15 @@ export const BUILTIN_MCP_DEFINITIONS: readonly BuiltinMcpDefinition[] = [
   {
     id: 'cloudflare',
     label: 'Cloudflare',
-    description: 'Official Cloudflare API MCP (Code Mode search/execute): Workers, D1, R2, KV, DNS, Access & Tunnels',
+    description:
+      'Official Cloudflare API MCP (Code Mode search/execute): Workers, D1, R2, KV, DNS, Access & Tunnels',
     defaultUrl: 'https://mcp.cloudflare.com/mcp',
     urlEnv: 'MCP_CLOUDFLARE_URL',
     tokenEnvs: ['MCP_CLOUDFLARE_TOKEN', 'CLOUDFLARE_API_TOKEN'],
     requiresToken: true,
     capabilities: ['workers', 'd1', 'r2', 'kv', 'dns', 'access', 'tunnels', 'code-mode'],
-    docsUrl: 'https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/',
+    docsUrl:
+      'https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/',
   },
   {
     id: 'cloudflare-docs',
@@ -62,44 +60,43 @@ export const BUILTIN_MCP_DEFINITIONS: readonly BuiltinMcpDefinition[] = [
     tokenEnvs: [],
     requiresToken: false,
     capabilities: ['docs'],
-    docsUrl: 'https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/',
+    docsUrl:
+      'https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/',
   },
   {
     id: 'bookdeskops',
     label: 'BookDeskOps Ops MCP',
-    description: 'Custom R2 ops MCP (sportsdesk-ops-reports): f402 pending/wagers, agent lookup, freshness SLA, patterns',
+    description:
+      'Custom R2 ops MCP (sportsdesk-ops-reports): f402 pending/wagers, agent lookup, freshness SLA, patterns',
     defaultUrl: 'https://mcp.bookdeskops.com/mcp',
     urlEnv: 'MCP_BOOKDESKOPS_URL',
     tokenEnvs: ['MCP_BOOKDESKOPS_TOKEN', 'BOOKDESKOPS_MCP_TOKEN'],
     requiresToken: true,
     capabilities: ['r2', 'f402-wagers', 'f402-pending', 'agents', 'freshness', 'ops-reports'],
-    docsUrl: 'https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/',
+    docsUrl:
+      'https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/',
     kind: 'cf-access-or-bearer',
     headerEnvs: {
       'CF-Access-Client-Id': ['BOOKDESKOPS_CF_ACCESS_CLIENT_ID', 'CF_ACCESS_CLIENT_ID'],
-      'CF-Access-Client-Secret': [
-        'BOOKDESKOPS_CF_ACCESS_CLIENT_SECRET',
-        'CF_ACCESS_CLIENT_SECRET',
-      ],
+      'CF-Access-Client-Secret': ['BOOKDESKOPS_CF_ACCESS_CLIENT_SECRET', 'CF_ACCESS_CLIENT_SECRET'],
     },
   },
   {
     id: 'bookdeskops-portal',
     label: 'BookDeskOps MCP Portal',
-    description: 'Cloudflare MCP Portal aggregating BookDeskOps Desk MCP, MCP & search/graph servers (OAuth or Access service token)',
+    description:
+      'Cloudflare MCP Portal aggregating BookDeskOps Desk MCP, MCP & search/graph servers (OAuth or Access service token)',
     defaultUrl: 'https://mcp-portal.bookdeskops.com/mcp',
     urlEnv: 'MCP_BOOKDESKOPS_PORTAL_URL',
     tokenEnvs: ['MCP_BOOKDESKOPS_PORTAL_TOKEN', 'MCP_BOOKDESKOPS_TOKEN'],
     requiresToken: true,
     capabilities: ['mcp-portal', 'desk-mcp', 'search-graph', 'graph-search', 'code-mode'],
-    docsUrl: 'https://developers.cloudflare.com/cloudflare-one/access-controls/ai-controls/mcp-portals/',
+    docsUrl:
+      'https://developers.cloudflare.com/cloudflare-one/access-controls/ai-controls/mcp-portals/',
     kind: 'cf-access-or-bearer',
     headerEnvs: {
       'CF-Access-Client-Id': ['BOOKDESKOPS_CF_ACCESS_CLIENT_ID', 'CF_ACCESS_CLIENT_ID'],
-      'CF-Access-Client-Secret': [
-        'BOOKDESKOPS_CF_ACCESS_CLIENT_SECRET',
-        'CF_ACCESS_CLIENT_SECRET',
-      ],
+      'CF-Access-Client-Secret': ['BOOKDESKOPS_CF_ACCESS_CLIENT_SECRET', 'CF_ACCESS_CLIENT_SECRET'],
     },
   },
 ];
@@ -149,16 +146,18 @@ function hasHeader(headers: Record<string, string>, name: string): boolean {
   return Object.keys(headers).some((key) => key.toLowerCase() === target);
 }
 
-function resolveBuiltin(
-  definition: BuiltinMcpDefinition,
-  env: McpEnv,
-): McpServerConnection {
+function resolveBuiltin(definition: BuiltinMcpDefinition, env: McpEnv): McpServerConnection {
   const url = env[definition.urlEnv]?.trim() || definition.defaultUrl;
   const token = firstEnv(env, definition.tokenEnvs);
   const headers: Record<string, string> = {};
   const allTokenEnvs =
     definition.kind === 'cf-access-or-bearer'
-      ? [...new Set([...definition.tokenEnvs, ...Object.values(definition.headerEnvs ?? {}).flat()])]
+      ? [
+          ...new Set([
+            ...definition.tokenEnvs,
+            ...Object.values(definition.headerEnvs ?? {}).flat(),
+          ]),
+        ]
       : definition.tokenEnvs;
 
   if (definition.kind === 'cf-access-or-bearer' && !token) {
@@ -187,7 +186,11 @@ function resolveBuiltin(
       source: 'builtin' as const,
     };
     if (!isValidHttpUrl(url)) {
-      return { ...base, status: 'misconfigured', statusDetail: 'Invalid URL in ' + definition.urlEnv };
+      return {
+        ...base,
+        status: 'misconfigured',
+        statusDetail: 'Invalid URL in ' + definition.urlEnv,
+      };
     }
     if (missingGroups.length === 0 && anyHeaderValue) {
       return { ...base, headers, status: 'ready' };
@@ -197,7 +200,8 @@ function resolveBuiltin(
         ...base,
         status: 'misconfigured',
         statusDetail:
-          'Incomplete Cloudflare Access service token — set env for header(s): ' + missingGroups.join(', '),
+          'Incomplete Cloudflare Access service token — set env for header(s): ' +
+          missingGroups.join(', '),
       };
     }
     return {
@@ -244,11 +248,7 @@ function resolveBuiltin(
   return { ...base, status: 'ready' };
 }
 
-function normalizeCustomServer(
-  id: string,
-  raw: unknown,
-  env: McpEnv,
-): McpServerConnection {
+function normalizeCustomServer(id: string, raw: unknown, env: McpEnv): McpServerConnection {
   if (!/^[a-z0-9][a-z0-9_-]{0,47}$/.test(id)) {
     throw new Error('Invalid MCP server id: ' + id);
   }
@@ -256,10 +256,13 @@ function normalizeCustomServer(
     throw new Error('Invalid MCP server config for ' + id);
   }
   const rawTransport =
-    raw.transport === undefined ? (typeof raw.command === 'string' ? 'stdio' : 'http') : raw.transport;
+    raw.transport === undefined
+      ? typeof raw.command === 'string'
+        ? 'stdio'
+        : 'http'
+      : raw.transport;
   if (rawTransport !== 'http' && rawTransport !== 'stdio') {
-    const transportLabel =
-      typeof rawTransport === 'string' ? rawTransport : typeof rawTransport;
+    const transportLabel = typeof rawTransport === 'string' ? rawTransport : typeof rawTransport;
     throw new Error('Unsupported MCP transport for ' + id + ': ' + transportLabel);
   }
   const label = typeof raw.label === 'string' && raw.label.trim() ? raw.label.trim() : id;
@@ -364,10 +367,7 @@ function normalizeCustomServer(
   return { ...connectionBase, status: 'ready' };
 }
 
-export function parseCustomMcpServers(
-  raw: string | undefined,
-  env: McpEnv,
-): McpServerConnection[] {
+export function parseCustomMcpServers(raw: string | undefined, env: McpEnv): McpServerConnection[] {
   const text = raw?.trim();
   if (!text) return [];
   let parsed: unknown;
@@ -402,9 +402,7 @@ export function parseCustomMcpServers(
 
 export function resolveMcpServers(env?: McpEnv): McpServerConnection[] {
   const source = env ?? process.env;
-  const servers = BUILTIN_MCP_DEFINITIONS.map((definition) =>
-    resolveBuiltin(definition, source),
-  );
+  const servers = BUILTIN_MCP_DEFINITIONS.map((definition) => resolveBuiltin(definition, source));
   let custom: McpServerConnection[];
   try {
     custom = parseCustomMcpServers(source.MCP_SERVERS, source);

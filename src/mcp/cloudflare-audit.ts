@@ -209,7 +209,16 @@ export async function probeConnectionHost(
           : { accept: 'application/json, text/html;q=0.8' },
       body:
         method === 'POST'
-          ? JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'connection-audit', version: '1' } } })
+          ? JSON.stringify({
+              jsonrpc: '2.0',
+              id: 1,
+              method: 'initialize',
+              params: {
+                protocolVersion: '2025-03-26',
+                capabilities: {},
+                clientInfo: { name: 'connection-audit', version: '1' },
+              },
+            })
           : undefined,
       redirect: 'manual',
       signal: AbortSignal.timeout(options.timeoutMs ?? 8000),
@@ -275,7 +284,9 @@ export function analyzeCloudflareConnections(input: AnalyzeConnectionsInput): Co
     dnsByName.set(name, arr);
   }
   const addressOrCname = (host: string): CloudflareInventoryDnsRecord[] =>
-    (dnsByName.get(host.toLowerCase()) ?? []).filter((r) => ['A', 'AAAA', 'CNAME'].includes(r.type));
+    (dnsByName.get(host.toLowerCase()) ?? []).filter((r) =>
+      ['A', 'AAAA', 'CNAME'].includes(r.type),
+    );
 
   const accessApps = inventory?.accessApps ?? [];
   const accessHosts = new Set<string>();
@@ -367,7 +378,8 @@ export function analyzeCloudflareConnections(input: AnalyzeConnectionsInput): Co
             domain: name,
             title: `Dangling Pages CNAME → ${target}`,
             detail: `${name} points to Pages subdomain ${target}, which is not an existing Pages project in this Cloudflare account.`,
-            recommendation: 'Remove the stale CNAME or deploy/re-link the Pages project; dangling Pages CNAMEs risk subdomain takeover.',
+            recommendation:
+              'Remove the stale CNAME or deploy/re-link the Pages project; dangling Pages CNAMEs risk subdomain takeover.',
           });
         }
       } else if (hostInZones(target, zoneNames)) {
@@ -386,7 +398,13 @@ export function analyzeCloudflareConnections(input: AnalyzeConnectionsInput): Co
     }
 
     // Tunnel ingress conflicts and stale Access audTag bindings
-    const ingressByHost = new Map<string, Array<{ tunnel: CloudflareInventoryTunnel; rule: CloudflareInventoryTunnel['ingress'][number] }>>();
+    const ingressByHost = new Map<
+      string,
+      Array<{
+        tunnel: CloudflareInventoryTunnel;
+        rule: CloudflareInventoryTunnel['ingress'][number];
+      }>
+    >();
     for (const t of inventory.tunnels) {
       for (const rule of t.ingress) {
         const host = (rule.hostname ?? '').trim().toLowerCase();
@@ -401,12 +419,13 @@ export function analyzeCloudflareConnections(input: AnalyzeConnectionsInput): Co
       if (entries.length > 1) {
         const cnames = (dnsByName.get(host) ?? []).filter((r) => r.type === 'CNAME');
         const dnsTunnelIds = new Set(
-          cnames
-            .map((c) => c.content.split('.')[0] ?? '')
-            .filter(Boolean),
+          cnames.map((c) => c.content.split('.')[0] ?? '').filter(Boolean),
         );
         const activeNames = entries
-          .map((e) => `${e.tunnel.name}${dnsTunnelIds.has(e.tunnel.id) ? ' (DNS target)' : ' (shadowed)'}`)
+          .map(
+            (e) =>
+              `${e.tunnel.name}${dnsTunnelIds.has(e.tunnel.id) ? ' (DNS target)' : ' (shadowed)'}`,
+          )
           .join(', ');
         push({
           id: `tunnel-conflict-${host}`,
@@ -415,7 +434,8 @@ export function analyzeCloudflareConnections(input: AnalyzeConnectionsInput): Co
           domain: host,
           title: `Hostname claimed by ${entries.length} tunnel ingress configs`,
           detail: `${host} appears in ingress of: ${activeNames}.`,
-          recommendation: 'Consolidate hostname routing into a single tunnel and update DNS CNAME to that tunnel.',
+          recommendation:
+            'Consolidate hostname routing into a single tunnel and update DNS CNAME to that tunnel.',
         });
       }
       for (const { tunnel, rule } of entries) {
@@ -436,7 +456,8 @@ export function analyzeCloudflareConnections(input: AnalyzeConnectionsInput): Co
             domain: host,
             title: `Tunnel "${tunnel.name}" enforces Access with an unmatched audTag`,
             detail: `Ingress for ${host} sets originRequest.access.audTag=${unmatched[0]!.slice(0, 12)}…, which matches no Cloudflare Access application for ${host}${hostAuds.size === 0 ? ' (host has no Access app at all)' : ''}.`,
-            recommendation: 'Align tunnel originRequest.access with the real Access app AUD tag, or disable stale originRequest.access on that ingress.',
+            recommendation:
+              'Align tunnel originRequest.access with the real Access app AUD tag, or disable stale originRequest.access on that ingress.',
           });
         }
       }
@@ -453,8 +474,10 @@ export function analyzeCloudflareConnections(input: AnalyzeConnectionsInput): Co
           severity: 'info',
           domain: app.domain || app.name,
           title: `MCP Access app "${app.name}" has no service-token policy`,
-          detail: 'Only interactive user/OAuth login is allowed; headless Telegram bot or CLI calls need a non_identity service token policy or OAuth token.',
-          recommendation: 'Add a least-privilege Cloudflare Access service token for the bot if machine-to-machine MCP calls are desired.',
+          detail:
+            'Only interactive user/OAuth login is allowed; headless Telegram bot or CLI calls need a non_identity service token policy or OAuth token.',
+          recommendation:
+            'Add a least-privilege Cloudflare Access service token for the bot if machine-to-machine MCP calls are desired.',
         });
       }
     }
@@ -474,7 +497,11 @@ export function analyzeCloudflareConnections(input: AnalyzeConnectionsInput): Co
   }
 
   // HTTP/DNS probe checks
-  const coreDomainHosts = new Set(['fantasy402.com', 'plive.sportswidgets.pro', 'ppm.sportswidgets.pro']);
+  const coreDomainHosts = new Set([
+    'fantasy402.com',
+    'plive.sportswidgets.pro',
+    'ppm.sportswidgets.pro',
+  ]);
   const cnameOrTunnelHosts = new Set(
     [...findings.values()]
       .filter((f) => f.category === 'cname' || f.category === 'tunnel')
@@ -493,7 +520,8 @@ export function analyzeCloudflareConnections(input: AnalyzeConnectionsInput): Co
           domain: p.host,
           title: `Host "${p.host}" fails DNS resolution`,
           detail: `Live DNS lookup failed (${p.error ?? 'NXDOMAIN'}) for ${p.url}.`,
-          recommendation: 'Verify CNAME/A records and target hostnames exist and are correctly delegated.',
+          recommendation:
+            'Verify CNAME/A records and target hostnames exist and are correctly delegated.',
         });
       }
       continue;
@@ -575,7 +603,8 @@ export function summarizeConnectionAudit(
   };
 }
 
-const CORE_R2_KEYS_RE = /^(live-wagers|f402-bet-ticker|wagers-by-state|gslive-tally|f402-weblog)\//i;
+const CORE_R2_KEYS_RE =
+  /^(live-wagers|f402-bet-ticker|wagers-by-state|gslive-tally|f402-weblog)\//i;
 
 export function analyzeR2OpsFreshness(raw: unknown): ConnectionFinding[] {
   if (!isRecord(raw)) return [];
@@ -608,7 +637,12 @@ export function analyzeR2OpsFreshness(raw: unknown): ConnectionFinding[] {
     out.push({
       id: `r2-sla-${key.replace(/[^a-z0-9]+/gi, '-')}`,
       category: 'r2',
-      severity: statusLabel === 'STALE' || statusLabel === 'MISSING' ? (CORE_R2_KEYS_RE.test(key) ? 'high' : 'medium') : 'medium',
+      severity:
+        statusLabel === 'STALE' || statusLabel === 'MISSING'
+          ? CORE_R2_KEYS_RE.test(key)
+            ? 'high'
+            : 'medium'
+          : 'medium',
       domain: key,
       title: `R2 ops key ${statusLabel}: ${key}`,
       detail: `${key} status is ${statusLabel} (${ageText}) in sportsdesk-ops-reports SLA check.`,
@@ -691,13 +725,19 @@ export async function fetchCloudflareInventoryViaMcp(
   }
 }
 
-export async function fetchCloudflareInventoryViaRest(
-  options: { token: string; accountId: string; fetch?: typeof fetch; timeoutMs?: number },
-): Promise<CloudflareInventory> {
+export async function fetchCloudflareInventoryViaRest(options: {
+  token: string;
+  accountId: string;
+  fetch?: typeof fetch;
+  timeoutMs?: number;
+}): Promise<CloudflareInventory> {
   const fetchImpl = options.fetch ?? fetch;
   const base = 'https://api.cloudflare.com/client/v4';
   const headers = { Authorization: 'Bearer ' + options.token, accept: 'application/json' };
-  const request = async (path: string, query?: Record<string, string | number>): Promise<Record<string, unknown>> => {
+  const request = async (
+    path: string,
+    query?: Record<string, string | number>,
+  ): Promise<Record<string, unknown>> => {
     let qs = '';
     if (query) {
       const params = new URLSearchParams();
@@ -721,7 +761,9 @@ export async function fetchCloudflareInventoryViaRest(
     request('/zones', { per_page: 50 }),
     request(`/accounts/${options.accountId}/workers/domains`).catch(() => ({ result: [] })),
     request(`/accounts/${options.accountId}/cfd_tunnel`).catch(() => ({ result: [] })),
-    request(`/accounts/${options.accountId}/access/apps`, { per_page: 100 }).catch(() => ({ result: [] })),
+    request(`/accounts/${options.accountId}/access/apps`, { per_page: 100 }).catch(() => ({
+      result: [],
+    })),
     request(`/accounts/${options.accountId}/pages/projects`).catch(() => ({ result: [] })),
   ]);
 
@@ -756,9 +798,10 @@ export async function fetchCloudflareInventoryViaRest(
       name: strOf(t.name),
       status: strOf(t.status),
       ingress: ingressRaw.map((r) => {
-        const access = isRecord(r.originRequest) && isRecord(r.originRequest.access)
-          ? r.originRequest.access
-          : null;
+        const access =
+          isRecord(r.originRequest) && isRecord(r.originRequest.access)
+            ? r.originRequest.access
+            : null;
         const rawAud = access ? access.audTag : undefined;
         const audTag: string | string[] | undefined = Array.isArray(rawAud)
           ? rawAud.filter((t): t is string => typeof t === 'string')
@@ -803,7 +846,9 @@ export async function fetchCloudflareInventoryViaRest(
     pagesProjects: resultArray(pagesEnv).map((p) => ({
       name: strOf(p.name),
       subdomain: strOf(p.subdomain),
-      domains: Array.isArray(p.domains) ? p.domains.filter((d): d is string => typeof d === 'string') : [],
+      domains: Array.isArray(p.domains)
+        ? p.domains.filter((d): d is string => typeof d === 'string')
+        : [],
     })),
   };
 }
@@ -891,7 +936,9 @@ export async function runCloudflareConnectionAudit(
       const target = r.content.toLowerCase();
       if (
         !seenHosts.has(name) &&
-        (target.endsWith('.pages.dev') || target.endsWith('.cfargotunnel.com') || name.endsWith('.misson-control.com'))
+        (target.endsWith('.pages.dev') ||
+          target.endsWith('.cfargotunnel.com') ||
+          name.endsWith('.misson-control.com'))
       ) {
         seenHosts.add(name);
         targets.push({ host: name });
@@ -916,11 +963,15 @@ export async function runCloudflareConnectionAudit(
     const r2Server = findMcpServer('bookdeskops', options.env);
     if (r2Server?.status === 'ready') {
       try {
-        r2Data = await callBookdeskOpsTool('ops_freshness_summary', {}, {
-          env: options.env,
-          fetch: options.fetch,
-          timeoutMs: options.timeoutMs ?? 12_000,
-        });
+        r2Data = await callBookdeskOpsTool(
+          'ops_freshness_summary',
+          {},
+          {
+            env: options.env,
+            fetch: options.fetch,
+            timeoutMs: options.timeoutMs ?? 12_000,
+          },
+        );
       } catch {
         r2Data = null;
       }
@@ -934,7 +985,9 @@ export async function runCloudflareConnectionAudit(
     if (c || keys.length > 0) {
       r2SlaSummary = {
         fresh: c ? Number(c.fresh ?? 0) : keys.filter((k) => k.status === 'FRESH').length,
-        stale: c ? Number(c.stale ?? 0) : r2Findings.filter((f) => f.title.includes('STALE')).length,
+        stale: c
+          ? Number(c.stale ?? 0)
+          : r2Findings.filter((f) => f.title.includes('STALE')).length,
         missing: c
           ? Number(c.missing ?? 0)
           : r2Findings.filter((f) => f.title.includes('MISSING')).length,
@@ -948,7 +1001,8 @@ export async function runCloudflareConnectionAudit(
   }
   const severityOrder = { critical: 0, high: 1, medium: 2, info: 3 };
   const findings = [...mergedById.values()].sort(
-    (a, b) => severityOrder[a.severity] - severityOrder[b.severity] || a.domain.localeCompare(b.domain),
+    (a, b) =>
+      severityOrder[a.severity] - severityOrder[b.severity] || a.domain.localeCompare(b.domain),
   );
   const summary = summarizeConnectionAudit(
     findings,

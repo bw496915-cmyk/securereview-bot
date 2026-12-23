@@ -87,7 +87,9 @@ rl.on('line', (line) => {
       jsonrpc: '2.0',
       id: request.id,
       result: {
-        content: [{ type: 'text', text: 'echo:' + JSON.stringify(request.params?.arguments ?? {}) }],
+        content: [
+          { type: 'text', text: 'echo:' + JSON.stringify(request.params?.arguments ?? {}) },
+        ],
       },
     });
   }

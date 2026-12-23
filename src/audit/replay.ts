@@ -116,7 +116,10 @@ function settledAt(ticket: NormalizedTicket): number | null {
   return Math.max(calc, log);
 }
 
-export function runReplay(tickets: readonly NormalizedTicket[], options: ReplayOptions = {}): ReplayResult {
+export function runReplay(
+  tickets: readonly NormalizedTicket[],
+  options: ReplayOptions = {},
+): ReplayResult {
   const scorable = tickets.filter(isScorableTicket);
   const logTimes = scorable
     .map((ticket) => ticket.logTime)
@@ -172,7 +175,8 @@ export function runReplay(tickets: readonly NormalizedTicket[], options: ReplayO
   let effectiveStep = stepSeconds;
   const rawCutoffs = Math.floor((cutoffEnd - cutoffStart) / effectiveStep) + 1;
   if (rawCutoffs > maxCutoffs) {
-    effectiveStep = Math.ceil((cutoffEnd - cutoffStart) / Math.max(1, maxCutoffs - 1) / 86400) * 86400;
+    effectiveStep =
+      Math.ceil((cutoffEnd - cutoffStart) / Math.max(1, maxCutoffs - 1) / 86400) * 86400;
   }
 
   const events: ReplayEventRow[] = [];

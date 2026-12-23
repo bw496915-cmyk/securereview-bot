@@ -145,7 +145,8 @@ const SPECIFIC_RULES: Record<string, MarketRuleDefinition> = {
     ruleFamily: 'margin_band',
     supported: true,
     requires: 'score_and_period_scores',
-    notes: 'Winning margin band; abs(k)=low<<16 | high, sign selects team1 (negative) or team2 (positive); high=0 means >=low.',
+    notes:
+      'Winning margin band; abs(k)=low<<16 | high, sign selects team1 (negative) or team2 (positive); high=0 means >=low.',
   },
   '13': {
     ruleKey: 'exact_team_2_total',
@@ -223,9 +224,10 @@ export function resolveMarketRule(
   const specific = SPECIFIC_RULES[marketId];
   if (specific) return specific;
 
-  const behavior = template?.behavior === null || template?.behavior === undefined
-    ? ''
-    : String(template.behavior);
+  const behavior =
+    template?.behavior === null || template?.behavior === undefined
+      ? ''
+      : String(template.behavior);
   const category = String(template?.category ?? '');
   const isPlayerProp = template?.isPlayerProp === true || behavior === '74' || behavior === '87';
   if (isPlayerProp) {
@@ -239,7 +241,20 @@ export function resolveMarketRule(
   }
 
   const playerMarketBehaviors = new Set([
-    '61', '63', '64', '65', '69', '70', '90', '120', '144', '145', '153', '163', '164', '277',
+    '61',
+    '63',
+    '64',
+    '65',
+    '69',
+    '70',
+    '90',
+    '120',
+    '144',
+    '145',
+    '153',
+    '163',
+    '164',
+    '277',
   ]);
   if (playerMarketBehaviors.has(behavior)) {
     return {
@@ -257,7 +272,8 @@ export function resolveMarketRule(
       ruleFamily: 'total',
       supported: true,
       requires: 'score_or_stat_feed',
-      notes: 'Domain behavior 5/isTotal generic total rule; usable only when eventResult exposes the relevant total.',
+      notes:
+        'Domain behavior 5/isTotal generic total rule; usable only when eventResult exposes the relevant total.',
     };
   }
   if (behavior === '6' || template?.isSpread === true) {
@@ -266,7 +282,8 @@ export function resolveMarketRule(
       ruleFamily: 'spread',
       supported: true,
       requires: 'score_or_stat_feed',
-      notes: 'Domain behavior 6/isSpread generic spread rule; usable only when eventResult exposes the relevant margin.',
+      notes:
+        'Domain behavior 6/isSpread generic spread rule; usable only when eventResult exposes the relevant margin.',
     };
   }
   if (behavior === '7' || behavior === '8') {
@@ -303,7 +320,8 @@ export function resolveMarketRule(
       ruleFamily: 'moneyline',
       supported: false,
       requires: 'period_or_component_score_feed',
-      notes: 'Time-sliced or component 3-way market; requires period/component scores, not just final score.',
+      notes:
+        'Time-sliced or component 3-way market; requires period/component scores, not just final score.',
     };
   }
   if (behavior === '2') {
@@ -312,9 +330,10 @@ export function resolveMarketRule(
       ruleFamily: 'moneyline',
       supported: category === 'Main Lines',
       requires: category === 'Main Lines' ? 'score' : 'component_stat_feed',
-      notes: category === 'Main Lines'
-        ? 'Double chance from domain behavior 2.'
-        : 'Component double chance; requires underlying component outcomes.',
+      notes:
+        category === 'Main Lines'
+          ? 'Double chance from domain behavior 2.'
+          : 'Component double chance; requires underlying component outcomes.',
     };
   }
   if (behavior === '3') {
@@ -323,9 +342,10 @@ export function resolveMarketRule(
       ruleFamily: 'moneyline',
       supported: category === 'Main Lines',
       requires: category === 'Main Lines' ? 'score' : 'component_stat_feed',
-      notes: category === 'Main Lines'
-        ? '2-way moneyline from domain behavior 3.'
-        : 'Component winner market; requires the relevant component score/stat.',
+      notes:
+        category === 'Main Lines'
+          ? '2-way moneyline from domain behavior 3.'
+          : 'Component winner market; requires the relevant component score/stat.',
     };
   }
   if (behavior === '4') {
@@ -361,7 +381,19 @@ export function resolveMarketRule(
   }
 
   const timelineBehaviors = new Set([
-    '18', '37', '73', '109', '110', '121', '147', '148', '150', '151', '275', '477', '534',
+    '18',
+    '37',
+    '73',
+    '109',
+    '110',
+    '121',
+    '147',
+    '148',
+    '150',
+    '151',
+    '275',
+    '477',
+    '534',
   ]);
   if (timelineBehaviors.has(behavior)) {
     return {
@@ -436,18 +468,35 @@ export function resolveMarketKind(
   const rule = resolveMarketRule(marketId, template);
   if (rule.ruleFamily !== 'unsupported') return rule.ruleFamily;
   const upper = marketNameFallback.toUpperCase();
-  if (upper.includes('PLAYER') || upper.includes('PITCHER') || upper.includes('BATTER') || upper.includes('GOALSCORER')) {
+  if (
+    upper.includes('PLAYER') ||
+    upper.includes('PITCHER') ||
+    upper.includes('BATTER') ||
+    upper.includes('GOALSCORER')
+  ) {
     return 'player_prop';
   }
   if (upper.includes('TEAM') && upper.includes('TOTAL')) return 'team_total';
   if (upper.includes('TOTAL') || upper.includes('OVER/UNDER')) return 'total';
-  if (upper.includes('SPREAD') || upper.includes('HANDICAP') || upper.includes('RUN LINE') || upper.includes('PUCK LINE')) {
+  if (
+    upper.includes('SPREAD') ||
+    upper.includes('HANDICAP') ||
+    upper.includes('RUN LINE') ||
+    upper.includes('PUCK LINE')
+  ) {
     return 'spread';
   }
-  if (upper.includes('MONEYLINE') || upper.includes('2 WAY') || upper.includes('2-WAY') || upper.includes('3 WAY') || upper.includes('3-WAY')) {
+  if (
+    upper.includes('MONEYLINE') ||
+    upper.includes('2 WAY') ||
+    upper.includes('2-WAY') ||
+    upper.includes('3 WAY') ||
+    upper.includes('3-WAY')
+  ) {
     return 'moneyline';
   }
-  if (upper.includes('OUTRIGHT') || upper.includes('FUTURE') || upper.includes('WINNER')) return 'outright';
+  if (upper.includes('OUTRIGHT') || upper.includes('FUTURE') || upper.includes('WINNER'))
+    return 'outright';
   if (upper.includes('ODD/EVEN')) return 'parity';
   return 'other';
 }
@@ -473,7 +522,10 @@ export function buildMarketRegistry(
       marketId,
       description: String(template.description ?? ''),
       category: String(template.category ?? ''),
-      behavior: template.behavior === null || template.behavior === undefined ? '' : String(template.behavior),
+      behavior:
+        template.behavior === null || template.behavior === undefined
+          ? ''
+          : String(template.behavior),
       flags: flagList(template).join(';'),
       ...rule,
       observedLegs: observed.legs,

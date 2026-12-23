@@ -3,10 +3,7 @@ import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadAuditBotStore, type AuditBotStore, type CsvRecord } from '../bot/store.ts';
-import {
-  AUDIT_TOOL_DEFINITIONS,
-  getAuditToolDefinition,
-} from './audit-tool-definitions.ts';
+import { AUDIT_TOOL_DEFINITIONS, getAuditToolDefinition } from './audit-tool-definitions.ts';
 import {
   AuditToolInputError,
   callAuditTool,
@@ -76,8 +73,21 @@ function richStore(): AuditBotStore {
       crossWriterWagers: 4,
       volumeMismatches: 6,
     },
-    settlementSummary: { mismatches: 3, covered: 100, legs: 110, coverageRate: 0.9, matched: 97, skipped: 10, skippedByReason: { missing_result: 10 } },
-    betlogSummary: { supplementalConfirmLegs: 50, supplementalRejectedLegs: 4, nonOmegaFeedLegs: 7, elevatedBotDelayPlayers: 3 },
+    settlementSummary: {
+      mismatches: 3,
+      covered: 100,
+      legs: 110,
+      coverageRate: 0.9,
+      matched: 97,
+      skipped: 10,
+      skippedByReason: { missing_result: 10 },
+    },
+    betlogSummary: {
+      supplementalConfirmLegs: 50,
+      supplementalRejectedLegs: 4,
+      nonOmegaFeedLegs: 7,
+      elevatedBotDelayPlayers: 3,
+    },
     customerAuditSummary: {
       generatedAt: '2026-12-22T00:00:00Z',
       totalCustomers: 5,
@@ -114,7 +124,9 @@ function richStore(): AuditBotStore {
       r2StateRollup: {
         capturedAt: '2026-12-22T00:00:00Z',
         windowText: 'r2',
-        states: [{ state: '2', wagers: 10, legs: 10, legRiskUsd: 100, legResultUsd: -5, gradeLagP50: 12 }],
+        states: [
+          { state: '2', wagers: 10, legs: 10, legRiskUsd: 100, legResultUsd: -5, gradeLagP50: 12 },
+        ],
       },
       f402PendingBySubSport: null,
       byDimensionCounts: {},
@@ -124,121 +136,662 @@ function richStore(): AuditBotStore {
       asOf: null,
       domains: ['gslive', 'fantasy402'],
       overlap: {
-        f402Customers: 10, f402WithGsLive: 4, f402WithGsBuilder: 3, threeWay: 2, f402Only: 1,
-        gsLiveCustomers: 20, gsBuilderCustomers: 30, gsLiveWithGsBuilder: 5, unionPlayers: 40, multiDomainPlayers: 8,
+        f402Customers: 10,
+        f402WithGsLive: 4,
+        f402WithGsBuilder: 3,
+        threeWay: 2,
+        f402Only: 1,
+        gsLiveCustomers: 20,
+        gsBuilderCustomers: 30,
+        gsLiveWithGsBuilder: 5,
+        unionPlayers: 40,
+        multiDomainPlayers: 8,
       },
-      flags: { f402Flags: 3, flaggedCustomers: 2, contextOnlyFlagCustomers: 0, crossDomainFlaggedCustomers: 1, topCrossDomainFlagged: [] },
+      flags: {
+        f402Flags: 3,
+        flaggedCustomers: 2,
+        contextOnlyFlagCustomers: 0,
+        crossDomainFlaggedCustomers: 1,
+        topCrossDomainFlagged: [],
+      },
       agents: { f402Agents: 5, withGsLive: 2 },
     } as unknown as AuditBotStore['crossDomainSummary'],
     connectionAudit: {
       summary: {
-        generatedAt: '2026-12-22T00:00:00Z', durationMs: 100, inventorySource: 'none', hostsProbed: 1,
-        dnsOkCount: 1, cfAccessProtectedCount: 0, criticalCount: 1, highCount: 1, mediumCount: 1, infoCount: 0,
-        zonesChecked: 0, tunnelsChecked: 0, accessAppsChecked: 0, workerDomainsChecked: 0, dnsRecordCount: 0,
+        generatedAt: '2026-12-22T00:00:00Z',
+        durationMs: 100,
+        inventorySource: 'none',
+        hostsProbed: 1,
+        dnsOkCount: 1,
+        cfAccessProtectedCount: 0,
+        criticalCount: 1,
+        highCount: 1,
+        mediumCount: 1,
+        infoCount: 0,
+        zonesChecked: 0,
+        tunnelsChecked: 0,
+        accessAppsChecked: 0,
+        workerDomainsChecked: 0,
+        dnsRecordCount: 0,
       },
       findings: [
-        { id: 'c1', category: 'access', severity: 'critical', domain: 'ops.example.test', title: 'Open ops', detail: 'public', recommendation: 'add access' },
-        { id: 'h1', category: 'dns', severity: 'high', domain: 'app.example.test', title: 'DNS issue', detail: 'nxdomain', recommendation: 'fix dns' },
-        { id: 'm1', category: 'cname', severity: 'medium', domain: 'c.example.test', title: 'CNAME', detail: 'chain', recommendation: 'flatten' },
+        {
+          id: 'c1',
+          category: 'access',
+          severity: 'critical',
+          domain: 'ops.example.test',
+          title: 'Open ops',
+          detail: 'public',
+          recommendation: 'add access',
+        },
+        {
+          id: 'h1',
+          category: 'dns',
+          severity: 'high',
+          domain: 'app.example.test',
+          title: 'DNS issue',
+          detail: 'nxdomain',
+          recommendation: 'fix dns',
+        },
+        {
+          id: 'm1',
+          category: 'cname',
+          severity: 'medium',
+          domain: 'c.example.test',
+          title: 'CNAME',
+          detail: 'chain',
+          recommendation: 'flatten',
+        },
       ],
-      hostProbes: [{ host: 'ops.example.test', url: 'https://ops.example.test', dnsOk: true, httpStatus: 200, cfAccess: false, authChallenge: false, latencyMs: 20 }],
+      hostProbes: [
+        {
+          host: 'ops.example.test',
+          url: 'https://ops.example.test',
+          dnsOk: true,
+          httpStatus: 200,
+          cfAccess: false,
+          authChallenge: false,
+          latencyMs: 20,
+        },
+      ],
     },
     issues: cs([
-      { ticketId: 'T1', betId: 'B1', playerId: 'P1', eventId: 'E1', sport: 'NBA', marketId: '5', marketKind: 'total', market: 'O/U', severity: 'high', code: 'LOW_TIME_UNTIL_SCORE', message: 'within 15s of score', evidence: '{"timeUntilScoreSec":9,"delay":5,"flag":true,"nested":{"skip":1}}' },
-      { ticketId: 'T2', playerId: 'P1', eventId: 'E2', severity: 'medium', code: 'ACCEPT_DELAY_BYPASS', message: 'accepted too fast', evidence: '{broken json' },
-      { ticketId: 'T3', playerId: 'P2', eventId: 'E1', severity: 'medium', code: 'BET_LOGGED_AFTER_RESULT', message: 'logged after result', evidence: '["arr"]' },
-      { ticketId: 'T4', playerId: 'P2', eventId: 'E3', severity: 'low', code: 'ACCEPT_LATENCY_SPIKE', message: 'slow feed spike', evidence: '{"acceptLatencySec":31.2,"delay":5}' },
-      { ticketId: 'T5', playerId: 'P3', severity: 'high', code: 'SUPPLEMENTAL_CONFIRMATION_MISMATCH', message: 'supp rejected but paid' },
-      { ticketId: 'T6', playerId: 'P3', severity: 'watch', code: 'EXTREME_ODDS_MOVEMENT', message: 'big move' },
-      { ticketId: 'T7', playerId: 'P4', severity: 'critical', code: 'SETTLEMENT_CONTRADICTION', message: 'bad parlay' },
+      {
+        ticketId: 'T1',
+        betId: 'B1',
+        playerId: 'P1',
+        eventId: 'E1',
+        sport: 'NBA',
+        marketId: '5',
+        marketKind: 'total',
+        market: 'O/U',
+        severity: 'high',
+        code: 'LOW_TIME_UNTIL_SCORE',
+        message: 'within 15s of score',
+        evidence: '{"timeUntilScoreSec":9,"delay":5,"flag":true,"nested":{"skip":1}}',
+      },
+      {
+        ticketId: 'T2',
+        playerId: 'P1',
+        eventId: 'E2',
+        severity: 'medium',
+        code: 'ACCEPT_DELAY_BYPASS',
+        message: 'accepted too fast',
+        evidence: '{broken json',
+      },
+      {
+        ticketId: 'T3',
+        playerId: 'P2',
+        eventId: 'E1',
+        severity: 'medium',
+        code: 'BET_LOGGED_AFTER_RESULT',
+        message: 'logged after result',
+        evidence: '["arr"]',
+      },
+      {
+        ticketId: 'T4',
+        playerId: 'P2',
+        eventId: 'E3',
+        severity: 'low',
+        code: 'ACCEPT_LATENCY_SPIKE',
+        message: 'slow feed spike',
+        evidence: '{"acceptLatencySec":31.2,"delay":5}',
+      },
+      {
+        ticketId: 'T5',
+        playerId: 'P3',
+        severity: 'high',
+        code: 'SUPPLEMENTAL_CONFIRMATION_MISMATCH',
+        message: 'supp rejected but paid',
+      },
+      {
+        ticketId: 'T6',
+        playerId: 'P3',
+        severity: 'watch',
+        code: 'EXTREME_ODDS_MOVEMENT',
+        message: 'big move',
+      },
+      {
+        ticketId: 'T7',
+        playerId: 'P4',
+        severity: 'critical',
+        code: 'SETTLEMENT_CONTRADICTION',
+        message: 'bad parlay',
+      },
       { ticketId: 'T8', playerId: '', severity: 'info', code: '', message: 'no code' },
       ...Array.from({ length: 32 }, (_, i) => ({
-        ticketId: `X${i}`, playerId: `PX${i}`, severity: 'low', code: `CUSTOM_CODE_${i}`, message: 'custom', evidence: '{}',
+        ticketId: `X${i}`,
+        playerId: `PX${i}`,
+        severity: 'low',
+        code: `CUSTOM_CODE_${i}`,
+        message: 'custom',
+        evidence: '{}',
       })),
     ]),
     gsEvidence: cs([
-      { playerId: 'P1', agent: 'AG1', ticketId: 'T1', ticketEventId: 'E1', configuredDelay: 10, acceptLatencySec: 4, bet: 100, groupResult: 50, acceptMode: '1', feedSource: 'omega', supplementalState: 'ACCEPTED' },
-      { playerId: 'P1', agent: '', ticketId: 'T2', ticketEventId: 'E1', configuredDelay: 5, acceptLatencySec: 2, bet: 50, groupResult: 20, acceptMode: '2', feedSource: 'alt', supplementalState: 'PENDING' },
+      {
+        playerId: 'P1',
+        agent: 'AG1',
+        ticketId: 'T1',
+        ticketEventId: 'E1',
+        configuredDelay: 10,
+        acceptLatencySec: 4,
+        bet: 100,
+        groupResult: 50,
+        acceptMode: '1',
+        feedSource: 'omega',
+        supplementalState: 'ACCEPTED',
+      },
+      {
+        playerId: 'P1',
+        agent: '',
+        ticketId: 'T2',
+        ticketEventId: 'E1',
+        configuredDelay: 5,
+        acceptLatencySec: 2,
+        bet: 50,
+        groupResult: 20,
+        acceptMode: '2',
+        feedSource: 'alt',
+        supplementalState: 'PENDING',
+      },
       { playerId: 'P2', configuredDelay: 0, acceptLatencySec: 1, feedSource: '' },
       { playerId: 'P2', configuredDelay: 5, acceptLatencySec: '', feedSource: 'omega' },
       { playerId: 'P2', configuredDelay: 5, acceptLatencySec: -2, feedSource: 'omega' },
-      { playerId: 'P2', configuredDelay: 5, acceptLatencySec: 6, feedSource: 'omega', supplementalState: '' },
-      { playerId: 'P2', configuredDelay: 5, acceptLatencySec: 30, feedSource: 'alt2', supplementalState: 'REJECTED' },
+      {
+        playerId: 'P2',
+        configuredDelay: 5,
+        acceptLatencySec: 6,
+        feedSource: 'omega',
+        supplementalState: '',
+      },
+      {
+        playerId: 'P2',
+        configuredDelay: 5,
+        acceptLatencySec: 30,
+        feedSource: 'alt2',
+        supplementalState: 'REJECTED',
+      },
     ]),
     ppmIssues: cs([
-      { severity: 'high', code: 'PPM_REVERSED_CREDIT_REGRADE', legId: 'L1', ticket: 'PT1', playerId: 'P5', eventId: 'E9', risk: 10, toWin: 9, result: -10, ev: 1, message: 'regrade' },
-      { severity: 'medium', code: 'PPM_HIGH_POSITIVE_EV_LEG', legId: 'L2', playerId: 'P5', eventId: 'E10', message: 'pos ev' },
+      {
+        severity: 'high',
+        code: 'PPM_REVERSED_CREDIT_REGRADE',
+        legId: 'L1',
+        ticket: 'PT1',
+        playerId: 'P5',
+        eventId: 'E9',
+        risk: 10,
+        toWin: 9,
+        result: -10,
+        ev: 1,
+        message: 'regrade',
+      },
+      {
+        severity: 'medium',
+        code: 'PPM_HIGH_POSITIVE_EV_LEG',
+        legId: 'L2',
+        playerId: 'P5',
+        eventId: 'E10',
+        message: 'pos ev',
+      },
       { severity: 'low', code: '', legId: 'L3', playerId: 'P6', message: 'no code' },
     ]),
     fantasy402Flags: cs([
-      { code: 'clone_bet', rule: 'clone_bet', severity: 'medium', playerId: 'P1', playerIds: 'P1;P8', agent: 'AG2', wagerNumbers: 'W1,W2', eventId: 'FE1', market: 'Spread', message: 'clone' },
-      { code: 'batch_replay', rule: 'batch_replay', severity: 'high', playerId: 'P9', playerIds: '', agent: '', wagerNumbers: '', eventId: '', message: 'replay' },
-      { code: 'velocity_market', rule: 'velocity_market', severity: 'watch', playerId: 'P10', message: 'market velocity' },
+      {
+        code: 'clone_bet',
+        rule: 'clone_bet',
+        severity: 'medium',
+        playerId: 'P1',
+        playerIds: 'P1;P8',
+        agent: 'AG2',
+        wagerNumbers: 'W1,W2',
+        eventId: 'FE1',
+        market: 'Spread',
+        message: 'clone',
+      },
+      {
+        code: 'batch_replay',
+        rule: 'batch_replay',
+        severity: 'high',
+        playerId: 'P9',
+        playerIds: '',
+        agent: '',
+        wagerNumbers: '',
+        eventId: '',
+        message: 'replay',
+      },
+      {
+        code: 'velocity_market',
+        rule: 'velocity_market',
+        severity: 'watch',
+        playerId: 'P10',
+        message: 'market velocity',
+      },
     ]),
     ppmCoBetLinks: cs([
-      { sharpPlayerId: 'S1', sharpSeverity: 'high', sharpAgent: 'SA', peerPlayerId: 'F1', peerAgent: 'FA', matchingPlays: 30, distinctEvents: 12, syncWithin60s: 20, syncWithin300s: 25, peerBeforeCount: 2, peerAfterCount: 28, medianDeltaSec: 12, timingRole: 'peer_after_follower', mechanism: 'same_price_collar_split', confidenceScore: 92, ipCrossRefStatus: 'dedicated_ip_match', dedicatedSharedIps: '1.2.3.4', relaySharedIps: '' },
-      { sharpPlayerId: 'S2', sharpAgent: 'SA2', peerPlayerId: 'F2', peerAgent: 'FA2', matchingPlays: 8, confidenceScore: 65, ipCrossRefStatus: 'relay_ip_match', relaySharedIps: '10.0.0.1' },
-      { sharpPlayerId: 'S3', sharpAgent: 'SA3', peerPlayerId: 'F3', peerAgent: 'FA3', matchingPlays: 3, confidenceScore: 20, ipCrossRefStatus: 'none' },
+      {
+        sharpPlayerId: 'S1',
+        sharpSeverity: 'high',
+        sharpAgent: 'SA',
+        peerPlayerId: 'F1',
+        peerAgent: 'FA',
+        matchingPlays: 30,
+        distinctEvents: 12,
+        syncWithin60s: 20,
+        syncWithin300s: 25,
+        peerBeforeCount: 2,
+        peerAfterCount: 28,
+        medianDeltaSec: 12,
+        timingRole: 'peer_after_follower',
+        mechanism: 'same_price_collar_split',
+        confidenceScore: 92,
+        ipCrossRefStatus: 'dedicated_ip_match',
+        dedicatedSharedIps: '1.2.3.4',
+        relaySharedIps: '',
+      },
+      {
+        sharpPlayerId: 'S2',
+        sharpAgent: 'SA2',
+        peerPlayerId: 'F2',
+        peerAgent: 'FA2',
+        matchingPlays: 8,
+        confidenceScore: 65,
+        ipCrossRefStatus: 'relay_ip_match',
+        relaySharedIps: '10.0.0.1',
+      },
+      {
+        sharpPlayerId: 'S3',
+        sharpAgent: 'SA3',
+        peerPlayerId: 'F3',
+        peerAgent: 'FA3',
+        matchingPlays: 3,
+        confidenceScore: 20,
+        ipCrossRefStatus: 'none',
+      },
     ]),
     ppmCoBetChains: cs([
-      { chainId: 'PPM-CHAIN-1', label: 'Big chain', firingSummary: 'S1 -> S2 -> F1 -> F3', memberCount: 4, sharpCount: 2, tightSync60s: 12, membersOrdered: 'S1;S2;F1;F3', agents: 'SA;SA2', dedicatedIps: '1.2.3.4', combinedProfit: 500 },
-      { chainId: 'PPM-CHAIN-2', label: 'Small chain', firingSummary: 'A -> B', memberCount: 2, tightSync60s: 1, membersOrdered: 'A;B', agents: 'AGA', combinedProfit: 20 },
+      {
+        chainId: 'PPM-CHAIN-1',
+        label: 'Big chain',
+        firingSummary: 'S1 -> S2 -> F1 -> F3',
+        memberCount: 4,
+        sharpCount: 2,
+        tightSync60s: 12,
+        membersOrdered: 'S1;S2;F1;F3',
+        agents: 'SA;SA2',
+        dedicatedIps: '1.2.3.4',
+        combinedProfit: 500,
+      },
+      {
+        chainId: 'PPM-CHAIN-2',
+        label: 'Small chain',
+        firingSummary: 'A -> B',
+        memberCount: 2,
+        tightSync60s: 1,
+        membersOrdered: 'A;B',
+        agents: 'AGA',
+        combinedProfit: 20,
+      },
     ]),
     linkageClusters: cs([
-      { clusterId: 'RING-1', label: 'Ring 1', memberCount: 4, flaggedCount: 3, members: 'P1;P4', agents: 'AG1', dedicatedIps: '5.5.5.5', combinedProfit: 900 },
-      { clusterId: 'RING-2', label: 'Ring 2', memberCount: 2, flaggedCount: 1, members: 'P7;P8', combinedProfit: 100 },
+      {
+        clusterId: 'RING-1',
+        label: 'Ring 1',
+        memberCount: 4,
+        flaggedCount: 3,
+        members: 'P1;P4',
+        agents: 'AG1',
+        dedicatedIps: '5.5.5.5',
+        combinedProfit: 900,
+      },
+      {
+        clusterId: 'RING-2',
+        label: 'Ring 2',
+        memberCount: 2,
+        flaggedCount: 1,
+        members: 'P7;P8',
+        combinedProfit: 100,
+      },
     ]),
     linkageEdges: cs([
-      { playerA: 'P1', agentA: 'AG1', playerB: 'P4', agentB: 'AG4', dedicatedIps: '5.5.5.5', relayIps: '', confidenceScore: 90, primarySignal: 'dedicated_ip', combinedProfit: 800, syncCoBets: 4 },
-      { playerA: 'P2', agentA: 'AG2', playerB: 'P7', agentB: 'AG7', dedicatedIps: '', relayIps: '100.64.0.1', confidenceScore: 40, primarySignal: 'shared_group' },
+      {
+        playerA: 'P1',
+        agentA: 'AG1',
+        playerB: 'P4',
+        agentB: 'AG4',
+        dedicatedIps: '5.5.5.5',
+        relayIps: '',
+        confidenceScore: 90,
+        primarySignal: 'dedicated_ip',
+        combinedProfit: 800,
+        syncCoBets: 4,
+      },
+      {
+        playerA: 'P2',
+        agentA: 'AG2',
+        playerB: 'P7',
+        agentB: 'AG7',
+        dedicatedIps: '',
+        relayIps: '100.64.0.1',
+        confidenceScore: 40,
+        primarySignal: 'shared_group',
+      },
       { playerA: 'P3', playerB: 'P11', dedicatedIps: '', relayIps: '' },
     ]),
     linkageShadowPeers: cs([
-      { playerId: 'SH1', agent: 'SHAG', profit: 120, roi: 0.2, sharedDedicatedIps: '5.5.5.5', linkedFlaggedPlayers: 'P1', maxConfidence: 85, whyUnflagged: 'low tickets' },
+      {
+        playerId: 'SH1',
+        agent: 'SHAG',
+        profit: 120,
+        roi: 0.2,
+        sharedDedicatedIps: '5.5.5.5',
+        linkedFlaggedPlayers: 'P1',
+        maxConfidence: 85,
+        whyUnflagged: 'low tickets',
+      },
       { playerId: 'SH2', agent: 'SHAG2', profit: -10, sharedDedicatedIps: '6.6.6.6' },
       { playerId: 'SH3', sharedDedicatedIps: '' },
     ]),
     ppmCoBetEvidence: cs([
-      { pairKey: 'S1||F1', sharpPlayerId: 'S1', peerPlayerId: 'F1', leaderId: 'S1', followerId: 'F1', leaderAgent: 'SA', followerAgent: 'FA', eventId: 'PE1', sharedIp: '1.2.3.4', deltaSec: 5, leaderOdds: 1.9, followerOdds: 1.8, oddsMove: -0.1, priceImpact: 'worse_for_follower', sport: 'NFL' },
+      {
+        pairKey: 'S1||F1',
+        sharpPlayerId: 'S1',
+        peerPlayerId: 'F1',
+        leaderId: 'S1',
+        followerId: 'F1',
+        leaderAgent: 'SA',
+        followerAgent: 'FA',
+        eventId: 'PE1',
+        sharedIp: '1.2.3.4',
+        deltaSec: 5,
+        leaderOdds: 1.9,
+        followerOdds: 1.8,
+        oddsMove: -0.1,
+        priceImpact: 'worse_for_follower',
+        sport: 'NFL',
+      },
       { pairKey: 'S2||F2', eventId: 'PE2', sharedIp: '' },
     ]),
     playerBetlogMeta: cs([
-      { playerId: 'P1', agent: 'AG1', primaryProfile: 'AGENT_X', throttleStatus: 'elevated_delay', minDelaySec: 5, maxDelaySec: 10, medianAcceptLatencySec: 30, maxAcceptLatencySec: 60, acceptOverrunLegs: 4, suppTriggerShare: 0.2, suppRejectedLegs: 12, nonOmegaFeedLegs: 3, tickets: 20, profit: 500 },
-      { playerId: 'P2', agent: 'AG2', primaryProfile: 'AGENT_Y', throttleStatus: 'standard_5s', minDelaySec: 5, medianAcceptLatencySec: 5, maxAcceptLatencySec: 9, acceptOverrunLegs: 0, suppRejectedLegs: 3, nonOmegaFeedLegs: 0 },
-      { playerId: 'P3', agent: 'AG3', primaryProfile: 'AGENT_Z', minDelaySec: 0, medianAcceptLatencySec: 2, acceptOverrunLegs: 0, suppRejectedLegs: 0, nonOmegaFeedLegs: 2 },
-      { playerId: 'P4', agent: 'AG4', primaryProfile: 'AGENT_W', minDelaySec: 5, medianAcceptLatencySec: 9, acceptOverrunLegs: 0, suppRejectedLegs: 0, nonOmegaFeedLegs: 0 },
-      { playerId: 'P5', agent: 'AG5', primaryProfile: 'AGENT_OK', minDelaySec: 5, medianAcceptLatencySec: 5, acceptOverrunLegs: 0, suppRejectedLegs: 0, nonOmegaFeedLegs: 0 },
+      {
+        playerId: 'P1',
+        agent: 'AG1',
+        primaryProfile: 'AGENT_X',
+        throttleStatus: 'elevated_delay',
+        minDelaySec: 5,
+        maxDelaySec: 10,
+        medianAcceptLatencySec: 30,
+        maxAcceptLatencySec: 60,
+        acceptOverrunLegs: 4,
+        suppTriggerShare: 0.2,
+        suppRejectedLegs: 12,
+        nonOmegaFeedLegs: 3,
+        tickets: 20,
+        profit: 500,
+      },
+      {
+        playerId: 'P2',
+        agent: 'AG2',
+        primaryProfile: 'AGENT_Y',
+        throttleStatus: 'standard_5s',
+        minDelaySec: 5,
+        medianAcceptLatencySec: 5,
+        maxAcceptLatencySec: 9,
+        acceptOverrunLegs: 0,
+        suppRejectedLegs: 3,
+        nonOmegaFeedLegs: 0,
+      },
+      {
+        playerId: 'P3',
+        agent: 'AG3',
+        primaryProfile: 'AGENT_Z',
+        minDelaySec: 0,
+        medianAcceptLatencySec: 2,
+        acceptOverrunLegs: 0,
+        suppRejectedLegs: 0,
+        nonOmegaFeedLegs: 2,
+      },
+      {
+        playerId: 'P4',
+        agent: 'AG4',
+        primaryProfile: 'AGENT_W',
+        minDelaySec: 5,
+        medianAcceptLatencySec: 9,
+        acceptOverrunLegs: 0,
+        suppRejectedLegs: 0,
+        nonOmegaFeedLegs: 0,
+      },
+      {
+        playerId: 'P5',
+        agent: 'AG5',
+        primaryProfile: 'AGENT_OK',
+        minDelaySec: 5,
+        medianAcceptLatencySec: 5,
+        acceptOverrunLegs: 0,
+        suppRejectedLegs: 0,
+        nonOmegaFeedLegs: 0,
+      },
     ]),
     customerAuditRows: cs([
-      { priorityRank: 1, customerId: 'P1', agent: 'AG1', masterAgent: 'MA1', tier: 'high', auditScore: 80, ruleCount: 2, rules: 'closing_line_sharp;ring_cluster_member', reasons: 'sharp CLV | ring', domainsCount: 3, inGsLive: 'true', inGsBuilder: 'true', inF402Live: 'true', cpStyles: 'sharp', cpClvBps: 400, cpNetUsd: 500 },
-      { priorityRank: 2, customerId: 'P2', agent: 'AG2', masterAgent: 'MA2', tier: 'medium', auditScore: 40, rules: 'book_alert_clean_elsewhere', reasons: 'blind spot', domainsCount: 2, gsSeverity: 'medium', ppmSeverity: 'low', f402Rules: '' },
-      { priorityRank: 3, customerId: 'P3', agent: 'AG1', masterAgent: 'MA1', tier: 'watch', auditScore: 20, rules: 'ev_hunter_ppm', reasons: 'watch', domainsCount: 1 },
-      { priorityRank: 4, customerId: 'P4', agent: 'AG4', masterAgent: 'MA4', tier: 'none', auditScore: 0, rules: '', domainsCount: 1 },
-      { priorityRank: 5, customerId: 'P5', agent: 'AG1', masterAgent: 'MA1', tier: 'high', auditScore: 60, rules: 'custom_rule', reasons: 'other', domainsCount: 2 },
+      {
+        priorityRank: 1,
+        customerId: 'P1',
+        agent: 'AG1',
+        masterAgent: 'MA1',
+        tier: 'high',
+        auditScore: 80,
+        ruleCount: 2,
+        rules: 'closing_line_sharp;ring_cluster_member',
+        reasons: 'sharp CLV | ring',
+        domainsCount: 3,
+        inGsLive: 'true',
+        inGsBuilder: 'true',
+        inF402Live: 'true',
+        cpStyles: 'sharp',
+        cpClvBps: 400,
+        cpNetUsd: 500,
+      },
+      {
+        priorityRank: 2,
+        customerId: 'P2',
+        agent: 'AG2',
+        masterAgent: 'MA2',
+        tier: 'medium',
+        auditScore: 40,
+        rules: 'book_alert_clean_elsewhere',
+        reasons: 'blind spot',
+        domainsCount: 2,
+        gsSeverity: 'medium',
+        ppmSeverity: 'low',
+        f402Rules: '',
+      },
+      {
+        priorityRank: 3,
+        customerId: 'P3',
+        agent: 'AG1',
+        masterAgent: 'MA1',
+        tier: 'watch',
+        auditScore: 20,
+        rules: 'ev_hunter_ppm',
+        reasons: 'watch',
+        domainsCount: 1,
+      },
+      {
+        priorityRank: 4,
+        customerId: 'P4',
+        agent: 'AG4',
+        masterAgent: 'MA4',
+        tier: 'none',
+        auditScore: 0,
+        rules: '',
+        domainsCount: 1,
+      },
+      {
+        priorityRank: 5,
+        customerId: 'P5',
+        agent: 'AG1',
+        masterAgent: 'MA1',
+        tier: 'high',
+        auditScore: 60,
+        rules: 'custom_rule',
+        reasons: 'other',
+        domainsCount: 2,
+      },
     ]),
     winnerBreakdownRows: cs([
-      { dimension: 'channel', domain: 'gslive', channel: 'in_play', sliceKey: 'gslive|in_play', count: 100, playerNetUsd: 500, winRate: 0.58, bookHoldPct: -2, marketId: '', metricScope: 'settled', unitBasis: 'ticket' },
-      { dimension: 'channel', domain: 'gslive', channel: 'pregame', sliceKey: 'gslive|pregame', count: 50, playerNetUsd: -200, winRate: 0.45, bookHoldPct: 6, metricScope: 'settled', unitBasis: 'ticket' },
-      { dimension: 'channel', domain: 'fantasy402', channel: 'internet', sliceKey: 'f402|internet', count: 20, playerNetUsd: '', openRiskUsd: 900, metricScope: 'open_liability', unitBasis: 'ticket' },
-      { dimension: 'subSport', domain: 'gsbuilder', subSport: 'NFL', marketId: '88', sliceKey: 'gsbuilder|NFL', betType: 'straight', count: 300, playerNetUsd: 120, winRate: 0.52, metricScope: 'settled', unitBasis: 'leg' },
+      {
+        dimension: 'channel',
+        domain: 'gslive',
+        channel: 'in_play',
+        sliceKey: 'gslive|in_play',
+        count: 100,
+        playerNetUsd: 500,
+        winRate: 0.58,
+        bookHoldPct: -2,
+        marketId: '',
+        metricScope: 'settled',
+        unitBasis: 'ticket',
+      },
+      {
+        dimension: 'channel',
+        domain: 'gslive',
+        channel: 'pregame',
+        sliceKey: 'gslive|pregame',
+        count: 50,
+        playerNetUsd: -200,
+        winRate: 0.45,
+        bookHoldPct: 6,
+        metricScope: 'settled',
+        unitBasis: 'ticket',
+      },
+      {
+        dimension: 'channel',
+        domain: 'fantasy402',
+        channel: 'internet',
+        sliceKey: 'f402|internet',
+        count: 20,
+        playerNetUsd: '',
+        openRiskUsd: 900,
+        metricScope: 'open_liability',
+        unitBasis: 'ticket',
+      },
+      {
+        dimension: 'subSport',
+        domain: 'gsbuilder',
+        subSport: 'NFL',
+        marketId: '88',
+        sliceKey: 'gsbuilder|NFL',
+        betType: 'straight',
+        count: 300,
+        playerNetUsd: 120,
+        winRate: 0.52,
+        metricScope: 'settled',
+        unitBasis: 'leg',
+      },
     ]),
     fantasy402Wagers: cs([
-      { writer: 'internet', playerId: 'P1', risk: 100, volume: 120, live: 'false', volumeDiffers: 'true' },
-      { writer: 'internet', playerId: 'P2', risk: 50, volume: 50, live: 'true', volumeDiffers: 'false' },
-      { writer: 'alert', playerId: 'P3', risk: 200, volume: 210, live: 'false', volumeDiffers: 'false' },
+      {
+        writer: 'internet',
+        playerId: 'P1',
+        risk: 100,
+        volume: 120,
+        live: 'false',
+        volumeDiffers: 'true',
+      },
+      {
+        writer: 'internet',
+        playerId: 'P2',
+        risk: 50,
+        volume: 50,
+        live: 'true',
+        volumeDiffers: 'false',
+      },
+      {
+        writer: 'alert',
+        playerId: 'P3',
+        risk: 200,
+        volume: 210,
+        live: 'false',
+        volumeDiffers: 'false',
+      },
       { writer: '', playerId: 'P1', risk: 10, volume: 10, live: 'false', volumeDiffers: 'false' },
     ]),
     ppmPlayers: cs([
-      { playerId: 'P1', agent: 'AG1', severity: 'high', qualificationChannels: 'stat_edge;ev_hunter', legs: 10, profit: 200, positiveEvLegs: 4 },
-      { playerId: 'P2', agent: 'AG2', severity: 'none', qualificationChannels: 'stat_edge,low_leg_high_z', legs: 5, profit: -20, positiveEvLegs: 0 },
+      {
+        playerId: 'P1',
+        agent: 'AG1',
+        severity: 'high',
+        qualificationChannels: 'stat_edge;ev_hunter',
+        legs: 10,
+        profit: 200,
+        positiveEvLegs: 4,
+      },
+      {
+        playerId: 'P2',
+        agent: 'AG2',
+        severity: 'none',
+        qualificationChannels: 'stat_edge,low_leg_high_z',
+        legs: 5,
+        profit: -20,
+        positiveEvLegs: 0,
+      },
     ]),
     profileTemplates: cs([
-      { profile: 'AGENT_A', profileKind: 'agent_template', players: 10, playerProfit: 300, avgDelaySec: 5, maxDelaySec: 5 },
-      { profile: 'AGENT_B', profileKind: 'custom_player_override', players: 2, playerProfit: 500, avgDelaySec: 3, maxDelaySec: 10 },
+      {
+        profile: 'AGENT_A',
+        profileKind: 'agent_template',
+        players: 10,
+        playerProfit: 300,
+        avgDelaySec: 5,
+        maxDelaySec: 5,
+      },
+      {
+        profile: 'AGENT_B',
+        profileKind: 'custom_player_override',
+        players: 2,
+        playerProfit: 500,
+        avgDelaySec: 3,
+        maxDelaySec: 10,
+      },
     ]),
     betlogSlices: cs([
-      { sliceKey: 'betDetails:lg (Correlated / SGP)', category: 'BetDetails', legs: 10, playerProfit: -100, avgDelaySec: 6, notes: 'sgp' },
-      { sliceKey: 'alt_line', category: 'Lines', legs: 5, playerProfit: 50, avgDelaySec: 5, notes: 'alt' },
+      {
+        sliceKey: 'betDetails:lg (Correlated / SGP)',
+        category: 'BetDetails',
+        legs: 10,
+        playerProfit: -100,
+        avgDelaySec: 6,
+        notes: 'sgp',
+      },
+      {
+        sliceKey: 'alt_line',
+        category: 'Lines',
+        legs: 5,
+        playerProfit: 50,
+        avgDelaySec: 5,
+        notes: 'alt',
+      },
     ]),
     reconDiagnostics: cs([
       { playerId: 'P1', agent: 'AG1', profitDiff: -50, profit: 10 },
@@ -250,8 +803,13 @@ function richStore(): AuditBotStore {
   s.ppmPlayerById.set('P5', cs([{ playerId: 'P5', agent: 'PPM_AGENT' }])[0]!);
   s.fantasy402PlayerById.set('P8', cs([{ playerId: 'P8', agent: 'F8_AGENT' }])[0]!);
   s.customerAuditById = new Map(s.customerAuditRows.map((r) => [r.customerId!.toUpperCase(), r]));
-  s.gsLinkageById.set('P1', cs([{ playerId: 'P1', dedicatedIpPeers: 'P4', dedicatedIpPeerCount: '1' }])[0]!);
-  s.playerForensics = cs([{ playerId: 'P1', ipCount: 2, sameIpFlaggedPeers: 'P4', userGroupIds: '77' }]);
+  s.gsLinkageById.set(
+    'P1',
+    cs([{ playerId: 'P1', dedicatedIpPeers: 'P4', dedicatedIpPeerCount: '1' }])[0]!,
+  );
+  s.playerForensics = cs([
+    { playerId: 'P1', ipCount: 2, sameIpFlaggedPeers: 'P4', userGroupIds: '77' },
+  ]);
   return s;
 }
 
@@ -279,7 +837,10 @@ describe('Audit tool definitions and executors', () => {
     expect(r0.reportGeneratedAt).toBeNull();
 
     const s = richStore();
-    const r1 = (await callAuditTool('overview', { includeRules: true }, { store: s })) as Record<string, unknown>;
+    const r1 = (await callAuditTool('overview', { includeRules: true }, { store: s })) as Record<
+      string,
+      unknown
+    >;
     expect(r1.customerRuleInfo).toBeDefined();
     const ba = r1.backendHealth as Record<string, unknown>;
     expect(ba.connectionAuditCriticalHigh).toBe(2);
@@ -287,7 +848,9 @@ describe('Audit tool definitions and executors', () => {
     const ov = r1.customerAudit as Record<string, unknown>;
     expect(ov.totalCustomers).toBe(5);
     const emptyConn = queryOverview(makeStore(), {});
-    expect((emptyConn.backendHealth as Record<string, unknown>).connectionAuditGeneratedAt).toBeNull();
+    expect(
+      (emptyConn.backendHealth as Record<string, unknown>).connectionAuditGeneratedAt,
+    ).toBeNull();
   });
 
   test('customer_base filters by tier, rule, agent, query, score, domains and handles empty summary', () => {
@@ -317,11 +880,18 @@ describe('Audit tool definitions and executors', () => {
 
   test('winners filters and sorts slices with nulls and domain aliases', () => {
     const s = richStore();
-    const desc = queryWinners(s, { dimension: 'channel' }) as { rows: Array<Record<string, unknown>>; totalMatched: number };
+    const desc = queryWinners(s, { dimension: 'channel' }) as {
+      rows: Array<Record<string, unknown>>;
+      totalMatched: number;
+    };
     expect(desc.totalMatched).toBe(3);
     expect(desc.rows[0]?.playerNetUsd).toBe(500);
 
-    const asc = queryWinners(s, { dimension: 'channel', sortOrder: 'asc', sortBy: 'playerNetUsd' }) as { rows: Array<Record<string, unknown>> };
+    const asc = queryWinners(s, {
+      dimension: 'channel',
+      sortOrder: 'asc',
+      sortBy: 'playerNetUsd',
+    }) as { rows: Array<Record<string, unknown>> };
     expect(asc.rows[0]?.playerNetUsd).toBe(-200);
 
     expect(queryWinners(s, { domain: 'f402' }).totalMatched).toBe(1);
@@ -337,26 +907,45 @@ describe('Audit tool definitions and executors', () => {
 
   test('channel_domain builds writer, qualification-channel and profile blocks', () => {
     const s = richStore();
-    const all = queryChannelDomain(s, {}) as { domains: Array<Record<string, unknown>>; crossDomain: Record<string, unknown> | null };
+    const all = queryChannelDomain(s, {}) as {
+      domains: Array<Record<string, unknown>>;
+      crossDomain: Record<string, unknown> | null;
+    };
     expect(all.domains).toHaveLength(3);
     expect(all.crossDomain?.overlap).toBeDefined();
 
-    const f402 = queryChannelDomain(s, { domain: 'fantasy402', channel: 'internet' }) as { domains: Array<Record<string, unknown>> };
+    const f402 = queryChannelDomain(s, { domain: 'fantasy402', channel: 'internet' }) as {
+      domains: Array<Record<string, unknown>>;
+    };
     expect(f402.domains).toHaveLength(1);
     expect((f402.domains[0]!.writers as unknown[]).length).toBe(1);
-    const f402Unfiltered = queryChannelDomain(s, { domain: 'fantasy402' }) as { domains: Array<Record<string, unknown>> };
-    expect((f402Unfiltered.domains[0]!.writers as Array<{ writer: string }>).some((w) => w.writer === 'unknown')).toBe(true);
+    const f402Unfiltered = queryChannelDomain(s, { domain: 'fantasy402' }) as {
+      domains: Array<Record<string, unknown>>;
+    };
+    expect(
+      (f402Unfiltered.domains[0]!.writers as Array<{ writer: string }>).some(
+        (w) => w.writer === 'unknown',
+      ),
+    ).toBe(true);
 
-    const ppm = queryChannelDomain(s, { domain: 'gsbuilder', channel: 'stat_edge' }) as { domains: Array<Record<string, unknown>> };
+    const ppm = queryChannelDomain(s, { domain: 'gsbuilder', channel: 'stat_edge' }) as {
+      domains: Array<Record<string, unknown>>;
+    };
     expect(ppm.domains[0]!.ppmQualificationChannels).toEqual([
       expect.objectContaining({ channel: 'stat_edge', players: 2 }),
     ]);
-    const ppmAll = queryChannelDomain(s, { domain: 'gsbuilder' }) as { domains: Array<Record<string, unknown>> };
+    const ppmAll = queryChannelDomain(s, { domain: 'gsbuilder' }) as {
+      domains: Array<Record<string, unknown>>;
+    };
     expect((ppmAll.domains[0]!.ppmQualificationChannels as unknown[]).length).toBe(3);
 
-    const gs = queryChannelDomain(s, { domain: 'gslive', channel: 'AGENT_A' }) as { domains: Array<Record<string, unknown>> };
+    const gs = queryChannelDomain(s, { domain: 'gslive', channel: 'AGENT_A' }) as {
+      domains: Array<Record<string, unknown>>;
+    };
     expect((gs.domains[0]!.profileTemplates as unknown[]).length).toBe(1);
-    const gsSlices = queryChannelDomain(s, { domain: 'gslive', channel: 'alt' }) as { domains: Array<Record<string, unknown>> };
+    const gsSlices = queryChannelDomain(s, { domain: 'gslive', channel: 'alt' }) as {
+      domains: Array<Record<string, unknown>>;
+    };
     expect((gsSlices.domains[0]!.betlogSlices as unknown[]).length).toBe(1);
 
     const noCross = queryChannelDomain(makeStore(), {});
@@ -380,12 +969,22 @@ describe('Audit tool definitions and executors', () => {
     expect(queryWagerIssues(s, { category: 'past_posting' }).totalMatched).toBe(byCat.past_posting);
     const slowDefault = queryWagerIssues(s, { category: 'slow_feed' });
     expect(slowDefault.totalMatched).toBe(byCat.slow_feed);
-    expect(queryWagerIssues(s, { playerId: 'p1', category: 'all' }).totalMatched).toBeGreaterThan(0);
-    expect(queryWagerIssues(s, { ip: '1.2.3', category: 'ip_match' }).totalMatched).toBeGreaterThan(0);
-    expect(queryWagerIssues(s, { eventId: 'E1', domain: 'gslive' }).totalMatched).toBeGreaterThan(0);
-    expect(queryWagerIssues(s, { agent: 'SA', category: 'sharp_copy' }).totalMatched).toBeGreaterThan(0);
+    expect(queryWagerIssues(s, { playerId: 'p1', category: 'all' }).totalMatched).toBeGreaterThan(
+      0,
+    );
+    expect(queryWagerIssues(s, { ip: '1.2.3', category: 'ip_match' }).totalMatched).toBeGreaterThan(
+      0,
+    );
+    expect(queryWagerIssues(s, { eventId: 'E1', domain: 'gslive' }).totalMatched).toBeGreaterThan(
+      0,
+    );
+    expect(
+      queryWagerIssues(s, { agent: 'SA', category: 'sharp_copy' }).totalMatched,
+    ).toBeGreaterThan(0);
     expect(queryWagerIssues(s, { domain: 'cross-domain', code: 'INFRA' }).totalMatched).toBe(2);
-    expect(queryWagerIssues(s, { minConfidence: 80, category: 'sharp_copy' }).totalMatched).toBeGreaterThanOrEqual(2);
+    expect(
+      queryWagerIssues(s, { minConfidence: 80, category: 'sharp_copy' }).totalMatched,
+    ).toBeGreaterThanOrEqual(2);
     expect(queryWagerIssues(s, { query: 'PPM-CHAIN-1' }).totalMatched).toBe(1);
     expect(queryWagerIssues(s, { query: 'zzz-no-match-zzz' }).totalMatched).toBe(0);
     expect(queryWagerIssues(s, { code: 'LOW_TIME' }).totalMatched).toBe(1);
@@ -393,19 +992,30 @@ describe('Audit tool definitions and executors', () => {
 
     // Fallback branch when store.connectionAudit is null and bridge/gates/oracle healthy.
     const clean = makeStore({
-      fantasy402Summary: { bridgeJobsOk: 3, bridgeJobsTotal: 3, gatesPass: 5, gatesFail: 0, r2Fresh: 2, r2Total: 2, asOf: 'now' },
+      fantasy402Summary: {
+        bridgeJobsOk: 3,
+        bridgeJobsTotal: 3,
+        gatesPass: 5,
+        gatesFail: 0,
+        r2Fresh: 2,
+        r2Total: 2,
+        asOf: 'now',
+      },
     });
     const cr = queryWagerIssues(clean, { category: 'system_error' });
     expect(cr.byCategory).toMatchObject({ system_error: 0 });
 
     // r2Total zero and jobsTotal zero fallbacks in context summary.
     const zero = queryWagerIssues(makeStore({ winnerBreakdownSummary: null }), {});
-    expect(((zero.slowFeedContext as Record<string, unknown>).gradeLagP50ByState)).toBeNull();
+    expect((zero.slowFeedContext as Record<string, unknown>).gradeLagP50ByState).toBeNull();
   });
 
   test('ip_lookup cross-references by IP, player, prefix, empty and relay/CGNAT handling', () => {
     const s = richStore();
-    const byIp = queryIpLookup(s, { ip: '5.5.5.5' }) as { summary: Record<string, number>; ipClassification: string | null };
+    const byIp = queryIpLookup(s, { ip: '5.5.5.5' }) as {
+      summary: Record<string, number>;
+      ipClassification: string | null;
+    };
     expect(byIp.summary.gsEdgesMatched).toBeGreaterThanOrEqual(1);
     expect(byIp.ipClassification).toBe('dedicated');
 
@@ -420,13 +1030,12 @@ describe('Audit tool definitions and executors', () => {
     expect((noneSpecified.gsEdges as unknown[]).length).toBeGreaterThanOrEqual(1);
     expect(noneSpecified.ipClassification).toBeNull();
 
-    const noForensics = queryIpLookup(s, { playerId: 'UNKNOWN_X' }) as { playerContext: { forensicsSummary: unknown } | null };
+    const noForensics = queryIpLookup(s, { playerId: 'UNKNOWN_X' }) as {
+      playerContext: { forensicsSummary: unknown } | null;
+    };
     expect(noForensics.playerContext?.forensicsSummary).toBeNull();
 
-    const pNoForensicRow = queryIpLookup(
-      makeStore({ playerForensics: [] }),
-      { playerId: 'P1' },
-    );
+    const pNoForensicRow = queryIpLookup(makeStore({ playerForensics: [] }), { playerId: 'P1' });
     expect(pNoForensicRow.playerContext).toBeDefined();
   });
 
@@ -437,12 +1046,24 @@ describe('Audit tool definitions and executors', () => {
     expect((cached.connectionAudit as Record<string, unknown>).source).toBe('cached');
 
     const degraded = makeStore({
-      fantasy402Summary: { bridgeJobsOk: 1, bridgeJobsTotal: 2, gatesFail: 0, r2Fresh: 2, r2Total: 2 },
+      fantasy402Summary: {
+        bridgeJobsOk: 1,
+        bridgeJobsTotal: 2,
+        gatesFail: 0,
+        r2Fresh: 2,
+        r2Total: 2,
+      },
     });
     expect((await queryConnectionHealth(degraded)).verdict).toBe('degraded');
 
     const r2Stale = makeStore({
-      fantasy402Summary: { bridgeJobsOk: 2, bridgeJobsTotal: 2, gatesFail: 0, r2Fresh: 1, r2Total: 2 },
+      fantasy402Summary: {
+        bridgeJobsOk: 2,
+        bridgeJobsTotal: 2,
+        gatesFail: 0,
+        r2Fresh: 1,
+        r2Total: 2,
+      },
     });
     expect((await queryConnectionHealth(r2Stale)).verdict).toBe('degraded');
 
@@ -450,7 +1071,13 @@ describe('Audit tool definitions and executors', () => {
     expect((await queryConnectionHealth(gateFail)).verdict).toBe('critical');
 
     const healthy = makeStore({
-      fantasy402Summary: { bridgeJobsOk: 1, bridgeJobsTotal: 1, gatesFail: 0, r2Fresh: 1, r2Total: 1 },
+      fantasy402Summary: {
+        bridgeJobsOk: 1,
+        bridgeJobsTotal: 1,
+        gatesFail: 0,
+        r2Fresh: 1,
+        r2Total: 1,
+      },
       settlementSummary: { mismatches: 0, coverageRate: 1 },
     });
     const h = await queryConnectionHealth(healthy, { severity: 'info', limit: 5 });
@@ -467,7 +1094,11 @@ describe('Audit tool definitions and executors', () => {
         },
       },
     ) as Record<string, string | undefined>;
-    const liveFailed = await queryConnectionHealth(s, { live: true }, { mcpEnv: throwingEnv, fetch: badFetch });
+    const liveFailed = await queryConnectionHealth(
+      s,
+      { live: true },
+      { mcpEnv: throwingEnv, fetch: badFetch },
+    );
     const liveConn = liveFailed.connectionAudit as Record<string, unknown>;
     expect(liveConn.source).toBe('cached_after_live_error');
     expect(liveConn.liveError).toBe('env read exploded');
@@ -476,7 +1107,11 @@ describe('Audit tool definitions and executors', () => {
     const okFetch = ((_input: string | URL | Request, init?: RequestInit): Promise<Response> => {
       if (init?.method === 'POST') {
         return Promise.resolve(
-          Response.json({ jsonrpc: '2.0', id: 1, result: { isError: true, content: [{ type: 'text', text: 'off' }] } }),
+          Response.json({
+            jsonrpc: '2.0',
+            id: 1,
+            result: { isError: true, content: [{ type: 'text', text: 'off' }] },
+          }),
         );
       }
       return Promise.resolve(Response.json({ ok: true }));
@@ -502,7 +1137,9 @@ describe('Audit tool definitions and executors', () => {
       ppmDossierPath: (id: string) => join(fixtureOutDir, 'ppm', id + '.html'),
       gsDossierPath: (id: string) => join(fixtureOutDir, 'gs', id + '.html'),
     });
-    const d = (await runTelegramCommand(dossierStore, { command: '/dossier@securereview_bot P1' })) as {
+    const d = (await runTelegramCommand(dossierStore, {
+      command: '/dossier@securereview_bot P1',
+    })) as {
       documents: Array<{ filename: string; caption: string | null }>;
     };
     expect(d.documents.length).toBe(2);
@@ -514,13 +1151,30 @@ describe('Audit tool definitions and executors', () => {
     await runTelegramCommand(s, { command: '/help' });
     const f402Cmd = await runTelegramCommand(s, { command: '/fantasy402 flags' });
     const flatButtons = (f402Cmd.buttons as Array<Array<{ url?: string }>>).flat();
-    expect(flatButtons.some((b) => typeof b.url === 'string' && b.url.includes('fantasy402.com'))).toBe(true);
+    expect(
+      flatButtons.some((b) => typeof b.url === 'string' && b.url.includes('fantasy402.com')),
+    ).toBe(true);
     expect(flatButtons.every((b) => !b.url || !b.url.includes('api_key'))).toBe(true);
 
     // str() non-primitive fallback and toSeverityLabel fallback via unusual raw record values.
     const weird = makeStore({
       fantasy402Summary: { bridgeJobsOk: 0, bridgeJobsTotal: 2, source: { nested: 1 }, asOf: null },
-      issues: [{ ticketId: 'TX', betId: '', playerId: '', eventId: '', sport: '', marketId: '', marketKind: '', market: '', severity: 'weird-sev', code: 'SETTLEMENT_CONTRADICTION', message: 'm', evidence: '' }] as CsvRecord[],
+      issues: [
+        {
+          ticketId: 'TX',
+          betId: '',
+          playerId: '',
+          eventId: '',
+          sport: '',
+          marketId: '',
+          marketKind: '',
+          market: '',
+          severity: 'weird-sev',
+          code: 'SETTLEMENT_CONTRADICTION',
+          message: 'm',
+          evidence: '',
+        },
+      ] as CsvRecord[],
     });
     const wq = queryWagerIssues(weird, { category: 'system_error', minSeverity: 'low' });
     expect(wq.totalMatched).toBe(2); // weird severity falls back to medium + bridge failing finding
@@ -545,22 +1199,29 @@ describe('Audit tool definitions and executors', () => {
       expect(out).toBeDefined();
     }
     await expect(callAuditTool('unknown_tool', {}, ctx)).rejects.toThrow('Unknown audit tool');
-    await expect(callAuditTool('overview', [] as unknown as Record<string, unknown>, ctx)).rejects.toThrow(
-      'must be a JSON object',
-    );
+    await expect(
+      callAuditTool('overview', [] as unknown as Record<string, unknown>, ctx),
+    ).rejects.toThrow('must be a JSON object');
     expect(() => queryWagerIssues(s, { category: 'bogus' })).toThrow('"category"');
-    expect(() => queryWagerIssues(s, { playerId: { a: 1 } as unknown as string })).toThrow('must be a string');
+    expect(() => queryWagerIssues(s, { playerId: { a: 1 } as unknown as string })).toThrow(
+      'must be a string',
+    );
     expect(() => queryWagerIssues(s, { query: 'x'.repeat(500) })).toThrow('exceeds');
     expect(() => queryWagerIssues(s, { limit: 0 })).toThrow('between');
     expect(() => queryWagerIssues(s, { minConfidence: 200 })).toThrow('between');
     expect(() => queryWagerIssues(s, { limit: Number.NaN })).toThrow('between');
     expect(() => queryWagerIssues(s, { limit: { n: 2 } as unknown as number })).toThrow('between');
     await expect(callAuditTool('overview', { includeRules: 'TRUE' }, ctx)).resolves.toBeDefined();
-    const strFalse = (await callAuditTool('overview', { includeRules: 'false' }, ctx)) as Record<string, unknown>;
+    const strFalse = (await callAuditTool('overview', { includeRules: 'false' }, ctx)) as Record<
+      string,
+      unknown
+    >;
     expect(strFalse.customerRuleInfo).toBeUndefined();
     expect(queryOverview(s, { includeRules: 'true' }).customerRuleInfo).toBeDefined();
     expect(strFalse.customerRuleInfo).toBeUndefined();
-    await expect(callAuditTool('overview', { includeRules: 'maybe' }, ctx)).rejects.toThrow('boolean');
+    await expect(callAuditTool('overview', { includeRules: 'maybe' }, ctx)).rejects.toThrow(
+      'boolean',
+    );
     await expect(callAuditTool('overview', { includeRules: 1 }, ctx)).rejects.toThrow('boolean');
     expect(() => queryWinners(s, { domain: 'unknownbook' })).toThrow('domain');
     expect(queryWagerIssues(s, { minSeverity: 'info' })).toBeDefined();
@@ -589,7 +1250,10 @@ describe('Telegram /anomalies formatter, router and Q&A intents', () => {
     expect(parseAnomalyCommandArgs(s, 'errors sys builder').filters.domain).toBe('gsbuilder');
     expect(parseAnomalyCommandArgs(s, 'flags f402book').filters.query).toBe('f402book');
     expect(parseAnomalyCommandArgs(s, 'latency live').filters.domain).toBe('gslive');
-    expect(parseAnomalyCommandArgs(s, 'pastpost P1 extra').filters).toMatchObject({ playerId: 'P1', query: 'extra' });
+    expect(parseAnomalyCommandArgs(s, 'pastpost P1 extra').filters).toMatchObject({
+      playerId: 'P1',
+      query: 'extra',
+    });
     expect(parseAnomalyCommandArgs(s, 'other_flags').category).toBe('other_flags');
     expect(parseAnomalyCommandArgs(s, 'pastpost low live').filters.domain).toBe('gslive');
     expect(parseAnomalyCommandArgs(s, 'copy medium').filters.minSeverity).toBe('medium');
@@ -617,8 +1281,12 @@ describe('Telegram /anomalies formatter, router and Q&A intents', () => {
     const huge = makeStore({
       issues: cs(
         Array.from({ length: 30 }, (_, i) => ({
-          ticketId: 'T' + i, playerId: 'PLAYER_LONG_ID_' + i, severity: 'critical', code: 'SETTLEMENT_CONTRADICTION',
-          message: 'x'.repeat(300), evidence: '{"timeUntilScoreSec":1}',
+          ticketId: 'T' + i,
+          playerId: 'PLAYER_LONG_ID_' + i,
+          severity: 'critical',
+          code: 'SETTLEMENT_CONTRADICTION',
+          message: 'x'.repeat(300),
+          evidence: '{"timeUntilScoreSec":1}',
         })),
       ),
     });
@@ -632,8 +1300,12 @@ describe('Telegram /anomalies formatter, router and Q&A intents', () => {
     const hugeAll = makeStore({
       issues: cs(
         Array.from({ length: 30 }, (_, i) => ({
-          ticketId: 'T' + i, playerId: 'PLAYER_LONG_ID_' + i, severity: 'critical', code: 'LOW_TIME_UNTIL_SCORE',
-          message: 'y'.repeat(500), evidence: '{"timeUntilScoreSec":12345}',
+          ticketId: 'T' + i,
+          playerId: 'PLAYER_LONG_ID_' + i,
+          severity: 'critical',
+          code: 'LOW_TIME_UNTIL_SCORE',
+          message: 'y'.repeat(500),
+          evidence: '{"timeUntilScoreSec":12345}',
         })),
       ),
     });
@@ -641,8 +1313,27 @@ describe('Telegram /anomalies formatter, router and Q&A intents', () => {
 
     // Only other_flags findings -> exercises fallback per-category block when the 5 core cats have no rows? (other_flags is included in cats, so test info icon + fallback icon).
     const onlyOther = makeStore({
-      issues: cs([{ ticketId: 'TO', playerId: 'PO', severity: 'info', code: 'EXTREME_ODDS_MOVEMENT', message: 'm', evidence: '{"timeUntilScoreSec":3}' }]),
-      linkageEdges: cs([{ playerA: 'P' + 'A'.repeat(60), playerB: 'P2', agentA: 'A', agentB: 'B', relayIps: '10.0.0.' + '1'.repeat(80), confidenceScore: 40, primarySignal: 'x' }]),
+      issues: cs([
+        {
+          ticketId: 'TO',
+          playerId: 'PO',
+          severity: 'info',
+          code: 'EXTREME_ODDS_MOVEMENT',
+          message: 'm',
+          evidence: '{"timeUntilScoreSec":3}',
+        },
+      ]),
+      linkageEdges: cs([
+        {
+          playerA: 'P' + 'A'.repeat(60),
+          playerB: 'P2',
+          agentA: 'A',
+          agentB: 'B',
+          relayIps: '10.0.0.' + '1'.repeat(80),
+          confidenceScore: 40,
+          primarySignal: 'x',
+        },
+      ]),
     });
     const infoText = handleAnomaliesCommand(onlyOther, 'other info');
     expect(infoText.text).toContain('⚪');
@@ -652,8 +1343,12 @@ describe('Telegram /anomalies formatter, router and Q&A intents', () => {
         Array.from({ length: 15 }, (_, i) => ({
           playerA: `PLAYER_${i}_${'X'.repeat(110)}`,
           playerB: `PEER_${i}_${'Y'.repeat(110)}`,
-          agentA: 'A', agentB: 'B', relayIps: `10.123.45.${i}xx${'9'.repeat(120)}`, dedicatedIps: '',
-          confidenceScore: 40, primarySignal: 'shared_group',
+          agentA: 'A',
+          agentB: 'B',
+          relayIps: `10.123.45.${i}xx${'9'.repeat(120)}`,
+          dedicatedIps: '',
+          confidenceScore: 40,
+          primarySignal: 'shared_group',
         })),
       ),
     });
@@ -665,7 +1360,13 @@ describe('Telegram /anomalies formatter, router and Q&A intents', () => {
 
   test('routes /anomalies slash commands, aliases, callbacks and group Q&A phrases', () => {
     const s = richStore();
-    for (const cmd of ['/anomalies', '/anomaly copy', '/wagerissues ip', '/wager_issues slowfeed', '/anomalies@securereview_bot errors']) {
+    for (const cmd of [
+      '/anomalies',
+      '/anomaly copy',
+      '/wagerissues ip',
+      '/wager_issues slowfeed',
+      '/anomalies@securereview_bot errors',
+    ]) {
       const resp = routeBotMessage(cmd, s, { chatType: 'private' });
       expect(resp.text).toContain('Wager Integrity');
     }
@@ -674,14 +1375,36 @@ describe('Telegram /anomalies formatter, router and Q&A intents', () => {
     const cbCmd = routeBotCallback('cmd:anomalies copy', s, { chatType: 'private' });
     expect(cbCmd.text).toContain('Sharp wager copying');
 
-    expect(classifyAuditQuestion('any past posting on P1?', s)).toMatchObject({ command: 'anomalies', arg: 'pastpost P1' });
-    expect(classifyAuditQuestion('slow feed spikes on P1?', s)).toMatchObject({ command: 'anomalies', arg: 'slowfeed P1' });
-    expect(classifyAuditQuestion('is P1 copying sharp bets?', s)).toMatchObject({ command: 'anomalies', arg: 'copy P1' });
-    expect(classifyAuditQuestion('show past-posting courtsiding signals', s)).toMatchObject({ command: 'anomalies', arg: 'pastpost' });
-    expect(classifyAuditQuestion('fantasy402 sharp copycats', s)).toMatchObject({ command: 'anomalies', arg: 'copy fantasy402', domainHint: 'fantasy402' });
+    expect(classifyAuditQuestion('any past posting on P1?', s)).toMatchObject({
+      command: 'anomalies',
+      arg: 'pastpost P1',
+    });
+    expect(classifyAuditQuestion('slow feed spikes on P1?', s)).toMatchObject({
+      command: 'anomalies',
+      arg: 'slowfeed P1',
+    });
+    expect(classifyAuditQuestion('is P1 copying sharp bets?', s)).toMatchObject({
+      command: 'anomalies',
+      arg: 'copy P1',
+    });
+    expect(classifyAuditQuestion('show past-posting courtsiding signals', s)).toMatchObject({
+      command: 'anomalies',
+      arg: 'pastpost',
+    });
+    expect(classifyAuditQuestion('fantasy402 sharp copycats', s)).toMatchObject({
+      command: 'anomalies',
+      arg: 'copy fantasy402',
+      domainHint: 'fantasy402',
+    });
     expect(classifyAuditQuestion('show wager copying of bets', s).command).toBe('anomalies');
-    expect(classifyAuditQuestion('any feed latency spikes on f402?', s)).toMatchObject({ command: 'anomalies', arg: 'slowfeed fantasy402' });
-    expect(classifyAuditQuestion('show backend errors', s)).toMatchObject({ command: 'anomalies', arg: 'errors' });
+    expect(classifyAuditQuestion('any feed latency spikes on f402?', s)).toMatchObject({
+      command: 'anomalies',
+      arg: 'slowfeed fantasy402',
+    });
+    expect(classifyAuditQuestion('show backend errors', s)).toMatchObject({
+      command: 'anomalies',
+      arg: 'errors',
+    });
     expect(classifyAuditQuestion('gslive settlement errors', s).arg).toBe('errors gslive');
 
     // Ask flow through router.
@@ -720,7 +1443,10 @@ describe('HTTP /api/tools endpoints and audit-tools CLI', () => {
       new Request('http://localhost/api/tools/call', {
         method: 'POST',
         headers: { 'x-api-key': 'secret-key', 'content-type': 'application/json' },
-        body: JSON.stringify({ name: 'wager_issues', arguments: { category: 'past_posting', limit: 2 } }),
+        body: JSON.stringify({
+          name: 'wager_issues',
+          arguments: { category: 'past_posting', limit: 2 },
+        }),
       }),
     );
     expect(call.status).toBe(200);
@@ -765,7 +1491,10 @@ describe('HTTP /api/tools endpoints and audit-tools CLI', () => {
     expect(badJson.status).toBe(400);
 
     const wrongMethod = await handler(
-      new Request('http://localhost/api/tools', { method: 'POST', headers: { 'x-api-key': 'secret-key' } }),
+      new Request('http://localhost/api/tools', {
+        method: 'POST',
+        headers: { 'x-api-key': 'secret-key' },
+      }),
     );
     expect(wrongMethod.status).toBe(404);
   });
@@ -773,7 +1502,11 @@ describe('HTTP /api/tools endpoints and audit-tools CLI', () => {
   test('returns 500 on unexpected tool runtime failure', async () => {
     const s = richStore();
     // Inject a getter on issues that throws non-InputError at execution time.
-    Object.defineProperty(s, 'issues', { get() { throw new Error('disk read failure'); } });
+    Object.defineProperty(s, 'issues', {
+      get() {
+        throw new Error('disk read failure');
+      },
+    });
     const handler = createMiniAppFetchHandler({
       getStore: () => s,
       getWatchlist: () => [],
@@ -797,7 +1530,12 @@ describe('HTTP /api/tools endpoints and audit-tools CLI', () => {
   test('runAuditToolsCli supports list, schemas, call and error codes', async () => {
     const out: string[] = [];
     const err: string[] = [];
-    const io = { out: (l: string) => out.push(l), err: (l: string) => err.push(l), env: {}, store: richStore() };
+    const io = {
+      out: (l: string) => out.push(l),
+      err: (l: string) => err.push(l),
+      env: {},
+      store: richStore(),
+    };
 
     expect(await runAuditToolsCli([], io)).toBe(1);
     expect(await runAuditToolsCli(['--help'], io)).toBe(0);

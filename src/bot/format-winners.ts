@@ -4,11 +4,7 @@ import type { AuditBotStore, CsvRecord } from './store.ts';
 
 function esc(v: unknown): string {
   const s =
-    typeof v === 'string'
-      ? v
-      : typeof v === 'number' || typeof v === 'boolean'
-        ? String(v)
-        : '';
+    typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : '';
   return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
@@ -72,7 +68,10 @@ function winnersKeyboard(ctx: BotRouteContext): NonNullable<BotResponse['replyMa
     const params = new URLSearchParams({ tab: 'ev' });
     if (ctx.miniAppApiKey) params.set('api_key', ctx.miniAppApiKey);
     rows.push([
-      { text: '🏆 Winners in Mini App', web_app: { url: `${ctx.miniAppUrl.replace(/\/+$/, '')}/?${params.toString()}` } },
+      {
+        text: '🏆 Winners in Mini App',
+        web_app: { url: `${ctx.miniAppUrl.replace(/\/+$/, '')}/?${params.toString()}` },
+      },
     ]);
   }
   rows.push(
@@ -115,7 +114,9 @@ function renderListCard(
   if (rows.length === 0) {
     lines.push('<i>No slices matched. Run /runaudit to generate winner_breakdowns.csv.</i>');
   } else if (rows.length > 14) {
-    lines.push(`<i>Showing top 14 of ${rows.length} — download CSV or refine with /winners &lt;query&gt;.</i>`);
+    lines.push(
+      `<i>Showing top 14 of ${rows.length} — download CSV or refine with /winners &lt;query&gt;.</i>`,
+    );
   }
   return { parseMode: 'HTML', text: lines.join('\n'), replyMarkup: winnersKeyboard(ctx) };
 }
@@ -150,7 +151,10 @@ function domainOverviewCard(store: AuditBotStore, ctx: BotRouteContext): BotResp
         );
       }
     }
-    lines.push('', '<i>Use buttons below or /winners channel|type|sub|market|sub-type|channel-sub. Note: Channel means writer (F402), in-play/pregame (gsLive), or primary player channel (gsBuilder) — never mixed.</i>');
+    lines.push(
+      '',
+      '<i>Use buttons below or /winners channel|type|sub|market|sub-type|channel-sub. Note: Channel means writer (F402), in-play/pregame (gsLive), or primary player channel (gsBuilder) — never mixed.</i>',
+    );
   } else {
     lines.push(
       '<i>winner_breakdowns files are not in the current snapshot yet. Run <code>/runaudit</code> once to generate settled winner breakdowns; F402 open-liability slices appear live after bridge refresh.</i>',
@@ -209,9 +213,20 @@ export function handleWinnersCommand(
   if (sub === 'pending' || sub === 'liability') return pendingCard(store, ctx);
 
   // Global sorted views across all settled slices
-  if (sub === 'net' || sub === 'winners' || sub === 'book' || sub === 'win' || sub === 'winrate' || sub === 'wr') {
+  if (
+    sub === 'net' ||
+    sub === 'winners' ||
+    sub === 'book' ||
+    sub === 'win' ||
+    sub === 'winrate' ||
+    sub === 'wr'
+  ) {
     const mode =
-      sub === 'book' ? 'book' : sub === 'win' || sub === 'winrate' || sub === 'wr' ? 'winrate' : 'net';
+      sub === 'book'
+        ? 'book'
+        : sub === 'win' || sub === 'winrate' || sub === 'wr'
+          ? 'winrate'
+          : 'net';
     const domF = normalizeDomainArg(tokens[1] ?? '');
     let pool = rows.filter((r) => r.dimension !== 'domain' && r.metricScope === 'settled');
     if (domF) pool = pool.filter((r) => r.domain === domF);
@@ -250,10 +265,22 @@ export function handleWinnersCommand(
   } else if (first === 'type' || first === 'bettype' || first === 'bet-type' || first === 'types') {
     dim = 'betType';
     title = 'Winners by Bet Type (per domain)';
-  } else if (first === 'sub' || first === 'subsport' || first === 'sub-sport' || first === 'sub-sports' || first === 'league' || first === 'sport') {
+  } else if (
+    first === 'sub' ||
+    first === 'subsport' ||
+    first === 'sub-sport' ||
+    first === 'sub-sports' ||
+    first === 'league' ||
+    first === 'sport'
+  ) {
     dim = 'subSport';
     title = 'Winners by Sub-Sport / League (per domain)';
-  } else if (first === 'market' || first === 'markets' || first === 'marketid' || first === 'market-id') {
+  } else if (
+    first === 'market' ||
+    first === 'markets' ||
+    first === 'marketid' ||
+    first === 'market-id'
+  ) {
     dim = 'marketId';
     title = 'Winners by Market ID (per domain)';
   } else if (first === 'sub-type' || first === 'sub_type' || first === 'subtype') {

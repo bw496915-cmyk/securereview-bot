@@ -19,13 +19,17 @@ Use this skill when the user wants to query the Telegram audit bot, run bot comm
 Tools are defined in `src/audit/audit-tool-definitions.ts` and executed by `src/audit/audit-tools.ts`. All 8 are strictly read-only.
 
 ### 1. Via MCP server `audit-bot` (preferred in OpenCode)
+
 Project config `opencode.json` registers local stdio MCP server `audit-bot` (`bun audit-mcp-server.ts`).
+
 - Code Mode (`execute`): `await tools.audit_bot.overview({})`, `await tools.audit_bot.telegram_command({ command: '/anomalies pastpost' })`
 - Tool names if `codemode: false`: `audit_bot_overview`, `audit_bot_customer_base`, `audit_bot_winners`, `audit_bot_channel_domain`, `audit_bot_wager_issues`, `audit_bot_ip_lookup`, `audit_bot_connection_health`, `audit_bot_telegram_command`.
 - Check connection with `opencode mcp list` (from `apps/my-app`). If running OpenCode from a parent folder, open `apps/my-app` as the workspace or run `opencode mcp add audit-bot -- bun audit-mcp-server.ts`.
 
 ### 2. Via CLI fallback (works even when the bot is offline)
+
 Run from `apps/my-app` (uses `AUDIT_OUT_DIR` or `reports/audit/latest`):
+
 ```powershell
 bun audit-tools-cli.ts list
 bun audit-tools-cli.ts call overview
@@ -33,6 +37,7 @@ bun audit-tools-cli.ts call telegram_command '{"command":"/winners channel"}'
 ```
 
 ### 3. Via running bot HTTP API
+
 - Local base URL: `http://127.0.0.1:8787` (port from bot logs if overridden).
 - Key file: `data/miniapp-api-key.txt` (send as `x-api-key` header or `api_key` query param; never print the key).
 - Endpoints:
@@ -41,6 +46,7 @@ bun audit-tools-cli.ts call telegram_command '{"command":"/winners channel"}'
   - `POST /api/tools/call` body `{"name":"wager_issues","arguments":{"category":"slow_feed"}}`
 
 PowerShell example that never leaks the key:
+
 ```powershell
 $key = (Get-Content data/miniapp-api-key.txt -Raw).Trim()
 Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/tools/call' -Method Post `

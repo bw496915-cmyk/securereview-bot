@@ -6,6 +6,7 @@ description: Investigate wager-level issues across sportsbooks — past posting/
 # Wager Integrity, Past-Posting & Feed Audit
 
 Use this skill to find and explain:
+
 - **Past posting / courtsiding / late bets**: bets placed near scoring events, accepted faster than configured delay, post-result timestamps.
 - **Sharp wager copying**: co-bet follower links, copycats firing after sharps, syndicate firing chains, clone/replay bets on Fantasy402.
 - **IP matching**: accounts sharing dedicated IPs vs relay/NAT/CGNAT IPs, shared-IP co-bet plays, shadow peers sharing IPs with flagged players.
@@ -15,6 +16,7 @@ Use this skill to find and explain:
 ## Primary tool: `wager_issues`
 
 Categories (`category`):
+
 - `past_posting` — `LOW_TIME_UNTIL_SCORE` (timeUntilScore <= 15s), `ACCEPT_DELAY_BYPASS` and `ACCEPT_DELAY_BYPASS_EVIDENCE` from evidence rows, and `BET_LOGGED_AFTER_RESULT` (post-result timestamp check — verify clock skew vs ingestion lag via its caveat).
 - `sharp_copy` — `PPM_COBET_FOLLOWER_LINK`, `PPM_FIRING_CHAIN` (`PPM-CHAIN-*`), `GS_LINKAGE_RING`, F402 `clone_bet` and `batch_replay`.
 - `ip_match` — `IP_DEDICATED_MATCH`, `IP_RELAY_MATCH`, `IP_CO_BET_EVIDENCE_PLAY` (shared IP on matching plays).
@@ -41,6 +43,7 @@ Always use the response's `totalMatched`, `byCategory`, `byCode`, `topPlayers`, 
 ## Investigation playbooks
 
 ### A. Past-posting investigation
+
 1. `wager_issues` `category: "past_posting"` (optionally `playerId` or `agent`).
 2. For each candidate, verify:
    - `timeUntilScoreSec` vs configured `delay` and feed source (courtsiding signal vs feed clock skew).
@@ -48,6 +51,7 @@ Always use the response's `totalMatched`, `byCategory`, `byCode`, `topPlayers`, 
 3. Cross-check player profile: `/player <ID>` and `/tickets <ID>` via `telegram_command`.
 
 ### B. Sharp copying / co-bet syndicate investigation
+
 1. `wager_issues` `category: "sharp_copy"`, `minConfidence: 60` for higher-confidence pairs; include `ip_match` overlap via `ip_lookup` on shared `dedicatedSharedIps`.
 2. Determine **leader vs follower**:
    - `timingRole` `peer_after_follower` = peer bets after sharp (potential mirror); `peer_before_leader` = peer often leads.
@@ -55,11 +59,13 @@ Always use the response's `totalMatched`, `byCategory`, `byCode`, `topPlayers`, 
 3. For chains (`PPM_FIRING_CHAIN`), prioritize **chain leaders** (early names in `firingSummary`/`membersOrdered`) before cutting mirrors.
 
 ### C. IP matching investigation
+
 1. `ip_lookup` `{"ip": "..."}` to get exact accounts, agents, co-bet timing and `ipClassification` (`dedicated` vs `relay_or_nat`).
 2. **Never equate relay/NAT IP overlap with account collusion.** `IP_RELAY_MATCH` and high `ipCount` need co-bet timing (`syncCoBets`, small `deltaSec`), same `agent`/userGroup or handle stem to be actionable.
 3. Dedicated IP overlap (`dedicated_ip_match`, `GS_DEDICATED` edges) is much stronger — cross-check whether the shared IP appears alongside matching plays on `coBetSharedIpPlays`.
 
 ### D. Slow feeds & backend errors triage
+
 1. `wager_issues` `category: "slow_feed"` for latency spikes, supplemental mismatches and profile latency outliers; inspect `slowFeedContext.feedSourcesFromEvidence` and `gradeLagP50ByState`.
 2. Distinguish **systemic backend/feed incidents** from **individual player exploits**:
    - Many unrelated accounts on different agents spiking at similar times or on non-`omega` `feedSource` -> feed/provider/engine stall (infra ticket, not customer ban).

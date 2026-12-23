@@ -21,7 +21,10 @@ export interface BotContext {
   username?: string;
 }
 
-export function button(text: string, callbackData: string): { text: string; callback_data: string } {
+export function button(
+  text: string,
+  callbackData: string,
+): { text: string; callback_data: string } {
   return { text, callback_data: callbackData };
 }
 
@@ -81,6 +84,10 @@ export function helpKeyboard(miniappUrl: string | null = getMiniappUrl()): Inlin
   };
 }
 
-export function respond(title: string, body: string, keyboard?: InlineKeyboardMarkup): BotTextResponse {
+export function respond(
+  title: string,
+  body: string,
+  keyboard?: InlineKeyboardMarkup,
+): BotTextResponse {
   return { kind: 'text', text: brandMessage(title, body), keyboard };
 }

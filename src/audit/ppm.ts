@@ -265,10 +265,7 @@ export interface PpmCoBetLinkRow {
   sharpIpCount: number;
   peerIpCount: number;
   ipCrossRefStatus:
-    | 'dedicated_ip_match'
-    | 'relay_ip_match'
-    | 'both_have_ips_no_overlap'
-    | 'missing_ip_data';
+    'dedicated_ip_match' | 'relay_ip_match' | 'both_have_ips_no_overlap' | 'missing_ip_data';
   confidenceScore: number;
   samePriceCount: number;
   worseForFollowerCount: number;
@@ -485,7 +482,11 @@ function splitSportLeague(raw: string): { sport: string; league: string } {
   }
   return {
     sport: raw.slice(0, idx).trim().toUpperCase() || 'UNKNOWN',
-    league: raw.slice(idx + 1).trim().toUpperCase() || 'UNKNOWN',
+    league:
+      raw
+        .slice(idx + 1)
+        .trim()
+        .toUpperCase() || 'UNKNOWN',
   };
 }
 
@@ -557,7 +558,8 @@ export function parsePpmCsvText(text: string): PpmLeg[] {
       gradeTime: parsePpmTimestamp(get('Grade Time')),
       state: get('State').toLowerCase(),
       acceptType: get('Accept Type'),
-      uncorrelatedOdds: Number.isFinite(uncorrelatedOdds) && uncorrelatedOdds > 1 ? uncorrelatedOdds : undefined,
+      uncorrelatedOdds:
+        Number.isFinite(uncorrelatedOdds) && uncorrelatedOdds > 1 ? uncorrelatedOdds : undefined,
       ipAddress: get('IP Address') || undefined,
       userGroupId: get('User Group Id') || undefined,
       delay: Number.isFinite(delayParsed) ? delayParsed : undefined,
@@ -648,7 +650,10 @@ function parseOfficialReports(
     for (let i = 1; i < lines.length; i += 1) {
       const cols = parseCsvLine(lines[i] ?? '');
       const grp = (cols[0] ?? '').trim();
-      const parts = grp.split('->').map((s) => s.trim()).filter(Boolean);
+      const parts = grp
+        .split('->')
+        .map((s) => s.trim())
+        .filter(Boolean);
       const last = parts[parts.length - 1] ?? '';
       if (parts.length >= 4 && /^\d+$/.test(last)) seenEvents.add(last);
     }
@@ -660,7 +665,10 @@ function parseOfficialReports(
     for (let i = 1; i < lines.length; i += 1) {
       const cols = parseCsvLine(lines[i] ?? '');
       const grp = (cols[0] ?? '').trim();
-      const parts = grp.split('->').map((s) => s.trim()).filter(Boolean);
+      const parts = grp
+        .split('->')
+        .map((s) => s.trim())
+        .filter(Boolean);
       if (parts.length === 1) summarySportsCount += 1;
     }
   }
@@ -675,7 +683,10 @@ function parseOfficialReports(
     for (let i = 1; i < lines.length; i += 1) {
       const cols = parseCsvLine(lines[i] ?? '');
       const grp = (cols[0] ?? '').trim();
-      const parts = grp.split('->').map((s) => s.trim()).filter(Boolean);
+      const parts = grp
+        .split('->')
+        .map((s) => s.trim())
+        .filter(Boolean);
       if (parts.length === 1) {
         const b = parseMoney(cols[2] ?? '') || 0;
         const wc = parseMoney(cols[3] ?? '') || 0;
@@ -751,7 +762,8 @@ export async function loadPpmLegs(ppmDir: string | undefined): Promise<{
     }
   }
 
-  const pickFile = (re: RegExp) => fileNames.filter((n) => re.test(n)).sort((a, b) => b.localeCompare(a))[0];
+  const pickFile = (re: RegExp) =>
+    fileNames.filter((n) => re.test(n)).sort((a, b) => b.localeCompare(a))[0];
   const playersFile = pickFile(/^ppm-players-.*\.csv$/i);
   const eventsFile = pickFile(/^ppm-events-.*\.csv$/i);
   const summaryFile = pickFile(/^ppm-summary-.*\.csv$/i);
@@ -768,7 +780,9 @@ export async function loadPpmLegs(ppmDir: string | undefined): Promise<{
 }
 
 function topKey(map: Map<string, number>, fallback = 'UNKNOWN'): string {
-  return [...map.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? fallback;
+  return (
+    [...map.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? fallback
+  );
 }
 
 export function buildPpmReport(
@@ -810,7 +824,10 @@ export function buildPpmReport(
       eventRisk: Map<string, number>;
       sportRisk: Map<string, number>;
       leagueRisk: Map<string, number>;
-      marketRisk: Map<string, { marketId: string; marketKind: string; market: string; risk: number }>;
+      marketRisk: Map<
+        string,
+        { marketId: string; marketKind: string; market: string; risk: number }
+      >;
       scoredLegs: Array<{ leg: PpmLeg; marketKind: string; p: number; winVar: number }>;
     }
   >();
@@ -849,7 +866,10 @@ export function buildPpmReport(
       playerProfit: number;
       evSum: number;
       positiveEvLegs: number;
-      marketRisk: Map<string, { marketId: string; marketKind: string; market: string; risk: number }>;
+      marketRisk: Map<
+        string,
+        { marketId: string; marketKind: string; market: string; risk: number }
+      >;
     }
   >();
 
@@ -863,7 +883,10 @@ export function buildPpmReport(
   let reversedCreditLegs = 0;
   let cashoutLegs = 0;
   let uncorrelatedOddsLegs = 0;
-  const rejectedByPlayer = new Map<string, { count: number; risk: number; sample: PpmLeg; marketKind: string }>();
+  const rejectedByPlayer = new Map<
+    string,
+    { count: number; risk: number; sample: PpmLeg; marketKind: string }
+  >();
   const ppmMetaByPlayer = new Map<
     string,
     {
@@ -922,7 +945,8 @@ export function buildPpmReport(
         toWin: Number.isFinite(leg.toWin) ? leg.toWin : 0,
         result: Number.isFinite(leg.result) ? leg.result : 0,
         ev: Number.isFinite(leg.ev) ? leg.ev : 0,
-        message: 'PPM leg flagged under Reversed Credit (bad-credit) state — post-grading clawback/regrade.',
+        message:
+          'PPM leg flagged under Reversed Credit (bad-credit) state — post-grading clawback/regrade.',
       });
     }
 
@@ -965,17 +989,26 @@ export function buildPpmReport(
           toWin: Number.isFinite(leg.toWin) ? leg.toWin : 0,
           result: Number.isFinite(leg.result) ? leg.result : 0,
           ev: leg.ev,
-          message: 'Canceled PPM leg had >= $10 positive bookmaker EV at placement (voided sharp/stale line).',
+          message:
+            'Canceled PPM leg had >= $10 positive bookmaker EV at placement (voided sharp/stale line).',
         });
       }
     }
 
     if (leg.state === 'reject') {
-      const rej = rejectedByPlayer.get(leg.playerId) ?? { count: 0, risk: 0, sample: leg, marketKind };
+      const rej = rejectedByPlayer.get(leg.playerId) ?? {
+        count: 0,
+        risk: 0,
+        sample: leg,
+        marketKind,
+      };
       rej.count += 1;
       if (Number.isFinite(leg.risk)) rej.risk += leg.risk;
       rejectedByPlayer.set(leg.playerId, rej);
-      if ((Number.isFinite(leg.ev) && leg.ev >= 5) || (Number.isFinite(leg.risk) && leg.risk >= 250)) {
+      if (
+        (Number.isFinite(leg.ev) && leg.ev >= 5) ||
+        (Number.isFinite(leg.risk) && leg.risk >= 250)
+      ) {
         issues.push({
           severity: 'medium',
           code: 'PPM_REJECTED_HIGH_EV_OR_STAKE',
@@ -1111,7 +1144,8 @@ export function buildPpmReport(
         toWin: leg.toWin,
         result: leg.result,
         ev: Number.isFinite(leg.ev) ? leg.ev : 0,
-        message: 'PPM leg payout exceeds standalone To Win (check SGP correlation boost or payout rule).',
+        message:
+          'PPM leg payout exceeds standalone To Win (check SGP correlation boost or payout rule).',
       });
     }
 
@@ -1177,7 +1211,10 @@ export function buildPpmReport(
       eventRisk: new Map<string, number>(),
       sportRisk: new Map<string, number>(),
       leagueRisk: new Map<string, number>(),
-      marketRisk: new Map<string, { marketId: string; marketKind: string; market: string; risk: number }>(),
+      marketRisk: new Map<
+        string,
+        { marketId: string; marketKind: string; market: string; risk: number }
+      >(),
       scoredLegs: [],
     };
     byPlayer.set(leg.playerId, pEntry);
@@ -1263,7 +1300,10 @@ export function buildPpmReport(
         playerProfit: 0,
         evSum: 0,
         positiveEvLegs: 0,
-        marketRisk: new Map<string, { marketId: string; marketKind: string; market: string; risk: number }>(),
+        marketRisk: new Map<
+          string,
+          { marketId: string; marketKind: string; market: string; risk: number }
+        >(),
       };
       byEvent.set(leg.eventId, evEntry);
       evEntry.legs += 1;
@@ -1523,9 +1563,7 @@ export function buildPpmReport(
   }
   for (const p of players) {
     if (!p.agent) continue;
-    const peers = [...(notableByAgent.get(p.agent) ?? [])]
-      .filter((id) => id !== p.playerId)
-      .sort();
+    const peers = [...(notableByAgent.get(p.agent) ?? [])].filter((id) => id !== p.playerId).sort();
     p.sameAgentPeers = peers.join(';');
     if (peers.length > 0 && p.severity !== 'none') {
       p.flags = p.flags ? p.flags + ';same_agent_flagged_peer' : 'same_agent_flagged_peer';
@@ -1552,7 +1590,15 @@ export function buildPpmReport(
     if (!p) continue;
     const bucketAgg = new Map<
       string,
-      { legs: number; wins: number; risk: number; profit: number; expWins: number; winVar: number; evSum: number }
+      {
+        legs: number;
+        wins: number;
+        risk: number;
+        profit: number;
+        expWins: number;
+        winVar: number;
+        evSum: number;
+      }
     >();
     for (const item of p.scoredLegs) {
       const { leg, marketKind, p: prob, winVar } = item;
@@ -1713,7 +1759,7 @@ export function buildPpmReport(
 
   issues.sort(
     (a, b) =>
-      ({ high: 0, medium: 1, low: 2 }[a.severity] - { high: 0, medium: 1, low: 2 }[b.severity]) ||
+      ({ high: 0, medium: 1, low: 2 })[a.severity] - { high: 0, medium: 1, low: 2 }[b.severity] ||
       b.ev - a.ev ||
       b.result - a.result,
   );
@@ -1877,7 +1923,8 @@ export function buildPpmReport(
     const peerBeforeCount = deltas.filter((d) => d < 0).length;
     const peerAfterCount = deltas.filter((d) => d > 0).length;
     const sameSecondCount = deltas.filter((d) => d === 0).length;
-    const medianDeltaSec = deltas.length > 0 ? Math.round(deltas[Math.floor(deltas.length / 2)] ?? 0) : null;
+    const medianDeltaSec =
+      deltas.length > 0 ? Math.round(deltas[Math.floor(deltas.length / 2)] ?? 0) : null;
     const minAbsDeltaSec = absDeltas.length > 0 ? Math.round(Math.min(...absDeltas)) : null;
 
     // Price-impact & shared-play economics
@@ -1904,7 +1951,12 @@ export function buildPpmReport(
       if (Number.isFinite(follower.risk)) sharedCombinedRisk += follower.risk;
       if (Number.isFinite(leader.result)) sharedCombinedProfit += leader.result;
       if (Number.isFinite(follower.result)) sharedCombinedProfit += follower.result;
-      if (Number.isFinite(leader.ev) && leader.ev > 0 && Number.isFinite(follower.ev) && follower.ev > 0) {
+      if (
+        Number.isFinite(leader.ev) &&
+        leader.ev > 0 &&
+        Number.isFinite(follower.ev) &&
+        follower.ev > 0
+      ) {
         bothPositiveEvCount += 1;
       }
     }
@@ -1912,9 +1964,11 @@ export function buildPpmReport(
 
     // Gate out random popular-prop noise: keep genuinely actionable co-betting & IP cross-ref pairs
     const hasDedIp = dedicatedSharedIps.length > 0;
-    const hasTightRelayIp = relaySharedIps.length > 0 && minRelayUsers <= 5 && (sameAgent || matchCount >= 2);
+    const hasTightRelayIp =
+      relaySharedIps.length > 0 && minRelayUsers <= 5 && (sameAgent || matchCount >= 2);
     const hasTightSync = syncWithin60s >= 2 || syncWithin300s >= 3;
-    const hasStructOverlap = (sameAgent || sameHandleStem || sharedUserGroups.length > 0) && matchCount >= 2;
+    const hasStructOverlap =
+      (sameAgent || sameHandleStem || sharedUserGroups.length > 0) && matchCount >= 2;
     const hasHeavyOverlap = matchCount >= 8 && (distinctEvents >= 2 || syncWithin300s >= 2);
     if (!hasDedIp && !hasTightRelayIp && !hasTightSync && !hasStructOverlap && !hasHeavyOverlap) {
       continue;
@@ -2001,7 +2055,16 @@ export function buildPpmReport(
       .slice(0, 2)
       .map((m) => {
         const sign = m.deltaSec > 0 ? '+' : '';
-        return 'ev ' + m.sharpLeg.eventId + ' [' + m.sharpLeg.marketId + '] ' + sign + Math.round(m.deltaSec) + 's';
+        return (
+          'ev ' +
+          m.sharpLeg.eventId +
+          ' [' +
+          m.sharpLeg.marketId +
+          '] ' +
+          sign +
+          Math.round(m.deltaSec) +
+          's'
+        );
       })
       .join(' · ');
 
@@ -2072,7 +2135,9 @@ export function buildPpmReport(
     peerRow.qualificationChannels = peerRow.qualificationChannels
       ? peerRow.qualificationChannels + ';syndicate_linked_peer'
       : 'syndicate_linked_peer';
-    peerRow.flags = peerRow.flags ? peerRow.flags + ';syndicate_linked_peer' : 'syndicate_linked_peer';
+    peerRow.flags = peerRow.flags
+      ? peerRow.flags + ';syndicate_linked_peer'
+      : 'syndicate_linked_peer';
     sharpPlayers.push(peerRow);
     sharpById.set(peerRow.playerId, peerRow);
     promotedIds.add(peerRow.playerId);
@@ -2090,7 +2155,15 @@ export function buildPpmReport(
       if (!p) continue;
       const bucketAgg = new Map<
         string,
-        { legs: number; wins: number; risk: number; profit: number; expWins: number; winVar: number; evSum: number }
+        {
+          legs: number;
+          wins: number;
+          risk: number;
+          profit: number;
+          expWins: number;
+          winVar: number;
+          evSum: number;
+        }
       >();
       for (const item of p.scoredLegs) {
         const { leg, marketKind, p: prob, winVar } = item;
@@ -2248,8 +2321,7 @@ export function buildPpmReport(
   }
   coBetEvidence.sort(
     (a, b) =>
-      a.deltaSec - b.deltaSec ||
-      b.leaderRisk + b.followerRisk - (a.leaderRisk + a.followerRisk),
+      a.deltaSec - b.deltaSec || b.leaderRisk + b.followerRisk - (a.leaderRisk + a.followerRisk),
   );
   const topCoBetEvidence = coBetEvidence.slice(0, 600);
 
@@ -2295,8 +2367,14 @@ export function buildPpmReport(
     const leadScore = new Map<string, number>();
     for (const n of compNodes) leadScore.set(n, 0);
     for (const e of compEdges) {
-      leadScore.set(e.sharpPlayerId, (leadScore.get(e.sharpPlayerId) ?? 0) + (e.peerAfterCount - e.peerBeforeCount));
-      leadScore.set(e.peerPlayerId, (leadScore.get(e.peerPlayerId) ?? 0) + (e.peerBeforeCount - e.peerAfterCount));
+      leadScore.set(
+        e.sharpPlayerId,
+        (leadScore.get(e.sharpPlayerId) ?? 0) + (e.peerAfterCount - e.peerBeforeCount),
+      );
+      leadScore.set(
+        e.peerPlayerId,
+        (leadScore.get(e.peerPlayerId) ?? 0) + (e.peerBeforeCount - e.peerAfterCount),
+      );
     }
     const orderedNodes = [...compNodes].sort(
       (a, b) => (leadScore.get(b) ?? 0) - (leadScore.get(a) ?? 0) || a.localeCompare(b),
@@ -2382,11 +2460,13 @@ export function buildPpmReport(
   const coBetSummary: PpmCoBetSummary = {
     totalLinks: topCoBetLinks.length,
     sharpsWithCoBetOrIpLinks: linkedSharpsSet.size,
-    sharpsWithIpCoverage: sharpPlayers.filter((s) => (playerIps.get(s.playerId)?.size ?? 0) > 0).length,
+    sharpsWithIpCoverage: sharpPlayers.filter((s) => (playerIps.get(s.playerId)?.size ?? 0) > 0)
+      .length,
     peerBeforeLeaders: topCoBetLinks.filter((r) => r.timingRole === 'peer_before_leader').length,
     peerAfterFollowers: topCoBetLinks.filter((r) => r.timingRole === 'peer_after_follower').length,
     simultaneousPairs: topCoBetLinks.filter((r) => r.timingRole === 'simultaneous').length,
-    dedicatedIpMatches: topCoBetLinks.filter((r) => r.ipCrossRefStatus === 'dedicated_ip_match').length,
+    dedicatedIpMatches: topCoBetLinks.filter((r) => r.ipCrossRefStatus === 'dedicated_ip_match')
+      .length,
     relayIpMatches: topCoBetLinks.filter((r) => r.ipCrossRefStatus === 'relay_ip_match').length,
     tightSync60sPairs: topCoBetLinks.filter((r) => r.syncWithin60s >= 2).length,
     chainsCount: coBetChains.length,

@@ -1,9 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { join } from 'node:path';
-import { loadAuditBotStore } from './store.ts';
+import { loadTestStore } from '../test-support/test-store.ts';
 import { startMiniAppServer } from './webapp.ts';
-
-const LATEST_DIR = join(process.cwd(), 'reports', 'audit', 'latest');
 
 function nextSocketMessage(
   socket: WebSocket,
@@ -32,7 +29,7 @@ function nextSocketMessage(
 
 describe('Mini App connection registry and live WebSocket stream', () => {
   test('exposes connection metadata and broadcasts audit reload events', async () => {
-    const store = await loadAuditBotStore(LATEST_DIR);
+    const store = await loadTestStore();
     let auditRuns = 0;
     const server = startMiniAppServer({
       port: 0,
@@ -72,7 +69,10 @@ describe('Mini App connection registry and live WebSocket stream', () => {
       socket.send(JSON.stringify({ type: 'ping' }));
       expect((await pongPromise).type).toBe('pong');
 
-      const reloadPromise = nextSocketMessage(socket, (payload) => payload.type === 'audit_reloaded');
+      const reloadPromise = nextSocketMessage(
+        socket,
+        (payload) => payload.type === 'audit_reloaded',
+      );
       const refreshResponse = await fetch('http://127.0.0.1:' + port + '/api/runaudit', {
         method: 'POST',
       });

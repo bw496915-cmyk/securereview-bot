@@ -134,12 +134,11 @@ beforeAll(async () => {
     ),
     writeFile(
       join(dataDir, 'events-wide-118.json'),
-      JSON.stringify([{ eventId: 'E1', sport: 'Soccer', league: 'Test League', isMajorLeague: false }]),
+      JSON.stringify([
+        { eventId: 'E1', sport: 'Soccer', league: 'Test League', isMajorLeague: false },
+      ]),
     ),
-    writeFile(
-      join(dataDir, 'bets-a.json'),
-      JSON.stringify({ r: { bets: tickets.slice(0, 10) } }),
-    ),
+    writeFile(join(dataDir, 'bets-a.json'), JSON.stringify({ r: { bets: tickets.slice(0, 10) } })),
     writeFile(
       join(dataDir, 'bets-b.json'),
       JSON.stringify({ bets: [...tickets.slice(10), tickets[0]] }),

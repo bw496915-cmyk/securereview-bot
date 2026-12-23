@@ -80,7 +80,9 @@ export class TelegramClient {
   constructor(token?: string) {
     const value = token ?? Bun.env.TELEGRAM_BOT_TOKEN ?? '';
     if (!value.includes(':')) {
-      throw new Error('TELEGRAM_BOT_TOKEN is missing or invalid. Set it in .env before starting the bot.');
+      throw new Error(
+        'TELEGRAM_BOT_TOKEN is missing or invalid. Set it in .env before starting the bot.',
+      );
     }
     this.token = value;
     this.baseUrl = 'https://api.telegram.org/bot' + value;
@@ -96,7 +98,10 @@ export class TelegramClient {
       });
     } catch (error) {
       throw new Error(
-        'Telegram API ' + method + ' network error: ' + (error instanceof Error ? error.message : String(error)),
+        'Telegram API ' +
+          method +
+          ' network error: ' +
+          (error instanceof Error ? error.message : String(error)),
         { cause: error },
       );
     }
@@ -104,7 +109,11 @@ export class TelegramClient {
     try {
       payload = (await response.json()) as TelegramApiResponse<T>;
     } catch {
-      throw new TelegramApiError(method, 'non-JSON response (HTTP ' + response.status + ')', response.status);
+      throw new TelegramApiError(
+        method,
+        'non-JSON response (HTTP ' + response.status + ')',
+        response.status,
+      );
     }
     if (!payload.ok) {
       throw new TelegramApiError(
@@ -129,7 +138,11 @@ export class TelegramClient {
     });
   }
 
-  sendMessage(chatId: number | string, text: string, options: SendMessageOptions = {}): Promise<TelegramMessage> {
+  sendMessage(
+    chatId: number | string,
+    text: string,
+    options: SendMessageOptions = {},
+  ): Promise<TelegramMessage> {
     return this.call<TelegramMessage>('sendMessage', {
       chat_id: chatId,
       text,
@@ -216,9 +229,7 @@ export class TelegramClient {
   }
 
   setChatMenuButton(
-    menuButton:
-      | { type: 'commands' | 'default' }
-      | { type: 'web_app'; web_app: { url: string } },
+    menuButton: { type: 'commands' | 'default' } | { type: 'web_app'; web_app: { url: string } },
   ): Promise<boolean> {
     return this.call<boolean>('setChatMenuButton', { menu_button: menuButton });
   }

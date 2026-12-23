@@ -5,11 +5,7 @@ import type { AccountLinkageRow } from './forensics.ts';
 import type { NormalizedTicket, PlayerScore } from './types.ts';
 
 export type PatternCategory =
-  | 'linkage_ring'
-  | 'sharp_execution'
-  | 'concentration'
-  | 'velocity_sizing'
-  | 'price_variance';
+  'linkage_ring' | 'sharp_execution' | 'concentration' | 'velocity_sizing' | 'price_variance';
 
 export interface PlayerPatternRow {
   playerId: string;
@@ -155,10 +151,7 @@ const ARCHETYPE_DESCRIPTIONS: Record<string, string> = {
     'General recreational betting profile without syndicate linkage or multi-signal sharp execution markers.',
 };
 
-function classifyArchetype(
-  patternSet: Set<string>,
-  ringClusterId: string,
-): string {
+function classifyArchetype(patternSet: Set<string>, ringClusterId: string): string {
   if (
     ringClusterId !== '' ||
     patternSet.has('ring_member') ||
@@ -415,7 +408,10 @@ export function buildPlayerPatterns(
     const seenEventsInTicket = new Set<string>();
     for (const leg of ticket.legs) {
       entry.sportRisk.set(leg.sportName, (entry.sportRisk.get(leg.sportName) ?? 0) + perLegRisk);
-      entry.leagueRisk.set(leg.leagueName, (entry.leagueRisk.get(leg.leagueName) ?? 0) + perLegRisk);
+      entry.leagueRisk.set(
+        leg.leagueName,
+        (entry.leagueRisk.get(leg.leagueName) ?? 0) + perLegRisk,
+      );
       const marketKey = (leg.marketId || 'UNKNOWN') + '|' + leg.marketName;
       entry.marketRisk.set(marketKey, (entry.marketRisk.get(marketKey) ?? 0) + perLegRisk);
       if (leg.eventId && !seenEventsInTicket.has(leg.eventId)) {
@@ -471,9 +467,7 @@ export function buildPlayerPatterns(
       entry.risk > 0
         ? entry.stakes.reduce((sum, item) => sum + (item.stake / entry.risk) ** 2, 0)
         : 0;
-    const orderedStakes = [...entry.stakes].sort(
-      (a, b) => a.order - b.order || a.stake - b.stake,
-    );
+    const orderedStakes = [...entry.stakes].sort((a, b) => a.order - b.order || a.stake - b.stake);
     const quartile = Math.max(1, Math.floor(orderedStakes.length / 4));
     const firstAvg =
       orderedStakes.slice(0, quartile).reduce((sum, item) => sum + item.stake, 0) / quartile;
@@ -510,14 +504,11 @@ export function buildPlayerPatterns(
       }
     }
 
-    const sameGroupFlaggedPeers =
-      linkage?.sameGroupFlaggedPeerCount ?? causalGroupFlagged.size;
-    const sameIpFlaggedPeers =
-      linkage?.sharedIpFlaggedPeerCount ?? causalIpFlagged.size;
-    const dedicatedIpPeers =
-      linkage?.dedicatedIpPeerCount ?? causalDedicatedPeers.size;
+    const sameGroupFlaggedPeers = linkage?.sameGroupFlaggedPeerCount ?? causalGroupFlagged.size;
+    const sameIpFlaggedPeers = linkage?.sharedIpFlaggedPeerCount ?? causalIpFlagged.size;
+    const dedicatedIpPeers = linkage?.dedicatedIpPeerCount ?? causalDedicatedPeers.size;
     const syncCoBetPeers =
-      linkage?.syncCoBetPeerCount ?? (syncCountByPlayer.get(score.playerId)?.size ?? 0);
+      linkage?.syncCoBetPeerCount ?? syncCountByPlayer.get(score.playerId)?.size ?? 0;
     const ringClusterId = ringByPlayer.get(score.playerId) ?? '';
 
     const patterns: string[] = [];
@@ -554,12 +545,17 @@ export function buildPlayerPatterns(
       patterns.push('stake_concentrated');
     }
     if (stakeEscalation >= 2 && entry.tickets >= 4) patterns.push('stake_escalation');
-    if (sampleOk && singleWinShare >= 0.8 && entry.profit > 0) patterns.push('single_win_dependent');
+    if (sampleOk && singleWinShare >= 0.8 && entry.profit > 0)
+      patterns.push('single_win_dependent');
     if (score.severity !== 'none' && sameGroupFlaggedPeers > 0) patterns.push('group_linked');
     if (sameIpFlaggedPeers > 0) patterns.push('shared_ip_linked');
     if (dedicatedIpPeers > 0) patterns.push('dedicated_ip_linked');
     if (ringClusterId !== '') patterns.push('ring_member');
-    if ((ringClusterId !== '' || dedicatedIpPeers > 0) && entry.tickets >= 4 && maxLimitShare >= 0.5) {
+    if (
+      (ringClusterId !== '' || dedicatedIpPeers > 0) &&
+      entry.tickets >= 4 &&
+      maxLimitShare >= 0.5
+    ) {
       patterns.push('collar_circumvention');
     }
     if (
@@ -629,20 +625,14 @@ export function buildPlayerPatterns(
   }
 
   rows.sort(
-    (a, b) =>
-      b.profit - a.profit ||
-      b.tickets - a.tickets ||
-      a.playerId.localeCompare(b.playerId),
+    (a, b) => b.profit - a.profit || b.tickets - a.tickets || a.playerId.localeCompare(b.playerId),
   );
   return rows;
 }
 
 export function buildPatternCatalog(rows: readonly PlayerPatternRow[]): PatternCatalogRow[] {
   const totalPlayers = Math.max(1, rows.length);
-  const totalFlagged = Math.max(
-    1,
-    rows.filter((r) => r.severity !== 'none').length,
-  );
+  const totalFlagged = Math.max(1, rows.filter((r) => r.severity !== 'none').length);
 
   const catalog = new Map<
     string,
@@ -724,10 +714,7 @@ export function buildPatternCatalog(rows: readonly PlayerPatternRow[]): PatternC
 
 export function buildPatternArchetypes(rows: readonly PlayerPatternRow[]): PatternArchetypeRow[] {
   const totalPlayers = Math.max(1, rows.length);
-  const totalFlagged = Math.max(
-    1,
-    rows.filter((r) => r.severity !== 'none').length,
-  );
+  const totalFlagged = Math.max(1, rows.filter((r) => r.severity !== 'none').length);
   const groups = new Map<
     string,
     {
@@ -811,10 +798,7 @@ export function buildPatternCooccurrence(
   rows: readonly PlayerPatternRow[],
 ): PatternCooccurrenceRow[] {
   const totalPlayers = Math.max(1, rows.length);
-  const totalFlagged = Math.max(
-    1,
-    rows.filter((r) => r.severity !== 'none').length,
-  );
+  const totalFlagged = Math.max(1, rows.filter((r) => r.severity !== 'none').length);
   const pairs = new Map<
     string,
     {

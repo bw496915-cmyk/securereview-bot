@@ -4,11 +4,7 @@ import type { AuditBotStore, CsvRecord } from './store.ts';
 
 function esc(v: unknown): string {
   const s =
-    typeof v === 'string'
-      ? v
-      : typeof v === 'number' || typeof v === 'boolean'
-        ? String(v)
-        : '';
+    typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : '';
   return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
@@ -110,9 +106,7 @@ function renderTierList(
   ctx: BotRouteContext,
   extraNote?: string,
 ): BotResponse {
-  const lines = [
-    `🧾 <b>${esc(title)}</b> — ${rows.length} customers`,
-  ];
+  const lines = [`🧾 <b>${esc(title)}</b> — ${rows.length} customers`];
   if (extraNote) lines.push(`<i>${esc(extraNote)}</i>`);
   lines.push('');
   for (const r of rows.slice(0, 16)) {
@@ -122,9 +116,13 @@ function renderTierList(
     );
   }
   if (rows.length === 0) {
-    lines.push('<i>No customers matched. Tap 🔄 Refresh R2 to pull latest customer snapshots, or /runaudit to rebuild.</i>');
+    lines.push(
+      '<i>No customers matched. Tap 🔄 Refresh R2 to pull latest customer snapshots, or /runaudit to rebuild.</i>',
+    );
   } else if (rows.length > 16) {
-    lines.push(`<i>…showing top 16 of ${rows.length}. Download CSV or use /customers &lt;ID&gt;.</i>`);
+    lines.push(
+      `<i>…showing top 16 of ${rows.length}. Download CSV or use /customers &lt;ID&gt;.</i>`,
+    );
   }
   return {
     parseMode: 'HTML',
@@ -183,17 +181,17 @@ function overviewCard(store: AuditBotStore, ctx: BotRouteContext): BotResponse {
       );
     }
   }
-  lines.push('', '<i>Inspect any customer with <code>/customers &lt;ID&gt;</code> or <code>/customers agent &lt;NAME&gt;</code>. Use <code>/customers pipeline</code> for settlement rollup diagnostics.</i>');
+  lines.push(
+    '',
+    '<i>Inspect any customer with <code>/customers &lt;ID&gt;</code> or <code>/customers agent &lt;NAME&gt;</code>. Use <code>/customers pipeline</code> for settlement rollup diagnostics.</i>',
+  );
   return { parseMode: 'HTML', text: lines.join('\n'), replyMarkup: navKeyboard(ctx) };
 }
 
 function rulesCard(store: AuditBotStore): BotResponse {
   const s = store.customerAuditSummary;
   const byRule = s?.byRule ?? {};
-  const lines = [
-    '📏 <b>Customer Audit Rules &amp; Thresholds</b>',
-    '',
-  ];
+  const lines = ['📏 <b>Customer Audit Rules &amp; Thresholds</b>', ''];
   for (const [code, info] of Object.entries(CUSTOMER_RULE_INFO)) {
     lines.push(
       `• <code>${esc(code)}</code> — <b>${num(byRule[code])}</b> customers`,
@@ -210,10 +208,7 @@ function rulesCard(store: AuditBotStore): BotResponse {
 function agentsOverviewCard(store: AuditBotStore, ctx: BotRouteContext): BotResponse {
   const s = store.customerAuditSummary;
   const agents = s?.topAgentsByHigh ?? [];
-  const lines = [
-    '🏢 <b>Agents Ranked by High-Tier Customer Audit Counts</b>',
-    '',
-  ];
+  const lines = ['🏢 <b>Agents Ranked by High-Tier Customer Audit Counts</b>', ''];
   for (const a of agents) {
     lines.push(
       `• <code>${esc(a.agent)}</code> — 🔴 <b>${a.highCount}</b> high · 🟠 ${a.mediumCount} medium · ${a.totalCustomers} total customers`,
@@ -223,25 +218,30 @@ function agentsOverviewCard(store: AuditBotStore, ctx: BotRouteContext): BotResp
   lines.push('', 'Inspect an agent with <code>/customers agent &lt;NAME&gt;</code>.');
   const kb: InlineKeyboardMarkup = {
     inline_keyboard: [
-      ...agents
-        .slice(0, 6)
-        .map((a) => [
-          {
-            text: '🏢 ' + a.agent + ` (${a.highCount}H)`,
-            callback_data: 'cmd:customers agent ' + a.agent,
-          },
-        ]),
+      ...agents.slice(0, 6).map((a) => [
+        {
+          text: '🏢 ' + a.agent + ` (${a.highCount}H)`,
+          callback_data: 'cmd:customers agent ' + a.agent,
+        },
+      ]),
     ],
   };
-  return { parseMode: 'HTML', text: lines.join('\n'), replyMarkup: navKeyboard(ctx, kb.inline_keyboard) };
+  return {
+    parseMode: 'HTML',
+    text: lines.join('\n'),
+    replyMarkup: navKeyboard(ctx, kb.inline_keyboard),
+  };
 }
 
-function agentDetailCard(store: AuditBotStore, rawAgent: string, ctx: BotRouteContext): BotResponse {
+function agentDetailCard(
+  store: AuditBotStore,
+  rawAgent: string,
+  ctx: BotRouteContext,
+): BotResponse {
   const q = rawAgent.trim().toUpperCase();
   if (!q) return agentsOverviewCard(store, ctx);
   const rows = store.customerAuditRows.filter(
-    (r) =>
-      (r.agent ?? '').toUpperCase() === q || (r.masterAgent ?? '').toUpperCase() === q,
+    (r) => (r.agent ?? '').toUpperCase() === q || (r.masterAgent ?? '').toUpperCase() === q,
   );
   const high = rows.filter((r) => r.tier === 'high').length;
   const med = rows.filter((r) => r.tier === 'medium').length;
@@ -304,7 +304,11 @@ function pipelineCard(store: AuditBotStore): BotResponse {
   return { parseMode: 'HTML', text: lines.join('\n'), replyMarkup: backOnlyKeyboard() };
 }
 
-function customerDetailCard(store: AuditBotStore, row: CsvRecord, ctx: BotRouteContext): BotResponse {
+function customerDetailCard(
+  store: AuditBotStore,
+  row: CsvRecord,
+  ctx: BotRouteContext,
+): BotResponse {
   const s = store.customerAuditSummary;
   const id = row.customerId ?? '';
   const tier = row.tier ?? 'none';
@@ -329,10 +333,14 @@ function customerDetailCard(store: AuditBotStore, row: CsvRecord, ctx: BotRouteC
       `• Sampled bets ${esc(row.cpBetCount)}${row.cpBetCountCapped === 'true' ? ' (capped ceiling)' : ''} · Handle ${money(num(row.cpHandleUsd))} · Book holdPct ${row.cpHoldPct !== '' ? esc(row.cpHoldPct) + '%' : 'n/a'} · Last bet <code>${esc((row.cpLastBetAt || '').slice(0, 16))}</code>`,
     );
     if (row.cpPnlConsistent === 'false') {
-      lines.push('<i>⚠️ Upstream handle/net/holdPct do not reconcile (unit or window scope mismatch) — raw net value omitted to avoid misreporting dollars.</i>');
+      lines.push(
+        '<i>⚠️ Upstream handle/net/holdPct do not reconcile (unit or window scope mismatch) — raw net value omitted to avoid misreporting dollars.</i>',
+      );
     }
     if (s?.customerPatternsStale) {
-      lines.push(`<i>Pattern snapshot generated ${esc((s.customerPatternsGeneratedAt ?? '').slice(0, 16))} — historical window.</i>`);
+      lines.push(
+        `<i>Pattern snapshot generated ${esc((s.customerPatternsGeneratedAt ?? '').slice(0, 16))} — historical window.</i>`,
+      );
     }
   }
   if (row.inF402Live === 'true') {
@@ -368,7 +376,10 @@ function customerDetailCard(store: AuditBotStore, row: CsvRecord, ctx: BotRouteC
     extra.push({ text: '📱 Mini App Profile', web_app: { url: `${base}/?${params.toString()}` } });
   }
   if (id) {
-    extra.push({ text: '🔗 F402 Manager ↗', url: `https://fantasy402.com/manager.html?player=${encodeURIComponent(id)}` });
+    extra.push({
+      text: '🔗 F402 Manager ↗',
+      url: `https://fantasy402.com/manager.html?player=${encodeURIComponent(id)}`,
+    });
   }
   if (extra.length) kb.push(extra);
   kb.push([
@@ -399,16 +410,36 @@ export function handleCustomersCommand(
     };
   }
   if (sub === 'high') {
-    return renderTierList(store, 'High-Priority Customer Audit', rows.filter((r) => r.tier === 'high'), ctx);
+    return renderTierList(
+      store,
+      'High-Priority Customer Audit',
+      rows.filter((r) => r.tier === 'high'),
+      ctx,
+    );
   }
   if (sub === 'medium') {
-    return renderTierList(store, 'Medium-Priority Customer Audit', rows.filter((r) => r.tier === 'medium'), ctx);
+    return renderTierList(
+      store,
+      'Medium-Priority Customer Audit',
+      rows.filter((r) => r.tier === 'medium'),
+      ctx,
+    );
   }
   if (sub === 'watch') {
-    return renderTierList(store, 'Watch-Tier Customer Audit', rows.filter((r) => r.tier === 'watch'), ctx);
+    return renderTierList(
+      store,
+      'Watch-Tier Customer Audit',
+      rows.filter((r) => r.tier === 'watch'),
+      ctx,
+    );
   }
   if (sub === 'all' || sub === 'active') {
-    return renderTierList(store, 'All Flagged / Watch Customers', rows.filter((r) => r.tier !== 'none'), ctx);
+    return renderTierList(
+      store,
+      'All Flagged / Watch Customers',
+      rows.filter((r) => r.tier !== 'none'),
+      ctx,
+    );
   }
   if (sub === 'alerts' || sub === 'book' || sub === 'book-alerts') {
     const matched = rows.filter((r) => rowHasRule(r, 'book_alert_clean_elsewhere'));
@@ -467,7 +498,9 @@ export function handleCustomersCommand(
       rows.filter((r) => rowHasRule(r, 'closing_line_sharp')),
       ctx,
       s?.customerPatternsStale
-        ? 'Based on customer-patterns snapshot generated ' + (s.customerPatternsGeneratedAt ?? '').slice(0, 16) + ' (stale window)'
+        ? 'Based on customer-patterns snapshot generated ' +
+            (s.customerPatternsGeneratedAt ?? '').slice(0, 16) +
+            ' (stale window)'
         : 'Based on customer-patterns R2 snapshot',
     );
   }
@@ -496,10 +529,12 @@ export function handleCustomersCommand(
       text: [
         `🧾 <b>Customer Audit matches for "<code>${esc(trimmed)}</code>"</b> (${matches.length})`,
         '',
-        ...matches.slice(0, 14).map(
-          (r) =>
-            `${tierIcon(r.tier ?? 'none')} <code>${esc(r.customerId)}</code> (${esc(r.agent)}) · score ${esc(r.auditScore)} · ${esc(firstReason(r, 70))}`,
-        ),
+        ...matches
+          .slice(0, 14)
+          .map(
+            (r) =>
+              `${tierIcon(r.tier ?? 'none')} <code>${esc(r.customerId)}</code> (${esc(r.agent)}) · score ${esc(r.auditScore)} · ${esc(firstReason(r, 70))}`,
+          ),
       ].join('\n'),
       replyMarkup: navKeyboard(ctx, customerButtons(matches, 9)),
     };

@@ -77,7 +77,9 @@ function formatStatusLine(server: McpServerStatusView, probe?: McpProbeResult): 
       ? 'probe=ready tools=' + (probe.toolCount ?? 0) + ' ' + probe.latencyMs + 'ms'
       : 'probe=' + probe.status + (probe.error ? ' (' + probe.error + ')' : '')
     : server.status + (server.statusDetail ? ' (' + server.statusDetail + ')' : '');
-  return server.id.padEnd(12) + ' ' + server.transport.padEnd(5) + ' ' + detail + '  ' + server.endpoint;
+  return (
+    server.id.padEnd(12) + ' ' + server.transport.padEnd(5) + ' ' + detail + '  ' + server.endpoint
+  );
 }
 
 export async function runMcpCli(
@@ -109,9 +111,7 @@ export async function runMcpCli(
     const servers = resolveMcpServers(env);
     let probes: McpProbeResult[] = [];
     if (shouldProbe) {
-      probes = await Promise.all(
-        servers.map((server) => probeMcpServer(server, clientOptions)),
-      );
+      probes = await Promise.all(servers.map((server) => probeMcpServer(server, clientOptions)));
     }
     if (asJson) {
       const payload = servers.map((server, index) => {
@@ -143,9 +143,7 @@ export async function runMcpCli(
     try {
       const result = await listMcpTools(server, clientOptions);
       const info = result.serverInfo
-        ? ' (' +
-          [result.serverInfo.name, result.serverInfo.version].filter(Boolean).join(' ') +
-          ')'
+        ? ' (' + [result.serverInfo.name, result.serverInfo.version].filter(Boolean).join(' ') + ')'
         : '';
       out('Tools on ' + result.server + info + ': ' + result.tools.length);
       for (const tool of result.tools) {

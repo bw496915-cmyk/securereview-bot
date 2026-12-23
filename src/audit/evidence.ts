@@ -90,8 +90,7 @@ export function buildPlayerEvidence(
     const won = ticket.settlement === 'win' ? 1 : 0;
     const winVariance = p * (1 - p);
     const profitVariance = ticket.bet * ticket.bet * odds * odds * winVariance;
-    const winZContribution =
-      winVariance > 0 ? (won - p) / Math.sqrt(winVariance) : 0;
+    const winZContribution = winVariance > 0 ? (won - p) / Math.sqrt(winVariance) : 0;
     const profitZContribution =
       profitVariance > 0 ? ticket.groupResult / Math.sqrt(profitVariance) : 0;
     rows.push({
@@ -208,8 +207,11 @@ export function buildAgentSummary(
   const rows: AgentSummaryRow[] = [];
   for (const [agent, entry] of agents) {
     const flagged = flaggedByAgent.get(agent) ?? [];
-    const top = [...flagged].sort((a, b) => b.score - a.score || a.playerId.localeCompare(b.playerId))[0];
-    const winZ = entry.winVariance > 0 ? (entry.wins - entry.expectedWins) / Math.sqrt(entry.winVariance) : 0;
+    const top = [...flagged].sort(
+      (a, b) => b.score - a.score || a.playerId.localeCompare(b.playerId),
+    )[0];
+    const winZ =
+      entry.winVariance > 0 ? (entry.wins - entry.expectedWins) / Math.sqrt(entry.winVariance) : 0;
     const profitZ = entry.profitVariance > 0 ? entry.profit / Math.sqrt(entry.profitVariance) : 0;
     rows.push({
       agent,

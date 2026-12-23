@@ -159,7 +159,10 @@ export const BOT_COMMANDS: readonly { command: string; description: string }[] =
   { command: 'watchlist', description: 'View monitored watchlist accounts & combined P&L' },
   { command: 'watch', description: 'Add an account to watchlist (/watch ID)' },
   { command: 'unwatch', description: 'Remove an account from watchlist (/unwatch ID)' },
-  { command: 'issues', description: 'Issues across gsLive, gsBuilder & F402 (/issues [code|domain])' },
+  {
+    command: 'issues',
+    description: 'Issues across gsLive, gsBuilder & F402 (/issues [code|domain])',
+  },
   {
     command: 'anomalies',
     description: 'Wager issues: past-posting, sharp copy, IP matches & slow feeds',
@@ -193,11 +196,7 @@ export const BOT_COMMANDS: readonly { command: string; description: string }[] =
 
 function esc(v: unknown): string {
   const s =
-    typeof v === 'string'
-      ? v
-      : typeof v === 'number' || typeof v === 'boolean'
-        ? String(v)
-        : '';
+    typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : '';
   return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
@@ -251,7 +250,10 @@ function mainMenuKeyboard(ctx: BotRouteContext = {}): InlineKeyboardMarkup {
   const rows: InlineButton[][] = [];
   if (isHttpsUrl(ctx.miniAppUrl)) {
     rows.push([
-      { text: '📱 Launch Interactive Mini App', web_app: { url: appUrl(ctx.miniAppUrl, undefined, ctx.miniAppApiKey) } },
+      {
+        text: '📱 Launch Interactive Mini App',
+        web_app: { url: appUrl(ctx.miniAppUrl, undefined, ctx.miniAppApiKey) },
+      },
     ]);
   }
   rows.push(
@@ -300,7 +302,9 @@ function mainMenuKeyboard(ctx: BotRouteContext = {}): InlineKeyboardMarkup {
 
 function handleStart(store: AuditBotStore, ctx: BotRouteContext = {}): BotResponse {
   const actions = store.traderActions.length;
-  const immediate = store.traderActions.filter((a) => (a.urgency ?? '').toLowerCase() === 'immediate').length;
+  const immediate = store.traderActions.filter(
+    (a) => (a.urgency ?? '').toLowerCase() === 'immediate',
+  ).length;
   const asym = store.asymmetries.length;
   return {
     parseMode: 'HTML',
@@ -344,24 +348,47 @@ function handleApp(ctx: BotRouteContext): BotResponse {
     replyMarkup: {
       inline_keyboard: [
         [
-          { text: '🌐 All Domains', web_app: { url: appUrl(ctx.miniAppUrl, 'domain=all&tab=overview', ctx.miniAppApiKey) } },
+          {
+            text: '🌐 All Domains',
+            web_app: { url: appUrl(ctx.miniAppUrl, 'domain=all&tab=overview', ctx.miniAppApiKey) },
+          },
           ...AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => ({
             text: `${adapter.spec.emoji} ${adapter.spec.label}`,
-            web_app: { url: appUrl(ctx.miniAppUrl!, `domain=${adapter.spec.id}&tab=overview`, ctx.miniAppApiKey) },
+            web_app: {
+              url: appUrl(
+                ctx.miniAppUrl!,
+                `domain=${adapter.spec.id}&tab=overview`,
+                ctx.miniAppApiKey,
+              ),
+            },
           })),
         ],
         [
-          { text: '🔗 Firing Chains & Co-Bet', web_app: { url: appUrl(ctx.miniAppUrl, 'tab=chains', ctx.miniAppApiKey) } },
-          { text: '🔥 gsBuilder & gsLive Profiles', web_app: { url: appUrl(ctx.miniAppUrl, 'tab=profiles', ctx.miniAppApiKey) } },
+          {
+            text: '🔗 Firing Chains & Co-Bet',
+            web_app: { url: appUrl(ctx.miniAppUrl, 'tab=chains', ctx.miniAppApiKey) },
+          },
+          {
+            text: '🔥 gsBuilder & gsLive Profiles',
+            web_app: { url: appUrl(ctx.miniAppUrl, 'tab=profiles', ctx.miniAppApiKey) },
+          },
         ],
         [
-          { text: '🔍 Search & Dedicated IPs', web_app: { url: appUrl(ctx.miniAppUrl, 'tab=search', ctx.miniAppApiKey) } },
-          { text: '⚡ +EV Leakage & Issues', web_app: { url: appUrl(ctx.miniAppUrl, 'tab=ev', ctx.miniAppApiKey) } },
+          {
+            text: '🔍 Search & Dedicated IPs',
+            web_app: { url: appUrl(ctx.miniAppUrl, 'tab=search', ctx.miniAppApiKey) },
+          },
+          {
+            text: '⚡ +EV Leakage & Issues',
+            web_app: { url: appUrl(ctx.miniAppUrl, 'tab=ev', ctx.miniAppApiKey) },
+          },
         ],
         [
           {
             text: '🕸 Cross-Domain & Fantasy402',
-            web_app: { url: appUrl(ctx.miniAppUrl, 'domain=fantasy402&tab=overview', ctx.miniAppApiKey) },
+            web_app: {
+              url: appUrl(ctx.miniAppUrl, 'domain=fantasy402&tab=overview', ctx.miniAppApiKey),
+            },
           },
         ],
       ],
@@ -374,7 +401,9 @@ function handleDigest(store: AuditBotStore, ctx: BotRouteContext): BotResponse {
   const topPpm = store.ppmSharps.slice(0, 4);
   const topChains = store.ppmCoBetChains.slice(0, 4);
   const topEvEvent = store.ppmEvents.find((e) => numVal(e.positiveEvLegs) > 0);
-  const dedIps = store.ppmCoBetLinks.filter((r) => r.ipCrossRefStatus === 'dedicated_ip_match').length;
+  const dedIps = store.ppmCoBetLinks.filter(
+    (r) => r.ipCrossRefStatus === 'dedicated_ip_match',
+  ).length;
   const lines = [
     '📰 <b>Executive Security &amp; Sharp Action Digest</b>',
     '',
@@ -406,7 +435,10 @@ function handleDigest(store: AuditBotStore, ctx: BotRouteContext): BotResponse {
 }
 
 function handleCompare(store: AuditBotStore, arg: string): BotResponse {
-  const parts = arg.trim().split(/[\s,]+/).filter(Boolean);
+  const parts = arg
+    .trim()
+    .split(/[\s,]+/)
+    .filter(Boolean);
   if (parts.length < 2) {
     return {
       parseMode: 'HTML',
@@ -419,8 +451,10 @@ function handleCompare(store: AuditBotStore, arg: string): BotResponse {
   const bPpm = store.ppmPlayerById.get(bKey);
   const aGs = store.gsPlayerById.get(aKey);
   const bGs = store.gsPlayerById.get(bKey);
-  if (!aPpm && !aGs) return { parseMode: 'HTML', text: `Account <code>${esc(parts[0])}</code> not found.` };
-  if (!bPpm && !bGs) return { parseMode: 'HTML', text: `Account <code>${esc(parts[1])}</code> not found.` };
+  if (!aPpm && !aGs)
+    return { parseMode: 'HTML', text: `Account <code>${esc(parts[0])}</code> not found.` };
+  if (!bPpm && !bGs)
+    return { parseMode: 'HTML', text: `Account <code>${esc(parts[1])}</code> not found.` };
 
   const aId = aPpm?.playerId || aGs?.playerId || aKey;
   const bId = bPpm?.playerId || bGs?.playerId || bKey;
@@ -454,7 +488,8 @@ function handleCompare(store: AuditBotStore, arg: string): BotResponse {
     const flipped = link.peerPlayerId?.toUpperCase() === aKey;
     const bBeforeA = flipped ? link.peerAfterCount : link.peerBeforeCount;
     const bAfterA = flipped ? link.peerBeforeCount : link.peerAfterCount;
-    const med = flipped && link.medianDeltaSec ? String(-Number(link.medianDeltaSec)) : link.medianDeltaSec;
+    const med =
+      flipped && link.medianDeltaSec ? String(-Number(link.medianDeltaSec)) : link.medianDeltaSec;
     lines.push(
       '',
       `<b>PPM Co-Bet &amp; IP Cross-Ref (conf ${esc(link.confidenceScore)}%)</b>`,
@@ -485,7 +520,12 @@ function handleCompare(store: AuditBotStore, arg: string): BotResponse {
     parseMode: 'HTML',
     text: lines.join('\n'),
     replyMarkup: {
-      inline_keyboard: [[{ text: '🔎 ' + aId, callback_data: 'player:' + aId }, { text: '🔎 ' + bId, callback_data: 'player:' + bId }]],
+      inline_keyboard: [
+        [
+          { text: '🔎 ' + aId, callback_data: 'player:' + aId },
+          { text: '🔎 ' + bId, callback_data: 'player:' + bId },
+        ],
+      ],
     },
   };
 }
@@ -515,7 +555,9 @@ function handleWatchlist(store: AuditBotStore, ctx: BotRouteContext): BotRespons
   }
   lines.push('', `<b>Total Watchlist Combined P&amp;L:</b> <b>${moneySigned(totalCombined)}</b>`);
   for (let i = 0; i < Math.min(watched.length, 9); i += 3) {
-    buttons.push(watched.slice(i, i + 3).map((id) => ({ text: id, callback_data: 'player:' + id })));
+    buttons.push(
+      watched.slice(i, i + 3).map((id) => ({ text: id, callback_data: 'player:' + id })),
+    );
   }
   return { parseMode: 'HTML', text: lines.join('\n'), replyMarkup: { inline_keyboard: buttons } };
 }
@@ -552,7 +594,13 @@ function handleDomainRollup(
   }
   const sub = arg.trim().toLowerCase();
   if (domainId === 'gslive' && sub) {
-    if (sub === 'alerts' || sub === 'high' || sub === 'medium' || sub === 'low' || sub === 'watch') {
+    if (
+      sub === 'alerts' ||
+      sub === 'high' ||
+      sub === 'medium' ||
+      sub === 'low' ||
+      sub === 'watch'
+    ) {
       return handleAlerts(store, sub === 'alerts' ? '' : sub);
     }
     if (sub === 'issues') return handleIssues(store, 'gslive');
@@ -571,8 +619,14 @@ function handleDomainRollup(
   const p = store.ppmSummary;
   const so = store.settlementSummary;
   const l = store.linkageSummary;
-  const domains = (store.domainsSummary ?? s.domains ?? {}) as Record<string, Record<string, unknown>>;
-  const d = domains[domainId] ?? ((s.domains as Record<string, Record<string, unknown>> | undefined)?.[domainId]) ?? {};
+  const domains = (store.domainsSummary ?? s.domains ?? {}) as Record<
+    string,
+    Record<string, unknown>
+  >;
+  const d =
+    domains[domainId] ??
+    (s.domains as Record<string, Record<string, unknown>> | undefined)?.[domainId] ??
+    {};
   const origin =
     typeof d.managerToolsOrigin === 'string' ? d.managerToolsOrigin : spec.managerToolsOrigin;
   void p;
@@ -588,9 +642,7 @@ function handleDomainRollup(
     const value = typeof raw === 'number' || typeof raw === 'string' ? Number(raw) : 0;
     const safeValue = Number.isFinite(value) ? value : 0;
     const formatted =
-      metric.format === 'percent'
-        ? pct(safeValue)
-        : safeValue.toLocaleString('en-US');
+      metric.format === 'percent' ? pct(safeValue) : safeValue.toLocaleString('en-US');
     lines.push(`• ${esc(metric.label)}: <b>${formatted}</b>`);
   }
   lines.push('', `Sub-views: <code>${esc(adapter.bot.subviewsHint)}</code>`);
@@ -600,7 +652,9 @@ function handleDomainRollup(
     kb.push([
       {
         text: `📱 Open ${spec.label} in Mini App`,
-        web_app: { url: appUrl(ctx.miniAppUrl, `domain=${domainId}&tab=overview`, ctx.miniAppApiKey) },
+        web_app: {
+          url: appUrl(ctx.miniAppUrl, `domain=${domainId}&tab=overview`, ctx.miniAppApiKey),
+        },
       },
     ]);
   }
@@ -662,7 +716,11 @@ function handleSummary(store: AuditBotStore, ctx: BotRouteContext = {}): BotResp
   return { parseMode: 'HTML', text: lines.join('\n'), replyMarkup: mainMenuKeyboard(ctx) };
 }
 
-function handlePlayer(store: AuditBotStore, rawArg: string, ctx: BotRouteContext = {}): BotResponse {
+function handlePlayer(
+  store: AuditBotStore,
+  rawArg: string,
+  ctx: BotRouteContext = {},
+): BotResponse {
   const q = rawArg.trim().toUpperCase();
   if (!q) {
     return {
@@ -770,7 +828,9 @@ function handlePlayer(store: AuditBotStore, rawArg: string, ctx: BotRouteContext
       `🧾 <b>Customer Audit:</b> tier <b>${esc((custAudit.tier ?? 'none').toUpperCase())}</b> · Score <b>${esc(custAudit.auditScore)}/100</b> (${esc(custAudit.ruleCount)} rules)`,
     );
     if (custAudit.rules) {
-      lines.push(`• Rules: <code>${esc(custAudit.rules)}</code> · Full audit card: <code>/customers ${esc(playerId)}</code>`);
+      lines.push(
+        `• Rules: <code>${esc(custAudit.rules)}</code> · Full audit card: <code>/customers ${esc(playerId)}</code>`,
+      );
     }
   }
 
@@ -808,8 +868,10 @@ function handlePlayer(store: AuditBotStore, rawArg: string, ctx: BotRouteContext
           `Collar ${money(numVal(micro.avgOfferedLimit))} (<code>${esc(micro.collarStatus)}</code>)`,
           `MaxLim <b>${pct(numVal(micro.maxLimitShare))}</b> (${esc(micro.maxLimitTickets)}/${esc(micro.tickets)})`,
         );
-        if (numVal(micro.toWinSizingShare) > 0) ctrlParts.push(`To-Win ${pct(numVal(micro.toWinSizingShare))}`);
-        if (numVal(micro.altLineShare) > 0) ctrlParts.push(`Alt ${pct(numVal(micro.altLineShare))}`);
+        if (numVal(micro.toWinSizingShare) > 0)
+          ctrlParts.push(`To-Win ${pct(numVal(micro.toWinSizingShare))}`);
+        if (numVal(micro.altLineShare) > 0)
+          ctrlParts.push(`Alt ${pct(numVal(micro.altLineShare))}`);
       }
       if (betlog) {
         ctrlParts.push(
@@ -833,7 +895,9 @@ function handlePlayer(store: AuditBotStore, rawArg: string, ctx: BotRouteContext
       lines.push(`• Behavior: ${esc(breakdown.patternHighlights.slice(0, 8).join(', '))}`);
     }
     if (diag) {
-      lines.push(`• ⚠️ Recon mismatch: <code>${esc(diag.bestMatchingBasis)}</code> (${esc(diag.causeHint)})`);
+      lines.push(
+        `• ⚠️ Recon mismatch: <code>${esc(diag.bestMatchingBasis)}</code> (${esc(diag.causeHint)})`,
+      );
     }
 
     // Top gsLive winning ticket evidence preview
@@ -876,7 +940,9 @@ function handlePlayer(store: AuditBotStore, rawArg: string, ctx: BotRouteContext
       lines.push(`• PPM flags: <code>${esc(ppm.flags.replaceAll(';', ', '))}</code>`);
     }
     if (ppm.sameAgentPeers) {
-      lines.push(`• Same-agent peers: <code>${esc(ppm.sameAgentPeers.replaceAll(';', ', '))}</code>`);
+      lines.push(
+        `• Same-agent peers: <code>${esc(ppm.sameAgentPeers.replaceAll(';', ', '))}</code>`,
+      );
     }
   } else {
     lines.push('', '<b>PPM:</b> Not active in PPM export');
@@ -918,7 +984,8 @@ function handlePlayer(store: AuditBotStore, rawArg: string, ctx: BotRouteContext
       const other = flipped ? r.sharpPlayerId! : r.peerPlayerId!;
       const before = flipped ? r.peerAfterCount : r.peerBeforeCount;
       const after = flipped ? r.peerBeforeCount : r.peerAfterCount;
-      const med = flipped && r.medianDeltaSec ? String(-Number(r.medianDeltaSec)) : r.medianDeltaSec;
+      const med =
+        flipped && r.medianDeltaSec ? String(-Number(r.medianDeltaSec)) : r.medianDeltaSec;
       const role = flipped
         ? r.timingRole === 'peer_before_leader'
           ? 'peer AFTER'
@@ -980,7 +1047,10 @@ function handlePlayer(store: AuditBotStore, rawArg: string, ctx: BotRouteContext
 
   const actionRow1: InlineButton[] = [];
   if (store.hasPpmDossier(playerId)) {
-    actionRow1.push({ text: '🟣 Send gsBuilder Dossier', callback_data: 'dossier_ppm:' + playerId });
+    actionRow1.push({
+      text: '🟣 Send gsBuilder Dossier',
+      callback_data: 'dossier_ppm:' + playerId,
+    });
   }
   if (store.hasGsDossier(playerId)) {
     actionRow1.push({ text: '🔵 Send gsLive Dossier', callback_data: 'dossier_gs:' + playerId });
@@ -1004,7 +1074,9 @@ function handlePlayer(store: AuditBotStore, rawArg: string, ctx: BotRouteContext
     keyboard.push([
       {
         text: '📱 Open ' + playerId + ' in Mini App',
-        web_app: { url: appUrl(ctx.miniAppUrl, 'player=' + encodeURIComponent(playerId), ctx.miniAppApiKey) },
+        web_app: {
+          url: appUrl(ctx.miniAppUrl, 'player=' + encodeURIComponent(playerId), ctx.miniAppApiKey),
+        },
       },
     ]);
   }
@@ -1019,7 +1091,12 @@ function handlePlayer(store: AuditBotStore, rawArg: string, ctx: BotRouteContext
   if (caRow) {
     keyboard.push([
       {
-        text: '🧾 Customer Audit (' + (caRow.tier ?? 'none').toUpperCase() + ' · ' + (caRow.auditScore ?? '0') + ')',
+        text:
+          '🧾 Customer Audit (' +
+          (caRow.tier ?? 'none').toUpperCase() +
+          ' · ' +
+          (caRow.auditScore ?? '0') +
+          ')',
         callback_data: 'cmd:customers ' + playerId,
       },
     ]);
@@ -1052,7 +1129,10 @@ function handlePlayer(store: AuditBotStore, rawArg: string, ctx: BotRouteContext
 function handlePlayerTickets(store: AuditBotStore, rawArg: string): BotResponse {
   const q = rawArg.trim().toUpperCase();
   if (!q) {
-    return { parseMode: 'HTML', text: 'Usage: <code>/tickets PLAYER_ID</code> (e.g. <code>/tickets EMM102</code>)' };
+    return {
+      parseMode: 'HTML',
+      text: 'Usage: <code>/tickets PLAYER_ID</code> (e.g. <code>/tickets EMM102</code>)',
+    };
   }
   const gsRows = store.gsEvidenceByPlayer.get(q) ?? [];
   const ppmRows = store.ppmLegsByPlayer.get(q) ?? [];
@@ -1060,8 +1140,13 @@ function handlePlayerTickets(store: AuditBotStore, rawArg: string): BotResponse 
   const lines: string[] = [`🎟 <b>Ticket &amp; Leg Evidence: <code>${esc(q)}</code></b>`];
 
   if (gsRows.length > 0) {
-    const sorted = [...gsRows].sort((a, b) => Math.abs(numVal(b.groupResult)) - Math.abs(numVal(a.groupResult)));
-    lines.push('', `<b>gsLive Tickets (${gsRows.length} total, top ${Math.min(12, sorted.length)} by P&amp;L)</b>`);
+    const sorted = [...gsRows].sort(
+      (a, b) => Math.abs(numVal(b.groupResult)) - Math.abs(numVal(a.groupResult)),
+    );
+    lines.push(
+      '',
+      `<b>gsLive Tickets (${gsRows.length} total, top ${Math.min(12, sorted.length)} by P&amp;L)</b>`,
+    );
     for (const t of sorted.slice(0, 12)) {
       const icon = numVal(t.won) === 1 ? '✅' : '❌';
       const tags = [
@@ -1080,9 +1165,13 @@ function handlePlayerTickets(store: AuditBotStore, rawArg: string): BotResponse 
 
   if (ppmRows.length > 0) {
     const sortedPpm = [...ppmRows].sort(
-      (a, b) => numVal(b.ev) - numVal(a.ev) || Math.abs(numVal(b.result)) - Math.abs(numVal(a.result)),
+      (a, b) =>
+        numVal(b.ev) - numVal(a.ev) || Math.abs(numVal(b.result)) - Math.abs(numVal(a.result)),
     );
-    lines.push('', `<b>PPM Legs (${ppmRows.length} total, top ${Math.min(10, sortedPpm.length)} by EV/P&amp;L)</b>`);
+    lines.push(
+      '',
+      `<b>PPM Legs (${ppmRows.length} total, top ${Math.min(10, sortedPpm.length)} by EV/P&amp;L)</b>`,
+    );
     for (const l of sortedPpm.slice(0, 10)) {
       const icon = numVal(l.won) === 1 ? '✅' : '❌';
       lines.push(
@@ -1116,7 +1205,11 @@ function handlePlayerTickets(store: AuditBotStore, rawArg: string): BotResponse 
   };
 }
 
-function handleDossier(store: AuditBotStore, rawArg: string, which: 'both' | 'ppm' | 'gs' = 'both'): BotResponse {
+function handleDossier(
+  store: AuditBotStore,
+  rawArg: string,
+  which: 'both' | 'ppm' | 'gs' = 'both',
+): BotResponse {
   const q = rawArg.trim().toUpperCase();
   if (!q) {
     return {
@@ -1160,10 +1253,7 @@ function handleAlerts(store: AuditBotStore, filterArg: string): BotResponse {
     if (sev === 'none') return false;
     return !flt || flt === 'all' || sev === flt;
   });
-  const lines = [
-    `🎯 <b>gsLive Winning-Player Alerts &amp; Watch (${candidates.length})</b>`,
-    '',
-  ];
+  const lines = [`🎯 <b>gsLive Winning-Player Alerts &amp; Watch (${candidates.length})</b>`, ''];
   const buttons: InlineButton[][] = [];
   for (const p of candidates.slice(0, 18)) {
     const f = store.gsForensicById.get((p.playerId ?? '').toUpperCase());
@@ -1213,7 +1303,9 @@ function handlePpm(store: AuditBotStore, filterArg: string): BotResponse {
     );
   }
   if (filtered.length > 20) {
-    lines.push(`<i>…and ${filtered.length - 20} more. Filter via <code>/gsbuilder medium|low|ev|profit|burst|linked</code> or open <code>/app</code>.</i>`);
+    lines.push(
+      `<i>…and ${filtered.length - 20} more. Filter via <code>/gsbuilder medium|low|ev|profit|burst|linked</code> or open <code>/app</code>.</i>`,
+    );
   }
   const topIds = filtered.slice(0, 9).map((p) => p.playerId!);
   const buttons: InlineButton[][] = [];
@@ -1240,7 +1332,11 @@ function handleChains(store: AuditBotStore, ctx: BotRouteContext = {}): BotRespo
     '<b>🟣 gsBuilder (PPM) Firing Chains (1st Leader → Followers)</b>',
   ];
   for (const c of store.ppmCoBetChains) {
-    const ip = c.dedicatedIps ? ` · 🔴 DED <code>${esc(c.dedicatedIps)}</code>` : c.relayIps ? ' · 🟡 RELAY' : '';
+    const ip = c.dedicatedIps
+      ? ` · 🔴 DED <code>${esc(c.dedicatedIps)}</code>`
+      : c.relayIps
+        ? ' · 🟡 RELAY'
+        : '';
     lines.push(
       `• <b>${esc(c.chainId)}</b> (${esc(c.label)}): <code>${esc(c.firingSummary)}</code>\n  ${esc(c.totalEdgeMatches)} matches (${esc(c.tightSync60s)} ≤60s · ${pct(numVal(c.samePriceShare))} same-px) · P&amp;L <b>${moneySigned(numVal(c.combinedProfit))}</b>${ip}`,
     );
@@ -1259,7 +1355,14 @@ function handleChains(store: AuditBotStore, ctx: BotRouteContext = {}): BotRespo
     replyMarkup: {
       inline_keyboard: [
         ...(isHttpsUrl(ctx.miniAppUrl)
-          ? [[{ text: '📱 Open Chains & Play-by-Play in Mini App', web_app: { url: appUrl(ctx.miniAppUrl, 'tab=chains', ctx.miniAppApiKey) } }]]
+          ? [
+              [
+                {
+                  text: '📱 Open Chains & Play-by-Play in Mini App',
+                  web_app: { url: appUrl(ctx.miniAppUrl, 'tab=chains', ctx.miniAppApiKey) },
+                },
+              ],
+            ]
           : []),
         [
           { text: '🌐 Dedicated IPs', callback_data: 'cmd:ip' },
@@ -1279,7 +1382,8 @@ function handleCoBet(store: AuditBotStore, arg: string): BotResponse {
     if (q === 'after') return r.timingRole === 'peer_after_follower';
     if (q === 'sync') return numVal(r.syncWithin60s) >= 2;
     if (q === 'sameprice') return r.mechanism === 'same_price_collar_split';
-    if (q === 'ip') return r.ipCrossRefStatus === 'dedicated_ip_match' || r.ipCrossRefStatus === 'relay_ip_match';
+    if (q === 'ip')
+      return r.ipCrossRefStatus === 'dedicated_ip_match' || r.ipCrossRefStatus === 'relay_ip_match';
     return (
       (r.sharpPlayerId ?? '').toLowerCase().includes(q) ||
       (r.peerPlayerId ?? '').toLowerCase().includes(q) ||
@@ -1370,7 +1474,9 @@ function handlePlays(store: AuditBotStore, arg: string): BotResponse {
     parseMode: 'HTML',
     text: lines.join('\n'),
     replyMarkup: {
-      inline_keyboard: [[{ text: '📥 Download Full Evidence CSV', callback_data: 'export:ppm-evidence' }]],
+      inline_keyboard: [
+        [{ text: '📥 Download Full Evidence CSV', callback_data: 'export:ppm-evidence' }],
+      ],
     },
   };
 }
@@ -1412,7 +1518,12 @@ function handleIp(store: AuditBotStore, arg: string): BotResponse {
       parseMode: 'HTML',
       text: lines.join('\n'),
       replyMarkup: {
-        inline_keyboard: [[{ text: '🔗 Syndicate Chains', callback_data: 'cmd:chains' }, { text: '🤝 Co-Bet Monitor', callback_data: 'cmd:cobet' }]],
+        inline_keyboard: [
+          [
+            { text: '🔗 Syndicate Chains', callback_data: 'cmd:chains' },
+            { text: '🤝 Co-Bet Monitor', callback_data: 'cmd:cobet' },
+          ],
+        ],
       },
     };
   }
@@ -1465,16 +1576,17 @@ function handleIp(store: AuditBotStore, arg: string): BotResponse {
 function handleAgent(store: AuditBotStore, arg: string): BotResponse {
   const q = arg.trim().toUpperCase();
   if (!q) {
-    const topAgents = store.agentSummary
-      .filter((a) => numVal(a.flaggedPlayers) > 0)
-      .slice(0, 12);
+    const topAgents = store.agentSummary.filter((a) => numVal(a.flaggedPlayers) > 0).slice(0, 12);
     const lines = ['🏢 <b>Top Agents with Flagged Players</b>', ''];
     for (const a of topAgents) {
       lines.push(
         `• <code>${esc(a.agent)}</code> — ${esc(a.flaggedPlayers)} flagged / ${esc(a.players)} players · P&amp;L <b>${moneySigned(numVal(a.profit))}</b> · Top: <code>${esc(a.topFlaggedPlayer)}</code>`,
       );
     }
-    lines.push('', 'Use <code>/agent AGENT_NAME</code> (e.g. <code>/agent KFLATS69</code>, <code>/agent FRANK</code>, <code>/agent CAKEJAKE</code>).');
+    lines.push(
+      '',
+      'Use <code>/agent AGENT_NAME</code> (e.g. <code>/agent KFLATS69</code>, <code>/agent FRANK</code>, <code>/agent CAKEJAKE</code>).',
+    );
     return { parseMode: 'HTML', text: lines.join('\n') };
   }
   const gsAgent = store.agentSummary.find((a) => (a.agent ?? '').toUpperCase() === q);
@@ -1509,7 +1621,9 @@ function handleAgent(store: AuditBotStore, arg: string): BotResponse {
   if (gsFlagged.length > 0) {
     lines.push('', '<b>gsLive Flagged/Watch</b>');
     for (const p of gsFlagged.slice(0, 8)) {
-      lines.push(`• <code>${esc(p.playerId)}</code> [${esc(p.severity)}] · ${moneySigned(numVal(p.profit))}`);
+      lines.push(
+        `• <code>${esc(p.playerId)}</code> [${esc(p.severity)}] · ${moneySigned(numVal(p.profit))}`,
+      );
     }
   }
   if (ppmSharps.length > 0) {
@@ -1550,27 +1664,43 @@ function handleIssues(store: AuditBotStore, arg: string): BotResponse {
     return [...map.entries()].sort((a, b) => b[1] - a[1]);
   };
   if (q && !domainFilter) {
-    const gsM = store.issues.filter((i) => (i.code ?? '').toUpperCase().includes(q) || (i.playerId ?? '').toUpperCase() === q);
-    const ppmM = store.ppmIssues.filter((i) => (i.code ?? '').toUpperCase().includes(q) || (i.playerId ?? '').toUpperCase() === q);
+    const gsM = store.issues.filter(
+      (i) => (i.code ?? '').toUpperCase().includes(q) || (i.playerId ?? '').toUpperCase() === q,
+    );
+    const ppmM = store.ppmIssues.filter(
+      (i) => (i.code ?? '').toUpperCase().includes(q) || (i.playerId ?? '').toUpperCase() === q,
+    );
     const f402M = store.fantasy402Flags.filter(
       (i) =>
         (i.code ?? '').toUpperCase().includes(q) ||
         (i.playerIds ?? '').toUpperCase().includes(q) ||
         (i.playerId ?? '').toUpperCase() === q,
     );
-    const lines = [`⚠️ <b>Issues matching <code>${esc(arg)}</code></b> (${gsM.length} gsLive · ${ppmM.length} gsBuilder · ${f402M.length} F402)`, ''];
+    const lines = [
+      `⚠️ <b>Issues matching <code>${esc(arg)}</code></b> (${gsM.length} gsLive · ${ppmM.length} gsBuilder · ${f402M.length} F402)`,
+      '',
+    ];
     for (const i of gsM.slice(0, 6)) {
-      lines.push(`• [gsLive/${esc(i.severity)}] <code>${esc(i.code)}</code> · <code>${esc(i.playerId)}</code> · tix ${esc(i.ticketId)} · ev ${esc(i.eventId)} — ${esc(i.message)}`);
+      lines.push(
+        `• [gsLive/${esc(i.severity)}] <code>${esc(i.code)}</code> · <code>${esc(i.playerId)}</code> · tix ${esc(i.ticketId)} · ev ${esc(i.eventId)} — ${esc(i.message)}`,
+      );
     }
     for (const i of ppmM.slice(0, 6)) {
-      lines.push(`• [gsBuilder/${esc(i.severity)}] <code>${esc(i.code)}</code> · <code>${esc(i.playerId)}</code> · ev ${esc(i.eventId)} [${esc(i.marketId)}] — ${esc(i.message)}`);
+      lines.push(
+        `• [gsBuilder/${esc(i.severity)}] <code>${esc(i.code)}</code> · <code>${esc(i.playerId)}</code> · ev ${esc(i.eventId)} [${esc(i.marketId)}] — ${esc(i.message)}`,
+      );
     }
     for (const i of f402M.slice(0, 6)) {
-      lines.push(`• [F402/${esc(i.severity)}] <code>${esc(i.code)}</code> · <code>${esc(i.playerIds || i.playerId)}</code> — ${esc((i.message ?? '').slice(0, 90))}`);
+      lines.push(
+        `• [F402/${esc(i.severity)}] <code>${esc(i.code)}</code> · <code>${esc(i.playerIds || i.playerId)}</code> — ${esc((i.message ?? '').slice(0, 90))}`,
+      );
     }
     return { parseMode: 'HTML', text: lines.join('\n') };
   }
-  const lines = [`⚠️ <b>Deterministic Audit Issues</b> (${store.issues.length} gsLive · ${store.ppmIssues.length} gsBuilder · ${store.fantasy402Flags.length} Fantasy402)`, ''];
+  const lines = [
+    `⚠️ <b>Deterministic Audit Issues</b> (${store.issues.length} gsLive · ${store.ppmIssues.length} gsBuilder · ${store.fantasy402Flags.length} Fantasy402)`,
+    '',
+  ];
   if (!domainFilter || domainFilter === 'gslive') {
     lines.push('<b>🟢 gsLive Issues by Rule Code</b>');
     for (const [code, cnt] of countByCode(store.issues).slice(0, 12)) {
@@ -1638,7 +1768,10 @@ function handleRecon(store: AuditBotStore, arg: string): BotResponse {
   if (q) {
     const d = store.gsDiagById.get(q);
     if (!d) {
-      return { parseMode: 'HTML', text: `No reconciliation mismatch diagnostic for <code>${esc(arg)}</code> (clean match or not in report).` };
+      return {
+        parseMode: 'HTML',
+        text: `No reconciliation mismatch diagnostic for <code>${esc(arg)}</code> (clean match or not in report).`,
+      };
     }
     return {
       parseMode: 'HTML',
@@ -1656,14 +1789,19 @@ function handleRecon(store: AuditBotStore, arg: string): BotResponse {
     const k = r.causeHint || 'unknown';
     counts.set(k, (counts.get(k) ?? 0) + 1);
   }
-  const lines = [`🧮 <b>Reconciliation Root-Cause Diagnostics (${store.reconDiagnostics.length} mismatches)</b>`, ''];
+  const lines = [
+    `🧮 <b>Reconciliation Root-Cause Diagnostics (${store.reconDiagnostics.length} mismatches)</b>`,
+    '',
+  ];
   for (const [cause, cnt] of [...counts.entries()].sort((a, b) => b[1] - a[1])) {
     lines.push(`• <b>${cnt}</b> — ${esc(cause)}`);
   }
   return {
     parseMode: 'HTML',
     text: lines.join('\n'),
-    replyMarkup: { inline_keyboard: [[{ text: '⚖️ Settlement Oracle', callback_data: 'cmd:settlement' }]] },
+    replyMarkup: {
+      inline_keyboard: [[{ text: '⚖️ Settlement Oracle', callback_data: 'cmd:settlement' }]],
+    },
   };
 }
 
@@ -1686,7 +1824,11 @@ function handlePatterns(store: AuditBotStore, arg: string): BotResponse {
   const q = arg.trim().toUpperCase();
   if (q) {
     const pat = store.gsPatternById.get(q);
-    if (!pat) return { parseMode: 'HTML', text: `No behavioral pattern profile for <code>${esc(arg)}</code>.` };
+    if (!pat)
+      return {
+        parseMode: 'HTML',
+        text: `No behavioral pattern profile for <code>${esc(arg)}</code>.`,
+      };
     return {
       parseMode: 'HTML',
       text: [
@@ -1697,8 +1839,14 @@ function handlePatterns(store: AuditBotStore, arg: string): BotResponse {
       ].join('\n'),
     };
   }
-  const lines = ['🧬 <b>Behavioral Archetypes &amp; Next-Window Predictions</b>', '', '<b>Top Sharp Archetypes</b>'];
-  for (const a of store.patternArchetypes.filter((x) => numVal(x.flaggedCount) > 0 || numVal(x.shadowRingCount) > 0).slice(0, 6)) {
+  const lines = [
+    '🧬 <b>Behavioral Archetypes &amp; Next-Window Predictions</b>',
+    '',
+    '<b>Top Sharp Archetypes</b>',
+  ];
+  for (const a of store.patternArchetypes
+    .filter((x) => numVal(x.flaggedCount) > 0 || numVal(x.shadowRingCount) > 0)
+    .slice(0, 6)) {
     lines.push(
       `• <code>${esc(a.archetype)}</code> — ${esc(a.flaggedCount)} flagged + ${esc(a.shadowRingCount)} shadow · ${numVal(a.alertLift).toFixed(1)}× lift · P&amp;L <b>${moneySigned(numVal(a.flaggedProfit))}</b>`,
     );
@@ -1714,47 +1862,107 @@ function handlePatterns(store: AuditBotStore, arg: string): BotResponse {
 
 const EXPORT_MAP: Record<string, { file: string; label: string }> = {
   dashboard: { file: 'index.html', label: 'Main Audit Dashboard HTML' },
-  'ppm-showcase': { file: join('ppm-dossiers', 'index.html'), label: 'PPM Sharp Dossiers Showcase HTML' },
+  'ppm-showcase': {
+    file: join('ppm-dossiers', 'index.html'),
+    label: 'PPM Sharp Dossiers Showcase HTML',
+  },
   'dossiers-index': { file: join('dossiers', 'index.html'), label: 'gsLive Dossiers Index HTML' },
   actions: { file: 'trader_action_queue.csv', label: 'Trader Remediation Action Queue CSV' },
-  asymmetry: { file: 'cross_platform_profile_asymmetry.csv', label: 'Cross-Platform Profile Asymmetries CSV' },
+  asymmetry: {
+    file: 'cross_platform_profile_asymmetry.csv',
+    label: 'Cross-Platform Profile Asymmetries CSV',
+  },
   betlogs: { file: 'player_betlog_meta.csv', label: 'Player Betlog Telemetry & Hold-Delay CSV' },
   profiles: { file: 'profile_template_audit.csv', label: 'Risk Profile Template Audit CSV' },
   slices: { file: 'betlog_special_slices.csv', label: 'Betlog Special Slices CSV' },
-  'slice-breakdowns': { file: 'slice_breakdowns.csv', label: '19-Dimension Cross-Domain Slice Breakdowns CSV' },
-  'player-profiles': { file: 'player_profiles.csv', label: 'Canonical Cross-Domain Player Profiles CSV' },
-  'profiling-summary': { file: 'profiling_summary.json', label: 'Cross-Domain Profiling Summary JSON' },
+  'slice-breakdowns': {
+    file: 'slice_breakdowns.csv',
+    label: '19-Dimension Cross-Domain Slice Breakdowns CSV',
+  },
+  'player-profiles': {
+    file: 'player_profiles.csv',
+    label: 'Canonical Cross-Domain Player Profiles CSV',
+  },
+  'profiling-summary': {
+    file: 'profiling_summary.json',
+    label: 'Cross-Domain Profiling Summary JSON',
+  },
   'deep-events': { file: 'betlog_deep_events.csv', label: 'Betlog Deep Audit Events CSV' },
   micro: { file: 'player_microstructure.csv', label: 'Execution Microstructure & Collar CSV' },
   collars: { file: 'collar_evasion_diagnostics.csv', label: 'Collar Evasion Groups CSV' },
   rings: { file: 'linkage_clusters.csv', label: 'gsLive Syndicate Ring Clusters CSV' },
   shadows: { file: 'linkage_shadow_peers.csv', label: 'gsLive Shadow Peers CSV' },
-  'ppm-linkage': { file: 'ppm_cobet_linkage.csv', label: 'gsBuilder (PPM) Co-Betting & IP Linkage CSV' },
-  'ppm-chains': { file: 'ppm_cobet_chains.csv', label: 'gsBuilder (PPM) Directed Firing-Order Chains CSV' },
-  'ppm-evidence': { file: 'ppm_cobet_evidence.csv', label: 'gsBuilder (PPM) Play-by-Play Co-Bet Evidence CSV' },
+  'ppm-linkage': {
+    file: 'ppm_cobet_linkage.csv',
+    label: 'gsBuilder (PPM) Co-Betting & IP Linkage CSV',
+  },
+  'ppm-chains': {
+    file: 'ppm_cobet_chains.csv',
+    label: 'gsBuilder (PPM) Directed Firing-Order Chains CSV',
+  },
+  'ppm-evidence': {
+    file: 'ppm_cobet_evidence.csv',
+    label: 'gsBuilder (PPM) Play-by-Play Co-Bet Evidence CSV',
+  },
   'ppm-players': { file: 'ppm_player_scores.csv', label: 'gsBuilder (PPM) Player Scores CSV' },
-  'gsbuilder-showcase': { file: join('ppm-dossiers', 'index.html'), label: 'gsBuilder Sharp Dossiers Showcase HTML' },
-  'gsbuilder-linkage': { file: 'ppm_cobet_linkage.csv', label: 'gsBuilder Co-Betting & IP Linkage CSV' },
-  'gsbuilder-chains': { file: 'ppm_cobet_chains.csv', label: 'gsBuilder Directed Firing-Order Chains CSV' },
-  'gsbuilder-evidence': { file: 'ppm_cobet_evidence.csv', label: 'gsBuilder Play-by-Play Co-Bet Evidence CSV' },
+  'gsbuilder-showcase': {
+    file: join('ppm-dossiers', 'index.html'),
+    label: 'gsBuilder Sharp Dossiers Showcase HTML',
+  },
+  'gsbuilder-linkage': {
+    file: 'ppm_cobet_linkage.csv',
+    label: 'gsBuilder Co-Betting & IP Linkage CSV',
+  },
+  'gsbuilder-chains': {
+    file: 'ppm_cobet_chains.csv',
+    label: 'gsBuilder Directed Firing-Order Chains CSV',
+  },
+  'gsbuilder-evidence': {
+    file: 'ppm_cobet_evidence.csv',
+    label: 'gsBuilder Play-by-Play Co-Bet Evidence CSV',
+  },
   'gsbuilder-players': { file: 'ppm_player_scores.csv', label: 'gsBuilder Player Scores CSV' },
   'gsbuilder-issues': { file: 'ppm_issues.csv', label: 'gsBuilder Issues CSV' },
   'gslive-dossiers': { file: join('dossiers', 'index.html'), label: 'gsLive Dossiers Index HTML' },
-  'gslive-alerts': { file: 'winning_player_anomalies.csv', label: 'gsLive Winning Player Alerts CSV' },
+  'gslive-alerts': {
+    file: 'winning_player_anomalies.csv',
+    label: 'gsLive Winning Player Alerts CSV',
+  },
   'gslive-issues': { file: 'data_quality_issues.csv', label: 'gsLive Deterministic Issues CSV' },
-  domains: { file: 'domains_summary.json', label: 'gsLive, gsBuilder & Fantasy402 Domain Summary JSON' },
+  domains: {
+    file: 'domains_summary.json',
+    label: 'gsLive, gsBuilder & Fantasy402 Domain Summary JSON',
+  },
   fantasy402: { file: 'fantasy402_summary.json', label: 'Fantasy402 Domain Summary JSON' },
-  'fantasy402-summary': { file: 'fantasy402_summary.json', label: 'Fantasy402 Domain Summary JSON' },
-  'fantasy402-wagers': { file: 'fantasy402_wagers.csv', label: 'Fantasy402 Live Ticker Wagers CSV' },
-  'fantasy402-players': { file: 'fantasy402_players.csv', label: 'Fantasy402 Customer Cross-Domain Scores CSV' },
+  'fantasy402-summary': {
+    file: 'fantasy402_summary.json',
+    label: 'Fantasy402 Domain Summary JSON',
+  },
+  'fantasy402-wagers': {
+    file: 'fantasy402_wagers.csv',
+    label: 'Fantasy402 Live Ticker Wagers CSV',
+  },
+  'fantasy402-players': {
+    file: 'fantasy402_players.csv',
+    label: 'Fantasy402 Customer Cross-Domain Scores CSV',
+  },
   'fantasy402-flags': { file: 'fantasy402_flags.csv', label: 'Fantasy402 Resolved Rule Flags CSV' },
-  'fantasy402-html': { file: join('fantasy402', 'index.html'), label: 'Fantasy402 & Cross-Domain HTML Report' },
-  'cross-domain-audit': { file: 'cross_domain_audit.json', label: 'Cross-Domain Audit Summary JSON' },
+  'fantasy402-html': {
+    file: join('fantasy402', 'index.html'),
+    label: 'Fantasy402 & Cross-Domain HTML Report',
+  },
+  'cross-domain-audit': {
+    file: 'cross_domain_audit.json',
+    label: 'Cross-Domain Audit Summary JSON',
+  },
   'cross-domain-connections': {
     file: 'cross_domain_connections.csv',
     label: 'Cross-Domain Connections CSV',
   },
-  'infra-audit': { file: 'cloudflare_connection_audit.json', label: 'Cloudflare Connection Audit JSON' },
+  'infra-audit': {
+    file: 'cloudflare_connection_audit.json',
+    label: 'Cloudflare Connection Audit JSON',
+  },
   'customer-audit': { file: 'customer_audit.csv', label: 'Cross-Domain Customer Audit CSV' },
   'customer-audit-summary': {
     file: 'customer_audit_summary.json',
@@ -1777,7 +1985,10 @@ const EXPORT_MAP: Record<string, { file: string; label: string }> = {
   issues: { file: 'data_quality_issues.csv', label: 'gsLive Deterministic Issues CSV' },
   'ppm-issues': { file: 'ppm_issues.csv', label: 'gsBuilder (PPM) Issues CSV' },
   markets: { file: 'market_registry.csv', label: 'Market Registry & Rule Coverage CSV' },
-  predictions: { file: 'snapshot_player_predictions.csv', label: 'Next-Window Player Predictions CSV' },
+  predictions: {
+    file: 'snapshot_player_predictions.csv',
+    label: 'Next-Window Player Predictions CSV',
+  },
   recon: { file: 'reconciliation_diagnostics.csv', label: 'Reconciliation Basis Diagnostics CSV' },
 };
 
@@ -1814,7 +2025,14 @@ function handleExport(store: AuditBotStore, arg: string): BotResponse {
       'issues',
       'ppm-issues',
     ];
-    quickKeys.push('fantasy402-wagers', 'fantasy402-flags', 'cross-domain-connections', 'infra-audit', 'customer-audit', 'winner-breakdowns');
+    quickKeys.push(
+      'fantasy402-wagers',
+      'fantasy402-flags',
+      'cross-domain-connections',
+      'infra-audit',
+      'customer-audit',
+      'winner-breakdowns',
+    );
     for (let i = 0; i < quickKeys.length; i += 2) {
       buttons.push(
         quickKeys.slice(i, i + 2).map((k) => ({
@@ -1833,7 +2051,10 @@ function handleExport(store: AuditBotStore, arg: string): BotResponse {
   }
   const fullPath = join(store.outDir, entry.file);
   if (!existsSync(fullPath)) {
-    return { parseMode: 'HTML', text: `Export file <code>${esc(entry.file)}</code> not found. Run <code>/runaudit</code> first.` };
+    return {
+      parseMode: 'HTML',
+      text: `Export file <code>${esc(entry.file)}</code> not found. Run <code>/runaudit</code> first.`,
+    };
   }
   return {
     parseMode: 'HTML',
@@ -1855,8 +2076,12 @@ function handleActions(store: AuditBotStore, arg: string): BotResponse {
       (a.vulnerability ?? '').toLowerCase().includes(flt)
     );
   });
-  const immCount = store.traderActions.filter((a) => (a.urgency ?? '').toLowerCase() === 'immediate').length;
-  const highCount = store.traderActions.filter((a) => (a.urgency ?? '').toLowerCase() === 'high').length;
+  const immCount = store.traderActions.filter(
+    (a) => (a.urgency ?? '').toLowerCase() === 'immediate',
+  ).length;
+  const highCount = store.traderActions.filter(
+    (a) => (a.urgency ?? '').toLowerCase() === 'high',
+  ).length;
   const lines = [
     `⚡ <b>Trader Collar &amp; Hold-Delay Remediation Queue${flt && flt !== 'all' ? ' (' + esc(flt) + ')' : ''}</b>`,
     `Total targets: <b>${store.traderActions.length}</b> (🔴 <b>${immCount}</b> immediate · 🟠 <b>${highCount}</b> high) · Showing <b>${Math.min(12, rows.length)}</b> of ${rows.length}`,
@@ -1884,7 +2109,11 @@ function handleActions(store: AuditBotStore, arg: string): BotResponse {
   const uniqPlayers = [...new Set(playerIds)].slice(0, 6);
   const buttons: InlineButton[][] = [];
   for (let i = 0; i < uniqPlayers.length; i += 3) {
-    buttons.push(uniqPlayers.slice(i, i + 3).map((id) => ({ text: '🔎 ' + id, callback_data: 'player:' + id })));
+    buttons.push(
+      uniqPlayers
+        .slice(i, i + 3)
+        .map((id) => ({ text: '🔎 ' + id, callback_data: 'player:' + id })),
+    );
   }
   buttons.push([
     { text: '🔴 Immediate', callback_data: 'actions:immediate' },
@@ -1938,10 +2167,15 @@ function handleAsymmetry(store: AuditBotStore, arg: string): BotResponse {
       `  gsLive: <code>${esc(r.gsliveProfile || '—')}</code> (${esc(r.gsliveMaxDelaySec || '0')}s, ${money(numVal(r.gsliveAvgCollar))}, ${moneySigned(numVal(r.gsliveProfit))}) ↔ PPM: <code>${esc(r.ppmProfile || '—')}</code> (${esc(r.ppmLegs)}L, +EV ${esc(r.ppmPositiveEvLegs)}, ${moneySigned(numVal(r.ppmProfit))})`,
     );
   }
-  const topIds = rows.slice(0, 6).map((r) => r.playerId!).filter(Boolean);
+  const topIds = rows
+    .slice(0, 6)
+    .map((r) => r.playerId!)
+    .filter(Boolean);
   const buttons: InlineButton[][] = [];
   for (let i = 0; i < topIds.length; i += 3) {
-    buttons.push(topIds.slice(i, i + 3).map((id) => ({ text: '🔎 ' + id, callback_data: 'player:' + id })));
+    buttons.push(
+      topIds.slice(i, i + 3).map((id) => ({ text: '🔎 ' + id, callback_data: 'player:' + id })),
+    );
   }
   buttons.push([
     { text: '⚡ Trader Actions', callback_data: 'cmd:actions' },
@@ -1988,17 +2222,28 @@ function handleBetlogs(store: AuditBotStore, arg: string): BotResponse {
         );
       }
     }
-    return { parseMode: 'HTML', text: lines.join('\n'), replyMarkup: { inline_keyboard: [navRow, exportRow] } };
+    return {
+      parseMode: 'HTML',
+      text: lines.join('\n'),
+      replyMarkup: { inline_keyboard: [navRow, exportRow] },
+    };
   }
 
   if (mode === 'delays') {
     const unthrottled = store.playerBetlogMeta
-      .filter((p) => p.throttleStatus === 'unthrottled_sharp' || ((p.severity ?? 'none') !== 'none' && numVal(p.maxDelaySec) <= 5))
+      .filter(
+        (p) =>
+          p.throttleStatus === 'unthrottled_sharp' ||
+          ((p.severity ?? 'none') !== 'none' && numVal(p.maxDelaySec) <= 5),
+      )
       .sort((x, y) => numVal(y.profit) - numVal(x.profit))
       .slice(0, 10);
     const heavy = [...store.playerBetlogMeta]
       .filter((p) => numVal(p.maxDelaySec) >= 10)
-      .sort((x, y) => numVal(y.maxDelaySec) - numVal(x.maxDelaySec) || numVal(y.profit) - numVal(x.profit))
+      .sort(
+        (x, y) =>
+          numVal(y.maxDelaySec) - numVal(x.maxDelaySec) || numVal(y.profit) - numVal(x.profit),
+      )
       .slice(0, 10);
     const lines = [
       `⏱ <b>Live Hold / Bot-Delay Audit (${numVal(b.elevatedBotDelayPlayers)} ≥10s · ${numVal(b.heavyBotDelayPlayers)} ≥15s · ${numVal(b.unthrottledSharpWinners)} unthrottled 5s sharps)</b>`,
@@ -2016,7 +2261,11 @@ function handleBetlogs(store: AuditBotStore, arg: string): BotResponse {
         `• <code>${esc(p.playerId)}</code> (${esc(p.agent)}) — hold <b>${esc(p.minDelaySec)}–${esc(p.maxDelaySec)}s</b> · ${esc(p.tickets)}t · P&amp;L ${moneySigned(numVal(p.profit))} · suppRej ${esc(p.suppRejectedLegs)}`,
       );
     }
-    return { parseMode: 'HTML', text: lines.join('\n'), replyMarkup: { inline_keyboard: [navRow, exportRow] } };
+    return {
+      parseMode: 'HTML',
+      text: lines.join('\n'),
+      replyMarkup: { inline_keyboard: [navRow, exportRow] },
+    };
   }
 
   if (mode === 'slices') {
@@ -2026,17 +2275,28 @@ function handleBetlogs(store: AuditBotStore, arg: string): BotResponse {
         `• <b>${esc(s.sliceKey)}</b> — ${numVal(s.legs).toLocaleString('en-US')} legs (${esc(s.players)} players, ${esc(s.flaggedPlayers)} flagged) · Player P&amp;L <b>${moneySigned(numVal(s.playerProfit))}</b> (${pct(numVal(s.roi))} ROI) · hold ${numVal(s.avgDelaySec).toFixed(1)}s`,
       );
     }
-    return { parseMode: 'HTML', text: lines.join('\n'), replyMarkup: { inline_keyboard: [navRow, exportRow] } };
+    return {
+      parseMode: 'HTML',
+      text: lines.join('\n'),
+      replyMarkup: { inline_keyboard: [navRow, exportRow] },
+    };
   }
 
   if (mode === 'events') {
-    const lines = [`📜 <b>Deep Betlog, Profile-Switch &amp; Regrade Events (${store.betlogDeepEvents.length})</b>`, ''];
+    const lines = [
+      `📜 <b>Deep Betlog, Profile-Switch &amp; Regrade Events (${store.betlogDeepEvents.length})</b>`,
+      '',
+    ];
     for (const ev of store.betlogDeepEvents.slice(0, 14)) {
       lines.push(
         `• [<code>${esc(ev.eventKind)}</code>] <code>${esc(ev.playerId || '—')}</code> (${esc(ev.agent || '—')}) · ${(ev.timestampIso ?? '').slice(0, 16)}\n  ${esc((ev.detail ?? '').slice(0, 160))}`,
       );
     }
-    return { parseMode: 'HTML', text: lines.join('\n'), replyMarkup: { inline_keyboard: [navRow, exportRow] } };
+    return {
+      parseMode: 'HTML',
+      text: lines.join('\n'),
+      replyMarkup: { inline_keyboard: [navRow, exportRow] },
+    };
   }
 
   const lines = [
@@ -2065,7 +2325,11 @@ function handleBetlogs(store: AuditBotStore, arg: string): BotResponse {
       );
     }
   }
-  return { parseMode: 'HTML', text: lines.join('\n'), replyMarkup: { inline_keyboard: [navRow, exportRow] } };
+  return {
+    parseMode: 'HTML',
+    text: lines.join('\n'),
+    replyMarkup: { inline_keyboard: [navRow, exportRow] },
+  };
 }
 
 function handleMicrostructure(store: AuditBotStore, arg: string): BotResponse {
@@ -2074,7 +2338,8 @@ function handleMicrostructure(store: AuditBotStore, arg: string): BotResponse {
     .filter((p) => {
       if (!flt || flt === 'all') return true;
       if (flt === 'uncollared') return (p.collarStatus ?? '').includes('uncollared');
-      if (flt === 'ring') return (p.collarStatus ?? '').includes('ring') || Boolean(p.ringClusterId);
+      if (flt === 'ring')
+        return (p.collarStatus ?? '').includes('ring') || Boolean(p.ringClusterId);
       if (flt === 'maxers') return numVal(p.maxLimitShare) >= 0.7;
       return (
         (p.playerId ?? '').toLowerCase().includes(flt) ||
@@ -2125,7 +2390,11 @@ function handleForensics(store: AuditBotStore, arg: string): BotResponse {
   const q = arg.trim().toUpperCase();
   if (q) {
     const f = store.gsForensicById.get(q);
-    if (!f) return { parseMode: 'HTML', text: `No gsLive forensic row found for <code>${esc(arg)}</code>.` };
+    if (!f)
+      return {
+        parseMode: 'HTML',
+        text: `No gsLive forensic row found for <code>${esc(arg)}</code>.`,
+      };
     return {
       parseMode: 'HTML',
       text: [
@@ -2136,20 +2405,30 @@ function handleForensics(store: AuditBotStore, arg: string): BotResponse {
         `• Sizing &amp; Odds: Avg stake ${money(numVal(f.avgStake))} · HHI ${numVal(f.stakeHhi).toFixed(3)} · Avg/Med odds ${numVal(f.avgOdds).toFixed(2)} / ${numVal(f.medianOdds).toFixed(2)}`,
         `• Streaks &amp; Network: Max streak ${esc(f.longestWinStreak)}W (cur ${esc(f.currentWinStreak)}W) · ${esc(f.ipCount)} IPs · Grp <code>${esc(f.userGroupIds || '—')}</code> · Peers grp/IP ${esc(f.sameGroupFlaggedPeers)}/${esc(f.sameIpFlaggedPeers)} · Bot ${f.suspectedBot === 'true' ? '⚠️ YES' : 'no'}`,
       ].join('\n'),
-      replyMarkup: { inline_keyboard: [[{ text: '🔎 Full Unified Profile', callback_data: 'player:' + f.playerId }]] },
+      replyMarkup: {
+        inline_keyboard: [
+          [{ text: '🔎 Full Unified Profile', callback_data: 'player:' + f.playerId }],
+        ],
+      },
     };
   }
   const rows = [...store.playerForensics]
     .filter((r) => (r.severity ?? 'none') !== 'none')
     .sort((a, b) => numVal(b.profitExcludingTopWin) - numVal(a.profitExcludingTopWin))
     .slice(0, 14);
-  const lines = [`🔬 <b>Deep Player Forensics (${rows.length} flagged/watch of ${store.playerForensics.length})</b>`, ''];
+  const lines = [
+    `🔬 <b>Deep Player Forensics (${rows.length} flagged/watch of ${store.playerForensics.length})</b>`,
+    '',
+  ];
   for (const r of rows) {
     lines.push(
       `• <code>${esc(r.playerId)}</code> [${esc(r.severity)}] (${esc(r.agent)}) — Ex-top <b>${moneySigned(numVal(r.profitExcludingTopWin))}</b> (total ${moneySigned(numVal(r.profit))}, top ${pct(numVal(r.topWinShare))}) · Live ${pct(numVal(r.liveShare))} · Streak ${esc(r.longestWinStreak)}W · HHI ${numVal(r.stakeHhi).toFixed(2)}`,
     );
   }
-  lines.push('', 'Inspect one account via <code>/forensics EMM102</code> or <code>/player EMM102</code>.');
+  lines.push(
+    '',
+    'Inspect one account via <code>/forensics EMM102</code> or <code>/player EMM102</code>.',
+  );
   return { parseMode: 'HTML', text: lines.join('\n') };
 }
 
@@ -2164,7 +2443,10 @@ function handleMarkets(store: AuditBotStore, arg: string): BotResponse {
         (r.ruleKey ?? '').toLowerCase() === q,
     );
     if (!row) {
-      return { parseMode: 'HTML', text: `No market registry entry matched <code>${esc(arg)}</code>.` };
+      return {
+        parseMode: 'HTML',
+        text: `No market registry entry matched <code>${esc(arg)}</code>.`,
+      };
     }
     return {
       parseMode: 'HTML',
@@ -2193,11 +2475,16 @@ function handleMarkets(store: AuditBotStore, arg: string): BotResponse {
       `• [<code>${esc(r.marketId)}</code>] <b>${esc(r.description)}</b> (${r.supported === 'true' ? '✅' : '⚠️'} <code>${esc(r.ruleKey)}</code>) — ${numVal(r.observedLegs).toLocaleString('en-US')} legs · ${pct(numVal(r.coverageRate))} cov · ${esc(r.mismatches)} mismatch`,
     );
   }
-  lines.push('', 'Inspect any market via <code>/markets &lt;marketId&gt;</code> (e.g. <code>/markets 6</code>).');
+  lines.push(
+    '',
+    'Inspect any market via <code>/markets &lt;marketId&gt;</code> (e.g. <code>/markets 6</code>).',
+  );
   return {
     parseMode: 'HTML',
     text: lines.join('\n'),
-    replyMarkup: { inline_keyboard: [[{ text: '📥 Market Registry CSV', callback_data: 'export:markets' }]] },
+    replyMarkup: {
+      inline_keyboard: [[{ text: '📥 Market Registry CSV', callback_data: 'export:markets' }]],
+    },
   };
 }
 
@@ -2226,7 +2513,10 @@ function handleClusters(store: AuditBotStore): BotResponse {
   const clusters = [...byEvent.entries()]
     .filter(([, v]) => v.count >= 2)
     .sort((a, b) => b[1].high - a[1].high || b[1].count - a[1].count);
-  const lines = [`🛰 <b>Multi-Issue Event Incident Clusters (${clusters.length} events with ≥2 flags)</b>`, ''];
+  const lines = [
+    `🛰 <b>Multi-Issue Event Incident Clusters (${clusters.length} events with ≥2 flags)</b>`,
+    '',
+  ];
   for (const [eid, c] of clusters.slice(0, 14)) {
     const codes = [...c.codes.entries()]
       .sort((a, b) => b[1] - a[1])
@@ -2244,7 +2534,11 @@ function handleClv(store: AuditBotStore): BotResponse {
   const c = store.clvSummary;
   const topMove = [...store.priceMovement]
     .filter((r) => numVal(r.legs) >= 10)
-    .sort((a, b) => numVal(b.positiveMovementShare) - numVal(a.positiveMovementShare) || numVal(b.legs) - numVal(a.legs))
+    .sort(
+      (a, b) =>
+        numVal(b.positiveMovementShare) - numVal(a.positiveMovementShare) ||
+        numVal(b.legs) - numVal(a.legs),
+    )
     .slice(0, 12);
   const lines = [
     '📈 <b>CLV Coverage &amp; Opening-to-Accepted Price Movement Proxy</b>',
@@ -2315,7 +2609,9 @@ function handlePredictions(store: AuditBotStore): BotResponse {
   return {
     parseMode: 'HTML',
     text: lines.join('\n'),
-    replyMarkup: { inline_keyboard: [[{ text: '📥 Predictions CSV', callback_data: 'export:predictions' }]] },
+    replyMarkup: {
+      inline_keyboard: [[{ text: '📥 Predictions CSV', callback_data: 'export:predictions' }]],
+    },
   };
 }
 
@@ -2392,10 +2688,7 @@ function handleSearch(store: AuditBotStore, arg: string, ctx: BotRouteContext = 
     for (const p of store.fantasy402Players) {
       const pid = p.playerId ?? '';
       if (!pid || seenPlayers.has(pid.toUpperCase())) continue;
-      if (
-        pid.toLowerCase().includes(needle) ||
-        (p.agent ?? '').toLowerCase().includes(needle)
-      ) {
+      if (pid.toLowerCase().includes(needle) || (p.agent ?? '').toLowerCase().includes(needle)) {
         seenPlayers.add(pid.toUpperCase());
         playerHits.push(
           `• <code>${esc(pid)}</code> [F402/${esc(p.crossDomainSeverity || 'none')}] (${esc(p.agent)}) · Open risk <b>${money(numVal(p.openRisk))}</b> · ${esc(p.flagsCount || 0)} flags`,
@@ -2405,7 +2698,11 @@ function handleSearch(store: AuditBotStore, arg: string, ctx: BotRouteContext = 
     }
   }
   const profileHits = store.profileTemplates
-    .filter((p) => (p.profile ?? '').toLowerCase().includes(needle) || (p.topWinningPlayer ?? '').toLowerCase().includes(needle))
+    .filter(
+      (p) =>
+        (p.profile ?? '').toLowerCase().includes(needle) ||
+        (p.topWinningPlayer ?? '').toLowerCase().includes(needle),
+    )
     .slice(0, 5)
     .map(
       (p) =>
@@ -2422,21 +2719,39 @@ function handleSearch(store: AuditBotStore, arg: string, ctx: BotRouteContext = 
     ...store.linkageClusters
       .filter((c) => Object.values(c).join(' ').toLowerCase().includes(needle))
       .slice(0, 4)
-      .map((c) => `• <b>${esc(c.clusterId)}</b>: <code>${esc((c.members ?? '').replaceAll(';', ', '))}</code> (${moneySigned(numVal(c.combinedProfit))})`),
+      .map(
+        (c) =>
+          `• <b>${esc(c.clusterId)}</b>: <code>${esc((c.members ?? '').replaceAll(';', ', '))}</code> (${moneySigned(numVal(c.combinedProfit))})`,
+      ),
     ...store.ppmCoBetChains
       .filter((c) => Object.values(c).join(' ').toLowerCase().includes(needle))
       .slice(0, 4)
-      .map((c) => `• <b>${esc(c.chainId)}</b>: <code>${esc(c.firingSummary)}</code> (${moneySigned(numVal(c.combinedProfit))})`),
+      .map(
+        (c) =>
+          `• <b>${esc(c.chainId)}</b>: <code>${esc(c.firingSummary)}</code> (${moneySigned(numVal(c.combinedProfit))})`,
+      ),
   ];
   const ipHits = [
     ...store.ppmCoBetLinks
-      .filter((r) => ((r.dedicatedSharedIps ?? '') + ';' + (r.relaySharedIps ?? '')).toLowerCase().includes(needle))
+      .filter((r) =>
+        ((r.dedicatedSharedIps ?? '') + ';' + (r.relaySharedIps ?? ''))
+          .toLowerCase()
+          .includes(needle),
+      )
       .slice(0, 4)
-      .map((r) => `• [PPM] <code>${esc(r.sharpPlayerId)}</code> ↔ <code>${esc(r.peerPlayerId)}</code> · <code>${esc(r.dedicatedSharedIps || r.relaySharedIps)}</code>`),
+      .map(
+        (r) =>
+          `• [PPM] <code>${esc(r.sharpPlayerId)}</code> ↔ <code>${esc(r.peerPlayerId)}</code> · <code>${esc(r.dedicatedSharedIps || r.relaySharedIps)}</code>`,
+      ),
     ...store.linkageEdges
-      .filter((e) => ((e.dedicatedIps ?? '') + ';' + (e.relayIps ?? '')).toLowerCase().includes(needle))
+      .filter((e) =>
+        ((e.dedicatedIps ?? '') + ';' + (e.relayIps ?? '')).toLowerCase().includes(needle),
+      )
       .slice(0, 4)
-      .map((e) => `• [gsLive] <code>${esc(e.playerA)}</code> ↔ <code>${esc(e.playerB)}</code> · <code>${esc(e.dedicatedIps || e.relayIps)}</code>`),
+      .map(
+        (e) =>
+          `• [gsLive] <code>${esc(e.playerA)}</code> ↔ <code>${esc(e.playerB)}</code> · <code>${esc(e.dedicatedIps || e.relayIps)}</code>`,
+      ),
   ];
   const marketHits = store.marketRegistry
     .filter(
@@ -2446,7 +2761,10 @@ function handleSearch(store: AuditBotStore, arg: string, ctx: BotRouteContext = 
         (m.ruleKey ?? '').toLowerCase().includes(needle),
     )
     .slice(0, 5)
-    .map((m) => `• [<code>${esc(m.marketId)}</code>] ${esc(m.description)} (<code>${esc(m.ruleKey)}</code>, ${esc(m.observedLegs)} legs)`);
+    .map(
+      (m) =>
+        `• [<code>${esc(m.marketId)}</code>] ${esc(m.description)} (<code>${esc(m.ruleKey)}</code>, ${esc(m.observedLegs)} legs)`,
+    );
 
   const lines = [`🔎 <b>Universal Search: <code>${esc(q)}</code></b>`];
   if (playerHits.length) lines.push('', '<b>Players</b>', ...playerHits);
@@ -2461,9 +2779,12 @@ function handleSearch(store: AuditBotStore, arg: string, ctx: BotRouteContext = 
   const topIds = [...seenPlayers].slice(0, 6);
   const buttons: InlineButton[][] = [];
   for (let i = 0; i < topIds.length; i += 3) {
-    buttons.push(topIds.slice(i, i + 3).map((id) => ({ text: '🔎 ' + id, callback_data: 'player:' + id })));
+    buttons.push(
+      topIds.slice(i, i + 3).map((id) => ({ text: '🔎 ' + id, callback_data: 'player:' + id })),
+    );
   }
-  if (!buttons.length) return { parseMode: 'HTML', text: lines.join('\n'), replyMarkup: mainMenuKeyboard(ctx) };
+  if (!buttons.length)
+    return { parseMode: 'HTML', text: lines.join('\n'), replyMarkup: mainMenuKeyboard(ctx) };
   return { parseMode: 'HTML', text: lines.join('\n'), replyMarkup: { inline_keyboard: buttons } };
 }
 
@@ -2504,8 +2825,7 @@ function groupSettingsKeyboard(
       },
       ...AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => ({
         text:
-          (domain === adapter.spec.id ? '✓ ' : '') +
-          `${adapter.spec.emoji} ${adapter.spec.label}`,
+          (domain === adapter.spec.id ? '✓ ' : '') + `${adapter.spec.emoji} ${adapter.spec.label}`,
         callback_data: 'cmd:domain ' + adapter.spec.id,
       })),
     ],
@@ -2535,7 +2855,7 @@ function handleGroup(ctx: BotRouteContext = {}): BotResponse {
       : '';
     extra.push(
       '',
-      '<b>This group\'s Q&amp;A settings:</b>',
+      "<b>This group's Q&amp;A settings:</b>",
       `• Mode: <code>${current.qaMode}</code> · Default domain: ${groupDomainLabel(current.defaultDomain)} (<code>${current.defaultDomain}</code>)`,
       `• Alerts: ${current.alertsEnabled ? '🔔 on' : '🔕 off'} · Questions answered: <b>${current.questionCount}</b>${last}`,
     );
@@ -2655,7 +2975,9 @@ function handleGroupDomain(arg: string, ctx: BotRouteContext = {}): BotResponse 
   const title = ctx.chatTitle || `Group ${ctx.chatId ?? ''}`;
   const examples =
     parsed === 'all'
-      ? ['<code>top gsLive alerts</code> · <code>top gsBuilder +EV markets</code> · <code>fantasy402 flags</code>']
+      ? [
+          '<code>top gsLive alerts</code> · <code>top gsBuilder +EV markets</code> · <code>fantasy402 flags</code>',
+        ]
       : [
           `<code>${
             parsed === 'gslive'
@@ -2701,7 +3023,11 @@ function handleDisconnectGroup(ctx: BotRouteContext = {}): BotResponse {
   };
 }
 
-function handleAskQuestion(store: AuditBotStore, rawQuestion: string, ctx: BotRouteContext = {}): BotResponse {
+function handleAskQuestion(
+  store: AuditBotStore,
+  rawQuestion: string,
+  ctx: BotRouteContext = {},
+): BotResponse {
   const cleaned = stripBotMention(rawQuestion, ctx.botUsername);
   if (!cleaned) {
     return {
@@ -2776,7 +3102,11 @@ function handleStatus(store: AuditBotStore, ctx: BotRouteContext = {}): BotRespo
   return { parseMode: 'HTML', text: lines.join('\n'), replyMarkup: mainMenuKeyboard(ctx) };
 }
 
-function handleSmartSearch(store: AuditBotStore, raw: string, ctx: BotRouteContext = {}): BotResponse {
+function handleSmartSearch(
+  store: AuditBotStore,
+  raw: string,
+  ctx: BotRouteContext = {},
+): BotResponse {
   const text = raw.trim();
   const upper = text.toUpperCase();
   if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(text)) {
@@ -2788,10 +3118,17 @@ function handleSmartSearch(store: AuditBotStore, raw: string, ctx: BotRouteConte
       store.ppmCoBetChains.some((c) => (c.chainId ?? '').toUpperCase() === upper);
     return exactMatch ? handleSearch(store, upper, ctx) : handleChains(store, ctx);
   }
-  if (/^(AGENT_|PLAYER_)/i.test(text) && store.profileTemplates.some((p) => (p.profile ?? '').toUpperCase() === upper)) {
+  if (
+    /^(AGENT_|PLAYER_)/i.test(text) &&
+    store.profileTemplates.some((p) => (p.profile ?? '').toUpperCase() === upper)
+  ) {
     return handleSearch(store, upper, ctx);
   }
-  if (store.ppmPlayerById.has(upper) || store.gsPlayerById.has(upper) || store.fantasy402PlayerById.has(upper)) {
+  if (
+    store.ppmPlayerById.has(upper) ||
+    store.gsPlayerById.has(upper) ||
+    store.fantasy402PlayerById.has(upper)
+  ) {
     return handlePlayer(store, upper, ctx);
   }
   if (
@@ -2815,7 +3152,16 @@ function handleSmartSearch(store: AuditBotStore, raw: string, ctx: BotRouteConte
         `• Co-Bet evidence plays on this event: <b>${plays.length}</b>`,
       ].join('\n'),
       replyMarkup: plays.length
-        ? { inline_keyboard: [[{ text: '📋 View Co-Bet Plays on Event', callback_data: 'plays:' + evMatch.eventId }]] }
+        ? {
+            inline_keyboard: [
+              [
+                {
+                  text: '📋 View Co-Bet Plays on Event',
+                  callback_data: 'plays:' + evMatch.eventId,
+                },
+              ],
+            ],
+          }
         : undefined,
     };
   }
@@ -2838,7 +3184,9 @@ export function routeBotMessage(
     const looksLikeQuestion =
       cleaned.includes('?') ||
       cleaned.split(/\s+/).length >= 3 ||
-      /^(why|who|what|how|where|when|which|show|explain|compare|check|tell|list|find|top)\b/i.test(cleaned);
+      /^(why|who|what|how|where|when|which|show|explain|compare|check|tell|list|find|top)\b/i.test(
+        cleaned,
+      );
     if (looksLikeQuestion) {
       return handleAskQuestion(store, cleaned, ctx);
     }

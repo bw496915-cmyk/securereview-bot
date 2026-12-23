@@ -89,7 +89,12 @@ function rawBet(overrides: Partial<RawBet> = {}): RawBet {
   };
 }
 
-const auditOpts = { dataDir: 'unused', outDir: 'unused', minTicketsForPlayer: 10, minTicketsForMarket: 20 };
+const auditOpts = {
+  dataDir: 'unused',
+  outDir: 'unused',
+  minTicketsForPlayer: 10,
+  minTicketsForMarket: 20,
+};
 
 function makeTickets(
   playerId: string,
@@ -105,7 +110,7 @@ function makeTickets(
     const baseSec = 1797138000 + i * 120;
     const raws: RawBet[] = Array.from({ length: legCount }, (_, j) => {
       legSeq += 1;
-      const mId = (5 + (j % 2)) === 5 ? '5' : '6';
+      const mId = 5 + (j % 2) === 5 ? '5' : '6';
       return rawBet({
         id: `leg-${legSeq}`,
         betGroupId: `${playerId}-g${i}`,
@@ -246,8 +251,14 @@ function ppmCsv(
 describe('audit & pattern scope regressions (wrong/mis-scoped rules fixed)', () => {
   test('patterns.ts: share/HHI tags require >=5 tickets and HHI elevated over uniform baseline', () => {
     const oneParlay = makeTickets('ONEPAR', [{ bet: 100, odds: 4, win: true, legs: 2 }]);
-    const par6 = makeTickets('PAR6', Array.from({ length: 5 }, () => ({ bet: 100, odds: 3, win: true, legs: 2 })));
-    const uniform5 = makeTickets('UNIF5', Array.from({ length: 5 }, () => ({ bet: 100, odds: 2, win: false })));
+    const par6 = makeTickets(
+      'PAR6',
+      Array.from({ length: 5 }, () => ({ bet: 100, odds: 3, win: true, legs: 2 })),
+    );
+    const uniform5 = makeTickets(
+      'UNIF5',
+      Array.from({ length: 5 }, () => ({ bet: 100, odds: 2, win: false })),
+    );
     const skew5 = makeTickets(
       'SKEW5',
       [500, 50, 50, 50, 50].map((bet) => ({ bet, odds: 2, win: false })),
@@ -361,7 +372,18 @@ describe('audit & pattern scope regressions (wrong/mis-scoped rules fixed)', () 
     );
     // 16 legs with profitZ ~3.4 but topWinShare ~0.82 -> single big hit dominating
     const skewRows = [
-      { player: 'BIGONE', ticket: 'S0', group: 'SG0', id: 'SID0', risk: '100', toWin: '900', result: '900', ev: '-10', price: '900', state: 'win' },
+      {
+        player: 'BIGONE',
+        ticket: 'S0',
+        group: 'SG0',
+        id: 'SID0',
+        risk: '100',
+        toWin: '900',
+        result: '900',
+        ev: '-10',
+        price: '900',
+        state: 'win',
+      },
       ...Array.from({ length: 5 }, (_, i) => ({
         player: 'BIGONE',
         ticket: `S${i + 1}`,
@@ -426,7 +448,12 @@ describe('audit & pattern scope regressions (wrong/mis-scoped rules fixed)', () 
         state: 'lose',
       })),
     ]);
-    const gsBase = playerScoreOf(makeTickets('WATCHOV', Array.from({ length: 12 }, () => ({ bet: 100, odds: 2, win: false }))));
+    const gsBase = playerScoreOf(
+      makeTickets(
+        'WATCHOV',
+        Array.from({ length: 12 }, () => ({ bet: 100, odds: 2, win: false })),
+      ),
+    );
     const gsPeers: PlayerScore[] = [
       { ...gsBase, playerId: 'WATCHOV', severity: 'watch', profit: 0 },
       { ...gsBase, playerId: 'LOWOV', severity: 'low', profit: 200 },
@@ -454,7 +481,12 @@ describe('audit & pattern scope regressions (wrong/mis-scoped rules fixed)', () 
     // Give NONMAX positive overall profit for collar_evasion_ring trigger test:
     const nonMaxTickets = nonMax.map((t, i) => ({ ...t, groupResult: i < 2 ? 30 : t.groupResult }));
     const scores = [
-      { ...playerScoreOf(nonMaxTickets), playerId: 'NONMAX', profit: 120, severity: 'none' as const },
+      {
+        ...playerScoreOf(nonMaxTickets),
+        playerId: 'NONMAX',
+        profit: 120,
+        severity: 'none' as const,
+      },
     ];
     const link = emptyLinkage([{ id: 'RING-1', members: 'NONMAX;THROTTLED' }]);
     const micro = buildMicrostructureReport(nonMaxTickets, scores, link);
@@ -465,21 +497,29 @@ describe('audit & pattern scope regressions (wrong/mis-scoped rules fixed)', () 
     // THROTTLED: severity 'watch' -> should NOT get unthrottled_sharp
     // WATCHP: severity 'none' ring member -> should NOT get unthrottled_sharp
     const liveTicks = (pid: string): NormalizedTicket[] =>
-      makeTickets(pid, Array.from({ length: 8 }, (_, i) => ({ bet: 100, odds: 2, win: i < 5 }))).map((t) => ({
+      makeTickets(
+        pid,
+        Array.from({ length: 8 }, (_, i) => ({ bet: 100, odds: 2, win: i < 5 })),
+      ).map((t) => ({
         ...t,
         legs: t.legs.map((l) => ({ ...l, live: true, delay: 5 })),
       }));
     const wTicks = liveTicks('WATCHP');
     const nTicks = liveTicks('NONEP');
-    const sW = { ...playerScoreOf(wTicks), playerId: 'WATCHP', severity: 'watch' as const, profit: 300 };
-    const sN = { ...playerScoreOf(nTicks), playerId: 'NONEP', severity: 'none' as const, profit: 300 };
+    const sW = {
+      ...playerScoreOf(wTicks),
+      playerId: 'WATCHP',
+      severity: 'watch' as const,
+      profit: 300,
+    };
+    const sN = {
+      ...playerScoreOf(nTicks),
+      playerId: 'NONEP',
+      severity: 'none' as const,
+      profit: 300,
+    };
     const link2 = emptyLinkage([{ id: 'RING-2', members: 'NONEP;OTHERP' }]);
-    const betlog = buildBetlogMetaReport(
-      [...wTicks, ...nTicks],
-      [sW, sN],
-      emptyLoaded(),
-      link2,
-    );
+    const betlog = buildBetlogMetaReport([...wTicks, ...nTicks], [sW, sN], emptyLoaded(), link2);
     const wMeta = betlog.players.find((p) => p.playerId === 'WATCHP')!;
     const nMeta = betlog.players.find((p) => p.playerId === 'NONEP')!;
     expect(wMeta.throttleStatus).not.toBe('unthrottled_sharp');
@@ -487,9 +527,16 @@ describe('audit & pattern scope regressions (wrong/mis-scoped rules fixed)', () 
 
     // Positive control: low/medium/high severity on live legs with 5s hold DOES get unthrottled_sharp
     const lTicks = liveTicks('LOWP');
-    const sL = { ...playerScoreOf(lTicks), playerId: 'LOWP', severity: 'low' as const, profit: 300 };
+    const sL = {
+      ...playerScoreOf(lTicks),
+      playerId: 'LOWP',
+      severity: 'low' as const,
+      profit: 300,
+    };
     const bLow = buildBetlogMetaReport(lTicks, [sL], emptyLoaded());
-    expect(bLow.players.find((p) => p.playerId === 'LOWP')!.throttleStatus).toBe('unthrottled_sharp');
+    expect(bLow.players.find((p) => p.playerId === 'LOWP')!.throttleStatus).toBe(
+      'unthrottled_sharp',
+    );
   });
 
   test('fantasy402.ts: customer-targeted vs context flags, volumeDiffers & watch peer never inflate crossDomainSeverity', () => {
@@ -500,11 +547,37 @@ describe('audit & pattern scope regressions (wrong/mis-scoped rules fixed)', () 
         sourceUrl: 'https://bridge.test',
         liveWagers: {
           wagers: [
-            { wagerNumber: 'W1', customerId: 'VELONLY', amountWagered: 10000, volumeAmount: 9000, writer: 'internet' },
-            { wagerNumber: 'W2', customerId: 'PEERWATCH', amountWagered: 10000, writer: 'internet' },
-            { wagerNumber: 'W3', customerId: 'CLONE_WATCH', amountWagered: 10000, writer: 'internet' },
-            { wagerNumber: 'W4', customerId: 'CLONE_LOW', amountWagered: 10000, writer: 'internet' },
-            { wagerNumber: 'W5', customerId: 'CLEAN_OVERLAP', amountWagered: 10000, writer: 'internet' },
+            {
+              wagerNumber: 'W1',
+              customerId: 'VELONLY',
+              amountWagered: 10000,
+              volumeAmount: 9000,
+              writer: 'internet',
+            },
+            {
+              wagerNumber: 'W2',
+              customerId: 'PEERWATCH',
+              amountWagered: 10000,
+              writer: 'internet',
+            },
+            {
+              wagerNumber: 'W3',
+              customerId: 'CLONE_WATCH',
+              amountWagered: 10000,
+              writer: 'internet',
+            },
+            {
+              wagerNumber: 'W4',
+              customerId: 'CLONE_LOW',
+              amountWagered: 10000,
+              writer: 'internet',
+            },
+            {
+              wagerNumber: 'W5',
+              customerId: 'CLEAN_OVERLAP',
+              amountWagered: 10000,
+              writer: 'internet',
+            },
           ],
           flags: [
             { rule: 'velocity_market', severity: 'notice', wagerNumbers: ['W1'] },
@@ -545,9 +618,10 @@ describe('audit & pattern scope regressions (wrong/mis-scoped rules fixed)', () 
     expect(cleanConn?.kind).toBe('player_overlap');
 
     // Legacy row fallback (no customerFlagsCount column) derives from flagRules
-    expect(
-      getF402FlagCounts({ flagsCount: 2, flagRules: 'velocity_market;clone_bet' }),
-    ).toEqual({ customer: 1, context: 1 });
+    expect(getF402FlagCounts({ flagsCount: 2, flagRules: 'velocity_market;clone_bet' })).toEqual({
+      customer: 1,
+      context: 1,
+    });
   });
 
   test('player-explainer: watch-only severity and context-only F402 flags do not set isFlagged / red alert banner', async () => {
@@ -601,4 +675,3 @@ describe('audit & pattern scope regressions (wrong/mis-scoped rules fixed)', () 
     expect(v.reasons.map((r) => r.label).join(' ')).toContain('market-flow context only');
   });
 });
-
