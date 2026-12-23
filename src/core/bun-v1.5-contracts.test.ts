@@ -34,8 +34,7 @@ describe('Bun v1.5.0 API behavioral contracts', () => {
     const pBytes = missing.bytes();
     expect(pText).toBeInstanceOf(Promise);
     expect(pBytes).toBeInstanceOf(Promise);
-    await expect(pText).rejects.toThrow();
-    await expect(pBytes).rejects.toThrow();
+    await Promise.all([expect(pText).rejects.toThrow(), expect(pBytes).rejects.toThrow()]);
   });
 
   test('Bun.Archive.write(*.zip) writes ZIP magic and rejects trailing-slash file entries', async () => {
