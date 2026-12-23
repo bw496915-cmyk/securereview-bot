@@ -641,4 +641,133 @@ describe('Mini App MCP endpoints', () => {
     const json = (await res.json()) as { error: string };
     expect(json.error).toContain('HTTP 500');
   });
+
+  test('supports /mcp probe, cf, portal, and sportsdesk (gslive/r2/search) bot commands and extended Mini App MCP APIs', async () => {
+    const mcpEnv = {
+      SPORTSDESK_CF_ACCESS_CLIENT_ID: 'cid',
+      SPORTSDESK_CF_ACCESS_CLIENT_SECRET: 'sec',
+      CLOUDFLARE_API_TOKEN: 'cf-tok',
+    };
+    const rpcFetch = makeRpcFetch({
+      tools: [
+        { name: 'gslive_tally_summary', description: 'Read gsLive tally' },
+        { name: 'r2_list_reports', description: 'List R2 keys' },
+      ],
+      toolResult: (name, args) => {
+        if (name === 'search_cloudflare_documentation') {
+          return {
+            content: [
+              {
+                type: 'text',
+                text: '<result><url>https://developers.cloudflare.com/access</url><title>Access Service Tokens</title><text>Use CF-Access-Client-Id headers.</text></result>',
+              },
+            ],
+          };
+        }
+        if (name === 'portal_list_servers') {
+          return {
+            content: [{ type: 'text', text: 'Available MCP Servers:\n- desk (Desk) - enabled' }],
+          };
+        }
+        return {
+          content: [{ type: 'text', text: JSON.stringify({ tool: name, args, keys: ['a.json'] }) }],
+        };
+      },
+    });
+
+    const probeRes = await handleMcpCommandAsync(
+      'probe sportsdesk',
+      {},
+      { env: mcpEnv, fetch: rpcFetch },
+    );
+    expect(probeRes.text).toContain('Live MCP Probe');
+    expect(probeRes.text).toContain('bookdeskops');
+
+    const cfRes = await handleMcpCommandAsync('cf status', {}, { env: mcpEnv, fetch: rpcFetch });
+    expect(cfRes.text).toContain('Cloudflare MCP Stack Status');
+
+    const portalRes = await handleMcpCommandAsync(
+      'portal list',
+      {},
+      { env: mcpEnv, fetch: rpcFetch },
+    );
+    expect(portalRes.text).toContain('Cloudflare MCP Portal Upstreams');
+    expect(portalRes.text).toContain('desk');
+
+    const gsTallyRes = await handleMcpCommandAsync(
+      'sportsdesk gslive',
+      {},
+      { env: mcpEnv, fetch: rpcFetch },
+    );
+    expect(gsTallyRes.text).toContain('gsLive Tally');
+
+    const r2Res = await handleMcpCommandAsync(
+      'sportsdeskmcp r2 f402',
+      {},
+      { env: mcpEnv, fetch: rpcFetch },
+    );
+    expect(r2Res.text).toContain('R2 Ops Reports Bucket');
+
+    const store = await loadTestStore();
+    const handler = createMiniAppFetchHandler({
+      getStore: () => store,
+      getWatchlist: () => [],
+      addWatch: (id) => Promise.resolve([id]),
+      removeWatch: () => Promise.resolve([]),
+      runAuditAndReload: () => Promise.resolve(),
+      mcpEnv,
+      mcpFetch: rpcFetch,
+    });
+
+    const probed = await handler(new Request('http://localhost/api/mcp?probe=1'));
+    expect(probed.status).toBe(200);
+    const probedJson = (await probed.json()) as {
+      probed: boolean;
+      servers: Array<{ id: string; probe?: { ok: boolean; toolCount?: number } }>;
+    };
+    expect(probedJson.probed).toBe(true);
+    expect(probedJson.servers.find((s) => s.id === 'bookdeskops')?.probe?.ok).toBe(true);
+
+    const toolsRes = await handler(new Request('http://localhost/api/mcp/tools?server=sportsdesk'));
+    expect(toolsRes.status).toBe(200);
+    expect(((await toolsRes.json()) as { server: string; tools: unknown[] }).server).toBe(
+      'bookdeskops',
+    );
+
+    const callRes = await handler(
+      new Request('http://localhost/api/mcp/call', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          server: 'sportsdesk',
+          tool: 'r2_list_reports',
+          arguments: { prefix: 'f402' },
+        }),
+      }),
+    );
+    expect(callRes.status).toBe(200);
+    expect(((await callRes.json()) as { ok: boolean; server: string }).server).toBe('bookdeskops');
+
+    const docsRes = await handler(
+      new Request('http://localhost/api/mcp/docs', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ query: 'Access service token' }),
+      }),
+    );
+    expect(docsRes.status).toBe(200);
+    expect(((await docsRes.json()) as { chunks: Array<{ title: string }> }).chunks[0]?.title).toBe(
+      'Access Service Tokens',
+    );
+
+    const sdRes = await handler(new Request('http://localhost/api/mcp/sportsdesk?op=gslive'));
+    expect(sdRes.status).toBe(200);
+    expect(((await sdRes.json()) as { tool: string }).tool).toBe('gslive_tally_summary');
+
+    const portalApiRes = await handler(new Request('http://localhost/api/mcp/portal?op=list'));
+    expect(portalApiRes.status).toBe(200);
+    expect(((await portalApiRes.json()) as { servers: Array<{ id: string }> }).servers[0]?.id).toBe(
+      'desk',
+    );
+  });
 });

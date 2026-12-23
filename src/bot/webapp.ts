@@ -1,9 +1,16 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { existsSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
 import { extname, normalize, resolve } from 'node:path';
 import { safeFileName } from '../audit/html.ts';
-import { renderAppIconImage, renderDomainBadgeImage } from '../audit/domain-art.ts';
+import { resolveAuditPolicy, tierForScore } from '../audit/policy.ts';
+import {
+  matchesIfNoneMatch,
+  renderAppIconImage,
+  renderDomainBadgeImage,
+  type BadgeImageFormat,
+} from '../audit/domain-art.ts';
 import {
   AUDIT_DOMAIN_BRANDING,
   AUDIT_DOMAIN_LIST,
@@ -13,7 +20,23 @@ import {
   managerToolsBetHistoryUrl,
   normalizeAuditDomain,
 } from '../audit/domains.ts';
-import { askDeepWiki, isValidRepoName } from '../mcp/client.ts';
+import {
+  askDeepWiki,
+  callBookdeskOpsTool,
+  callMcpTool,
+  extractMcpText,
+  isValidRepoName,
+  listMcpTools,
+  listPortalServers,
+  probeMcpServer,
+  searchCloudflareDocs,
+  searchPortalTools,
+  togglePortalServer,
+} from '../mcp/client.ts';
+import {
+  defaultConnectionAuditReportPath,
+  runCloudflareConnectionAudit,
+} from '../mcp/cloudflare-audit.ts';
 import { AUDIT_TOOL_DEFINITIONS } from '../audit/audit-tool-definitions.ts';
 import {
   AuditToolInputError,
@@ -23,11 +46,12 @@ import {
   querySliceAnalytics,
 } from '../audit/audit-tools.ts';
 import { baseStemOf } from '../audit/profiling-data.ts';
-import { mcpCatalog } from '../mcp/registry.ts';
+import { explainWhySharp, findSharpLookalikes } from '../audit/lookalikes.ts';
+import { findMcpServer, mcpCatalog, mcpStatusView, resolveMcpServers } from '../mcp/registry.ts';
 import type { McpEnv } from '../mcp/types.ts';
 import { buildMiniAppHtml } from './miniapp-html.ts';
 import { buildCustomerFlagBreakdown } from './player-explainer.ts';
-import type { AuditBotStore, CsvRecord } from './store.ts';
+import { applyConnectionAuditReport, type AuditBotStore, type CsvRecord } from './store.ts';
 
 export function verifyTelegramInitData(initData: string, botToken: string): boolean {
   if (!initData || !botToken) return false;
@@ -123,6 +147,44 @@ function json(data: unknown, status = 200): Response {
   });
 }
 
+function parseOptionalQueryNumber(raw: string | null): number | undefined {
+  if (raw === null) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function resolveBrandFormat(ext: string, queryFmt: string): BadgeImageFormat {
+  const rawFormat = ext || queryFmt || 'png';
+  if (rawFormat === 'jpg' || rawFormat === 'jpeg') return 'jpeg';
+  if (rawFormat === 'webp') return 'webp';
+  return 'png';
+}
+
+function brandImageResponse(
+  req: Request,
+  image: { bytes: Uint8Array; contentType: string; etag: string },
+): Response {
+  const baseHeaders: Record<string, string> = {
+    'cache-control': 'public, max-age=3600, stale-while-revalidate=86400',
+    etag: image.etag,
+    'x-content-type-options': 'nosniff',
+  };
+  if (matchesIfNoneMatch(req.headers.get('if-none-match'), image.etag)) {
+    return new Response(null, { status: 304, headers: baseHeaders });
+  }
+  const fullHeaders: Record<string, string> = {
+    ...baseHeaders,
+    'content-type': image.contentType,
+    'content-length': String(image.bytes.byteLength),
+  };
+  if (req.method === 'HEAD') {
+    return new Response(null, { status: 200, headers: fullHeaders });
+  }
+  return new Response(new Uint8Array(image.bytes), { headers: fullHeaders });
+}
+
 function mimeOf(filePath: string): string {
   const ext = extname(filePath).toLowerCase();
   if (ext === '.html') return 'text/html; charset=utf-8';
@@ -182,21 +244,33 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
       });
     }
 
-    if (
-      pathname === '/brand/icon' ||
-      pathname === '/brand/icon.png' ||
-      pathname === '/brand/icon.webp'
-    ) {
-      const format = pathname.endsWith('.webp') ? 'webp' : 'png';
+    const iconMatch = /^\/brand\/icon(?:\.(png|webp|jpe?g))?$/i.exec(pathname);
+    if (iconMatch) {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
+      }
+      const ext = (iconMatch[1] ?? '').toLowerCase();
+      const format = resolveBrandFormat(ext, (url.searchParams.get('format') ?? '').toLowerCase());
       const icon = await renderAppIconImage({
         format,
-        size: Number(url.searchParams.get('size') ?? 256),
+        size: parseOptionalQueryNumber(url.searchParams.get('size')),
       });
-      const headers = { 'cache-control': 'public, max-age=3600', etag: icon.etag };
-      if (req.headers.get('if-none-match') === icon.etag)
-        return new Response(null, { status: 304, headers });
-      return new Response(new Uint8Array(icon.bytes), {
-        headers: { ...headers, 'content-type': icon.contentType },
+      return brandImageResponse(req, icon);
+    }
+
+    if (pathname === '/manifest.webmanifest') {
+      return json({
+        name: 'Securereview Audit Bot',
+        short_name: 'Audit Bot',
+        description: 'Cross-domain sportsbook audit Mini App and customer triage console',
+        start_url: '/',
+        display: 'standalone',
+        background_color: '#0c0f15',
+        theme_color: '#0f172a',
+        icons: [
+          { src: '/brand/icon.png?size=192', sizes: '192x192', type: 'image/png' },
+          { src: '/brand/icon.png?size=512', sizes: '512x512', type: 'image/png' },
+        ],
       });
     }
 
@@ -204,29 +278,18 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
       pathname,
     );
     if (brandMatch) {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
+      }
       const rawDomain = brandMatch[1]!;
       const ext = (brandMatch[2] ?? '').toLowerCase();
-      const queryFmt = (url.searchParams.get('format') ?? '').toLowerCase();
-      const rawFormat = ext || queryFmt || 'png';
-      const format =
-        rawFormat === 'jpg' || rawFormat === 'jpeg'
-          ? 'jpeg'
-          : rawFormat === 'webp'
-            ? 'webp'
-            : 'png';
-      const size = Number(url.searchParams.get('size') ?? 256);
-      const rendered = await renderDomainBadgeImage(rawDomain, { format, size });
-      if (!rendered) return json({ error: 'Unknown brand domain' }, 404);
-      const cacheHeaders = {
-        'cache-control': 'public, max-age=3600',
-        etag: rendered.etag,
-      };
-      if (req.headers.get('if-none-match') === rendered.etag) {
-        return new Response(null, { status: 304, headers: cacheHeaders });
-      }
-      return new Response(new Uint8Array(rendered.bytes), {
-        headers: { ...cacheHeaders, 'content-type': rendered.contentType },
+      const format = resolveBrandFormat(ext, (url.searchParams.get('format') ?? '').toLowerCase());
+      const rendered = await renderDomainBadgeImage(rawDomain, {
+        format,
+        size: parseOptionalQueryNumber(url.searchParams.get('size')),
       });
+      if (!rendered) return json({ error: 'Unknown brand domain' }, 404);
+      return brandImageResponse(req, rendered);
     }
 
     if (pathname === '/api/connections') {
@@ -314,10 +377,233 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
     }
 
     if (pathname === '/api/mcp' && req.method === 'GET') {
+      const shouldProbe =
+        url.searchParams.get('probe') === '1' ||
+        (url.searchParams.get('probe') ?? '').toLowerCase() === 'true';
+      if (!shouldProbe) {
+        return json({
+          updatedAt: store.snapshotUpdatedAt,
+          servers: mcpCatalog(options.mcpEnv).servers,
+        });
+      }
+      const resolved = resolveMcpServers(options.mcpEnv);
+      const probes = await Promise.all(
+        resolved.map((srv) =>
+          probeMcpServer(srv, {
+            fetch: options.mcpFetch,
+            timeoutMs: options.mcpTimeoutMs ?? 8000,
+          }),
+        ),
+      );
       return json({
         updatedAt: store.snapshotUpdatedAt,
-        servers: mcpCatalog(options.mcpEnv).servers,
+        probed: true,
+        servers: resolved.map((srv, idx) => ({
+          ...mcpStatusView(srv),
+          probe: probes[idx],
+        })),
       });
+    }
+
+    if (pathname === '/api/mcp/tools' && req.method === 'GET') {
+      const serverId = (url.searchParams.get('server') ?? '').trim();
+      if (!serverId) return json({ error: 'Provide server query parameter' }, 400);
+      const server = findMcpServer(serverId, options.mcpEnv);
+      if (!server) return json({ error: 'Unknown MCP server: ' + serverId }, 404);
+      try {
+        const result = await listMcpTools(server, {
+          fetch: options.mcpFetch,
+          timeoutMs: options.mcpTimeoutMs ?? 12_000,
+        });
+        return json({ ok: true, ...result });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return json({ error: message }, 502);
+      }
+    }
+
+    if (pathname === '/api/mcp/call' && req.method === 'POST') {
+      const body = (await req.json().catch(() => ({}))) as {
+        server?: unknown;
+        tool?: unknown;
+        arguments?: unknown;
+      };
+      const serverId = typeof body.server === 'string' ? body.server.trim() : '';
+      const toolName = typeof body.tool === 'string' ? body.tool.trim() : '';
+      if (!serverId || !toolName) {
+        return json({ error: 'Provide server and tool' }, 400);
+      }
+      const rawArgs = body.arguments;
+      if (
+        rawArgs !== undefined &&
+        (!rawArgs || typeof rawArgs !== 'object' || Array.isArray(rawArgs))
+      ) {
+        return json({ error: 'arguments must be a JSON object' }, 400);
+      }
+      const server = findMcpServer(serverId, options.mcpEnv);
+      if (!server) return json({ error: 'Unknown MCP server: ' + serverId }, 404);
+      try {
+        const result = await callMcpTool(
+          server,
+          toolName,
+          (rawArgs as Record<string, unknown> | undefined) ?? {},
+          {
+            fetch: options.mcpFetch,
+            timeoutMs: options.mcpTimeoutMs ?? 15_000,
+          },
+        );
+        const text = extractMcpText(result);
+        let data: unknown = result.structuredContent;
+        if (data === undefined && text) {
+          try {
+            data = JSON.parse(text) as unknown;
+          } catch {
+            data = text;
+          }
+        }
+        return json({
+          ok: !result.isError,
+          server: server.id,
+          tool: toolName,
+          isError: Boolean(result.isError),
+          data,
+          text,
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return json({ error: message }, 502);
+      }
+    }
+
+    if (pathname === '/api/mcp/docs' && req.method === 'POST') {
+      const body = (await req.json().catch(() => ({}))) as { query?: unknown };
+      const query = typeof body.query === 'string' ? body.query.trim() : '';
+      if (!query) return json({ error: 'Provide a search query' }, 400);
+      if (query.length > 500) return json({ error: 'Query too long (max 500 chars)' }, 400);
+      try {
+        const chunks = await searchCloudflareDocs(query, {
+          env: options.mcpEnv,
+          fetch: options.mcpFetch,
+          timeoutMs: options.mcpTimeoutMs ?? 12_000,
+        });
+        return json({ ok: true, query, chunks });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return json({ error: message }, 502);
+      }
+    }
+
+    if (
+      (pathname === '/api/mcp/f402' || pathname === '/api/mcp/sportsdesk') &&
+      req.method === 'GET'
+    ) {
+      const op = (url.searchParams.get('op') ?? 'freshness').trim().toLowerCase();
+      const q = (url.searchParams.get('q') ?? '').trim();
+      const limit = Math.max(1, Math.min(100, Number(url.searchParams.get('limit') ?? 20) || 20));
+      const toolSpec: Record<string, { tool: string; args: Record<string, unknown> }> = {
+        freshness: { tool: 'ops_freshness_summary', args: {} },
+        gslive: { tool: 'gslive_tally_summary', args: { includeCells: true } },
+        pending: {
+          tool: 'f402_pending_summary',
+          args: { limit, ...(q ? { sport: q.toUpperCase() } : {}) },
+        },
+        agents: { tool: 'agent_lookup', args: { limit, ...(q ? { query: q } : {}) } },
+        wagers: { tool: 'wager_query', args: { limit, ...(q ? { customerId: q } : {}) } },
+        search: { tool: 'wager_search', args: { limit, ...(q ? { customerId: q } : {}) } },
+        patterns: {
+          tool: 'customer_pattern_search',
+          args: { limit, ...(q ? { query: q } : {}) },
+        },
+        describe: { tool: 'wager_describe', args: {} },
+        r2: { tool: 'r2_list_reports', args: { limit, ...(q ? { prefix: q } : {}) } },
+      };
+      const spec = toolSpec[op];
+      if (!spec) {
+        return json(
+          {
+            error:
+              'Unknown op "' +
+              op +
+              '". Expected freshness|gslive|pending|agents|wagers|search|patterns|describe|r2',
+          },
+          400,
+        );
+      }
+      try {
+        const data = await callBookdeskOpsTool(spec.tool, spec.args, {
+          env: options.mcpEnv,
+          fetch: options.mcpFetch,
+          timeoutMs: options.mcpTimeoutMs ?? 15_000,
+        });
+        return json({ ok: true, op, tool: spec.tool, data });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return json({ error: message }, 502);
+      }
+    }
+
+    if (pathname === '/api/mcp/portal' && req.method === 'GET') {
+      const op = (url.searchParams.get('op') ?? 'list').trim().toLowerCase();
+      try {
+        if (op === 'tools') {
+          const data = await searchPortalTools(undefined, {
+            env: options.mcpEnv,
+            fetch: options.mcpFetch,
+            timeoutMs: options.mcpTimeoutMs ?? 15_000,
+          });
+          return json({ ok: true, op, data });
+        }
+        const res = await listPortalServers({
+          env: options.mcpEnv,
+          fetch: options.mcpFetch,
+          timeoutMs: options.mcpTimeoutMs ?? 15_000,
+        });
+        return json({ ok: true, op: 'list', ...res });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return json({ error: message }, 502);
+      }
+    }
+
+    if (pathname === '/api/mcp/portal/toggle' && req.method === 'POST') {
+      const body = (await req.json().catch(() => ({}))) as {
+        serverId?: unknown;
+        action?: unknown;
+      };
+      const serverId = typeof body.serverId === 'string' ? body.serverId.trim() : '';
+      const action = body.action === 'untoggle' ? 'untoggle' : 'toggle';
+      if (!serverId) return json({ error: 'Provide serverId' }, 400);
+      try {
+        const data = await togglePortalServer(serverId, action, {
+          env: options.mcpEnv,
+          fetch: options.mcpFetch,
+          timeoutMs: options.mcpTimeoutMs ?? 15_000,
+        });
+        return json({ ok: true, serverId, action, data });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return json({ error: message }, 502);
+      }
+    }
+
+    if (pathname === '/api/mcp/audit' && req.method === 'POST') {
+      try {
+        const report = await runCloudflareConnectionAudit({
+          env: options.mcpEnv,
+          fetch: options.mcpFetch,
+          timeoutMs: options.mcpTimeoutMs ?? 8000,
+        });
+        applyConnectionAuditReport(store, report);
+        await writeFile(
+          defaultConnectionAuditReportPath(store.outDir),
+          JSON.stringify(report, null, 2) + '\n',
+          'utf8',
+        ).catch(() => {});
+        return json({ ok: true, report });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return json({ error: message }, 502);
+      }
     }
 
     if (pathname === '/api/mcp/ask' && req.method === 'POST') {
@@ -635,6 +921,31 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
       }
     }
 
+    if (pathname === '/api/lookalikes' && req.method === 'GET') {
+      const anchor = (url.searchParams.get('anchor') ?? '').trim();
+      const unflaggedOnly =
+        (url.searchParams.get('unflaggedOnly') ?? 'true').toLowerCase() !== 'false';
+      const minTicketsRaw = Number(url.searchParams.get('minTickets') ?? 10);
+      const minTickets = Number.isFinite(minTicketsRaw)
+        ? Math.max(1, Math.floor(minTicketsRaw))
+        : 10;
+      const limitRaw = Number(url.searchParams.get('limit') ?? 25);
+      const limit = Number.isFinite(limitRaw)
+        ? Math.min(100, Math.max(1, Math.floor(limitRaw)))
+        : 25;
+      return json({
+        updatedAt: store.snapshotUpdatedAt,
+        unflaggedOnly,
+        anchor: anchor ? explainWhySharp(store, anchor) : null,
+        rows: findSharpLookalikes(store, {
+          anchorPlayerId: anchor || undefined,
+          unflaggedOnly,
+          minTickets,
+          limit,
+        }),
+      });
+    }
+
     if (pathname === '/api/profiling' && req.method === 'GET') {
       const idsRaw = (url.searchParams.get('ids') ?? '').trim();
       if (idsRaw) {
@@ -706,14 +1017,33 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
     if (pathname === '/api/customers' && req.method === 'GET') {
       const rule = (url.searchParams.get('rule') ?? '').trim().toLowerCase();
       const agent = (url.searchParams.get('agent') ?? '').trim().toLowerCase();
-      // Explicit rule/agent queries default to tier=all so context rules below watch (score <10) aren't hidden.
       const tier = (
         url.searchParams.get('tier') ?? (rule || agent ? 'all' : 'active')
       ).toLowerCase();
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
+      const policyRaw = (
+        url.searchParams.get('policyProfile') ??
+        url.searchParams.get('policy') ??
+        ''
+      ).trim();
+      const limitRaw = Number(url.searchParams.get('limit') ?? 200);
+      const limit = Number.isFinite(limitRaw)
+        ? Math.min(5000, Math.max(1, Math.floor(limitRaw)))
+        : 200;
+      const offsetRaw = Number(url.searchParams.get('offset') ?? 0);
+      const offset = Number.isFinite(offsetRaw) ? Math.max(0, Math.floor(offsetRaw)) : 0;
+      let policy = null;
+      try {
+        if (policyRaw) policy = resolveAuditPolicy(policyRaw);
+      } catch (err) {
+        return json({ error: err instanceof Error ? err.message : String(err) }, 400);
+      }
+      const effTier = (r: CsvRecord): string =>
+        policy ? tierForScore(Number(r.auditScore ?? 0), policy.tierCutoffs) : (r.tier ?? 'none');
       const rows = store.customerAuditRows.filter((r) => {
-        if (tier === 'active' && (r.tier ?? 'none') === 'none') return false;
-        if (['high', 'medium', 'watch', 'none'].includes(tier) && r.tier !== tier) return false;
+        const t = effTier(r);
+        if (tier === 'active' && t === 'none') return false;
+        if (['high', 'medium', 'watch', 'none'].includes(tier) && t !== tier) return false;
         if (rule && !(r.rules ?? '').split(';').includes(rule)) return false;
         if (
           agent &&
@@ -725,11 +1055,24 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
         if (q && !Object.values(r).join(' ').toLowerCase().includes(q)) return false;
         return true;
       });
+      const reclassifiedCount = policy
+        ? store.customerAuditRows.filter((r) => effTier(r) !== (r.tier ?? 'none')).length
+        : 0;
       return json({
         updatedAt: store.snapshotUpdatedAt,
         summary: store.customerAuditSummary,
+        ...(policy
+          ? {
+              policy: { profile: policy.id, tierCutoffs: policy.tierCutoffs },
+              reclassifiedCount,
+            }
+          : {}),
         totalMatched: rows.length,
-        rows: rows.slice(0, 200),
+        offset,
+        limit,
+        rows: rows
+          .slice(offset, offset + limit)
+          .map((r) => (policy ? { ...r, baselineTier: r.tier, policyTier: effTier(r) } : r)),
       });
     }
 
@@ -1223,13 +1566,20 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
       });
     }
 
-    // Serve static report files safely under /reports/* (with /reports/gsbuilder-dossiers/* alias)
+    // Serve static report files safely under /reports/* (preferring gsbuilder-dossiers/* with ppm-dossiers/* fallback)
     if (pathname.startsWith('/reports/')) {
       const rawRel = decodeURIComponent(pathname.slice('/reports/'.length));
-      const rel = rawRel.replace(/^gsbuilder-dossiers(?=\/|$)/i, 'ppm-dossiers');
       const baseDir = resolve(store.outDir);
-      const target = resolve(baseDir, normalize(rel));
-      if (!target.startsWith(baseDir) || !existsSync(target)) {
+      const directTarget = resolve(baseDir, normalize(rawRel));
+      const fallbackRel = rawRel.replace(/^gsbuilder-dossiers(?=\/|$)/i, 'ppm-dossiers');
+      const fallbackTarget = resolve(baseDir, normalize(fallbackRel));
+      const target =
+        directTarget.startsWith(baseDir) && existsSync(directTarget)
+          ? directTarget
+          : fallbackTarget.startsWith(baseDir) && existsSync(fallbackTarget)
+            ? fallbackTarget
+            : null;
+      if (!target) {
         return new Response('Not found', { status: 404 });
       }
       return new Response(Bun.file(target), {

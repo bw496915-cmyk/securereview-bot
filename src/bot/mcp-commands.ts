@@ -5,9 +5,14 @@ import {
   callMcpTool,
   extractMcpText,
   listMcpTools,
+  listPortalServers,
+  probeMcpServer,
+  probeMcpServers,
   readDeepWikiContents,
   readDeepWikiStructure,
   searchCloudflareDocs,
+  searchPortalTools,
+  togglePortalServer,
   type McpToolOptions,
 } from '../mcp/client.ts';
 import {
@@ -44,20 +49,22 @@ function f402McpKeyboard(): NonNullable<BotResponse['replyMarkup']> {
     inline_keyboard: [
       [
         { text: '📊 R2 Freshness', callback_data: 'mcp:f402 freshness' },
+        { text: '🟢 gsLive Tally', callback_data: 'mcp:f402 gslive' },
         { text: '⏳ F402 Pending', callback_data: 'mcp:f402 pending' },
-        { text: '🕸 Agent Tree', callback_data: 'mcp:f402 agents' },
       ],
       [
+        { text: '🕸 Agent Tree', callback_data: 'mcp:f402 agents' },
         { text: '🔍 Wager Schema', callback_data: 'mcp:f402 describe' },
-        { text: '🔄 Refresh SLA', callback_data: 'mcp:f402 freshness' },
+        { text: '📦 R2 Keys', callback_data: 'mcp:f402 r2' },
       ],
       [
         { text: '👥 Sharp Patterns', callback_data: 'mcp:f402 patterns closing_line_sharp' },
         { text: '🎟 Recent Wagers', callback_data: 'mcp:f402 wagers' },
       ],
       [
-        { text: '🔌 All MCP Status', callback_data: 'cmd:mcp' },
+        { text: '🛰 Probe MCP', callback_data: 'mcp:probe' },
         { text: '🌐 Infra + R2 Audit', callback_data: 'mcp:audit' },
+        { text: '☁️ CF Portal', callback_data: 'mcp:portal list' },
       ],
     ],
   };
@@ -93,10 +100,12 @@ export function mcpStatusResponse(env?: McpEnv): BotResponse {
   lines.push(
     '',
     '<b>Commands:</b>',
-    '/mcp status — offline readiness (DeepWiki, GitHub, Cloudflare, Docs, BookDeskOps)',
+    '/mcp status · /mcp probe [server] — offline readiness or live handshake + tool count',
     '/mcp audit — live cross-domain infra, DNS, Access &amp; tunnel audit',
+    '/mcp cf [status|tools|docs &lt;q&gt;|audit] — Cloudflare API, Docs &amp; Portal hub',
+    '/mcp portal [list|tools|toggle &lt;id&gt;|untoggle &lt;id&gt;] — Cloudflare MCP Portal upstreams',
     '/mcp docs &lt;query&gt; — search Cloudflare Docs MCP (no token needed)',
-    '/mcp f402 [freshness|pending|agents &lt;q&gt;|wagers|describe] — BookDeskOps R2 ops MCP',
+    '/mcp sportsdesk [freshness|gslive|pending|agents|wagers|search|patterns|describe|r2] — SportsDesk / BookDeskOps R2 MCP (alias /mcp f402)',
     '/mcp tools &lt;server&gt; · /mcp call &lt;server&gt; &lt;tool&gt; {json}',
     '/mcp ask &lt;owner/repo&gt; &lt;q&gt; · /mcp wiki &lt;owner/repo&gt; — DeepWiki',
   );
@@ -106,16 +115,18 @@ export function mcpStatusResponse(env?: McpEnv): BotResponse {
     replyMarkup: {
       inline_keyboard: [
         [
-          { text: '🔄 Refresh Status', callback_data: 'cmd:mcp' },
+          { text: '🛰 Probe Live', callback_data: 'mcp:probe' },
           { text: '🌐 Run Infra Audit', callback_data: 'mcp:audit' },
         ],
         [
-          { text: '📊 F402 R2 Freshness', callback_data: 'mcp:f402 freshness' },
+          { text: '📊 R2 Freshness', callback_data: 'mcp:f402 freshness' },
+          { text: '🟢 gsLive Tally', callback_data: 'mcp:f402 gslive' },
           { text: '⏳ F402 Pending', callback_data: 'mcp:f402 pending' },
         ],
         [
-          { text: '🔍 Wager Schema', callback_data: 'mcp:f402 describe' },
-          { text: '📚 CF Docs: Access', callback_data: 'mcp:docs Access service token' },
+          { text: '☁️ CF Stack', callback_data: 'mcp:cf status' },
+          { text: '🚪 CF Portal', callback_data: 'mcp:portal list' },
+          { text: '📚 CF Docs', callback_data: 'mcp:docs Access service token' },
         ],
       ],
     },
@@ -536,12 +547,19 @@ async function handleBookdeskOpsF402(
         };
       }
       title = '📡 Ops R2 Freshness Summary (SLA audit)';
+    } else if (mode === 'gslive' || mode === 'tally') {
+      title = '🟢 gsLive Tally & Wagers-by-State (R2)';
+      data = await callBookdeskOpsTool('gslive_tally_summary', { includeCells: true }, options);
     } else if (mode === 'pending') {
       title = '📊 F402 Pending Summary';
       const args: Record<string, unknown> = { limit: 10 };
       const sportMatch = subArg.match(/\b(?:sport=|sport\s+)(\S+)/i);
+      const rotMatch = subArg.match(/\b(?:rot|rotation)=([^\s]+)/i);
+      const periodMatch = subArg.match(/\bperiod=([^\s]+)/i);
       if (sportMatch?.[1]) args.sport = sportMatch[1];
       else if (subArg && !subArg.includes('=')) args.sport = subArg.split(/\s+/)[0]!.toUpperCase();
+      if (rotMatch?.[1]) args.rotation = rotMatch[1];
+      if (periodMatch?.[1]) args.period = periodMatch[1];
       data = await callBookdeskOpsTool('f402_pending_summary', args, options);
     } else if (mode === 'agents' || mode === 'agent') {
       title = '🕸 Agent Lookup';
@@ -552,12 +570,47 @@ async function handleBookdeskOpsF402(
       );
     } else if (mode === 'wagers' || mode === 'wager') {
       title = '🎟 R2 Wager Query';
-      const custMatch = subArg.match(/\b(?:customer=|customerid=)(\S+)/i);
-      data = await callBookdeskOpsTool(
-        'wager_query',
-        { limit: 8, ...(custMatch?.[1] ? { customerId: custMatch[1] } : {}) },
-        options,
-      );
+      const custMatch = subArg.match(/\b(?:customer|customerid)=([^\s]+)/i);
+      const rotMatch = subArg.match(/\b(?:rot|rotnum)=([^\s]+)/i);
+      const fromMatch = subArg.match(/\bfrom=([^\s]+)/i);
+      const toMatch = subArg.match(/\bto=([^\s]+)/i);
+      const stateMatch = subArg.match(/\bstate=([^\s]+)/i);
+      const cleanTail = subArg
+        .replace(/\b(?:customer|customerid|rot|rotnum|from|to|state)=[^\s]+/gi, '')
+        .trim();
+      const args: Record<string, unknown> = { limit: 8 };
+      if (custMatch?.[1]) args.customerId = custMatch[1];
+      else if (cleanTail) args.customerId = cleanTail.split(/\s+/)[0]!;
+      if (rotMatch?.[1]) args.rotNum = rotMatch[1];
+      if (fromMatch?.[1]) args.from = fromMatch[1];
+      if (toMatch?.[1]) args.to = toMatch[1];
+      if (stateMatch?.[1]) args.state = stateMatch[1];
+      data = await callBookdeskOpsTool('wager_query', args, options);
+    } else if (mode === 'search') {
+      title = '🔎 R2 Wager Substring Search';
+      const rotMatch = subArg.match(/\b(?:rot|rotnum)=([^\s]+)/i);
+      const clean = subArg.replace(/\b(?:rot|rotnum)=[^\s]+/gi, '').trim();
+      const args: Record<string, unknown> = { limit: 10 };
+      if (rotMatch?.[1]) args.rotNum = rotMatch[1];
+      if (clean) args.customerId = clean;
+      data = await callBookdeskOpsTool('wager_search', args, options);
+    } else if (mode === 'r2' || mode === 'reports' || mode === 'keys') {
+      const sub = splitFirst(subArg);
+      const subCmd = sub.head.toLowerCase();
+      if (subCmd === 'head' && sub.tail) {
+        title = '📦 R2 Object Metadata';
+        data = await callBookdeskOpsTool('r2_head_object', { key: sub.tail }, options);
+      } else if (subCmd === 'get' && sub.tail) {
+        title = '📦 R2 JSON Report';
+        data = await callBookdeskOpsTool('r2_get_json_report', { key: sub.tail }, options);
+      } else {
+        title = '📦 R2 Ops Reports Bucket';
+        data = await callBookdeskOpsTool(
+          'r2_list_reports',
+          { ...(subArg ? { prefix: subArg } : {}), limit: 25 },
+          options,
+        );
+      }
     } else if (mode === 'patterns' || mode === 'pattern' || mode === 'styles') {
       title = '👥 Customer Patterns Search (R2)';
       const custMatch = subArg.match(/\b(?:customer|customerid)=([^\s]+)/i);
@@ -587,7 +640,7 @@ async function handleBookdeskOpsF402(
       data = await callBookdeskOpsTool('wager_describe', {}, options);
     } else {
       return usageResponse(
-        '/mcp f402 [freshness|pending|agents <query>|wagers [customer=X]|patterns [style|query|customer=X|ring=X]|describe]',
+        '/mcp sportsdesk [freshness|gslive|pending|agents <q>|wagers [customer=X rot=Y from=Z]|search <q>|patterns [style|query|ring=X]|describe|r2 [prefix|head <k>|get <k>]]',
       );
     }
     return {
@@ -670,6 +723,209 @@ async function handleConnectionAuditCommand(options: McpCommandOptions): Promise
   }
 }
 
+async function handleProbeCommand(rest: string, options: McpCommandOptions): Promise<BotResponse> {
+  const target = splitFirst(rest).head;
+  try {
+    if (target) {
+      const server = findMcpServer(target, options.env);
+      if (!server) {
+        return {
+          parseMode: 'HTML',
+          text: `Unknown MCP server <code>${escapeHtml(target)}</code>.`,
+        };
+      }
+      const probe = await probeMcpServer(server, {
+        fetch: options.fetch,
+        timeoutMs: options.timeoutMs ?? 8000,
+      });
+      const icon = probe.ok ? '✅' : probe.status === 'needs_token' ? '🔑' : '❌';
+      const toolsPreview = probe.toolNames?.length
+        ? `\nTools (${probe.toolCount ?? probe.toolNames.length}): <code>${escapeHtml(probe.toolNames.slice(0, 12).join(', '))}</code>`
+        : '';
+      return {
+        parseMode: 'HTML',
+        text: [
+          `🛰 <b>Live MCP Probe · ${escapeHtml(server.label)}</b> (<code>${escapeHtml(server.id)}</code>)`,
+          `${icon} Status: <b>${escapeHtml(probe.status)}</b> · ${probe.latencyMs}ms` +
+            (probe.serverInfo?.name
+              ? ` · ${escapeHtml(probe.serverInfo.name)} ${escapeHtml(probe.serverInfo.version ?? '')}`.trimEnd()
+              : ''),
+          probe.error ? `Error: <code>${escapeHtml(probe.error.slice(0, 300))}</code>` : '',
+          toolsPreview,
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      };
+    }
+
+    const probes = await probeMcpServers(undefined, {
+      env: options.env,
+      fetch: options.fetch,
+      timeoutMs: options.timeoutMs ?? 8000,
+    });
+    const okCount = probes.filter((p) => p.ok).length;
+    const lines = [
+      `🛰 <b>Live MCP Connection Probe</b> (<b>${okCount}/${probes.length}</b> reachable)`,
+      '',
+    ];
+    for (const p of probes) {
+      const icon = p.ok ? '✅' : p.status === 'needs_token' ? '🔑' : '❌';
+      const detail = p.ok
+        ? `<b>${p.toolCount ?? 0} tools</b> · ${p.latencyMs}ms` +
+          (p.serverInfo?.name ? ` (${escapeHtml(p.serverInfo.name)})` : '')
+        : escapeHtml((p.error ?? p.status).slice(0, 110));
+      lines.push(`• ${icon} <code>${escapeHtml(p.id)}</code> — ${detail}`);
+    }
+    return {
+      parseMode: 'HTML',
+      text: truncateMcpText(lines.join('\n'), 3600),
+      replyMarkup: {
+        inline_keyboard: [
+          [
+            { text: '🔄 Re-Probe', callback_data: 'mcp:probe' },
+            { text: '📊 R2 Freshness', callback_data: 'mcp:f402 freshness' },
+            { text: '☁️ CF Portal', callback_data: 'mcp:portal list' },
+          ],
+        ],
+      },
+    };
+  } catch (error) {
+    return mcpErrorResponse(error);
+  }
+}
+
+async function handlePortalCommand(rest: string, options: McpCommandOptions): Promise<BotResponse> {
+  const first = splitFirst(rest);
+  const sub = (first.head || 'list').toLowerCase();
+  const tail = first.tail;
+  const server = findMcpServer('bookdeskops-portal', options.env);
+  if (!server || server.status !== 'ready') {
+    return {
+      parseMode: 'HTML',
+      text: [
+        '🔑 <b>BookDeskOps Cloudflare MCP Portal</b> (<code>bookdeskops-portal</code>) — ' +
+          escapeHtml(server?.status ?? 'not configured'),
+        escapeHtml(
+          server?.statusDetail ?? 'Set CF Access service token or MCP_BOOKDESKOPS_PORTAL_TOKEN',
+        ),
+      ].join('\n'),
+    };
+  }
+  try {
+    if (sub === 'list' || sub === 'servers' || sub === 'status') {
+      const res = await listPortalServers(options);
+      const lines = [
+        '🚪 <b>Cloudflare MCP Portal Upstreams</b> (<code>bookdeskops-portal</code>)',
+        '',
+      ];
+      if (res.servers.length > 0) {
+        for (const s of res.servers) {
+          lines.push(
+            `• ${s.enabled ? '✅' : '⚪'} <code>${escapeHtml(s.id)}</code> — ${escapeHtml(s.name)}`,
+          );
+        }
+      } else {
+        const rawText = typeof res.raw === 'string' ? res.raw.trim() : JSON.stringify(res.raw);
+        lines.push(escapeHtml(truncateMcpText(rawText || '(no upstream servers enabled)', 1500)));
+      }
+      lines.push(
+        '',
+        '<i>Use <code>/mcp portal tools</code> or <code>/mcp portal toggle &lt;server_id&gt;</code>.</i>',
+      );
+      return {
+        parseMode: 'HTML',
+        text: lines.join('\n'),
+        replyMarkup: {
+          inline_keyboard: [
+            [
+              { text: '🔄 Refresh Upstreams', callback_data: 'mcp:portal list' },
+              { text: '🔧 Portal Tools', callback_data: 'mcp:portal tools' },
+            ],
+            [
+              { text: '🛰 Probe All', callback_data: 'mcp:probe' },
+              { text: '🌐 CF Infra Audit', callback_data: 'mcp:audit' },
+            ],
+          ],
+        },
+      };
+    }
+    if (sub === 'tools') {
+      const data = await searchPortalTools(tail || undefined, options);
+      return {
+        parseMode: 'HTML',
+        text: truncateMcpText(
+          `<b>🔧 Cloudflare MCP Portal Tools</b>\n\n${summarizeMcpData(data)}`,
+          3500,
+        ),
+      };
+    }
+    if (sub === 'toggle' || sub === 'untoggle') {
+      const target = splitFirst(tail).head;
+      if (!target) return usageResponse(`/mcp portal ${sub} <server_id>`);
+      const data = await togglePortalServer(target, sub, options);
+      return {
+        parseMode: 'HTML',
+        text: truncateMcpText(
+          `<b>🚪 Portal ${escapeHtml(sub)} · <code>${escapeHtml(target)}</code></b>\n\n${summarizeMcpData(data)}`,
+          3500,
+        ),
+      };
+    }
+    return usageResponse('/mcp portal [list|tools|toggle <server_id>|untoggle <server_id>]');
+  } catch (error) {
+    return mcpErrorResponse(error);
+  }
+}
+
+async function handleCloudflareHubCommand(
+  rest: string,
+  options: McpCommandOptions,
+): Promise<BotResponse> {
+  const first = splitFirst(rest);
+  const sub = (first.head || 'status').toLowerCase();
+  const tail = first.tail;
+  if (sub === 'docs') return await handleDocs(tail, options);
+  if (sub === 'audit') return await handleConnectionAuditCommand(options);
+  if (sub === 'tools') return await handleTools('cloudflare', options);
+  if (sub === 'portal') return await handlePortalCommand(tail, options);
+  if (sub === 'status' || sub === 'probe') {
+    const probes = await probeMcpServers(['cloudflare', 'cloudflare-docs', 'bookdeskops-portal'], {
+      env: options.env,
+      fetch: options.fetch,
+      timeoutMs: options.timeoutMs ?? 8000,
+    });
+    const lines = ['☁️ <b>Cloudflare MCP Stack Status</b>', ''];
+    for (const p of probes) {
+      const icon = p.ok ? '✅' : p.status === 'needs_token' ? '🔑' : '❌';
+      const detail = p.ok
+        ? `<b>${p.toolCount ?? 0} tools</b> · ${p.latencyMs}ms`
+        : escapeHtml((p.error ?? p.status).slice(0, 120));
+      lines.push(`• ${icon} <code>${escapeHtml(p.id)}</code> — ${detail}`);
+    }
+    lines.push(
+      '',
+      '<b>Quick actions:</b> <code>/mcp cf docs &lt;q&gt;</code> · <code>/mcp cf audit</code> · <code>/mcp portal list</code>',
+    );
+    return {
+      parseMode: 'HTML',
+      text: lines.join('\n'),
+      replyMarkup: {
+        inline_keyboard: [
+          [
+            { text: '🌐 Run CF Infra Audit', callback_data: 'mcp:audit' },
+            { text: '🚪 Portal Upstreams', callback_data: 'mcp:portal list' },
+          ],
+          [
+            { text: '📚 Docs: MCP Portals', callback_data: 'mcp:docs MCP portals' },
+            { text: '📊 SportsDesk R2 SLA', callback_data: 'mcp:f402 freshness' },
+          ],
+        ],
+      },
+    };
+  }
+  return usageResponse('/mcp cf [status|tools|docs <query>|portal|audit]');
+}
+
 export async function handleMcpCommandAsync(
   arg: string,
   ctx: BotRouteContext = {},
@@ -685,11 +941,24 @@ export async function handleMcpCommandAsync(
   const action = (first.head || 'status').toLowerCase();
   const rest = first.tail;
   if (action === 'status' || action === 'help') return mcpStatusResponse(options.env);
+  if (action === 'probe' || action === 'ping') return await handleProbeCommand(rest, options);
   if (action === 'audit' || action === 'connections' || action === 'cf-audit') {
     return await handleConnectionAuditCommand(options);
   }
+  if (action === 'cf' || action === 'cloudflare') {
+    return await handleCloudflareHubCommand(rest, options);
+  }
+  if (action === 'portal' || action === 'mcp-portal') {
+    return await handlePortalCommand(rest, options);
+  }
   if (action === 'docs' || action === 'cf-docs') return await handleDocs(rest, options);
-  if (action === 'f402' || action === 'ops' || action === 'bookdeskops') {
+  if (
+    action === 'f402' ||
+    action === 'ops' ||
+    action === 'bookdeskops' ||
+    action === 'sportsdesk' ||
+    action === 'sportsdeskmcp'
+  ) {
     return await handleBookdeskOpsF402(rest, options);
   }
   if (action === 'ask') return await handleAsk(rest, options);
@@ -701,6 +970,6 @@ export async function handleMcpCommandAsync(
     text:
       'Unknown <code>/mcp</code> action <code>' +
       escapeHtml(action) +
-      '</code>. Try <code>/mcp status</code>, <code>/mcp audit</code>, <code>/mcp docs workers</code>, <code>/mcp f402</code>, <code>/mcp ask owner/repo question</code>, or <code>/mcp call server tool {}</code>.',
+      '</code>. Try <code>/mcp status</code>, <code>/mcp probe</code>, <code>/mcp cf</code>, <code>/mcp portal</code>, <code>/mcp audit</code>, <code>/mcp docs workers</code>, <code>/mcp sportsdesk</code>, or <code>/mcp call server tool {}</code>.',
   };
 }

@@ -23,6 +23,7 @@ interface PlayerAccumulator {
   maxWin: number;
   sportRisk: Map<string, number>;
   leagueRisk: Map<string, number>;
+  sportLeagueRisk: Map<string, number>;
   marketRisk: Map<string, number>;
   sequence: Array<{
     order: number;
@@ -101,6 +102,7 @@ export function scorePlayers(
       maxWin: 0,
       sportRisk: new Map<string, number>(),
       leagueRisk: new Map<string, number>(),
+      sportLeagueRisk: new Map<string, number>(),
       marketRisk: new Map<string, number>(),
       sequence: [],
     };
@@ -131,6 +133,8 @@ export function scorePlayers(
         leg.leagueName,
         (player.leagueRisk.get(leg.leagueName) ?? 0) + perLegRisk,
       );
+      const slKey = leg.sportName + '|' + leg.leagueName;
+      player.sportLeagueRisk.set(slKey, (player.sportLeagueRisk.get(slKey) ?? 0) + perLegRisk);
       const marketKey = (leg.marketId || 'UNKNOWN') + '|' + leg.marketName;
       player.marketRisk.set(marketKey, (player.marketRisk.get(marketKey) ?? 0) + perLegRisk);
     }
@@ -161,8 +165,12 @@ export function scorePlayers(
       player.profitVariance > 0 ? player.profit / Math.sqrt(player.profitVariance) : 0;
     const topSport =
       [...player.sportRisk.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'UNKNOWN';
+    const leaguePrefix = topSport + '|';
     const topLeague =
-      [...player.leagueRisk.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'UNKNOWN';
+      [...player.sportLeagueRisk.entries()]
+        .filter(([k]) => k.startsWith(leaguePrefix))
+        .sort((a, b) => b[1] - a[1])[0]?.[0]
+        ?.slice(leaguePrefix.length) ?? 'UNKNOWN';
     const topMarketKey =
       [...player.marketRisk.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'UNKNOWN|UNKNOWN';
     const pipeIdx = topMarketKey.indexOf('|');

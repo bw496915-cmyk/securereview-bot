@@ -1,12 +1,18 @@
 import {
   askDeepWiki,
+  callBookdeskOpsTool,
   callMcpTool,
+  executeCloudflareApi,
   extractMcpText,
   listMcpTools,
+  listPortalServers,
   probeMcpServer,
   readDeepWikiContents,
   readDeepWikiStructure,
+  searchCloudflareApi,
   searchCloudflareDocs,
+  searchPortalTools,
+  togglePortalServer,
   type McpClientOptions,
   type McpProbeResult,
   type McpToolOptions,
@@ -45,17 +51,22 @@ export function mcpHelpText(): string {
     '  ask <owner/repo> <question>    Ask DeepWiki a question about a GitHub repository',
     '  wiki <owner/repo> [mode]       Read DeepWiki structure (default) or contents for a repository',
     '  docs <query>                   Search Cloudflare Docs MCP (no token needed)',
+    '  cf <subcmd> [arg]              Cloudflare MCP hub (status|tools|docs <q>|search <js>|exec <js>|audit)',
+    '  portal <subcmd> [arg]          Cloudflare MCP Portal (list|tools|toggle <id>|untoggle <id>)',
+    '  sportsdesk <op> [arg]          SportsDesk / BookDeskOps R2 Ops MCP (freshness|gslive|pending|agents|wagers|search|patterns|describe|r2)',
     '  audit [--json]                 Run cross-domain infra, DNS, Access & tunnel connection audit',
     '  help, --help                   Show this help',
+    '',
+    'Server aliases: sportsdesk / sportsdeskmcp -> bookdeskops, portal -> bookdeskops-portal, cf -> cloudflare, cf-docs -> cloudflare-docs',
     '',
     'Configuration:',
     '  DeepWiki is enabled by default (https://mcp.deepwiki.com/mcp).',
     '  Cloudflare Docs is auth-free by default (https://docs.mcp.cloudflare.com/mcp).',
     '  GitHub:     GITHUB_TOKEN (or GH_TOKEN / MCP_GITHUB_TOKEN), optional MCP_GITHUB_URL',
-    '  Cloudflare: CLOUDFLARE_API_TOKEN, optional MCP_CLOUDFLARE_URL, CLOUDFLARE_ACCOUNT_ID',
-    '  BookDeskOps Ops MCP: BOOKDESKOPS_CF_ACCESS_CLIENT_ID + _SECRET (or CF_ACCESS_CLIENT_ID/_SECRET)',
-    '                       Cloudflare Access service token headers, or MCP_BOOKDESKOPS_TOKEN',
-    '  BookDeskOps MCP Portal: MCP_BOOKDESKOPS_PORTAL_TOKEN or the CF Access service token envs above',
+    '  Cloudflare: CLOUDFLARE_API_TOKEN (or CF_API_TOKEN), optional MCP_CLOUDFLARE_URL, CLOUDFLARE_ACCOUNT_ID',
+    '  BookDeskOps / SportsDesk Ops MCP: BOOKDESKOPS_CF_ACCESS_CLIENT_ID + _SECRET (or SPORTSDESK_CF_ACCESS_* / CF_ACCESS_*)',
+    '                       Cloudflare Access service token headers, or MCP_BOOKDESKOPS_TOKEN / SPORTSDESK_MCP_TOKEN',
+    '  BookDeskOps MCP Portal: MCP_BOOKDESKOPS_PORTAL_TOKEN / SPORTSDESK_PORTAL_TOKEN or the CF Access service token envs above',
     '  Custom:     MCP_SERVERS JSON array/object of { id, url | command, args, tokenEnv, headerEnvs, ... }',
     '',
     'Examples:',
@@ -256,6 +267,157 @@ export async function runMcpCli(
       err(formatCliError(error));
       return 1;
     }
+  }
+
+  if (
+    command === 'sportsdesk' ||
+    command === 'sportsdeskmcp' ||
+    command === 'f402' ||
+    command === 'ops' ||
+    command === 'bookdeskops'
+  ) {
+    const op = (argv[1] ?? 'freshness').toLowerCase();
+    const rest = argv.slice(2).filter((a) => a.toLowerCase() !== '--json');
+    const tail = rest.join(' ').trim();
+    const toolMap: Record<string, { tool: string; args: Record<string, unknown> }> = {
+      freshness: { tool: 'ops_freshness_summary', args: {} },
+      sla: { tool: 'ops_freshness_summary', args: {} },
+      gslive: { tool: 'gslive_tally_summary', args: { includeCells: true } },
+      tally: { tool: 'gslive_tally_summary', args: { includeCells: true } },
+      pending: {
+        tool: 'f402_pending_summary',
+        args: { limit: 20, ...(tail ? { sport: tail.toUpperCase() } : {}) },
+      },
+      agents: {
+        tool: 'agent_lookup',
+        args: tail ? { query: tail, limit: 15 } : { limit: 15 },
+      },
+      wagers: {
+        tool: 'wager_query',
+        args: tail ? { customerId: tail, limit: 20 } : { limit: 20 },
+      },
+      search: {
+        tool: 'wager_search',
+        args: tail ? { customerId: tail, limit: 20 } : { limit: 20 },
+      },
+      patterns: {
+        tool: 'customer_pattern_search',
+        args: tail ? { query: tail, limit: 20 } : { limit: 20 },
+      },
+      describe: { tool: 'wager_describe', args: {} },
+      r2: {
+        tool: 'r2_list_reports',
+        args: { ...(tail ? { prefix: tail } : {}), limit: 50 },
+      },
+    };
+    const spec = toolMap[op];
+    if (!spec) {
+      err(
+        'Unknown sportsdesk op: ' +
+          op +
+          ' (expected freshness|gslive|pending|agents|wagers|search|patterns|describe|r2)',
+      );
+      return 1;
+    }
+    try {
+      const data = await callBookdeskOpsTool(spec.tool, spec.args, toolOptions);
+      out(typeof data === 'string' ? data : JSON.stringify(data, null, 2));
+      return 0;
+    } catch (error) {
+      err(formatCliError(error));
+      return 1;
+    }
+  }
+
+  if (command === 'portal') {
+    const sub = (argv[1] ?? 'list').toLowerCase();
+    try {
+      if (sub === 'list') {
+        const res = await listPortalServers(toolOptions);
+        out(JSON.stringify(res, null, 2));
+        return 0;
+      }
+      if (sub === 'tools') {
+        const code = argv.slice(2).join(' ').trim() || undefined;
+        const res = await searchPortalTools(code, toolOptions);
+        out(typeof res === 'string' ? res : JSON.stringify(res, null, 2));
+        return 0;
+      }
+      if (sub === 'toggle' || sub === 'untoggle') {
+        const target = argv[2] ?? '';
+        if (!target) {
+          err('Usage: bun mcp-cli.ts portal ' + sub + ' <server_id>');
+          return 1;
+        }
+        const res = await togglePortalServer(target, sub, toolOptions);
+        out(typeof res === 'string' ? res : JSON.stringify(res, null, 2));
+        return 0;
+      }
+      err('Unknown portal subcommand: ' + sub + ' (expected list|tools|toggle|untoggle)');
+      return 1;
+    } catch (error) {
+      err(formatCliError(error));
+      return 1;
+    }
+  }
+
+  if (command === 'cf' || command === 'cloudflare') {
+    const sub = (argv[1] ?? 'status').toLowerCase();
+    const tail = argv.slice(2).join(' ').trim();
+    if (sub === 'status') {
+      const cfServers = ['cloudflare', 'cloudflare-docs', 'bookdeskops-portal']
+        .map((id) => findMcpServer(id, env))
+        .filter((s): s is NonNullable<typeof s> => s !== undefined);
+      const probes = await Promise.all(cfServers.map((s) => probeMcpServer(s, clientOptions)));
+      out('Cloudflare MCP stack:');
+      for (let i = 0; i < cfServers.length; i += 1) {
+        out('  ' + formatStatusLine(mcpStatusView(cfServers[i]!), probes[i]));
+      }
+      return 0;
+    }
+    if (sub === 'tools') {
+      const server = findMcpServer('cloudflare', env);
+      if (!server) {
+        err('cloudflare MCP server is not registered');
+        return 1;
+      }
+      try {
+        const result = await listMcpTools(server, clientOptions);
+        out('Tools on cloudflare: ' + result.tools.length);
+        for (const t of result.tools) {
+          out('  ' + t.name + (t.description ? ' - ' + t.description : ''));
+        }
+        return 0;
+      } catch (error) {
+        err(formatCliError(error));
+        return 1;
+      }
+    }
+    if (sub === 'docs') {
+      return await runMcpCli(['docs', ...argv.slice(2)], io);
+    }
+    if (sub === 'audit') {
+      return await runMcpCli(['audit', ...argv.slice(2)], io);
+    }
+    if (sub === 'search' || sub === 'exec' || sub === 'execute') {
+      if (!tail) {
+        err('Usage: bun mcp-cli.ts cf ' + sub + ' <js-code>');
+        return 1;
+      }
+      try {
+        const res =
+          sub === 'search'
+            ? await searchCloudflareApi(tail, toolOptions)
+            : await executeCloudflareApi(tail, toolOptions);
+        out(typeof res === 'string' ? res : JSON.stringify(res, null, 2));
+        return 0;
+      } catch (error) {
+        err(formatCliError(error));
+        return 1;
+      }
+    }
+    err('Unknown cf subcommand: ' + sub + ' (expected status|tools|docs|search|exec|audit)');
+    return 1;
   }
 
   if (command === 'audit') {

@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { callAuditTool } from './audit-tools.ts';
+import { asPlayerId, asScore0To100, deriveAuditWindowSec, toCanonicalStem } from './branded.ts';
 import type { ClvRow } from './clv.ts';
 import type { PpmLeg } from './ppm.ts';
 import {
@@ -21,6 +22,7 @@ import {
   buildProfilingReport,
 } from './profiling-engine.ts';
 import { writeProfilingOutputs } from './profiling-output.ts';
+import { runProfileCli, runSlicesCli } from './profiling-cli.ts';
 import { SLICE_DIMENSIONS, aggregateSlices } from './slice-analytics.ts';
 import type { NormalizedLeg, NormalizedTicket } from './types.ts';
 import { routeBotCallback, routeBotMessage } from '../bot/audit-handlers.ts';
@@ -192,6 +194,18 @@ function makePpmLeg(overrides: Partial<PpmLeg> = {}): PpmLeg {
 describe('canonical profiling data, 19-dim slices, and cross-domain integration', () => {
   test('normalizes handle stems, sports, periods, markets, parlay pro-rata stakes, and F402 open-only legs', () => {
     expect(baseStemOf('winn58_0')).toBe('WINN58');
+    expect(asPlayerId(' winn58_0 ')).toBe(asPlayerId('WINN58_0'));
+    expect(toCanonicalStem('winn58_0')).toBe(toCanonicalStem('WINN58'));
+    expect(asScore0To100(140)).toBe(asScore0To100(100));
+    expect(asScore0To100(-5)).toBe(asScore0To100(0));
+    const win = deriveAuditWindowSec({
+      analysisFrom: '2026-12-06T02:00:00.000Z',
+      analysisTo: '2026-12-22T01:15:00.000Z',
+    });
+    expect(win.from).toBe(
+      Math.floor(Date.parse('2026-12-06T02:00:00.000Z') / 1000) as typeof win.from,
+    );
+    expect(win.to).toBe(Math.floor(Date.parse('2026-12-22T01:15:00.000Z') / 1000) as typeof win.to);
     expect(baseStemOf('EMM102_12')).toBe('EMM102');
     expect(baseStemOf('NO_DIGITS_HERE')).toBe('NO_DIGITS_HERE');
 
@@ -605,6 +619,13 @@ describe('canonical profiling data, 19-dim slices, and cross-domain integration'
       expect(playerJson.canonicalProfile?.canonicalKey).toBe('SHARP77');
       expect(playerJson.crossDomainProfile?.found).toBe(true);
       expect(playerJson.crossDomainProfile?.identityIds).toHaveLength(3);
+
+      // Direct CLI subcommands (`slices` & `profile`)
+      expect(
+        await runSlicesCli(['sport_period', '--out-dir', dir, '--min-count', '1', '--json']),
+      ).toBe(0);
+      expect(await runProfileCli(['SHARP77_0', '--out-dir', dir, '--json'])).toBe(0);
+      expect(await runProfileCli(['--mode', 'multi', '--out-dir', dir, '--json'])).toBe(0);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

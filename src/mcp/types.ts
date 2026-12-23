@@ -6,6 +6,7 @@ export type McpEnv = Record<string, string | undefined>;
 
 export interface McpServerConnection {
   id: string;
+  aliases?: readonly string[];
   label: string;
   description: string;
   transport: McpTransport;
@@ -27,6 +28,7 @@ export interface McpServerConnection {
 
 export interface McpServerStatusView {
   id: string;
+  aliases?: readonly string[];
   label: string;
   description: string;
   transport: McpTransport;

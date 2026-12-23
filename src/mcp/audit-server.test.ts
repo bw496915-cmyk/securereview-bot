@@ -95,7 +95,7 @@ describe('Audit MCP JSON-RPC request handler', () => {
 
     const listed = await h.handleMessage(rpc(10, 'tools/list', {}));
     const tools = (listed!.result as { tools: unknown[] }).tools;
-    expect(tools).toHaveLength(11);
+    expect(tools).toHaveLength(12);
 
     const called = await h.handleMessage(
       rpc(11, 'tools/call', {

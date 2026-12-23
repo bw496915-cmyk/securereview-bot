@@ -813,6 +813,31 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
         default: 0,
         description: 'Leaderboard rows to skip for pagination (default 0).',
       },
+      includeLookalikes: {
+        anyOf: [
+          { type: 'boolean' },
+          {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              limit: { type: 'integer', minimum: 1, maximum: 25, default: 5 },
+              excludeSameGroup: { type: 'boolean', default: false },
+              maxTopWinShare: { type: 'number', minimum: 0, maximum: 1 },
+              excludeSingleWinDependent: { type: 'boolean', default: false },
+              domain: { type: 'string', enum: ['gslive', 'gsbuilder'], default: 'gslive' },
+            },
+          },
+        ],
+        description:
+          'Attach bounded sharp lookalikes (default limit 5, max 25) anchored on this player. Object form customizes limit/filters. Omit or false to leave response unchanged.',
+      },
+      sortBy: {
+        type: 'string',
+        enum: ['netUsd', 'exTopWin', 'nextPosProb', 'exactP'],
+        default: 'netUsd',
+        description:
+          'Leaderboard ranking metric (exTopWin = retained profit ex-largest win, nextPosProb = model next+ probability, exactP = lowest exact binomial p first).',
+      },
       includeSiblings: {
         type: 'boolean',
         default: true,
@@ -853,6 +878,79 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
     }),
     annotations: {
       title: 'Audit Policy Inspector & Tier Simulation',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'lookalikes',
+    description:
+      'Domain-separated sharp lookalike cross-reference engine (required domain: gslive or gsbuilder — cohorts never mix). Uses Set-deduplicated pattern flags, integer-basis pattern variant classification (durable_grinder, single_win_spike, ring_collar_evasion, recon_dirty_candidate, etc.), integer-bps Jaccard similarity against anchor flags, ring/group exclusion (excludeSameGroup with ringAware groupIds), single-win exclusion and retained ex-top ROI gating. Supports sortBy lookalikeScore, exTopWin, nextPosProb, or exactP, and optional playerId to include a full LookalikeExplanation with 7-factor attribution vector and sample-guarded CI status.',
+    inputSchema: objSchema(
+      {
+        domain: {
+          type: 'string',
+          enum: ['gslive', 'gsbuilder'],
+          description: 'Required cohort domain — gsLive and gsBuilder pools are never mixed.',
+        },
+        anchorPlayerId: {
+          type: 'string',
+          description:
+            'Anchor player ID for Jaccard similarity and excludeSameGroup group context.',
+        },
+        playerId: {
+          type: 'string',
+          description:
+            'Focus account: also returns full LookalikeExplanation with attributions and CI guard (implies anchor when anchorPlayerId omitted).',
+        },
+        unflaggedOnly: {
+          type: 'boolean',
+          description: 'Only unflagged candidates (default true on gslive, false on gsbuilder).',
+        },
+        minTickets: { type: 'number', minimum: 0, description: 'Minimum tickets/legs.' },
+        minProfit: { type: 'number', description: 'Minimum profit.' },
+        maxTopWinShare: {
+          type: 'number',
+          minimum: 0,
+          maximum: 1,
+          description: 'Maximum top-win share ratio [0,1].',
+        },
+        minExTopWinRoi: {
+          type: 'number',
+          description: 'Minimum retained ROI excluding largest win (ratio, e.g. 0.05 = 5%).',
+        },
+        minZOrCusum: {
+          type: 'number',
+          description: 'Minimum winZ/profitZ or CUSUM gate override.',
+        },
+        excludeSingleWinDependent: {
+          type: 'boolean',
+          default: false,
+          description: 'Exclude single_win_dependent candidates.',
+        },
+        ringAware: { type: 'boolean', default: false, description: 'Compute ring group context.' },
+        excludeSameGroup: {
+          type: 'boolean',
+          default: false,
+          description: 'Exclude candidates sharing userGroupIds with anchor.',
+        },
+        anchorUserGroupId: {
+          type: 'string',
+          description: 'Explicit userGroup ID to exclude even without an anchor player.',
+        },
+        sortBy: {
+          type: 'string',
+          enum: ['lookalikeScore', 'exTopWin', 'nextPosProb', 'exactP'],
+          default: 'lookalikeScore',
+        },
+        limit: LIMIT_PROP(25, 500),
+      },
+      ['domain'],
+    ),
+    annotations: {
+      title: 'Domain-Separated Sharp Lookalikes & Pattern Variants',
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,

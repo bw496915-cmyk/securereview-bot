@@ -2,6 +2,7 @@ import {
   buildCrossDomainPlayerProfile,
   resolveProfileIdentity,
 } from '../audit/profiling-engine.ts';
+import { explainWhySharp, findSharpLookalikes } from '../audit/lookalikes.ts';
 import {
   SLICE_DIMENSIONS,
   SLICE_SORT_FIELDS,
@@ -940,5 +941,64 @@ export function handleProfileCommand(
         [{ text: '🔎 360° Alert Card', callback_data: 'player:' + csvRow.playerId }],
       ],
     },
+  };
+}
+
+export function handleLookalikesCommand(store: AuditBotStore, rawArg: string): BotResponse {
+  const tokens = rawArg.trim().split(/\s+/).filter(Boolean);
+  let unflaggedOnly = true;
+  let anchorPlayerId = '';
+  for (const tok of tokens) {
+    const low = tok.toLowerCase();
+    if (low === 'all' || low === 'flagged') {
+      unflaggedOnly = false;
+    } else if (!anchorPlayerId && store.gsPlayerById.has(tok.toUpperCase())) {
+      anchorPlayerId = tok.toUpperCase();
+    }
+  }
+  const anchor = anchorPlayerId ? explainWhySharp(store, anchorPlayerId) : null;
+  const rows = findSharpLookalikes(store, {
+    anchorPlayerId: anchorPlayerId || undefined,
+    unflaggedOnly,
+    limit: 10,
+  });
+
+  const lines: string[] = [];
+  if (anchor?.found) {
+    lines.push(`🧠 <b>Why <code>${esc(anchor.playerId)}</code> Is Sharp</b>`);
+    for (const r of anchor.reasons) lines.push(`• ${esc(r)}`);
+    lines.push('');
+  }
+  lines.push(
+    `🎯 <b>${unflaggedOnly ? 'Unflagged Hidden Sharp Lookalikes' : 'All Sharp Lookalike Peers'}</b> (${rows.length} shown)`,
+  );
+  if (rows.length === 0) {
+    lines.push('No accounts matched the sustained live-edge lookalike screen.');
+  } else {
+    for (let i = 0; i < rows.length; i += 1) {
+      const r = rows[i]!;
+      lines.push(
+        `${i + 1}. <code>${esc(r.playerId)}</code> (${esc(r.agent)}, ${esc(r.severity)}) — <b>${moneySigned(r.profit)}</b> (ex-top ${moneySigned(r.profitExcludingTopWin)}) · score <b>${r.lookalikeScore}/100</b>`,
+        `   ${r.wins}W-${r.losses}L (exp ${r.expectedWins}) @ ${r.avgOdds.toFixed(2)} · WinZ ${r.winZ.toFixed(2)} · CUSUM ${r.cusum.toFixed(2)} · MaxLim ${r.maxLimitSharePct}% · ${esc(r.topSport)}`,
+      );
+    }
+  }
+  lines.push(
+    '',
+    'Commands: <code>/lookalikes EMM102</code> · <code>/lookalikes all</code> · <code>/profile RR929</code>',
+  );
+  const kb: InlineButton[][] = [];
+  for (let i = 0; i < Math.min(6, rows.length); i += 3) {
+    kb.push(
+      rows.slice(i, i + 3).map((r) => ({
+        text: `🔍 ${r.playerId}`,
+        callback_data: `player:${r.playerId}`,
+      })),
+    );
+  }
+  return {
+    parseMode: 'HTML',
+    text: lines.join('\n'),
+    replyMarkup: kb.length ? { inline_keyboard: kb } : undefined,
   };
 }

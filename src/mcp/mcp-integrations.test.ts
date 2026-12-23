@@ -4,10 +4,20 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   callBookdeskOpsTool,
+  callSportsDeskTool,
+  executeCloudflareApi,
+  executePortalCode,
+  getBookdeskOpsGsLiveTally,
+  listBookdeskOpsR2Reports,
   listMcpTools,
+  listPortalServers,
   parseCloudflareDocsXml,
+  parsePortalServersText,
   probeMcpServer,
+  searchCloudflareApi,
   searchCloudflareDocs,
+  searchPortalTools,
+  togglePortalServer,
 } from './client.ts';
 import { runMcpCli } from './cli.ts';
 import { mcpStatusView, resolveMcpServers, findMcpServer } from './registry.ts';
@@ -1099,5 +1109,173 @@ describe('Cloudflare Docs MCP & connection audit', () => {
       }),
     ).toBe(1);
     expect(auditFail.err.join('\n')).toContain('bad targets');
+  });
+
+  test('resolves sportsdesk/cf/portal aliases, retries transient 503, recovers expired 404 session, and wraps CF/Portal/SportsDesk tools', async () => {
+    const aliasEnv = {
+      SPORTSDESK_CF_ACCESS_CLIENT_ID: 'sd-id',
+      SPORTSDESK_CF_ACCESS_CLIENT_SECRET: 'sd-sec',
+      CF_API_TOKEN: 'cf-tok',
+      CLOUDFLARE_ACCOUNT_ID: 'acct-123',
+    };
+    expect(findMcpServer('sportsdeskmcp', aliasEnv)?.id).toBe('bookdeskops');
+    expect(findMcpServer('sportsdesk', aliasEnv)?.headers['CF-Access-Client-Id']).toBe('sd-id');
+    expect(findMcpServer('portal', aliasEnv)?.id).toBe('bookdeskops-portal');
+    expect(findMcpServer('cf', aliasEnv)?.id).toBe('cloudflare');
+    expect(findMcpServer('cf', aliasEnv)?.headers.Authorization).toBe('Bearer cf-tok');
+    expect(findMcpServer('cf-docs', aliasEnv)?.id).toBe('cloudflare-docs');
+    expect(callSportsDeskTool).toBe(callBookdeskOpsTool);
+
+    // Transient 503 retry + expired 404 session auto-reinitialize
+    let initCount = 0;
+    let callAttempts = 0;
+    const resilientFetch = asFetch((_url, init) => {
+      const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
+        id?: number;
+        method: string;
+        params?: { name?: string; arguments?: Record<string, unknown> };
+      };
+      if (body.method === 'initialize') {
+        initCount += 1;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              jsonrpc: '2.0',
+              id: body.id,
+              result: {
+                protocolVersion: '2025-03-26',
+                capabilities: {},
+                serverInfo: { name: 'ops' },
+              },
+            }),
+            {
+              status: 200,
+              headers: {
+                'content-type': 'application/json',
+                'mcp-session-id': 'sess-' + String(initCount),
+              },
+            },
+          ),
+        );
+      }
+      if (body.method === 'notifications/initialized') {
+        return Promise.resolve(new Response('', { status: 202 }));
+      }
+      if (body.method === 'tools/call') {
+        callAttempts += 1;
+        if (callAttempts === 1) {
+          return Promise.resolve(new Response('unavailable', { status: 503 }));
+        }
+        if (callAttempts === 2) {
+          return Promise.resolve(new Response('session expired', { status: 404 }));
+        }
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              jsonrpc: '2.0',
+              id: body.id,
+              result: {
+                content: [
+                  {
+                    type: 'text',
+                    text: JSON.stringify({
+                      ok: true,
+                      tool: body.params?.name,
+                      args: body.params?.arguments,
+                    }),
+                  },
+                ],
+              },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          ),
+        );
+      }
+      return Promise.resolve(new Response('bad', { status: 400 }));
+    });
+
+    const tally = (await getBookdeskOpsGsLiveTally(true, {
+      env: aliasEnv,
+      fetch: resilientFetch,
+    })) as { ok: boolean; tool: string };
+    expect(tally.ok).toBe(true);
+    expect(tally.tool).toBe('gslive_tally_summary');
+    expect(initCount).toBe(2);
+    expect(callAttempts).toBe(3);
+
+    // Portal parser + Cloudflare & Portal Code Mode helpers
+    const parsedServers = parsePortalServersText(
+      'Available MCP Servers:\n- desk-mcp (BookDeskOps Desk) - enabled\n- graph-search - disabled\n',
+    );
+    expect(parsedServers).toHaveLength(2);
+    expect(parsedServers[0]?.enabled).toBe(true);
+    expect(parsedServers[1]?.enabled).toBe(false);
+
+    const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
+    const echoFetch = asFetch((_url, init) => {
+      const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
+        id?: number;
+        method: string;
+        params?: { name?: string; arguments?: Record<string, unknown> };
+      };
+      if (body.method === 'notifications/initialized') {
+        return Promise.resolve(new Response('', { status: 202 }));
+      }
+      if (body.method === 'initialize') {
+        return Promise.resolve(
+          Response.json({
+            jsonrpc: '2.0',
+            id: body.id,
+            result: { protocolVersion: '2025-03-26', capabilities: {} },
+          }),
+        );
+      }
+      if (body.method === 'tools/call') {
+        const name = body.params?.name ?? '';
+        const args = body.params?.arguments ?? {};
+        calls.push({ name, args });
+        const payload =
+          name === 'portal_list_servers'
+            ? 'Available MCP Servers:\n- desk (Desk MCP) - enabled'
+            : JSON.stringify({ echoed: name, args });
+        return Promise.resolve(
+          Response.json({
+            jsonrpc: '2.0',
+            id: body.id,
+            result: { content: [{ type: 'text', text: payload }] },
+          }),
+        );
+      }
+      return Promise.resolve(new Response('bad', { status: 400 }));
+    });
+
+    await listBookdeskOpsR2Reports({ prefix: 'f402-' }, { env: aliasEnv, fetch: echoFetch });
+    await searchCloudflareApi('async () => []', { env: aliasEnv, fetch: echoFetch });
+    await executeCloudflareApi('async () => 1', { env: aliasEnv, fetch: echoFetch });
+    const portalList = await listPortalServers({ env: aliasEnv, fetch: echoFetch });
+    expect(portalList.servers).toHaveLength(1);
+    await togglePortalServer('desk', 'toggle', { env: aliasEnv, fetch: echoFetch });
+    await searchPortalTools(undefined, { env: aliasEnv, fetch: echoFetch });
+    await executePortalCode('async () => 42', { env: aliasEnv, fetch: echoFetch });
+
+    expect(calls.find((c) => c.name === 'execute')?.args.account_id).toBe('acct-123');
+    expect(String(calls.find((c) => c.name === 'portal_codemode_execute')?.args.code)).toStartWith(
+      '/* @codemode unwrap-mcp-results */ ',
+    );
+
+    // CLI sportsdesk, portal, and cf commands
+    const outLines: string[] = [];
+    const errLines: string[] = [];
+    const cliIo = {
+      out: (line: string) => outLines.push(line),
+      err: (line: string) => errLines.push(line),
+      env: aliasEnv,
+      fetch: echoFetch,
+    };
+    expect(await runMcpCli(['sportsdesk', 'gslive'], cliIo)).toBe(0);
+    expect(await runMcpCli(['portal', 'list'], cliIo)).toBe(0);
+    expect(await runMcpCli(['cf', 'search', 'async () => []'], cliIo)).toBe(0);
+    expect(outLines.join('\n')).toContain('gslive_tally_summary');
+    expect(errLines).toEqual([]);
   });
 });

@@ -499,6 +499,9 @@ export function classifyAuditQuestion(rawQuestion: string, store: AuditBotStore)
   ) {
     return { command: 'anomalies', arg: 'errors' + anomalySuffix, domainHint };
   }
+  if (/\b(hidden sharps?|lookalikes?|unflagged sharps?|emm102[- ]?type)\b/i.test(lower)) {
+    return { command: 'lookalikes', arg: /\ball\b/.test(lower) ? 'all' : '', domainHint };
+  }
   if (/\b(customer audit|audit customers?|customer triage|cross[- ]book audit)\b/i.test(lower)) {
     const cArg = /\balert/.test(lower)
       ? 'alerts'

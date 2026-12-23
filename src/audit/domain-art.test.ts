@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'bun:test';
-import { ansiPaint, renderDomainBadgeImage, rgbChannels } from './domain-art.ts';
+import {
+  ansiPaint,
+  clampBrandImageSize,
+  matchesIfNoneMatch,
+  renderDomainBadgeImage,
+  rgbChannels,
+} from './domain-art.ts';
+import { AUDIT_DOMAIN_BRANDING, isHexColor } from './domains.ts';
 import { loadTestStore } from '../test-support/test-store.ts';
 import { createMiniAppFetchHandler } from '../bot/webapp.ts';
 
@@ -64,5 +71,115 @@ describe('Bun native color & Bun.Image domain art', () => {
 
     const html = await (await handler(new Request('http://localhost/'))).text();
     expect(html).toContain('/brand/domains/');
+  });
+
+  test('enforces strict size clamping, bucket snapping, weak ETag 304, HEAD/405, and unauthenticated bypass with apiKey', async () => {
+    expect(clampBrandImageSize(undefined)).toBe(256);
+    expect(clampBrandImageSize(Number.NaN)).toBe(256);
+    expect(clampBrandImageSize(Number.POSITIVE_INFINITY)).toBe(256);
+    expect(clampBrandImageSize(-50)).toBe(32);
+    expect(clampBrandImageSize(1)).toBe(32);
+    expect(clampBrandImageSize(99999)).toBe(1024);
+    expect(clampBrandImageSize(100)).toBe(96);
+    expect(clampBrandImageSize(128)).toBe(128);
+
+    expect(matchesIfNoneMatch('"abc"', '"abc"')).toBe(true);
+    expect(matchesIfNoneMatch('W/"abc"', '"abc"')).toBe(true);
+    expect(matchesIfNoneMatch('"other", W/"abc"', '"abc"')).toBe(true);
+    expect(matchesIfNoneMatch('*', '"abc"')).toBe(true);
+    expect(matchesIfNoneMatch('"other"', '"abc"')).toBe(false);
+    expect(matchesIfNoneMatch(null, '"abc"')).toBe(false);
+
+    const store = await loadTestStore();
+    const handler = createMiniAppFetchHandler({
+      apiKey: 'strict-secret-key',
+      getStore: () => store,
+      getWatchlist: () => [],
+      addWatch: (id) => Promise.resolve([id]),
+      removeWatch: () => Promise.resolve([]),
+      runAuditAndReload: () => Promise.resolve(),
+    });
+
+    // API stays locked down while /brand/* remains public for <img> tags
+    expect((await handler(new Request('http://localhost/api/summary'))).status).toBe(401);
+
+    const badSizeRes = await handler(
+      new Request('http://localhost/brand/domains/gslive.png?size=notanumber'),
+    );
+    expect(badSizeRes.status).toBe(200);
+    expect(badSizeRes.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(badSizeRes.headers.get('etag')).not.toContain('NaN');
+    expect(
+      (await new Bun.Image(new Uint8Array(await badSizeRes.arrayBuffer())).metadata()).width,
+    ).toBe(256);
+
+    const emptySizeRes = await handler(
+      new Request('http://localhost/brand/domains/gslive.jpg?size='),
+    );
+    expect(emptySizeRes.status).toBe(200);
+    expect(emptySizeRes.headers.get('content-type')).toBe('image/jpeg');
+    expect(
+      (await new Bun.Image(new Uint8Array(await emptySizeRes.arrayBuffer())).metadata()).width,
+    ).toBe(256);
+
+    const hugeSizeRes = await handler(
+      new Request('http://localhost/brand/domains/fantasy402.webp?size=99999'),
+    );
+    expect(hugeSizeRes.status).toBe(200);
+    expect(
+      (await new Bun.Image(new Uint8Array(await hugeSizeRes.arrayBuffer())).metadata()).width,
+    ).toBe(1024);
+
+    const tinySizeRes = await handler(
+      new Request('http://localhost/brand/domains/gsbuilder.png?size=-10'),
+    );
+    expect(tinySizeRes.status).toBe(200);
+    expect(
+      (await new Bun.Image(new Uint8Array(await tinySizeRes.arrayBuffer())).metadata()).width,
+    ).toBe(32);
+
+    // Weak proxy ETag & comma-separated list match -> 304
+    const etag = tinySizeRes.headers.get('etag')!;
+    const weakNotMod = await handler(
+      new Request('http://localhost/brand/domains/gsbuilder.png?size=-10', {
+        headers: { 'if-none-match': `"stale", W/${etag}` },
+      }),
+    );
+    expect(weakNotMod.status).toBe(304);
+
+    // HEAD returns headers without body; POST returns 405
+    const headRes = await handler(
+      new Request('http://localhost/brand/domains/gslive.png?size=96', { method: 'HEAD' }),
+    );
+    expect(headRes.status).toBe(200);
+    expect(headRes.headers.get('content-type')).toBe('image/png');
+    expect(Number(headRes.headers.get('content-length'))).toBeGreaterThan(200);
+    expect((await headRes.arrayBuffer()).byteLength).toBe(0);
+
+    const postRes = await handler(
+      new Request('http://localhost/brand/domains/gslive.png', { method: 'POST' }),
+    );
+    expect(postRes.status).toBe(405);
+    expect(postRes.headers.get('allow')).toBe('GET, HEAD');
+  });
+
+  test('LIVE, PREMATCH, and F402 branding tokens maintain distinct valid hex palettes and tags', () => {
+    const brands = [
+      AUDIT_DOMAIN_BRANDING.gslive,
+      AUDIT_DOMAIN_BRANDING.gsbuilder,
+      AUDIT_DOMAIN_BRANDING.fantasy402,
+    ];
+    expect(brands.map((b) => b.shortTag)).toEqual(['LIVE', 'PREMATCH', 'F402']);
+    expect(new Set(brands.map((b) => b.accent)).size).toBe(3);
+    expect(new Set(brands.map((b) => b.surface)).size).toBe(3);
+    expect(new Set(brands.map((b) => b.badgeBg)).size).toBe(3);
+    for (const b of brands) {
+      expect(isHexColor(b.accent)).toBe(true);
+      expect(isHexColor(b.surface)).toBe(true);
+      expect(isHexColor(b.badgeBg)).toBe(true);
+      expect(isHexColor(b.badgeText)).toBe(true);
+      expect(isHexColor(b.textOnAccent)).toBe(true);
+      expect(b.cssVars['--domain-accent']).toBe(b.accent);
+    }
   });
 });

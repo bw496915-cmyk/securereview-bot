@@ -9,3 +9,13 @@ export { renderDomainBadgeImage, ansiPaint, rgbChannels } from './src/audit/doma
 export type { BadgeImageFormat, DomainBadgeImage } from './src/audit/domain-art.ts';
 export { AUDIT_POLICIES, resolveAuditPolicy } from './src/audit/policy.ts';
 export type { AuditPolicy, AuditPolicyProfileId } from './src/audit/policy.ts';
+export * from './src/audit/branded.ts';
+export * from './src/audit/pattern-variants.ts';
+export { queryLookalikesTool, buildLookalikeExplanation } from './src/audit/lookalikes-tool.ts';
+export type {
+  LookalikeMatch,
+  LookalikeExplanation,
+  FeatureAttribution,
+  IncludeLookalikesInput,
+  IncludeLookalikesOptions,
+} from './src/audit/lookalikes-tool.ts';

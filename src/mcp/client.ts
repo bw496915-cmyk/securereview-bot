@@ -1,4 +1,4 @@
-import { findMcpServer } from './registry.ts';
+import { findMcpServer, resolveMcpServers } from './registry.ts';
 import type {
   McpCallResult,
   McpEnv,
@@ -13,11 +13,13 @@ export type McpErrorCode =
 
 export class McpError extends Error {
   readonly code: McpErrorCode;
+  readonly httpStatus?: number;
 
-  constructor(message: string, code: McpErrorCode) {
+  constructor(message: string, code: McpErrorCode, httpStatus?: number) {
     super(message);
     this.name = 'McpError';
     this.code = code;
+    if (httpStatus !== undefined) this.httpStatus = httpStatus;
   }
 }
 
@@ -25,6 +27,10 @@ export interface McpClientOptions {
   fetch?: typeof fetch;
   timeoutMs?: number;
   env?: McpEnv;
+  /** Retry count for transient HTTP 429/502/503/504 responses (default 1). */
+  retries?: number;
+  /** Base backoff in ms between transient retries (default 150ms). */
+  retryDelayMs?: number;
 }
 
 interface JsonRpcResponse {
@@ -151,10 +157,14 @@ abstract class BaseMcpClient implements McpClient {
   }
 }
 
+const TRANSIENT_HTTP_STATUSES = new Set([429, 502, 503, 504]);
+
 class HttpMcpClient extends BaseMcpClient {
   private readonly server: McpServerConnection;
   private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
+  private readonly maxRetries: number;
+  private readonly retryDelayMs: number;
   private sessionId = '';
 
   constructor(server: McpServerConnection, options: McpClientOptions = {}) {
@@ -162,13 +172,11 @@ class HttpMcpClient extends BaseMcpClient {
     this.server = server;
     this.fetchImpl = options.fetch ?? fetch;
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.maxRetries = Math.max(0, Math.min(3, options.retries ?? 1));
+    this.retryDelayMs = Math.max(0, Math.min(5000, options.retryDelayMs ?? 150));
   }
 
-  protected async request(method: string, params: unknown, notification = false): Promise<unknown> {
-    const id = notification ? undefined : this.nextId++;
-    const message: JsonRpcRequestMessage = { jsonrpc: '2.0', method };
-    if (id !== undefined) message.id = id;
-    if (params !== undefined) message.params = params;
+  private async sendOnce(method: string, message: JsonRpcRequestMessage): Promise<Response> {
     const headers: Record<string, string> = {
       'content-type': 'application/json',
       accept: 'application/json, text/event-stream',
@@ -176,20 +184,62 @@ class HttpMcpClient extends BaseMcpClient {
     };
     if (this.sessionId) headers['mcp-session-id'] = this.sessionId;
     if (this.protocolVersion) headers['mcp-protocol-version'] = this.protocolVersion;
-    let res: Response;
-    try {
-      res = await this.fetchImpl(this.server.url ?? '', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(message),
-        signal: AbortSignal.timeout(this.timeoutMs),
-      });
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      throw new McpError('MCP ' + method + ' request failed: ' + detail, 'transport_error');
+
+    let attempt = 0;
+    while (true) {
+      let res: Response;
+      try {
+        res = await this.fetchImpl(this.server.url ?? '', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(message),
+          signal: AbortSignal.timeout(this.timeoutMs),
+        });
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        throw new McpError('MCP ' + method + ' request failed: ' + detail, 'transport_error');
+      }
+      if (TRANSIENT_HTTP_STATUSES.has(res.status) && attempt < this.maxRetries) {
+        await res.text().catch(() => '');
+        attempt += 1;
+        if (this.retryDelayMs > 0) {
+          await Bun.sleep(this.retryDelayMs * attempt);
+        }
+        continue;
+      }
+      return res;
     }
+  }
+
+  protected async request(
+    method: string,
+    params: unknown,
+    notification = false,
+    allowSessionReset = true,
+  ): Promise<unknown> {
+    const id = notification ? undefined : this.nextId++;
+    const message: JsonRpcRequestMessage = { jsonrpc: '2.0', method };
+    if (id !== undefined) message.id = id;
+    if (params !== undefined) message.params = params;
+    const res = await this.sendOnce(method, message);
     const session = res.headers.get('mcp-session-id');
     if (session) this.sessionId = session;
+    if (
+      !res.ok &&
+      (res.status === 404 || res.status === 410) &&
+      this.sessionId &&
+      allowSessionReset &&
+      method !== 'initialize' &&
+      !notification
+    ) {
+      // Streamable HTTP MCP servers return 404/410 when a session expires; re-initialize once.
+      await res.text().catch(() => '');
+      this.sessionId = '';
+      this.initialized = false;
+      this.initResult = null;
+      await this.initialize();
+      return await this.request(method, params, notification, false);
+    }
     if (!res.ok) {
       const errText = await res.text();
       const wwwAuth = (res.headers.get('www-authenticate') ?? '').toLowerCase();
@@ -202,7 +252,7 @@ class HttpMcpClient extends BaseMcpClient {
         : wwwAuth.startsWith('bearer')
           ? ' (OAuth/Bearer required — set a valid token)'
           : '';
-      throw new McpError('MCP ' + method + ' failed: HTTP ' + res.status + hint, code);
+      throw new McpError('MCP ' + method + ' failed: HTTP ' + res.status + hint, code, res.status);
     }
     if (notification) {
       await res.text();
@@ -404,6 +454,7 @@ export interface McpProbeResult {
   serverInfo?: McpServerInfo;
   protocolVersion?: string;
   toolCount?: number;
+  toolNames?: string[];
   latencyMs: number;
   error?: string;
 }
@@ -433,6 +484,7 @@ export async function probeMcpServer(
       status: 'ready',
       protocolVersion: init.protocolVersion,
       toolCount: tools.length,
+      toolNames: tools.map((t) => t.name),
       latencyMs: Date.now() - started,
     };
     if (init.serverInfo) result.serverInfo = init.serverInfo;
@@ -665,9 +717,266 @@ export async function callBookdeskOpsTool(
   if (result.isError) {
     throw new McpError('bookdeskops ' + tool + ' failed: ' + text.slice(0, 600), 'rpc_error');
   }
+  if (result.structuredContent !== undefined && !text) return result.structuredContent;
   try {
     return JSON.parse(text) as unknown;
   } catch {
     return text;
   }
+}
+
+/** Alias matching "sportsdeskmcp" naming for BookDeskOps R2 Ops MCP. */
+export const callSportsDeskTool = callBookdeskOpsTool;
+
+export function getBookdeskOpsFreshness(
+  slaMinutes?: number,
+  options: McpToolOptions = {},
+): Promise<unknown> {
+  return callBookdeskOpsTool(
+    'ops_freshness_summary',
+    slaMinutes !== undefined ? { slaMinutes } : {},
+    options,
+  );
+}
+
+export function getBookdeskOpsGsLiveTally(
+  includeCells = true,
+  options: McpToolOptions = {},
+): Promise<unknown> {
+  return callBookdeskOpsTool('gslive_tally_summary', { includeCells }, options);
+}
+
+export function getBookdeskOpsPendingSummary(
+  args: { sport?: string; rotation?: string; period?: string; limit?: number } = {},
+  options: McpToolOptions = {},
+): Promise<unknown> {
+  return callBookdeskOpsTool('f402_pending_summary', args, options);
+}
+
+export function queryBookdeskOpsWagers(
+  args: {
+    customerId?: string;
+    rotNum?: string;
+    state?: string;
+    from?: string;
+    to?: string;
+    limit?: number;
+  } = {},
+  options: McpToolOptions = {},
+): Promise<unknown> {
+  return callBookdeskOpsTool('wager_query', args, options);
+}
+
+export function searchBookdeskOpsWagers(
+  args: { customerId?: string; rotNum?: string; limit?: number } = {},
+  options: McpToolOptions = {},
+): Promise<unknown> {
+  return callBookdeskOpsTool('wager_search', args, options);
+}
+
+export function describeBookdeskOpsWagers(options: McpToolOptions = {}): Promise<unknown> {
+  return callBookdeskOpsTool('wager_describe', {}, options);
+}
+
+export function searchBookdeskOpsCustomerPatterns(
+  args: {
+    customerId?: string;
+    query?: string;
+    style?: string;
+    ringClusterId?: string;
+    limit?: number;
+  } = {},
+  options: McpToolOptions = {},
+): Promise<unknown> {
+  return callBookdeskOpsTool('customer_pattern_search', args, options);
+}
+
+export function lookupBookdeskOpsAgents(
+  args: { agentId?: string; query?: string; limit?: number } = {},
+  options: McpToolOptions = {},
+): Promise<unknown> {
+  return callBookdeskOpsTool('agent_lookup', args, options);
+}
+
+export function listBookdeskOpsR2Reports(
+  args: { prefix?: string; limit?: number } = {},
+  options: McpToolOptions = {},
+): Promise<unknown> {
+  return callBookdeskOpsTool('r2_list_reports', args, options);
+}
+
+export function headBookdeskOpsR2Object(
+  key: string,
+  options: McpToolOptions = {},
+): Promise<unknown> {
+  return callBookdeskOpsTool('r2_head_object', { key }, options);
+}
+
+export function getBookdeskOpsR2JsonReport(
+  key: string,
+  maxBytes?: number,
+  options: McpToolOptions = {},
+): Promise<unknown> {
+  return callBookdeskOpsTool(
+    'r2_get_json_report',
+    maxBytes !== undefined ? { key, maxBytes } : { key },
+    options,
+  );
+}
+
+function parseJsonOrText(result: McpCallResult): unknown {
+  const text = extractMcpText(result);
+  if (!text && result.structuredContent !== undefined) return result.structuredContent;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return text;
+  }
+}
+
+export async function callCloudflareMcpTool(
+  tool: string,
+  args: Record<string, unknown> = {},
+  options: McpToolOptions = {},
+): Promise<unknown> {
+  const server = findMcpServer('cloudflare', options.env);
+  if (!server) throw new McpError('cloudflare MCP server is not registered', 'not_ready');
+  const result = await callMcpTool(server, tool, args, options);
+  if (result.isError) {
+    throw new McpError(
+      'cloudflare ' + tool + ' failed: ' + extractMcpText(result).slice(0, 600),
+      'rpc_error',
+    );
+  }
+  return parseJsonOrText(result);
+}
+
+export function searchCloudflareApi(code: string, options: McpToolOptions = {}): Promise<unknown> {
+  const trimmed = code.trim();
+  if (!trimmed) throw new McpError('Provide a Code Mode search snippet', 'rpc_error');
+  return callCloudflareMcpTool('search', { code: trimmed }, options);
+}
+
+export function executeCloudflareApi(
+  code: string,
+  options: McpToolOptions & { accountId?: string } = {},
+): Promise<unknown> {
+  const trimmed = code.trim();
+  if (!trimmed) throw new McpError('Provide a Code Mode execute snippet', 'rpc_error');
+  const accountId =
+    options.accountId?.trim() || (options.env ?? process.env).CLOUDFLARE_ACCOUNT_ID?.trim();
+  return callCloudflareMcpTool(
+    'execute',
+    accountId ? { code: trimmed, account_id: accountId } : { code: trimmed },
+    options,
+  );
+}
+
+export async function callBookdeskPortalTool(
+  tool: string,
+  args: Record<string, unknown> = {},
+  options: McpToolOptions = {},
+): Promise<unknown> {
+  const server = findMcpServer('bookdeskops-portal', options.env);
+  if (!server) throw new McpError('bookdeskops-portal MCP server is not registered', 'not_ready');
+  const result = await callMcpTool(server, tool, args, options);
+  if (result.isError) {
+    throw new McpError(
+      'bookdeskops-portal ' + tool + ' failed: ' + extractMcpText(result).slice(0, 600),
+      'rpc_error',
+    );
+  }
+  return parseJsonOrText(result);
+}
+
+export interface PortalUpstreamServer {
+  id: string;
+  name: string;
+  enabled: boolean;
+  rawLine: string;
+}
+
+export function parsePortalServersText(text: string): PortalUpstreamServer[] {
+  const servers: PortalUpstreamServer[] = [];
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('Available MCP Servers') || line.startsWith('Use portal_toggle')) {
+      continue;
+    }
+    const bullet = line.replace(/^[-*•]\s*/, '');
+    const m = /^([A-Za-z0-9_.-]+)(?:\s*\(([^)]+)\))?(?:\s*[-–:]\s*(.+))?$/.exec(bullet);
+    if (!m) continue;
+    const enabled = /\b(enabled|active|connected|on|true)\b/i.test(bullet);
+    servers.push({
+      id: m[1]!,
+      name: (m[2] ?? m[1]!).trim(),
+      enabled,
+      rawLine: bullet,
+    });
+  }
+  return servers;
+}
+
+export async function listPortalServers(options: McpToolOptions = {}): Promise<{
+  servers: PortalUpstreamServer[];
+  raw: unknown;
+}> {
+  const raw = await callBookdeskPortalTool('portal_list_servers', {}, options);
+  if (Array.isArray(raw)) {
+    const servers = raw.filter(isRecord).map((r) => ({
+      id: typeof r.id === 'string' ? r.id : typeof r.name === 'string' ? r.name : '',
+      name: typeof r.name === 'string' ? r.name : typeof r.id === 'string' ? r.id : '',
+      enabled: Boolean(r.enabled ?? r.connected),
+      rawLine: JSON.stringify(r),
+    }));
+    return { servers, raw };
+  }
+  const text = typeof raw === 'string' ? raw : JSON.stringify(raw);
+  return { servers: parsePortalServersText(text), raw };
+}
+
+export function togglePortalServer(
+  serverId: string,
+  action: 'toggle' | 'untoggle' = 'toggle',
+  options: McpToolOptions = {},
+): Promise<unknown> {
+  const trimmed = serverId.trim();
+  if (!trimmed) throw new McpError('Provide an upstream portal server id', 'rpc_error');
+  return callBookdeskPortalTool(
+    'portal_toggle_single_server',
+    { server_id: trimmed, action },
+    options,
+  );
+}
+
+const DEFAULT_PORTAL_TOOL_SEARCH =
+  'async () => { const t = await codemode.tools(); return t.map(x => ({ name: x.name, rawName: x.rawName, description: x.description || "" })); }';
+
+export function searchPortalTools(
+  code = DEFAULT_PORTAL_TOOL_SEARCH,
+  options: McpToolOptions = {},
+): Promise<unknown> {
+  return callBookdeskPortalTool('portal_codemode_search', { code }, options);
+}
+
+export function executePortalCode(code: string, options: McpToolOptions = {}): Promise<unknown> {
+  const trimmed = code.trim();
+  if (!trimmed) throw new McpError('Provide a Portal Code Mode script', 'rpc_error');
+  const wrapped = trimmed.startsWith('/* @codemode unwrap-mcp-results */')
+    ? trimmed
+    : '/* @codemode unwrap-mcp-results */ ' + trimmed;
+  return callBookdeskPortalTool('portal_codemode_execute', { code: wrapped }, options);
+}
+
+export async function probeMcpServers(
+  serverIds?: readonly string[],
+  options: McpClientOptions = {},
+): Promise<McpProbeResult[]> {
+  const servers =
+    serverIds && serverIds.length > 0
+      ? serverIds
+          .map((id) => findMcpServer(id, options.env))
+          .filter((s): s is McpServerConnection => s !== undefined)
+      : resolveMcpServers(options.env);
+  return await Promise.all(servers.map((server) => probeMcpServer(server, options)));
 }

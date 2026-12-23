@@ -6,6 +6,9 @@ export function buildMiniAppHtml(): string {
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
   <title>Security &amp; Betting Integrity Mini App</title>
   <link rel="icon" type="image/png" href="/brand/icon.png?size=64">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="color-scheme" content="dark">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -205,12 +208,16 @@ export function buildMiniAppHtml(): string {
         <a class="btn btn-accent" href="/reports/index.html" target="_blank">Main Audit Dashboard ↗</a>
         <a class="btn" href="/reports/dossiers/index.html" target="_blank">🟢 gsLive Dossiers ↗</a>
         <a class="btn btn-warn" href="/reports/gsbuilder-dossiers/index.html" target="_blank">🟣 gsBuilder Showcase ↗</a>
+        <a class="btn" href="/reports/gsbuilder-dossiers/index.html#linkage" target="_blank">🔗 gsBuilder #linkage ↗</a>
       </div>
     </section>
 
     <!-- TAB 2: CHAINS & CO-BET -->
     <section class="tab-pane" id="tab-chains">
-      <div class="sec-h"><span>🔗 Directed Firing-Order Syndicate Chains (1st Leader → Followers)</span></div>
+      <div class="sec-h">
+        <span>🔗 Directed Firing-Order Syndicate Chains (1st Leader → Followers)</span>
+        <a class="btn btn-warn" href="/reports/gsbuilder-dossiers/index.html#linkage" target="_blank">Open Full #linkage Report ↗</a>
+      </div>
       <div id="chains-list" class="grid-2"></div>
 
       <div class="sec-h"><span>🤝 Co-Betting Lead/Lag &amp; IP Monitor</span></div>
@@ -335,10 +342,40 @@ export function buildMiniAppHtml(): string {
     <!-- TAB 6: MCP INTEGRATIONS -->
     <section class="tab-pane" id="tab-mcp">
       <div class="sec-h">
-        <span>🔌 MCP Integrations</span>
-        <span class="muted" id="mcp-updated" style="font-size:11px;font-weight:500"></span>
+        <span>🔌 MCP Integrations (Cloudflare &amp; SportsDesk)</span>
+        <div style="display:flex;gap:6px;align-items:center">
+          <span class="muted" id="mcp-updated" style="font-size:11px;font-weight:500"></span>
+          <button class="btn" id="mcp-probe-btn">🛰 Probe Live</button>
+          <button class="btn" id="mcp-audit-btn">🌐 CF + R2 Audit</button>
+        </div>
       </div>
       <div class="grid-2" id="mcp-list"></div>
+      <div id="mcp-tools-box" style="margin-bottom:12px"></div>
+      <div class="sec-h"><span>⚡ SportsDesk / BookDeskOps R2 Ops MCP</span></div>
+      <div class="card">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+          <button class="chip" data-sdop="freshness">📡 R2 Freshness</button>
+          <button class="chip" data-sdop="gslive">🟢 gsLive Tally</button>
+          <button class="chip" data-sdop="pending">⏳ F402 Pending</button>
+          <button class="chip" data-sdop="agents">🕸 Agents</button>
+          <button class="chip" data-sdop="patterns">👥 Sharp Patterns</button>
+          <button class="chip" data-sdop="wagers">🎟 Wagers</button>
+          <button class="chip" data-sdop="describe">🔍 Schema</button>
+          <button class="chip" data-sdop="r2">📦 R2 Keys</button>
+        </div>
+        <input class="search" id="mcp-sd-q" placeholder="Optional filter (customerId, agent, sport, pattern, or R2 prefix)..." style="margin-bottom:6px">
+        <div id="mcp-sd-out" style="margin-top:8px"></div>
+      </div>
+      <div class="sec-h"><span>☁️ Cloudflare Docs &amp; MCP Portal</span></div>
+      <div class="card">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+          <input class="search" id="mcp-cf-docs-q" placeholder="Search Cloudflare Docs MCP (auth-free), e.g. Access service token" style="flex:1;min-width:180px">
+          <button class="btn btn-accent" id="mcp-cf-docs-btn">Search Docs</button>
+          <button class="btn" id="mcp-portal-list-btn">🚪 Portal Upstreams</button>
+          <button class="btn" id="mcp-portal-tools-btn">🔧 Portal Tools</button>
+        </div>
+        <div id="mcp-cf-out" style="margin-top:8px"></div>
+      </div>
       <div class="sec-h"><span>🧠 DeepWiki Repository Q&amp;A</span></div>
       <div class="card">
         <input class="search" id="mcp-repo" placeholder="Repository owner/name, e.g. facebook/react" style="margin-bottom:8px">
@@ -895,29 +932,138 @@ export function buildMiniAppHtml(): string {
       dom === 'gslive' ? gsList : dom === 'gsbuilder' ? bldList : dom === 'fantasy402' ? '<div class="card">' + (f402FlagList || '<span class="muted">No fantasy402 flags loaded.</span>') + '</div>' : gsList + bldList;
   }
 
-  async function loadMcp() {
+  async function loadMcp(liveProbe = false) {
     const host = document.getElementById('mcp-list');
     if (!host) return;
+    if (liveProbe) host.innerHTML = '<div class="card muted">Probing live MCP servers…</div>';
     try {
-      const d = await api('/api/mcp');
+      const d = await api(liveProbe ? '/api/mcp?probe=1' : '/api/mcp');
       const servers = d.servers || [];
       host.innerHTML = servers.map((s) => {
-        const cls = s.status === 'ready' ? 'b-high' : s.status === 'needs_token' ? 'b-watch' : 'b-med';
-        const detail = s.statusDetail ? '<div class="meta">' + esc(s.statusDetail) + '</div>' : '';
-        const caps = (s.capabilities || []).map((c) => '<span class="pill">' + esc(c) + '</span>').join(' ');
+        const pr = s.probe;
+        const effectiveStatus = pr ? pr.status : s.status;
+        const cls = effectiveStatus === 'ready' ? 'b-high' : effectiveStatus === 'needs_token' ? 'b-watch' : 'b-med';
+        const authPill = s.authMethod && s.authMethod !== 'none' ? '<span class="pill">' + esc(s.authMethod) + '</span> ' : '';
+        const probeLine = pr
+          ? '<div class="meta" style="margin-top:4px">' + (pr.ok ? '✅ Live: <b>' + esc(pr.toolCount || 0) + ' tools</b> · ' + esc(pr.latencyMs) + 'ms' : '⚠️ ' + esc((pr.error || pr.status || '').slice(0, 140))) + '</div>'
+          : '';
+        const detail = s.statusDetail && !pr ? '<div class="meta">' + esc(s.statusDetail) + '</div>' : '';
+        const caps = (s.capabilities || []).slice(0, 6).map((c) => '<span class="pill">' + esc(c) + '</span>').join(' ');
+        const toolsBtn = s.ready ? '<button class="btn" style="margin-top:6px" onclick="inspectMcpTools(\\'' + esc(s.id) + '\\')">🔧 Tools</button>' : '';
         return '<div class="card"><div class="row-between"><div><b>' + esc(s.label) + '</b> <span class="muted" style="font-size:11px">' + esc(s.id) + '</span></div>' +
-          '<span class="badge ' + cls + '">' + esc(s.status) + '</span></div>' +
-          '<div class="meta">' + esc(s.description || '') + '</div>' + detail +
-          '<div class="meta" style="margin-top:4px"><code>' + esc(s.endpoint || '') + '</code></div>' +
-          (caps ? '<div style="margin-top:6px">' + caps + '</div>' : '') +
+          '<span class="badge ' + cls + '">' + esc(effectiveStatus) + '</span></div>' +
+          '<div class="meta">' + esc(s.description || '') + '</div>' + detail + probeLine +
+          '<div class="meta" style="margin-top:4px">' + authPill + '<code>' + esc(s.endpoint || '') + '</code></div>' +
+          (caps ? '<div style="margin-top:6px">' + caps + '</div>' : '') + toolsBtn +
           '</div>';
       }).join('') || '<div class="card muted">No MCP servers configured.</div>';
       const upd = document.getElementById('mcp-updated');
-      if (upd) upd.textContent = d.updatedAt ? 'Snapshot ' + new Date(d.updatedAt).toLocaleString() : '';
+      if (upd) upd.textContent = d.probed ? 'Live probe complete' : (d.updatedAt ? 'Snapshot ' + new Date(d.updatedAt).toLocaleString() : '');
     } catch (e) {
       host.innerHTML = '<div class="card muted">MCP status unavailable: ' + esc(e.message) + '</div>';
     }
   }
+
+  window.inspectMcpTools = async function(serverId) {
+    const box = document.getElementById('mcp-tools-box');
+    if (!box) return;
+    box.innerHTML = '<div class="card muted">Loading tools from ' + esc(serverId) + '…</div>';
+    try {
+      const d = await api('/api/mcp/tools?server=' + encodeURIComponent(serverId));
+      const rows = (d.tools || []).map((t) =>
+        '<div style="padding:4px 0;border-bottom:1px solid var(--border)"><code>' + esc(t.name) + '</code>' +
+        (t.description ? '<div class="muted" style="font-size:11px">' + esc(t.description.slice(0, 180)) + '</div>' : '') + '</div>'
+      ).join('');
+      box.innerHTML = '<div class="card"><div class="row-between"><b>🔧 ' + esc(d.server) + ' (' + esc((d.tools || []).length) + ' tools)</b><button class="btn" onclick="document.getElementById(\\'mcp-tools-box\\').innerHTML=\\'\\'">✕</button></div>' + (rows || '<div class="muted">No tools returned.</div>') + '</div>';
+    } catch (e) {
+      box.innerHTML = '<div class="card muted">Tool list failed: ' + esc(e.message) + '</div>';
+    }
+  };
+
+  function bindClick(id, fn) {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', fn);
+  }
+  bindClick('mcp-probe-btn', () => loadMcp(true));
+  bindClick('mcp-audit-btn', async () => {
+    const out = document.getElementById('mcp-cf-out');
+    if (!out) return;
+    out.innerHTML = '<div class="muted">Running live Cloudflare + R2 connection audit…</div>';
+    try {
+      const hdrs = { 'content-type': 'application/json' };
+      if (miniApiKey) hdrs['x-api-key'] = miniApiKey;
+      const r = await fetch('/api/mcp/audit', { method: 'POST', headers: hdrs });
+      const d = await r.json();
+      if (!r.ok) { out.innerHTML = '<div class="muted">' + esc(d.error || ('HTTP ' + r.status)) + '</div>'; return; }
+      const s = (d.report && d.report.summary) || {};
+      const findings = ((d.report && d.report.findings) || []).slice(0, 10).map((f) =>
+        '<div>• <b>[' + esc((f.severity || '').toUpperCase()) + ']</b> <code>' + esc(f.domain) + '</code> — ' + esc(f.title) + '</div>'
+      ).join('');
+      out.innerHTML = '<div class="meta">Inventory: <code>' + esc(s.inventorySource) + '</code> · Probed <b>' + esc(s.hostsProbed) + '</b> · Critical <b>' + esc(s.criticalCount) + '</b> · High <b>' + esc(s.highCount) + '</b> · Med <b>' + esc(s.mediumCount) + '</b></div>' + (findings || '<div class="muted" style="margin-top:4px">No findings.</div>');
+    } catch (e) {
+      out.innerHTML = '<div class="muted">Audit failed: ' + esc(e.message) + '</div>';
+    }
+  });
+  document.querySelectorAll('[data-sdop]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const op = btn.getAttribute('data-sdop') || 'freshness';
+      const q = (document.getElementById('mcp-sd-q') && document.getElementById('mcp-sd-q').value || '').trim();
+      const out = document.getElementById('mcp-sd-out');
+      if (!out) return;
+      out.innerHTML = '<div class="muted">Querying SportsDesk / BookDeskOps MCP (' + esc(op) + ')…</div>';
+      try {
+        const d = await api('/api/mcp/sportsdesk?op=' + encodeURIComponent(op) + (q ? '&q=' + encodeURIComponent(q) : ''));
+        const txt = typeof d.data === 'string' ? d.data : JSON.stringify(d.data, null, 2);
+        out.innerHTML = '<div class="meta">Tool: <code>' + esc(d.tool) + '</code></div><pre style="white-space:pre-wrap;font-size:11px;max-height:260px;overflow:auto;margin-top:6px">' + esc(txt.slice(0, 4000)) + '</pre>';
+      } catch (e) {
+        out.innerHTML = '<div class="muted">Query failed: ' + esc(e.message) + '</div>';
+      }
+    });
+  });
+  bindClick('mcp-cf-docs-btn', async () => {
+    const q = (document.getElementById('mcp-cf-docs-q') && document.getElementById('mcp-cf-docs-q').value || '').trim();
+    const out = document.getElementById('mcp-cf-out');
+    if (!q || !out) { toast('Enter a Cloudflare Docs query'); return; }
+    out.innerHTML = '<div class="muted">Searching Cloudflare Docs MCP…</div>';
+    try {
+      const hdrs = { 'content-type': 'application/json' };
+      if (miniApiKey) hdrs['x-api-key'] = miniApiKey;
+      const r = await fetch('/api/mcp/docs', { method: 'POST', headers: hdrs, body: JSON.stringify({ query: q }) });
+      const d = await r.json();
+      if (!r.ok) { out.innerHTML = '<div class="muted">' + esc(d.error || ('HTTP ' + r.status)) + '</div>'; return; }
+      out.innerHTML = (d.chunks || []).slice(0, 4).map((c) =>
+        '<div style="padding:6px 0;border-bottom:1px solid var(--border)"><b>' + esc(c.title || 'Cloudflare Docs') + '</b>' +
+        '<div class="meta">' + esc((c.text || '').replace(/\\s+/g, ' ').slice(0, 220)) + '</div>' +
+        (c.url ? '<a class="btn" href="' + esc(c.url) + '" target="_blank" rel="noopener" style="margin-top:4px">Open Docs ↗</a>' : '') + '</div>'
+      ).join('') || '<div class="muted">No docs found.</div>';
+    } catch (e) {
+      out.innerHTML = '<div class="muted">Docs search failed: ' + esc(e.message) + '</div>';
+    }
+  });
+  bindClick('mcp-portal-list-btn', async () => {
+    const out = document.getElementById('mcp-cf-out');
+    if (!out) return;
+    out.innerHTML = '<div class="muted">Querying Cloudflare MCP Portal upstreams…</div>';
+    try {
+      const d = await api('/api/mcp/portal?op=list');
+      const txt = typeof d.raw === 'string' ? d.raw : JSON.stringify(d, null, 2);
+      out.innerHTML = '<pre style="white-space:pre-wrap;font-size:11px;max-height:240px;overflow:auto">' + esc(txt.slice(0, 3000)) + '</pre>';
+    } catch (e) {
+      out.innerHTML = '<div class="muted">Portal query failed: ' + esc(e.message) + '</div>';
+    }
+  });
+  bindClick('mcp-portal-tools-btn', async () => {
+    const out = document.getElementById('mcp-cf-out');
+    if (!out) return;
+    out.innerHTML = '<div class="muted">Discovering Cloudflare MCP Portal tools…</div>';
+    try {
+      const d = await api('/api/mcp/portal?op=tools');
+      const txt = typeof d.data === 'string' ? d.data : JSON.stringify(d.data, null, 2);
+      out.innerHTML = '<pre style="white-space:pre-wrap;font-size:11px;max-height:240px;overflow:auto">' + esc(txt.slice(0, 3000)) + '</pre>';
+    } catch (e) {
+      out.innerHTML = '<div class="muted">Portal tool search failed: ' + esc(e.message) + '</div>';
+    }
+  });
 
   document.getElementById('mcp-ask-btn').addEventListener('click', async () => {
     const repo = document.getElementById('mcp-repo').value.trim();

@@ -1,9 +1,11 @@
+import { compatibleTopLeague } from './sport-league.ts';
 import {
   AUDIT_DOMAINS,
   AUDIT_DOMAIN_LIST,
   getDomainAdapter,
   managerToolsBetHistoryUrl,
 } from './domains.ts';
+import { deriveAuditWindowSec } from './branded.ts';
 import { round } from './math.ts';
 import type { AgentSummaryRow, PlayerEvidenceRow } from './evidence.ts';
 import type { AccountLinkageRow, OddsBucketRow, PlayerForensicRow } from './forensics.ts';
@@ -2427,7 +2429,7 @@ export function buildDossierHtml(
                 htmlEscape(moneySigned(ppmPlayerRow.combinedProfit)) +
                 '</b>' +
                 (outputs.ppmReport?.sharpPlayers.some((sp) => sp.playerId === player.playerId)
-                  ? ' · <a href="../ppm-dossiers/' +
+                  ? ' · <a href="../gsbuilder-dossiers/' +
                     htmlEscape(safeFileName(player.playerId)) +
                     '.html">Open gsBuilder dossier →</a>'
                   : ''),
@@ -2775,7 +2777,7 @@ export function buildDossierIndexHtml(
     '<a href="#triage-charts">Overview</a>' +
     '<a href="#triage-table">Triage table</a>' +
     (fullOutputs?.ppmReport && fullOutputs.ppmReport.sharpPlayers.length > 0
-      ? '<a href="../ppm-dossiers/index.html" style="color:var(--watch)">gsBuilder Dossiers (' +
+      ? '<a href="../gsbuilder-dossiers/index.html" style="color:var(--watch)">gsBuilder Dossiers (' +
         fullOutputs.ppmReport.sharpPlayers.length +
         ')</a>'
       : '') +
@@ -2826,13 +2828,21 @@ export function buildDossierIndexHtml(
         cell(player.playerId, { rawHtml: playerHtml }),
         cell(player.agent),
         cell(player.severity, { rawHtml: severityBadge(player.severity) }),
-        cell(player.topSport + ' / ' + (player.topLeague || '—'), {
-          rawHtml:
-            htmlEscape(player.topSport) +
-            ' <span class="muted">/ ' +
-            htmlEscape(player.topLeague || '—') +
-            '</span>',
-        }),
+        cell(
+          player.topSport +
+            (compatibleTopLeague(player.topSport, player.topLeague)
+              ? ' / ' + compatibleTopLeague(player.topSport, player.topLeague)
+              : ''),
+          {
+            rawHtml:
+              htmlEscape(player.topSport) +
+              (compatibleTopLeague(player.topSport, player.topLeague)
+                ? ' <span class="muted">/ ' +
+                  htmlEscape(compatibleTopLeague(player.topSport, player.topLeague)) +
+                  '</span>'
+                : ''),
+          },
+        ),
         cell(marketLabel, {
           rawHtml:
             (player.topMarketId ? '<code>' + htmlEscape(player.topMarketId) + '</code> ' : '') +
@@ -2856,10 +2866,18 @@ export function buildDossierIndexHtml(
           numeric: true,
           sortValue: s ? s.exactWinP : 1,
         }),
-        cell(s ? percent(s.roiCiLow) + ' → ' + percent(s.roiCiHigh) : '—', {
-          numeric: true,
-          sortValue: s ? s.roiCiLow : -99,
-        }),
+        cell(
+          s &&
+            player.tickets >= 20 &&
+            s.roiCiHigh > s.roiCiLow &&
+            !(s.roiCiLow === 0 && s.roiCiHigh === 0)
+            ? percent(s.roiCiLow) + ' \u2192 ' + percent(s.roiCiHigh)
+            : 'insufficient_sample',
+          {
+            numeric: true,
+            sortValue: s && player.tickets >= 20 && s.roiCiHigh > s.roiCiLow ? s.roiCiLow : -99,
+          },
+        ),
         cell(pred ? percent(pred.predictedPositiveProb) : '—', {
           numeric: true,
           sortValue: pred ? pred.predictedPositiveProb : -1,
@@ -2873,7 +2891,17 @@ export function buildDossierIndexHtml(
         }),
         cell(f?.sameGroupFlaggedPeers ?? 0, { numeric: true }),
         cell(pat?.patterns || player.flags, {
-          rawHtml: flagPills([pat?.patterns, player.flags].filter(Boolean).join(';')),
+          rawHtml: flagPills(
+            [
+              ...new Set(
+                [pat?.patterns || '', player.flags || '']
+                  .join(';')
+                  .split(';')
+                  .map((f) => f.trim())
+                  .filter(Boolean),
+              ),
+            ].join(';'),
+          ),
         }),
       ],
     };
@@ -3026,7 +3054,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     const hasGs = dossierSet.has(id);
     if (hasPpm) {
       const main =
-        '<a class="player-link" href="ppm-dossiers/' +
+        '<a class="player-link" href="gsbuilder-dossiers/' +
         htmlEscape(safeFileName(id)) +
         '.html">' +
         htmlEscape(id) +
@@ -3078,7 +3106,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     dossierPlayers.length +
     ')</a>' +
     (ppmReport && ppmReport.sharpPlayers.length > 0
-      ? '<a href="ppm-dossiers/index.html" style="color:var(--watch)">gsBuilder Dossiers (' +
+      ? '<a href="gsbuilder-dossiers/index.html" style="color:var(--watch)">gsBuilder Dossiers (' +
         ppmReport.sharpPlayers.length +
         ')</a>'
       : '') +
@@ -3455,18 +3483,19 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
       })
       .join(' ');
   };
+  const mtWindow = deriveAuditWindowSec(summary);
   const mtEventLink = (eventId: string): string =>
     managerToolsBetHistoryUrl('gslive', {
-      from: 1797224400,
-      to: 1797742800,
+      ...(mtWindow.from !== null ? { from: mtWindow.from } : {}),
+      ...(mtWindow.to !== null ? { to: mtWindow.to } : {}),
       toTime: 86399,
       dateFilterBy: 'calcTime',
       eventId,
     });
   const mtGroupLink = (betGroupId: string): string =>
     managerToolsBetHistoryUrl('gslive', {
-      from: 1797224400,
-      to: 1797742800,
+      ...(mtWindow.from !== null ? { from: mtWindow.from } : {}),
+      ...(mtWindow.to !== null ? { to: mtWindow.to } : {}),
       toTime: 86399,
       dateFilterBy: 'calcTime',
       betGroupId,
@@ -4250,7 +4279,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
           ppmReport.summary.gsliveOverlapPlayers.toLocaleString('en-US') +
           ' overlap) · ' +
           ppmReport.summary.positiveEvLegs.toLocaleString('en-US') +
-          ' +EV · <a href="#gsbuilder">gsBuilder Section ↓</a> · <a href="ppm-dossiers/index.html">gsBuilder Showcase →</a>'
+          ' +EV · <a href="#gsbuilder">gsBuilder Section ↓</a> · <a href="gsbuilder-dossiers/index.html">gsBuilder Showcase →</a> · <a href="gsbuilder-dossiers/index.html#linkage">Co-Bet &amp; IP #linkage →</a>'
         : 'Pass --gsbuilder-dir to load gsBuilder/PPM exports') +
       '</span></div>' +
       '</div>',
@@ -4309,7 +4338,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
       ? [
           '<div class="card card-watch"><span class="card-label">gsBuilder Sharp Dossiers</span><b style="color:var(--watch)">' +
             ppmReport.sharpPlayers.length +
-            '</b><span class="card-sub"><a href="ppm-dossiers/index.html">Open gsBuilder showcase →</a></span></div>',
+            '</b><span class="card-sub"><a href="gsbuilder-dossiers/index.html">Showcase →</a> · <a href="gsbuilder-dossiers/index.html#linkage">#linkage →</a></span></div>',
         ]
       : []),
     '</div>',
@@ -4603,6 +4632,85 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
               '(2) <b>gsBuilder / PPM EV</b> reflects bookmaker model expected-value edge and parlay correlation edge; ' +
               '(3) <b>Measured Customer CLV</b> comes strictly from R2 <code>customer-patterns</code> / <code>customer-profiles</code> (unmeasured <code>0</code> placeholders are treated as <code>null</code>); ' +
               '(4) <b>Fantasy402</b> live-ticker wagers remain <code>open_alloc</code> pending exposure and never fabricate settled win/loss counts.</div>',
+            (() => {
+              const spNet = profilingReport.sliceRows
+                .filter((r) => r.dimension === 'sport_period' && r.settledLegs >= 10)
+                .sort((a, b) => Math.abs(b.playerNetUsd) - Math.abs(a.playerNetUsd))
+                .slice(0, 8)
+                .map((r) => ({
+                  label: r.label || r.sliceKey,
+                  value: r.playerNetUsd,
+                  display: moneySigned(r.playerNetUsd) + ' · ' + r.legs + 'L',
+                  tone: r.playerNetUsd >= 0 ? 'pos' : 'neg',
+                }));
+              const mpNet = profilingReport.sliceRows
+                .filter((r) => r.dimension === 'market_period' && r.settledLegs >= 10)
+                .sort((a, b) => Math.abs(b.playerNetUsd) - Math.abs(a.playerNetUsd))
+                .slice(0, 8)
+                .map((r) => ({
+                  label: r.label || r.sliceKey,
+                  value: r.playerNetUsd,
+                  display: moneySigned(r.playerNetUsd) + ' · ' + r.legs + 'L',
+                  tone: r.playerNetUsd >= 0 ? 'pos' : 'neg',
+                }));
+              const spLat = profilingReport.sliceRows
+                .filter(
+                  (r) =>
+                    r.dimension === 'sport_period' &&
+                    r.latencyLegs >= 20 &&
+                    r.p90AcceptSec !== null,
+                )
+                .sort((a, b) => (b.p90AcceptSec ?? 0) - (a.p90AcceptSec ?? 0))
+                .slice(0, 8)
+                .map((r) => ({
+                  label: r.label || r.sliceKey,
+                  value: r.p90AcceptSec ?? 0,
+                  display:
+                    fmtOptSec(r.p90AcceptSec) + ' p90 (' + fmtOptSec(r.medianAcceptSec) + ' p50)',
+                  tone: (r.p90AcceptSec ?? 0) >= 12 ? 'warn' : 'accent',
+                }));
+              const spSlip = profilingReport.sliceRows
+                .filter(
+                  (r) =>
+                    r.dimension === 'sport_period' &&
+                    r.slippageLegs >= 20 &&
+                    r.slippageAvgBps !== null,
+                )
+                .sort((a, b) => Math.abs(b.slippageAvgBps ?? 0) - Math.abs(a.slippageAvgBps ?? 0))
+                .slice(0, 8)
+                .map((r) => ({
+                  label: r.label || r.sliceKey,
+                  value: r.slippageAvgBps ?? 0,
+                  display: fmtOptBps(r.slippageAvgBps) + ' (' + r.slippageLegs + 'L)',
+                  tone: (r.slippageAvgBps ?? 0) >= 0 ? 'watch' : 'accent',
+                }));
+              return (
+                '<div class="grid-2" style="margin-bottom:14px">' +
+                renderHorizontalBarChart(
+                  'Top Sport × Period by Bettor Net P&L',
+                  spNet,
+                  'No settled Sport × Period slices.',
+                ) +
+                renderHorizontalBarChart(
+                  'Top Market × Period by Bettor Net P&L',
+                  mpNet,
+                  'No settled Market × Period slices.',
+                ) +
+                '</div>' +
+                '<div class="grid-2" style="margin-bottom:14px">' +
+                renderHorizontalBarChart(
+                  'gsLive Accept Latency p90 by Sport × Period',
+                  spLat,
+                  'No latency slices.',
+                ) +
+                renderHorizontalBarChart(
+                  'gsLive Opening→Accept Slippage by Sport × Period',
+                  spSlip,
+                  'No slippage slices.',
+                ) +
+                '</div>'
+              );
+            })(),
             '<h3>Period, market, profile &amp; latency slices</h3>',
             '<div class="toolbar">' +
               '<input type="search" class="search-input" data-search-for="tbl-profiling-slices" placeholder="Search 1Q, 1H, FULL_GAME, NBA, SPREAD, TOTAL, player…">' +
@@ -6377,9 +6485,9 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
       ? [
           '<section id="gsbuilder"><span id="ppm"></span><h2>gsBuilder Domain (Props &amp; Parlays / PPM) &amp; +EV leakage' +
             (ppmReport.sharpPlayers.length > 0
-              ? ' <a class="badge badge-watch" href="ppm-dossiers/index.html" style="margin-left:auto;padding:4px 10px;font-size:12px">Open gsBuilder Sharp Dossiers Showcase (' +
+              ? ' <a class="badge badge-watch" href="gsbuilder-dossiers/index.html" style="margin-left:auto;padding:4px 10px;font-size:12px">Open gsBuilder Sharp Dossiers Showcase (' +
                 ppmReport.sharpPlayers.length +
-                ') →</a>'
+                ') →</a> <a class="badge badge-med" href="gsbuilder-dossiers/index.html#linkage" style="padding:4px 10px;font-size:12px">Co-Bet &amp; IP #linkage →</a>'
               : '') +
             '</h2>',
           '<p class="section-desc">gsBuilder Manager Tools (<code>' +

@@ -1,3 +1,5 @@
+import { queryLookalikesTool } from './lookalikes-tool.ts';
+import type { IncludeLookalikesOptions } from './lookalikes-tool.ts';
 import {
   AUDIT_POLICIES,
   policyFromToolInput,
@@ -2019,6 +2021,8 @@ const READ_ONLY_BOT_COMMANDS = new Set<string>([
   'patterns',
   'export',
   'files',
+  'policy',
+  'lookalikes',
   'slices',
   'slice',
   'profile',
@@ -2241,12 +2245,92 @@ function selectLeaderboardProfiles(
   });
 }
 
+function parseIncludeLookalikes(raw: unknown): IncludeLookalikesOptions | null {
+  if (raw === undefined || raw === false || raw === null) return null;
+  if (raw === true) return { limit: 5 };
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new AuditToolInputError('"includeLookalikes" must be a boolean or options object');
+  }
+  const obj = raw as Record<string, unknown>;
+  const limit = optInt(obj, 'limit', 1, 25, 5);
+  const excludeSameGroup = optBool(obj, 'excludeSameGroup', false);
+  const excludeSingleWinDependent = optBool(obj, 'excludeSingleWinDependent', false);
+  const maxTopWinShare = optNum(obj, 'maxTopWinShare', 0, 1, undefined);
+  const domRaw = obj.domain;
+  const domain =
+    domRaw === undefined ? 'gslive' : domRaw === 'gslive' || domRaw === 'gsbuilder' ? domRaw : null;
+  if (!domain)
+    throw new AuditToolInputError('includeLookalikes.domain must be gslive or gsbuilder');
+  return {
+    limit,
+    excludeSameGroup,
+    excludeSingleWinDependent,
+    domain,
+    ...(maxTopWinShare !== undefined ? { maxTopWinShare } : {}),
+  };
+}
+
+export function queryLookalikes(
+  store: AuditBotStore,
+  input: Record<string, unknown> = {},
+): Record<string, unknown> {
+  try {
+    return { ...queryLookalikesTool(store, input) };
+  } catch (err) {
+    throw new AuditToolInputError(err instanceof Error ? err.message : String(err));
+  }
+}
+
 export function queryPlayerProfile(
   store: AuditBotStore,
   input: Record<string, unknown> = {},
 ): Record<string, unknown> {
   const includeSiblings = optBool(input, 'includeSiblings', true);
+  const includeLookalikes = parseIncludeLookalikes(input.includeLookalikes);
   const ds = getOrBuildStoreProfilingDataset(store);
+
+  const buildIntegrity = (key: string): Record<string, unknown> => {
+    const pIssues = store.issues.filter((r) => str(r.playerId).toUpperCase() === key);
+    const issueCodes = [...new Set(pIssues.map((r) => str(r.code)).filter(Boolean))];
+    const rRows = store.reconDiagnostics.filter((r) => str(r.playerId).toUpperCase() === key);
+    const reconFlags = [
+      ...new Set(
+        rRows
+          .map(
+            (r) =>
+              str(r.reason) ||
+              str(r.causeHint) ||
+              str(r.metric) ||
+              str(r.code) ||
+              'reconciliation_diagnostic',
+          )
+          .filter(Boolean),
+      ),
+    ].slice(0, 10);
+    const reconMismatch =
+      rRows.some(
+        (r) =>
+          str(r.match) === 'false' ||
+          str(r.status).toLowerCase() === 'mismatch' ||
+          num(r.mismatches ?? r.mismatchCount ?? r.difference ?? r.profitDiff) !== 0,
+      ) || rRows.length > 0;
+    const pScore = store.gsPlayerById.get(key);
+    const sample = pScore ? num(pScore.tickets) : 0;
+    const st = store.gsStatById.get(key);
+    const low = st ? fieldVal(st, 'roiCiLow', NaN) : NaN;
+    const high = st ? fieldVal(st, 'roiCiHigh', NaN) : NaN;
+    const ciStatus =
+      sample >= 20 && Number.isFinite(low) && Number.isFinite(high) && high > low
+        ? 'ok'
+        : 'insufficient_sample';
+    return {
+      issuesCount: pIssues.length,
+      issueCodes,
+      reconciliationMismatch: reconMismatch,
+      reconFlags,
+      ciStatus,
+    };
+  };
 
   const buildOne = (rawPlayerId: string): Record<string, unknown> => {
     const key = rawPlayerId.trim().toUpperCase();
@@ -2254,7 +2338,7 @@ export function queryPlayerProfile(
     const csvProfile = store.playerProfileById?.get(key) ?? null;
     const flagBreakdown = buildCustomerFlagBreakdown(store, key);
     const customerAudit = store.customerAuditById.get(key) ?? null;
-    return {
+    const out: Record<string, unknown> = {
       found: Boolean(
         crossProfile?.found ||
         csvProfile ||
@@ -2276,7 +2360,22 @@ export function queryPlayerProfile(
       traderAction: flagBreakdown.traderAction,
       asymmetry: flagBreakdown.asymmetry,
       customerAudit,
+      integrity: buildIntegrity(key),
     };
+    if (includeLookalikes) {
+      const lr = queryLookalikesTool(store, {
+        domain: includeLookalikes.domain ?? 'gslive',
+        anchorPlayerId: key,
+        limit: includeLookalikes.limit ?? 5,
+        excludeSameGroup: includeLookalikes.excludeSameGroup ?? false,
+        excludeSingleWinDependent: includeLookalikes.excludeSingleWinDependent ?? false,
+        ...(includeLookalikes.maxTopWinShare !== undefined
+          ? { maxTopWinShare: includeLookalikes.maxTopWinShare }
+          : {}),
+      });
+      out.lookalikes = lr.matches;
+    }
+    return out;
   };
 
   if (input.playerIds !== undefined) {
@@ -2313,17 +2412,53 @@ export function queryPlayerProfile(
   const limit = optInt(input, 'limit', 1, 200, 25);
   const offset = optInt(input, 'offset', 0, 10_000_000, 0);
   const q = optStr(input, 'q', 80) ?? '';
+  const sortBy = optEnum(
+    input,
+    'sortBy',
+    ['netUsd', 'exTopWin', 'nextPosProb', 'exactP'],
+    'netUsd',
+  );
   const all = selectLeaderboardProfiles(store.playerProfiles ?? [], mode, q);
+  if (sortBy !== 'netUsd') {
+    const predMap = new Map<string, number>();
+    for (const pr of store.playerPredictions) {
+      const pid = str(pr.playerId).toUpperCase();
+      if (pid) predMap.set(pid, Number(pr.predictedPositiveProb ?? 0));
+    }
+    all.sort((a, b) => {
+      const ak = (a.playerId ?? '').toUpperCase();
+      const bk = (b.playerId ?? '').toUpperCase();
+      if (sortBy === 'exTopWin') {
+        return (
+          fieldVal(store.gsForensicById.get(bk), 'profitExcludingTopWin', 0) -
+          fieldVal(store.gsForensicById.get(ak), 'profitExcludingTopWin', 0)
+        );
+      }
+      if (sortBy === 'nextPosProb') return (predMap.get(bk) ?? 0) - (predMap.get(ak) ?? 0);
+      return (
+        num(store.gsStatById.get(ak) ? fieldVal(store.gsStatById.get(ak), 'exactWinP', 1) : 1) -
+        num(store.gsStatById.get(bk) ? fieldVal(store.gsStatById.get(bk), 'exactWinP', 1) : 1)
+      );
+    });
+  }
   return {
     found: true,
     mode: 'leaderboard',
     leaderboardMode: mode,
+    sortBy,
     totalMatched: all.length,
     offset,
     limit,
     summary: store.profilingSummary ?? null,
     rows: all.slice(offset, offset + limit),
   };
+}
+
+function fieldVal(obj: unknown, key: string, fallback: number): number {
+  if (!obj || typeof obj !== 'object') return fallback;
+  const v = (obj as Record<string, unknown>)[key];
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
 }
 
 export function queryAuditPolicy(
@@ -2393,6 +2528,8 @@ export async function callAuditTool(
       return querySliceAnalytics(ctx.store, input);
     case 'player_profile':
       return queryPlayerProfile(ctx.store, input);
+    case 'lookalikes':
+      return queryLookalikes(ctx.store, input);
     case 'audit_policy':
       return queryAuditPolicy(ctx.store, input);
     case 'telegram_command':

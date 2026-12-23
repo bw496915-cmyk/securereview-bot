@@ -7,6 +7,7 @@ import { runAudit } from './src/audit/run.ts';
 import type { AuditOptions } from './src/audit/types.ts';
 import { runNewDomainCli } from './scripts/new-domain.ts';
 import { runMcpCli } from './src/mcp/cli.ts';
+import { runLookalikesCli, runProfileCli, runSlicesCli } from './src/audit/profiling-cli.ts';
 
 interface ParsedArgs {
   options: Partial<AuditOptions> & { dataDir?: string; outDir?: string };
@@ -130,6 +131,11 @@ export function helpText(): string {
     '  mcp ask <owner/repo> <question>  Ask DeepWiki about a GitHub repository',
     '  mcp wiki <owner/repo> [mode]   Read DeepWiki structure or contents',
     '  mcp --help                     Show MCP CLI help and env configuration',
+    '',
+    'Canonical profiling & 19-dimension slice analytics:',
+    '  slices [dimension] [options]   Query 19-dim period/market/latency/value slices (--help for flags)',
+    '  profile <playerId> [--exact]   Inspect cross-domain canonical sibling profile & slices',
+    '  profile --mode <top|multi|clv|ev|latency|slippage>  List canonical player leaderboard',
     '',
     'Examples:',
     '  bun audit-cli.ts --data-dir "C:\\Users\\bobby\\Downloads" --out-dir "reports/audit/latest"',
@@ -290,6 +296,37 @@ function logSummary(outputs: Awaited<ReturnType<typeof runAudit>>): void {
       (summary.supplementalRejectedLegs ?? 0) +
       ')',
   );
+  if (outputs.profilingReport) {
+    const ps = outputs.profilingReport.summary;
+    const p50 =
+      ps.latency.gsLive.medianAcceptSec !== null
+        ? ps.latency.gsLive.medianAcceptSec.toFixed(2) + 's'
+        : '—';
+    const p90 =
+      ps.latency.gsLive.p90AcceptSec !== null
+        ? ps.latency.gsLive.p90AcceptSec.toFixed(2) + 's'
+        : '—';
+    console.log(
+      '  canonical profiling: ' +
+        ps.legs +
+        ' legs (' +
+        ps.gsLegs +
+        ' gs / ' +
+        ps.ppmLegs +
+        ' ppm / ' +
+        ps.f402Legs +
+        ' f402 open) | ' +
+        ps.canonicalPlayers +
+        ' stems (' +
+        ps.multiDomainPlayers +
+        ' multi-domain) | gsLive accept p50/p90: ' +
+        p50 +
+        '/' +
+        p90 +
+        ' | R2 CLV stems: ' +
+        ps.clvCoverage.profilesWithCustomerClv,
+    );
+  }
   console.log('  output: ' + summary.outDir);
 }
 
@@ -300,6 +337,15 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
   }
   if (command === 'mcp') {
     return runMcpCli(argv.slice(1));
+  }
+  if (command === 'slices' || command === 'slice') {
+    return runSlicesCli(argv.slice(1));
+  }
+  if (command === 'profile' || command === 'profiles' || command === 'profiling') {
+    return runProfileCli(argv.slice(1));
+  }
+  if (command === 'lookalikes' || command === 'hidden') {
+    return runLookalikesCli(argv.slice(1));
   }
   if (command === 'help') {
     console.log(helpText());

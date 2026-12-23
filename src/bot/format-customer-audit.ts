@@ -1,3 +1,4 @@
+import { resolveAuditPolicy, tierForScore } from '../audit/policy.ts';
 import { CUSTOMER_RULE_INFO } from '../audit/customer-audit.ts';
 import type { BotResponse, BotRouteContext, InlineButton } from './audit-handlers.ts';
 import type { AuditBotStore, CsvRecord } from './store.ts';
@@ -394,14 +395,70 @@ export function handleCustomersCommand(
   arg: string,
   ctx: BotRouteContext = {},
 ): BotResponse {
-  const trimmed = arg.trim();
+  const policyMatch = /\bpolicy[=:]([a-zA-Z-]+)/i.exec(arg);
+  const policyProfile = policyMatch?.[1]?.toLowerCase();
+  const cleaned = policyMatch ? arg.replace(policyMatch[0], '').trim() : arg.trim();
+  const trimmed = cleaned;
   const sp = trimmed.search(/\s/);
-  const sub = (sp >= 0 ? trimmed.slice(0, sp) : trimmed).toLowerCase();
+  const sub =
+    sp >= 0
+      ? trimmed.slice(0, sp).toLowerCase()
+      : (trimmed || (policyProfile ? 'active' : '')).toLowerCase();
   const subArg = sp >= 0 ? trimmed.slice(sp + 1).trim() : '';
   const rows = store.customerAuditRows;
   const s = store.customerAuditSummary;
 
-  if (!trimmed) return overviewCard(store, ctx);
+  if (!trimmed && !policyProfile) return overviewCard(store, ctx);
+
+  if (policyProfile && ['', 'high', 'medium', 'watch', 'all', 'active'].includes(sub)) {
+    let policy;
+    try {
+      policy = resolveAuditPolicy(policyProfile);
+    } catch {
+      return {
+        parseMode: 'HTML',
+        text:
+          '🧾 <b>Unknown policy preset</b>: <code>' +
+          esc(policyProfile) +
+          '</code>\nUse <code>balanced</code>, <code>conservative</code>, or <code>aggressive</code>.',
+      };
+    }
+    const enriched = rows.map((r) => ({
+      ...r,
+      baselineTier: r.tier ?? 'none',
+      tier: tierForScore(num(r.auditScore), policy.tierCutoffs),
+    }));
+    const target = sub === '' || sub === 'all' ? 'active' : sub;
+    const filtered = enriched.filter((r) =>
+      target === 'active' ? r.tier !== 'none' : r.tier === target,
+    );
+    const reclassified = enriched.filter((r) => r.tier !== r.baselineTier).length;
+    const title =
+      (target === 'high'
+        ? 'High-Priority Customer Audit'
+        : target === 'medium'
+          ? 'Medium-Priority Customer Audit'
+          : target === 'watch'
+            ? 'Watch-Tier Customer Audit'
+            : 'All Flagged / Watch Customers') +
+      ' · Policy ' +
+      policy.id;
+    return renderTierList(
+      store,
+      title,
+      filtered,
+      ctx,
+      'Cutoffs high≥' +
+        policy.tierCutoffs.high +
+        '/medium≥' +
+        policy.tierCutoffs.medium +
+        '/watch≥' +
+        policy.tierCutoffs.watch +
+        ' · ' +
+        reclassified +
+        ' customers shift tier vs baseline',
+    );
+  }
   if (sub === 'refresh' || sub === 'reload') {
     return {
       parseMode: 'HTML',

@@ -16,9 +16,14 @@ import {
   handleFantasy402Command,
 } from './format-fantasy402.ts';
 import { handleCustomersCommand } from './format-customer-audit.ts';
+import { handlePolicyCommand } from './format-policy.ts';
 import { handleWinnersCommand } from './format-winners.ts';
 import { handleAnomaliesCommand } from './format-anomalies.ts';
-import { handleProfileCommand, handleSlicesCommand } from './format-profiling.ts';
+import {
+  handleLookalikesCommand,
+  handleProfileCommand,
+  handleSlicesCommand,
+} from './format-profiling.ts';
 import {
   buildGroupConnectGuide,
   classifyAuditQuestion,
@@ -123,6 +128,10 @@ export const BOT_COMMANDS: readonly { command: string; description: string }[] =
     command: 'winners',
     description: 'Winners & P&L by domain, channel, bet type, market & sub-sport',
   },
+  {
+    command: 'lookalikes',
+    description: 'Hidden EMM102-style sharp accounts & why-sharp explainer',
+  },
   ...AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => ({
     command: adapter.bot.commandAliases[0] ?? adapter.spec.id,
     description: adapter.bot.commandDescription,
@@ -180,6 +189,10 @@ export const BOT_COMMANDS: readonly { command: string; description: string }[] =
   {
     command: 'profile',
     description: 'Canonical profiling (/profile [ID|top|compare A B])',
+  },
+  {
+    command: 'policy',
+    description: 'Audit policy presets & tier simulation (/policy [profile])',
   },
   { command: 'replay', description: 'Chronological walk-forward replay & alert lift' },
   { command: 'predictions', description: 'Pattern & snapshot next-window model backtests' },
@@ -3252,10 +3265,17 @@ export function routeBotMessage(
     case 'customer_audit':
     case 'customer-audit':
       return handleCustomersCommand(store, arg, ctx);
+    case 'policy':
+      return handlePolicyCommand(store, arg, ctx);
     case 'winners':
     case 'breakdown':
     case 'breakdowns':
       return handleWinnersCommand(store, arg, ctx);
+    case 'lookalikes':
+    case 'lookalike':
+    case 'hidden':
+    case 'hiddensharps':
+      return handleLookalikesCommand(store, arg);
     case 'actions':
       return handleActions(store, arg);
     case 'asymmetry':
@@ -3417,6 +3437,8 @@ export function routeBotCallback(
     case 'customers':
     case 'cust':
       return handleCustomersCommand(store, val, ctx);
+    case 'policy':
+      return handlePolicyCommand(store, val, ctx);
     case 'winners':
       return handleWinnersCommand(store, val, ctx);
     case 'player':
