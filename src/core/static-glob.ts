@@ -12,8 +12,17 @@
  *   `{ eager: true }` returns `Record<string, TModule>` (`import: "name"` selects that named export).
  *   With `eager: true` and `import`, Bun emits real ESM named imports — if ANY matched file lacks
  *   that export, module evaluation throws `SyntaxError: Export named '...' not found`.
- * - `exhaustive: true` also matches dotfiles and `node_modules` (default false — dotfiles skipped).
- * - `query` (string or Record<string, string | number | boolean>) appends a query string to import paths.
+ * - `exhaustive: true` also matches dotfiles and `node_modules` (default false — dotfiles, `node_modules`,
+ *   and the calling file itself are skipped). Patterns can be an array with `'!...'` negation patterns;
+ *   parentheses are literal (use `{a,b}` alternation, not `(a|b)`).
+ * - `query` (string or Record<string, string | number | boolean>) appends a query string to import paths:
+ *   `'?raw'` (with `import: 'default'`) imports file text and `'?url'` imports its absolute path.
+ * - `Object.keys(import.meta.glob(...))` only needs path keys: Bun eliminates the unused values, so NO
+ *   modules are evaluated even with `eager: true` (verified via side-effect counter in tests).
+ * - `eager: true` in a true CommonJS module (detected via `require`/`module.exports` or `.cjs`) throws at
+ *   runtime: `TypeError: The "import.meta.glob" option "eager" needs import statements, so it can't be used in a CommonJS module`.
+ *   (`eager: false` lazy `() => import()` works in CommonJS.)
+ * - `--watch` / `--hot` do not pick up newly created matching files until the calling file itself changes.
  *
  * Prefer `Bun.Glob` over `import.meta.glob` when scanning an arbitrary runtime `rootDir`
  * (such as `scripts/build-module-map.ts`) or when reading raw source text without executing modules.

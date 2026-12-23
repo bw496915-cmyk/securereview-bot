@@ -8,10 +8,10 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 164 (121 source, 43 test) |
-| Exported symbols (incl. re-exports) | 979 |
+| Modules scanned | 165 (122 source, 43 test) |
+| Exported symbols (incl. re-exports) | 980 |
 | Local exported functions / classes | 469 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 283 · 84 · 66 |
+| Exported interfaces / type aliases / consts | 283 · 84 · 67 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **12** |
@@ -386,7 +386,7 @@ _None._
 | `src/audit/domain-adapters/gslive.ts` | 143 | K:1 (total 1) | 1 / 2 | — |
 | `src/audit/domain-adapters/types.ts` | 135 | f:2 · I:10 · T:3 · K:1 (total 16) | 5 / 0 | `DomainBranding`, `HexColor`, `ResolvedDomainBranding` … (+1) |
 
-### `entrypoints` (20 modules)
+### `entrypoints` (21 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -400,14 +400,15 @@ _None._
 | `mcp-cli.ts` | 13 | — (total 0) | 0 / 1 | — |
 | `src/core/__glob_fixtures__/alpha.ts` | 4 | K:2 · R:1 (total 3) | 0 / 0 | — |
 | `src/core/__glob_fixtures__/beta.ts` | 4 | K:2 · R:1 (total 3) | 0 / 0 | — |
+| `src/core/__glob_fixtures__/sidefx/probe.ts` | 4 | K:1 (total 1) | 0 / 0 | — |
 | `src/core/__glob_fixtures__/sub/gamma.ts` | 3 | K:1 · R:1 (total 2) | 0 / 0 | — |
 | `src/core/artifact-provenance.test.ts` | 86 | — (total 0) | 0 / 2 | — |
 | `src/core/artifact-provenance.ts` | 66 | f:6 · I:3 (total 9) | 3 / 0 | `ArtifactProvenanceInfo`, `buildArtifactTarGz` |
 | `src/core/coerce.test.ts` | 31 | — (total 0) | 0 / 1 | — |
 | `src/core/coerce.ts` | 25 | f:3 (total 3) | 22 / 0 | — |
 | `src/core/r2-cas-publish.ts` | 92 | f:3 · I:2 (total 5) | 2 / 0 | — |
-| `src/core/static-glob.test.ts` | 135 | — (total 0) | 0 / 1 | — |
-| `src/core/static-glob.ts` | 74 | f:4 · T:2 (total 6) | 1 / 0 | — |
+| `src/core/static-glob.test.ts` | 199 | — (total 0) | 0 / 1 | — |
+| `src/core/static-glob.ts` | 83 | f:4 · T:2 (total 6) | 1 / 0 | — |
 | `src/core/transpile.test.ts` | 33 | — (total 0) | 0 / 1 | — |
 | `src/core/transpile.ts` | 29 | f:2 · T:1 (total 3) | 2 / 0 | — |
 

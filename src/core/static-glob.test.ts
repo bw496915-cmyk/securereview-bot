@@ -49,6 +49,24 @@ const stringQueryGlob = import.meta.glob<TagModule>('./__glob_fixtures__/sub/*.t
   query: 'mode=test',
 });
 
+const sideFxGlobKeys = Object.keys(
+  import.meta.glob('./__glob_fixtures__/sidefx/*.ts', { eager: true }),
+);
+
+const negatedGlob = import.meta.glob<TagModule>(['./__glob_fixtures__/*.ts', '!**/beta.ts']);
+
+const rawQueryGlob = import.meta.glob<string>('./__glob_fixtures__/alpha.ts', {
+  eager: true,
+  import: 'default',
+  query: '?raw',
+});
+
+const urlQueryGlob = import.meta.glob<string>('./__glob_fixtures__/alpha.ts', {
+  eager: true,
+  import: 'default',
+  query: '?url',
+});
+
 const nonEagerOptionsType: LazyGlobOptions = { eager: false, query: 'x=1' };
 const eagerOptionsType: EagerGlobOptions = { eager: true, import: 'default' };
 
@@ -130,5 +148,51 @@ describe('import.meta.glob (Bun.ImportMetaGlobOptions) helpers and semantics', (
     await expect(
       loadLazyGlobModules({ './broken.ts': 123 as unknown as () => Promise<unknown> }),
     ).rejects.toThrow('Expected lazy glob loader function');
+  });
+
+  test('Object.keys(import.meta.glob(..., { eager: true })) imports/evaluates nothing', async () => {
+    const g = globalThis as typeof globalThis & { __STATIC_GLOB_EVAL_COUNT__?: number };
+    // Top-level const initializer already ran Object.keys — module side effect must still be 0/undefined.
+    expect(sideFxGlobKeys).toEqual(['./__glob_fixtures__/sidefx/probe.ts']);
+    expect(g.__STATIC_GLOB_EVAL_COUNT__ ?? 0).toBe(0);
+    const ns = await import('./__glob_fixtures__/sidefx/probe.ts');
+    expect(ns.SIDE_FX_FIXTURE_MARKER).toBe('side-fx-probe');
+    expect(g.__STATIC_GLOB_EVAL_COUNT__).toBe(1);
+  });
+
+  test('array patterns support ! negation exclusions', () => {
+    expect(sortedGlobKeys(negatedGlob)).toEqual(['./__glob_fixtures__/alpha.ts']);
+  });
+
+  test('query "?raw" imports file text and "?url" imports its path via default export', () => {
+    const rawText = rawQueryGlob['./__glob_fixtures__/alpha.ts'] ?? '';
+    expect(rawText).toContain('export const FIXTURE_LABEL');
+    expect(rawText).not.toBe('default-alpha');
+    expect(urlQueryGlob['./__glob_fixtures__/alpha.ts']?.replace(/\\/g, '/')).toMatch(
+      /\/__glob_fixtures__\/alpha\.ts$/,
+    );
+  });
+
+  test('eager:true throws TypeError in a CommonJS module with require/module.exports', async () => {
+    const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const dir = await mkdtemp(join(tmpdir(), 'glob-cjs-check-'));
+    try {
+      await writeFile(join(dir, 'plug.cjs'), 'module.exports = { name: "p" };\n');
+      await writeFile(
+        join(dir, 'entry.cjs'),
+        'const p = require("./plug.cjs"); module.exports = { g: import.meta.glob("./plug.cjs", { eager: true }) };\n',
+      );
+      const proc = Bun.spawnSync([process.execPath, join(dir, 'entry.cjs')], {
+        cwd: dir,
+        windowsHide: true,
+      });
+      expect(proc.exitCode).not.toBe(0);
+      const stderr = proc.stderr.toString();
+      expect(stderr).toContain('"import.meta.glob" option "eager" needs import statements');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

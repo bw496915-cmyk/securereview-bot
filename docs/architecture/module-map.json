@@ -20,15 +20,15 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 164,
-    "sourceModules": 121,
+    "modules": 165,
+    "sourceModules": 122,
     "testModules": 43,
-    "totalExportedSymbols": 979,
+    "totalExportedSymbols": 980,
     "localFunctions": 469,
     "classes": 10,
     "interfaces": 283,
     "typeAliases": 84,
-    "constExports": 66,
+    "constExports": 67,
     "brandedTypes": 16,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 12,
@@ -9822,6 +9822,32 @@
       "bundledBytes": 0
     },
     {
+      "id": "src/core/__glob_fixtures__/sidefx/probe",
+      "path": "src/core/__glob_fixtures__/sidefx/probe.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 4,
+      "isTest": false,
+      "exportNames": [
+        "SIDE_FX_FIXTURE_MARKER"
+      ],
+      "symbols": [
+        {
+          "name": "SIDE_FX_FIXTURE_MARKER",
+          "kind": "const",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 0,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0
+    },
+    {
       "id": "src/core/__glob_fixtures__/sub/gamma",
       "path": "src/core/__glob_fixtures__/sub/gamma.ts",
       "area": "root",
@@ -10073,7 +10099,7 @@
       "path": "src/core/static-glob.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 135,
+      "lineCount": 199,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -10081,9 +10107,14 @@
       "localImports": [
         "src/core/static-glob"
       ],
-      "dynamicLocalImports": [],
+      "dynamicLocalImports": [
+        "src/core/__glob_fixtures__/sidefx/probe"
+      ],
       "externalImports": [
-        "bun:test"
+        "bun:test",
+        "node:fs/promises",
+        "node:os",
+        "node:path"
       ],
       "fanIn": 0,
       "fanOut": 1,
@@ -10095,7 +10126,7 @@
       "path": "src/core/static-glob.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 74,
+      "lineCount": 83,
       "isTest": false,
       "exportNames": [
         "EagerGlobOptions",
@@ -11581,6 +11612,10 @@
     {
       "from": "src/core/__glob_fixtures__/beta.ts",
       "to": "src/core/__glob_fixtures__/beta.ts"
+    },
+    {
+      "from": "src/core/__glob_fixtures__/sidefx/probe.ts",
+      "to": "src/core/__glob_fixtures__/sidefx/probe.ts"
     },
     {
       "from": "src/core/__glob_fixtures__/sub/gamma.ts",
