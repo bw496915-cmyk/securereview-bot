@@ -50,6 +50,7 @@ import type {
   SummaryReconciliationRow,
   SummaryReconciliationSummary,
 } from './summary-reconciliation.ts';
+import { buildThemeToggleJs, renderThemeBootScript, renderThemeToggle } from './theme-tokens.ts';
 import type { AuditIssue, AuditRunSummary, MarketScore, PlayerScore } from './types.ts';
 
 // Immediate Queue (#1–#7) + 3 Syndicate Ring Shadow Peers (17 total)
@@ -1727,34 +1728,6 @@ const SHARED_JS = `
     }, { rootMargin: '-20% 0px -60% 0px', threshold: [0, 0.05, 0.25, 0.5] });
     targets.forEach((t) => io.observe(t));
   }
-
-  const THEME_KEY = 'audit-theme';
-  const DARK_THEME_COLOR = '${APP_BRAND_VIEW.theme.surface}';
-  const LIGHT_THEME_COLOR = '#ffffff';
-  const applyTheme = (mode) => {
-    const theme = mode === 'light' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = theme;
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'light' ? LIGHT_THEME_COLOR : DARK_THEME_COLOR);
-    document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
-      const isLight = theme === 'light';
-      btn.setAttribute('aria-pressed', isLight ? 'true' : 'false');
-      btn.textContent = isLight ? 'Dark' : 'Light';
-    });
-  };
-  applyTheme(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
-  document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-      applyTheme(next);
-      try { localStorage.setItem(THEME_KEY, next); } catch { /* ignore storage restrictions */ }
-    });
-  });
-  window.addEventListener('storage', (ev) => {
-    if (ev.key === THEME_KEY && (ev.newValue === 'light' || ev.newValue === 'dark')) {
-      applyTheme(ev.newValue);
-    }
-  });
 })();
 `;
 
@@ -1808,13 +1781,7 @@ export function sanitizeDisplaySourcePath(raw: string): string {
   return normalized;
 }
 
-export function renderThemeToggle(): string {
-  return '<button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Toggle color theme" title="Toggle dark/light theme">Light</button>';
-}
-
 function pageShell(title: string, topbarHtml: string, body: string[]): string {
-  const themeBoot =
-    "<script>(()=>{try{const t=localStorage.getItem('audit-theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;const m=document.querySelector('meta[name=\"theme-color\"]');if(m&&t==='light')m.setAttribute('content','#ffffff');}}catch{}})();</script>";
   return [
     '<!doctype html>',
     '<html lang="en"><head><meta charset="utf-8">',
@@ -1823,13 +1790,14 @@ function pageShell(title: string, topbarHtml: string, body: string[]): string {
     '<meta name="color-scheme" content="dark light">',
     '<link rel="icon" type="image/svg+xml" href="' + BRAND_FAVICON_URI + '">',
     '<title>' + htmlEscape(title) + '</title>',
-    themeBoot,
+    renderThemeBootScript(),
     '<style>' + SHARED_CSS + '</style></head><body>',
     topbarHtml,
     '<main>',
     ...body,
     '</main>',
     '<script>' + SHARED_JS + '</script>',
+    '<script>(()=>{' + buildThemeToggleJs(APP_BRAND_VIEW.theme.surface) + '\n})();</script>',
     '</body></html>',
   ].join('\n');
 }

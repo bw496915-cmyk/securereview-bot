@@ -8,10 +8,10 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 272 (178 source, 94 test) |
-| Exported symbols (incl. re-exports) | 1391 |
-| Local exported functions / classes | 646 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 373 · 104 · 111 |
+| Modules scanned | 273 (179 source, 94 test) |
+| Exported symbols (incl. re-exports) | 1401 |
+| Local exported functions / classes | 648 functions · 10 classes |
+| Exported interfaces / type aliases / consts | 374 · 105 · 117 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **3** |
@@ -22,7 +22,7 @@
 | Duplicated private helper groups (≥3 modules) | 17 |
 | Static module-init circular import chains | **0** |
 | Lazy dynamic import() back-edge loops (no init deadlock; coupling smell) | **0** |
-| Proposed file moves in target layout | 101 |
+| Proposed file moves in target layout | 102 |
 
 ## 2. Branding & nominal brand inventory
 
@@ -201,7 +201,7 @@ _None._
 
 ## 4. Module inventory by architectural layer
 
-### `audit-engine` (64 modules)
+### `audit-engine` (65 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -235,7 +235,7 @@ _None._
 | `src/audit/fantasy402.ts` | 1314 | f:10 · I:4 · T:5 · K:5 (total 24) | 13 / 4 | — |
 | `src/audit/forensics.ts` | 511 | f:3 · I:3 (total 6) | 2 / 4 | — |
 | `src/audit/freshness.ts` | 225 | f:2 · I:5 · T:1 · K:2 (total 10) | 3 / 0 | `ArtifactFreshness` |
-| `src/audit/html.ts` | 7476 | f:9 · I:2 · K:1 (total 12) | 10 / 8 | — |
+| `src/audit/html.ts` | 7444 | f:8 · I:2 · K:1 (total 11) | 10 / 9 | — |
 | `src/audit/linkage.ts` | 720 | f:4 · I:5 · T:1 (total 10) | 6 / 3 | — |
 | `src/audit/load.ts` | 658 | f:2 · I:1 (total 3) | 7 / 2 | — |
 | `src/audit/manifest-box.test.ts` | 71 | — (total 0) | 0 / 2 | — |
@@ -245,7 +245,7 @@ _None._
 | `src/audit/normalize.ts` | 635 | f:6 · I:2 (total 8) | 6 / 1 | — |
 | `src/audit/pattern-scope-regression.test.ts` | 680 | — (total 0) | 0 / 9 | — |
 | `src/audit/patterns.ts` | 869 | f:5 · I:4 · T:1 (total 10) | 5 / 4 | — |
-| `src/audit/ppm-html.ts` | 2536 | f:2 (total 2) | 2 / 5 | — |
+| `src/audit/ppm-html.ts` | 2552 | f:2 (total 2) | 2 / 6 | — |
 | `src/audit/ppm.ts` | 2541 | f:4 · I:15 (total 19) | 6 / 5 | — |
 | `src/audit/predictor.ts` | 765 | f:4 · I:12 · T:1 (total 17) | 2 / 1 | — |
 | `src/audit/profile-json-codec.test.ts` | 138 | — (total 0) | 0 / 1 | — |
@@ -261,12 +261,13 @@ _None._
 | `src/audit/run-summary-diff.ts` | 162 | f:7 · I:2 (total 9) | 2 / 1 | — |
 | `src/audit/run.ts` | 446 | f:1 (total 1) | 7 / 28 | — |
 | `src/audit/scoring.ts` | 404 | f:4 (total 4) | 14 / 1 | — |
-| `src/audit/semantic-tokens.test.ts` | 257 | — (total 0) | 0 / 5 | — |
+| `src/audit/semantic-tokens.test.ts` | 245 | — (total 0) | 0 / 6 | — |
 | `src/audit/settlement-oracle.ts` | 659 | f:1 · I:4 (total 5) | 3 / 0 | — |
 | `src/audit/settlement-slice-fix.test.ts` | 227 | — (total 0) | 0 / 4 | — |
 | `src/audit/sport-league.ts` | 63 | f:3 (total 3) | 2 / 0 | — |
 | `src/audit/statistics.ts` | 177 | f:3 · I:1 (total 4) | 2 / 2 | — |
 | `src/audit/summary-reconciliation.ts` | 257 | f:1 · I:2 (total 3) | 2 / 1 | — |
+| `src/audit/theme-tokens.ts` | 107 | f:3 · I:1 · T:1 · K:6 (total 11) | 3 / 0 | — |
 | `src/audit/types.ts` | 634 | I:24 · T:2 (total 26) | 0 / 0 | — |
 | `src/audit/winner-breakdowns.ts` | 1178 | f:8 · I:7 · T:2 · K:3 (total 20) | 5 / 5 | — |
 
@@ -323,7 +324,7 @@ _None._
 | `scripts/bench-profile-json-codec.ts` | 130 | — (total 0) | 0 / 2 | — |
 | `scripts/benchmark.ts` | 328 | f:3 · I:1 · T:1 · K:1 (total 6) | 0 / 5 | — |
 | `scripts/build-branding-showcase.test.ts` | 61 | — (total 0) | 0 / 1 | — |
-| `scripts/build-branding-showcase.ts` | 934 | f:2 · R:2 (total 4) | 1 / 7 | `buildBrandingShowcaseHtml`, `checkBrandingShowcaseDrift` |
+| `scripts/build-branding-showcase.ts` | 1052 | f:2 · R:2 (total 4) | 1 / 7 | `buildBrandingShowcaseHtml`, `checkBrandingShowcaseDrift` |
 | `scripts/build-css.ts` | 87 | f:1 · K:2 (total 3) | 1 / 1 | — |
 | `scripts/build-module-map.test.ts` | 362 | — (total 0) | 0 / 1 | — |
 | `scripts/build-module-map.ts` | 1394 | f:20 · I:9 · T:6 (total 35) | 2 / 4 | `ArtifactKind`, `ArtifactKindSummary`, `isExecutableJsArtifact` … (+1) |
@@ -613,6 +614,7 @@ Goal: reduce flat `src/audit/` crowding, separate command views (`format-*` → 
 | `src/audit/sport-league.ts` | `src/core/sport-league.ts` |
 | `src/audit/statistics.ts` | `src/engine/statistics.ts` |
 | `src/audit/summary-reconciliation.ts` | `src/engine/summary-reconciliation.ts` |
+| `src/audit/theme-tokens.ts` | `src/engine/theme-tokens.ts` |
 | `src/audit/types.ts` | `src/engine/types.ts` |
 | `src/audit/winner-breakdowns.ts` | `src/engine/winner-breakdowns.ts` |
 | `src/bot/automation-telegram-client.ts` | `src/runtime/automation-telegram-client.ts` |

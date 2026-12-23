@@ -14,11 +14,11 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 4388443
+        "bytes": 4401238
       }
     },
     "metafileEdgeSummary": {
-      "staticCount": 321,
+      "staticCount": 323,
       "dynamicCount": 0,
       "bundlerOnlyCount": 0,
       "bundlerOnlySample": []
@@ -26,15 +26,15 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 272,
-    "sourceModules": 178,
+    "modules": 273,
+    "sourceModules": 179,
     "testModules": 94,
-    "totalExportedSymbols": 1391,
-    "localFunctions": 646,
+    "totalExportedSymbols": 1401,
+    "localFunctions": 648,
     "classes": 10,
-    "interfaces": 373,
-    "typeAliases": 104,
-    "constExports": 111,
+    "interfaces": 374,
+    "typeAliases": 105,
+    "constExports": 117,
     "brandedTypes": 16,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 3,
@@ -45,7 +45,7 @@
     "duplicatedHelpers": 17,
     "dependencyCycles": 0,
     "dynamicBackEdgeCycles": 0,
-    "proposedMoves": 101
+    "proposedMoves": 102
   },
   "branding": {
     "visual": [
@@ -2462,7 +2462,7 @@
       "path": "scripts/build-branding-showcase.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 934,
+      "lineCount": 1052,
       "isTest": false,
       "exportNames": [
         "buildBrandingShowcaseHtml",
@@ -8018,7 +8018,7 @@
       "path": "src/audit/html.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 7476,
+      "lineCount": 7444,
       "isTest": false,
       "exportNames": [
         "HtmlReportData",
@@ -8030,7 +8030,6 @@
         "buildImmediateQueuePullSnippet",
         "htmlEscape",
         "renderPullInManifestBox",
-        "renderThemeToggle",
         "safeFileName",
         "sanitizeDisplaySourcePath"
       ],
@@ -8081,11 +8080,6 @@
           "isTypeOnly": false
         },
         {
-          "name": "renderThemeToggle",
-          "kind": "function",
-          "isTypeOnly": false
-        },
-        {
           "name": "safeFileName",
           "kind": "function",
           "isTypeOnly": false
@@ -8104,15 +8098,16 @@
         "src/audit/math",
         "src/audit/patterns",
         "src/audit/sport-league",
+        "src/audit/theme-tokens",
         "src/core/compiled-css.generated",
         "src/core/format-math"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 10,
-      "fanOut": 8,
+      "fanOut": 9,
       "brandingSymbols": [],
-      "bundledBytes": 746513,
+      "bundledBytes": 741464,
       "metafileStaticDeps": [
         "src/audit/brand-candidates",
         "src/audit/branded",
@@ -8120,6 +8115,7 @@
         "src/audit/math",
         "src/audit/patterns",
         "src/audit/sport-league",
+        "src/audit/theme-tokens",
         "src/core/compiled-css.generated",
         "src/core/format-math"
       ],
@@ -9091,7 +9087,7 @@
       "path": "src/audit/ppm-html.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 2536,
+      "lineCount": 2552,
       "isTest": false,
       "exportNames": [
         "buildPpmDossierHtml",
@@ -9114,19 +9110,21 @@
         "src/audit/domains",
         "src/audit/html",
         "src/audit/math",
+        "src/audit/theme-tokens",
         "src/core/compiled-css.generated",
         "src/core/format-math"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
-      "fanOut": 5,
+      "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 160068,
+      "bundledBytes": 161160,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/audit/html",
         "src/audit/math",
+        "src/audit/theme-tokens",
         "src/core/compiled-css.generated",
         "src/core/format-math"
       ],
@@ -10734,7 +10732,7 @@
       "path": "src/audit/semantic-tokens.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 257,
+      "lineCount": 245,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -10742,6 +10740,7 @@
       "localImports": [
         "src/audit/branding-audit",
         "src/audit/html",
+        "src/audit/theme-tokens",
         "src/core/browser-targets",
         "src/core/compiled-css.generated",
         "src/core/diff-summary"
@@ -10752,7 +10751,7 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 5,
+      "fanOut": 6,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -11119,6 +11118,94 @@
       "metafileStaticDeps": [
         "src/audit/reconciliation-basis"
       ],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/theme-tokens",
+      "path": "src/audit/theme-tokens.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 107,
+      "isTest": false,
+      "exportNames": [
+        "DARK_BASE_TOKENS",
+        "DARK_SEMANTIC_TOKENS",
+        "LIGHT_BASE_TOKENS",
+        "LIGHT_SEMANTIC_TOKENS",
+        "SEMANTIC_STATES",
+        "SemanticState",
+        "StateTokenTriple",
+        "THEME_STORAGE_KEY",
+        "buildThemeToggleJs",
+        "renderThemeBootScript",
+        "renderThemeToggle"
+      ],
+      "symbols": [
+        {
+          "name": "DARK_BASE_TOKENS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "DARK_SEMANTIC_TOKENS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "LIGHT_BASE_TOKENS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "LIGHT_SEMANTIC_TOKENS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "SEMANTIC_STATES",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "SemanticState",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "StateTokenTriple",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "THEME_STORAGE_KEY",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildThemeToggleJs",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "renderThemeBootScript",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "renderThemeToggle",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 3,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 7986,
+      "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
     {
@@ -15528,7 +15615,7 @@
       "fanIn": 6,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 118719,
+      "bundledBytes": 127395,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -18087,6 +18174,10 @@
     {
       "from": "src/audit/summary-reconciliation.ts",
       "to": "src/engine/summary-reconciliation.ts"
+    },
+    {
+      "from": "src/audit/theme-tokens.ts",
+      "to": "src/engine/theme-tokens.ts"
     },
     {
       "from": "src/audit/types.ts",

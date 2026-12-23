@@ -6,63 +6,38 @@ import {
   compileCssForTargets,
   findUnpolyfillableCss,
 } from '../core/browser-targets.ts';
-import { DASHBOARD_COMPILED_CSS } from '../core/compiled-css.generated.ts';
+import {
+  DASHBOARD_COMPILED_CSS,
+  PPM_DOSSIER_COMPILED_CSS,
+} from '../core/compiled-css.generated.ts';
 import { summarizeTextDrift } from '../core/diff-summary.ts';
 import { contrastRatio, MIN_BRAND_CONTRAST_AA } from './branding-audit.ts';
-import { renderPullInManifestBox, renderThemeToggle } from './html.ts';
+import { renderPullInManifestBox } from './html.ts';
+import {
+  buildThemeToggleJs,
+  DARK_BASE_TOKENS,
+  DARK_SEMANTIC_TOKENS,
+  LIGHT_BASE_TOKENS,
+  LIGHT_SEMANTIC_TOKENS,
+  renderThemeBootScript,
+  renderThemeToggle,
+  SEMANTIC_STATES,
+} from './theme-tokens.ts';
 
-const SEMANTIC_STATES = ['success', 'warn', 'danger', 'info', 'muted'] as const;
-type SemanticState = (typeof SEMANTIC_STATES)[number];
-
-interface StateTokenTriple {
-  readonly fg: string;
-  readonly bg: string;
-  readonly border: string;
-}
-
-const DARK_BASE_TOKENS = {
-  '--bg': '#0d1015',
-  '--surface': '#141820',
-  '--surface-2': '#1a202b',
-  '--border': '#252c3a',
-  '--text': '#e9edf5',
-  '--muted': '#8f9bb0',
-  '--accent': '#60a5fa',
-  '--pos': '#34d399',
-  '--neg': '#f87171',
-  '--warn': '#fbbf24',
-  '--watch': '#a78bfa',
-} as const;
-
-const DARK_TOKENS: Record<SemanticState, StateTokenTriple> = {
-  success: { fg: '#bbf7d0', bg: '#14532d', border: '#22c55e' },
-  warn: { fg: '#fef08a', bg: '#422006', border: '#f59e0b' },
-  danger: { fg: '#fecaca', bg: '#7f1d1d', border: '#ef4444' },
-  info: { fg: '#bfdbfe', bg: '#1e3a8a', border: '#3b82f6' },
-  muted: { fg: '#cbd5e1', bg: '#1e293b', border: '#475569' },
-};
-
-const LIGHT_BASE_TOKENS = {
-  '--bg': '#f8fafc',
-  '--surface': '#ffffff',
-  '--surface-2': '#f1f5f9',
-  '--border': '#e2e8f0',
-  '--text': '#0f172a',
-  '--muted': '#475569',
-  '--accent': '#1d4ed8',
-  '--pos': '#15803d',
-  '--neg': '#b91c1c',
-  '--warn': '#92400e',
-  '--watch': '#6d28d9',
-} as const;
-
-const LIGHT_TOKENS: Record<SemanticState, StateTokenTriple> = {
-  success: { fg: '#166534', bg: '#dcfce7', border: '#16a34a' },
-  warn: { fg: '#854d0e', bg: '#fef9c3', border: '#ca8a04' },
-  danger: { fg: '#991b1b', bg: '#fee2e2', border: '#dc2626' },
-  info: { fg: '#1e40af', bg: '#dbeafe', border: '#2563eb' },
-  muted: { fg: '#475569', bg: '#f1f5f9', border: '#cbd5e1' },
-};
+const THEME_SHEETS = [
+  {
+    name: 'dashboard.css',
+    relPath: 'styles/dashboard.css',
+    compiled: DASHBOARD_COMPILED_CSS,
+    extraSelectors: ['.domain-card', '.coverage-badge.is-ready', '.coverage-badge.is-empty'],
+  },
+  {
+    name: 'ppm-dossier.css',
+    relPath: 'styles/ppm-dossier.css',
+    compiled: PPM_DOSSIER_COMPILED_CSS,
+    extraSelectors: ['.spot-cta', '.pill[data-state]'],
+  },
+] as const;
 
 function extractBlock(css: string, selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -100,67 +75,68 @@ function assertSnapshotSync(
   }
 }
 
-describe('dashboard semantic state tokens, light mode, and Bun v1.5 CSS contracts', () => {
-  const cssPath = resolve(import.meta.dirname, 'styles/dashboard.css');
+describe('shared semantic state tokens, light mode, and Bun v1.5 CSS contracts', () => {
+  test.each(THEME_SHEETS)(
+    '$name stays in sync with theme-tokens.ts via Bun.color with zero dead vars',
+    async ({ name, relPath }) => {
+      const css = await Bun.file(resolve(import.meta.dirname, relPath)).text();
+      const darkDecls = parseDeclarations(extractBlock(css, ':root'));
+      const lightDecls = parseDeclarations(extractBlock(css, ":root[data-theme='light']"));
 
-  test('dashboard.css defines canonical dark/light tokens via Bun.color with zero dead vars', async () => {
-    const css = await Bun.file(cssPath).text();
-    const darkDecls = parseDeclarations(extractBlock(css, ':root'));
-    const lightDecls = parseDeclarations(extractBlock(css, ":root[data-theme='light']"));
+      expect(darkDecls.get('color-scheme')).toBe('dark');
+      expect(lightDecls.get('color-scheme')).toBe('light');
 
-    expect(darkDecls.get('color-scheme')).toBe('dark');
-    expect(lightDecls.get('color-scheme')).toBe('light');
+      // --brand-accent must remain untouched (injected per domain card, never overridden at :root)
+      expect(darkDecls.has('--brand-accent')).toBe(false);
+      expect(lightDecls.has('--brand-accent')).toBe(false);
 
-    // --brand-accent must remain untouched (injected per domain card, never overridden at :root)
-    expect(darkDecls.has('--brand-accent')).toBe(false);
-    expect(lightDecls.has('--brand-accent')).toBe(false);
-
-    const expectedDark: Record<string, string> = { ...DARK_BASE_TOKENS };
-    const expectedLight: Record<string, string> = { ...LIGHT_BASE_TOKENS };
-    for (const state of SEMANTIC_STATES) {
-      for (const role of ['fg', 'bg', 'border'] as const) {
-        expectedDark[`--${state}-${role}`] = DARK_TOKENS[state][role];
-        expectedLight[`--${state}-${role}`] = LIGHT_TOKENS[state][role];
+      const expectedDark: Record<string, string> = { ...DARK_BASE_TOKENS };
+      const expectedLight: Record<string, string> = { ...LIGHT_BASE_TOKENS };
+      for (const state of SEMANTIC_STATES) {
+        for (const role of ['fg', 'bg', 'border'] as const) {
+          expectedDark[`--${state}-${role}`] = DARK_SEMANTIC_TOKENS[state][role];
+          expectedLight[`--${state}-${role}`] = LIGHT_SEMANTIC_TOKENS[state][role];
+        }
       }
-    }
 
-    const actualDark: Record<string, string> = {};
-    const actualLight: Record<string, string> = {};
-    for (const key of Object.keys(expectedDark)) {
-      const d = darkDecls.get(key) ?? '';
-      const l = lightDecls.get(key) ?? '';
-      // Bun 1.5 Bun.color() strictly rejects CSS keywords, system colors, and light-dark()
-      expect(Bun.color(d, 'hex')).toBe(d);
-      expect(Bun.color(l, 'hex')).toBe(l);
-      actualDark[key] = d;
-      actualLight[key] = l;
-    }
-
-    // Native Bun.diff preview on any token drift
-    assertSnapshotSync('dark-tokens', expectedDark, actualDark);
-    assertSnapshotSync('light-tokens', expectedLight, actualLight);
-
-    for (const state of SEMANTIC_STATES) {
-      for (const role of ['fg', 'bg', 'border'] as const) {
-        expect(css).toContain(`var(--${state}-${role})`);
+      const actualDark: Record<string, string> = {};
+      const actualLight: Record<string, string> = {};
+      for (const key of Object.keys(expectedDark)) {
+        const d = darkDecls.get(key) ?? '';
+        const l = lightDecls.get(key) ?? '';
+        // Bun 1.5 Bun.color() strictly rejects CSS keywords, system colors, and light-dark()
+        expect(Bun.color(d, 'hex')).toBe(d);
+        expect(Bun.color(l, 'hex')).toBe(l);
+        actualDark[key] = d;
+        actualLight[key] = l;
       }
-      expect(css).toMatch(new RegExp(`\\[data-state=['"]${state}['"]\\]`));
-    }
 
-    expect(css).toContain('.state-pill[data-state]');
-    expect(css).toContain('.badge[data-state]');
-    expect(css).toContain('.theme-toggle');
-  });
+      // Native Bun.diff preview on any token drift
+      assertSnapshotSync(`${name}-dark-tokens`, expectedDark, actualDark);
+      assertSnapshotSync(`${name}-light-tokens`, expectedLight, actualLight);
+
+      for (const state of SEMANTIC_STATES) {
+        for (const role of ['fg', 'bg', 'border'] as const) {
+          expect(css).toContain(`var(--${state}-${role})`);
+        }
+        expect(css).toMatch(new RegExp(`\\[data-state=['"]${state}['"]\\]`));
+      }
+
+      expect(css).toContain('.state-pill[data-state]');
+      expect(css).toContain('.badge[data-state]');
+      expect(css).toContain('.theme-toggle');
+    },
+  );
 
   test.each(SEMANTIC_STATES)(
     'semantic state "%s" satisfies WCAG 2.1 AA contrast (>= 4.5:1) in dark and light modes',
     (state) => {
-      expect(contrastRatio(DARK_TOKENS[state].fg, DARK_TOKENS[state].bg)).toBeGreaterThanOrEqual(
-        MIN_BRAND_CONTRAST_AA,
-      );
-      expect(contrastRatio(LIGHT_TOKENS[state].fg, LIGHT_TOKENS[state].bg)).toBeGreaterThanOrEqual(
-        MIN_BRAND_CONTRAST_AA,
-      );
+      expect(
+        contrastRatio(DARK_SEMANTIC_TOKENS[state].fg, DARK_SEMANTIC_TOKENS[state].bg),
+      ).toBeGreaterThanOrEqual(MIN_BRAND_CONTRAST_AA);
+      expect(
+        contrastRatio(LIGHT_SEMANTIC_TOKENS[state].fg, LIGHT_SEMANTIC_TOKENS[state].bg),
+      ).toBeGreaterThanOrEqual(MIN_BRAND_CONTRAST_AA);
     },
   );
 
@@ -202,30 +178,28 @@ describe('dashboard semantic state tokens, light mode, and Bun v1.5 CSS contract
     }
   });
 
-  test('dashboard.css compiles deterministically with Bun.build under Option A cssTarget floor', async () => {
-    const rawCss = await Bun.file(cssPath).text();
-    expect(findUnpolyfillableCss(rawCss)).toEqual([]);
-    expect(BROWSER_CSS_TARGETS.length).toBeGreaterThan(0);
+  test.each(THEME_SHEETS)(
+    '$name compiles deterministically with Bun.build under Option A cssTarget floor',
+    async ({ name, relPath, compiled, extraSelectors }) => {
+      const rawCss = await Bun.file(resolve(import.meta.dirname, relPath)).text();
+      expect(findUnpolyfillableCss(rawCss)).toEqual([]);
+      expect(BROWSER_CSS_TARGETS.length).toBeGreaterThan(0);
 
-    const buildA = await compileCssForTargets(rawCss, {
-      minify: true,
-      filename: 'dashboard.css',
-    });
-    const buildB = await compileCssForTargets(rawCss, {
-      minify: true,
-      filename: 'dashboard.css',
-    });
-    expect(Bun.hash.wyhash(buildA)).toBe(Bun.hash.wyhash(buildB));
-    expect(buildA).toBe(DASHBOARD_COMPILED_CSS);
+      const buildA = await compileCssForTargets(rawCss, { minify: true, filename: name });
+      const buildB = await compileCssForTargets(rawCss, { minify: true, filename: name });
+      expect(Bun.hash.wyhash(buildA)).toBe(Bun.hash.wyhash(buildB));
+      expect(buildA).toBe(compiled);
 
-    // Light mode must keep domain cards readable without touching --brand-accent
-    expect(DASHBOARD_COMPILED_CSS).toContain('.state-pill[data-state]');
-    expect(DASHBOARD_COMPILED_CSS).toContain('.theme-toggle');
-    expect(DASHBOARD_COMPILED_CSS).toMatch(/\[data-theme=["']?light["']?\]/);
-    expect(DASHBOARD_COMPILED_CSS).toMatch(/\[data-theme=["']?light["']?\]\s+\.domain-card/);
-  });
+      expect(compiled).toContain('.state-pill[data-state]');
+      expect(compiled).toContain('.theme-toggle');
+      expect(compiled).toMatch(/\[data-theme=["']?light["']?\]/);
+      for (const sel of extraSelectors) {
+        expect(compiled).toContain(sel);
+      }
+    },
+  );
 
-  test('manifest box and theme toggle emit accessible live data-state/theme hooks', () => {
+  test('shared theme helpers and live HTML consumers stay properly wired', () => {
     const emptyHtml = renderPullInManifestBox({
       bundles: 0,
       betLogs: 0,
@@ -252,5 +226,19 @@ describe('dashboard semantic state tokens, light mode, and Bun v1.5 CSS contract
     expect(toggleHtml).toContain('data-theme-toggle');
     expect(toggleHtml).toContain('aria-label="Toggle color theme"');
     expect(toggleHtml).toContain('aria-pressed="false"');
+
+    const bootScript = renderThemeBootScript();
+    expect(bootScript).toContain("localStorage.getItem('audit-theme')");
+    expect(bootScript).toContain('document.documentElement.dataset.theme=t');
+
+    const toggleJs = buildThemeToggleJs();
+    expect(toggleJs).toContain('data-theme-toggle');
+    expect(toggleJs).toContain("addEventListener('storage'");
+    // Validate shared browser JS parses cleanly with Bun 1.5 Bun.Transpiler
+    const transpiler = new Bun.Transpiler({ loader: 'js' });
+    expect(() => transpiler.transformSync(`(()=>{\n${toggleJs}\n})();`)).not.toThrow();
+    expect(() =>
+      transpiler.transformSync(bootScript.replace(/^<script>|<\/script>$/g, '')),
+    ).not.toThrow();
   });
 });

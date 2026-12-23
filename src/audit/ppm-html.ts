@@ -12,6 +12,12 @@ import type {
   PpmPlayerScoreRow,
   PpmReport,
 } from './ppm.ts';
+import {
+  buildThemeToggleJs,
+  DARK_BASE_TOKENS,
+  renderThemeBootScript,
+  renderThemeToggle,
+} from './theme-tokens.ts';
 
 const NUM_FMT_CACHE = new Map<number, Intl.NumberFormat>();
 
@@ -46,17 +52,16 @@ function num(value: number, digits = 2): string {
 
 function severityBadge(severity: string): string {
   const safe = htmlEscape(severity || 'none');
-  const cls =
+  if (severity === 'watch') return '<span class="badge badge-watch">' + safe + '</span>';
+  const state =
     severity === 'high'
-      ? 'badge badge-high'
+      ? 'danger'
       : severity === 'medium'
-        ? 'badge badge-med'
+        ? 'warn'
         : severity === 'low'
-          ? 'badge badge-low'
-          : severity === 'watch'
-            ? 'badge badge-watch'
-            : 'badge badge-none';
-  return '<span class="' + cls + '">' + safe + '</span>';
+          ? 'info'
+          : 'muted';
+  return '<span class="badge state-pill" data-state="' + state + '">' + safe + '</span>';
 }
 
 function flagPills(flags: string): string {
@@ -121,7 +126,7 @@ function renderSparklineSvg(legs: readonly PpmLegEvidenceRow[]): string {
     ',' +
     round(zeroY, 1) +
     ' Z';
-  const stroke = running >= 0 ? '#34d399' : '#f87171';
+  const stroke = running >= 0 ? 'var(--success-border)' : 'var(--danger-border)';
   const fill = running >= 0 ? 'rgba(52,211,153,0.16)' : 'rgba(248,113,113,0.16)';
   return (
     '<svg viewBox="0 0 ' +
@@ -264,17 +269,17 @@ function renderDualCurveSvg(legs: readonly PpmLegEvidenceRow[]): string {
     '"/>' +
     '<path d="' +
     evPath +
-    '" fill="none" stroke="#fbbf24" stroke-width="1.6" stroke-dasharray="5 3"/>' +
+    '" fill="none" stroke="var(--warn-border)" stroke-width="1.6" stroke-dasharray="5 3"/>' +
     '<path d="' +
     linePath +
     '" fill="none" stroke="' +
-    (pos ? '#34d399' : '#f87171') +
+    (pos ? 'var(--success-border)' : 'var(--danger-border)') +
     '" stroke-width="2.2" stroke-linejoin="round"/>' +
     '<circle cx="' +
     round(sx(maxIdx), 1) +
     '" cy="' +
     round(sy(peak.y), 1) +
-    '" r="4.5" fill="#fbbf24" stroke="#0d1015" stroke-width="1.5">' +
+    '" r="4.5" fill="var(--warn-border)" stroke="var(--bg)" stroke-width="1.5">' +
     '<title>Largest win ' +
     htmlEscape(money(maxDelta)) +
     ' on ' +
@@ -546,12 +551,19 @@ function shell(title: string, topbar: string, body: string[]): string {
     '<!doctype html>',
     '<html lang="en"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    '<meta name="theme-color" content="' + DARK_BASE_TOKENS['--surface'] + '">',
+    '<meta name="color-scheme" content="dark light">',
     '<title>' + htmlEscape(title) + '</title>',
+    renderThemeBootScript(),
     '<style>' + PPM_CSS + '</style></head><body>',
     topbar,
     '<main>',
     ...body,
-    '</main><script>' + PPM_JS + '</script></body></html>',
+    '</main><script>' +
+      PPM_JS +
+      '</script><script>(()=>{' +
+      buildThemeToggleJs(DARK_BASE_TOKENS['--surface']) +
+      '\n})();</script></body></html>',
   ].join('\n');
 }
 
@@ -580,18 +592,18 @@ function formatDeltaSec(sec: number | null): string {
 
 function timingRoleBadge(role: PpmCoBetLinkRow['timingRole']): string {
   if (role === 'peer_before_leader') {
-    return '<span class="badge badge-med" title="Peer usually places matching plays BEFORE the sharp account">peer before (leader)</span>';
+    return '<span class="badge state-pill" data-state="warn" title="Peer usually places matching plays BEFORE the sharp account">peer before (leader)</span>';
   }
   if (role === 'peer_after_follower') {
-    return '<span class="badge badge-low" title="Peer usually places matching plays AFTER the sharp account">peer after (follower)</span>';
+    return '<span class="badge state-pill" data-state="info" title="Peer usually places matching plays AFTER the sharp account">peer after (follower)</span>';
   }
   if (role === 'simultaneous') {
-    return '<span class="badge badge-high" title="Matching plays placed within seconds of each other">simultaneous</span>';
+    return '<span class="badge state-pill" data-state="danger" title="Matching plays placed within seconds of each other">simultaneous</span>';
   }
   if (role === 'ip_only') {
     return '<span class="badge badge-watch" title="Shared IP cross-reference without matching gsBuilder (PPM) plays">ip match only</span>';
   }
-  return '<span class="badge badge-none" title="Peer bets both before and after the sharp account">mixed timing</span>';
+  return '<span class="badge state-pill" data-state="muted" title="Peer bets both before and after the sharp account">mixed timing</span>';
 }
 
 function ipCrossRefCellHtml(row: PpmCoBetLinkRow): string {
@@ -660,31 +672,31 @@ function orientLinkForPlayer(row: PpmCoBetLinkRow, playerId: string): PpmCoBetLi
 
 function mechanismBadge(m: PpmCoBetLinkRow['mechanism']): string {
   if (m === 'same_price_collar_split') {
-    return '<span class="badge badge-high" title="Repeated exact matches at the same decimal odds — collar splitting or shared pick feed">same-price split</span>';
+    return '<span class="badge state-pill" data-state="danger" title="Repeated exact matches at the same decimal odds — collar splitting or shared pick feed">same-price split</span>';
   }
   if (m === 'line_moving_steam') {
-    return '<span class="badge badge-med" title="Follower consistently receives worse odds after leader bets">line-moving steam</span>';
+    return '<span class="badge state-pill" data-state="warn" title="Follower consistently receives worse odds after leader bets">line-moving steam</span>';
   }
   if (m === 'dedicated_ip_cluster') {
     return '<span class="badge badge-watch" title="Shared dedicated residential/office IP">dedicated IP</span>';
   }
   if (m === 'delayed_copycat') {
-    return '<span class="badge badge-low" title="Directional lead/lag across matching plays">delayed follow</span>';
+    return '<span class="badge state-pill" data-state="info" title="Directional lead/lag across matching plays">delayed follow</span>';
   }
-  return '<span class="badge badge-none">mixed</span>';
+  return '<span class="badge state-pill" data-state="muted">mixed</span>';
 }
 
 function priceImpactBadge(impact: PpmCoBetPlayRow['priceImpact'], oddsMove: number): string {
   if (impact === 'same_price') return '<span class="pill pill-warn">same price</span>';
   if (impact === 'worse_for_follower') {
     return (
-      '<span class="pill" style="color:#fca5a5;border-color:rgba(248,113,113,0.4)" title="Line worsened for follower">worse (' +
+      '<span class="pill" data-state="danger" title="Line worsened for follower">worse (' +
       num(oddsMove, 2) +
       ')</span>'
     );
   }
   return (
-    '<span class="pill" style="color:#6ee7b7;border-color:rgba(52,211,153,0.4)" title="Follower got a better price">better (+' +
+    '<span class="pill" data-state="success" title="Follower got a better price">better (+' +
     num(oddsMove, 2) +
     ')</span>'
   );
@@ -1207,7 +1219,9 @@ export function buildPpmDossierHtml(
         htmlEscape(next.playerId) +
         ' →</a>'
       : '') +
-    '</div></div></header>';
+    '</div>' +
+    renderThemeToggle() +
+    '</div></header>';
 
   const peerLinks = (raw: string): string => {
     if (!raw.trim()) return '<span class="muted">none</span>';
@@ -1337,8 +1351,8 @@ export function buildPpmDossierHtml(
         '</td>' +
         '<td>' +
         (leg.won
-          ? '<span class="badge badge-low">win</span>'
-          : '<span class="badge badge-none">loss</span>') +
+          ? '<span class="badge state-pill" data-state="success">win</span>'
+          : '<span class="badge state-pill" data-state="muted">loss</span>') +
         '</td>' +
         '<td class="num ' +
         zCls(leg.winZContribution) +
@@ -1966,7 +1980,9 @@ export function buildPpmDossierIndexHtml(
     '<a href="#matrix">Full Matrix</a>' +
     '<a href="../dossiers/index.html">gsLive Dossiers</a>' +
     '<a href="../index.html#gsbuilder">← Dashboard</a>' +
-    '</nav></div></header>';
+    '</nav>' +
+    renderThemeToggle() +
+    '</div></header>';
 
   const spotlightCards = sharp
     .map((p) => {
