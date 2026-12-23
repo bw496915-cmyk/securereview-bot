@@ -51,7 +51,7 @@ const PROFILE_STRING_FIELDS = new Set([
   'topProfile',
 ]);
 
-function profileRowToJson(row: Record<string, string>): Record<string, unknown> {
+export function profileRowToJson(row: Record<string, string>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(row)) {
     if (PROFILE_STRING_FIELDS.has(key)) {
