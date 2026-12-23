@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
+  asLeagueId,
+  asSportId,
   extractBotDelayPolicies,
   extractGroupSettings,
   extractPartnerRatingTranches,
@@ -14,6 +16,8 @@ describe('manager-tools v2.1-deep supplement normalizers', () => {
   test('extractWarehouseLineSnapshots converts keyed event lines and filters invalid odds', () => {
     const result = extractWarehouseLineSnapshots({
       '9001': {
+        sportId: '2',
+        leagueId: 44,
         lines: [
           {
             platformWagerType: 5,
@@ -27,6 +31,8 @@ describe('manager-tools v2.1-deep supplement normalizers', () => {
             capturedAt: 1734900000,
           },
           {
+            sportId: 3,
+            leagueId: -1,
             marketId: '1',
             period: 'H1',
             odds: 2.15,
@@ -41,6 +47,8 @@ describe('manager-tools v2.1-deep supplement normalizers', () => {
     expect(result.snapshots).toEqual([
       {
         eventId: '9001',
+        sportId: asSportId(2)!,
+        leagueId: asLeagueId(44)!,
         marketId: '5',
         period: 'Game',
         selection: 'home',
@@ -51,6 +59,8 @@ describe('manager-tools v2.1-deep supplement normalizers', () => {
       },
       {
         eventId: '9001',
+        sportId: asSportId(3)!,
+        leagueId: asLeagueId(44)!,
         marketId: '1',
         period: 'H1',
         selection: 'over',

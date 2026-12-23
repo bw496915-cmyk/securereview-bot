@@ -1,5 +1,14 @@
 import { isPlainRecord, toFiniteNumber } from '../core/coerce.ts';
+import type { Brand } from './branded.ts';
 import type { PriceSnapshotRow } from './clv.ts';
+
+export type GSLiveSportId = Brand<number, 'GSLiveSportId'>;
+export type GSLiveLeagueId = Brand<number, 'GSLiveLeagueId'>;
+
+export interface WarehouseLineSnapshot extends PriceSnapshotRow {
+  sportId?: GSLiveSportId;
+  leagueId?: GSLiveLeagueId;
+}
 
 function readText(value: unknown): string {
   if (typeof value === 'string') return value;
@@ -57,7 +66,7 @@ export interface ManagerToolsSupplementSummary {
 }
 
 export interface NormalizedManagerToolsSupplement {
-  readonly warehouseSnapshots: PriceSnapshotRow[];
+  readonly warehouseSnapshots: WarehouseLineSnapshot[];
   readonly botDelay: BotDelayPolicyRow[];
   readonly botDelayByGroup: Map<string, BotDelayPolicyRow>;
   readonly ratingTranches: PartnerRatingTrancheRow[];
@@ -95,24 +104,48 @@ function optionalBool(value: unknown): boolean | null {
   return null;
 }
 
+function optionalNonNegInt(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 ? n : null;
+}
+
+export function asSportId(value: unknown): GSLiveSportId | null {
+  const n = optionalNonNegInt(value);
+  return n === null ? null : (n as GSLiveSportId);
+}
+
+export function asLeagueId(value: unknown): GSLiveLeagueId | null {
+  const n = optionalNonNegInt(value);
+  return n === null ? null : (n as GSLiveLeagueId);
+}
+
 /**
- * Converts `eventsWarehouse/getLines.php?eventId=...` payloads into `PriceSnapshotRow[]`
- * consumable directly by `buildClvReport()`.
+ * Converts `eventsWarehouse/getLines.php?eventId=...` payloads into `WarehouseLineSnapshot[]`
+ * (compatible with `PriceSnapshotRow[]` for `buildClvReport()`), preserving upstream
+ * `(sportId, leagueId)` scoping with event-level defaults and per-line overrides.
  *
  * Accepts either a keyed map (`{ [eventId]: rawPayload }`) or a raw array of line objects.
  */
 export function extractWarehouseLineSnapshots(raw: unknown): {
   eventCount: number;
-  snapshots: PriceSnapshotRow[];
+  snapshots: WarehouseLineSnapshot[];
 } {
-  const snapshots: PriceSnapshotRow[] = [];
+  const snapshots: WarehouseLineSnapshot[] = [];
   const seenEvents = new Set<string>();
 
-  const pushLine = (fallbackEventId: string, item: unknown): void => {
+  const pushLine = (
+    fallbackEventId: string,
+    item: unknown,
+    fallbackSportId: GSLiveSportId | null = null,
+    fallbackLeagueId: GSLiveLeagueId | null = null,
+  ): void => {
     if (!isPlainRecord(item)) return;
     const eventId = readText(item.eventId).trim() || fallbackEventId;
     if (!eventId) return;
 
+    const sportId = asSportId(item.sportId) ?? fallbackSportId;
+    const leagueId = asLeagueId(item.leagueId) ?? fallbackLeagueId;
     const marketId =
       readText(item.marketId).trim() || readText(item.platformWagerType).trim() || '';
     const period = readText(item.period).trim() || readText(item.periodId).trim() || '';
@@ -154,6 +187,8 @@ export function extractWarehouseLineSnapshots(raw: unknown): {
     for (const candidate of priceCandidates) {
       snapshots.push({
         eventId,
+        ...(sportId !== null ? { sportId } : {}),
+        ...(leagueId !== null ? { leagueId } : {}),
         marketId,
         period,
         selection: candidate.selection,
@@ -169,11 +204,13 @@ export function extractWarehouseLineSnapshots(raw: unknown): {
     for (const item of raw) pushLine('', item);
   } else if (isPlainRecord(raw)) {
     for (const [eventId, payload] of Object.entries(raw)) {
+      const evSportId = isPlainRecord(payload) ? asSportId(payload.sportId) : null;
+      const evLeagueId = isPlainRecord(payload) ? asLeagueId(payload.leagueId) : null;
       const rows = unwrapArray(payload, ['lines', 'rows', 'items', 'markets']);
       if (rows.length > 0) {
-        for (const item of rows) pushLine(eventId, item);
+        for (const item of rows) pushLine(eventId, item, evSportId, evLeagueId);
       } else if (isPlainRecord(payload) && ('odds' in payload || 'prices' in payload)) {
-        pushLine(eventId, payload);
+        pushLine(eventId, payload, evSportId, evLeagueId);
       }
     }
   }
