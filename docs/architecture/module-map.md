@@ -8,10 +8,10 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 208 (146 source, 62 test) |
-| Exported symbols (incl. re-exports) | 1120 |
-| Local exported functions / classes | 542 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 318 · 95 · 73 |
+| Modules scanned | 211 (148 source, 63 test) |
+| Exported symbols (incl. re-exports) | 1129 |
+| Local exported functions / classes | 546 functions · 10 classes |
+| Exported interfaces / type aliases / consts | 320 · 95 · 74 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **3** |
@@ -298,7 +298,7 @@ _None._
 | `src/audit/brand-etag-domain-skew.test.ts` | 100 | — (total 0) | 0 / 4 | — |
 | `src/audit/branded.ts` | 124 | f:19 · T:17 (total 36) | 6 / 0 | `Brand` |
 
-### `automation-scripts` (22 modules)
+### `automation-scripts` (23 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -318,6 +318,7 @@ _None._
 | `scripts/configure-telegram-bot.ts` | 98 | — (total 0) | 0 / 3 | — |
 | `scripts/export-brand-assets.test.ts` | 73 | — (total 0) | 0 / 4 | — |
 | `scripts/export-brand-assets.ts` | 153 | f:2 · I:2 (total 4) | 2 / 2 | `ExportBrandAssetsOptions`, `ExportedBrandAsset`, `exportBrandAssets` … (+1) |
+| `scripts/jsonl-convert.ts` | 81 | f:1 (total 1) | 0 / 1 | — |
 | `scripts/micro-bench-json-map.ts` | 250 | — (total 0) | 0 / 2 | — |
 | `scripts/new-domain.ts` | 409 | f:5 · I:3 · R:1 (total 9) | 4 / 1 | `buildScaffoldBranding`, `normalizeAccentHexInput` |
 | `scripts/pack-module-map.ts` | 53 | f:2 (total 2) | 1 / 1 | — |
@@ -406,7 +407,7 @@ _None._
 | `src/audit/domain-adapters/gslive.ts` | 143 | K:1 (total 1) | 1 / 2 | — |
 | `src/audit/domain-adapters/types.ts` | 147 | f:3 · I:10 · T:3 · K:1 (total 17) | 6 / 0 | `DomainBranding`, `HexColor`, `ResolvedDomainBranding` … (+2) |
 
-### `entrypoints` (38 modules)
+### `entrypoints` (40 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -438,6 +439,8 @@ _None._
 | `src/core/file-loader-attr.test.ts` | 68 | — (total 0) | 0 / 0 | — |
 | `src/core/image-webp.test.ts` | 353 | — (total 0) | 0 / 2 | — |
 | `src/core/image-webp.ts` | 505 | f:7 · I:6 · T:1 · K:2 (total 16) | 1 / 0 | — |
+| `src/core/jsonl.test.ts` | 98 | — (total 0) | 0 / 1 | — |
+| `src/core/jsonl.ts` | 196 | f:3 · I:2 · K:1 · R:2 (total 8) | 2 / 0 | — |
 | `src/core/r2-cas-publish.ts` | 92 | f:3 · I:2 (total 5) | 2 / 0 | — |
 | `src/core/runtime-telemetry.ts` | 53 | f:6 (total 6) | 6 / 1 | — |
 | `src/core/static-glob.test.ts` | 199 | — (total 0) | 0 / 1 | — |

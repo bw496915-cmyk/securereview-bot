@@ -26,15 +26,15 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 208,
-    "sourceModules": 146,
-    "testModules": 62,
-    "totalExportedSymbols": 1120,
-    "localFunctions": 542,
+    "modules": 211,
+    "sourceModules": 148,
+    "testModules": 63,
+    "totalExportedSymbols": 1129,
+    "localFunctions": 546,
     "classes": 10,
-    "interfaces": 318,
+    "interfaces": 320,
     "typeAliases": 95,
-    "constExports": 73,
+    "constExports": 74,
     "brandedTypes": 16,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 3,
@@ -2342,6 +2342,36 @@
         "exportBrandAssets",
         "parseBrandExportArgs"
       ],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/jsonl-convert",
+      "path": "scripts/jsonl-convert.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 81,
+      "isTest": false,
+      "exportNames": [
+        "runJsonlCli"
+      ],
+      "symbols": [
+        {
+          "name": "runJsonlCli",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/core/jsonl"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
@@ -12441,6 +12471,103 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/core/jsonl.test",
+      "path": "src/core/jsonl.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 98,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/core/jsonl"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:fs",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/jsonl",
+      "path": "src/core/jsonl.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 196,
+      "isTest": false,
+      "exportNames": [
+        "JSONL_MIME",
+        "JsonlReadOptions",
+        "JsonlWriteReceipt",
+        "createLineSplitter",
+        "readJsonl",
+        "readJsonlAll",
+        "readJsonlFromStream",
+        "writeJsonl"
+      ],
+      "symbols": [
+        {
+          "name": "JSONL_MIME",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "JsonlReadOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "JsonlWriteReceipt",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "createLineSplitter",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "readJsonl",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "readJsonlAll",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "readJsonlFromStream",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "writeJsonl",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 2,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/core/r2-cas-publish",
       "path": "src/core/r2-cas-publish.ts",
       "area": "root",
@@ -13876,6 +14003,10 @@
       "to": "scripts/export-brand-assets.ts"
     },
     {
+      "from": "scripts/jsonl-convert.ts",
+      "to": "scripts/jsonl-convert.ts"
+    },
+    {
       "from": "scripts/micro-bench-json-map.ts",
       "to": "scripts/micro-bench-json-map.ts"
     },
@@ -14338,6 +14469,10 @@
     {
       "from": "src/core/image-webp.ts",
       "to": "src/core/image-webp.ts"
+    },
+    {
+      "from": "src/core/jsonl.ts",
+      "to": "src/core/jsonl.ts"
     },
     {
       "from": "src/core/r2-cas-publish.ts",
