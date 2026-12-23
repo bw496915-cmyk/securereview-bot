@@ -1,6 +1,6 @@
 # securereview-bot
 
-[![CI](https://github.com/brendadeeznuts1111/securereview-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/brendadeeznuts1111/securereview-bot/actions/workflows/ci.yml)
+![Bun 1.5](https://img.shields.io/badge/bun-1.5.0-black?logo=bun)
 
 Cross-domain sportsbook integrity and pricing audit engine (`gsLive`, `gsBuilder`/PPM, `Fantasy402`) with an interactive Telegram bot (`@securereview_bot`), API-key-protected Mini App, and read-only MCP server and CLI audit tools. Built on Bun 1.5+ and strict ESM TypeScript.
 
