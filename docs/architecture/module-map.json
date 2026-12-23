@@ -29,10 +29,10 @@
     "modules": 268,
     "sourceModules": 177,
     "testModules": 91,
-    "totalExportedSymbols": 1347,
-    "localFunctions": 628,
+    "totalExportedSymbols": 1349,
+    "localFunctions": 629,
     "classes": 10,
-    "interfaces": 362,
+    "interfaces": 363,
     "typeAliases": 101,
     "constExports": 99,
     "brandedTypes": 16,
@@ -16052,7 +16052,7 @@
       "path": "src/core/stream-response.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 47,
+      "lineCount": 92,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -16076,10 +16076,12 @@
       "path": "src/core/stream-response.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 29,
+      "lineCount": 78,
       "isTest": false,
       "exportNames": [
         "ChunkWritable",
+        "StreamResponseOptions",
+        "streamHtmlToWritable",
         "streamResponseToWritable"
       ],
       "symbols": [
@@ -16087,6 +16089,16 @@
           "name": "ChunkWritable",
           "kind": "interface",
           "isTypeOnly": true
+        },
+        {
+          "name": "StreamResponseOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "streamHtmlToWritable",
+          "kind": "function",
+          "isTypeOnly": false
         },
         {
           "name": "streamResponseToWritable",
