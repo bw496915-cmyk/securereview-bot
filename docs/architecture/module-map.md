@@ -8,7 +8,7 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 275 (180 source, 95 test) |
+| Modules scanned | 276 (180 source, 96 test) |
 | Exported symbols (incl. re-exports) | 1419 |
 | Local exported functions / classes | 653 functions · 10 classes |
 | Exported interfaces / type aliases / consts | 373 · 106 · 118 |
@@ -360,8 +360,8 @@ _None._
 | `scripts/export-brand-assets.test.ts` | 74 | — (total 0) | 0 / 4 | — |
 | `scripts/export-brand-assets.ts` | 158 | f:2 · I:2 (total 4) | 2 / 2 | `ExportBrandAssetsOptions`, `ExportedBrandAsset`, `exportBrandAssets` … (+1) |
 | `scripts/jsonl-convert.ts` | 81 | f:1 (total 1) | 0 / 1 | — |
-| `scripts/micro-bench-json-map.ts` | 250 | — (total 0) | 0 / 2 | — |
-| `scripts/new-domain.ts` | 512 | f:6 · I:3 · K:1 · R:1 (total 11) | 4 / 1 | `buildScaffoldBranding`, `normalizeAccentHexInput` |
+| `scripts/micro-bench-json-map.ts` | 252 | — (total 0) | 0 / 2 | — |
+| `scripts/new-domain.ts` | 516 | f:6 · I:3 · K:1 · R:1 (total 11) | 4 / 1 | `buildScaffoldBranding`, `normalizeAccentHexInput` |
 | `scripts/pack-module-map.ts` | 54 | f:2 (total 2) | 1 / 1 | — |
 | `scripts/publish-brand-avatar.test.ts` | 26 | — (total 0) | 0 / 1 | — |
 | `scripts/publish-brand-avatar.ts` | 69 | f:2 (total 2) | 1 / 1 | `buildBrandAvatarForm`, `publishBrandAvatar` |
@@ -385,7 +385,7 @@ _None._
 | `src/bot/format-summary.ts` | 238 | f:4 · K:1 (total 5) | 3 / 2 | — |
 | `src/bot/format-winners.ts` | 363 | f:1 (total 1) | 1 / 3 | — |
 
-### `bot-handlers-core` (40 modules)
+### `bot-handlers-core` (41 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -401,6 +401,7 @@ _None._
 | `src/bot/bot-types.ts` | 44 | I:2 · R:3 (total 5) | 0 / 0 | — |
 | `src/bot/bot-ui.ts` | 89 | f:8 · I:3 · T:1 (total 12) | 9 / 2 | `startKeyboard` |
 | `src/bot/bot.test.ts` | 136 | — (total 0) | 0 / 5 | — |
+| `src/bot/brand-routes.test.ts` | 264 | — (total 0) | 0 / 3 | — |
 | `src/bot/branding.ts` | 137 | f:10 · I:1 · K:1 (total 12) | 13 / 0 | `BOT_BRAND`, `brandFooter`, `brandMessage` |
 | `src/bot/browser-compat.test.ts` | 227 | — (total 0) | 0 / 4 | — |
 | `src/bot/commands.ts` | 102 | K:1 (total 1) | 2 / 1 | — |
@@ -497,8 +498,8 @@ _None._
 | `src/core/jsonl.test.ts` | 99 | — (total 0) | 0 / 1 | — |
 | `src/core/jsonl.ts` | 196 | f:3 · I:2 · K:1 · R:2 (total 8) | 2 / 0 | — |
 | `src/core/r2-cas-publish.ts` | 92 | f:3 · I:2 (total 5) | 2 / 0 | — |
-| `src/core/route-contracts.test.ts` | 103 | — (total 0) | 0 / 1 | — |
-| `src/core/route-contracts.ts` | 139 | f:5 · I:2 · T:1 · K:1 (total 9) | 3 / 0 | `BrandImageExt`, `isBrandIconPath`, `isBrandShowcasePath` |
+| `src/core/route-contracts.test.ts` | 165 | — (total 0) | 0 / 1 | — |
+| `src/core/route-contracts.ts` | 217 | f:5 · I:2 · T:1 · K:1 (total 9) | 4 / 0 | `BrandImageExt`, `isBrandIconPath`, `isBrandShowcasePath` |
 | `src/core/runtime-telemetry.ts` | 53 | f:6 (total 6) | 6 / 1 | — |
 | `src/core/sh-loader.test.ts` | 49 | — (total 0) | 0 / 0 | — |
 | `src/core/static-glob.test.ts` | 200 | — (total 0) | 0 / 1 | — |
@@ -536,13 +537,13 @@ _None._
 | `src/bot/miniapp-enhancements.test.ts` | 234 | — (total 0) | 0 / 2 | — |
 | `src/bot/miniapp-html.ts` | 1667 | f:1 (total 1) | 3 / 2 | — |
 | `src/bot/miniapp-http2.test.ts` | 71 | — (total 0) | 0 / 2 | — |
-| `src/bot/webapp.ts` | 2539 | f:6 · I:1 · T:1 (total 8) | 23 / 22 | `startMiniAppServer` |
+| `src/bot/webapp.ts` | 2559 | f:6 · I:1 · T:1 (total 8) | 24 / 22 | `startMiniAppServer` |
 
 ### `test-support` (1 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
-| `src/test-support/test-store.ts` | 32 | f:1 · K:2 (total 3) | 14 / 1 | — |
+| `src/test-support/test-store.ts` | 32 | f:1 · K:2 (total 3) | 15 / 1 | — |
 
 ## 5. Proposed target organization (non-destructive mapping plan)
 

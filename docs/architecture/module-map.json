@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 4403033
+        "bytes": 4404685
       }
     },
     "metafileEdgeSummary": {
@@ -26,9 +26,9 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 275,
+    "modules": 276,
     "sourceModules": 180,
-    "testModules": 95,
+    "testModules": 96,
     "totalExportedSymbols": 1419,
     "localFunctions": 653,
     "classes": 10,
@@ -4075,7 +4075,7 @@
       "path": "scripts/micro-bench-json-map.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 250,
+      "lineCount": 252,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
@@ -4098,7 +4098,7 @@
       "path": "scripts/new-domain.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 512,
+      "lineCount": 516,
       "isTest": false,
       "exportNames": [
         "DOMAIN_FMT_ARGS",
@@ -4185,7 +4185,7 @@
         "buildScaffoldBranding",
         "normalizeAccentHexInput"
       ],
-      "bundledBytes": 15256,
+      "bundledBytes": 15293,
       "metafileStaticDeps": [
         "src/audit/domain-adapters/types"
       ],
@@ -4691,7 +4691,7 @@
       "fanIn": 15,
       "fanOut": 15,
       "brandingSymbols": [],
-      "bundledBytes": 254730,
+      "bundledBytes": 254814,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/codebase-insights",
@@ -6190,7 +6190,7 @@
       "brandingSymbols": [
         "BrandingConstantConflict"
       ],
-      "bundledBytes": 50002,
+      "bundledBytes": 50014,
       "metafileStaticDeps": [
         "src/core/artifact-provenance",
         "src/core/coerce",
@@ -6551,7 +6551,7 @@
       "fanIn": 1,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 20544,
+      "bundledBytes": 20529,
       "metafileStaticDeps": [
         "src/audit/domain-adapters/types",
         "src/audit/math"
@@ -12448,6 +12448,32 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/bot/brand-routes.test",
+      "path": "src/bot/brand-routes.test.ts",
+      "area": "src/bot",
+      "layer": "bot-handlers-core",
+      "lineCount": 264,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/bot/webapp",
+        "src/core/route-contracts",
+        "src/test-support/test-store"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 3,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/bot/branding",
       "path": "src/bot/branding.ts",
       "area": "src/bot",
@@ -12981,7 +13007,7 @@
       "fanIn": 3,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 25017,
+      "bundledBytes": 25012,
       "metafileStaticDeps": [
         "src/audit/customer-audit",
         "src/audit/policy",
@@ -14944,7 +14970,7 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 2539,
+      "lineCount": 2559,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
@@ -15032,12 +15058,12 @@
         "node:path",
         "node:zlib"
       ],
-      "fanIn": 23,
+      "fanIn": 24,
       "fanOut": 22,
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 84291,
+      "bundledBytes": 84830,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
@@ -16411,7 +16437,7 @@
       "path": "src/core/route-contracts.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 103,
+      "lineCount": 165,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -16435,7 +16461,7 @@
       "path": "src/core/route-contracts.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 139,
+      "lineCount": 217,
       "isTest": false,
       "exportNames": [
         "BrandImageExt",
@@ -16499,14 +16525,14 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 3,
+      "fanIn": 4,
       "fanOut": 0,
       "brandingSymbols": [
         "BrandImageExt",
         "isBrandIconPath",
         "isBrandShowcasePath"
       ],
-      "bundledBytes": 1991,
+      "bundledBytes": 2994,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -17742,7 +17768,7 @@
       "fanIn": 8,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 47700,
+      "bundledBytes": 47697,
       "metafileStaticDeps": [
         "src/core/coerce"
       ],
@@ -17870,7 +17896,7 @@
         "node:os",
         "node:path"
       ],
-      "fanIn": 14,
+      "fanIn": 15,
       "fanOut": 1,
       "brandingSymbols": [],
       "bundledBytes": 0,
