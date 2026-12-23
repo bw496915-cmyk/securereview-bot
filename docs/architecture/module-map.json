@@ -14,11 +14,11 @@
     "kindSummary": {
       "entry-point": {
         "count": 3,
-        "bytes": 4101144
+        "bytes": 4114233
       }
     },
     "metafileEdgeSummary": {
-      "staticCount": 273,
+      "staticCount": 275,
       "dynamicCount": 0,
       "bundlerOnlyCount": 0,
       "bundlerOnlySample": []
@@ -26,13 +26,13 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 203,
-    "sourceModules": 143,
-    "testModules": 60,
-    "totalExportedSymbols": 1105,
-    "localFunctions": 532,
+    "modules": 205,
+    "sourceModules": 144,
+    "testModules": 61,
+    "totalExportedSymbols": 1114,
+    "localFunctions": 539,
     "classes": 10,
-    "interfaces": 316,
+    "interfaces": 318,
     "typeAliases": 95,
     "constExports": 71,
     "brandedTypes": 16,
@@ -45,7 +45,7 @@
     "duplicatedHelpers": 19,
     "dependencyCycles": 0,
     "dynamicBackEdgeCycles": 0,
-    "proposedMoves": 91
+    "proposedMoves": 92
   },
   "branding": {
     "visual": [
@@ -1033,12 +1033,13 @@
       "path": "audit-cli.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 474,
+      "lineCount": 508,
       "isTest": false,
       "exportNames": [
         "helpText",
         "runCli",
-        "runCodehealthCli"
+        "runCodehealthCli",
+        "runRunDiffCli"
       ],
       "symbols": [
         {
@@ -1055,6 +1056,11 @@
           "name": "runCodehealthCli",
           "kind": "function",
           "isTypeOnly": false
+        },
+        {
+          "name": "runRunDiffCli",
+          "kind": "function",
+          "isTypeOnly": false
         }
       ],
       "starReExports": [],
@@ -1067,6 +1073,7 @@
         "src/audit/load",
         "src/audit/profiling-cli",
         "src/audit/run",
+        "src/audit/run-summary-diff",
         "src/core/diagnostics-telemetry-format",
         "src/core/runtime-telemetry",
         "src/mcp/cli"
@@ -1075,10 +1082,10 @@
       "externalImports": [
         "node:path"
       ],
-      "fanIn": 2,
-      "fanOut": 11,
+      "fanIn": 3,
+      "fanOut": 12,
       "brandingSymbols": [],
-      "bundledBytes": 14584,
+      "bundledBytes": 15563,
       "metafileStaticDeps": [
         "scripts/new-domain",
         "src/audit/codebase-insights",
@@ -1088,6 +1095,7 @@
         "src/audit/load",
         "src/audit/profiling-cli",
         "src/audit/run",
+        "src/audit/run-summary-diff",
         "src/core/diagnostics-telemetry-format",
         "src/core/runtime-telemetry",
         "src/mcp/cli"
@@ -2861,7 +2869,7 @@
       "path": "src/audit/audit.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 2100,
+      "lineCount": 2105,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -3684,7 +3692,7 @@
       "brandingSymbols": [
         "BrandingConstantConflict"
       ],
-      "bundledBytes": 49201,
+      "bundledBytes": 49207,
       "metafileStaticDeps": [
         "src/core/artifact-provenance",
         "src/core/coerce",
@@ -5132,7 +5140,7 @@
       "path": "src/audit/html.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 7147,
+      "lineCount": 7200,
       "isTest": false,
       "exportNames": [
         "HtmlReportData",
@@ -5187,7 +5195,7 @@
       "fanIn": 7,
       "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 731412,
+      "bundledBytes": 739350,
       "metafileStaticDeps": [
         "src/audit/branded",
         "src/audit/domains",
@@ -7329,6 +7337,113 @@
         "src/audit/ppm-html",
         "src/audit/profiling-output",
         "src/audit/winner-breakdowns"
+      ],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/run-summary-diff.test",
+      "path": "src/audit/run-summary-diff.test.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 108,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "audit-cli",
+        "src/audit/run-summary-diff"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun",
+        "bun:test",
+        "node:fs",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 2,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/run-summary-diff",
+      "path": "src/audit/run-summary-diff.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 148,
+      "isTest": false,
+      "exportNames": [
+        "MetricDelta",
+        "RunSummaryDiffResult",
+        "diffRunSummaries",
+        "formatRunSummaryDiffText",
+        "loadRunSummaryJson",
+        "previousRunSummaryDir",
+        "snapshotPreviousRunSummary",
+        "stableSummaryJson"
+      ],
+      "symbols": [
+        {
+          "name": "MetricDelta",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "RunSummaryDiffResult",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "diffRunSummaries",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "formatRunSummaryDiffText",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "loadRunSummaryJson",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "previousRunSummaryDir",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "snapshotPreviousRunSummary",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "stableSummaryJson",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/core/coerce"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun",
+        "node:fs/promises",
+        "node:path"
+      ],
+      "fanIn": 2,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 4115,
+      "metafileStaticDeps": [
+        "src/core/coerce"
       ],
       "metafileDynamicDeps": []
     },
@@ -11739,7 +11854,7 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 24,
+      "fanIn": 25,
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 1392,
@@ -13851,6 +13966,10 @@
     {
       "from": "src/audit/report.ts",
       "to": "src/engine/report.ts"
+    },
+    {
+      "from": "src/audit/run-summary-diff.ts",
+      "to": "src/engine/run-summary-diff.ts"
     },
     {
       "from": "src/audit/run.ts",

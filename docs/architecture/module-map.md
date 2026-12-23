@@ -8,10 +8,10 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 203 (143 source, 60 test) |
-| Exported symbols (incl. re-exports) | 1105 |
-| Local exported functions / classes | 532 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 316 · 95 · 71 |
+| Modules scanned | 205 (144 source, 61 test) |
+| Exported symbols (incl. re-exports) | 1114 |
+| Local exported functions / classes | 539 functions · 10 classes |
+| Exported interfaces / type aliases / consts | 318 · 95 · 71 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **3** |
@@ -22,7 +22,7 @@
 | Duplicated private helper groups (≥3 modules) | 19 |
 | Static module-init circular import chains | **0** |
 | Lazy dynamic import() back-edge loops (no init deadlock; coupling smell) | **0** |
-| Proposed file moves in target layout | 91 |
+| Proposed file moves in target layout | 92 |
 
 ## 2. Branding & nominal brand inventory
 
@@ -201,12 +201,12 @@ _None._
 
 ## 4. Module inventory by architectural layer
 
-### `audit-engine` (51 modules)
+### `audit-engine` (53 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
 | `src/audit/atomic-write.ts` | 31 | f:1 (total 1) | 4 / 0 | — |
-| `src/audit/audit.test.ts` | 2100 | — (total 0) | 0 / 27 | — |
+| `src/audit/audit.test.ts` | 2105 | — (total 0) | 0 / 27 | — |
 | `src/audit/betlog-meta.ts` | 1513 | f:1 · I:8 · T:3 (total 12) | 3 / 2 | — |
 | `src/audit/checks.ts` | 330 | f:2 (total 2) | 2 / 0 | — |
 | `src/audit/cluster-id.ts` | 200 | f:11 · I:2 · K:5 (total 18) | 7 / 0 | — |
@@ -228,7 +228,7 @@ _None._
 | `src/audit/fantasy402.ts` | 1317 | f:10 · I:4 · T:5 · K:5 (total 24) | 13 / 3 | — |
 | `src/audit/forensics.ts` | 519 | f:3 · I:3 (total 6) | 2 / 3 | — |
 | `src/audit/freshness.ts` | 225 | f:2 · I:5 · T:1 · K:2 (total 10) | 3 / 0 | `ArtifactFreshness` |
-| `src/audit/html.ts` | 7147 | f:5 · I:1 (total 6) | 7 / 5 | — |
+| `src/audit/html.ts` | 7200 | f:5 · I:1 (total 6) | 7 / 5 | — |
 | `src/audit/linkage.ts` | 720 | f:4 · I:5 · T:1 (total 10) | 6 / 3 | — |
 | `src/audit/load.ts` | 657 | f:2 · I:1 (total 3) | 7 / 2 | — |
 | `src/audit/market-registry.ts` | 616 | f:3 · I:3 (total 6) | 6 / 0 | — |
@@ -247,6 +247,8 @@ _None._
 | `src/audit/regression.test.ts` | 378 | — (total 0) | 0 / 3 | — |
 | `src/audit/replay.ts` | 359 | f:1 · I:6 (total 7) | 2 / 3 | — |
 | `src/audit/report.ts` | 1996 | f:1 · I:1 (total 2) | 2 / 9 | — |
+| `src/audit/run-summary-diff.test.ts` | 108 | — (total 0) | 0 / 2 | — |
+| `src/audit/run-summary-diff.ts` | 148 | f:6 · I:2 (total 8) | 2 / 1 | — |
 | `src/audit/run.ts` | 446 | f:1 (total 1) | 7 / 28 | — |
 | `src/audit/scoring.ts` | 404 | f:4 (total 4) | 14 / 1 | — |
 | `src/audit/settlement-oracle.ts` | 659 | f:1 · I:4 (total 5) | 3 / 0 | — |
@@ -405,7 +407,7 @@ _None._
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
-| `audit-cli.ts` | 474 | f:3 (total 3) | 2 / 11 | — |
+| `audit-cli.ts` | 508 | f:4 (total 4) | 3 / 12 | — |
 | `audit-mcp-server.ts` | 16 | — (total 0) | 0 / 2 | — |
 | `audit-tools-cli.ts` | 120 | f:2 · I:1 (total 3) | 1 / 3 | — |
 | `bot-cli.ts` | 1151 | — (total 0) | 0 / 19 | — |
@@ -422,7 +424,7 @@ _None._
 | `src/core/asset-inline.test.ts` | 52 | — (total 0) | 0 / 3 | — |
 | `src/core/asset-inline.ts` | 56 | f:1 · T:1 (total 2) | 1 / 0 | — |
 | `src/core/coerce.test.ts` | 31 | — (total 0) | 0 / 1 | — |
-| `src/core/coerce.ts` | 25 | f:3 (total 3) | 24 / 0 | — |
+| `src/core/coerce.ts` | 25 | f:3 (total 3) | 25 / 0 | — |
 | `src/core/console-toml.test.ts` | 65 | — (total 0) | 0 / 1 | — |
 | `src/core/console-toml.ts` | 85 | f:3 · I:2 (total 5) | 1 / 0 | — |
 | `src/core/diagnostics-telemetry-format.test.ts` | 71 | — (total 0) | 0 / 1 | — |
@@ -527,6 +529,7 @@ Goal: reduce flat `src/audit/` crowding, separate command views (`format-*` → 
 | `src/audit/reconciliation-diagnostics.ts` | `src/engine/reconciliation-diagnostics.ts` |
 | `src/audit/replay.ts` | `src/engine/replay.ts` |
 | `src/audit/report.ts` | `src/engine/report.ts` |
+| `src/audit/run-summary-diff.ts` | `src/engine/run-summary-diff.ts` |
 | `src/audit/run.ts` | `src/engine/run.ts` |
 | `src/audit/scoring.ts` | `src/engine/scoring.ts` |
 | `src/audit/settlement-oracle.ts` | `src/engine/settlement-oracle.ts` |
