@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { fantasy402Adapter } from './domain-adapters/fantasy402.ts';
 import { gsbuilderAdapter } from './domain-adapters/gsbuilder.ts';
 import { gsliveAdapter } from './domain-adapters/gslive.ts';
+import { getDomainsByPlatform, groupDomainsByPlatform } from './domains.ts';
 import {
   buildGanchrowCircleRoom,
   GANCHROW_DOMAINS,
@@ -52,5 +53,16 @@ describe('Ganchrow domain split (gsLive vs gsBuilder)', () => {
     expect(gsbuilderAdapter.spec.platformFlavor).toBe('prematch');
     expect(fantasy402Adapter.spec.platform).toBe('fantasy402');
     expect('platformFlavor' in fantasy402Adapter.spec).toBe(false);
+  });
+
+  test('domains.ts groups registered domain adapters by backend platform', () => {
+    expect(getDomainsByPlatform('ganchrow')).toEqual(['gslive', 'gsbuilder']);
+    expect(getDomainsByPlatform('fantasy402')).toEqual(['fantasy402']);
+    const grouped = groupDomainsByPlatform();
+    expect(grouped.ganchrow.map((d) => [d.id, d.platformFlavor])).toEqual([
+      ['gslive', 'live'],
+      ['gsbuilder', 'prematch'],
+    ]);
+    expect(grouped.fantasy402.map((d) => d.id)).toEqual(['fantasy402']);
   });
 });

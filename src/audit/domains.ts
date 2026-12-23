@@ -22,6 +22,8 @@ import {
   type DomainRollupContext,
   type DomainSnapshotContext,
   type HexColor,
+  type Platform,
+  type PlatformFlavor,
   type ResolvedDomainBranding,
   validateBrandingContrast,
 } from './domain-adapters/types.ts';
@@ -29,7 +31,7 @@ import type { AuditDomainRollup } from './types.ts';
 // @domain-adapter-imports:end
 
 export { AUDIT_DOMAIN_TABS, isHexColor } from './domain-adapters/types.ts';
-export type { DomainBranding, HexColor, ResolvedDomainBranding };
+export type { DomainBranding, HexColor, Platform, PlatformFlavor, ResolvedDomainBranding };
 export type {
   AuditDomainMetricSpec,
   AuditDomainSpec,
@@ -63,6 +65,26 @@ export const AUDIT_DOMAINS = Object.fromEntries(
 
 export const AUDIT_DOMAIN_LIST: readonly AuditDomainSpec<AuditDomainId>[] =
   AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => adapter.spec);
+
+/** Returns all registered domain IDs powered by a given backend platform (`'ganchrow' | 'fantasy402'`). */
+export function getDomainsByPlatform(platform: Platform): readonly AuditDomainId[] {
+  return AUDIT_DOMAIN_ADAPTER_LIST.filter((adapter) => adapter.spec.platform === platform).map(
+    (adapter) => adapter.spec.id,
+  );
+}
+
+/** Groups all registered domain specs by their backend `platform` without renaming domain IDs. */
+export function groupDomainsByPlatform(): Readonly<
+  Record<Platform, readonly AuditDomainSpec<AuditDomainId>[]>
+> {
+  const ganchrow: AuditDomainSpec<AuditDomainId>[] = [];
+  const fantasy402: AuditDomainSpec<AuditDomainId>[] = [];
+  for (const adapter of AUDIT_DOMAIN_ADAPTER_LIST) {
+    if (adapter.spec.platform === 'ganchrow') ganchrow.push(adapter.spec);
+    else if (adapter.spec.platform === 'fantasy402') fantasy402.push(adapter.spec);
+  }
+  return { ganchrow, fantasy402 };
+}
 
 export function resolveDomainBranding(adapter: DomainAdapter): ResolvedDomainBranding {
   const b = adapter.branding;
