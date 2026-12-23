@@ -1,6 +1,7 @@
 import { routeBotMessage } from './audit-handlers.ts';
 import { buildAuditExportBundle } from './export-bundle.ts';
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { sha256Hex } from '../core/artifact-provenance.ts';
 import { existsSync, statSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
@@ -281,11 +282,22 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
         );
       }
       const bytes = await Bun.file(showcasePath).bytes();
+      const etag = `"brand-showcase-${sha256Hex(bytes).slice(0, 24)}"`;
+      const baseHeaders = {
+        'x-content-type-options': 'nosniff',
+        'cache-control': 'public, max-age=300',
+        etag,
+      };
+      if (matchesIfNoneMatch(req.headers.get('if-none-match'), etag)) {
+        return new Response(null, { status: 304, headers: baseHeaders });
+      }
       return new Response(req.method === 'HEAD' ? null : Buffer.from(bytes), {
         status: 200,
         headers: {
+          ...baseHeaders,
           'content-type': 'text/html; charset=utf-8',
-          'cache-control': 'public, max-age=60',
+          'content-security-policy':
+            "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'",
         },
       });
     }

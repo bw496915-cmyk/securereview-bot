@@ -9,8 +9,8 @@
 | Metric | Value |
 | --- | --- |
 | Modules scanned | 173 (127 source, 46 test) |
-| Exported symbols (incl. re-exports) | 1015 |
-| Local exported functions / classes | 485 functions · 10 classes |
+| Exported symbols (incl. re-exports) | 1016 |
+| Local exported functions / classes | 486 functions · 10 classes |
 | Exported interfaces / type aliases / consts | 287 · 87 · 66 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
@@ -215,7 +215,7 @@ _None._
 | `src/audit/customer-audit.test.ts` | 456 | — (total 0) | 0 / 2 | — |
 | `src/audit/customer-audit.ts` | 990 | f:7 · I:9 · T:2 · K:3 (total 21) | 10 / 4 | — |
 | `src/audit/domain-adapters.test.ts` | 147 | — (total 0) | 0 / 3 | — |
-| `src/audit/domain-art.test.ts` | 197 | — (total 0) | 0 / 4 | — |
+| `src/audit/domain-art.test.ts` | 209 | — (total 0) | 0 / 4 | — |
 | `src/audit/domain-art.ts` | 458 | f:8 · I:1 · T:1 · K:2 (total 12) | 9 / 1 | `APP_ICON_SIZES`, `BRAND_BADGE_SIZES`, `clampBrandImageSize` … (+1) |
 | `src/audit/domain-branding.test.ts` | 91 | — (total 0) | 0 / 4 | — |
 | `src/audit/domains.ts` | 221 | f:12 · T:2 · K:6 · R:15 (total 35) | 23 / 4 | `AUDIT_DOMAIN_BRANDING`, `DomainBranding`, `HexColor` … (+4) |
@@ -292,8 +292,8 @@ _None._
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
 | `scripts/benchmark.ts` | 327 | f:3 · I:1 · T:1 · K:1 (total 6) | 0 / 5 | — |
-| `scripts/build-branding-showcase.test.ts` | 27 | — (total 0) | 0 / 1 | — |
-| `scripts/build-branding-showcase.ts` | 290 | f:3 (total 3) | 1 / 3 | `buildBrandingShowcaseHtml` |
+| `scripts/build-branding-showcase.test.ts` | 37 | — (total 0) | 0 / 1 | — |
+| `scripts/build-branding-showcase.ts` | 316 | f:4 (total 4) | 1 / 3 | `buildBrandingShowcaseHtml`, `checkBrandingShowcaseDrift` |
 | `scripts/build-module-map.test.ts` | 241 | — (total 0) | 0 / 1 | — |
 | `scripts/build-module-map.ts` | 1235 | f:17 · I:8 · T:4 (total 29) | 1 / 3 | `ArtifactKind`, `ArtifactKindSummary`, `isExecutableJsArtifact` … (+1) |
 | `scripts/check-coverage.test.ts` | 37 | — (total 0) | 0 / 1 | — |
@@ -403,7 +403,7 @@ _None._
 | `src/core/__glob_fixtures__/sidefx/probe.ts` | 4 | K:1 (total 1) | 0 / 0 | — |
 | `src/core/__glob_fixtures__/sub/gamma.ts` | 3 | K:1 · R:1 (total 2) | 0 / 0 | — |
 | `src/core/artifact-provenance.test.ts` | 86 | — (total 0) | 0 / 2 | — |
-| `src/core/artifact-provenance.ts` | 66 | f:6 · I:3 (total 9) | 5 / 0 | `ArtifactProvenanceInfo`, `buildArtifactTarGz` |
+| `src/core/artifact-provenance.ts` | 66 | f:6 · I:3 (total 9) | 6 / 0 | `ArtifactProvenanceInfo`, `buildArtifactTarGz` |
 | `src/core/coerce.test.ts` | 31 | — (total 0) | 0 / 1 | — |
 | `src/core/coerce.ts` | 25 | f:3 (total 3) | 24 / 0 | — |
 | `src/core/r2-cas-publish.ts` | 92 | f:3 · I:2 (total 5) | 2 / 0 | — |
@@ -434,7 +434,7 @@ _None._
 | --- | --- | --- | --- | --- |
 | `src/bot/export-bundle.ts` | 59 | f:2 · I:1 · K:1 (total 4) | 4 / 0 | — |
 | `src/bot/miniapp-html.ts` | 1463 | f:1 (total 1) | 1 / 0 | — |
-| `src/bot/webapp.ts` | 1850 | f:4 · I:1 · T:1 (total 6) | 17 / 16 | `startMiniAppServer` |
+| `src/bot/webapp.ts` | 1862 | f:4 · I:1 · T:1 (total 6) | 17 / 17 | `startMiniAppServer` |
 
 ### `test-support` (1 modules)
 

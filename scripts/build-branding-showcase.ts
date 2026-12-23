@@ -75,6 +75,8 @@ function swatch(label: string, hex: string): string {
 }
 
 export async function buildBrandingShowcaseHtml(): Promise<string> {
+  // Pin portable Highway geometry + static codecs so macOS (vImage), Windows, and Linux emit byte-identical renders.
+  Bun.Image.backend = 'bun';
   const iconBase = await renderAppIconImage({ format: 'png', size: 512 });
   const iconSha = sha256Hex(iconBase.bytes).slice(0, 16);
   const master = await renderSet();
@@ -276,14 +278,38 @@ document.querySelectorAll('.format-preview').forEach(function (box) {
 </html>\n`;
 }
 
+export async function checkBrandingShowcaseDrift(
+  rootDir: string = resolve(import.meta.dirname, '..'),
+): Promise<{ ok: boolean; diverging: string[] }> {
+  const expected = new TextEncoder().encode(await buildBrandingShowcaseHtml());
+  const path = join(rootDir, 'docs', 'architecture', 'branding-showcase.html');
+  if (!(await Bun.file(path).exists())) {
+    return { ok: false, diverging: ['branding-showcase.html (missing on disk)'] };
+  }
+  const onDisk = await Bun.file(path).bytes();
+  const match = sha256Hex(onDisk) === sha256Hex(expected);
+  return { ok: match, diverging: match ? [] : ['branding-showcase.html'] };
+}
+
 if (import.meta.main) {
   const root = resolve(import.meta.dirname, '..');
   const outDir = join(root, 'docs', 'architecture');
-  await mkdir(outDir, { recursive: true });
-  const html = await buildBrandingShowcaseHtml();
   const outPath = join(outDir, 'branding-showcase.html');
-  await Bun.write(outPath, html);
-  console.log(
-    `Wrote ${outPath} (${Buffer.byteLength(html).toLocaleString()} bytes, self-contained)`,
-  );
+  if (process.argv.includes('--check')) {
+    const drift = await checkBrandingShowcaseDrift(root);
+    if (!drift.ok) {
+      console.error(
+        'Artifact drift detected (run bun run brand:map): ' + drift.diverging.join(', '),
+      );
+      process.exit(1);
+    }
+    console.log('Brand showcase drift check PASS: in-memory hash matches disk (mtimes untouched).');
+  } else {
+    await mkdir(outDir, { recursive: true });
+    const html = await buildBrandingShowcaseHtml();
+    await Bun.write(outPath, html);
+    console.log(
+      `Wrote ${outPath} (${Buffer.byteLength(html).toLocaleString()} bytes, self-contained)`,
+    );
+  }
 }

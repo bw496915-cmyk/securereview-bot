@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
+import { resolve } from 'node:path';
 import {
   buildBrandingShowcaseHtml,
+  checkBrandingShowcaseDrift,
   contrastRatio,
   relativeLuminance,
 } from './build-branding-showcase.ts';
@@ -22,5 +24,13 @@ describe('branding showcase map generator', () => {
     expect(h1).toContain('data:image/webp;base64,');
     expect(h1).toContain('data:image/png;base64,');
     expect(h1).not.toMatch(/<img[^>]+src="https?:/);
+    // Path hygiene: no local home paths or username leaked into artifact or generator copy
+    expect(h1).not.toMatch(/bobby|C:\\Users|C:\/Users|\/Users\//i);
+    const selfSrc = await Bun.file(
+      resolve(import.meta.dirname, 'build-branding-showcase.ts'),
+    ).text();
+    expect(selfSrc).not.toMatch(/bobby|C:\\Users|C:\/Users/i);
+    // Generated showcase on disk must pass zero-drift check after brand:map
+    expect(await checkBrandingShowcaseDrift()).toEqual({ ok: true, diverging: [] });
   });
 });

@@ -75,6 +75,18 @@ describe('Bun native color & Bun.Image domain art', () => {
     const sc = await handler(new Request('http://localhost/brand/showcase'));
     expect(sc.status).toBe(200);
     expect(sc.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(sc.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(sc.headers.get('cache-control')).toContain('max-age=300');
+    expect(sc.headers.get('content-security-policy')).toContain("default-src 'none'");
+    expect(sc.headers.get('content-security-policy')).toContain('img-src data:');
+    const scEtag = sc.headers.get('etag');
+    expect(scEtag).toBeTruthy();
+    const sc304 = await handler(
+      new Request('http://localhost/brand/showcase', {
+        headers: { 'if-none-match': scEtag ?? '' },
+      }),
+    );
+    expect(sc304.status).toBe(304);
     expect(await sc.text()).toContain('@securereview_bot');
     expect(
       (await handler(new Request('http://localhost/brand/showcase', { method: 'HEAD' }))).status,
