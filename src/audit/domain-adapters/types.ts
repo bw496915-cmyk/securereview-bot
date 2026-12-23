@@ -10,6 +10,38 @@ import type {
   PlayerScore,
 } from '../types.ts';
 
+export type HexColor = `#${string}`;
+
+export function isHexColor(value: unknown): value is HexColor {
+  return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value);
+}
+
+export interface DomainBranding {
+  readonly accent: HexColor;
+  readonly surface: HexColor;
+  readonly badgeBg: HexColor;
+  readonly badgeText: HexColor;
+  readonly textOnAccent: HexColor;
+  readonly shortTag: string;
+  readonly tagline: string;
+}
+
+export interface ResolvedDomainBranding extends DomainBranding {
+  readonly domain: string;
+  readonly emoji: string;
+  readonly label: string;
+  readonly shortLabel: string;
+  readonly chipLabel: string;
+  readonly cssGradient: string;
+  readonly cssVars: Readonly<{
+    '--domain-accent': HexColor;
+    '--domain-surface': HexColor;
+    '--domain-badge-bg': HexColor;
+    '--domain-badge-text': HexColor;
+    '--domain-on-accent': HexColor;
+  }>;
+}
+
 export const AUDIT_DOMAIN_TABS = ['overview', 'chains', 'profiles', 'search', 'ev'] as const;
 export type AuditDomainTab = (typeof AUDIT_DOMAIN_TABS)[number];
 
@@ -90,6 +122,7 @@ export interface DomainAdapter<Id extends string = string> {
   readonly rollupKeys: readonly string[];
   readonly bot: DomainBotSpec;
   readonly miniApp: DomainMiniAppSpec;
+  readonly branding: DomainBranding;
   readonly playerUrl?: (playerId: string) => string;
   readonly rollup: (context: DomainRollupContext) => DomainRollupMetrics;
   readonly snapshotRollup: (context: DomainSnapshotContext) => DomainRollupMetrics;

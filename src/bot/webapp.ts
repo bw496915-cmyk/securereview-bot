@@ -4,6 +4,7 @@ import { networkInterfaces } from 'node:os';
 import { extname, normalize, resolve } from 'node:path';
 import { safeFileName } from '../audit/html.ts';
 import {
+  AUDIT_DOMAIN_BRANDING,
   AUDIT_DOMAIN_LIST,
   AUDIT_DOMAIN_TABS,
   AUDIT_DOMAIN_VIEWS,
@@ -238,6 +239,7 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
             aliases: spec.aliases,
             views: AUDIT_DOMAIN_VIEWS[spec.id],
             chipLabel: adapter?.miniApp.chipLabel,
+            branding: AUDIT_DOMAIN_BRANDING[spec.id],
             dossierIndexPath: adapter?.miniApp.dossierIndexPath,
             metrics: adapter?.miniApp.metrics,
             bot: adapter?.bot,

@@ -115,7 +115,7 @@ export function helpText(): string {
       AUDIT_DOMAIN_LIST.map((spec) => `${spec.id} (/${spec.id})`).join(', '),
     '  new-domain <id>      Scaffold an adapter + test and register it in src/audit/domains.ts',
     '                       (same as "bun scripts/new-domain.ts <id>")',
-    '  new-domain --help    Show scaffold options (--label, --host, --origin, --aliases, --dry-run, ...)',
+    '  new-domain --help    Show scaffold options (--label, --host, --origin, --emoji, --accent, --aliases, --dry-run, ...)',
     '',
     'MCP integrations:',
     '  mcp status [--probe] [--json]  Show DeepWiki, GitHub, Cloudflare and custom MCP servers',

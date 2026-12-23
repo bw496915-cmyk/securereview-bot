@@ -5,6 +5,9 @@ import { fantasy402Adapter } from './domain-adapters/fantasy402.ts';
 // @domain-adapter-imports:end
 import {
   AUDIT_DOMAIN_TABS,
+  type DomainBranding,
+  type HexColor,
+  type ResolvedDomainBranding,
   type AuditDomainMetricSpec,
   type AuditDomainSpec,
   type AuditDomainTab,
@@ -17,7 +20,8 @@ import {
 } from './domain-adapters/types.ts';
 import type { AuditDomainRollup } from './types.ts';
 
-export { AUDIT_DOMAIN_TABS };
+export { AUDIT_DOMAIN_TABS, isHexColor } from './domain-adapters/types.ts';
+export type { DomainBranding, HexColor, ResolvedDomainBranding };
 export type {
   AuditDomainMetricSpec,
   AuditDomainSpec,
@@ -51,6 +55,36 @@ export const AUDIT_DOMAINS = Object.fromEntries(
 
 export const AUDIT_DOMAIN_LIST: readonly AuditDomainSpec<AuditDomainId>[] =
   AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => adapter.spec);
+
+export function resolveDomainBranding(adapter: DomainAdapter): ResolvedDomainBranding {
+  const b = adapter.branding;
+  return {
+    ...b,
+    domain: adapter.spec.id,
+    emoji: adapter.spec.emoji,
+    label: adapter.spec.label,
+    shortLabel: adapter.spec.shortLabel,
+    chipLabel: adapter.miniApp.chipLabel,
+    cssGradient: 'linear-gradient(135deg, ' + b.accent + ' 0%, ' + b.badgeBg + ' 100%)',
+    cssVars: {
+      '--domain-accent': b.accent,
+      '--domain-surface': b.surface,
+      '--domain-badge-bg': b.badgeBg,
+      '--domain-badge-text': b.badgeText,
+      '--domain-on-accent': b.textOnAccent,
+    },
+  };
+}
+
+export const AUDIT_DOMAIN_BRANDING: Readonly<Record<AuditDomainId, ResolvedDomainBranding>> =
+  Object.fromEntries(
+    AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => [adapter.spec.id, resolveDomainBranding(adapter)]),
+  ) as Record<AuditDomainId, ResolvedDomainBranding>;
+
+export function getDomainBranding(value: string): ResolvedDomainBranding | null {
+  const id = normalizeAuditDomain(value);
+  return id ? (AUDIT_DOMAIN_BRANDING[id] ?? null) : null;
+}
 
 export const AUDIT_DOMAIN_VIEWS = Object.fromEntries(
   AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => [adapter.spec.id, adapter.views]),

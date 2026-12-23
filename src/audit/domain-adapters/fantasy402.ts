@@ -21,6 +21,15 @@ export const fantasy402Adapter = {
     playerId.trim()
       ? 'https://fantasy402.com/manager.html?player=' + encodeURIComponent(playerId.trim())
       : 'https://fantasy402.com/manager.html',
+  branding: {
+    accent: '#3b82f6',
+    surface: '#0d2547',
+    badgeBg: '#1e3a8a',
+    badgeText: '#bfdbfe',
+    textOnAccent: '#ffffff',
+    shortTag: 'F402',
+    tagline: 'Buckeye live ticker, open liability & writer flow',
+  },
   views: [
     {
       id: 'overview',

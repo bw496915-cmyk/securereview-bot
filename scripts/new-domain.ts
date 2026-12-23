@@ -1,6 +1,11 @@
 #!/usr/bin/env bun
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import {
+  isHexColor,
+  type DomainBranding,
+  type HexColor,
+} from '../src/audit/domain-adapters/types.ts';
 
 export interface ScaffoldDomainOptions {
   id: string;
@@ -8,6 +13,7 @@ export interface ScaffoldDomainOptions {
   host?: string;
   origin?: string;
   emoji?: string;
+  accent?: string;
   aliases?: string[];
   description?: string;
   dryRun?: boolean;
@@ -45,17 +51,56 @@ function normalizeId(raw: string): string {
   return id;
 }
 
+function parseHexChannels(hex: HexColor): [number, number, number] {
+  const h = hex.slice(1);
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+}
+
+function blendWithBase(hex: HexColor, weight: number, base: HexColor = '#0b1220'): HexColor {
+  const [r1, g1, b1] = parseHexChannels(hex);
+  const [r2, g2, b2] = parseHexChannels(base);
+  const mix = (a: number, b: number) => Math.round(a * weight + b * (1 - weight));
+  const toHex = (n: number) => n.toString(16).padStart(2, '0');
+  return ('#' + toHex(mix(r1, r2)) + toHex(mix(g1, g2)) + toHex(mix(b1, b2))) as HexColor;
+}
+
+export function buildScaffoldBranding(label: string, accentInput?: string): DomainBranding {
+  const raw = accentInput?.trim() || '#38bdf8';
+  if (!isHexColor(raw)) {
+    throw new Error('Invalid --accent color "' + raw + '". Expected #RRGGBB (6-digit hex).');
+  }
+  const accent = raw.toLowerCase() as HexColor;
+  const [r, g, b] = parseHexChannels(accent);
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  const cleanTag =
+    label
+      .replace(/[^a-z0-9]/gi, '')
+      .toUpperCase()
+      .slice(0, 10) || 'DOMAIN';
+  return {
+    accent,
+    surface: blendWithBase(accent, 0.18),
+    badgeBg: blendWithBase(accent, 0.3),
+    badgeText: accent,
+    textOnAccent: lum > 0.55 ? '#0b1220' : '#ffffff',
+    shortTag: cleanTag,
+    tagline: label + ' domain integrity & audit stream',
+  };
+}
+
 function renderAdapterSource(
   options: Required<Pick<ScaffoldDomainOptions, 'id'>> & {
     label: string;
     host: string;
     origin: string;
     emoji: string;
+    accent: HexColor;
     aliases: readonly string[];
     description: string;
   },
 ): string {
-  const { id, label, host, origin, emoji, aliases, description } = options;
+  const { id, label, host, origin, emoji, accent, aliases, description } = options;
+  const branding = buildScaffoldBranding(label, accent);
   const adapterName = camelCase(id) + 'Adapter';
   return `import { recordNumber, type DomainAdapter } from './types.ts';
 
@@ -75,6 +120,15 @@ export const ${adapterName} = {
     legacyBundlePrefixes: [],
     dossierDir: '${id}-dossiers',
     aliases: ${JSON.stringify(aliases)},
+  },
+  branding: {
+    accent: '${branding.accent}',
+    surface: '${branding.surface}',
+    badgeBg: '${branding.badgeBg}',
+    badgeText: '${branding.badgeText}',
+    textOnAccent: '${branding.textOnAccent}',
+    shortTag: '${branding.shortTag}',
+    tagline: '${branding.tagline.replaceAll("'", "\\'")}',
   },
   views: [
     {
@@ -158,6 +212,7 @@ export function scaffoldDomain(
         .filter(Boolean),
     ),
   ];
+  const brandingAccent = buildScaffoldBranding(label, options.accent).accent;
   const description =
     options.description?.trim() ||
     `${label} audit domain adapter scaffold. Replace with domain-specific description.`;
@@ -181,6 +236,7 @@ export function scaffoldDomain(
     host,
     origin,
     emoji,
+    accent: brandingAccent,
     aliases,
     description,
   });
@@ -250,6 +306,7 @@ export function parseArgs(argv: readonly string[]): ParsedScaffoldArgs {
       arg === '--host' ||
       arg === '--origin' ||
       arg === '--emoji' ||
+      arg === '--accent' ||
       arg === '--aliases' ||
       arg === '--description'
     ) {
@@ -259,6 +316,7 @@ export function parseArgs(argv: readonly string[]): ParsedScaffoldArgs {
       if (arg === '--host') options.host = value;
       if (arg === '--origin') options.origin = value;
       if (arg === '--emoji') options.emoji = value;
+      if (arg === '--accent') options.accent = value;
       if (arg === '--aliases') options.aliases = value.split(',');
       if (arg === '--description') options.description = value;
     } else if (arg.startsWith('--')) {
@@ -291,6 +349,7 @@ export function helpText(command = 'bun scripts/new-domain.ts'): string {
     '  --host <host>          Manager Tools host (default: <id>.example.com)',
     '  --origin <url>         Manager Tools origin (default: https://<host>)',
     '  --emoji <emoji>        Domain emoji used in bot and Mini App UI (default: 🔹)',
+    '  --accent <#hex>        Branding accent color (#RRGGBB, default: #38bdf8)',
     '  --aliases <a,b>        Comma-separated aliases for domain detection and /domain',
     '  --description <text>   Domain description',
     '  --dry-run              Preview files/registration without writing',

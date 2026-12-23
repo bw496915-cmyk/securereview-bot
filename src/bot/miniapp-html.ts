@@ -733,12 +733,13 @@ export function buildMiniAppHtml(): string {
       el.innerHTML = '<div class="card muted">Loading domain catalog.</div>';
       return;
     }
+    function safeHex(v) { return typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : ''; }
     const chipHost = document.getElementById('domain-switch');
     if (chipHost) {
       chipHost.innerHTML =
         '<button class="chip' + (state.domain === 'all' ? ' active' : '') + '" data-dom="all">🌐 All Domains</button>' +
         catalog.domains.map((d) =>
-          '<button class="chip' + (state.domain === d.id ? ' active' : '') + '" data-dom="' + esc(d.id) + '">' +
+          '<button class="chip' + (state.domain === d.id ? ' active' : '') + '" data-dom="' + esc(d.id) + '" title="' + esc((d.branding && d.branding.tagline) || '') + '" style="' + (safeHex(d.branding && d.branding.accent) ? 'border-color:' + safeHex(d.branding && d.branding.accent) : '') + '">' +
           esc((d.emoji || '') + ' ' + (d.chipLabel || d.label)) + '</button>'
         ).join('');
     }
@@ -783,8 +784,15 @@ export function buildMiniAppHtml(): string {
             : '') +
           '</div>'
         ).join('');
-        return '<div class="card">' +
-          '<div class="domain-head"><div><b>' + esc(emoji + ' ' + d.label) + '</b> <span class="muted" style="font-size:11px">' + esc(d.id) + '</span></div>' +
+        const br = d.branding || {};
+        const acc = safeHex(br.accent);
+        const surf = safeHex(br.surface);
+        const bBg = safeHex(br.badgeBg);
+        const bTxt = safeHex(br.badgeText);
+        const cardStyle = acc ? 'border-top:2px solid ' + acc + (surf ? ';background:linear-gradient(180deg,' + surf + '55,transparent 150px)' : '') : '';
+        const tagHtml = (bBg && bTxt && br.shortTag) ? ' <span style="background:' + bBg + ';color:' + bTxt + ';padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700">' + esc(br.shortTag) + '</span>' : '';
+        return '<div class="card"' + (cardStyle ? ' style="' + cardStyle + '"' : '') + '>' +
+          '<div class="domain-head"><div><b>' + esc(emoji + ' ' + d.label) + '</b>' + tagHtml + ' <span class="muted" style="font-size:11px">' + esc(d.id) + '</span>' + (br.tagline ? '<div class="muted" style="font-size:11px;margin-top:2px">' + esc(br.tagline) + '</div>' : '') + '</div>' +
           '<a class="btn" href="' + esc(d.managerToolsUrl) + '" target="_blank" rel="noopener">' + esc(d.managerToolsHost) + ' ↗</a></div>' +
           '<div class="domain-desc">' + esc(d.description) + '</div>' +
           '<div class="chips" style="margin:0 0 8px">' + pills.map((p) => '<span class="pill">' + esc(p) + '</span>').join('') + '</div>' +

@@ -17,6 +17,15 @@ export const gsbuilderAdapter = {
     dossierDir: 'ppm-dossiers',
     aliases: ['gsbuilder', 'gs-builder', 'gs_builder', 'builder', 'ppm', 'prematch'],
   },
+  branding: {
+    accent: '#a855f7',
+    surface: '#24133d',
+    badgeBg: '#3b0764',
+    badgeText: '#e9d5ff',
+    textOnAccent: '#ffffff',
+    shortTag: 'PREMATCH',
+    tagline: 'PPM props, parlays & +EV qualification channels',
+  },
   views: [
     {
       id: 'overview',

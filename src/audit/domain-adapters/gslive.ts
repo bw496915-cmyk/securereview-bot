@@ -18,6 +18,15 @@ export const gsliveAdapter = {
     dossierDir: 'dossiers',
     aliases: ['gslive', 'gs-live', 'gs_live', 'live', 'plive'],
   },
+  branding: {
+    accent: '#22c55e',
+    surface: '#0b2a1c',
+    badgeBg: '#14532d',
+    badgeText: '#bbf7d0',
+    textOnAccent: '#052e16',
+    shortTag: 'LIVE',
+    tagline: 'In-play execution, latency & settlement integrity',
+  },
   views: [
     {
       id: 'overview',
