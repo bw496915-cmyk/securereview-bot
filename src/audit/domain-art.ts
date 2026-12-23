@@ -456,6 +456,67 @@ export async function convertBadgeImageFile(
   return { bytes, width: meta.width, height: meta.height, format: meta.format };
 }
 
+let appIconIcoCache: { bytes: Uint8Array; contentType: 'image/x-icon'; etag: string } | null = null;
+let appIconStaticPngCache: { bytes: Uint8Array; contentType: 'image/png'; etag: string } | null =
+  null;
+
+/**
+ * Wraps a PNG payload in a spec-compliant single-image ICO container (22-byte header + PNG data).
+ * Modern browsers accept PNG-encoded ICO entries up to 256px (0x00 width/height denotes >=256px).
+ */
+function wrapPngAsIco(pngBytes: Uint8Array): Uint8Array {
+  const ico = new Uint8Array(22 + pngBytes.byteLength);
+  const view = new DataView(ico.buffer);
+  view.setUint16(0, 0, true); // reserved
+  view.setUint16(2, 1, true); // type = 1 (ICO)
+  view.setUint16(4, 1, true); // image count = 1
+  ico[6] = 0; // width (0 = 256+ px PNG)
+  ico[7] = 0; // height (0 = 256+ px PNG)
+  ico[8] = 0; // color palette count
+  ico[9] = 0; // reserved
+  view.setUint16(10, 1, true); // color planes
+  view.setUint16(12, 32, true); // bits per pixel
+  view.setUint32(14, pngBytes.byteLength, true); // image payload byte length
+  view.setUint32(18, 22, true); // offset to PNG payload
+  ico.set(pngBytes, 22);
+  return ico;
+}
+
+/** Synchronous, in-memory master brand PNG for zero-allocation Bun.serve static routes (/logo.png). */
+export function getStaticAppLogoPng(): {
+  bytes: Uint8Array;
+  contentType: 'image/png';
+  etag: string;
+} {
+  if (!appIconStaticPngCache) {
+    const bytes = renderAppIconBasePng(false);
+    appIconStaticPngCache = {
+      bytes,
+      contentType: 'image/png',
+      etag: computeAssetEtag('app-logo-png', bytes),
+    };
+  }
+  return appIconStaticPngCache;
+}
+
+/** Synchronous, in-memory master brand ICO for zero-allocation Bun.serve static routes (/favicon.ico). */
+export function getStaticFaviconIco(): {
+  bytes: Uint8Array;
+  contentType: 'image/x-icon';
+  etag: string;
+} {
+  if (!appIconIcoCache) {
+    const png = renderAppIconBasePng(false);
+    const bytes = wrapPngAsIco(png);
+    appIconIcoCache = {
+      bytes,
+      contentType: 'image/x-icon',
+      etag: computeAssetEtag('app-favicon-ico', bytes),
+    };
+  }
+  return appIconIcoCache;
+}
+
 export async function renderAppIconImage(
   options: { format?: BadgeImageFormat; size?: number; quality?: number } = {},
 ): Promise<{ bytes: Uint8Array; contentType: string; etag: string; size: number }> {

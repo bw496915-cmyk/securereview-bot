@@ -1,14 +1,48 @@
-export function buildMiniAppHtml(): string {
+function resolvePublicLogoUrl(publicBaseUrl?: string): string {
+  const raw = (
+    publicBaseUrl ??
+    process.env.PUBLIC_BASE_URL ??
+    process.env.MINIAPP_PUBLIC_URL ??
+    process.env.TELEGRAM_MINIAPP_URL ??
+    ''
+  ).trim();
+  if (!raw) return '/logo.png';
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return new URL('/logo.png', parsed.origin).href;
+    }
+  } catch {
+    // Fall back to relative path when env URL is malformed.
+  }
+  return '/logo.png';
+}
+
+export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
+  const ogLogoUrl = resolvePublicLogoUrl(options?.publicBaseUrl);
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
   <title>Security &amp; Betting Integrity Mini App</title>
-  <link rel="icon" type="image/png" href="/brand/icon.png?size=64">
-  <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="theme-color" content="#0f172a">
+  <meta name="application-name" content="Securereview Audit Bot">
+  <meta name="description" content="Independent cross-domain sportsbook integrity, pricing, settlement &amp; forensic audit console across gsLive, gsBuilder (PPM), and Fantasy402.">
+  <meta name="theme-color" content="#0c0f15">
   <meta name="color-scheme" content="dark">
+  <link rel="icon" type="image/png" href="/brand/icon.png?size=64">
+  <link rel="shortcut icon" href="/favicon.ico">
+  <link rel="apple-touch-icon" sizes="192x192" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Securereview Audit Bot">
+  <meta property="og:title" content="Betting Integrity &amp; Pricing Audit — Mini App">
+  <meta property="og:description" content="Independent cross-domain sportsbook audit across gsLive, gsBuilder (PPM), and Fantasy402.">
+  <meta property="og:image" content="${ogLogoUrl}">
+  <meta property="og:image:type" content="image/png">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Betting Integrity &amp; Pricing Audit — Mini App">
+  <meta name="twitter:image" content="${ogLogoUrl}">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {

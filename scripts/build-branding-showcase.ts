@@ -202,6 +202,10 @@ export async function buildBrandingShowcaseHtml(): Promise<string> {
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>Branding Showcase Map — @securereview_bot</title>
+<meta name="application-name" content="Securereview Audit Bot"/>
+<meta name="description" content="Single-source-of-truth domain branding palette, WCAG contrast audit, and live static/file delivery map for @securereview_bot."/>
+<meta name="theme-color" content="#070b14"/>
+<meta name="color-scheme" content="dark"/>
 <link rel="icon" type="image/webp" href="${master.webp64}"/>
 <style>
 :root { color-scheme: dark; --bg:#070b14; --panel:#0f172a; --line:#1e293b; --text:#e5e7eb; --muted:#94a3b8; }
@@ -327,7 +331,7 @@ th { color:var(--muted); font-weight:600; }
 <tr><td>Terminal accent</td><td><code>Bun.color(c, 'ansi-16m')</code></td><td>24-bit ANSI domain color for CLI/TTY branding</td></tr>
 <tr><td>Image decode &amp; resize</td><td><code>Bun.Image</code>, <code>Bun.file(p).image()</code>, <code>.resize(w,h)</code></td><td>lanczos3 resampling; native codecs</td></tr>
 <tr><td>Encoding &amp; file write</td><td><code>.webp({quality})</code> / <code>.png()</code> / <code>.jpeg()</code> → <code>.bytes()</code> or <code>.write(path)</code></td><td>Real WebP/PNG/JPEG containers — verified by RIFF/WEBP magic + decoded <code>metadata().format</code> &amp; dimensions</td></tr>
-<tr><td>HTTP caching</td><td><code>ETag</code>, <code>If-None-Match</code>, <code>Cache-Control</code></td><td>ETags keyed by domain + format + snapped size + quality; 200 image/* verified live for all 3 domains</td></tr>
+<tr><td>HTTP caching &amp; static routes</td><td><code>Bun.serve({ routes })</code>, <code>ETag</code>, <code>If-None-Match</code></td><td>Zero-alloc in-memory static routes (<code>/logo.png</code>, <code>/brand/logo.png</code>, <code>/apple-touch-icon.png</code>, <code>/favicon.ico</code>, <code>/manifest.webmanifest</code>) + cached ETag routes (<code>/brand/icon.*</code>, <code>/brand/domains/:domain</code>, <code>/brand/showcase</code>)</td></tr>
 <tr><td>Report ZIP &amp; compression</td><td><code>Bun.Archive</code>, <code>Bun.hash.wyhash</code>, <code>Bun.gzipSync</code></td><td>Cached <code>/reports/latest.zip</code> + pre-compressed <code>/reports/*</code> with <code>304 Not Modified</code> &amp; <code>nosniff</code></td></tr>
 </tbody>
 </table>

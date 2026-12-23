@@ -22,6 +22,8 @@ import { safeFileName } from '../audit/html.ts';
 import { createCachedAuditZipResponder } from '../audit/bun-native.ts';
 import { resolveAuditPolicy, tierForScore } from '../audit/policy.ts';
 import {
+  getStaticAppLogoPng,
+  getStaticFaviconIco,
   matchesIfNoneMatch,
   renderAppIconImage,
   renderDomainBadgeImage,
@@ -182,18 +184,30 @@ interface MiniAppRouteParams {
 }
 
 const MINIAPP_MANIFEST = {
+  id: '/',
   name: 'Securereview Audit Bot',
   short_name: 'Audit Bot',
-  description: 'Cross-domain sportsbook audit Mini App and customer triage console',
+  description:
+    'Independent cross-domain sportsbook integrity, pricing, settlement & forensic audit Mini App across gsLive, gsBuilder (PPM), and Fantasy402',
   start_url: '/',
+  scope: '/',
   display: 'standalone',
   background_color: '#0c0f15',
-  theme_color: '#0f172a',
+  theme_color: '#0c0f15',
+  categories: ['finance', 'security', 'utilities'],
   icons: [
-    { src: '/brand/icon.png?size=192', sizes: '192x192', type: 'image/png' },
-    { src: '/brand/icon.png?size=512', sizes: '512x512', type: 'image/png' },
+    { src: '/brand/icon.png?size=192', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+    { src: '/brand/icon.png?size=512', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
   ],
 } as const;
+
+let showcaseHtmlCache: {
+  size: number;
+  mtimeMs: number;
+  bytes: Uint8Array;
+  contentType: string;
+  etag: string;
+} | null = null;
 
 /** Lenient percent-decoder matching Bun's uri_component.rs behavior without throwing URIError. */
 function safeDecodeUriComponent(raw: string): string {
@@ -294,9 +308,10 @@ function resolveBrandFormat(ext: string, queryFmt: string): BadgeImageFormat {
 function brandImageResponse(
   req: Request,
   image: { bytes: Uint8Array; contentType: string; etag: string },
+  cacheControl = 'public, max-age=300, stale-while-revalidate=3600',
 ): Response {
   const baseHeaders: Record<string, string> = {
-    'cache-control': 'public, max-age=300, stale-while-revalidate=3600',
+    'cache-control': cacheControl,
     etag: image.etag,
     'x-content-type-options': 'nosniff',
   };
@@ -404,6 +419,28 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       });
     }
 
+    if (pathname === '/logo.png' || pathname === '/brand/logo.png' || pathname === '/apple-touch-icon.png') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
+      }
+      return brandImageResponse(
+        req,
+        getStaticAppLogoPng(),
+        'public, max-age=86400, stale-while-revalidate=604800',
+      );
+    }
+
+    if (pathname === '/favicon.ico') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
+      }
+      return brandImageResponse(
+        req,
+        getStaticFaviconIco(),
+        'public, max-age=86400, stale-while-revalidate=604800',
+      );
+    }
+
     const iconMatch = /^\/brand\/icon(?:\.(png|webp|jpe?g))?$/i.exec(pathname);
     if (iconMatch) {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -430,28 +467,41 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         'architecture',
         'branding-showcase.html',
       );
-      const showcaseFile = Bun.file(showcasePath);
-      if (!(await showcaseFile.exists())) {
+      const showcaseStat = await stat(showcasePath).catch(() => null);
+      if (!showcaseStat?.isFile()) {
         return json(
           { error: 'Branding showcase missing — run bun run brand:map to generate it' },
           404,
         );
       }
-      const bytes = await showcaseFile.bytes();
-      const etag = `"brand-showcase-${sha256Hex(bytes).slice(0, 24)}"`;
+      if (
+        !showcaseHtmlCache ||
+        showcaseHtmlCache.size !== showcaseStat.size ||
+        showcaseHtmlCache.mtimeMs !== showcaseStat.mtimeMs
+      ) {
+        const showcaseFile = Bun.file(showcasePath);
+        const bytes = await showcaseFile.bytes();
+        showcaseHtmlCache = {
+          size: showcaseStat.size,
+          mtimeMs: showcaseStat.mtimeMs,
+          bytes,
+          contentType: 'text/html; charset=utf-8',
+          etag: `"brand-showcase-${sha256Hex(bytes).slice(0, 24)}"`,
+        };
+      }
       const baseHeaders = {
         'x-content-type-options': 'nosniff',
         'cache-control': 'public, max-age=300',
-        etag,
+        etag: showcaseHtmlCache.etag,
       };
-      if (matchesIfNoneMatch(req.headers.get('if-none-match'), etag)) {
+      if (matchesIfNoneMatch(req.headers.get('if-none-match'), showcaseHtmlCache.etag)) {
         return new Response(null, { status: 304, headers: baseHeaders });
       }
-      return new Response(req.method === 'HEAD' ? null : Buffer.from(bytes), {
+      return new Response(req.method === 'HEAD' ? null : new Uint8Array(showcaseHtmlCache.bytes), {
         status: 200,
         headers: {
           ...baseHeaders,
-          'content-type': 'text/html; charset=utf-8',
+          'content-type': showcaseHtmlCache.contentType,
           'content-security-policy':
             "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'",
         },
@@ -459,7 +509,13 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     }
 
     if (pathname === '/manifest.webmanifest') {
-      return json(MINIAPP_MANIFEST);
+      return new Response(JSON.stringify(MINIAPP_MANIFEST), {
+        headers: {
+          'content-type': 'application/manifest+json; charset=utf-8',
+          'cache-control': 'public, max-age=300',
+          'x-content-type-options': 'nosniff',
+        },
+      });
     }
 
     const brandMatch = routeParams?.domain
@@ -2161,17 +2217,44 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
     }
     return dispatch(req);
   };
+  const makeStaticBrandResponse = (asset: {
+    bytes: Uint8Array;
+    contentType: string;
+    etag: string;
+  }) =>
+    new Response(new Uint8Array(asset.bytes), {
+      headers: {
+        'content-type': asset.contentType,
+        'cache-control': 'public, max-age=86400, stale-while-revalidate=604800',
+        etag: asset.etag,
+        'x-content-type-options': 'nosniff',
+        ...corsHeaders,
+      },
+    });
+  const staticLogoPng = getStaticAppLogoPng();
+  const staticFaviconIco = getStaticFaviconIco();
+
   const buildRoutes = () => ({
-    // Zero-allocation public static routes (refreshed via server.reload({ routes }) after audit runs)
+    // Zero-allocation public static routes buffered in memory at startup
+    // (refreshed via server.reload({ routes }) after audit runs)
     '/': apiKey ? { GET: serveAppPage, OPTIONS: preflight } : makeStaticHtmlResponse(),
     '/app': apiKey ? { GET: serveAppPage, OPTIONS: preflight } : makeStaticHtmlResponse(),
     '/index.html': apiKey ? { GET: serveAppPage, OPTIONS: preflight } : makeStaticHtmlResponse(),
     '/health': new Response('OK', {
       headers: { 'content-type': 'text/plain; charset=utf-8', ...corsHeaders },
     }),
-    '/manifest.webmanifest': Response.json(MINIAPP_MANIFEST, {
-      headers: { 'cache-control': 'public, max-age=300', ...corsHeaders },
+    '/manifest.webmanifest': new Response(JSON.stringify(MINIAPP_MANIFEST), {
+      headers: {
+        'content-type': 'application/manifest+json; charset=utf-8',
+        'cache-control': 'public, max-age=300',
+        'x-content-type-options': 'nosniff',
+        ...corsHeaders,
+      },
     }),
+    '/logo.png': makeStaticBrandResponse(staticLogoPng),
+    '/brand/logo.png': makeStaticBrandResponse(staticLogoPng),
+    '/apple-touch-icon.png': makeStaticBrandResponse(staticLogoPng),
+    '/favicon.ico': makeStaticBrandResponse(staticFaviconIco),
 
     // Guarded WebSocket upgrade route declared directly in Bun.serve routes
     '/ws': (req: Request, srv: Bun.Server<undefined>) => {

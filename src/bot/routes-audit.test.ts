@@ -1,6 +1,7 @@
 import { describe, expect, test as baseTest } from 'bun:test';
 import { loadTestStore } from '../test-support/test-store.ts';
 import { createApiGuard } from './api-guard.ts';
+import { buildMiniAppHtml } from './miniapp-html.ts';
 import { startMiniAppServer } from './webapp.ts';
 
 interface LiveServerFixture {
@@ -54,7 +55,60 @@ describe('webapp.ts Bun.serve routing audit checklist (test.extend)', () => {
 
     const manifest = await fetch(live.baseUrl + '/manifest.webmanifest');
     expect(manifest.status).toBe(200);
-    expect(((await manifest.json()) as { short_name: string }).short_name).toBe('Audit Bot');
+    expect(manifest.headers.get('content-type')).toContain('application/manifest+json');
+    const manifestJson = (await manifest.json()) as {
+      short_name: string;
+      id: string;
+      scope: string;
+      icons: Array<{ src: string }>;
+    };
+    expect(manifestJson.short_name).toBe('Audit Bot');
+    expect(manifestJson.id).toBe('/');
+    expect(manifestJson.scope).toBe('/');
+    expect(manifestJson.icons).toHaveLength(2);
+
+    // Zero-alloc buffered static public branding paths (/logo.png, /brand/logo.png, /apple-touch-icon.png, /favicon.ico)
+    for (const pngPath of ['/logo.png', '/brand/logo.png', '/apple-touch-icon.png']) {
+      const res = await fetch(live.baseUrl + pngPath);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toBe('image/png');
+      expect(res.headers.get('cache-control')).toContain('public, max-age=86400');
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(res.headers.get('etag')).toBeTruthy();
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      // PNG magic bytes: 89 50 4E 47
+      expect(Array.from(bytes.slice(0, 4))).toEqual([0x89, 0x50, 0x4e, 0x47]);
+    }
+
+    const ico = await fetch(live.baseUrl + '/favicon.ico');
+    expect(ico.status).toBe(200);
+    expect(ico.headers.get('content-type')).toBe('image/x-icon');
+    expect(ico.headers.get('cache-control')).toContain('public, max-age=86400');
+    expect(ico.headers.get('etag')).toBeTruthy();
+    const icoBytes = new Uint8Array(await ico.arrayBuffer());
+    // ICO header (00 00 01 00 01 00) followed at offset 22 by PNG magic
+    expect(Array.from(icoBytes.slice(0, 6))).toEqual([0x00, 0x00, 0x01, 0x00, 0x01, 0x00]);
+    expect(Array.from(icoBytes.slice(22, 26))).toEqual([0x89, 0x50, 0x4e, 0x47]);
+
+    // Mini App HTML resolves absolute og:image when PUBLIC_BASE_URL is configured, falling back to /logo.png locally
+    const absHtml = buildMiniAppHtml({ publicBaseUrl: 'https://audit.example.com/subpath' });
+    expect(absHtml).toContain('<meta property="og:image" content="https://audit.example.com/logo.png">');
+    expect(absHtml).toContain('<meta name="twitter:image" content="https://audit.example.com/logo.png">');
+
+    const localHtml = buildMiniAppHtml({ publicBaseUrl: '' });
+    expect(localHtml).toContain('<link rel="shortcut icon" href="/favicon.ico">');
+    expect(localHtml).toContain('<link rel="apple-touch-icon" sizes="192x192" href="/apple-touch-icon.png">');
+    expect(localHtml).toContain('<meta property="og:image" content="/logo.png">');
+
+    const appHtml = await (await fetch(live.baseUrl + '/')).text();
+    expect(appHtml).toContain('<link rel="shortcut icon" href="/favicon.ico">');
+    expect(appHtml).toContain('<link rel="apple-touch-icon" sizes="192x192" href="/apple-touch-icon.png">');
+    expect(appHtml).toContain('property="og:image"');
+
+    const statusHtml = await (await fetch(live.baseUrl + '/status')).text();
+    expect(statusHtml).toContain('Securereview Live Status');
+    expect(statusHtml).toContain('content="/logo.png"');
+    expect(statusHtml).toContain('name="theme-color"');
 
     const missing = await fetch(live.baseUrl + '/does-not-exist');
     expect(missing.status).toBe(404);

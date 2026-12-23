@@ -4,6 +4,10 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>Branding Showcase Map — @securereview_bot</title>
+<meta name="application-name" content="Securereview Audit Bot"/>
+<meta name="description" content="Single-source-of-truth domain branding palette, WCAG contrast audit, and live static/file delivery map for @securereview_bot."/>
+<meta name="theme-color" content="#070b14"/>
+<meta name="color-scheme" content="dark"/>
 <link rel="icon" type="image/webp" href="data:image/webp;base64,UklGRpoDAABXRUJQVlA4WAoAAAAQAAAAPwAAPwAAQUxQSJkAAAABcFzbttLcLzVAjx+qoQoiZWgtjBh/4cblX8ZZEaGwbdtG6vwgegFr0Xhnquq8+YCDQPcWizaMh0tFD2NoYd/ufmJ1p/7NchjIlCubyAHuZQfGwuqWyPC0DJq53LdglbmBATw6JkpM7OAf//2iYtk/vgYnZg2ZJ5gHFx2Xf5Do52b93K7vBn23yLtJ3m3ybpR3q7yb9d2+EgEAVlA4INoCAADQEwCdASpAAEAAPikSh0KhoQ3+A34MAUJbGfkWBx1r6s4nqv45cOd3u45En3Yt+h+2btk+JF/dt0B+wH+A9VX9gOwA/pvUq+hL5Zn7AfDb+1XozZgB4dqQA+Rr4ALsC+U/sAxWUaHIqeezOLgsyR4AxmE8J38Csg1vnoZD7+dgJl1Uv/f/akBgiA9Iz4hDbeBuOKKSZUJyikUrpIykX9RUzTbmCJhwAAD+/+fMnEIPrOWT1a82AQUYneLBBAuJ9B+Kfk4PHLBH0ZVVaho9PffpUu71QVvy2ceCgnN8mwCJmP/+2wapZ2FV2Ed2v+LABH4QWXldLAZUY+rQJjc+13L8b+Q1XNMJMHkST7b8OVF9zWn7/8dTA5gNjsq6mbogG91HKba5mz8Gk56GDdXx/aB3eG5QmF64b/HOxhvx8OZFYJVkS7+cN6eS5MvDz/P/b+y/+McXy/blyq8lBRHUq/nP4RGn/alrrX4OAMMomUe8y9xGZ9Fa2kci6gl+QvL9Rx/qEbfyMe8D/iP+DfHZHnALHkLv+laRVL2TY4vvV9Yh9zODMoTCfm2IyLIrHOev8+uWmdP9Qvi/RKxfKlLOC2igJZzQT5t9MuqnX0eK95sIiqQi+bVwgnKlfsyuUm8T6agJOCnnwFwkAxiu+4mmjpSj1EbEgW9FMtg8kryDe39d00EviseBKNVxCrRe817i7dGZsBe5W9zKH8f4nDWfFUnkOfTLtdTUJgpLot/nw9twXDyTolkaOmMfW9JZNzmIyHUk5I0jTuSotR3mMoRTaH+zdpR8iHDjVv5k26kZVc4yp/11Ch+ULE2dhkwnJjfvZ23N+ExXX70yuSxSKHo8HZIcsC0Lnj3FtLYC9yt2oT/TUsVFu+mh8Q+R37U6nyGyvsP9C1AB8N59As7y3lMR/GpB2futRgwmTi2kA7yvjRBhbDhxanMrj1aRnIoNXCKF6wNnJ6nmnTMVIAAA"/>
 <style>
 :root { color-scheme: dark; --bg:#070b14; --panel:#0f172a; --line:#1e293b; --text:#e5e7eb; --muted:#94a3b8; }
@@ -337,7 +341,7 @@ th { color:var(--muted); font-weight:600; }
 <tr><td>Terminal accent</td><td><code>Bun.color(c, 'ansi-16m')</code></td><td>24-bit ANSI domain color for CLI/TTY branding</td></tr>
 <tr><td>Image decode &amp; resize</td><td><code>Bun.Image</code>, <code>Bun.file(p).image()</code>, <code>.resize(w,h)</code></td><td>lanczos3 resampling; native codecs</td></tr>
 <tr><td>Encoding &amp; file write</td><td><code>.webp({quality})</code> / <code>.png()</code> / <code>.jpeg()</code> → <code>.bytes()</code> or <code>.write(path)</code></td><td>Real WebP/PNG/JPEG containers — verified by RIFF/WEBP magic + decoded <code>metadata().format</code> &amp; dimensions</td></tr>
-<tr><td>HTTP caching</td><td><code>ETag</code>, <code>If-None-Match</code>, <code>Cache-Control</code></td><td>ETags keyed by domain + format + snapped size + quality; 200 image/* verified live for all 3 domains</td></tr>
+<tr><td>HTTP caching &amp; static routes</td><td><code>Bun.serve({ routes })</code>, <code>ETag</code>, <code>If-None-Match</code></td><td>Zero-alloc in-memory static routes (<code>/logo.png</code>, <code>/brand/logo.png</code>, <code>/apple-touch-icon.png</code>, <code>/favicon.ico</code>, <code>/manifest.webmanifest</code>) + cached ETag routes (<code>/brand/icon.*</code>, <code>/brand/domains/:domain</code>, <code>/brand/showcase</code>)</td></tr>
 <tr><td>Report ZIP &amp; compression</td><td><code>Bun.Archive</code>, <code>Bun.hash.wyhash</code>, <code>Bun.gzipSync</code></td><td>Cached <code>/reports/latest.zip</code> + pre-compressed <code>/reports/*</code> with <code>304 Not Modified</code> &amp; <code>nosniff</code></td></tr>
 </tbody>
 </table>
