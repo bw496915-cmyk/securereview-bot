@@ -8,15 +8,15 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 169 (125 source, 44 test) |
-| Exported symbols (incl. re-exports) | 1005 |
-| Local exported functions / classes | 478 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 285 · 87 · 66 |
+| Modules scanned | 171 (126 source, 45 test) |
+| Exported symbols (incl. re-exports) | 1012 |
+| Local exported functions / classes | 482 functions · 10 classes |
+| Exported interfaces / type aliases / consts | 287 · 87 · 66 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **3** |
 | Case-insensitive collisions | **0** |
-| Same name exported from multiple modules (incl. aliases) | **61** |
+| Same name exported from multiple modules (incl. aliases) | **62** |
 | Brand tag literal collisions | **0** |
 | Near-name pairs (edit distance 1–2) | 3 |
 | Duplicated private helper groups (≥3 modules) | 17 |
@@ -137,6 +137,7 @@ _No case-only collisions found._
 - **`loadAuditBotStore`** (2) — `index` · `src/bot/store`
 - **`LookalikeExplanation`** (2) — `index` · `src/audit/lookalikes-tool`
 - **`LookalikeMatch`** (2) — `index` · `src/audit/lookalikes-tool`
+- **`normalizeAccentHexInput`** (2) — `scripts/new-domain` · `src/audit/domain-adapters/types`
 - **`PlayerSnapshotBundle`** (2) — `src/bot/snapshot-store` · `src/bot/store`
 - **`queryLookalikesTool`** (2) — `index` · `src/audit/lookalikes-tool`
 - **`ReconciliationBasis`** (2) — `src/audit/reconciliation-basis` · `src/audit/reconciliation-diagnostics`
@@ -152,7 +153,6 @@ _No case-only collisions found._
 - **`TelegramChat`** (3) — `src/bot/telegram` · `src/bot/telegram-client` · `src/bot/telegram-types`
 - **`TelegramClient`** (2) — `src/bot/audit-telegram` · `src/bot/telegram-client`
 - **`TelegramMessage`** (3) — `src/bot/automation-telegram-client` · `src/bot/telegram` · `src/bot/telegram-client`
-- **`TelegramUpdate`** (5) — `src/bot/audit-telegram` · `src/bot/automation-telegram-client` · `src/bot/telegram` · `src/bot/telegram-client` · `src/bot/telegram-transport`
 
 ### Nominal brand tag literal collisions (two types sharing a Brand tag string)
 
@@ -215,9 +215,9 @@ _None._
 | `src/audit/customer-audit.ts` | 990 | f:7 · I:9 · T:2 · K:3 (total 21) | 10 / 4 | — |
 | `src/audit/domain-adapters.test.ts` | 147 | — (total 0) | 0 / 3 | — |
 | `src/audit/domain-art.test.ts` | 186 | — (total 0) | 0 / 4 | — |
-| `src/audit/domain-art.ts` | 422 | f:7 · I:1 · T:1 · K:2 (total 11) | 6 / 1 | `APP_ICON_SIZES`, `BRAND_BADGE_SIZES`, `clampBrandImageSize` … (+1) |
+| `src/audit/domain-art.ts` | 458 | f:8 · I:1 · T:1 · K:2 (total 12) | 8 / 1 | `APP_ICON_SIZES`, `BRAND_BADGE_SIZES`, `clampBrandImageSize` … (+1) |
 | `src/audit/domain-branding.test.ts` | 91 | — (total 0) | 0 / 4 | — |
-| `src/audit/domains.ts` | 221 | f:12 · T:2 · K:6 · R:15 (total 35) | 21 / 4 | `AUDIT_DOMAIN_BRANDING`, `DomainBranding`, `HexColor` … (+4) |
+| `src/audit/domains.ts` | 221 | f:12 · T:2 · K:6 · R:15 (total 35) | 22 / 4 | `AUDIT_DOMAIN_BRANDING`, `DomainBranding`, `HexColor` … (+4) |
 | `src/audit/evidence.ts` | 242 | f:2 · I:2 (total 4) | 2 / 2 | — |
 | `src/audit/extra-checks.ts` | 534 | f:12 (total 12) | 2 / 0 | — |
 | `src/audit/fantasy402.test.ts` | 372 | — (total 0) | 0 / 3 | — |
@@ -286,7 +286,7 @@ _None._
 | `src/audit/audit-tools.ts` | 2640 | f:14 · C:1 · I:3 · T:2 (total 20) | 15 / 14 | — |
 | `src/audit/branded.ts` | 124 | f:19 · T:17 (total 36) | 6 / 0 | `Brand` |
 
-### `automation-scripts` (12 modules)
+### `automation-scripts` (14 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -297,7 +297,9 @@ _None._
 | `scripts/check-coverage.ts` | 96 | f:3 · I:2 (total 5) | 1 / 0 | — |
 | `scripts/cloudflare/bookdeskops-mcp.worker.test.ts` | 273 | — (total 0) | 0 / 0 | — |
 | `scripts/configure-telegram-bot.ts` | 77 | — (total 0) | 0 / 3 | — |
-| `scripts/new-domain.ts` | 405 | f:5 · I:3 (total 8) | 3 / 1 | `buildScaffoldBranding` |
+| `scripts/export-brand-assets.test.ts` | 73 | — (total 0) | 0 / 4 | — |
+| `scripts/export-brand-assets.ts` | 153 | f:2 · I:2 (total 4) | 1 / 2 | `ExportBrandAssetsOptions`, `ExportedBrandAsset`, `exportBrandAssets` … (+1) |
+| `scripts/new-domain.ts` | 409 | f:5 · I:3 · R:1 (total 9) | 4 / 1 | `buildScaffoldBranding`, `normalizeAccentHexInput` |
 | `scripts/pack-module-map.ts` | 53 | f:2 (total 2) | 1 / 1 | — |
 | `scripts/publish-brand-avatar.test.ts` | 25 | — (total 0) | 0 / 1 | — |
 | `scripts/publish-brand-avatar.ts` | 68 | f:2 (total 2) | 1 / 1 | `buildBrandAvatarForm`, `publishBrandAvatar` |
@@ -379,7 +381,7 @@ _None._
 | `src/audit/domain-adapters/fantasy402.ts` | 174 | K:1 (total 1) | 1 / 1 | — |
 | `src/audit/domain-adapters/gsbuilder.ts` | 131 | K:1 (total 1) | 1 / 1 | — |
 | `src/audit/domain-adapters/gslive.ts` | 143 | K:1 (total 1) | 1 / 2 | — |
-| `src/audit/domain-adapters/types.ts` | 135 | f:2 · I:10 · T:3 · K:1 (total 16) | 5 / 0 | `DomainBranding`, `HexColor`, `ResolvedDomainBranding` … (+1) |
+| `src/audit/domain-adapters/types.ts` | 147 | f:3 · I:10 · T:3 · K:1 (total 17) | 6 / 0 | `DomainBranding`, `HexColor`, `ResolvedDomainBranding` … (+2) |
 
 ### `entrypoints` (21 modules)
 

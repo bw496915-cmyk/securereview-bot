@@ -863,7 +863,7 @@ export function collectMetafileLocalEdges(
       if (!edgeKind) continue;
       const toId = toLocalId(imp.path);
       if (!toId || toId === fromId) continue;
-      const dedupeKey = `${fromId} ${edgeKind} ${toId}`;
+      const dedupeKey = `${fromId}|${edgeKind}|${toId}`;
       if (seen.has(dedupeKey)) continue;
       seen.add(dedupeKey);
       out.push({ fromId, toId, kind: edgeKind });

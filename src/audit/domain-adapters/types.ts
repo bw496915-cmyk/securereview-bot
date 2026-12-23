@@ -16,6 +16,18 @@ export function isHexColor(value: unknown): value is HexColor {
   return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value);
 }
 
+/**
+ * Canonicalizes a #RGB or #RRGGBB hex accent to lowercase #rrggbb using Bun.color(input, 'hex').
+ * Returns null for invalid or non-hex colors (Bun.color returns null rather than throwing).
+ * Note: Bun.color(c, 'hex') also expands 3-digit hex and strips alpha.
+ */
+export function normalizeAccentHexInput(input: string): HexColor | null {
+  const trimmed = input.trim();
+  if (!/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(trimmed)) return null;
+  const hex = Bun.color(trimmed, 'hex');
+  return isHexColor(hex) ? hex : null;
+}
+
 export interface DomainBranding {
   readonly accent: HexColor;
   readonly surface: HexColor;

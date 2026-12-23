@@ -63,8 +63,12 @@ export function matchesIfNoneMatch(headerValue: string | null, etag: string): bo
 
 export function rgbChannels(color: string): { r: number; g: number; b: number } {
   const rgb = Bun.color(color, '{rgb}');
-  if (rgb) return { r: rgb.r, g: rgb.g, b: rgb.b };
-  return { r: 128, g: 128, b: 128 };
+  if (!rgb) {
+    throw new Error(
+      'Invalid CSS color "' + color + '" — Bun.color returned null (no gray fallback).',
+    );
+  }
+  return { r: rgb.r, g: rgb.g, b: rgb.b };
 }
 
 function mixRgb(a: string, b: string, t: number): [number, number, number] {
@@ -288,7 +292,7 @@ function renderBasePng(brand: ResolvedDomainBranding, opaqueMatte = false): Uint
 }
 
 /**
- * Renders a domain brand badge via procedural pixels -> Bun.deflateSync PNG ->
+ * Renders a domain brand badge via procedural pixels -> zlib deflate PNG ->
  * native Bun.Image resize & PNG/WebP/JPEG encoder. Memoized per (domain, snapped size, format).
  */
 export function renderDomainBadgeImage(
@@ -392,7 +396,39 @@ function renderAppIconBasePng(opaqueMatte: boolean): Uint8Array {
 }
 
 /** Master multi-book brand icon: three ascending rounded bars in the domain accent colors on dark slate. */
-export function renderAppIconImage(
+export async function convertBadgeImageFile(
+  sourcePngPath: string,
+  targetPath: string,
+  size: number,
+  format: BadgeImageFormat = 'webp',
+  quality = 90,
+): Promise<{ bytes: number; width: number; height: number; format: string }> {
+  if (!Number.isInteger(size) || size < 1 || size > 4096) {
+    throw new Error(`convertBadgeImageFile size must be an integer 1-4096 (got ${size})`);
+  }
+  if (!(await Bun.file(sourcePngPath).exists())) {
+    throw new Error(`Source PNG not found: ${sourcePngPath}`);
+  }
+  // Native Bun pipeline: Bun.file(src).image().resize(w, h).webp/png/jpeg().write(dest).
+  const img = Bun.file(sourcePngPath).image().resize(size, size);
+  const q = Math.max(40, Math.min(100, Math.floor(quality)));
+  const bytes =
+    format === 'webp'
+      ? await img.webp({ quality: q }).write(targetPath)
+      : format === 'jpeg'
+        ? await img.jpeg({ quality: q }).write(targetPath)
+        : await img.png().write(targetPath);
+  // .metadata() on the written file decodes its real dimensions (pre-encode metadata() ignores resize).
+  const meta = await Bun.file(targetPath).image().metadata();
+  if (meta.width !== size || meta.height !== size) {
+    throw new Error(
+      `Converted badge dimension mismatch at ${targetPath}: expected ${size}x${size}, got ${meta.width}x${meta.height}`,
+    );
+  }
+  return { bytes, width: meta.width, height: meta.height, format: meta.format };
+}
+
+export async function renderAppIconImage(
   options: { format?: BadgeImageFormat; size?: number; quality?: number } = {},
 ): Promise<{ bytes: Uint8Array; contentType: string; etag: string; size: number }> {
   const format: BadgeImageFormat = options.format ?? 'png';

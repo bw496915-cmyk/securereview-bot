@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 3,
-        "bytes": 4064203
+        "bytes": 4065094
       }
     },
     "metafileEdgeSummary": {
@@ -26,20 +26,20 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 169,
-    "sourceModules": 125,
-    "testModules": 44,
-    "totalExportedSymbols": 1005,
-    "localFunctions": 478,
+    "modules": 171,
+    "sourceModules": 126,
+    "testModules": 45,
+    "totalExportedSymbols": 1012,
+    "localFunctions": 482,
     "classes": 10,
-    "interfaces": 285,
+    "interfaces": 287,
     "typeAliases": 87,
     "constExports": 66,
     "brandedTypes": 16,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 3,
     "caseInsensitiveCollisions": 0,
-    "exportedInMultiple": 61,
+    "exportedInMultiple": 62,
     "brandTagCollisions": 0,
     "nearNamePairs": 3,
     "duplicatedHelpers": 17,
@@ -626,6 +626,14 @@
         "locations": [
           "index",
           "src/audit/lookalikes-tool"
+        ]
+      },
+      {
+        "name": "normalizeAccentHexInput",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "scripts/new-domain",
+          "src/audit/domain-adapters/types"
         ]
       },
       {
@@ -1872,11 +1880,99 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "scripts/export-brand-assets.test",
+      "path": "scripts/export-brand-assets.test.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 73,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "scripts/export-brand-assets",
+        "scripts/new-domain",
+        "src/audit/domain-adapters/types",
+        "src/audit/domain-art"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 4,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/export-brand-assets",
+      "path": "scripts/export-brand-assets.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 153,
+      "isTest": false,
+      "exportNames": [
+        "ExportBrandAssetsOptions",
+        "ExportedBrandAsset",
+        "exportBrandAssets",
+        "parseBrandExportArgs"
+      ],
+      "symbols": [
+        {
+          "name": "ExportBrandAssetsOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ExportedBrandAsset",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "exportBrandAssets",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseBrandExportArgs",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/domain-art",
+        "src/audit/domains"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 1,
+      "fanOut": 2,
+      "brandingSymbols": [
+        "ExportBrandAssetsOptions",
+        "ExportedBrandAsset",
+        "exportBrandAssets",
+        "parseBrandExportArgs"
+      ],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "scripts/new-domain",
       "path": "scripts/new-domain.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 405,
+      "lineCount": 409,
       "isTest": false,
       "exportNames": [
         "ParsedScaffoldArgs",
@@ -1884,6 +1980,7 @@
         "ScaffoldDomainResult",
         "buildScaffoldBranding",
         "newDomainHelpText",
+        "normalizeAccentHexInput",
         "parseArgs",
         "runNewDomainCli",
         "scaffoldDomain"
@@ -1915,6 +2012,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "normalizeAccentHexInput",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "parseArgs",
           "kind": "function",
           "isTypeOnly": false
@@ -1939,12 +2041,13 @@
         "node:fs",
         "node:path"
       ],
-      "fanIn": 3,
+      "fanIn": 4,
       "fanOut": 1,
       "brandingSymbols": [
-        "buildScaffoldBranding"
+        "buildScaffoldBranding",
+        "normalizeAccentHexInput"
       ],
-      "bundledBytes": 12349,
+      "bundledBytes": 12372,
       "metafileStaticDeps": [
         "src/audit/domain-adapters/types"
       ],
@@ -3548,7 +3651,7 @@
       "path": "src/audit/domain-adapters/types.ts",
       "area": "src/audit/domain-adapters",
       "layer": "domain-adapters",
-      "lineCount": 135,
+      "lineCount": 147,
       "isTest": false,
       "exportNames": [
         "AUDIT_DOMAIN_TABS",
@@ -3566,6 +3669,7 @@
         "HexColor",
         "ResolvedDomainBranding",
         "isHexColor",
+        "normalizeAccentHexInput",
         "recordNumber"
       ],
       "symbols": [
@@ -3645,6 +3749,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "normalizeAccentHexInput",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "recordNumber",
           "kind": "function",
           "isTypeOnly": false
@@ -3654,15 +3763,16 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 5,
+      "fanIn": 6,
       "fanOut": 0,
       "brandingSymbols": [
         "DomainBranding",
         "HexColor",
         "ResolvedDomainBranding",
-        "isHexColor"
+        "isHexColor",
+        "normalizeAccentHexInput"
       ],
-      "bundledBytes": 912,
+      "bundledBytes": 1614,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -3698,7 +3808,7 @@
       "path": "src/audit/domain-art.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 422,
+      "lineCount": 458,
       "isTest": false,
       "exportNames": [
         "APP_ICON_SIZES",
@@ -3707,6 +3817,7 @@
         "DomainBadgeImage",
         "ansiPaint",
         "clampBrandImageSize",
+        "convertBadgeImageFile",
         "encodeRgbaPng",
         "matchesIfNoneMatch",
         "renderAppIconImage",
@@ -3745,6 +3856,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "convertBadgeImageFile",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "encodeRgbaPng",
           "kind": "function",
           "isTypeOnly": false
@@ -3778,7 +3894,7 @@
       "externalImports": [
         "node:zlib"
       ],
-      "fanIn": 6,
+      "fanIn": 8,
       "fanOut": 1,
       "brandingSymbols": [
         "APP_ICON_SIZES",
@@ -3786,7 +3902,7 @@
         "clampBrandImageSize",
         "renderAppIconImage"
       ],
-      "bundledBytes": 24962,
+      "bundledBytes": 25128,
       "metafileStaticDeps": [
         "src/audit/domains"
       ],
@@ -4049,7 +4165,7 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 21,
+      "fanIn": 22,
       "fanOut": 4,
       "brandingSymbols": [
         "AUDIT_DOMAIN_BRANDING",
@@ -12058,6 +12174,10 @@
     {
       "from": "scripts/configure-telegram-bot.ts",
       "to": "scripts/configure-telegram-bot.ts"
+    },
+    {
+      "from": "scripts/export-brand-assets.ts",
+      "to": "scripts/export-brand-assets.ts"
     },
     {
       "from": "scripts/new-domain.ts",

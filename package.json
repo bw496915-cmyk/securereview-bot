@@ -42,7 +42,8 @@
     "map:check": "bun scripts/build-module-map.ts --check",
     "map:pack": "bun scripts/pack-module-map.ts",
     "map:publish-r2": "bun scripts/publish-module-map-r2.ts",
-    "codehealth": "bun audit-cli.ts codehealth"
+    "codehealth": "bun audit-cli.ts codehealth",
+    "brand:export": "bun scripts/export-brand-assets.ts"
   },
   "devDependencies": {
     "@types/bun": "1.5.0"

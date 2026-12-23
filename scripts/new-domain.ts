@@ -2,10 +2,12 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
-  isHexColor,
+  normalizeAccentHexInput,
   type DomainBranding,
   type HexColor,
 } from '../src/audit/domain-adapters/types.ts';
+
+export { normalizeAccentHexInput } from '../src/audit/domain-adapters/types.ts';
 
 export interface ScaffoldDomainOptions {
   id: string;
@@ -66,10 +68,12 @@ function blendWithBase(hex: HexColor, weight: number, base: HexColor = '#0b1220'
 
 export function buildScaffoldBranding(label: string, accentInput?: string): DomainBranding {
   const raw = accentInput?.trim() || '#38bdf8';
-  if (!isHexColor(raw)) {
-    throw new Error('Invalid --accent color "' + raw + '". Expected #RRGGBB (6-digit hex).');
+  const accent = normalizeAccentHexInput(raw);
+  if (!accent) {
+    throw new Error(
+      'Invalid --accent color "' + raw + '". Expected #RGB or #RRGGBB hex (e.g. #f00 -> #ff0000).',
+    );
   }
-  const accent = raw.toLowerCase() as HexColor;
   const [r, g, b] = parseHexChannels(accent);
   const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   const cleanTag =
