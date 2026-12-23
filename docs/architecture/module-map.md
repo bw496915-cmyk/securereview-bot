@@ -498,8 +498,8 @@ _None._
 | `src/core/sh-loader.test.ts` | 49 | — (total 0) | 0 / 0 | — |
 | `src/core/static-glob.test.ts` | 200 | — (total 0) | 0 / 1 | — |
 | `src/core/static-glob.ts` | 83 | f:4 · T:2 (total 6) | 1 / 0 | — |
-| `src/core/stream-response.test.ts` | 92 | — (total 0) | 0 / 1 | — |
-| `src/core/stream-response.ts` | 78 | f:2 · I:2 (total 4) | 1 / 0 | — |
+| `src/core/stream-response.test.ts` | 174 | — (total 0) | 0 / 1 | — |
+| `src/core/stream-response.ts` | 120 | f:2 · I:2 (total 4) | 1 / 0 | — |
 | `src/core/telemetry.test.ts` | 63 | — (total 0) | 0 / 1 | — |
 | `src/core/telemetry.ts` | 122 | f:1 · I:2 (total 3) | 1 / 0 | `startTelemetry` |
 | `src/core/transpile.test.ts` | 34 | — (total 0) | 0 / 1 | — |

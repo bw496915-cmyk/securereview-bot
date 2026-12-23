@@ -84,8 +84,90 @@ describe('streamResponseToWritable (Response.body async iteration)', () => {
   test('aborts cleanly when AbortSignal is already aborted', async () => {
     const controller = new AbortController();
     controller.abort(new Error('cancelled'));
+    let canceled = false;
+    const stream = new ReadableStream<Uint8Array>({
+      cancel() {
+        canceled = true;
+      },
+    });
     await expect(
-      streamHtmlToWritable('<p>never</p>', { write: () => true }, { signal: controller.signal }),
+      streamResponseToWritable(
+        new Response(stream),
+        { write: () => true },
+        { signal: controller.signal },
+      ),
     ).rejects.toThrow('cancelled');
+    expect(canceled).toBe(true);
+  });
+
+  test('cleans up listeners and rejects on mid-drain abort, close, or error', async () => {
+    const makeTarget = (
+      onBackpressure: (emit: (event: 'drain' | 'close' | 'error', err?: unknown) => void) => void,
+    ) => {
+      const listeners = new Map<string, Set<(err?: unknown) => void>>();
+      const emit = (event: 'drain' | 'close' | 'error', err?: unknown) => {
+        const set = listeners.get(event);
+        if (!set) return;
+        for (const fn of Array.from(set)) {
+          set.delete(fn);
+          fn(err);
+        }
+      };
+      return {
+        listeners,
+        emit,
+        write() {
+          queueMicrotask(() => onBackpressure(emit));
+          return false;
+        },
+        once(event: 'drain' | 'close' | 'error', fn: (err?: unknown) => void) {
+          let set = listeners.get(event);
+          if (!set) {
+            set = new Set();
+            listeners.set(event, set);
+          }
+          set.add(fn);
+        },
+        off(event: 'drain' | 'close' | 'error', fn: (err?: unknown) => void) {
+          listeners.get(event)?.delete(fn);
+        },
+      };
+    };
+
+    const makeStream = (onCancel: () => void) =>
+      new ReadableStream<Uint8Array>({
+        start(c) {
+          c.enqueue(new TextEncoder().encode('chunk-1'));
+          c.enqueue(new TextEncoder().encode('chunk-2'));
+          c.close();
+        },
+        cancel: onCancel,
+      });
+
+    // Mid-drain abort cleans up all socket listeners and cancels upstream stream
+    let abortedCancel = false;
+    const ac = new AbortController();
+    const tAbort = makeTarget(() => ac.abort(new Error('mid-drain-abort')));
+    await expect(
+      streamResponseToWritable(new Response(makeStream(() => (abortedCancel = true))), tAbort, {
+        signal: ac.signal,
+      }),
+    ).rejects.toThrow('mid-drain-abort');
+    expect(abortedCancel).toBe(true);
+    expect([...tAbort.listeners.values()].every((s) => s.size === 0)).toBe(true);
+
+    // Writable close before drain rejects instead of hanging
+    const tClose = makeTarget((emit) => emit('close'));
+    await expect(
+      streamResponseToWritable(new Response(makeStream(() => undefined)), tClose),
+    ).rejects.toThrow('Writable closed before drain');
+    expect([...tClose.listeners.values()].every((s) => s.size === 0)).toBe(true);
+
+    // Writable error before drain propagates error and cleans up listeners
+    const tErr = makeTarget((emit) => emit('error', new Error('EPIPE')));
+    await expect(
+      streamResponseToWritable(new Response(makeStream(() => undefined)), tErr),
+    ).rejects.toThrow('EPIPE');
+    expect([...tErr.listeners.values()].every((s) => s.size === 0)).toBe(true);
   });
 });

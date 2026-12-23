@@ -16052,7 +16052,7 @@
       "path": "src/core/stream-response.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 92,
+      "lineCount": 174,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -16076,7 +16076,7 @@
       "path": "src/core/stream-response.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 78,
+      "lineCount": 120,
       "isTest": false,
       "exportNames": [
         "ChunkWritable",

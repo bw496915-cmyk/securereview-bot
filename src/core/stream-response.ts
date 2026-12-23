@@ -1,7 +1,9 @@
 export interface ChunkWritable {
   write(chunk: Uint8Array): unknown;
   end?(): unknown;
-  once?(event: 'drain', listener: () => void): unknown;
+  once?(event: 'drain' | 'close' | 'error', listener: (err?: unknown) => void): unknown;
+  off?(event: 'drain' | 'close' | 'error', listener: (err?: unknown) => void): unknown;
+  removeListener?(event: 'drain' | 'close' | 'error', listener: (err?: unknown) => void): unknown;
 }
 
 export interface StreamResponseOptions {
@@ -9,42 +11,82 @@ export interface StreamResponseOptions {
   signal?: AbortSignal;
 }
 
+function abortError(signal: AbortSignal): Error {
+  return signal.reason instanceof Error ? signal.reason : new Error('Stream aborted');
+}
+
 function waitForDrain(target: ChunkWritable, signal?: AbortSignal): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     if (signal?.aborted) {
-      reject(signal.reason instanceof Error ? signal.reason : new Error('Stream aborted'));
+      reject(abortError(signal));
       return;
     }
-    const onDrain = () => {
+    let settled = false;
+    const detach = (event: 'drain' | 'close' | 'error', fn: (err?: unknown) => void) => {
+      if (typeof target.off === 'function') target.off(event, fn);
+      else if (typeof target.removeListener === 'function') target.removeListener(event, fn);
+    };
+    const cleanup = () => {
       signal?.removeEventListener('abort', onAbort);
+      detach('drain', onDrain);
+      detach('close', onClose);
+      detach('error', onError);
+    };
+    const onDrain = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
       resolve();
     };
+    const onClose = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error('Writable closed before drain'));
+    };
+    const onError = (err?: unknown) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(
+        err instanceof Error
+          ? err
+          : new Error(typeof err === 'string' ? err : 'Writable stream error'),
+      );
+    };
     const onAbort = () => {
-      reject(signal?.reason instanceof Error ? signal.reason : new Error('Stream aborted'));
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(signal ? abortError(signal) : new Error('Stream aborted'));
     };
     signal?.addEventListener('abort', onAbort, { once: true });
     target.once?.('drain', onDrain);
+    target.once?.('close', onClose);
+    target.once?.('error', onError);
   });
 }
 
 /**
  * Streams a Web `Response` body into any Node-style writable target (such as `node:http`'s
  * `ServerResponse`) using Bun 1.5 native `for await (const chunk of response.body)` iteration.
- * Honors `write() === false` backpressure when `target.once('drain', ...)` is available and
- * supports optional `AbortSignal` cancellation. Returns total bytes written.
+ * Honors `write() === false` backpressure with full listener cleanup on `drain`/`close`/`error`/`abort`,
+ * and cancels the upstream `ReadableStream` on abort or socket failure. Returns total bytes written.
  */
 export async function streamResponseToWritable(
   response: Response,
   target: ChunkWritable,
   options: StreamResponseOptions = {},
 ): Promise<number> {
+  if (options.signal?.aborted) {
+    await response.body?.cancel(options.signal.reason).catch(() => undefined);
+    throw abortError(options.signal);
+  }
   let bytesWritten = 0;
   if (response.body) {
     for await (const raw of response.body) {
       if (options.signal?.aborted) {
-        throw options.signal.reason instanceof Error
-          ? options.signal.reason
-          : new Error('Stream aborted');
+        throw abortError(options.signal);
       }
       const chunk = raw instanceof Uint8Array ? raw : new Uint8Array(raw as ArrayBufferLike);
       const ok = target.write(chunk);
