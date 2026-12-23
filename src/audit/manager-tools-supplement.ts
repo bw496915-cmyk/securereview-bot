@@ -144,8 +144,8 @@ export function extractWarehouseLineSnapshots(raw: unknown): {
     const eventId = readText(item.eventId).trim() || fallbackEventId;
     if (!eventId) return;
 
-    const sportId = asSportId(item.sportId ?? item.sID) ?? fallbackSportId;
-    const leagueId = asLeagueId(item.leagueId ?? item.lID) ?? fallbackLeagueId;
+    const sportId = asSportId(item.sportId ?? item.sID ?? item.sId) ?? fallbackSportId;
+    const leagueId = asLeagueId(item.leagueId ?? item.lID ?? item.lId) ?? fallbackLeagueId;
     const marketId =
       readText(item.marketId).trim() || readText(item.platformWagerType).trim() || '';
     const period = readText(item.period).trim() || readText(item.periodId).trim() || '';
@@ -215,8 +215,12 @@ export function extractWarehouseLineSnapshots(raw: unknown): {
     for (const item of raw) pushLine('', item);
   } else if (isPlainRecord(raw)) {
     for (const [eventId, payload] of Object.entries(raw)) {
-      const evSportId = isPlainRecord(payload) ? asSportId(payload.sportId) : null;
-      const evLeagueId = isPlainRecord(payload) ? asLeagueId(payload.leagueId) : null;
+      const evSportId = isPlainRecord(payload)
+        ? asSportId(payload.sportId ?? payload.sID ?? payload.sId)
+        : null;
+      const evLeagueId = isPlainRecord(payload)
+        ? asLeagueId(payload.leagueId ?? payload.lID ?? payload.lId)
+        : null;
       const rows = unwrapArray(payload, ['lines', 'rows', 'items', 'markets']);
       if (rows.length > 0) {
         for (const item of rows) pushLine(eventId, item, evSportId, evLeagueId);

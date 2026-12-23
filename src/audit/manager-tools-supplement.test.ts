@@ -230,4 +230,28 @@ describe('manager-tools v2.1-deep supplement normalizers', () => {
     expect(full.groupSettingsById.get('11')?.isSle).toBe(true);
     expect(full.partnerConfig).toEqual({ partnerId: 118 });
   });
+
+  test('extractWarehouseLineSnapshots supports camelCase sId/lId fallback and ignores null/<=1 price3', () => {
+    const result = extractWarehouseLineSnapshots({
+      '55555': {
+        sId: '4',
+        lId: '88',
+        lines: [
+          { marketId: '2', period: 'Game', price1: 2.05, price2: 1.85, price3: null },
+          { sId: 5, lId: 99, marketId: '3', period: 'H1', price1: 1.9, price2: 1.9, price3: 1 },
+          { sId: -1, lId: 'bad', marketId: '4', period: 'H2', price1: 2.2, price2: 1.7 },
+        ],
+      },
+    });
+
+    expect(result.eventCount).toBe(1);
+    expect(result.snapshots.map((s) => [s.sportId, s.leagueId, s.selection, s.odds])).toEqual([
+      [asSportId(4)!, asLeagueId(88)!, '1', 2.05],
+      [asSportId(4)!, asLeagueId(88)!, '2', 1.85],
+      [asSportId(5)!, asLeagueId(99)!, '1', 1.9],
+      [asSportId(5)!, asLeagueId(99)!, '2', 1.9],
+      [asSportId(4)!, asLeagueId(88)!, '1', 2.2],
+      [asSportId(4)!, asLeagueId(88)!, '2', 1.7],
+    ]);
+  });
 });
