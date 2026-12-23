@@ -207,7 +207,7 @@ _None._
 | `src/audit/checks.ts` | 330 | f:2 (total 2) | 2 / 0 | — |
 | `src/audit/cluster-id.ts` | 200 | f:11 · I:2 · K:5 (total 18) | 7 / 0 | — |
 | `src/audit/clv.ts` | 246 | f:2 · I:5 (total 7) | 3 / 2 | — |
-| `src/audit/codebase-insights.test.ts` | 116 | — (total 0) | 0 / 4 | — |
+| `src/audit/codebase-insights.test.ts` | 124 | — (total 0) | 0 / 5 | — |
 | `src/audit/codebase-insights.ts` | 530 | f:5 · I:7 · T:3 · K:1 (total 16) | 4 / 2 | `BrandingConstantConflict` |
 | `src/audit/config.ts` | 17 | f:1 · K:1 (total 2) | 6 / 0 | — |
 | `src/audit/csv.ts` | 25 | f:1 (total 1) | 6 / 0 | — |
@@ -283,7 +283,7 @@ _None._
 | --- | --- | --- | --- | --- |
 | `src/audit/audit-tool-definitions.ts` | 1047 | f:1 · I:2 · T:2 · K:3 (total 8) | 6 / 0 | — |
 | `src/audit/audit-tools.test.ts` | 1616 | — (total 0) | 0 / 8 | — |
-| `src/audit/audit-tools.ts` | 2637 | f:14 · C:1 · I:3 · T:2 (total 20) | 14 / 14 | — |
+| `src/audit/audit-tools.ts` | 2640 | f:14 · C:1 · I:3 · T:2 (total 20) | 15 / 14 | — |
 | `src/audit/branded.ts` | 124 | f:19 · T:17 (total 36) | 6 / 0 | `Brand` |
 
 ### `automation-scripts` (12 modules)

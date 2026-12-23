@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 3,
-        "bytes": 4064059
+        "bytes": 4064203
       }
     },
     "metafileEdgeSummary": {
@@ -2189,7 +2189,7 @@
       "path": "src/audit/audit-tools.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 2637,
+      "lineCount": 2640,
       "isTest": false,
       "exportNames": [
         "AuditToolContext",
@@ -2334,10 +2334,10 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 14,
+      "fanIn": 15,
       "fanOut": 14,
       "brandingSymbols": [],
-      "bundledBytes": 254856,
+      "bundledBytes": 255000,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/codebase-insights",
@@ -3006,12 +3006,13 @@
       "path": "src/audit/codebase-insights.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 116,
+      "lineCount": 124,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
       "starReExports": [],
       "localImports": [
+        "src/audit/audit-tools",
         "src/audit/codebase-insights",
         "src/bot/audit-handlers",
         "src/bot/format-codehealth",
@@ -3025,7 +3026,7 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 4,
+      "fanOut": 5,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],

@@ -12,6 +12,7 @@ import {
 import { handleCodehealthCommand } from '../bot/format-codehealth.ts';
 import { routeBotMessage, BOT_COMMANDS } from '../bot/audit-handlers.ts';
 import { loadAuditBotStore } from '../bot/store.ts';
+import { callAuditTool } from './audit-tools.ts';
 
 const tempDirs: string[] = [];
 afterAll(async () => {
@@ -111,5 +112,12 @@ describe('codebase_insights options, slow scanner, and live repo analysis', () =
     expect(slow.text).toContain('Slow patterns');
     expect(routeBotMessage('/codehealth nope', store).text).toContain('Usage:');
     expect(handleCodehealthCommand('branding').text).toContain('Branding');
+
+    const bridged = await callAuditTool(
+      'telegram_command',
+      { command: '/codehealth slow' },
+      { store, routeBot: routeBotMessage },
+    );
+    expect(JSON.stringify(bridged)).toContain('Slow patterns');
   });
 });
