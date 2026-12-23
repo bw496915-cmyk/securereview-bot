@@ -598,7 +598,17 @@ export function renderDomainBadgeImage(
     options.maxBytes >= 1
       ? Math.floor(options.maxBytes)
       : undefined;
-  const cacheKey = `${brand.domain}:${format}:${size}:${quality}:${maxBytes ?? ''}`;
+  const cacheKey = [
+    brand.domain,
+    brand.accent,
+    brand.badgeBg,
+    brand.badgeText,
+    brand.iconSvg,
+    format,
+    size,
+    quality,
+    maxBytes ?? '',
+  ].join(':');
   let pending = encodedCache.get(cacheKey);
   if (!pending) {
     const base = renderBasePng(brand, format === 'jpeg');

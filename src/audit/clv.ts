@@ -1,3 +1,4 @@
+import { median } from '../core/format-math.ts';
 import { safeDivide } from './math.ts';
 import { isScorableTicket } from './scoring.ts';
 import type { NormalizedLeg, NormalizedTicket, PlayerScore } from './types.ts';
@@ -82,15 +83,6 @@ function lineOf(leg: NormalizedLeg): number {
 
 function fallbackKey(leg: NormalizedLeg): string {
   return [leg.eventId, leg.marketId, leg.period, selectionOf(leg), lineOf(leg)].join('|');
-}
-
-function median(values: readonly number[]): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0
-    ? ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2
-    : (sorted[mid] ?? 0);
 }
 
 export function buildClvReport(

@@ -1,6 +1,7 @@
 import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { median } from '../core/format-math.ts';
 import { assignPpmChainIds } from './cluster-id.ts';
 import { classifySharedIp, extractHandleStem } from './linkage.ts';
 import { resolveMarketKind } from './market-registry.ts';
@@ -402,15 +403,6 @@ function oddsBucketOf(odds: number): string {
   if (odds <= 3) return '2-3';
   if (odds <= 5) return '3-5';
   return '>5';
-}
-
-function median(values: readonly number[]): number {
-  if (!values.length) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0
-    ? ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2
-    : (sorted[mid] ?? 0);
 }
 
 function isoOf(seconds: number | null): string {

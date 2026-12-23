@@ -1,3 +1,4 @@
+import { median } from '../core/format-math.ts';
 import type { LinkageReport } from './linkage.ts';
 import type { LoadedInput } from './load.ts';
 import { round, safeDivide } from './math.ts';
@@ -200,15 +201,6 @@ export interface BetlogMetaReport {
   asymmetries: CrossPlatformProfileAsymmetryRow[];
   traderActions: TraderActionRow[];
   summary: PullDiagnosticsSummary;
-}
-
-function median(values: readonly number[]): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0
-    ? ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2
-    : (sorted[mid] ?? 0);
 }
 
 function textOf(value: unknown): string {

@@ -670,7 +670,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
         '<div class="kpi pos-top"><div class="kpi-lbl">Combined P&amp;L</div><div class="kpi-val ' + pCls(d.combinedProfit) + '">' + moneyS(d.combinedProfit) + '</div><div class="kpi-sub">gsLive + PPM</div></div>' +
         '<div class="kpi accent"><div class="kpi-lbl">gsLive</div><div class="kpi-val ' + pCls(gs ? gs.profit : 0) + '">' + (gs ? moneyS(gs.profit) : '—') + '</div><div class="kpi-sub">' + (gs ? gs.tickets + 't · Z ' + Number(gs.winZ).toFixed(2) : 'not active') + '</div></div>' +
         '<div class="kpi watch-top"><div class="kpi-lbl">PPM</div><div class="kpi-val ' + pCls(ppm ? ppm.profit : 0) + '">' + (ppm ? moneyS(ppm.profit) : '—') + '</div><div class="kpi-sub">' + (ppm ? ppm.legs + 'L · +EV ' + ppm.positiveEvLegs : 'not active') + '</div></div>' +
-        '<div class="kpi"><div class="kpi-lbl">🔵 F402 Open Risk</div><div class="kpi-val">' + (f402 ? money(f402.openRisk) : '—') + '</div><div class="kpi-sub">' + (f402 ? f402.wagers + 't · ' + f402.flagsCount + ' flags' : 'not active') + '</div></div>' +
+        '<div class="kpi"><div class="kpi-lbl">' + esc(domainLabel('fantasy402')) + ' Open Risk</div><div class="kpi-val">' + (f402 ? money(f402.openRisk) : '—') + '</div><div class="kpi-sub">' + (f402 ? f402.wagers + 't · ' + f402.flagsCount + ' flags' : 'not active') + '</div></div>' +
         '</div>');
 
       const docBtns = [];
@@ -733,7 +733,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
           '<div class="row-between"><b>📐 Canonical Sibling &amp; Period/Market Profile</b><span class="pill pill-pos">Stem ' + esc(stem) + ' · ' + ids.length + ' handle' + (ids.length === 1 ? '' : 's') + '</span></div>' +
           '<div style="margin-top:6px">' + idChips + '</div>' +
           '<div class="meta" style="margin-top:6px">' +
-          'Unified Legs: <b>' + esc(prof ? prof.legs : (cp.legs || 0)) + '</b> (🟢' + esc(prof ? prof.gsLegs : (cp.gsLegs || 0)) + ' · 🟣' + esc(prof ? prof.ppmLegs : (cp.ppmLegs || 0)) + ' · 🔵' + esc(prof ? prof.f402Legs : (cp.f402Legs || 0)) + ' open) · ' +
+          'Unified Legs: <b>' + esc(prof ? prof.legs : (cp.legs || 0)) + '</b> (' + domainEmoji('gslive') + esc(prof ? prof.gsLegs : (cp.gsLegs || 0)) + ' · ' + domainEmoji('gsbuilder') + esc(prof ? prof.ppmLegs : (cp.ppmLegs || 0)) + ' · ' + domainEmoji('fantasy402') + esc(prof ? prof.f402Legs : (cp.f402Legs || 0)) + ' open) · ' +
           'Settled Net: <b class="' + pCls(prof ? prof.playerNetUsd : cp.playerNetUsd) + '">' + moneyS(prof ? prof.playerNetUsd : cp.playerNetUsd) + '</b> · Open Risk: <b>' + money(prof ? prof.openRiskUsd : cp.openRiskUsd) + '</b><br>' +
           'Value (strictly separated): gsLive Slippage <b>' + fmtBps(slip) + '</b> · PPM Model EV <b>' + fmtBps(evBps) + '</b> · R2 Cust CLV <b>' + fmtBps(custClv !== null && custClv !== undefined ? custClv : harvClv) + '</b><br>' +
           'gsLive Accept Latency: p50 <b>' + (p50 !== null && p50 !== undefined ? Number(p50).toFixed(1) + 's' : '—') + '</b> · p90 <b>' + (p90 !== null && p90 !== undefined ? Number(p90).toFixed(1) + 's' : '—') + '</b> · &gt;20s stalls <b>' + ov20 + '</b> · &lt;delay bypass <b>' + byp + '</b><br>' +
@@ -774,9 +774,9 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
       }
       if (f402) {
         const fFlags = (f402.flagRules || '').split(';').filter(Boolean).map((r) => '<span class="pill pill-warn">' + esc(r) + '</span>').join(' ');
-        parts.push('<div class="card"><b>🔵 Fantasy402 Live Ticker</b><div class="meta">' +
+        parts.push('<div class="card"><b>' + esc(domainLabel('fantasy402')) + ' Live Ticker</b><div class="meta">' +
           'Open Risk: <b>' + money(f402.openRisk) + '</b> · To Win: <b>' + money(f402.toWin) + '</b> · ' + esc(f402.wagers) + ' open tickets (' + esc(f402.legsCount) + ' legs)<br>' +
-          'Writers: 🟢 gsLive ' + esc(f402.gsliveWriterWagers) + ' · 🟣 gsBuilder ' + esc(f402.gsbuilderWriterWagers) + ' · 🌐 internet ' + esc(f402.internetWriterWagers) + ' · Cross-writer: <b>' + esc(f402.crossWriterWagers) + '</b>' +
+          'Writers: ' + domainEmoji('gslive') + ' ' + esc(domainBrand('gslive')?.label || 'gsLive') + ' ' + esc(f402.gsliveWriterWagers) + ' · ' + domainEmoji('gsbuilder') + ' ' + esc(domainBrand('gsbuilder')?.label || 'gsBuilder') + ' ' + esc(f402.gsbuilderWriterWagers) + ' · 🌐 internet ' + esc(f402.internetWriterWagers) + ' · Cross-writer: <b>' + esc(f402.crossWriterWagers) + '</b>' +
           '</div>' + (fFlags ? '<div style="margin-top:6px">' + fFlags + '</div>' : '') + '</div>');
         const fW = d.fantasy402Wagers || [];
         if (fW.length) {
@@ -995,14 +995,14 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
         ).join('');
         cdEl.innerHTML = '<div class="card"><div class="row-between"><b>🔗 Domain Overlap &amp; Writer Bridges</b><span class="pill">As of ' + esc(cd.asOf ? new Date(cd.asOf).toLocaleTimeString() : 'n/a') + '</span></div>' +
           '<div class="meta" style="margin-top:6px">' +
-          '• 🔵 F402 ∩ 🟢 gsLive: <b>' + cd.overlap.f402WithGsLive + '</b> · 🔵 F402 ∩ 🟣 gsBuilder: <b>' + cd.overlap.f402WithGsBuilder + '</b> · <b>3-way: ' + cd.overlap.threeWay + '</b><br>' +
-          '• 🟢 gsLive ∩ 🟣 gsBuilder (all scored/known): <b>' + Number(cd.overlap.gsLiveWithGsBuilder).toLocaleString() + '</b> · Multi-domain active: <b>' + cd.overlap.multiDomainPlayers + '</b><br>' +
-          '• Writer flow into F402: 🟢 gsLive <b>' + cd.writerFlow.gsliveWagers + '</b> tix (' + money(cd.writerFlow.gsliveRisk) + ') · 🟣 gsBuilder <b>' + cd.writerFlow.gsbuilderWagers + '</b> (' + money(cd.writerFlow.gsbuilderRisk) + ')<br>' +
+          '• ' + esc(domainLabel('fantasy402')) + ' ∩ ' + esc(domainLabel('gslive')) + ': <b>' + cd.overlap.f402WithGsLive + '</b> · ' + esc(domainLabel('fantasy402')) + ' ∩ ' + esc(domainLabel('gsbuilder')) + ': <b>' + cd.overlap.f402WithGsBuilder + '</b> · <b>3-way: ' + cd.overlap.threeWay + '</b><br>' +
+          '• ' + esc(domainLabel('gslive')) + ' ∩ ' + esc(domainLabel('gsbuilder')) + ' (all scored/known): <b>' + Number(cd.overlap.gsLiveWithGsBuilder).toLocaleString() + '</b> · Multi-domain active: <b>' + cd.overlap.multiDomainPlayers + '</b><br>' +
+          '• Writer flow into ' + esc(domainLabel('fantasy402')) + ': ' + esc(domainLabel('gslive')) + ' <b>' + cd.writerFlow.gsliveWagers + '</b> tix (' + money(cd.writerFlow.gsliveRisk) + ') · ' + esc(domainLabel('gsbuilder')) + ' <b>' + cd.writerFlow.gsbuilderWagers + '</b> (' + money(cd.writerFlow.gsbuilderRisk) + ')<br>' +
           '• Bridge gates: <b>' + cd.bridge.gatesPass + '</b> pass / <b>' + cd.bridge.gatesFail + '</b> fail · R2 fresh: <b>' + cd.bridge.r2Fresh + '/' + cd.bridge.r2Total + '</b></div>' +
           (flagChips ? '<div class="sec-h" style="margin-top:10px;font-size:12px"><span>🚨 Cross-Domain Flagged Accounts (F402 ∩ gsLive/PPM flags)</span></div><div>' + flagChips + '</div>' : '') +
           '</div>';
       } else if (cd) {
-        cdEl.innerHTML = '<div class="card muted">Cross-domain view: switch to <b>🌐 All</b> or <b>🔵 Fantasy402</b> to see cross-domain overlaps &amp; flagged accounts.</div>';
+        cdEl.innerHTML = '<div class="card muted">Cross-domain view: switch to <b>🌐 All</b> or <b>' + esc(domainLabel('fantasy402')) + '</b> to see cross-domain overlaps &amp; flagged accounts.</div>';
       } else {
         cdEl.innerHTML = '';
       }
@@ -1310,7 +1310,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
         return '<div class="card clickable" onclick="openPlayer(\\'' + esc(p.playerId) + '\\')">' +
           '<div class="row-between"><div><b>' + esc(p.playerId) + '</b> ' + sevBadge(p.crossDomainSeverity) + '<div class="meta">Agent ' + esc(p.agent) + '</div></div>' +
           '<div style="text-align:right"><b style="font-size:15px">' + money(p.openRisk) + '</b><div class="meta">open risk · ' + esc(p.wagers) + 't</div></div></div>' +
-          '<div class="meta" style="margin:4px 0">To win ' + money(p.toWin) + ' · ' + esc(p.flagsCount) + ' flags · writers: 🟢' + esc(p.gsliveWriterWagers) + ' 🟣' + esc(p.gsbuilderWriterWagers) + '</div>' +
+          '<div class="meta" style="margin:4px 0">To win ' + money(p.toWin) + ' · ' + esc(p.flagsCount) + ' flags · writers: ' + domainEmoji('gslive') + esc(p.gsliveWriterWagers) + ' ' + domainEmoji('gsbuilder') + esc(p.gsbuilderWriterWagers) + '</div>' +
           '<div>' + inGs + ' ' + inPpm + ' ' + fFlags + '</div></div>';
       }).join('') || '<div class="card muted">No fantasy402 profiles matched.</div>';
       return;
@@ -1334,7 +1334,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
       document.getElementById('prof-list').innerHTML = (d.rows || []).map((r) => {
         const ids = String(r.playerIds || r.playerId || '').split(';').filter(Boolean);
         const doms = String(r.domains || '').split(';').filter(Boolean).map((dm) =>
-          dm === 'gslive' ? '🟢gsLive' : dm === 'gsbuilder' ? '🟣PPM' : '🔵F402'
+          esc(domainLabel(dm))
         ).join(' · ');
         const pills = [];
         if (ids.length > 1) pills.push('<span class="pill pill-pos">' + ids.length + ' siblings: ' + esc(ids.slice(0, 3).join(', ')) + (ids.length > 3 ? '…' : '') + '</span>');
@@ -1350,7 +1350,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
           '<div class="meta">' + esc(doms || '—') + ' · Agent ' + esc(r.agents || '—') + '</div></div>' +
           '<div style="text-align:right"><b class="' + pCls(r.playerNetUsd) + '" style="font-size:15px">' + moneyS(r.playerNetUsd) + '</b>' +
           '<div class="meta">' + (Number(r.openRiskUsd || 0) > 0 ? ('Open ' + money(r.openRiskUsd)) : (r.roi !== '' ? pct(r.roi) + ' ROI' : (r.legs + ' legs'))) + '</div></div></div>' +
-          '<div class="meta" style="margin:4px 0">' + esc(r.legs) + 'L (🟢' + esc(r.gsLegs) + ' · 🟣' + esc(r.ppmLegs) + ' · 🔵' + esc(r.f402Legs) + ') · Top: <b>' + esc(r.topSport || '—') + '</b> · <code>' + esc(r.topPeriod || '—') + '</code> · <code>' + esc(r.topMarket || '—') + '</code></div>' +
+          '<div class="meta" style="margin:4px 0">' + esc(r.legs) + 'L (' + domainEmoji('gslive') + esc(r.gsLegs) + ' · ' + domainEmoji('gsbuilder') + esc(r.ppmLegs) + ' · ' + domainEmoji('fantasy402') + esc(r.f402Legs) + ') · Top: <b>' + esc(r.topSport || '—') + '</b> · <code>' + esc(r.topPeriod || '—') + '</code> · <code>' + esc(r.topMarket || '—') + '</code></div>' +
           (pills.length ? '<div>' + pills.join(' ') + '</div>' : '') +
           '</div>';
       }).join('') || '<div class="card muted">No canonical player profiles matched — run /runaudit to materialize player_profiles.csv.</div>';

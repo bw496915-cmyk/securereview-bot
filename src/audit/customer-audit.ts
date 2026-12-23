@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { isPlainRecord as isRecord, toFiniteNumber as num } from '../core/coerce.ts';
+import { formatMoney as money } from '../core/format-math.ts';
 import { callBookdeskOpsTool } from '../mcp/client.ts';
 import type { McpEnv } from '../mcp/types.ts';
 import { writeTextAtomic } from './atomic-write.ts';
@@ -904,10 +905,6 @@ export const CUSTOMER_AUDIT_HTML_STYLE =
 
 function esc(v: unknown): string {
   return str(v).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-}
-
-function money(v: number): string {
-  return (v < 0 ? '-$' : '$') + Math.abs(Math.round(v)).toLocaleString('en-US');
 }
 
 export function buildCustomerAuditHtmlReport(report: CustomerAuditReport): string {

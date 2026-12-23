@@ -1,16 +1,9 @@
 import { AUDIT_DOMAIN_ADAPTER_LIST } from '../audit/domains.ts';
 import { escapeHtmlBasic as esc, toFiniteNumber as num } from '../core/coerce.ts';
+import { formatMoney as money, formatPct as pct } from '../core/format-math.ts';
 import { mcpCatalog } from '../mcp/registry.ts';
 import type { BotResponse, BotRouteContext, InlineButton } from './bot-types.ts';
 import type { AuditBotStore } from './store.ts';
-
-function money(v: number): string {
-  return '$' + Math.round(v).toLocaleString('en-US');
-}
-
-function pct(v: number): string {
-  return (v * 100).toFixed(1) + '%';
-}
 
 function isHttpsUrl(url?: string): url is string {
   return Boolean(url && url.startsWith('https://'));

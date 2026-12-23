@@ -1,3 +1,4 @@
+import { median } from '../core/format-math.ts';
 import { buildLinkageReport, classifySharedIp } from './linkage.ts';
 import { safeDivide } from './math.ts';
 import { isScorableTicket } from './scoring.ts';
@@ -96,15 +97,6 @@ function severityRank(severity: string): number {
 function isoTime(seconds: number | null): string {
   if (seconds === null || !Number.isFinite(seconds)) return '';
   return new Date(seconds * 1000).toISOString();
-}
-
-function median(values: readonly number[]): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0
-    ? ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2
-    : (sorted[mid] ?? 0);
 }
 
 function oddsBucket(odds: number): (typeof BUCKETS)[number] {

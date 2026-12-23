@@ -13,6 +13,7 @@ import {
   type SliceSortField,
 } from '../audit/slice-analytics.ts';
 import { escapeHtmlBasic as esc } from '../core/coerce.ts';
+import { formatMoney as money, formatPct as pct } from '../core/format-math.ts';
 import type { BotResponse, BotRouteContext, InlineButton } from './bot-types.ts';
 import { type AuditBotStore, type CsvRecord, getOrBuildStoreProfilingDataset } from './store.ts';
 
@@ -27,20 +28,10 @@ function numOrNull(v: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-function money(v: number): string {
-  const abs = Math.abs(Math.round(v)).toLocaleString('en-US');
-  return (v < 0 ? '-$' : '$') + abs;
-}
-
 function moneySigned(v: number): string {
   if (v > 0.005) return '+' + money(v);
   if (v < -0.005) return money(v);
   return '$0';
-}
-
-function pct(v: number | null): string {
-  if (v === null || !Number.isFinite(v)) return '—';
-  return (v * 100).toFixed(1) + '%';
 }
 
 function bpsSigned(v: number | null): string {

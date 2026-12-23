@@ -7,6 +7,7 @@ export const BRAND_LOGO_REDIS_KEY = 'images';
 export const BRAND_LOGO_REDIS_FIELD = 'logo';
 /** Per-domain keys live under images:domains:<id> with field "logo". */
 export const BRAND_DOMAIN_LOGO_REDIS_KEY_PREFIX = 'images:domains:';
+export const BRAND_DOMAIN_LOGO_REDIS_KEY = BRAND_DOMAIN_LOGO_REDIS_KEY_PREFIX;
 export const BRAND_DOMAIN_LOGO_REDIS_FIELD = 'logo';
 
 export function brandDomainId(value: string): string {
@@ -20,6 +21,9 @@ export function brandDomainLogoRedisKey(domain: string): string {
 export function brandDomainLogoRedisField(domain: string): string {
   return brandDomainId(domain) + ':logo';
 }
+
+export const getDomainBrandLogoRedisKey = brandDomainLogoRedisKey;
+export const getDomainBrandLogoRedisField = brandDomainLogoRedisField;
 
 export function brandLogoRedisLocation(
   domain?: string | null,
@@ -168,3 +172,4 @@ export async function cacheDomainBrandLogosInRedis(
 }
 
 export const seedDomainBrandLogosInRedis = cacheDomainBrandLogosInRedis;
+export const cacheBrandLogosInRedis = cacheDomainBrandLogosInRedis;

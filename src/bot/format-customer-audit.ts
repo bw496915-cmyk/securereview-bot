@@ -1,12 +1,9 @@
 import { CUSTOMER_RULE_INFO } from '../audit/customer-audit.ts';
 import { resolveAuditPolicy, tierForScore } from '../audit/policy.ts';
 import { escapeHtmlBasic as esc, toFiniteNumber as num } from '../core/coerce.ts';
+import { formatMoney as money } from '../core/format-math.ts';
 import type { BotResponse, BotRouteContext, InlineButton } from './bot-types.ts';
 import type { AuditBotStore, CsvRecord } from './store.ts';
-
-function money(v: number): string {
-  return (v < 0 ? '-$' : '$') + Math.abs(Math.round(v)).toLocaleString('en-US');
-}
 
 function tierIcon(tier: string): string {
   if (tier === 'high') return '🔴';

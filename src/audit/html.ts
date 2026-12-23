@@ -1,4 +1,5 @@
 import { DASHBOARD_COMPILED_CSS } from '../core/compiled-css.generated.ts';
+import { formatMoney as money } from '../core/format-math.ts';
 import type { BetlogMetaReport, ThrottleStatus } from './betlog-meta.ts';
 import { buildBrandCandidateReport } from './brand-candidates.ts';
 import { deriveAuditWindowSec } from './branded.ts';
@@ -207,11 +208,6 @@ export function safeFileName(value: string): string {
   return sanitized || 'player';
 }
 
-const USD_INT_FMT = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  maximumFractionDigits: 0,
-});
 const NUM_FMT_CACHE = new Map<number, Intl.NumberFormat>();
 
 function getNumFormatter(digits: number): Intl.NumberFormat {
@@ -224,10 +220,6 @@ function getNumFormatter(digits: number): Intl.NumberFormat {
     NUM_FMT_CACHE.set(digits, fmt);
   }
   return fmt;
-}
-
-function money(value: number): string {
-  return USD_INT_FMT.format(value);
 }
 
 function moneySigned(value: number): string {
@@ -4380,14 +4372,44 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     'run_summary.json',
   ];
 
-  const activeDomainSpecs = [
-    AUDIT_DOMAINS.gslive,
-    ...(ppmReport ? [AUDIT_DOMAINS.gsbuilder] : []),
-    ...(fantasy402Report ? [AUDIT_DOMAINS.fantasy402] : []),
-  ];
+  const activeDomainSpecs = AUDIT_DOMAIN_LIST.filter((spec) => {
+    if (summary.domains && Object.prototype.hasOwnProperty.call(summary.domains, spec.id)) {
+      return true;
+    }
+    const adapter = getDomainAdapter(spec.id);
+    if (adapter?.branding && spec.id === 'gslive') return true;
+    if (spec.id === 'gsbuilder') return Boolean(ppmReport);
+    if (spec.id === 'fantasy402') return Boolean(fantasy402Report);
+    return false;
+  });
   const heroDomainCards = AUDIT_DOMAIN_LIST.map((spec) => {
     const brand = AUDIT_DOMAIN_BRANDING[spec.id];
-    const stats = (summary.domains?.[spec.id] ?? {}) as Record<string, unknown>;
+    let stats = (summary.domains?.[spec.id] ?? {}) as Record<string, unknown>;
+    if (!summary.domains?.[spec.id]) {
+      if (spec.id === 'gslive') {
+        stats = {
+          tickets: summary.tickets,
+          scoredPlayers: summary.scoredPlayers,
+          playerAlerts: summary.playerAlerts,
+          deterministicIssues: summary.deterministicIssues,
+          settlementCoverageRate: settlementOracle?.summary.coverageRate ?? 0,
+          pricingExceptions: summary.pricingExceptions,
+        };
+      } else if (spec.id === 'gsbuilder' && ppmReport) {
+        stats = {
+          legs: ppmReport.summary.legs,
+          tickets: ppmReport.summary.tickets,
+          players: ppmReport.summary.players,
+          sharpCandidates: ppmReport.sharpPlayers.length,
+          positiveEvLegs: ppmReport.summary.positiveEvLegs,
+          issues: ppmReport.summary.issues,
+          coBetLinks: ppmReport.summary.coBetLinks,
+          dedicatedIpLinks: ppmReport.summary.dedicatedIpLinks,
+        };
+      } else if (spec.id === 'fantasy402' && fantasy402Report) {
+        stats = { ...fantasy402Report.summary };
+      }
+    }
     const metrics = brand.metrics;
     const first = metrics[0];
     const headline = first

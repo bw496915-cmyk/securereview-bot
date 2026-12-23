@@ -1,3 +1,4 @@
+import { median } from '../core/format-math.ts';
 import type { AccountLinkageRow } from './forensics.ts';
 import { classifySharedIp, type LinkageReport } from './linkage.ts';
 import { round, safeDivide } from './math.ts';
@@ -198,15 +199,6 @@ function classifyArchetype(patternSet: Set<string>, ringClusterId: string): stri
     return 'concentrated_specialist';
   }
   return 'recreational_baseline';
-}
-
-function median(values: readonly number[]): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0
-    ? ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2
-    : (sorted[mid] ?? 0);
 }
 
 function maxTicketsInWindow(times: readonly number[], windowSeconds: number): number {

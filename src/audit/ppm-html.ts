@@ -1,4 +1,5 @@
 import { PPM_DOSSIER_COMPILED_CSS } from '../core/compiled-css.generated.ts';
+import { formatMoney as money } from '../core/format-math.ts';
 import { AUDIT_DOMAINS, managerToolsBetHistoryUrl } from './domains.ts';
 import { htmlEscape, safeFileName } from './html.ts';
 import { round } from './math.ts';
@@ -12,11 +13,6 @@ import type {
   PpmReport,
 } from './ppm.ts';
 
-const USD_INT_FMT = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  maximumFractionDigits: 0,
-});
 const NUM_FMT_CACHE = new Map<number, Intl.NumberFormat>();
 
 function getNumFormatter(digits: number): Intl.NumberFormat {
@@ -29,10 +25,6 @@ function getNumFormatter(digits: number): Intl.NumberFormat {
     NUM_FMT_CACHE.set(digits, fmt);
   }
   return fmt;
-}
-
-function money(value: number): string {
-  return USD_INT_FMT.format(value);
 }
 
 function moneySigned(value: number): string {

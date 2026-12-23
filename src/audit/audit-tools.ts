@@ -1,4 +1,5 @@
 import type { BotResponse, BotRouteContext } from '../bot/bot-types.ts';
+import { median } from '../core/format-math.ts';
 export type BotRouterFn = (
   text: string,
   store: AuditBotStore,
@@ -268,13 +269,6 @@ function primitiveMetrics(
     }
   }
   return out;
-}
-
-function median(values: readonly number[]): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
 }
 
 function percentile(values: readonly number[], p: number): number {

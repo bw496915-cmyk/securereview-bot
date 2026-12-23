@@ -1,11 +1,8 @@
 import { WINNER_DIMENSION_LABELS } from '../audit/winner-breakdowns.ts';
 import { escapeHtmlBasic as esc, toFiniteNumber as num } from '../core/coerce.ts';
+import { formatMoney as money } from '../core/format-math.ts';
 import type { BotResponse, BotRouteContext, InlineButton } from './bot-types.ts';
 import type { AuditBotStore, CsvRecord } from './store.ts';
-
-function money(v: number): string {
-  return (v < 0 ? '-$' : '$') + Math.abs(Math.round(v)).toLocaleString('en-US');
-}
 
 function moneySigned(v: number): string {
   if (v > 0.5) return '+' + money(v);
