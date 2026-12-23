@@ -394,6 +394,11 @@ For unattended input monitoring and post-refresh alerting, run `bun run bot:auto
 - **Real LCOV coverage gate (replaces decorative config)**: Bun 1.5's `bunfig.toml` `coverageThreshold` was empirically a no-op in this build (`line = 99` still exited 0). It is removed; `test:coverage` now writes `coverage/lcov.info` and runs `scripts/check-coverage.ts`, which parses `LF/LH/FNF/FNH` and fails verify if line coverage drops below `minLinePct` (75%) or function coverage below `minFunctionPct` (77%) — floors that pass both local runs with snapshots (~82%) and clean clones without snapshots (~77–79%).
 - **Fail-fast loading & no silent fallbacks**: a corrupt JSON report file present on disk now throws `Corrupt JSON report <path>` (with `cause`) rather than being swallowed into an empty default dashboard (absent optional files still load cleanly). Removed hardcoded `C:/Users/bobby/Downloads` default paths; default input dir is portable `data/raw`, and explicit `AUDIT_DATA_DIR` / `AUDIT_GSBUILDER_DIR` env overrides are honored verbatim instead of being silently ignored when the directory does not exist yet.
 
+## Codebase & naming map artifact
+
+- Run `bun run map:modules` (`scripts/build-module-map.ts`, using Bun native `Bun.Transpiler.scan` plus type-only declaration scanning) to regenerate three artifacts in `docs/architecture/`: **`module-map.html`** (interactive dashboard: overview/layers, collisions & hygiene, branding & brand tags, searchable module explorer, organization plan), **`module-map.md`** (full tabular report), and **`module-map.json`** (machine-readable module/import/export graph).
+- Maps every module's layer, exported functions, classes, interfaces, type aliases, consts and re-exports, fan-in/fan-out, nominal `Brand<T, Tag>` types & tag literals, and domain/visual branding palettes; inspects exact/case/multi-module export collisions, brand-tag collisions, barrel star-export overlaps, duplicated private helpers, near-name pairs and circular import chains; and proposes a non-destructive target folder/naming layout.
+
 ## Testing and continuous integration
 
 - `bun run verify` runs format check, zero-warning lint, typecheck, AOT check, coverage tests, and build. CI (`.github/workflows/ci.yml`) runs this on every push and pull request with Bun 1.5.0 on Ubuntu.

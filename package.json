@@ -37,7 +37,8 @@
     "bot:automation": "bun run bot.ts",
     "bot:avatar": "bun scripts/publish-brand-avatar.ts",
     "bench": "bun scripts/benchmark.ts",
-    "bench:check": "bun scripts/benchmark.ts --check"
+    "bench:check": "bun scripts/benchmark.ts --check",
+    "map:modules": "bun scripts/build-module-map.ts"
   },
   "devDependencies": {
     "@types/bun": "1.5.0"
