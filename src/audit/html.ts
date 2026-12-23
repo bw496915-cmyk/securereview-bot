@@ -94,13 +94,14 @@ export function buildImmediateQueuePullSnippet(fromIso: string, toIso: string): 
 export function renderPullInManifestBox(manifest: PullInManifest): string {
   const hasDeepLogs = manifest.bundles > 0 && (manifest.betLogs > 0 || manifest.activityLogs > 0);
   const coverageClass = hasDeepLogs ? 'coverage-badge is-ready' : 'coverage-badge is-empty';
+  const coverageState = hasDeepLogs ? 'success' : 'warn';
   const immediateSnippet = buildImmediateQueuePullSnippet(manifest.fromIso, manifest.toIso);
 
   return `
   <section class="manifest-box" id="pull-in-manifest">
     <div class="manifest-header">
       <h3>Pull-In Coverage &amp; Manifest</h3>
-      <span id="bundle-coverage-badge" class="${coverageClass}" data-bundles="${manifest.bundles}" data-betlogs="${manifest.betLogs}" data-activity="${manifest.activityLogs}">
+      <span id="bundle-coverage-badge" class="${coverageClass}" data-state="${coverageState}" data-bundles="${manifest.bundles}" data-betlogs="${manifest.betLogs}" data-activity="${manifest.activityLogs}">
         ${manifest.bundles} bundles · ${manifest.betLogs} betLogs · ${manifest.activityLogs} activity
       </span>
     </div>
@@ -278,17 +279,16 @@ function zCell(value: number): Cell {
 
 function severityBadge(severity: string): string {
   const safe = htmlEscape(severity || 'none');
-  const cls =
+  if (severity === 'watch') return '<span class="badge badge-watch">' + safe + '</span>';
+  const state =
     severity === 'high'
-      ? 'badge badge-high'
+      ? 'danger'
       : severity === 'medium'
-        ? 'badge badge-med'
+        ? 'warn'
         : severity === 'low'
-          ? 'badge badge-low'
-          : severity === 'watch'
-            ? 'badge badge-watch'
-            : 'badge badge-none';
-  return '<span class="' + cls + '">' + safe + '</span>';
+          ? 'info'
+          : 'muted';
+  return '<span class="badge state-pill" data-state="' + state + '">' + safe + '</span>';
 }
 
 function flagPills(flags: string): string {
@@ -723,7 +723,7 @@ function renderCumulativeProfitSvg(evidence: readonly PlayerEvidenceRow[]): stri
   const peak = points[maxDeltaIdx]!;
   const last = points[points.length - 1]!;
   const finalPositive = last.y >= 0;
-  const stroke = finalPositive ? '#34d399' : '#f87171';
+  const stroke = finalPositive ? 'var(--success-border)' : 'var(--danger-border)';
   const fill = finalPositive ? 'rgba(52,211,153,0.14)' : 'rgba(248,113,113,0.14)';
 
   return (
@@ -787,7 +787,7 @@ function renderCumulativeProfitSvg(evidence: readonly PlayerEvidenceRow[]): stri
     round(sx(maxDeltaIdx), 1) +
     '" cy="' +
     round(sy(peak.y), 1) +
-    '" r="4.5" fill="#fbbf24" stroke="#101216" stroke-width="1.5">' +
+    '" r="4.5" fill="var(--warn-border)" stroke="var(--bg)" stroke-width="1.5">' +
     '<title>Largest win ' +
     htmlEscape(money(maxDelta)) +
     ' on ' +
@@ -828,15 +828,17 @@ function renderOddsBucketChart(buckets: readonly OddsBucketRow[]): string {
 }
 
 function patternCategoryBadge(cat: string): string {
-  const cls =
-    cat === 'linkage_ring'
-      ? 'badge badge-med'
-      : cat === 'sharp_execution'
-        ? 'badge badge-low'
-        : cat === 'concentration'
-          ? 'badge badge-watch'
-          : 'badge badge-none';
-  return '<span class="' + cls + '">' + htmlEscape(cat.replace('_', ' ')) + '</span>';
+  if (cat === 'concentration') {
+    return '<span class="badge badge-watch">' + htmlEscape(cat.replace('_', ' ')) + '</span>';
+  }
+  const state = cat === 'linkage_ring' ? 'warn' : cat === 'sharp_execution' ? 'info' : 'muted';
+  return (
+    '<span class="badge state-pill" data-state="' +
+    state +
+    '">' +
+    htmlEscape(cat.replace('_', ' ')) +
+    '</span>'
+  );
 }
 
 function renderPatternFingerprintMatrix(
@@ -915,7 +917,7 @@ function renderPatternFingerprintMatrix(
                 '" title="' +
                 htmlEscape(r.playerId + ': ' + c.key) +
                 '"></span>'
-              : '<span style="display:inline-block;width:5px;height:5px;border-radius:50%;background:#252c3a"></span>') +
+              : '<span style="display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--border)"></span>') +
             '</td>'
           );
         })
@@ -1069,25 +1071,31 @@ function renderLinkageNetworkSvg(
 
   const nodeColor = (id: string): { fill: string; stroke: string; dashed: boolean } => {
     const sev = playerById.get(id)?.severity ?? 'none';
-    if (sev === 'high') return { fill: 'rgba(248,113,113,0.22)', stroke: '#f87171', dashed: false };
-    if (sev === 'medium')
-      return { fill: 'rgba(251,191,36,0.20)', stroke: '#fbbf24', dashed: false };
-    if (sev === 'low') return { fill: 'rgba(96,165,250,0.20)', stroke: '#60a5fa', dashed: false };
-    if (sev === 'watch')
-      return { fill: 'rgba(167,139,250,0.20)', stroke: '#a78bfa', dashed: false };
+    if (sev === 'high') {
+      return { fill: 'rgba(248,113,113,0.22)', stroke: 'var(--danger-border)', dashed: false };
+    }
+    if (sev === 'medium') {
+      return { fill: 'rgba(251,191,36,0.20)', stroke: 'var(--warn-border)', dashed: false };
+    }
+    if (sev === 'low') {
+      return { fill: 'rgba(96,165,250,0.20)', stroke: 'var(--info-border)', dashed: false };
+    }
+    if (sev === 'watch') {
+      return { fill: 'rgba(167,139,250,0.20)', stroke: 'var(--watch)', dashed: false };
+    }
     const pnl = playerById.get(id)?.profit ?? shadowById.get(id)?.profit ?? 0;
     return pnl > 0
-      ? { fill: 'rgba(52,211,153,0.15)', stroke: '#34d399', dashed: true }
-      : { fill: 'rgba(143,155,176,0.14)', stroke: '#8f9bb0', dashed: true };
+      ? { fill: 'rgba(52,211,153,0.15)', stroke: 'var(--success-border)', dashed: true }
+      : { fill: 'rgba(143,155,176,0.14)', stroke: 'var(--muted-border)', dashed: true };
   };
 
   const edgeStyle = (e: LinkageEdgeRow): { stroke: string; width: number; dash: string } => {
-    if (e.dedicatedIps) return { stroke: '#fbbf24', width: 2.5, dash: '' };
-    if (e.sameAgent && e.handleStem) return { stroke: '#60a5fa', width: 2.2, dash: '' };
+    if (e.dedicatedIps) return { stroke: 'var(--warn-border)', width: 2.5, dash: '' };
+    if (e.sameAgent && e.handleStem) return { stroke: 'var(--info-border)', width: 2.2, dash: '' };
     if (e.primarySignal === 'flagged_user_group')
-      return { stroke: '#a78bfa', width: 1.7, dash: '5 3' };
+      return { stroke: 'var(--watch)', width: 1.7, dash: '5 3' };
     if (e.syncCoBets >= 2) return { stroke: '#22d3ee', width: 1.6, dash: '2 3' };
-    return { stroke: '#64748b', width: 1.2, dash: '3 3' };
+    return { stroke: 'var(--muted-border)', width: 1.2, dash: '3 3' };
   };
 
   const svgParts: string[] = [];
@@ -1105,14 +1113,14 @@ function renderLinkageNetworkSvg(
         podW +
         '" height="' +
         podH +
-        '" rx="10" fill="#11151d" stroke="#252c3a"/>',
+        '" rx="10" fill="var(--surface)" stroke="var(--border)"/>',
     );
     svgParts.push(
       '<text x="' +
         (x0 + 14) +
         '" y="' +
         (y0 + 22) +
-        '" fill="#e9edf5" font-size="12" font-weight="650">' +
+        '" fill="var(--text)" font-size="12" font-weight="650">' +
         htmlEscape(pod.clusterId + ' · ' + pod.label) +
         '</text>',
     );
@@ -1122,7 +1130,7 @@ function renderLinkageNetworkSvg(
         '" y="' +
         (y0 + 22) +
         '" text-anchor="end" fill="' +
-        (pod.combinedProfit >= 0 ? '#34d399' : '#f87171') +
+        (pod.combinedProfit >= 0 ? 'var(--success-border)' : 'var(--danger-border)') +
         '" font-size="12" font-weight="700">' +
         htmlEscape(moneySigned(pod.combinedProfit)) +
         '</text>',
@@ -1212,7 +1220,7 @@ function renderLinkageNetworkSvg(
         round(c.x - 44, 1) +
         '" y="' +
         round(c.y - 17, 1) +
-        '" width="88" height="34" rx="8" fill="#141820" stroke="' +
+        '" width="88" height="34" rx="8" fill="var(--surface)" stroke="' +
         nc.stroke +
         '" stroke-width="1.8"' +
         (nc.dashed ? ' stroke-dasharray="4 2"' : '') +
@@ -1228,7 +1236,7 @@ function renderLinkageNetworkSvg(
         c.x +
         '" y="' +
         round(c.y - 2, 1) +
-        '" text-anchor="middle" fill="#f1f5f9" font-size="10.5" font-weight="700">' +
+        '" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">' +
         htmlEscape(m.length > 11 ? m.slice(0, 10) + '…' : m) +
         '</text>' +
         '<text x="' +
@@ -1236,7 +1244,7 @@ function renderLinkageNetworkSvg(
         '" y="' +
         round(c.y + 11, 1) +
         '" text-anchor="middle" fill="' +
-        (pnl >= 0 ? '#6ee7b7' : '#fca5a5') +
+        (pnl >= 0 ? 'var(--success-fg)' : 'var(--danger-fg)') +
         '" font-size="9.5" font-weight="600">' +
         htmlEscape(moneySigned(pnl)) +
         '</text></g>';
@@ -1254,10 +1262,10 @@ function renderLinkageNetworkSvg(
     '<div class="chart-card" style="margin:14px 0 18px">' +
     '<div class="chart-head"><h3>Multi-Signal Ring &amp; Cross-Group Bridge Topology</h3>' +
     '<div class="legend">' +
-    '<span><span class="dot" style="background:#fbbf24"></span>Dedicated IP (≤5 users, non-relay)</span>' +
-    '<span><span class="dot" style="background:#60a5fa"></span>Same Agent + Handle Stem</span>' +
-    '<span><span class="dot" style="background:#a78bfa"></span>Flagged User Group</span>' +
-    '<span><span class="dot" style="background:#34d399"></span>Dashed node = Unflagged shadow peer</span>' +
+    '<span><span class="dot" style="background:var(--warn-border)"></span>Dedicated IP (≤5 users, non-relay)</span>' +
+    '<span><span class="dot" style="background:var(--info-border)"></span>Same Agent + Handle Stem</span>' +
+    '<span><span class="dot" style="background:var(--watch)"></span>Flagged User Group</span>' +
+    '<span><span class="dot" style="background:var(--success-border)"></span>Dashed node = Unflagged shadow peer</span>' +
     '</div></div>' +
     '<svg viewBox="0 0 ' +
     totalW +
@@ -1588,6 +1596,7 @@ const SHARED_JS = `
             const nextBundles = Number(badge.dataset.bundles || 0) + 1;
             badge.dataset.bundles = String(nextBundles);
             badge.className = 'coverage-badge is-ready';
+            badge.dataset.state = 'success';
             badge.textContent = nextBundles + ' bundles · ingested (reload to view)';
           }
         } catch { /* ignore non-JSON frames */ }
@@ -2670,8 +2679,8 @@ export function buildDossierHtml(
         profitCell(cumPnl),
         cell(row.won ? 'win' : 'loss', {
           rawHtml: row.won
-            ? '<span class="badge badge-low">win</span>'
-            : '<span class="badge badge-none">loss</span>',
+            ? '<span class="badge state-pill" data-state="success">win</span>'
+            : '<span class="badge state-pill" data-state="muted">loss</span>',
         }),
         cell(num(row.expectedWinProb, 4), { numeric: true, sortValue: row.expectedWinProb }),
         zCell(row.winZContribution),
@@ -4486,7 +4495,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
       '<img src="/logo.png" alt="Betting Integrity &amp; Pricing Audit" width="36" height="36" class="hero-logo">' +
       '<div>' +
       '<div class="hero-title-row"><h1>Betting Integrity &amp; Pricing Audit</h1>' +
-      '<span class="hero-pill">' +
+      '<span class="hero-pill state-pill" data-state="info">' +
       htmlEscape(domainCountLabel) +
       '</span></div>' +
       '<p class="hero-sub">Generated ' +
@@ -5773,18 +5782,18 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
           const bSum = betlogMetaReport.summary;
           const throttleBadge = (status: ThrottleStatus): string => {
             if (status === 'unthrottled_sharp') {
-              return '<span class="badge badge-high" title="Flagged or ring winner still on default 5s live hold">unthrottled 5s sharp</span>';
+              return '<span class="badge state-pill" data-state="danger" title="Flagged or ring winner still on default 5s live hold">unthrottled 5s sharp</span>';
             }
             if (status === 'bot_flagged') {
-              return '<span class="badge badge-high">isSuspectedBot</span>';
+              return '<span class="badge state-pill" data-state="danger">isSuspectedBot</span>';
             }
             if (status === 'heavy_bot_delay') {
-              return '<span class="badge badge-medium" title="Live delay ≥15s assigned on account/group">heavy delay (≥15s)</span>';
+              return '<span class="badge state-pill" data-state="warn" title="Live delay ≥15s assigned on account/group">heavy delay (≥15s)</span>';
             }
             if (status === 'elevated_delay') {
               return '<span class="badge badge-watch" title="Live delay 7–14s">elevated (7–14s)</span>';
             }
-            return '<span class="badge badge-none">standard 5s</span>';
+            return '<span class="badge state-pill" data-state="muted">standard 5s</span>';
           };
 
           const focusBetlogPlayers = betlogMetaReport.players
@@ -6153,9 +6162,9 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
               ? ((): string[] => {
                   const urgencyBadge = (u: 'immediate' | 'high' | 'review'): string =>
                     u === 'immediate'
-                      ? '<span class="badge badge-high">immediate</span>'
+                      ? '<span class="badge state-pill" data-state="danger">immediate</span>'
                       : u === 'high'
-                        ? '<span class="badge badge-medium">high</span>'
+                        ? '<span class="badge state-pill" data-state="warn">high</span>'
                         : '<span class="badge badge-watch">review</span>';
 
                   const actionRows: TableRow[] = betlogMetaReport.traderActions.map((act) => ({

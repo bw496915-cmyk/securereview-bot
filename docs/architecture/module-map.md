@@ -8,7 +8,7 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 271 (178 source, 93 test) |
+| Modules scanned | 272 (178 source, 94 test) |
 | Exported symbols (incl. re-exports) | 1390 |
 | Local exported functions / classes | 645 functions · 10 classes |
 | Exported interfaces / type aliases / consts | 373 · 104 · 111 |
@@ -201,7 +201,7 @@ _None._
 
 ## 4. Module inventory by architectural layer
 
-### `audit-engine` (63 modules)
+### `audit-engine` (64 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -235,7 +235,7 @@ _None._
 | `src/audit/fantasy402.ts` | 1314 | f:10 · I:4 · T:5 · K:5 (total 24) | 13 / 4 | — |
 | `src/audit/forensics.ts` | 511 | f:3 · I:3 (total 6) | 2 / 4 | — |
 | `src/audit/freshness.ts` | 225 | f:2 · I:5 · T:1 · K:2 (total 10) | 3 / 0 | `ArtifactFreshness` |
-| `src/audit/html.ts` | 7418 | f:8 · I:2 · K:1 (total 11) | 9 / 8 | — |
+| `src/audit/html.ts` | 7427 | f:8 · I:2 · K:1 (total 11) | 10 / 8 | — |
 | `src/audit/linkage.ts` | 720 | f:4 · I:5 · T:1 (total 10) | 6 / 3 | — |
 | `src/audit/load.ts` | 658 | f:2 · I:1 (total 3) | 7 / 2 | — |
 | `src/audit/manifest-box.test.ts` | 71 | — (total 0) | 0 / 2 | — |
@@ -261,6 +261,7 @@ _None._
 | `src/audit/run-summary-diff.ts` | 162 | f:7 · I:2 (total 9) | 2 / 1 | — |
 | `src/audit/run.ts` | 446 | f:1 (total 1) | 7 / 28 | — |
 | `src/audit/scoring.ts` | 404 | f:4 (total 4) | 14 / 1 | — |
+| `src/audit/semantic-tokens.test.ts` | 135 | — (total 0) | 0 / 3 | — |
 | `src/audit/settlement-oracle.ts` | 659 | f:1 · I:4 (total 5) | 3 / 0 | — |
 | `src/audit/settlement-slice-fix.test.ts` | 227 | — (total 0) | 0 / 4 | — |
 | `src/audit/sport-league.ts` | 63 | f:3 (total 3) | 2 / 0 | — |
@@ -313,7 +314,7 @@ _None._
 | `src/audit/brand-sql.test.ts` | 67 | — (total 0) | 0 / 1 | — |
 | `src/audit/brand-sql.ts` | 225 | f:3 · I:4 (total 7) | 1 / 2 | `BrandAuditChangeEvent`, `BrandAuditDbHandle`, `BrandAuditSqlRow` … (+4) |
 | `src/audit/branded.ts` | 124 | f:19 · T:17 (total 36) | 6 / 0 | `Brand` |
-| `src/audit/branding-audit.ts` | 136 | f:1 · I:2 · K:1 · R:6 (total 10) | 2 / 3 | `AccentPairDistance`, `BrandingCollisionReport`, `BrandingContrastReport` … (+5) |
+| `src/audit/branding-audit.ts` | 136 | f:1 · I:2 · K:1 · R:6 (total 10) | 3 / 3 | `AccentPairDistance`, `BrandingCollisionReport`, `BrandingContrastReport` … (+5) |
 
 ### `automation-scripts` (47 modules)
 
@@ -322,7 +323,7 @@ _None._
 | `scripts/bench-profile-json-codec.ts` | 130 | — (total 0) | 0 / 2 | — |
 | `scripts/benchmark.ts` | 328 | f:3 · I:1 · T:1 · K:1 (total 6) | 0 / 5 | — |
 | `scripts/build-branding-showcase.test.ts` | 61 | — (total 0) | 0 / 1 | — |
-| `scripts/build-branding-showcase.ts` | 424 | f:2 · R:2 (total 4) | 1 / 6 | `buildBrandingShowcaseHtml`, `checkBrandingShowcaseDrift` |
+| `scripts/build-branding-showcase.ts` | 445 | f:2 · R:2 (total 4) | 1 / 7 | `buildBrandingShowcaseHtml`, `checkBrandingShowcaseDrift` |
 | `scripts/build-css.ts` | 87 | f:1 · K:2 (total 3) | 1 / 1 | — |
 | `scripts/build-module-map.test.ts` | 362 | — (total 0) | 0 / 1 | — |
 | `scripts/build-module-map.ts` | 1394 | f:20 · I:9 · T:6 (total 35) | 2 / 4 | `ArtifactKind`, `ArtifactKindSummary`, `isExecutableJsArtifact` … (+1) |
@@ -480,7 +481,7 @@ _None._
 | `src/core/bun-v1.5-contracts.test.ts` | 228 | — (total 0) | 0 / 0 | — |
 | `src/core/coerce.test.ts` | 32 | — (total 0) | 0 / 1 | — |
 | `src/core/coerce.ts` | 25 | f:3 (total 3) | 25 / 0 | — |
-| `src/core/compiled-css.generated.ts` | 10 | K:3 (total 3) | 5 / 0 | — |
+| `src/core/compiled-css.generated.ts` | 10 | K:3 (total 3) | 6 / 0 | — |
 | `src/core/console-toml.test.ts` | 66 | — (total 0) | 0 / 1 | — |
 | `src/core/console-toml.ts` | 85 | f:3 · I:2 (total 5) | 1 / 0 | — |
 | `src/core/crash-guard.ts` | 111 | f:4 (total 4) | 1 / 0 | — |
@@ -534,7 +535,7 @@ _None._
 | `src/bot/miniapp-enhancements.test.ts` | 234 | — (total 0) | 0 / 2 | — |
 | `src/bot/miniapp-html.ts` | 1667 | f:1 (total 1) | 3 / 2 | — |
 | `src/bot/miniapp-http2.test.ts` | 71 | — (total 0) | 0 / 2 | — |
-| `src/bot/webapp.ts` | 2542 | f:6 · I:1 · T:1 (total 8) | 22 / 21 | `startMiniAppServer` |
+| `src/bot/webapp.ts` | 2542 | f:6 · I:1 · T:1 (total 8) | 23 / 21 | `startMiniAppServer` |
 
 ### `test-support` (1 modules)
 

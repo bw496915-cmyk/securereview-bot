@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 4370875
+        "bytes": 4379002
       }
     },
     "metafileEdgeSummary": {
@@ -26,9 +26,9 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 271,
+    "modules": 272,
     "sourceModules": 178,
-    "testModules": 93,
+    "testModules": 94,
     "totalExportedSymbols": 1390,
     "localFunctions": 645,
     "classes": 10,
@@ -2462,7 +2462,7 @@
       "path": "scripts/build-branding-showcase.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 424,
+      "lineCount": 445,
       "isTest": false,
       "exportNames": [
         "buildBrandingShowcaseHtml",
@@ -2497,6 +2497,7 @@
         "src/audit/branding-audit",
         "src/audit/domain-art",
         "src/audit/domains",
+        "src/bot/webapp",
         "src/core/artifact-provenance",
         "src/core/browser-targets",
         "src/core/diff-summary"
@@ -2507,7 +2508,7 @@
         "node:path"
       ],
       "fanIn": 1,
-      "fanOut": 6,
+      "fanOut": 7,
       "brandingSymbols": [
         "buildBrandingShowcaseHtml",
         "checkBrandingShowcaseDrift"
@@ -5687,7 +5688,7 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 2,
+      "fanIn": 3,
       "fanOut": 3,
       "brandingSymbols": [
         "AccentPairDistance",
@@ -8017,7 +8018,7 @@
       "path": "src/audit/html.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 7418,
+      "lineCount": 7427,
       "isTest": false,
       "exportNames": [
         "HtmlReportData",
@@ -8102,10 +8103,10 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 9,
+      "fanIn": 10,
       "fanOut": 8,
       "brandingSymbols": [],
-      "bundledBytes": 738182,
+      "bundledBytes": 740393,
       "metafileStaticDeps": [
         "src/audit/brand-candidates",
         "src/audit/branded",
@@ -10720,6 +10721,33 @@
       "metafileStaticDeps": [
         "src/audit/math"
       ],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/semantic-tokens.test",
+      "path": "src/audit/semantic-tokens.test.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 135,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/branding-audit",
+        "src/audit/html",
+        "src/core/compiled-css.generated"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 3,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
     {
@@ -14864,7 +14892,7 @@
         "node:path",
         "node:zlib"
       ],
-      "fanIn": 22,
+      "fanIn": 23,
       "fanOut": 21,
       "brandingSymbols": [
         "startMiniAppServer"
@@ -15489,10 +15517,10 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 5,
+      "fanIn": 6,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 109482,
+      "bundledBytes": 115398,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
