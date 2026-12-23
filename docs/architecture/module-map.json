@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 4404938
+        "bytes": 4404821
       }
     },
     "metafileEdgeSummary": {
@@ -2451,7 +2451,7 @@
       "path": "scripts/build-branding-showcase.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 1052,
+      "lineCount": 1054,
       "isTest": false,
       "exportNames": [
         "buildBrandingShowcaseHtml",
@@ -6070,7 +6070,7 @@
       "path": "src/audit/codebase-insights.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 555,
+      "lineCount": 557,
       "isTest": false,
       "exportNames": [
         "BrandingConstantConflict",
@@ -6190,7 +6190,7 @@
       "brandingSymbols": [
         "BrandingConstantConflict"
       ],
-      "bundledBytes": 50014,
+      "bundledBytes": 49912,
       "metafileStaticDeps": [
         "src/core/artifact-provenance",
         "src/core/coerce",
@@ -8604,7 +8604,7 @@
       "fanIn": 26,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 4287,
+      "bundledBytes": 4341,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -8681,7 +8681,7 @@
       "path": "src/audit/normalize.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 635,
+      "lineCount": 633,
       "isTest": false,
       "exportNames": [
         "BetDetails",
@@ -8744,7 +8744,7 @@
       "fanIn": 6,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 64626,
+      "bundledBytes": 64575,
       "metafileStaticDeps": [
         "src/audit/market-registry"
       ],
@@ -9393,7 +9393,7 @@
       "fanIn": 2,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 35742,
+      "bundledBytes": 35938,
       "metafileStaticDeps": [
         "src/audit/math"
       ],
@@ -9759,7 +9759,7 @@
       "path": "src/audit/profiling-engine.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 1346,
+      "lineCount": 1344,
       "isTest": false,
       "exportNames": [
         "BuildProfilingDatasetInput",
@@ -9937,7 +9937,7 @@
       "fanIn": 7,
       "fanOut": 11,
       "brandingSymbols": [],
-      "bundledBytes": 75087,
+      "bundledBytes": 75045,
       "metafileStaticDeps": [
         "src/audit/clv",
         "src/audit/customer-audit",
@@ -13320,7 +13320,7 @@
       "path": "src/bot/format-policy.ts",
       "area": "src/bot",
       "layer": "bot-formatters",
-      "lineCount": 175,
+      "lineCount": 176,
       "isTest": false,
       "exportNames": [
         "handlePolicyCommand"
@@ -13344,7 +13344,7 @@
       "fanIn": 1,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 4833,
+      "bundledBytes": 4823,
       "metafileStaticDeps": [
         "src/audit/audit-tools",
         "src/audit/policy",
@@ -17406,7 +17406,7 @@
       "path": "src/mcp/cloudflare-audit.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1024,
+      "lineCount": 1020,
       "isTest": false,
       "exportNames": [
         "AnalyzeConnectionsInput",
@@ -17572,7 +17572,7 @@
       "fanIn": 7,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 95519,
+      "bundledBytes": 95357,
       "metafileStaticDeps": [
         "src/core/coerce",
         "src/mcp/client",

@@ -570,6 +570,8 @@ th { color:var(--muted); font-weight:600; }`,
   let manifestIcons = 0;
   let manifestOk: boolean;
   try {
+    // Intentional JSON round-trip to verify manifest JSON serializability.
+    // eslint-disable-next-line unicorn/prefer-structured-clone
     const parsed = JSON.parse(JSON.stringify(manifest)) as {
       id?: string;
       icons?: unknown[];

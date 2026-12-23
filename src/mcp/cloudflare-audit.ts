@@ -168,9 +168,7 @@ function normHost(value: string): string {
 function hostInZones(host: string, zoneNames: readonly string[]): string | null {
   let best: string | null = null;
   for (const z of zoneNames) {
-    if (host === z || host.endsWith('.' + z)) {
-      if (!best || z.length > best.length) best = z;
-    }
+    if ((host === z || host.endsWith('.' + z)) && (!best || z.length > best.length)) best = z;
   }
   return best;
 }
@@ -387,18 +385,16 @@ export function analyzeCloudflareConnections(input: AnalyzeConnectionsInput): Co
               'Remove the stale CNAME or deploy/re-link the Pages project; dangling Pages CNAMEs risk subdomain takeover.',
           });
         }
-      } else if (hostInZones(target, zoneNames)) {
-        if (addressOrCname(target).length === 0) {
-          push({
-            id: `internal-cname-target-${name}`,
-            category: 'cname',
-            severity: 'high',
-            domain: name,
-            title: `CNAME points to non-existent host ${target}`,
-            detail: `${name} CNAME → ${target}, which has no A/AAAA/CNAME record in zone DNS.`,
-            recommendation: `Create DNS/Worker route for ${target} or update ${name} to point at an existing hostname.`,
-          });
-        }
+      } else if (hostInZones(target, zoneNames) && addressOrCname(target).length === 0) {
+        push({
+          id: `internal-cname-target-${name}`,
+          category: 'cname',
+          severity: 'high',
+          domain: name,
+          title: `CNAME points to non-existent host ${target}`,
+          detail: `${name} CNAME → ${target}, which has no A/AAAA/CNAME record in zone DNS.`,
+          recommendation: `Create DNS/Worker route for ${target} or update ${name} to point at an existing hostname.`,
+        });
       }
     }
 

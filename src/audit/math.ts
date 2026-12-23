@@ -29,7 +29,7 @@ export function benjaminiHochberg(pValues: readonly number[]): number[] {
   const indexed = pValues
     .map((p, index) => ({ p: Number.isFinite(p) ? clamp(p, 0, 1) : 1, index }))
     .sort((a, b) => a.p - b.p);
-  const q = Array<number>(n).fill(1);
+  const q = Array.from({ length: n }, () => 1);
   let running = 1;
   for (let i = n - 1; i >= 0; i -= 1) {
     const item = indexed[i];

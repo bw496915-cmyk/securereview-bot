@@ -573,9 +573,7 @@ export function normalizeTickets(
     const rawPremium = toNumber(first.betGroupPremiumAwarded);
     const premiumAwarded = Number.isFinite(rawPremium) ? rawPremium : 0;
     const freeCampaigns = [
-      ...new Set(
-        legs.map((leg) => (leg.freeBetName ? leg.freeBetName : leg.freeBetId)).filter(Boolean),
-      ),
+      ...new Set(legs.map((leg) => leg.freeBetName || leg.freeBetId).filter(Boolean)),
     ];
 
     tickets.push({

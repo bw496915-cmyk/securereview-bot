@@ -215,7 +215,7 @@ _None._
 | `src/audit/cluster-id.ts` | 200 | f:11 · I:2 · K:5 (total 18) | 7 / 0 | — |
 | `src/audit/clv.ts` | 238 | f:2 · I:5 (total 7) | 3 / 3 | — |
 | `src/audit/codebase-insights.test.ts` | 206 | — (total 0) | 0 / 6 | — |
-| `src/audit/codebase-insights.ts` | 555 | f:5 · I:7 · T:3 · K:1 (total 16) | 4 / 4 | `BrandingConstantConflict` |
+| `src/audit/codebase-insights.ts` | 557 | f:5 · I:7 · T:3 · K:1 (total 16) | 4 / 4 | `BrandingConstantConflict` |
 | `src/audit/config.ts` | 17 | f:1 · K:1 (total 2) | 7 / 0 | — |
 | `src/audit/csv.ts` | 25 | f:1 (total 1) | 7 / 0 | — |
 | `src/audit/customer-audit.test.ts` | 465 | — (total 0) | 0 / 2 | — |
@@ -240,7 +240,7 @@ _None._
 | `src/audit/market-registry.ts` | 616 | f:3 · I:3 (total 6) | 6 / 0 | — |
 | `src/audit/math.ts` | 57 | f:7 (total 7) | 26 / 0 | — |
 | `src/audit/microstructure.ts` | 436 | f:1 · I:4 · T:1 (total 6) | 3 / 4 | — |
-| `src/audit/normalize.ts` | 635 | f:6 · I:2 (total 8) | 6 / 1 | — |
+| `src/audit/normalize.ts` | 633 | f:6 · I:2 (total 8) | 6 / 1 | — |
 | `src/audit/pattern-scope-regression.test.ts` | 680 | — (total 0) | 0 / 9 | — |
 | `src/audit/patterns.ts` | 869 | f:5 · I:4 · T:1 (total 10) | 5 / 4 | — |
 | `src/audit/ppm-html.ts` | 2552 | f:2 (total 2) | 2 / 6 | — |
@@ -291,7 +291,7 @@ _None._
 | --- | --- | --- | --- | --- |
 | `src/audit/profiling-cli.ts` | 483 | f:5 (total 5) | 4 / 6 | — |
 | `src/audit/profiling-data.ts` | 665 | f:17 · I:7 · T:2 · R:1 (total 27) | 9 / 5 | — |
-| `src/audit/profiling-engine.ts` | 1346 | f:14 · I:9 · T:1 · K:1 (total 25) | 7 / 11 | — |
+| `src/audit/profiling-engine.ts` | 1344 | f:14 · I:9 · T:1 · K:1 (total 25) | 7 / 11 | — |
 | `src/audit/profiling-format.test.ts` | 42 | — (total 0) | 0 / 2 | — |
 | `src/audit/profiling-format.ts` | 61 | f:4 · K:1 (total 5) | 3 / 0 | — |
 | `src/audit/profiling-output.ts` | 415 | f:3 · I:2 · K:2 (total 7) | 2 / 2 | — |
@@ -322,7 +322,7 @@ _None._
 | `scripts/bench-profile-json-codec.ts` | 130 | — (total 0) | 0 / 2 | — |
 | `scripts/benchmark.ts` | 328 | f:3 · I:1 · T:1 · K:1 (total 6) | 0 / 5 | — |
 | `scripts/build-branding-showcase.test.ts` | 61 | — (total 0) | 0 / 1 | — |
-| `scripts/build-branding-showcase.ts` | 1052 | f:2 · R:2 (total 4) | 1 / 7 | `buildBrandingShowcaseHtml`, `checkBrandingShowcaseDrift` |
+| `scripts/build-branding-showcase.ts` | 1054 | f:2 · R:2 (total 4) | 1 / 7 | `buildBrandingShowcaseHtml`, `checkBrandingShowcaseDrift` |
 | `scripts/build-css.ts` | 87 | f:1 · K:2 (total 3) | 1 / 1 | — |
 | `scripts/build-module-map.test.ts` | 362 | — (total 0) | 0 / 1 | — |
 | `scripts/build-module-map.ts` | 1394 | f:20 · I:9 · T:6 (total 35) | 2 / 4 | `ArtifactKind`, `ArtifactKindSummary`, `isExecutableJsArtifact` … (+1) |
@@ -380,7 +380,7 @@ _None._
 | `src/bot/format-network.ts` | 296 | f:3 (total 3) | 1 / 5 | — |
 | `src/bot/format-platforms.ts` | 347 | f:4 (total 4) | 1 / 2 | — |
 | `src/bot/format-player.ts` | 275 | f:2 (total 2) | 3 / 2 | — |
-| `src/bot/format-policy.ts` | 175 | f:1 (total 1) | 1 / 4 | — |
+| `src/bot/format-policy.ts` | 176 | f:1 (total 1) | 1 / 4 | — |
 | `src/bot/format-profiling.ts` | 991 | f:3 (total 3) | 1 / 6 | — |
 | `src/bot/format-summary.ts` | 238 | f:4 · K:1 (total 5) | 3 / 2 | — |
 | `src/bot/format-winners.ts` | 363 | f:1 (total 1) | 1 / 3 | — |
@@ -522,7 +522,7 @@ _None._
 | `src/mcp/audit-server.ts` | 246 | f:3 · I:2 · K:2 (total 7) | 2 / 5 | `startAuditMcpStdioServer` |
 | `src/mcp/cli.ts` | 459 | f:2 · I:1 (total 3) | 4 / 3 | — |
 | `src/mcp/client.ts` | 999 | f:34 · C:1 · I:7 · T:2 · K:1 (total 45) | 9 / 2 | `readDeepWikiContents` |
-| `src/mcp/cloudflare-audit.ts` | 1024 | f:10 · I:10 · T:1 · K:3 (total 24) | 7 / 3 | — |
+| `src/mcp/cloudflare-audit.ts` | 1020 | f:10 · I:10 · T:1 · K:3 (total 24) | 7 / 3 | — |
 | `src/mcp/manager-tools-session.ts` | 356 | f:6 · I:1 · T:1 (total 8) | 1 / 4 | — |
 | `src/mcp/mcp-integrations.test.ts` | 1283 | — (total 0) | 0 / 4 | — |
 | `src/mcp/mcp.test.ts` | 1251 | — (total 0) | 0 / 4 | — |

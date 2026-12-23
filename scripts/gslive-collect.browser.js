@@ -133,6 +133,8 @@
           clearTimeout(timer);
           try {
             var raw = Array.isArray(result) ? result[0] : result;
+            // Intentional JSON round-trip to strip non-JSON values from host gsDefine payload.
+            // eslint-disable-next-line unicorn/prefer-structured-clone
             resolve(raw ? JSON.parse(JSON.stringify(raw)) : null);
           } catch {
             resolve(null);
@@ -523,9 +525,10 @@
     if (
       row.timeUntilScore !== null &&
       row.timeUntilScore !== undefined &&
-      row.timeUntilScore !== ''
+      row.timeUntilScore !== '' &&
+      Number(row.timeUntilScore) <= 20
     ) {
-      if (Number(row.timeUntilScore) <= 20) score += 290;
+      score += 290;
     }
 
     return score;

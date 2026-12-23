@@ -27,7 +27,7 @@ function makeMockBucket(initial: Record<string, MockObj>) {
       return Promise.resolve({
         ...metaOf(k, entry),
         json() {
-          return Promise.resolve(JSON.parse(JSON.stringify(entry.json)) as unknown);
+          return Promise.resolve(structuredClone(entry.json));
         },
         text() {
           return Promise.resolve(JSON.stringify(entry.json));

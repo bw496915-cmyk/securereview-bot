@@ -103,10 +103,11 @@ export function handlePolicyCommand(
     } else if (
       head &&
       !tokens[0]!.includes('=') &&
-      !PRESETS.includes(head as (typeof PRESETS)[number])
+      !PRESETS.includes(head as (typeof PRESETS)[number]) &&
+      tok === tokens[0]
     ) {
       // Unknown positional profile — handled via queryAuditPolicy validation below for friendly message
-      if (tok === tokens[0]) baseProfile = tok;
+      baseProfile = tok;
     }
   }
 

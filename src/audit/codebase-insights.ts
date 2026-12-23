@@ -211,18 +211,20 @@ export function scanSlowPatternsInText(relFile: string, code: string): SlowPatte
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? '';
-    if (relFile.startsWith('src/bot/') && !/^\s*(\/\/|\*)/.test(line)) {
-      if (/\b(readFileSync|writeFileSync|readdirSync)\s*\(/.test(line)) {
-        findings.push({
-          rule: 'blocking-sync-fs-in-bot',
-          severity: 'high',
-          file: relFile,
-          line: i + 1,
-          snippet: line.trim().slice(0, 120),
-          recommendation:
-            'Avoid blocking the Telegram bot event loop with sync fs calls — use node:fs/promises or Bun.file async I/O.',
-        });
-      }
+    if (
+      relFile.startsWith('src/bot/') &&
+      !/^\s*(\/\/|\*)/.test(line) &&
+      /\b(readFileSync|writeFileSync|readdirSync)\s*\(/.test(line)
+    ) {
+      findings.push({
+        rule: 'blocking-sync-fs-in-bot',
+        severity: 'high',
+        file: relFile,
+        line: i + 1,
+        snippet: line.trim().slice(0, 120),
+        recommendation:
+          'Avoid blocking the Telegram bot event loop with sync fs calls — use node:fs/promises or Bun.file async I/O.',
+      });
     }
 
     const incIdx = line.indexOf('.includes(');

@@ -385,9 +385,8 @@ function validateWagerQuery(args) {
     q[f] = f === 'to' && n.dateOnly ? n.date + 'T23:59:59.999' : n.ts;
   }
   if (q.from && q.to && q.from > q.to) bad('from', 'is after to');
-  if (args.limit != null) {
-    if (!Number.isInteger(args.limit) || args.limit < 1 || args.limit > 200)
-      bad('limit', 'must be an integer 1-200');
+  if (args.limit != null && (!Number.isInteger(args.limit) || args.limit < 1 || args.limit > 200)) {
+    bad('limit', 'must be an integer 1-200');
   }
   q.limit = args.limit ?? 50;
   return q;

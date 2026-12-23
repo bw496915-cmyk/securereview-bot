@@ -977,10 +977,8 @@ export function resolveProfileIdentity(
     const stem = canonicalKeyOf(q);
     if (dataset.legsByCanonical.has(stem)) canon = stem;
   }
-  if (!canon) {
-    // Bare stem query (e.g. a handle stem with no numeric suffix in the query itself).
-    if (dataset.legsByCanonical.has(q)) canon = q;
-  }
+  // Bare stem query (e.g. a handle stem with no numeric suffix in the query itself).
+  if (!canon && dataset.legsByCanonical.has(q)) canon = q;
   if (!canon) return { canonicalKey: null, identityIds: [], legs: [] };
   const allIds = dataset.canonicalIdentityIds.get(canon) ?? [canon];
   const identityIds = includeSiblings ? allIds : [q];

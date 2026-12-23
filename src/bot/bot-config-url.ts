@@ -34,7 +34,7 @@ export function resolveMiniappBaseUrl(env: EnvLike = process.env): string | null
     env.TELEGRAM_WEBAPP_URL?.trim() ||
     '';
   const cleaned = raw.replace(/\/+$/, '');
-  return cleaned ? cleaned : null;
+  return cleaned || null;
 }
 
 export async function readMiniAppApiKeyReadOnly(
