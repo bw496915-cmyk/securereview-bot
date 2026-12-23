@@ -100,3 +100,65 @@ describe('URLPattern route contracts', () => {
     expect(ROUTE_PATTERNS.brandShowcase.test({ pathname: '/brand/other' })).toBe(false);
   });
 });
+
+describe('route contract hardening', () => {
+  test('multi-dot domains split at the final extension only', () => {
+    expect(parseDomainBadgePath('/brand/domains/example.com.png')).toEqual({
+      domain: 'example.com',
+      ext: 'png',
+    });
+    expect(parseDomainBadgePath('/brand/domains/example.co.uk.webp')).toEqual({
+      domain: 'example.co.uk',
+      ext: 'webp',
+    });
+    expect(parseDomainBadgePath('/brand/domains/sub.example.com.jpg')).toEqual({
+      domain: 'sub.example.com',
+      ext: 'jpg',
+    });
+    expect(parseDomainBadgePath('/brand/domains/example.com')).toEqual({
+      domain: 'example.com',
+      ext: null,
+    });
+    expect(parseDomainBadgePath('/brand/domains/sub.example.co.uk')).toEqual({
+      domain: 'sub.example.co.uk',
+      ext: null,
+    });
+    expect(parseDomainBadgePath('/brand/domains/example.com.jpeg?size=256#x')).toEqual({
+      domain: 'example.com',
+      ext: 'jpeg',
+    });
+    expect(
+      ROUTE_PATTERNS.domainBadgeFile.test({ pathname: '/brand/domains/example.co.uk.webp' }),
+    ).toBe(true);
+  });
+
+  test('trailing dot, leading dot, invalid badge extensions, and executable suffixes are rejected', () => {
+    expect(parseDomainBadgePath('/brand/domains/example.com.')).toBeNull();
+    expect(parseDomainBadgePath('/brand/domains/.example.com.png')).toBeNull();
+    expect(parseDomainBadgePath('/brand/domains/bad.ext')).toBeNull();
+    expect(parseDomainBadgePath('/brand/domains/example.com.exe')).toBeNull();
+    expect(parseDomainBadgePath('/brand/domains/example.com.svg')).toBeNull();
+    expect(parseDomainBadgePath('/brand/domains/example.com.ico')).toBeNull();
+  });
+
+  test('encoded traversal and backslash variants are rejected before lookup', () => {
+    const unsafe = [
+      '/brand/domains/%2e%2e%2fsecret.png',
+      '/brand/domains/%2E%2E%2Fsecret.png',
+      '/brand/domains/%252e%252e%252fsecret.png',
+      '/brand/domains/..%5Csecret.png',
+      '/brand/domains/..\\secret.png',
+      'http://127.0.0.1:8787/brand/domains/%2e%2e%2fsecret.png',
+    ];
+    for (const input of unsafe) {
+      expect(parseDomainBadgePath(input)).toBeNull();
+    }
+
+    expect(parseReportPath('/reports/gsbuilder-dossiers/%2e%2e%2fsecret')).toBeNull();
+    expect(parseReportPath('/reports/gsbuilder-dossiers/%2E%2E%2Fsecret')).toBeNull();
+    expect(parseReportPath('/reports/gsbuilder-dossiers/%252e%252e%252fsecret')).toBeNull();
+    expect(parseReportPath('/reports/gsbuilder-dossiers/..%5Csecret')).toBeNull();
+    expect(parseReportPath('/reports/gsbuilder-dossiers/..\\secret')).toBeNull();
+    expect(parseReportPath('/reports/gsbuilder-dossiers/sub/../secret')).toBeNull();
+  });
+});

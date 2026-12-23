@@ -340,11 +340,24 @@ function parseOptionalQueryNumber(raw: string | null): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-function resolveBrandFormat(ext: string, queryFmt: string): BadgeImageFormat {
-  const rawFormat = ext || queryFmt || 'png';
-  if (rawFormat === 'jpg' || rawFormat === 'jpeg') return 'jpeg';
-  if (rawFormat === 'webp') return 'webp';
-  return 'png';
+function parseBrandFormat(value: string): BadgeImageFormat | null {
+  const raw = value.trim().toLowerCase();
+  if (raw === 'png') return 'png';
+  if (raw === 'jpg' || raw === 'jpeg') return 'jpeg';
+  if (raw === 'webp') return 'webp';
+  return null;
+}
+
+/**
+ * Explicitly supplied invalid query formats always fail (HTTP 400), even when
+ * a valid path extension exists. When both selectors are valid, the path
+ * extension wins; otherwise query format applies, then PNG is the default.
+ */
+function resolveBrandFormat(ext: string, queryFmt: string | null): BadgeImageFormat | null {
+  const fromQuery = queryFmt === null ? null : parseBrandFormat(queryFmt);
+  if (queryFmt !== null && !fromQuery) return null;
+  if (ext) return parseBrandFormat(ext);
+  return fromQuery ?? 'png';
 }
 
 function brandImageResponse(
@@ -493,7 +506,11 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
       }
       const ext = (iconMatch[1] ?? '').toLowerCase();
-      const format = resolveBrandFormat(ext, (url.searchParams.get('format') ?? '').toLowerCase());
+      const queryFormat = url.searchParams.has('format')
+        ? (url.searchParams.get('format') ?? '')
+        : null;
+      const format = resolveBrandFormat(ext, queryFormat);
+      if (!format) return json({ error: 'Invalid brand format' }, 400);
       const icon = await renderAppIconImage({
         format,
         size: parseOptionalQueryNumber(url.searchParams.get('size')),
@@ -573,10 +590,13 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         return new Response('Invalid domain badge path', { status: 400 });
       }
       const canonicalId = normalizeAuditDomain(parsed.domain) ?? parsed.domain;
-      const format = resolveBrandFormat(
-        parsed.ext ?? '',
-        (url.searchParams.get('format') ?? '').toLowerCase(),
-      );
+      const queryFormat = url.searchParams.has('format')
+        ? (url.searchParams.get('format') ?? '')
+        : null;
+      const format = resolveBrandFormat(parsed.ext ?? '', queryFormat);
+      if (!format) return json({ error: 'Invalid brand format' }, 400);
+      // renderDomainBadgeImage memoizes encoded bytes per domain/format/size. HEAD
+      // reuses those bytes for validators; brandImageResponse suppresses the body.
       const rendered = await renderDomainBadgeImage(canonicalId, {
         format,
         size: parseOptionalQueryNumber(url.searchParams.get('size')),

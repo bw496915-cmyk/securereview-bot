@@ -123,8 +123,11 @@ function normalizeExt(value: string | undefined): BrandImageExt | null {
 /** Rejects encoded traversal and path separators before any lookup happens. */
 function hasUnsafePathEncoding(pathname: string): boolean {
   if (pathname.includes('%') || pathname.includes('\\')) return true;
-  const lower = pathname.toLowerCase();
-  return lower.includes('%2e') || lower.includes('%2f') || lower.includes('%5c');
+  // URLPattern normalizes dot segments, so reject raw traversal segments first.
+  if (pathname.split('/').some((segment) => segment === '.' || segment === '..')) {
+    return true;
+  }
+  return false;
 }
 
 function isValidDomainName(domain: string): boolean {
