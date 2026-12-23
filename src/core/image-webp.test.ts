@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test';
-import { fetchImageAsWebp, validateRemoteImageUrl } from './image-webp.ts';
+import {
+  DEFAULT_MAX_IMAGE_PIXELS,
+  fetchImageAsWebp,
+  validateRemoteImageUrl,
+} from './image-webp.ts';
 import { renderAppIconImage } from '../audit/domain-art.ts';
 
 function mockFetchReturning(body: Uint8Array, status = 200, headers: Record<string, string> = {}) {
@@ -43,6 +47,7 @@ describe('fetchImageAsWebp (Bun.Image fetch -> Uint8Array -> webp)', () => {
   });
 
   test('fetchImageAsWebp transcodes fetched bytes to verified WebP via Bun.Image with redirect:error & timeout signal', async () => {
+    expect(DEFAULT_MAX_IMAGE_PIXELS).toBe(4096 * 4096);
     const icon = (await renderAppIconImage({ format: 'png', size: 256 })).bytes;
     const mock = mockFetchReturning(icon, 200, { 'content-type': 'image/png' });
     const r = await fetchImageAsWebp('https://cdn.example.com/icon.png', {

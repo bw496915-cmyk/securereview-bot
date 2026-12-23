@@ -3,6 +3,9 @@
  *   const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
  *   const webp = await new Bun.Image(bytes).webp().bytes();
  *
+ * Simplified native response decoding per Bun's Response.bytes():
+ *   const img = new Bun.Image(await res.bytes(), { maxPixels: 4096 * 4096 });
+ *
  * Hardened defaults for untrusted remote URLs (no silent fallbacks):
  * - HTTPS required unless `allowHttp: true`; embedded userinfo credentials rejected.
  * - Loopback / RFC1918 private / link-local metadata hosts rejected unless `allowPrivateHosts: true`.
@@ -10,6 +13,8 @@
  * - `AbortSignal.timeout` request timeout, max compressed byte cap, and Bun.Image `maxPixels` cap
  *   (checked before pixel allocation to reject decompression bombs).
  */
+
+export const DEFAULT_MAX_IMAGE_PIXELS = 4096 * 4096;
 
 export interface FetchWebpOptions {
   width?: number;
@@ -98,7 +103,7 @@ export async function fetchImageAsWebp(
     options.allowPrivateHosts ?? false,
   );
   const maxBytes = options.maxBytes ?? 8 * 1024 * 1024;
-  const maxPixels = options.maxPixels ?? 16_000_000; // 16 MP (~64 MiB RGBA) vs Bun's ~1 GiB default
+  const maxPixels = options.maxPixels ?? DEFAULT_MAX_IMAGE_PIXELS; // 4096*4096 (~67 MiB RGBA) vs Bun's ~1 GiB default
   if (!Number.isInteger(maxBytes) || maxBytes < 1)
     throw new Error('maxBytes must be a positive integer');
   if (!Number.isInteger(maxPixels) || maxPixels < 1) {
@@ -134,7 +139,7 @@ export async function fetchImageAsWebp(
     throw new Error(`Image Content-Length ${declaredLen} exceeds maxBytes=${maxBytes}`);
   }
 
-  const bytes = new Uint8Array(await res.arrayBuffer());
+  const bytes = await res.bytes();
   if (bytes.byteLength === 0) throw new Error('Fetched image body is empty (0 bytes)');
   if (bytes.byteLength > maxBytes) {
     throw new Error(`Fetched image byte length ${bytes.byteLength} exceeds maxBytes=${maxBytes}`);

@@ -29,12 +29,12 @@
     "modules": 175,
     "sourceModules": 128,
     "testModules": 47,
-    "totalExportedSymbols": 1020,
+    "totalExportedSymbols": 1021,
     "localFunctions": 488,
     "classes": 10,
     "interfaces": 289,
     "typeAliases": 87,
-    "constExports": 66,
+    "constExports": 67,
     "brandedTypes": 16,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 3,
@@ -11035,7 +11035,7 @@
       "path": "src/core/image-webp.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 115,
+      "lineCount": 120,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -11060,15 +11060,21 @@
       "path": "src/core/image-webp.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 165,
+      "lineCount": 170,
       "isTest": false,
       "exportNames": [
+        "DEFAULT_MAX_IMAGE_PIXELS",
         "FetchWebpOptions",
         "FetchWebpResult",
         "fetchImageAsWebp",
         "validateRemoteImageUrl"
       ],
       "symbols": [
+        {
+          "name": "DEFAULT_MAX_IMAGE_PIXELS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
         {
           "name": "FetchWebpOptions",
           "kind": "interface",

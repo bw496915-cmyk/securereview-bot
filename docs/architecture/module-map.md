@@ -9,9 +9,9 @@
 | Metric | Value |
 | --- | --- |
 | Modules scanned | 175 (128 source, 47 test) |
-| Exported symbols (incl. re-exports) | 1020 |
+| Exported symbols (incl. re-exports) | 1021 |
 | Local exported functions / classes | 488 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 289 · 87 · 66 |
+| Exported interfaces / type aliases / consts | 289 · 87 · 67 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **3** |
@@ -406,8 +406,8 @@ _None._
 | `src/core/artifact-provenance.ts` | 66 | f:6 · I:3 (total 9) | 6 / 0 | `ArtifactProvenanceInfo`, `buildArtifactTarGz` |
 | `src/core/coerce.test.ts` | 31 | — (total 0) | 0 / 1 | — |
 | `src/core/coerce.ts` | 25 | f:3 (total 3) | 24 / 0 | — |
-| `src/core/image-webp.test.ts` | 115 | — (total 0) | 0 / 2 | — |
-| `src/core/image-webp.ts` | 165 | f:2 · I:2 (total 4) | 1 / 0 | — |
+| `src/core/image-webp.test.ts` | 120 | — (total 0) | 0 / 2 | — |
+| `src/core/image-webp.ts` | 170 | f:2 · I:2 · K:1 (total 5) | 1 / 0 | — |
 | `src/core/r2-cas-publish.ts` | 92 | f:3 · I:2 (total 5) | 2 / 0 | — |
 | `src/core/static-glob.test.ts` | 199 | — (total 0) | 0 / 1 | — |
 | `src/core/static-glob.ts` | 83 | f:4 · T:2 (total 6) | 1 / 0 | — |
