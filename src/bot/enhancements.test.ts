@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { handleMcpCommandAsync, mcpStatusResponse } from './mcp-commands.ts';
@@ -208,6 +208,10 @@ describe('Sibling sub-account handles & Mini App API key auth', () => {
 
   test('Mini App enforces API key on /api and /reports (header or api_key query), leaving shell HTML public', async () => {
     const store = await loadTestStore();
+    const reportDir = await mkdtemp(join(tmpdir(), 'miniapp-key-reports-'));
+    await mkdir(join(reportDir, 'fantasy402'), { recursive: true });
+    await writeFile(join(reportDir, 'fantasy402', 'index.html'), '<html>fantasy402</html>');
+    store.outDir = reportDir;
     let ran = 0;
     const key = 'unit-test-miniapp-key-98765';
     const handler = createMiniAppFetchHandler({

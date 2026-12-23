@@ -527,6 +527,7 @@ describe('MCP bot commands', () => {
 describe('Mini App MCP endpoints', () => {
   test('returns MCP catalog and serves safe DeepWiki Q&A', async () => {
     const store = await loadTestStore();
+    store.snapshotUpdatedAt = '2026-12-22T20:00:00.000Z';
     const fetchImpl = makeRpcFetch({
       toolResult: (name) => ({
         content: [{ type: 'text', text: JSON.stringify({ result: 'answer from ' + name }) }],
