@@ -70,6 +70,92 @@ describe('manager-tools v2.1-deep supplement normalizers', () => {
     ]);
   });
 
+  test('extractWarehouseLineSnapshots parses real upstream price1/price2/price3 and sID/lID format', () => {
+    const result = extractWarehouseLineSnapshots({
+      '12345': [
+        {
+          sID: 1,
+          lID: 77,
+          platformWagerType: 1,
+          period: 'M',
+          figure: '0',
+          price1: 2.4,
+          price2: 3.1,
+          price3: 2.85,
+        },
+        {
+          sportId: 2,
+          leagueId: 9,
+          platformWagerType: 5,
+          period: 'Game',
+          figure: '-4.5',
+          price1: 1.91,
+          price2: 1.91,
+          price3: 0,
+        },
+      ],
+    });
+
+    expect(result.eventCount).toBe(1);
+    expect(result.snapshots).toEqual([
+      {
+        eventId: '12345',
+        sportId: asSportId(1)!,
+        leagueId: asLeagueId(77)!,
+        marketId: '1',
+        period: 'M',
+        selection: '1',
+        line: 0,
+        odds: 2.4,
+        source: 'eventsWarehouse:getLines',
+      },
+      {
+        eventId: '12345',
+        sportId: asSportId(1)!,
+        leagueId: asLeagueId(77)!,
+        marketId: '1',
+        period: 'M',
+        selection: '2',
+        line: 0,
+        odds: 3.1,
+        source: 'eventsWarehouse:getLines',
+      },
+      {
+        eventId: '12345',
+        sportId: asSportId(1)!,
+        leagueId: asLeagueId(77)!,
+        marketId: '1',
+        period: 'M',
+        selection: '3',
+        line: 0,
+        odds: 2.85,
+        source: 'eventsWarehouse:getLines',
+      },
+      {
+        eventId: '12345',
+        sportId: asSportId(2)!,
+        leagueId: asLeagueId(9)!,
+        marketId: '5',
+        period: 'Game',
+        selection: '1',
+        line: -4.5,
+        odds: 1.91,
+        source: 'eventsWarehouse:getLines',
+      },
+      {
+        eventId: '12345',
+        sportId: asSportId(2)!,
+        leagueId: asLeagueId(9)!,
+        marketId: '5',
+        period: 'Game',
+        selection: '2',
+        line: -4.5,
+        odds: 1.91,
+        source: 'eventsWarehouse:getLines',
+      },
+    ]);
+  });
+
   test('extracts botDelay, partnerRatingTranches, playerRatings, groupSettings, and reportPeriods', () => {
     expect(
       extractBotDelayPolicies({

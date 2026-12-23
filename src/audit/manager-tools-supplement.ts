@@ -144,8 +144,8 @@ export function extractWarehouseLineSnapshots(raw: unknown): {
     const eventId = readText(item.eventId).trim() || fallbackEventId;
     if (!eventId) return;
 
-    const sportId = asSportId(item.sportId) ?? fallbackSportId;
-    const leagueId = asLeagueId(item.leagueId) ?? fallbackLeagueId;
+    const sportId = asSportId(item.sportId ?? item.sID) ?? fallbackSportId;
+    const leagueId = asLeagueId(item.leagueId ?? item.lID) ?? fallbackLeagueId;
     const marketId =
       readText(item.marketId).trim() || readText(item.platformWagerType).trim() || '';
     const period = readText(item.period).trim() || readText(item.periodId).trim() || '';
@@ -156,7 +156,7 @@ export function extractWarehouseLineSnapshots(raw: unknown): {
         ? capturedAtRaw
         : undefined;
 
-    const priceCandidates: Array<{ selection: string; odds: number | null }> = [];
+    const priceCandidates: Array<{ selection: string; odds: number }> = [];
     if (Array.isArray(item.prices)) {
       for (const entry of item.prices) {
         if (!isPlainRecord(entry)) continue;
@@ -167,6 +167,17 @@ export function extractWarehouseLineSnapshots(raw: unknown): {
           readText(entry.oddsId).trim() ||
           '';
         if (odds !== null && odds > 1) priceCandidates.push({ selection: sel, odds });
+      }
+    } else if ('price1' in item || 'price2' in item || 'price3' in item) {
+      // Exact upstream `eventsWarehouse/getLines.php` wire format: price1/price2/price3 -> oddsId 1/2/3.
+      const slots: ReadonlyArray<readonly [unknown, string]> = [
+        [item.price1, '1'],
+        [item.price2, '2'],
+        [item.price3, '3'],
+      ];
+      for (const [rawOdds, oddsId] of slots) {
+        const odds = optionalFinite(rawOdds);
+        if (odds !== null && odds > 1) priceCandidates.push({ selection: oddsId, odds });
       }
     } else {
       const directOdds = optionalFinite(
@@ -193,7 +204,7 @@ export function extractWarehouseLineSnapshots(raw: unknown): {
         period,
         selection: candidate.selection,
         ...(line !== null ? { line } : {}),
-        odds: candidate.odds!,
+        odds: candidate.odds,
         ...(capturedAt !== undefined ? { capturedAt } : {}),
         source: 'eventsWarehouse:getLines',
       });
@@ -209,7 +220,10 @@ export function extractWarehouseLineSnapshots(raw: unknown): {
       const rows = unwrapArray(payload, ['lines', 'rows', 'items', 'markets']);
       if (rows.length > 0) {
         for (const item of rows) pushLine(eventId, item, evSportId, evLeagueId);
-      } else if (isPlainRecord(payload) && ('odds' in payload || 'prices' in payload)) {
+      } else if (
+        isPlainRecord(payload) &&
+        ('odds' in payload || 'prices' in payload || 'price1' in payload || 'price2' in payload)
+      ) {
         pushLine(eventId, payload, evSportId, evLeagueId);
       }
     }
