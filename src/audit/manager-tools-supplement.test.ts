@@ -5,6 +5,7 @@ import {
   asSportId,
   extractBotDelayPolicies,
   extractGroupSettings,
+  extractGroupSettingSchemas,
   extractPartnerRatingTranches,
   extractPlayerRatings,
   extractReportPeriods,
@@ -199,6 +200,7 @@ describe('manager-tools v2.1-deep supplement normalizers', () => {
       ratingTranches: 0,
       playerRatings: 0,
       groupSettings: 0,
+      groupSettingSchemas: 0,
       reportPeriods: 0,
       hasPartnerConfig: false,
     });
@@ -222,6 +224,7 @@ describe('manager-tools v2.1-deep supplement normalizers', () => {
       ratingTranches: 1,
       playerRatings: 1,
       groupSettings: 1,
+      groupSettingSchemas: 0,
       reportPeriods: 2,
       hasPartnerConfig: true,
     });
@@ -253,5 +256,39 @@ describe('manager-tools v2.1-deep supplement normalizers', () => {
       [asSportId(4)!, asLeagueId(88)!, '1', 2.2],
       [asSportId(4)!, asLeagueId(88)!, '2', 1.7],
     ]);
+  });
+
+  test('handles live 2026-12-23 array partnerConfig and groups/settings schema definitions', () => {
+    const liveSettings = [
+      {
+        name: 'maxBet',
+        dataType: 'INT',
+        defaultValue: 500,
+        comment: null,
+        settings: { groupBy: 'limits', order: 1 },
+      },
+    ];
+    expect(extractGroupSettings(liveSettings)).toEqual([]);
+    expect(extractGroupSettingSchemas(liveSettings)).toEqual([
+      {
+        name: 'maxBet',
+        dataType: 'INT',
+        defaultValue: 500,
+        comment: null,
+        groupBy: 'limits',
+        order: 1,
+      },
+    ]);
+
+    const normalized = normalizeManagerToolsSupplement({
+      partnerConfig: [{ id: '118', name: 'SamplePartner', allow: '1' }],
+      groupSettings: liveSettings,
+      reportPeriods: ['2026-W51', '2026-W52'],
+    });
+    expect(normalized.partnerConfig).toEqual({ id: '118', name: 'SamplePartner', allow: '1' });
+    expect(normalized.summary.hasPartnerConfig).toBe(true);
+    expect(normalized.summary.groupSettings).toBe(0);
+    expect(normalized.summary.groupSettingSchemas).toBe(1);
+    expect(normalized.summary.reportPeriods).toBe(2);
   });
 });

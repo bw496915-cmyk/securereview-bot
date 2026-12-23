@@ -54,6 +54,19 @@ export interface GroupSettingRow {
   readonly isSle: boolean;
 }
 
+/**
+ * Live `GET /manager-tools/groups/settings/` schema row (`sample-confirmed` 2026-12-23):
+ * returns 51 setting-definition records, NOT per-group rows (`/manager-tools/groups/`).
+ */
+export interface GroupSettingSchemaRow {
+  readonly name: string;
+  readonly dataType: string;
+  readonly defaultValue: unknown;
+  readonly comment: string | null;
+  readonly groupBy: string;
+  readonly order: number | null;
+}
+
 export interface ManagerToolsSupplementSummary {
   readonly warehouseEvents: number;
   readonly warehouseSnapshots: number;
@@ -61,6 +74,7 @@ export interface ManagerToolsSupplementSummary {
   readonly ratingTranches: number;
   readonly playerRatings: number;
   readonly groupSettings: number;
+  readonly groupSettingSchemas: number;
   readonly reportPeriods: number;
   readonly hasPartnerConfig: boolean;
 }
@@ -74,6 +88,7 @@ export interface NormalizedManagerToolsSupplement {
   readonly playerRatingsByGroup: Map<string, PlayerRatingRuleRow>;
   readonly groupSettings: GroupSettingRow[];
   readonly groupSettingsById: Map<string, GroupSettingRow>;
+  readonly groupSettingSchemas: GroupSettingSchemaRow[];
   readonly reportPeriods: string[];
   readonly partnerConfig: Record<string, unknown> | null;
   readonly summary: ManagerToolsSupplementSummary;
@@ -292,6 +307,8 @@ export function extractGroupSettings(raw: unknown): GroupSettingRow[] {
   const out: GroupSettingRow[] = [];
   for (const item of rows) {
     if (!isPlainRecord(item)) continue;
+    // Skip setting-schema definitions returned by live GET /manager-tools/groups/settings/.
+    if ('dataType' in item) continue;
     const groupId = readText(item.groupId ?? item.id).trim();
     const groupName = readText(item.groupName ?? item.name).trim();
     if (!groupId && !groupName) continue;
@@ -301,6 +318,27 @@ export function extractGroupSettings(raw: unknown): GroupSettingRow[] {
       kind: readText(item.kind).trim(),
       isTemplate: optionalBool(item.isTemplate) ?? false,
       isSle: optionalBool(item.isSLE ?? item.isSle) ?? false,
+    });
+  }
+  return out;
+}
+
+export function extractGroupSettingSchemas(raw: unknown): GroupSettingSchemaRow[] {
+  const rows = unwrapArray(raw, ['settings', 'rows', 'items']);
+  const out: GroupSettingSchemaRow[] = [];
+  for (const item of rows) {
+    if (!isPlainRecord(item) || !('dataType' in item)) continue;
+    const name = readText(item.name).trim();
+    const dataType = readText(item.dataType).trim();
+    if (!name || !dataType) continue;
+    const meta = isPlainRecord(item.settings) ? item.settings : null;
+    out.push({
+      name,
+      dataType,
+      defaultValue: item.defaultValue ?? null,
+      comment: typeof item.comment === 'string' ? item.comment : null,
+      groupBy: meta ? readText(meta.groupBy).trim() : '',
+      order: meta ? optionalFinite(meta.order) : null,
     });
   }
   return out;
@@ -331,12 +369,16 @@ export function normalizeManagerToolsSupplement(bundle: unknown): NormalizedMana
   const ratingTranches = extractPartnerRatingTranches(rec.partnerRatingTranches);
   const playerRatings = extractPlayerRatings(rec.playerRatings);
   const groupSettings = extractGroupSettings(rec.groupSettings);
+  const groupSettingSchemas = extractGroupSettingSchemas(rec.groupSettings);
   const reportPeriods = extractReportPeriods(rec.reportPeriods);
-  const partnerConfig = isPlainRecord(rec.partnerConfig)
-    ? isPlainRecord(rec.partnerConfig.r)
-      ? rec.partnerConfig.r
-      : rec.partnerConfig
-    : null;
+  // Live GET /manager-tools/partnerConfig/ returns array[1]: [{ id: "118", name, allow: "1" }].
+  let partnerConfig: Record<string, unknown> | null = null;
+  if (Array.isArray(rec.partnerConfig)) {
+    const first: unknown = rec.partnerConfig[0];
+    partnerConfig = isPlainRecord(first) ? first : null;
+  } else if (isPlainRecord(rec.partnerConfig)) {
+    partnerConfig = isPlainRecord(rec.partnerConfig.r) ? rec.partnerConfig.r : rec.partnerConfig;
+  }
 
   const botDelayByGroup = new Map<string, BotDelayPolicyRow>();
   for (const row of botDelay) {
@@ -365,6 +407,7 @@ export function normalizeManagerToolsSupplement(bundle: unknown): NormalizedMana
     playerRatingsByGroup,
     groupSettings,
     groupSettingsById,
+    groupSettingSchemas,
     reportPeriods,
     partnerConfig,
     summary: {
@@ -374,6 +417,7 @@ export function normalizeManagerToolsSupplement(bundle: unknown): NormalizedMana
       ratingTranches: ratingTranches.length,
       playerRatings: playerRatings.length,
       groupSettings: groupSettings.length,
+      groupSettingSchemas: groupSettingSchemas.length,
       reportPeriods: reportPeriods.length,
       hasPartnerConfig: partnerConfig !== null && Object.keys(partnerConfig).length > 0,
     },
