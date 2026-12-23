@@ -176,6 +176,77 @@ export function layerForPath(relPath: string): { area: string; layer: string } {
   return { area: 'root', layer: 'entrypoints' };
 }
 
+type ScannedImport = ReturnType<Bun.Transpiler['scan']>['imports'][number];
+
+const STATIC_MODULE_KINDS: ReadonlySet<string> = new Set([
+  'import-statement',
+  'require-call',
+  'require-resolve',
+]);
+
+export interface ClassifiedImports {
+  localImports: string[];
+  dynamicLocalImports: string[];
+  externalImports: string[];
+  assetRefs: string[];
+}
+
+/**
+ * Classifies imports by Bun.Transpiler Import['kind']:
+ * - static module edges: import-statement, require-call, require-resolve
+ * - lazy edges: dynamic-import (kept separate from static cycle detection)
+ * - non-module asset refs: import-rule, url-token (tracked separately from external packages)
+ * Note: Bun Transpiler.scan already omits type-only imports/exports.
+ */
+export function classifyImports(
+  imports: readonly ScannedImport[],
+  fromFile: string,
+  knownIds: ReadonlySet<string>,
+): ClassifiedImports {
+  const localImports = new Set<string>();
+  const dynamicLocalImports = new Set<string>();
+  const externalImports = new Set<string>();
+  const assetRefs = new Set<string>();
+
+  for (const imp of imports) {
+    const kind = String(imp.kind);
+    if (kind === 'import-rule' || kind === 'url-token') {
+      assetRefs.add(imp.path);
+      continue;
+    }
+    const local = resolveLocalImport(fromFile, imp.path, knownIds);
+    if (kind === 'dynamic-import') {
+      if (local) dynamicLocalImports.add(local);
+      else externalImports.add(imp.path);
+    } else if (STATIC_MODULE_KINDS.has(kind)) {
+      if (local) localImports.add(local);
+      else externalImports.add(imp.path);
+    } else {
+      // internal / entry-point kinds are bundler bookkeeping, not user module edges.
+      if (!local && imp.path.startsWith('.') === false && kind === 'import-statement') {
+        externalImports.add(imp.path);
+      }
+    }
+  }
+  return {
+    localImports: [...localImports].sort(),
+    dynamicLocalImports: [...dynamicLocalImports].sort(),
+    externalImports: [...externalImports].sort(),
+    assetRefs: [...assetRefs].sort(),
+  };
+}
+
+/**
+ * Fast import-only scan via Bun.Transpiler.scanImports.
+ * Per Bun docs, scanImports is faster on large files (especially when exports are not needed)
+ * but "marginally less accurate due to its performance optimizations" — use for quick fan-out checks,
+ * not as the source of truth for authoritative export maps.
+ */
+export function scanImportsFast(code: string): Array<{ path: string; kind: string }> {
+  const t = new Bun.Transpiler({ loader: 'ts' });
+  return t.scanImports(code).map((i) => ({ path: i.path, kind: String(i.kind) }));
+}
+
 export function resolveLocalImport(
   fromFile: string,
   spec: string,
@@ -749,17 +820,7 @@ export async function generateModuleMap(
     }
     starMap.set(id, starReExports);
 
-    const localImports: string[] = [];
-    const dynamicLocalImports: string[] = [];
-    const externalImports: string[] = [];
-    for (const imp of scan.imports) {
-      const local = resolveLocalImport(f, imp.path, knownIds);
-      if (imp.kind === 'dynamic-import') {
-        if (local) dynamicLocalImports.push(local);
-        else externalImports.push(imp.path);
-      } else if (local) localImports.push(local);
-      else externalImports.push(imp.path);
-    }
+    const classified = classifyImports(scan.imports, f, knownIds);
 
     // Private top-level helpers (unexported functions) for duplication analysis
     for (const m of code.matchAll(/(?:^|\n)\s{0,2}function\s+([A-Za-z_$][\w$]*)\s*\(/g)) {
@@ -796,11 +857,11 @@ export async function generateModuleMap(
       exportNames: allExports,
       symbols,
       starReExports,
-      localImports: [...new Set(localImports)].sort(),
-      dynamicLocalImports: [...new Set(dynamicLocalImports)].sort(),
-      externalImports: [...new Set(externalImports)].sort(),
+      localImports: classified.localImports,
+      dynamicLocalImports: classified.dynamicLocalImports,
+      externalImports: classified.externalImports,
       fanIn: 0,
-      fanOut: localImports.length,
+      fanOut: classified.localImports.length,
       brandingSymbols: brandingSymbols.sort(),
     });
   }

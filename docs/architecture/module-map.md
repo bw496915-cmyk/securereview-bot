@@ -8,9 +8,9 @@
 | Metric                                                                   | Value                      |
 | ------------------------------------------------------------------------ | -------------------------- |
 | Modules scanned                                                          | 152 (112 source, 40 test)  |
-| Exported symbols (incl. re-exports)                                      | 937                        |
-| Local exported functions / classes                                       | 447 functions · 10 classes |
-| Exported interfaces / type aliases / consts                              | 277 · 78 · 61              |
+| Exported symbols (incl. re-exports)                                      | 940                        |
+| Local exported functions / classes                                       | 449 functions · 10 classes |
+| Exported interfaces / type aliases / consts                              | 278 · 78 · 61              |
 | Nominal branded types (Brand<T, Tag>)                                    | 16                         |
 | Visual branding / palette symbols                                        | 21                         |
 | Exact exported-definition collisions                                     | **11**                     |
@@ -217,16 +217,16 @@ _None._
 | `src/audit/config.ts`                        | 17    | f:1 · K:1 (total 2)                                        | 6 / 0            | —                                                                   |
 | `src/audit/csv.ts`                           | 25    | f:1 (total 1)                                              | 6 / 0            | —                                                                   |
 | `src/audit/customer-audit.test.ts`           | 456   | — (total 0)                                                | 0 / 2            | —                                                                   |
-| `src/audit/customer-audit.ts`                | 990   | f:7 · I:9 · T:2 · K:3 (total 21)                           | 10 / 5           | —                                                                   |
+| `src/audit/customer-audit.ts`                | 990   | f:7 · I:9 · T:2 · K:3 (total 21)                           | 10 / 4           | —                                                                   |
 | `src/audit/domain-adapters.test.ts`          | 151   | — (total 0)                                                | 0 / 3            | —                                                                   |
 | `src/audit/domain-art.test.ts`               | 186   | — (total 0)                                                | 0 / 4            | —                                                                   |
 | `src/audit/domain-art.ts`                    | 422   | f:7 · I:1 · T:1 · K:2 (total 11)                           | 6 / 1            | `APP_ICON_SIZES`, `BRAND_BADGE_SIZES`, `clampBrandImageSize` … (+1) |
 | `src/audit/domain-branding.test.ts`          | 91    | — (total 0)                                                | 0 / 4            | —                                                                   |
-| `src/audit/domains.ts`                       | 221   | f:12 · T:2 · K:6 · R:15 (total 35)                         | 21 / 5           | `AUDIT_DOMAIN_BRANDING`, `DomainBranding`, `HexColor` … (+4)        |
+| `src/audit/domains.ts`                       | 221   | f:12 · T:2 · K:6 · R:15 (total 35)                         | 21 / 4           | `AUDIT_DOMAIN_BRANDING`, `DomainBranding`, `HexColor` … (+4)        |
 | `src/audit/evidence.ts`                      | 242   | f:2 · I:2 (total 4)                                        | 2 / 2            | —                                                                   |
 | `src/audit/extra-checks.ts`                  | 534   | f:12 (total 12)                                            | 2 / 0            | —                                                                   |
 | `src/audit/fantasy402.test.ts`               | 372   | — (total 0)                                                | 0 / 3            | —                                                                   |
-| `src/audit/fantasy402.ts`                    | 1321  | f:10 · I:4 · T:5 · K:5 (total 24)                          | 13 / 3           | —                                                                   |
+| `src/audit/fantasy402.ts`                    | 1321  | f:10 · I:4 · T:5 · K:5 (total 24)                          | 13 / 2           | —                                                                   |
 | `src/audit/forensics.ts`                     | 519   | f:3 · I:3 (total 6)                                        | 2 / 3            | —                                                                   |
 | `src/audit/html.ts`                          | 7147  | f:5 · I:1 (total 6)                                        | 7 / 5            | —                                                                   |
 | `src/audit/linkage.ts`                       | 720   | f:4 · I:5 · T:1 (total 10)                                 | 6 / 3            | —                                                                   |
@@ -253,7 +253,7 @@ _None._
 | `src/audit/statistics.ts`                    | 176   | f:3 · I:1 (total 4)                                        | 2 / 2            | —                                                                   |
 | `src/audit/summary-reconciliation.ts`        | 257   | f:1 · I:2 (total 3)                                        | 2 / 1            | —                                                                   |
 | `src/audit/types.ts`                         | 632   | I:24 · T:2 (total 26)                                      | 0 / 0            | —                                                                   |
-| `src/audit/winner-breakdowns.ts`             | 1181  | f:8 · I:7 · T:2 · K:3 (total 20)                           | 5 / 5            | —                                                                   |
+| `src/audit/winner-breakdowns.ts`             | 1181  | f:8 · I:7 · T:2 · K:3 (total 20)                           | 5 / 4            | —                                                                   |
 
 ### `audit-lookalikes` (3 modules)
 
@@ -296,8 +296,8 @@ _None._
 | Module path                                         | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols                             |
 | --------------------------------------------------- | ----- | ---------------------------------------------------------- | ---------------- | -------------------------------------------- |
 | `scripts/benchmark.ts`                              | 327   | f:3 · I:1 · T:1 · K:1 (total 6)                            | 0 / 5            | —                                            |
-| `scripts/build-module-map.test.ts`                  | 144   | — (total 0)                                                | 0 / 1            | —                                            |
-| `scripts/build-module-map.ts`                       | 947   | f:11 · I:6 · T:1 (total 18)                                | 1 / 1            | —                                            |
+| `scripts/build-module-map.test.ts`                  | 183   | — (total 0)                                                | 0 / 1            | —                                            |
+| `scripts/build-module-map.ts`                       | 1008  | f:13 · I:7 · T:1 (total 21)                                | 1 / 1            | —                                            |
 | `scripts/check-coverage.test.ts`                    | 37    | — (total 0)                                                | 0 / 1            | —                                            |
 | `scripts/check-coverage.ts`                         | 96    | f:3 · I:2 (total 5)                                        | 1 / 0            | —                                            |
 | `scripts/cloudflare/bookdeskops-mcp.worker.test.ts` | 273   | — (total 0)                                                | 0 / 0            | —                                            |
@@ -311,8 +311,8 @@ _None._
 | Module path                        | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | ---------------------------------- | ----- | ---------------------------------------------------------- | ---------------- | ---------------- |
 | `src/bot/format-anomalies.ts`      | 284   | f:2 · I:1 (total 3)                                        | 2 / 2            | —                |
-| `src/bot/format-customer-audit.ts` | 596   | f:1 (total 1)                                              | 3 / 4            | —                |
-| `src/bot/format-fantasy402.ts`     | 618   | f:4 (total 4)                                              | 3 / 4            | —                |
+| `src/bot/format-customer-audit.ts` | 596   | f:1 (total 1)                                              | 3 / 3            | —                |
+| `src/bot/format-fantasy402.ts`     | 618   | f:4 (total 4)                                              | 3 / 3            | —                |
 | `src/bot/format-markets.ts`        | 311   | f:5 · I:1 (total 6)                                        | 3 / 3            | —                |
 | `src/bot/format-models.ts`         | 218   | f:4 (total 4)                                              | 1 / 2            | —                |
 | `src/bot/format-network.ts`        | 296   | f:3 (total 3)                                              | 1 / 5            | —                |
@@ -321,7 +321,7 @@ _None._
 | `src/bot/format-policy.ts`         | 175   | f:1 (total 1)                                              | 1 / 4            | —                |
 | `src/bot/format-profiling.ts`      | 1000  | f:3 (total 3)                                              | 1 / 5            | —                |
 | `src/bot/format-summary.ts`        | 238   | f:4 · K:1 (total 5)                                        | 3 / 2            | —                |
-| `src/bot/format-winners.ts`        | 367   | f:1 (total 1)                                              | 1 / 3            | —                |
+| `src/bot/format-winners.ts`        | 367   | f:1 (total 1)                                              | 1 / 2            | —                |
 
 ### `bot-handlers-core` (31 modules)
 
@@ -329,7 +329,7 @@ _None._
 | ------------------------------------ | ----- | ---------------------------------------------------------- | ---------------- | ------------------------------------------ |
 | `src/bot/audit-bot.test.ts`          | 615   | — (total 0)                                                | 0 / 6            | —                                          |
 | `src/bot/audit-commands.ts`          | 544   | f:2 (total 2)                                              | 3 / 10           | —                                          |
-| `src/bot/audit-handlers.ts`          | 3366  | f:2 · K:3 · R:6 (total 11)                                 | 17 / 14          | —                                          |
+| `src/bot/audit-handlers.ts`          | 3366  | f:2 · K:3 · R:6 (total 11)                                 | 17 / 13          | —                                          |
 | `src/bot/audit-telegram.ts`          | 4     | R:3 (total 3)                                              | 4 / 2            | —                                          |
 | `src/bot/audit-workspace.ts`         | 198   | f:1 · C:1 · I:1 · T:1 (total 4)                            | 2 / 3            | —                                          |
 | `src/bot/bot-types.ts`               | 58    | I:5 (total 5)                                              | 0 / 0            | —                                          |
@@ -353,8 +353,8 @@ _None._
 | `src/bot/profiling-bot.test.ts`      | 57    | — (total 0)                                                | 0 / 2            | —                                          |
 | `src/bot/quick-batch.test.ts`        | 134   | — (total 0)                                                | 0 / 5            | —                                          |
 | `src/bot/telegram-bot.ts`            | 388   | f:1 · C:1 (total 2)                                        | 1 / 7            | `startTelegramBot`                         |
-| `src/bot/telegram-client.ts`         | 242   | C:1 · I:8 · T:1 · R:2 (total 12)                           | 2 / 3            | —                                          |
-| `src/bot/telegram-transport.test.ts` | 124   | — (total 0)                                                | 0 / 8            | —                                          |
+| `src/bot/telegram-client.ts`         | 242   | C:1 · I:8 · T:1 · R:2 (total 12)                           | 2 / 1            | —                                          |
+| `src/bot/telegram-transport.test.ts` | 130   | — (total 0)                                                | 0 / 8            | —                                          |
 | `src/bot/telegram-transport.ts`      | 146   | f:1 · C:2 · I:1 (total 4)                                  | 5 / 0            | —                                          |
 | `src/bot/telegram.ts`                | 106   | f:1 · I:10 · R:1 (total 12)                                | 1 / 1            | —                                          |
 | `src/bot/winner-breakdowns.test.ts`  | 549   | — (total 0)                                                | 0 / 7            | —                                          |
@@ -364,7 +364,7 @@ _None._
 | Module path                             | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --------------------------------------- | ----- | ---------------------------------------------------------- | ---------------- | ---------------- |
 | `src/bot/automation-formats.test.ts`    | 490   | — (total 0)                                                | 0 / 3            | —                |
-| `src/bot/automation-telegram-client.ts` | 120   | C:1 · R:3 (total 4)                                        | 2 / 2            | —                |
+| `src/bot/automation-telegram-client.ts` | 120   | C:1 · R:3 (total 4)                                        | 2 / 1            | —                |
 | `src/bot/automation.test.ts`            | 148   | — (total 0)                                                | 0 / 2            | —                |
 | `src/bot/automation.ts`                 | 467   | f:8 · I:7 (total 15)                                       | 4 / 2            | —                |
 | `src/bot/instance-lock.test.ts`         | 262   | — (total 0)                                                | 0 / 1            | —                |

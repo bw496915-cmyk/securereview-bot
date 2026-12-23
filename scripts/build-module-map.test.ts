@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import {
   classifyModuleSymbols,
   extractTypeOnlyExportNames,
+  classifyImports,
+  scanImportsFast,
   findCaseInsensitiveCollisions,
   findCycles,
   findExactDefinitionCollisions,
@@ -139,5 +141,42 @@ describe('static vs lazy dynamic cycle separation', () => {
     const c = { ...rec('src/c', []), localImports: ['src/a'] };
     expect(findCycles([a, b, c], false)).toHaveLength(0);
     expect(findCycles([a, b, c], true).length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('Bun.Transpiler kind classification and scanImports fast path', () => {
+  test('classifyImports separates static module kinds, dynamic import, and CSS asset refs', () => {
+    const known = new Set(['src/audit/b', 'src/audit/cjs']);
+    const imports = [
+      { path: './b', kind: 'import-statement' },
+      { path: './cjs', kind: 'require-call' },
+      { path: './b', kind: 'require-resolve' },
+      { path: './b', kind: 'dynamic-import' },
+      { path: 'zod', kind: 'import-statement' },
+      { path: './style.css', kind: 'url-token' },
+      { path: './theme.css', kind: 'import-rule' },
+    ] as unknown as Parameters<typeof classifyImports>[0];
+    const out = classifyImports(imports, 'src/audit/a.ts', known);
+    expect(out.localImports).toEqual(['src/audit/b', 'src/audit/cjs']);
+    expect(out.dynamicLocalImports).toEqual(['src/audit/b']);
+    expect(out.externalImports).toEqual(['zod']);
+    expect(out.assetRefs).toEqual(['./style.css', './theme.css']);
+  });
+
+  test('scanImportsFast returns documented kinds on CJS require and dynamic import sample', () => {
+    const sample = `
+      import React from 'react';
+      import type { ReactNode } from 'react';
+      const val = require('./cjs.js');
+      import('./loader');
+      export const name = 'hello';
+    `;
+    const res = scanImportsFast(sample);
+    const paths = res.map((r) => r.path);
+    expect(paths).toContain('react');
+    expect(paths).toContain('./cjs.js');
+    expect(paths).toContain('./loader');
+    expect(res.some((r) => r.kind === 'require-call' && r.path === './cjs.js')).toBe(true);
+    expect(res.some((r) => r.kind === 'dynamic-import' && r.path === './loader')).toBe(true);
   });
 });
