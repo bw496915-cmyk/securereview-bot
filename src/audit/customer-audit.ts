@@ -283,10 +283,10 @@ export interface CustomerAuditBuildInput {
   customerPatterns: CustomerPatternsCache | null;
   wagersByState: Record<string, unknown> | null;
   fantasy402Report: Fantasy402CustomerAuditSlice;
-  gsLivePlayers: ReadonlyMap<string, Record<string, unknown>>;
-  gsBetlog: ReadonlyMap<string, Record<string, unknown>>;
-  gsPatterns: ReadonlyMap<string, Record<string, unknown>>;
-  gsBuilderPlayers: ReadonlyMap<string, Record<string, unknown>>;
+  gsLivePlayers: ReadonlyMap<string, object>;
+  gsBetlog: ReadonlyMap<string, object>;
+  gsPatterns: ReadonlyMap<string, object>;
+  gsBuilderPlayers: ReadonlyMap<string, object>;
 }
 
 function str(v: unknown, fallback = ''): string {
@@ -307,10 +307,11 @@ function baseStemOf(id: string): string {
 }
 
 function lookupMap(
-  map: ReadonlyMap<string, Record<string, unknown>>,
+  map: ReadonlyMap<string, object>,
   key: string,
 ): Record<string, unknown> | undefined {
-  return map.get(key) ?? map.get(key.toUpperCase());
+  const value = map.get(key) ?? map.get(key.toUpperCase());
+  return isRecord(value) ? value : undefined;
 }
 
 function extractWagersByStateInfo(

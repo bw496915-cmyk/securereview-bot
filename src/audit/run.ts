@@ -176,27 +176,10 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     customerPatterns: customerAuditCaches.customerPatterns,
     wagersByState: customerAuditCaches.wagersByState,
     fantasy402Report,
-    gsLivePlayers: new Map(
-      playerScores.map((p) => [p.playerId.toUpperCase(), p as unknown as Record<string, unknown>]),
-    ),
-    gsBetlog: new Map(
-      betlogMetaReport.players.map((p) => [
-        p.playerId.toUpperCase(),
-        p as unknown as Record<string, unknown>,
-      ]),
-    ),
-    gsPatterns: new Map(
-      playerPatterns.map((p) => [
-        p.playerId.toUpperCase(),
-        p as unknown as Record<string, unknown>,
-      ]),
-    ),
-    gsBuilderPlayers: new Map(
-      (ppmReport?.players ?? []).map((p) => [
-        p.playerId.toUpperCase(),
-        p as unknown as Record<string, unknown>,
-      ]),
-    ),
+    gsLivePlayers: new Map(playerScores.map((p) => [p.playerId.toUpperCase(), p])),
+    gsBetlog: new Map(betlogMetaReport.players.map((p) => [p.playerId.toUpperCase(), p])),
+    gsPatterns: new Map(playerPatterns.map((p) => [p.playerId.toUpperCase(), p])),
+    gsBuilderPlayers: new Map((ppmReport?.players ?? []).map((p) => [p.playerId.toUpperCase(), p])),
   });
   const fromLabel = options.from
     ? new Date(options.from * 1000).toISOString().slice(0, 16)

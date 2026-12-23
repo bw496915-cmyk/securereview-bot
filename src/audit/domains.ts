@@ -237,8 +237,32 @@ export function isAuditDomainId(value: unknown): value is AuditDomainId {
   );
 }
 
+const DOMAIN_BY_ID = new Map<string, DomainAdapter<AuditDomainId>>(
+  AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => [adapter.spec.id, adapter]),
+);
+
+const DOMAIN_BY_COMMAND = new Map<string, DomainAdapter<AuditDomainId>>();
+for (const adapter of AUDIT_DOMAIN_ADAPTER_LIST) {
+  DOMAIN_BY_COMMAND.set(adapter.spec.id, adapter);
+  for (const alias of adapter.bot.commandAliases) {
+    DOMAIN_BY_COMMAND.set(alias.toLowerCase(), adapter);
+  }
+}
+
+const DOMAIN_HOST_CANDIDATES: ReadonlyArray<{
+  readonly id: AuditDomainId;
+  readonly needles: readonly string[];
+}> = AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => ({
+  id: adapter.spec.id,
+  needles: [
+    adapter.spec.id,
+    adapter.spec.managerToolsHost.toLowerCase(),
+    ...adapter.spec.aliases.map((alias) => alias.toLowerCase()),
+  ].filter(Boolean),
+}));
+
 export function getDomainAdapter(id: string): DomainAdapter<AuditDomainId> | undefined {
-  return AUDIT_DOMAIN_ADAPTER_LIST.find((adapter) => adapter.spec.id === id);
+  return DOMAIN_BY_ID.get(id);
 }
 
 export function getDomainAdapterByCommand(
@@ -246,9 +270,7 @@ export function getDomainAdapterByCommand(
 ): DomainAdapter<AuditDomainId> | undefined {
   const clean = command.trim().toLowerCase();
   if (!clean) return undefined;
-  return AUDIT_DOMAIN_ADAPTER_LIST.find(
-    (adapter) => adapter.spec.id === clean || adapter.bot.commandAliases.includes(clean),
-  );
+  return DOMAIN_BY_COMMAND.get(clean);
 }
 
 export function normalizeAuditDomain(input: string | null | undefined): AuditDomainId | null {
@@ -292,11 +314,9 @@ export function detectDomainFromHostOrFlavor(
 ): AuditDomainId {
   const text = (value ?? '').trim().toLowerCase();
   if (!text) return fallback;
-  for (const adapter of AUDIT_DOMAIN_ADAPTER_LIST) {
-    const spec = adapter.spec;
-    const candidates = [spec.id, spec.managerToolsHost.toLowerCase(), ...spec.aliases];
-    if (candidates.some((candidate) => candidate && text.includes(candidate))) {
-      return spec.id;
+  for (const entry of DOMAIN_HOST_CANDIDATES) {
+    for (const needle of entry.needles) {
+      if (text.includes(needle)) return entry.id;
     }
   }
   return fallback;
