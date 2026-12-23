@@ -714,7 +714,13 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
         enum: ['desc', 'asc'],
         default: 'desc',
       },
-      limit: LIMIT_PROP(25),
+      limit: LIMIT_PROP(25, 5000),
+      offset: {
+        type: 'integer',
+        minimum: 0,
+        default: 0,
+        description: 'Rows to skip for pagination (default 0).',
+      },
     }),
     annotations: {
       title: 'Multi-Dimensional Slice, Latency & Value Analytics',
@@ -727,27 +733,47 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
   {
     name: 'player_profile',
     description:
-      'Build a canonical cross-domain & sibling-stem (_0, _1, ...) 360° player profile across gsLive, gsBuilder/PPM, Fantasy402, R2 customer-patterns, and R2 customer-profiles harvest. Returns sibling identities, per-domain W-L / Net P&L / Open Risk, acceptance & grading latency distributions (p50/p90/max, overruns >5s/>20s, delay bypasses, accept-any-move), price/value separation (gsLive slippage bps vs PPM EV bps & uncorrelated edge bps vs pipeline & R2 measured CLV bps), multi-dimensional slice breakdowns (sport_period, subSport_market_period, etc.), plus Why-Flagged verdict and trader remediation action.',
-    inputSchema: objSchema(
-      {
-        playerId: {
-          type: 'string',
-          minLength: 1,
-          maxLength: 80,
-          description:
-            'Player ID or canonical handle stem (e.g. "EMM102", "TOWN111", "DP12_1", "DR137").',
-        },
-        includeSiblings: {
-          type: 'boolean',
-          default: true,
-          description:
-            'Merge canonical _0/_1/_2 sibling handles into unified profile (default true).',
-        },
+      'Canonical cross-domain & sibling-stem (_0, _1, ...) 360° player profiling in three modes: (1) single: pass playerId for a full 360 profile (per-domain W-L/Net/Open Risk, latency p50/p90/max and delay bypasses, slippage vs PPM EV vs measured CLV separation, Why-Flagged verdict and trader action); (2) batch: pass playerIds (up to 50 unique IDs) to fetch many full profiles in one call; (3) leaderboard: omit playerId/playerIds and pass mode (top|multi|clv|ev|latency|slippage), optional q search, limit (max 200) and offset for ranked canonical profiles. Set includeSiblings=false for exact-handle-only profiles.',
+    inputSchema: objSchema({
+      playerId: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 80,
+        description:
+          'Player ID or canonical handle stem for single-profile mode (e.g. "EMM102", "TOWN111"). Omit with playerIds for batch mode.',
       },
-      ['playerId'],
-    ),
+      playerIds: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Batch mode: list of 1-50 player IDs/stems to return full profiles for.',
+      },
+      mode: {
+        type: 'string',
+        enum: ['top', 'multi', 'clv', 'ev', 'latency', 'slippage'],
+        default: 'top',
+        description: 'Leaderboard ranking mode when neither playerId nor playerIds is given.',
+      },
+      q: {
+        type: 'string',
+        description:
+          'Optional playerId / canonical stem / agent substring filter for leaderboard mode.',
+      },
+      limit: LIMIT_PROP(25, 200),
+      offset: {
+        type: 'integer',
+        minimum: 0,
+        default: 0,
+        description: 'Leaderboard rows to skip for pagination (default 0).',
+      },
+      includeSiblings: {
+        type: 'boolean',
+        default: true,
+        description:
+          'Merge canonical _0/_1/_2 sibling handles into unified profile (default true). Set false for exact accounts.',
+      },
+    }),
     annotations: {
-      title: 'Canonical Cross-Domain & Sibling Player Profile',
+      title: 'Canonical Cross-Domain & Sibling Player Profile (Single / Batch / Leaderboard)',
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,
@@ -757,7 +783,7 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
   {
     name: 'telegram_command',
     description:
-      'Execute a READ-ONLY @securereview_bot slash command through the real bot message router and return its Telegram HTML text, plain text, inline buttons and document metadata. Supports /customers, /winners, /anomalies, /issues, /clusters, /cobet, /chains, /ip, /plays, /ppm, /gslive, /gsbuilder, /fantasy402, /betlogs, /micro, /actions, /crossdomain, /agent, /player, /ask and more. State-changing commands (/runaudit, /watch, /subscribe, /export, /connect, /mcp, etc.) are rejected.',
+      'Execute a READ-ONLY @securereview_bot slash command through the real bot message router and return its Telegram HTML text, plain text, inline buttons and document metadata. Supports /customers, /winners, /profile, /slices, /compare, /export, /anomalies, /issues, /clusters, /cobet, /chains, /ip, /plays, /ppm, /gslive, /gsbuilder, /fantasy402, /betlogs, /micro, /actions, /crossdomain, /agent, /player, /ask and more. State-changing commands (/runaudit, /watch, /subscribe, /connect, /mcp, etc.) are rejected; read-only /export returns report document metadata.',
     inputSchema: objSchema(
       {
         command: {

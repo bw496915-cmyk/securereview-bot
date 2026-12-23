@@ -130,6 +130,7 @@ export interface AggregateSlicesArgs {
   sortOrder?: 'desc' | 'asc';
   minCount?: number;
   limit?: number;
+  offset?: number;
 }
 
 export interface AggregateSlicesResult {
@@ -370,7 +371,8 @@ export function aggregateSlices(
   const betTypeNeedle = args.betType ? args.betType.trim().toLowerCase() : null;
   const profileNeedle = args.profile ? args.profile.trim().toLowerCase() : null;
   const minCount = args.minCount ?? 1;
-  const limit = Math.max(1, Math.min(2000, args.limit ?? 50));
+  const limit = Math.max(1, Math.min(5000, args.limit ?? 50));
+  const offset = Math.max(0, Math.floor(args.offset ?? 0));
   const sortBy = args.sortBy ?? 'legs';
   const sortOrder = args.sortOrder ?? 'desc';
 
@@ -675,8 +677,8 @@ export function aggregateSlices(
     totalSlices: rows.length,
     matchedLegs,
     matchedPlayers: matchedPlayers.size,
-    returned: Math.min(limit, rows.length),
-    rows: rows.slice(0, limit),
+    returned: Math.max(0, Math.min(limit, rows.length - offset)),
+    rows: rows.slice(offset, offset + limit),
   };
 }
 

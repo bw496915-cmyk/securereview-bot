@@ -96,6 +96,8 @@ interface ParsedSliceQuery {
   sortBy: SliceSortField;
   sortOrder: 'desc' | 'asc';
   minCount: number;
+  limit: number;
+  offset: number;
   sport?: string;
   subSport?: string;
   period?: string;
@@ -112,7 +114,10 @@ function parseSliceQuery(rawArg: string): ParsedSliceQuery {
     sortBy: 'netUsd',
     sortOrder: 'desc',
     minCount: 5,
+    limit: 12,
+    offset: 0,
   };
+  let requestedPage: number | undefined;
   const tokens = rawArg
     .trim()
     .split(/\s+/)
@@ -146,6 +151,15 @@ function parseSliceQuery(rawArg: string): ParsedSliceQuery {
       } else if (k === 'min' || k === 'mincount') {
         const n = Number(val);
         if (Number.isFinite(n) && n >= 1) q.minCount = Math.floor(n);
+      } else if (k === 'limit' || k === 'count') {
+        const n = Number(val);
+        if (Number.isFinite(n) && n >= 1) q.limit = Math.min(50, Math.floor(n));
+      } else if (k === 'offset') {
+        const n = Number(val);
+        if (Number.isFinite(n) && n >= 0) q.offset = Math.floor(n);
+      } else if (k === 'page') {
+        const n = Number(val);
+        if (Number.isFinite(n) && n >= 1) requestedPage = Math.floor(n);
       } else if (k === 'player' || k === 'playerid') {
         q.playerId = val.toUpperCase();
         q.minCount = 1;
@@ -254,7 +268,190 @@ function parseSliceQuery(rawArg: string): ParsedSliceQuery {
     }
     q.subSport = tok;
   }
+  if (requestedPage !== undefined) q.offset = (requestedPage - 1) * q.limit;
   return q;
+}
+
+function slicesKeyboardWithPager(q: ParsedSliceQuery, totalSlices: number): InlineButton[][] {
+  const baseKb = slicesKeyboard();
+  const nav: InlineButton[] = [];
+  const makeData = (offset: number) => {
+    const sort = q.sortBy !== 'netUsd' ? ' sort=' + q.sortBy : '';
+    const full =
+      'slices:' +
+      q.dimension +
+      ' domain=' +
+      q.scopeDomain +
+      sort +
+      ' min=' +
+      q.minCount +
+      ' offset=' +
+      offset +
+      ' limit=' +
+      q.limit;
+    return full.length <= 64
+      ? full
+      : 'slices:' + q.dimension + ' min=' + q.minCount + ' offset=' + offset;
+  };
+  if (q.offset > 0) {
+    nav.push({ text: '⬅ Prev', callback_data: makeData(Math.max(0, q.offset - q.limit)) });
+  }
+  if (q.offset + q.limit < totalSlices) {
+    nav.push({ text: 'Next ➡', callback_data: makeData(q.offset + q.limit) });
+  }
+  if (nav.length > 0) baseKb.push(nav);
+  return baseKb;
+}
+
+function renderProfileComparison(store: AuditBotStore, rawArgs: string): BotResponse {
+  const tokens = rawArgs
+    .split(/[\s,]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const includeSiblings = !tokens.some((s) => s.toLowerCase() === 'exact');
+  const ids = [
+    ...new Set(tokens.filter((s) => s.toLowerCase() !== 'exact').map((s) => s.toUpperCase())),
+  ].slice(0, 6);
+  if (ids.length < 2) {
+    return {
+      parseMode: 'HTML',
+      text: '⚖️ <b>Compare Canonical Profiles</b>\nUsage: <code>/profile compare TOWN111 EMM102</code> (2–6 IDs, add <code>exact</code> for unmerged handles). Alias: <code>/profile vs A B</code>.',
+      replyMarkup: {
+        inline_keyboard: [[{ text: '📐 Leaderboard', callback_data: 'profile:top' }]],
+      },
+    };
+  }
+  const ds = getOrBuildStoreProfilingDataset(store);
+  if (!ds) {
+    return {
+      parseMode: 'HTML',
+      text: '📐 <b>Profiling leg cache not loaded yet.</b>\nRun <code>/runaudit</code> once to materialize profiling legs before comparing.',
+    };
+  }
+  const built = ids.map((id) => ({
+    id,
+    res: buildCrossDomainPlayerProfile(ds, id, { includeSiblings }),
+  }));
+  const missing = built.filter((b) => !b.res.found || !b.res.profile).map((b) => b.id);
+  const colW = 12;
+  const cell = (s: string) => s.slice(0, colW - 1).padEnd(colW - 1) + ' ';
+  const label = (s: string) => s.slice(0, 13).padEnd(14);
+  const rows: Array<[string, (r: (typeof built)[number]) => string]> = [
+    [
+      'Legs',
+      (r) => {
+        const p = r.res.profile;
+        return p ? p.settledLegs + '/' + p.openLegs + 'o' : 'N/A';
+      },
+    ],
+    [
+      'Win%',
+      (r) => {
+        const p = r.res.profile;
+        return p && p.winRate !== null ? (p.winRate * 100).toFixed(1) + '%' : '-';
+      },
+    ],
+    [
+      'Net P&L',
+      (r) => {
+        const p = r.res.profile;
+        return p ? moneySigned(p.playerNetUsd) : 'N/A';
+      },
+    ],
+    [
+      'ROI',
+      (r) => {
+        const p = r.res.profile;
+        return p && p.roi !== null ? (p.roi * 100).toFixed(2) + '%' : '-';
+      },
+    ],
+    [
+      'OpenRisk',
+      (r) => {
+        const p = r.res.profile;
+        return p ? money(p.openRiskUsd) : '-';
+      },
+    ],
+    [
+      'gsLat p50',
+      (r) =>
+        r.res.latency.gsLive.medianAcceptSec !== null
+          ? r.res.latency.gsLive.medianAcceptSec.toFixed(1) + 's'
+          : '-',
+    ],
+    [
+      'gsLat p90',
+      (r) =>
+        r.res.latency.gsLive.p90AcceptSec !== null
+          ? r.res.latency.gsLive.p90AcceptSec.toFixed(1) + 's'
+          : '-',
+    ],
+    ['Bypasses', (r) => String(r.res.latency.gsLive.delayBypassCount)],
+    [
+      'Slip bps',
+      (r) =>
+        r.res.price.gsLive.slippageAvgBps !== null
+          ? bpsSigned(r.res.price.gsLive.slippageAvgBps)
+          : '-',
+    ],
+    [
+      'PPM EV bps',
+      (r) =>
+        r.res.price.gsBuilder.evEdgeBps !== null ? bpsSigned(r.res.price.gsBuilder.evEdgeBps) : '-',
+    ],
+    [
+      'Cust CLV',
+      (r) =>
+        r.res.price.customerPatternsClvBps !== null
+          ? bpsSigned(r.res.price.customerPatternsClvBps)
+          : '-',
+    ],
+  ];
+  const head = label('Metric') + built.map((b) => cell(b.id)).join('');
+  const bodyRows = rows
+    .map(([name, fn]) => label(name) + built.map((b) => cell(fn(b))).join(''))
+    .join('\n');
+  const agentSets = built.filter((b) => b.res.profile).map((b) => b.res.agents);
+  const commonAgents =
+    agentSets.length > 1 ? agentSets.reduce((acc, set) => acc.filter((a) => set.includes(a))) : [];
+  const lines = [
+    '⚖️ <b>Cross-Domain Profile Comparison</b> (' +
+      (includeSiblings ? 'merged siblings' : 'EXACT handles') +
+      ')',
+    '<pre>' + esc(head) + '\n' + esc(bodyRows) + '</pre>',
+    commonAgents.length > 0
+      ? 'Shared agents: <code>' + esc(commonAgents.join(', ')) + '</code>'
+      : 'Shared agents: <i>none</i>',
+  ];
+  if (missing.length > 0) {
+    lines.push('Not found in canonical legs: <code>' + esc(missing.join(', ')) + '</code>');
+  }
+  const kb: InlineButton[][] = [];
+  kb.push(
+    built.slice(0, 3).map((b) => ({
+      text: '🔬 ' + b.id,
+      callback_data: 'profile:' + (includeSiblings ? '' : 'exact ') + b.id,
+    })),
+  );
+  if (built.length > 3) {
+    kb.push(
+      built.slice(3, 6).map((b) => ({
+        text: '🔬 ' + b.id,
+        callback_data: 'profile:' + (includeSiblings ? '' : 'exact ') + b.id,
+      })),
+    );
+  }
+  const toggleCb = 'profile:compare ' + ids.join(' ') + (includeSiblings ? ' exact' : '');
+  if (toggleCb.length <= 64) {
+    kb.push([
+      {
+        text: includeSiblings ? 'Exact handles' : 'Merge siblings',
+        callback_data: toggleCb,
+      },
+    ]);
+  }
+  kb.push([{ text: '📐 All Profiles', callback_data: 'profile:top' }]);
+  return { parseMode: 'HTML', text: lines.join('\n'), replyMarkup: { inline_keyboard: kb } };
 }
 
 function slicesKeyboard(): InlineButton[][] {
@@ -331,7 +528,8 @@ export function handleSlicesCommand(store: AuditBotStore, rawArg: string): BotRe
       minCount: q.minCount,
       sortBy: q.sortBy,
       sortOrder: q.sortOrder,
-      limit: 12,
+      limit: q.limit,
+      offset: q.offset,
     });
 
     const filterBits = [
@@ -348,6 +546,14 @@ export function handleSlicesCommand(store: AuditBotStore, rawArg: string): BotRe
     const lines = [
       `📐 <b>Cross-Domain Slice Analytics · <code>${esc(q.dimension)}</code></b>`,
       `Sort: <code>${esc(q.sortBy)} (${q.sortOrder})</code> · Matched: <b>${agg.matchedLegs.toLocaleString('en-US')}</b> legs · <b>${agg.matchedPlayers.toLocaleString('en-US')}</b> players · <b>${agg.totalSlices}</b> slices (n≥${q.minCount})${filterBits.length ? ' · <code>' + esc(filterBits.join(' ')) + '</code>' : ''}`,
+      'Showing rows <b>' +
+        (agg.rows.length ? q.offset + 1 : 0) +
+        '–' +
+        (q.offset + agg.rows.length) +
+        '</b> of <b>' +
+        agg.totalSlices +
+        '</b> · page size ' +
+        q.limit,
       '<i>Basis: gsLive pro-rata ticket stake · gsBuilder leg stake+EV · F402 open liability only (slip ≠ closing CLV)</i>',
       '',
     ];
@@ -358,7 +564,7 @@ export function handleSlicesCommand(store: AuditBotStore, rawArg: string): BotRe
       );
     } else {
       agg.rows.forEach((row, idx) => {
-        lines.push(formatSliceRowLine(row, idx));
+        lines.push(formatSliceRowLine(row, q.offset + idx));
       });
     }
     lines.push(
@@ -368,7 +574,7 @@ export function handleSlicesCommand(store: AuditBotStore, rawArg: string): BotRe
     return {
       parseMode: 'HTML',
       text: lines.join('\n'),
-      replyMarkup: { inline_keyboard: slicesKeyboard() },
+      replyMarkup: { inline_keyboard: slicesKeyboardWithPager(q, agg.totalSlices) },
     };
   }
 
@@ -428,7 +634,12 @@ function profileLeaderboardKeyboard(playerIds: readonly string[]): InlineButton[
   return rows;
 }
 
-function renderProfileLeaderboard(store: AuditBotStore, mode: string): BotResponse {
+function renderProfileLeaderboard(
+  store: AuditBotStore,
+  mode: string,
+  offset = 0,
+  limit = 12,
+): BotResponse {
   const profiles = store.playerProfiles ?? [];
   const sum = store.profilingSummary ?? {};
   if (profiles.length === 0) {
@@ -479,16 +690,17 @@ function renderProfileLeaderboard(store: AuditBotStore, mode: string): BotRespon
     filtered = filtered.sort((a, b) => numVal(b.playerNetUsd) - numVal(a.playerNetUsd));
   }
 
+  const shown = filtered.slice(offset, offset + limit);
   const clvCov = (sum.clvCoverage ?? {}) as Record<string, unknown>;
   const lines = [
     `📐 <b>Canonical Cross-Domain Player Profiling · ${esc(modeLabel)}</b>`,
     `• Unified Legs: <b>${numVal(sum.legs).toLocaleString('en-US')}</b> (🟢 ${numVal(sum.gsLegs).toLocaleString('en-US')} gsLive · 🟣 ${numVal(sum.ppmLegs).toLocaleString('en-US')} gsB · 🔵 ${numVal(sum.f402Legs).toLocaleString('en-US')} F402 open)`,
     `• Identities: <b>${numVal(sum.canonicalPlayers).toLocaleString('en-US')}</b> canonical stems (${numVal(sum.exactPlayers).toLocaleString('en-US')} handles · <b>${numVal(sum.multiDomainPlayers).toLocaleString('en-US')}</b> multi-domain)`,
+    `• Showing: <b>${shown.length ? offset + 1 : 0}–${offset + shown.length}</b> of <b>${filtered.length}</b> ranked identities (limit ${limit}, offset ${offset})`,
     `• Value Coverage: <b>${numVal(clvCov.profilesWithCustomerClv)}</b> R2 cust-CLV · <b>${numVal(clvCov.harvestProfiles)}</b> R2 harvest · <b>${numVal(clvCov.pipelineMatchedLegs)}</b> price-snapshot CLV legs`,
     '',
   ];
 
-  const shown = filtered.slice(0, 12);
   for (let i = 0; i < shown.length; i += 1) {
     const p = shown[i]!;
     const sibCount = (p.playerIds ?? '').split(';').filter(Boolean).length;
@@ -506,7 +718,7 @@ function renderProfileLeaderboard(store: AuditBotStore, mode: string): BotRespon
       .filter(Boolean)
       .join(' · ');
     lines.push(
-      `${i + 1}. <code>${esc(p.playerId)}</code>${sibBadge} (${esc((p.agents ?? '').replaceAll(';', ','))}) [${esc(domStr)}] — <b>${moneySigned(numVal(p.playerNetUsd))}</b>`,
+      `${offset + i + 1}. <code>${esc(p.playerId)}</code>${sibBadge} (${esc((p.agents ?? '').replaceAll(';', ','))}) [${esc(domStr)}] — <b>${moneySigned(numVal(p.playerNetUsd))}</b>`,
       `   ${esc(p.legs)}L (${esc(p.topSubSport || p.topSport)} · ${esc(p.topPeriod)} · ${esc(p.topMarket)})${extras ? ' · ' + extras : ''}`,
     );
   }
@@ -514,14 +726,27 @@ function renderProfileLeaderboard(store: AuditBotStore, mode: string): BotRespon
     '',
     'Inspect any customer or stem: <code>/profile EMM102</code> · <code>/profile TOWN111</code> · <code>/profile exact DP12_1</code>',
   );
+  const kb = profileLeaderboardKeyboard(shown.map((p) => p.playerId ?? '').filter(Boolean));
+  const nav: InlineButton[] = [];
+  if (offset > 0) {
+    nav.push({
+      text: '⬅ Prev',
+      callback_data:
+        'profile:' + (mode || 'top') + ' offset=' + Math.max(0, offset - limit) + ' limit=' + limit,
+    });
+  }
+  if (offset + limit < filtered.length) {
+    nav.push({
+      text: 'Next ➡',
+      callback_data:
+        'profile:' + (mode || 'top') + ' offset=' + (offset + limit) + ' limit=' + limit,
+    });
+  }
+  if (nav.length > 0) kb.push(nav);
   return {
     parseMode: 'HTML',
     text: lines.join('\n'),
-    replyMarkup: {
-      inline_keyboard: profileLeaderboardKeyboard(
-        shown.map((p) => p.playerId ?? '').filter(Boolean),
-      ),
-    },
+    replyMarkup: { inline_keyboard: kb },
   };
 }
 
@@ -532,8 +757,29 @@ export function handleProfileCommand(
 ): BotResponse {
   const trimmed = rawArg.trim();
   const lower = trimmed.toLowerCase();
-  if (!trimmed || ['top', 'multi', 'clv', 'ev', 'latency', 'slippage'].includes(lower)) {
-    return renderProfileLeaderboard(store, lower || 'top');
+  const tokens = trimmed.split(/\s+/).filter(Boolean);
+  const head = (tokens[0] ?? '').toLowerCase();
+  const leaderboardModes = ['top', 'multi', 'clv', 'ev', 'latency', 'slippage'];
+  if (!trimmed) return renderProfileLeaderboard(store, 'top');
+  if (head === 'compare' || head === 'vs' || head === 'cmp') {
+    return renderProfileComparison(store, trimmed.slice(tokens[0]!.length).trim());
+  }
+  if (leaderboardModes.includes(head)) {
+    let limit = 12;
+    let offset = 0;
+    for (const tok of tokens.slice(1)) {
+      const eq = tok.indexOf('=');
+      if (eq >= 0) {
+        const k = tok.slice(0, eq).toLowerCase();
+        const n = Number(tok.slice(eq + 1));
+        if (Number.isFinite(n) && k === 'limit') limit = Math.min(50, Math.max(1, Math.floor(n)));
+        if (Number.isFinite(n) && k === 'offset') offset = Math.max(0, Math.floor(n));
+      } else {
+        const n = Number(tok);
+        if (Number.isFinite(n) && n >= 1) limit = Math.min(50, Math.floor(n));
+      }
+    }
+    return renderProfileLeaderboard(store, head, offset, limit);
   }
 
   let includeSiblings = true;

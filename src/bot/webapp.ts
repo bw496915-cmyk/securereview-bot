@@ -510,8 +510,12 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
         : 5;
       const limitRaw = Number(url.searchParams.get('limit') ?? 40);
       const limit = Number.isFinite(limitRaw)
-        ? Math.min(200, Math.max(1, Math.floor(limitRaw)))
+        ? Math.min(5000, Math.max(1, Math.floor(limitRaw)))
         : 40;
+      const offsetRaw = Number(url.searchParams.get('offset') ?? 0);
+      const offset = Number.isFinite(offsetRaw)
+        ? Math.min(10_000_000, Math.max(0, Math.floor(offsetRaw)))
+        : 0;
       const playerId = (
         url.searchParams.get('playerId') ??
         url.searchParams.get('player') ??
@@ -525,7 +529,8 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
         sortBy,
         sortOrder,
         minCount,
-        limit: q ? 200 : limit,
+        limit: q ? 5000 : limit,
+        offset: q ? 0 : offset,
         includeSiblings,
       };
       for (const field of [
@@ -553,7 +558,9 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
           updatedAt: store.snapshotUpdatedAt,
           ...res,
           totalMatched: filteredRows.length,
-          rows: filteredRows.slice(0, limit),
+          offset,
+          limit,
+          rows: q ? filteredRows.slice(offset, offset + limit) : filteredRows,
         });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -563,14 +570,33 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
     }
 
     if (pathname === '/api/profiling' && req.method === 'GET') {
+      const idsRaw = (url.searchParams.get('ids') ?? '').trim();
+      if (idsRaw) {
+        try {
+          const ids = idsRaw
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+          const res = queryPlayerProfile(store, { playerIds: ids });
+          return json({ updatedAt: store.snapshotUpdatedAt, ...res });
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          if (error instanceof AuditToolInputError) return json({ error: message }, 400);
+          return json({ error: message }, 500);
+        }
+      }
       const mode = (url.searchParams.get('mode') ?? 'all').trim().toLowerCase();
       const rawDom = (url.searchParams.get('domain') ?? '').trim().toLowerCase();
       const normDom = rawDom ? (normalizeAuditDomain(rawDom) ?? rawDom) : '';
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       const limitRaw = Number(url.searchParams.get('limit') ?? 120);
       const limit = Number.isFinite(limitRaw)
-        ? Math.min(500, Math.max(1, Math.floor(limitRaw)))
+        ? Math.min(5000, Math.max(1, Math.floor(limitRaw)))
         : 120;
+      const offsetRaw = Number(url.searchParams.get('offset') ?? 0);
+      const offset = Number.isFinite(offsetRaw)
+        ? Math.min(10_000_000, Math.max(0, Math.floor(offsetRaw)))
+        : 0;
       let rows = filterCanonicalProfiles(
         store.playerProfiles ?? [],
         mode,
@@ -585,7 +611,9 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
         mode,
         domain: normDom || null,
         totalMatched: rows.length,
-        rows: rows.slice(0, limit),
+        offset,
+        limit,
+        rows: rows.slice(offset, offset + limit),
       });
     }
 

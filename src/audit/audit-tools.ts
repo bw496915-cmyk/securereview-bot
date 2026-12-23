@@ -1980,6 +1980,8 @@ const READ_ONLY_BOT_COMMANDS = new Set<string>([
   'prediction',
   'predict',
   'patterns',
+  'export',
+  'files',
   'slices',
   'slice',
   'profile',
@@ -2067,7 +2069,8 @@ export function querySliceAnalytics(
   const sortBy = optEnum(input, 'sortBy', SLICE_SORT_FIELDS, 'netUsd') as SliceSortField;
   const sortOrder = optEnum(input, 'sortOrder', ['desc', 'asc'], 'desc') as 'desc' | 'asc';
   const minCount = optInt(input, 'minCount', 1, 10_000, 5);
-  const limit = optInt(input, 'limit', 1, 200, 25);
+  const limit = optInt(input, 'limit', 1, 5000, 25);
+  const offset = optInt(input, 'offset', 0, 10_000_000, 0);
   const includeSiblings = optBool(input, 'includeSiblings', true);
   const singlePlayerId = optStr(input, 'playerId', 80);
   const rawPlayerIds = input.playerIds;
@@ -2103,6 +2106,7 @@ export function querySliceAnalytics(
       sortBy,
       sortOrder,
       limit,
+      offset,
     });
     return {
       source: 'live_profile_legs',
@@ -2111,6 +2115,8 @@ export function querySliceAnalytics(
       sortBy,
       sortOrder,
       minCount,
+      offset,
+      returned: result.returned,
       totalSlices: result.totalSlices,
       matchedLegs: result.matchedLegs,
       matchedPlayers: result.matchedPlayers,
@@ -2134,6 +2140,8 @@ export function querySliceAnalytics(
     sortBy,
     sortOrder,
     minCount,
+    offset,
+    returned: Math.min(limit, Math.max(0, csvRows.length - offset)),
     totalSlices: csvRows.length,
     matchedLegs: csvRows.reduce((s, r) => s + num(r.legs), 0),
     matchedPlayers: null,
@@ -2141,46 +2149,141 @@ export function querySliceAnalytics(
     warnings: [
       'profiling_legs.json not loaded in store; returning pre-aggregated slice_breakdowns.csv rows (run /runaudit to materialize full leg cache).',
     ],
-    rows: csvRows.slice(0, limit),
+    rows: csvRows.slice(offset, offset + limit),
   };
+}
+
+function selectLeaderboardProfiles(
+  rows: ReadonlyArray<Record<string, string>>,
+  mode: string,
+  q: string,
+): Record<string, string>[] {
+  const n = (v: unknown): number => {
+    const parsed = Number(v ?? 0);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+  const nullable = (v: unknown): number | null => {
+    if (v === null || v === undefined || v === '') return null;
+    const parsed = Number(v);
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+  const needle = q.trim().toLowerCase();
+  const filtered = rows.filter((r) => {
+    if (mode === 'multi' && n(r.domainCount) < 2) return false;
+    if (
+      mode === 'clv' &&
+      nullable(r.customerPatternsClvBps) === null &&
+      nullable(r.harvestClvBps) === null
+    )
+      return false;
+    if (mode === 'ev' && !(n(r.ppmLegs) >= 5 && nullable(r.ppmEvEdgeBps) !== null)) return false;
+    if (mode === 'latency' && !(n(r.gsLegs) >= 5 && nullable(r.gsLatencyP90Sec) !== null))
+      return false;
+    if (mode === 'slippage' && !(n(r.gsLegs) >= 10 && nullable(r.gsSlippageAvgBps) !== null))
+      return false;
+    if (
+      needle &&
+      ![r.playerId, r.canonicalKey, r.agents, r.playerIds]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(needle))
+    )
+      return false;
+    return true;
+  });
+  return [...filtered].sort((a, b) => {
+    if (mode === 'multi') {
+      return n(b.domainCount) - n(a.domainCount) || n(b.playerNetUsd) - n(a.playerNetUsd);
+    }
+    if (mode === 'clv') return n(b.customerPatternsClvBps) - n(a.customerPatternsClvBps);
+    if (mode === 'ev') return n(b.ppmEvSumUsd) - n(a.ppmEvSumUsd);
+    if (mode === 'latency') return n(b.gsLatencyP90Sec) - n(a.gsLatencyP90Sec);
+    if (mode === 'slippage') return n(b.gsSlippageAvgBps) - n(a.gsSlippageAvgBps);
+    return n(b.playerNetUsd) - n(a.playerNetUsd);
+  });
 }
 
 export function queryPlayerProfile(
   store: AuditBotStore,
   input: Record<string, unknown> = {},
 ): Record<string, unknown> {
-  const playerId = optStr(input, 'playerId', 80);
-  if (!playerId) throw new AuditToolInputError('"playerId" is required');
   const includeSiblings = optBool(input, 'includeSiblings', true);
-  const key = playerId.trim().toUpperCase();
   const ds = getOrBuildStoreProfilingDataset(store);
-  const crossProfile = ds ? buildCrossDomainPlayerProfile(ds, key, { includeSiblings }) : null;
-  const csvProfile = store.playerProfileById?.get(key) ?? null;
-  const flagBreakdown = buildCustomerFlagBreakdown(store, key);
-  const customerAudit = store.customerAuditById.get(key) ?? null;
 
-  return {
-    found: Boolean(
-      crossProfile?.found ||
-      csvProfile ||
-      store.gsPlayerById.has(key) ||
-      store.ppmPlayerById.has(key) ||
-      store.fantasy402PlayerById.has(key) ||
+  const buildOne = (rawPlayerId: string): Record<string, unknown> => {
+    const key = rawPlayerId.trim().toUpperCase();
+    const crossProfile = ds ? buildCrossDomainPlayerProfile(ds, key, { includeSiblings }) : null;
+    const csvProfile = store.playerProfileById?.get(key) ?? null;
+    const flagBreakdown = buildCustomerFlagBreakdown(store, key);
+    const customerAudit = store.customerAuditById.get(key) ?? null;
+    return {
+      found: Boolean(
+        crossProfile?.found ||
+        csvProfile ||
+        store.gsPlayerById.has(key) ||
+        store.ppmPlayerById.has(key) ||
+        store.fantasy402PlayerById.has(key) ||
+        customerAudit,
+      ),
+      query: rawPlayerId,
+      includeSiblings,
+      crossDomainProfile: crossProfile,
+      csvProfileFallback: crossProfile?.found ? null : csvProfile,
+      whyFlagged: {
+        isFlagged: flagBreakdown.isFlagged,
+        headline: flagBreakdown.headline,
+        activeDomains: flagBreakdown.activeDomains,
+        reasons: flagBreakdown.reasons,
+      },
+      traderAction: flagBreakdown.traderAction,
+      asymmetry: flagBreakdown.asymmetry,
       customerAudit,
-    ),
-    query: playerId,
-    includeSiblings,
-    crossDomainProfile: crossProfile,
-    csvProfileFallback: crossProfile?.found ? null : csvProfile,
-    whyFlagged: {
-      isFlagged: flagBreakdown.isFlagged,
-      headline: flagBreakdown.headline,
-      activeDomains: flagBreakdown.activeDomains,
-      reasons: flagBreakdown.reasons,
-    },
-    traderAction: flagBreakdown.traderAction,
-    asymmetry: flagBreakdown.asymmetry,
-    customerAudit,
+    };
+  };
+
+  if (input.playerIds !== undefined) {
+    if (!Array.isArray(input.playerIds) || input.playerIds.length === 0) {
+      throw new AuditToolInputError('"playerIds" must be a non-empty array of IDs');
+    }
+    const ids = [
+      ...new Set(
+        input.playerIds.map((v) => {
+          if (typeof v !== 'string' || !v.trim()) {
+            throw new AuditToolInputError('"playerIds" entries must be non-empty strings');
+          }
+          return v.trim().toUpperCase().slice(0, 80);
+        }),
+      ),
+    ];
+    if (ids.length > 50) {
+      throw new AuditToolInputError('"playerIds" supports at most 50 unique IDs per call');
+    }
+    const profiles = ids.map((id) => buildOne(id));
+    return {
+      found: profiles.some((p) => p.found === true),
+      mode: 'batch',
+      includeSiblings,
+      totalRequested: ids.length,
+      profiles,
+    };
+  }
+
+  const playerId = optStr(input, 'playerId', 80);
+  if (playerId) return buildOne(playerId);
+
+  const mode = optEnum(input, 'mode', ['top', 'multi', 'clv', 'ev', 'latency', 'slippage'], 'top');
+  const limit = optInt(input, 'limit', 1, 200, 25);
+  const offset = optInt(input, 'offset', 0, 10_000_000, 0);
+  const q = optStr(input, 'q', 80) ?? '';
+  const all = selectLeaderboardProfiles(store.playerProfiles ?? [], mode, q);
+  return {
+    found: true,
+    mode: 'leaderboard',
+    leaderboardMode: mode,
+    totalMatched: all.length,
+    offset,
+    limit,
+    summary: store.profilingSummary ?? null,
+    rows: all.slice(offset, offset + limit),
   };
 }
 

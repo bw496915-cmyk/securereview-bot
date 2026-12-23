@@ -179,7 +179,7 @@ export const BOT_COMMANDS: readonly { command: string; description: string }[] =
   },
   {
     command: 'profile',
-    description: 'Canonical cross-domain & sibling player profiling (/profile [ID|multi|clv])',
+    description: 'Canonical profiling (/profile [ID|top|compare A B])',
   },
   { command: 'replay', description: 'Chronological walk-forward replay & alert lift' },
   { command: 'predictions', description: 'Pattern & snapshot next-window model backtests' },

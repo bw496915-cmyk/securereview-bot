@@ -1105,7 +1105,7 @@ n
 .
 
 |
-| `telegram_command` | `command` (required, max 500 chars) | Runs a command from the explicit read-only allowlist through the real `routeBotMessage` router (with `chatType: 'private'`, `groupAdmin: false`, no API key in context) and returns `text` (Telegram HTML), `plainText`, `buttons` (URLs stripped of `api_key`), and document filenames. State-changing commands return an input error. |
+| `telegram_command` | `command` (required, max 500 chars) | Runs a command from the explicit read-only allowlist through the real `routeBotMessage` router (with `chatType: 'private'`, `groupAdmin: false`, no API key in context) and returns `text` (Telegram HTML), `plainText`, `buttons` (URLs stripped of `api_key`), and document filenames. Read-only `/export` is also allowed (returns report document metadata); state-changing commands return an input error. |
 
 Input validation is strict and rejects unknown enum values, non-numeric limits, out-of-range numbers and strings over length caps with `AuditToolInputError`.
 
