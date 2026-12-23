@@ -29,11 +29,11 @@
     "modules": 266,
     "sourceModules": 176,
     "testModules": 90,
-    "totalExportedSymbols": 1344,
+    "totalExportedSymbols": 1345,
     "localFunctions": 627,
     "classes": 10,
     "interfaces": 361,
-    "typeAliases": 100,
+    "typeAliases": 101,
     "constExports": 99,
     "brandedTypes": 16,
     "visualBrandingSymbols": 21,
@@ -5063,7 +5063,7 @@
       "path": "src/audit/brand-logo-cache.test.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 87,
+      "lineCount": 157,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -5088,13 +5088,14 @@
       "path": "src/audit/brand-logo-cache.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 58,
+      "lineCount": 90,
       "isTest": false,
       "exportNames": [
         "BRAND_LOGO_REDIS_FIELD",
         "BRAND_LOGO_REDIS_KEY",
         "BrandLogoRedisClient",
         "BrandLogoRedisOptions",
+        "BrandLogoRedisTlsOptions",
         "cacheBrandLogoInRedis",
         "getCachedBrandLogoFromRedis",
         "getOptionalBrandLogoRedis"
@@ -5118,6 +5119,11 @@
         {
           "name": "BrandLogoRedisOptions",
           "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "BrandLogoRedisTlsOptions",
+          "kind": "type",
           "isTypeOnly": true
         },
         {
@@ -5151,6 +5157,7 @@
         "BRAND_LOGO_REDIS_KEY",
         "BrandLogoRedisClient",
         "BrandLogoRedisOptions",
+        "BrandLogoRedisTlsOptions",
         "cacheBrandLogoInRedis",
         "getCachedBrandLogoFromRedis",
         "getOptionalBrandLogoRedis"

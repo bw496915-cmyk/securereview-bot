@@ -9,9 +9,9 @@
 | Metric | Value |
 | --- | --- |
 | Modules scanned | 266 (176 source, 90 test) |
-| Exported symbols (incl. re-exports) | 1344 |
+| Exported symbols (incl. re-exports) | 1345 |
 | Local exported functions / classes | 627 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 361 · 100 · 99 |
+| Exported interfaces / type aliases / consts | 361 · 101 · 99 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **3** |
@@ -307,8 +307,8 @@ _None._
 | `src/audit/brand-candidates.ts` | 419 | f:3 · I:5 · T:1 · K:1 (total 10) | 3 / 4 | `BRAND_CANDIDATE_COLUMNS`, `BrandCandidateReport`, `BrandCandidateRow` … (+6) |
 | `src/audit/brand-coverage.test.ts` | 241 | — (total 0) | 0 / 4 | — |
 | `src/audit/brand-etag-domain-skew.test.ts` | 101 | — (total 0) | 0 / 4 | — |
-| `src/audit/brand-logo-cache.test.ts` | 87 | — (total 0) | 0 / 2 | — |
-| `src/audit/brand-logo-cache.ts` | 58 | f:3 · I:2 · K:2 (total 7) | 1 / 1 | `BRAND_LOGO_REDIS_FIELD`, `BRAND_LOGO_REDIS_KEY`, `BrandLogoRedisClient` … (+4) |
+| `src/audit/brand-logo-cache.test.ts` | 157 | — (total 0) | 0 / 2 | — |
+| `src/audit/brand-logo-cache.ts` | 90 | f:3 · I:2 · T:1 · K:2 (total 8) | 1 / 1 | `BRAND_LOGO_REDIS_FIELD`, `BRAND_LOGO_REDIS_KEY`, `BrandLogoRedisClient` … (+5) |
 | `src/audit/brand-sql.test.ts` | 67 | — (total 0) | 0 / 1 | — |
 | `src/audit/brand-sql.ts` | 196 | f:3 · I:4 (total 7) | 1 / 2 | `BrandAuditChangeEvent`, `BrandAuditDbHandle`, `BrandAuditSqlRow` … (+4) |
 | `src/audit/branded.ts` | 124 | f:19 · T:17 (total 36) | 6 / 0 | `Brand` |
