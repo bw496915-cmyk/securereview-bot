@@ -2487,6 +2487,13 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
         // Resume incoming frames once TCP write buffer drains (Bun 1.5 WebSocket backpressure)
         ws.resume();
       },
+      error(error, ws) {
+        // Bun 1.5 WebSocket error callback: resume if paused and log socket-scoped context.
+        const subs = ws ? [...ws.subscriptions].join(',') || 'none' : 'none';
+        const msg = error instanceof Error ? error.message : String(error);
+        console.warn(`[miniapp-ws] socket error (subs=${subs}): ${msg}`);
+        ws?.resume();
+      },
       close(ws) {
         for (const topic of ws.subscriptions) ws.unsubscribe(topic);
         wsClients = Math.max(0, wsClients - 1);

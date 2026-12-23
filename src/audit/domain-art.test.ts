@@ -382,4 +382,21 @@ describe('Bun native color & Bun.Image domain art', () => {
       expect(Math.abs(tlB - expectedAccent[2])).toBeLessThanOrEqual(tol);
     }
   });
+
+  test('renderDomainBadgeImage forwards jpeg({ maxBytes }) without perturbing default badge cache', async () => {
+    const uncapped = await renderDomainBadgeImage('gslive', { format: 'jpeg', size: 256 });
+    const capped = await renderDomainBadgeImage('gslive', {
+      format: 'jpeg',
+      size: 256,
+      maxBytes: 4096,
+    });
+    expect(uncapped).not.toBeNull();
+    expect(capped).not.toBeNull();
+    expect(uncapped!.bytes.byteLength).toBeGreaterThan(4096);
+    expect(capped!.bytes.byteLength).toBeLessThanOrEqual(4096);
+    expect(capped!.etag).not.toBe(uncapped!.etag);
+    const meta = await new Bun.Image(capped!.bytes).metadata();
+    expect(meta.width).toBe(256);
+    expect(meta.height).toBe(256);
+  });
 });

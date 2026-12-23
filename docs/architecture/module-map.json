@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 4319765
+        "bytes": 4320577
       }
     },
     "metafileEdgeSummary": {
@@ -6489,7 +6489,7 @@
       "path": "src/audit/domain-art.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 386,
+      "lineCount": 403,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -6518,7 +6518,7 @@
       "path": "src/audit/domain-art.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 544,
+      "lineCount": 553,
       "isTest": false,
       "exportNames": [
         "APP_ICON_SIZES",
@@ -6631,7 +6631,7 @@
         "getStaticFaviconIco",
         "renderAppIconImage"
       ],
-      "bundledBytes": 27398,
+      "bundledBytes": 27926,
       "metafileStaticDeps": [
         "src/audit/domains"
       ],
@@ -14286,7 +14286,7 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 2505,
+      "lineCount": 2512,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
@@ -14372,7 +14372,7 @@
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 83296,
+      "bundledBytes": 83580,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",

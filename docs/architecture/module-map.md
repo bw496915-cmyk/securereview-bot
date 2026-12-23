@@ -223,8 +223,8 @@ _None._
 | `src/audit/customer-audit.test.ts` | 465 | — (total 0) | 0 / 2 | — |
 | `src/audit/customer-audit.ts` | 1027 | f:7 · I:9 · T:2 · K:3 (total 21) | 10 / 7 | — |
 | `src/audit/domain-adapters.test.ts` | 191 | — (total 0) | 0 / 3 | — |
-| `src/audit/domain-art.test.ts` | 386 | — (total 0) | 0 / 5 | — |
-| `src/audit/domain-art.ts` | 544 | f:11 · I:1 · T:1 · K:2 (total 15) | 14 / 1 | `APP_ICON_SIZES`, `BRAND_BADGE_SIZES`, `clampBrandImageSize` … (+2) |
+| `src/audit/domain-art.test.ts` | 403 | — (total 0) | 0 / 5 | — |
+| `src/audit/domain-art.ts` | 553 | f:11 · I:1 · T:1 · K:2 (total 15) | 14 / 1 | `APP_ICON_SIZES`, `BRAND_BADGE_SIZES`, `clampBrandImageSize` … (+2) |
 | `src/audit/domain-branding.test.ts` | 192 | — (total 0) | 0 / 6 | — |
 | `src/audit/domain-ratings.ts` | 242 | f:9 · I:3 · T:1 · K:1 (total 14) | 4 / 1 | `BrandMapFields`, `allBrandMapFields`, `brandMapFields` |
 | `src/audit/domains.ts` | 249 | f:13 · T:2 · K:7 · R:15 (total 37) | 26 / 4 | `AUDIT_DOMAIN_BRANDING`, `DomainBranding`, `HexColor` … (+5) |
@@ -525,7 +525,7 @@ _None._
 | `src/bot/miniapp-enhancements.test.ts` | 234 | — (total 0) | 0 / 2 | — |
 | `src/bot/miniapp-html.ts` | 1527 | f:1 (total 1) | 3 / 1 | — |
 | `src/bot/miniapp-http2.test.ts` | 71 | — (total 0) | 0 / 2 | — |
-| `src/bot/webapp.ts` | 2505 | f:5 · I:1 · T:1 (total 7) | 22 / 21 | `startMiniAppServer` |
+| `src/bot/webapp.ts` | 2512 | f:5 · I:1 · T:1 (total 7) | 22 / 21 | `startMiniAppServer` |
 
 ### `test-support` (1 modules)
 

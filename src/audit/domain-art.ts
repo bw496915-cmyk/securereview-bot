@@ -36,13 +36,14 @@ async function encodeVariant(
   format: BadgeImageFormat,
   quality: number,
   etagPrefix: string,
+  maxBytes?: number,
 ): Promise<EncodedAsset> {
   const img = new Bun.Image(base).resize(size);
   const bytes =
     format === 'webp'
       ? await img.webp({ quality }).bytes()
       : format === 'jpeg'
-        ? await img.jpeg({ quality }).bytes()
+        ? await img.jpeg(maxBytes !== undefined ? { quality, maxBytes } : { quality }).bytes()
         : await img.png().bytes();
   return { bytes, etag: computeAssetEtag(etagPrefix, bytes) };
 }
@@ -326,14 +327,21 @@ function renderBasePng(brand: ResolvedDomainBranding, opaqueMatte = false): Uint
  */
 export function renderDomainBadgeImage(
   domainInput: string,
-  options: { format?: BadgeImageFormat; size?: number; quality?: number } = {},
+  options: { format?: BadgeImageFormat; size?: number; quality?: number; maxBytes?: number } = {},
 ): Promise<DomainBadgeImage | null> {
   const brand = getDomainBranding(domainInput);
   if (!brand) return Promise.resolve(null);
   const format: BadgeImageFormat = options.format ?? 'png';
   const size = clampBrandImageSize(options.size, BRAND_BADGE_SIZES, 256);
   const quality = clampQuality(options.quality, 90);
-  const cacheKey = `${brand.domain}:${format}:${size}:${quality}`;
+  const maxBytes =
+    format === 'jpeg' &&
+    options.maxBytes !== undefined &&
+    Number.isFinite(options.maxBytes) &&
+    options.maxBytes >= 1
+      ? Math.floor(options.maxBytes)
+      : undefined;
+  const cacheKey = `${brand.domain}:${format}:${size}:${quality}:${maxBytes ?? ''}`;
   let pending = encodedCache.get(cacheKey);
   if (!pending) {
     const base = renderBasePng(brand, format === 'jpeg');
@@ -343,6 +351,7 @@ export function renderDomainBadgeImage(
       format,
       quality,
       `brand-${brand.domain}-${format}-${size}`,
+      maxBytes,
     ).catch((err: unknown) => {
       encodedCache.delete(cacheKey);
       throw err;
