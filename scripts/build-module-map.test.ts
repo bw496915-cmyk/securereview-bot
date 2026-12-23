@@ -155,12 +155,15 @@ describe('Bun.Transpiler kind classification and scanImports fast path', () => {
       { path: 'zod', kind: 'import-statement' },
       { path: './style.css', kind: 'url-token' },
       { path: './theme.css', kind: 'import-rule' },
-    ] as unknown as Parameters<typeof classifyImports>[0];
+      { path: './mixin.css', kind: 'composes-from' },
+      { path: 'node:path', kind: 'internal' },
+      { path: 'entry', kind: 'entry-point-run' },
+    ] as unknown as Bun.Import[];
     const out = classifyImports(imports, 'src/audit/a.ts', known);
     expect(out.localImports).toEqual(['src/audit/b', 'src/audit/cjs']);
     expect(out.dynamicLocalImports).toEqual(['src/audit/b']);
     expect(out.externalImports).toEqual(['zod']);
-    expect(out.assetRefs).toEqual(['./style.css', './theme.css']);
+    expect(out.assetRefs).toEqual(['./mixin.css', './style.css', './theme.css']);
   });
 
   test('scanImportsFast returns documented kinds on CJS require and dynamic import sample', () => {

@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { AUDIT_DOMAIN_BRANDING } from '../src/audit/domains.ts';
+import { createTranspiler } from '../src/core/transpile.ts';
 
 export type SymbolKind = 'function' | 'class' | 'interface' | 'type' | 'const' | 'reexport';
 
@@ -176,9 +177,11 @@ export function layerForPath(relPath: string): { area: string; layer: string } {
   return { area: 'root', layer: 'entrypoints' };
 }
 
-type ScannedImport = ReturnType<Bun.Transpiler['scan']>['imports'][number];
+function assertNeverImportKind(_kind: never): never {
+  throw new Error('Unhandled Bun.ImportKind in classifier');
+}
 
-const STATIC_MODULE_KINDS: ReadonlySet<string> = new Set([
+const STATIC_MODULE_KINDS: ReadonlySet<Bun.ImportKind> = new Set([
   'import-statement',
   'require-call',
   'require-resolve',
@@ -192,14 +195,11 @@ export interface ClassifiedImports {
 }
 
 /**
- * Classifies imports by Bun.Transpiler Import['kind']:
- * - static module edges: import-statement, require-call, require-resolve
- * - lazy edges: dynamic-import (kept separate from static cycle detection)
- * - non-module asset refs: import-rule, url-token (tracked separately from external packages)
+ * Classifies imports by official Bun.ImportKind (11-member union, exhaustive switch).
  * Note: Bun Transpiler.scan already omits type-only imports/exports.
  */
 export function classifyImports(
-  imports: readonly ScannedImport[],
+  imports: readonly Bun.Import[],
   fromFile: string,
   knownIds: ReadonlySet<string>,
 ): ClassifiedImports {
@@ -209,23 +209,36 @@ export function classifyImports(
   const assetRefs = new Set<string>();
 
   for (const imp of imports) {
-    const kind = String(imp.kind);
-    if (kind === 'import-rule' || kind === 'url-token') {
-      assetRefs.add(imp.path);
-      continue;
-    }
-    const local = resolveLocalImport(fromFile, imp.path, knownIds);
-    if (kind === 'dynamic-import') {
-      if (local) dynamicLocalImports.add(local);
-      else externalImports.add(imp.path);
-    } else if (STATIC_MODULE_KINDS.has(kind)) {
-      if (local) localImports.add(local);
-      else externalImports.add(imp.path);
-    } else {
-      // internal / entry-point kinds are bundler bookkeeping, not user module edges.
-      if (!local && imp.path.startsWith('.') === false && kind === 'import-statement') {
-        externalImports.add(imp.path);
+    switch (imp.kind) {
+      case 'import-statement':
+      case 'require-call':
+      case 'require-resolve': {
+        if (!STATIC_MODULE_KINDS.has(imp.kind)) break;
+        const local = resolveLocalImport(fromFile, imp.path, knownIds);
+        if (local) localImports.add(local);
+        else externalImports.add(imp.path);
+        break;
       }
+      case 'dynamic-import': {
+        const local = resolveLocalImport(fromFile, imp.path, knownIds);
+        if (local) dynamicLocalImports.add(local);
+        else externalImports.add(imp.path);
+        break;
+      }
+      case 'import-rule':
+      case 'url-token':
+      case 'composes-from': {
+        assetRefs.add(imp.path);
+        break;
+      }
+      case 'internal':
+      case 'entry-point-run':
+      case 'entry-point-build': {
+        // Bundler bookkeeping kinds — not user module or asset dependencies.
+        break;
+      }
+      default:
+        assertNeverImportKind(imp.kind);
     }
   }
   return {
@@ -238,13 +251,11 @@ export function classifyImports(
 
 /**
  * Fast import-only scan via Bun.Transpiler.scanImports.
- * Per Bun docs, scanImports is faster on large files (especially when exports are not needed)
- * but "marginally less accurate due to its performance optimizations" — use for quick fan-out checks,
- * not as the source of truth for authoritative export maps.
+ * Faster than .scan() on large files when exports aren't needed, but per Bun docs
+ * "marginally less accurate due to its performance optimizations".
  */
-export function scanImportsFast(code: string): Array<{ path: string; kind: string }> {
-  const t = new Bun.Transpiler({ loader: 'ts' });
-  return t.scanImports(code).map((i) => ({ path: i.path, kind: String(i.kind) }));
+export function scanImportsFast(code: string): Bun.Import[] {
+  return createTranspiler().scanImports(code);
 }
 
 export function resolveLocalImport(
@@ -789,7 +800,7 @@ document.querySelector('#moveTable tbody').innerHTML = DATA.proposedMoves.filter
 export async function generateModuleMap(
   rootDir: string,
 ): Promise<{ modules: ModuleRecord[]; summary: MapSummary }> {
-  const transpiler = new Bun.Transpiler({ loader: 'ts' });
+  const transpiler = createTranspiler({ loader: 'ts' });
   const files = [...new Bun.Glob('**/*.ts').scanSync({ cwd: rootDir, onlyFiles: true })]
     .map(toPosix)
     .filter(

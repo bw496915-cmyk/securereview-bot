@@ -7,10 +7,10 @@
 
 | Metric                                                                   | Value                      |
 | ------------------------------------------------------------------------ | -------------------------- |
-| Modules scanned                                                          | 152 (112 source, 40 test)  |
-| Exported symbols (incl. re-exports)                                      | 940                        |
-| Local exported functions / classes                                       | 449 functions · 10 classes |
-| Exported interfaces / type aliases / consts                              | 278 · 78 · 61              |
+| Modules scanned                                                          | 154 (113 source, 41 test)  |
+| Exported symbols (incl. re-exports)                                      | 943                        |
+| Local exported functions / classes                                       | 451 functions · 10 classes |
+| Exported interfaces / type aliases / consts                              | 278 · 79 · 61              |
 | Nominal branded types (Brand<T, Tag>)                                    | 16                         |
 | Visual branding / palette symbols                                        | 21                         |
 | Exact exported-definition collisions                                     | **11**                     |
@@ -296,8 +296,8 @@ _None._
 | Module path                                         | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols                             |
 | --------------------------------------------------- | ----- | ---------------------------------------------------------- | ---------------- | -------------------------------------------- |
 | `scripts/benchmark.ts`                              | 327   | f:3 · I:1 · T:1 · K:1 (total 6)                            | 0 / 5            | —                                            |
-| `scripts/build-module-map.test.ts`                  | 183   | — (total 0)                                                | 0 / 1            | —                                            |
-| `scripts/build-module-map.ts`                       | 1008  | f:13 · I:7 · T:1 (total 21)                                | 1 / 1            | —                                            |
+| `scripts/build-module-map.test.ts`                  | 186   | — (total 0)                                                | 0 / 1            | —                                            |
+| `scripts/build-module-map.ts`                       | 1019  | f:13 · I:7 · T:1 (total 21)                                | 1 / 2            | —                                            |
 | `scripts/check-coverage.test.ts`                    | 37    | — (total 0)                                                | 0 / 1            | —                                            |
 | `scripts/check-coverage.ts`                         | 96    | f:3 · I:2 (total 5)                                        | 1 / 0            | —                                            |
 | `scripts/cloudflare/bookdeskops-mcp.worker.test.ts` | 273   | — (total 0)                                                | 0 / 0            | —                                            |
@@ -382,20 +382,22 @@ _None._
 | `src/audit/domain-adapters/gslive.ts`     | 143   | K:1 (total 1)                                              | 1 / 2            | —                                                             |
 | `src/audit/domain-adapters/types.ts`      | 135   | f:2 · I:10 · T:3 · K:1 (total 16)                          | 5 / 0            | `DomainBranding`, `HexColor`, `ResolvedDomainBranding` … (+1) |
 
-### `entrypoints` (10 modules)
+### `entrypoints` (12 modules)
 
-| Module path               | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols                                             |
-| ------------------------- | ----- | ---------------------------------------------------------- | ---------------- | ------------------------------------------------------------ |
-| `audit-cli.ts`            | 428   | f:2 (total 2)                                              | 2 / 8            | —                                                            |
-| `audit-mcp-server.ts`     | 14    | — (total 0)                                                | 0 / 1            | —                                                            |
-| `audit-tools-cli.ts`      | 120   | f:2 · I:1 (total 3)                                        | 1 / 3            | —                                                            |
-| `bot-cli.ts`              | 1151  | — (total 0)                                                | 0 / 16           | —                                                            |
-| `bot.ts`                  | 11    | — (total 0)                                                | 0 / 2            | —                                                            |
-| `index.test.ts`           | 20    | — (total 0)                                                | 0 / 1            | —                                                            |
-| `index.ts`                | 22    | R:26 (total 26)                                            | 1 / 10           | `AUDIT_DOMAIN_BRANDING`, `DomainBranding`, `HexColor` … (+2) |
-| `mcp-cli.ts`              | 13    | — (total 0)                                                | 0 / 1            | —                                                            |
-| `src/core/coerce.test.ts` | 31    | — (total 0)                                                | 0 / 1            | —                                                            |
-| `src/core/coerce.ts`      | 25    | f:3 (total 3)                                              | 22 / 0           | —                                                            |
+| Module path                  | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols                                             |
+| ---------------------------- | ----- | ---------------------------------------------------------- | ---------------- | ------------------------------------------------------------ |
+| `audit-cli.ts`               | 428   | f:2 (total 2)                                              | 2 / 8            | —                                                            |
+| `audit-mcp-server.ts`        | 14    | — (total 0)                                                | 0 / 1            | —                                                            |
+| `audit-tools-cli.ts`         | 120   | f:2 · I:1 (total 3)                                        | 1 / 3            | —                                                            |
+| `bot-cli.ts`                 | 1151  | — (total 0)                                                | 0 / 16           | —                                                            |
+| `bot.ts`                     | 11    | — (total 0)                                                | 0 / 2            | —                                                            |
+| `index.test.ts`              | 20    | — (total 0)                                                | 0 / 1            | —                                                            |
+| `index.ts`                   | 22    | R:26 (total 26)                                            | 1 / 10           | `AUDIT_DOMAIN_BRANDING`, `DomainBranding`, `HexColor` … (+2) |
+| `mcp-cli.ts`                 | 13    | — (total 0)                                                | 0 / 1            | —                                                            |
+| `src/core/coerce.test.ts`    | 31    | — (total 0)                                                | 0 / 1            | —                                                            |
+| `src/core/coerce.ts`         | 25    | f:3 (total 3)                                              | 22 / 0           | —                                                            |
+| `src/core/transpile.test.ts` | 33    | — (total 0)                                                | 0 / 1            | —                                                            |
+| `src/core/transpile.ts`      | 29    | f:2 · T:1 (total 3)                                        | 2 / 0            | —                                                            |
 
 ### `mcp-integration` (11 modules)
 
