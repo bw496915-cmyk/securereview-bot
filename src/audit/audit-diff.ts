@@ -15,6 +15,7 @@ export interface AuditRunDiff {
   previousGeneratedAt: string | null;
   currentGeneratedAt: string | null;
   changed: boolean;
+  hunkCount: number;
   changedMetrics: AuditMetricDelta[];
   patch: string;
 }
@@ -76,6 +77,9 @@ export function diffAuditRunSummaries(
     JSON.stringify(current, null, 2) + '\n',
     { oldFileName: previousFile, newFileName: currentFile, context: options.context ?? 3 },
   );
+  const hunkCount = patch
+    ? Bun.diff.parsePatch(patch).reduce((sum, file) => sum + file.hunks.length, 0)
+    : 0;
   const changedMetrics: AuditMetricDelta[] = [];
   for (const key of AUDIT_DIFF_METRICS) {
     const before = numericOrNull(previous[key]);
@@ -94,6 +98,7 @@ export function diffAuditRunSummaries(
     previousGeneratedAt: stringOrNull(previous.generatedAt),
     currentGeneratedAt: stringOrNull(current.generatedAt),
     changed: patch.length > 0 || changedMetrics.length > 0,
+    hunkCount,
     changedMetrics,
     patch,
   };

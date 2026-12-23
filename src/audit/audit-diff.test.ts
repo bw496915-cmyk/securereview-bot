@@ -28,6 +28,7 @@ describe('Bun.diff audit run-over-run regression diffs', () => {
     });
     const diff = diffAuditRunSummaries(previous, current);
     expect(diff.changed).toBe(true);
+    expect(diff.hunkCount).toBe(1);
     expect(diff.patch).toContain('--- previous/run_summary.json');
     expect(diff.patch).toContain('+++ latest/run_summary.json');
     expect(diff.patch).toContain('-  "tickets": 100,');
@@ -48,7 +49,11 @@ describe('Bun.diff audit run-over-run regression diffs', () => {
 
   test('identical summaries are unchanged and writeAuditRunDiff writes patch + JSON artifacts', async () => {
     const same = JSON.stringify({ generatedAt: '2026-12-23T01:00:00Z', tickets: 100 });
-    expect(diffAuditRunSummaries(same, same)).toMatchObject({ changed: false, patch: '' });
+    expect(diffAuditRunSummaries(same, same)).toMatchObject({
+      changed: false,
+      hunkCount: 0,
+      patch: '',
+    });
     const dir = await mkdtemp(join(tmpdir(), 'audit-diff-'));
     dirs.push(dir);
     const prevPath = join(dir, 'prev.json');

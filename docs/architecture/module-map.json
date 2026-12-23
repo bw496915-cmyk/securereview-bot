@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 4318530
+        "bytes": 4318655
       }
     },
     "metafileEdgeSummary": {
@@ -29,8 +29,8 @@
     "modules": 262,
     "sourceModules": 174,
     "testModules": 88,
-    "totalExportedSymbols": 1329,
-    "localFunctions": 620,
+    "totalExportedSymbols": 1330,
+    "localFunctions": 621,
     "classes": 10,
     "interfaces": 355,
     "typeAliases": 100,
@@ -4391,7 +4391,7 @@
       "path": "src/audit/audit-diff.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 71,
+      "lineCount": 76,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -4418,7 +4418,7 @@
       "path": "src/audit/audit-diff.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 124,
+      "lineCount": 129,
       "isTest": false,
       "exportNames": [
         "AUDIT_DIFF_METRICS",
@@ -10001,7 +10001,7 @@
       "path": "src/audit/run-summary-diff.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 110,
+      "lineCount": 120,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -10030,11 +10030,12 @@
       "path": "src/audit/run-summary-diff.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 150,
+      "lineCount": 162,
       "isTest": false,
       "exportNames": [
         "MetricDelta",
         "RunSummaryDiffResult",
+        "applyRunSummaryPatch",
         "diffRunSummaries",
         "formatRunSummaryDiffText",
         "loadRunSummaryJson",
@@ -10052,6 +10053,11 @@
           "name": "RunSummaryDiffResult",
           "kind": "interface",
           "isTypeOnly": true
+        },
+        {
+          "name": "applyRunSummaryPatch",
+          "kind": "function",
+          "isTypeOnly": false
         },
         {
           "name": "diffRunSummaries",
@@ -10097,7 +10103,7 @@
       "fanIn": 2,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 4119,
+      "bundledBytes": 4244,
       "metafileStaticDeps": [
         "src/core/coerce"
       ],

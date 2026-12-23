@@ -9,8 +9,8 @@
 | Metric | Value |
 | --- | --- |
 | Modules scanned | 262 (174 source, 88 test) |
-| Exported symbols (incl. re-exports) | 1329 |
-| Local exported functions / classes | 620 functions · 10 classes |
+| Exported symbols (incl. re-exports) | 1330 |
+| Local exported functions / classes | 621 functions · 10 classes |
 | Exported interfaces / type aliases / consts | 355 · 100 · 97 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
@@ -206,8 +206,8 @@ _None._
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
 | `src/audit/atomic-write.ts` | 31 | f:1 (total 1) | 5 / 0 | — |
-| `src/audit/audit-diff.test.ts` | 71 | — (total 0) | 0 / 1 | — |
-| `src/audit/audit-diff.ts` | 124 | f:2 · I:2 · K:1 (total 5) | 2 / 0 | — |
+| `src/audit/audit-diff.test.ts` | 76 | — (total 0) | 0 / 1 | — |
+| `src/audit/audit-diff.ts` | 129 | f:2 · I:2 · K:1 (total 5) | 2 / 0 | — |
 | `src/audit/audit.test.ts` | 2106 | — (total 0) | 0 / 27 | — |
 | `src/audit/betlog-meta.ts` | 1513 | f:1 · I:8 · T:3 (total 12) | 3 / 2 | — |
 | `src/audit/bun-native.test.ts` | 70 | — (total 0) | 0 / 1 | — |
@@ -256,8 +256,8 @@ _None._
 | `src/audit/regression.test.ts` | 379 | — (total 0) | 0 / 3 | — |
 | `src/audit/replay.ts` | 359 | f:1 · I:6 (total 7) | 2 / 3 | — |
 | `src/audit/report.ts` | 2197 | f:1 · I:1 (total 2) | 2 / 10 | — |
-| `src/audit/run-summary-diff.test.ts` | 110 | — (total 0) | 0 / 2 | — |
-| `src/audit/run-summary-diff.ts` | 150 | f:6 · I:2 (total 8) | 2 / 1 | — |
+| `src/audit/run-summary-diff.test.ts` | 120 | — (total 0) | 0 / 2 | — |
+| `src/audit/run-summary-diff.ts` | 162 | f:7 · I:2 (total 9) | 2 / 1 | — |
 | `src/audit/run.ts` | 446 | f:1 (total 1) | 7 / 28 | — |
 | `src/audit/scoring.ts` | 404 | f:4 (total 4) | 14 / 1 | — |
 | `src/audit/settlement-oracle.ts` | 659 | f:1 · I:4 (total 5) | 3 / 0 | — |

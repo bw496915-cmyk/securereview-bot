@@ -7,6 +7,7 @@ import { diff } from 'bun';
 
 import { runRunDiffCli } from '../../audit-cli.ts';
 import {
+  applyRunSummaryPatch,
   diffRunSummaries,
   formatRunSummaryDiffText,
   loadRunSummaryJson,
@@ -29,8 +30,16 @@ describe('run-summary-diff (native Bun.diff run-over-run regression diffs)', () 
     const next = { b: 5, a: { x: 0, y: 4 }, extra: 3 };
     const res = diffRunSummaries(a, next);
     expect(res.patchTruncated).toBe(false);
+    expect(res.hunkCount).toBe(1);
     expect(res.patch).toContain('previous/run_summary.json');
     expect(diff.applyPatch(stableSummaryJson(a), res.patch)).toBe(stableSummaryJson(next));
+    // Markdown-fenced patch tolerance & explicit ERR_PATCH_DOES_NOT_APPLY error
+    const fenced = '```diff\n' + res.patch + '```';
+    expect(applyRunSummaryPatch(stableSummaryJson(a), fenced)).toBe(stableSummaryJson(next));
+    expect(() =>
+      applyRunSummaryPatch(stableSummaryJson({ b: 999, a: { x: 0, y: 1 } }), res.patch),
+    ).toThrow(/Hunk 1 does not apply/);
+    expect(diffRunSummaries(a, a).hunkCount).toBe(0);
   });
 
   test('metric deltas report changed numeric leaves and percentages, sorted by magnitude, ignoring unchanged', () => {
@@ -63,6 +72,7 @@ describe('run-summary-diff (native Bun.diff run-over-run regression diffs)', () 
     }
     const res = diffRunSummaries(prev, next, { maxPatchChars: 800 });
     expect(res.patchTruncated).toBe(true);
+    expect(res.hunkCount).toBeGreaterThanOrEqual(1);
     expect(res.patch).toContain('patch truncated');
     expect(res.patch.length).toBeLessThanOrEqual(800 + 80);
   });

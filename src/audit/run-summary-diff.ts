@@ -23,6 +23,7 @@ export interface MetricDelta {
 export interface RunSummaryDiffResult {
   deltas: MetricDelta[];
   changedMetricCount: number;
+  hunkCount: number;
   patch: string;
   patchTruncated: boolean;
 }
@@ -107,6 +108,9 @@ export function diffRunSummaries(
     newFileName: 'latest/run_summary.json',
   });
   const patchText = typeof fullPatch === 'string' ? fullPatch : '';
+  const hunkCount = patchText
+    ? diff.parsePatch(patchText).reduce((sum, file) => sum + file.hunks.length, 0)
+    : 0;
   const maxPatchChars = options.maxPatchChars ?? 6_000;
   let patch = patchText;
   let patchTruncated = false;
@@ -120,7 +124,15 @@ export function diffRunSummaries(
     patchTruncated = true;
   }
 
-  return { deltas, changedMetricCount: deltas.length, patch, patchTruncated };
+  return { deltas, changedMetricCount: deltas.length, hunkCount, patch, patchTruncated };
+}
+
+/**
+ * Applies a unified patch (including CRLF/moved lines or Markdown-fenced diffs) via Bun.diff.applyPatch.
+ * Surfaces Bun 1.5's explicit ERR_PATCH_DOES_NOT_APPLY error when a hunk cannot apply.
+ */
+export function applyRunSummaryPatch(baseJson: string, patch: string): string {
+  return diff.applyPatch(baseJson, patch);
 }
 
 const fmtSigned = (n: number) => (n > 0 ? '+' : '') + n.toLocaleString('en-US');
