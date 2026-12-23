@@ -1,0 +1,137 @@
+import { describe, expect, test } from 'bun:test';
+
+import {
+  extractBotDelayPolicies,
+  extractGroupSettings,
+  extractPartnerRatingTranches,
+  extractPlayerRatings,
+  extractReportPeriods,
+  extractWarehouseLineSnapshots,
+  normalizeManagerToolsSupplement,
+} from './manager-tools-supplement.ts';
+
+describe('manager-tools v2.1-deep supplement normalizers', () => {
+  test('extractWarehouseLineSnapshots converts keyed event lines and filters invalid odds', () => {
+    const result = extractWarehouseLineSnapshots({
+      '9001': {
+        lines: [
+          {
+            platformWagerType: 5,
+            period: 'Game',
+            figure: '-3.5',
+            prices: [
+              { selection: 'home', odds: 1.91 },
+              { selection: 'away', odds: 1.0 },
+              { selection: 'alt', odds: 'bad' },
+            ],
+            capturedAt: 1734900000,
+          },
+          {
+            marketId: '1',
+            period: 'H1',
+            odds: 2.15,
+            side: 'over',
+          },
+        ],
+      },
+      '9002': [],
+    });
+
+    expect(result.eventCount).toBe(1);
+    expect(result.snapshots).toEqual([
+      {
+        eventId: '9001',
+        marketId: '5',
+        period: 'Game',
+        selection: 'home',
+        line: -3.5,
+        odds: 1.91,
+        capturedAt: 1734900000,
+        source: 'eventsWarehouse:getLines',
+      },
+      {
+        eventId: '9001',
+        marketId: '1',
+        period: 'H1',
+        selection: 'over',
+        odds: 2.15,
+        source: 'eventsWarehouse:getLines',
+      },
+    ]);
+  });
+
+  test('extracts botDelay, partnerRatingTranches, playerRatings, groupSettings, and reportPeriods', () => {
+    expect(
+      extractBotDelayPolicies({
+        data: [{ groupId: 42, groupName: 'SHARP_A', delaySec: 12, enforce: 'true', policy: 'cap' }],
+      }),
+    ).toEqual([
+      { groupId: '42', groupName: 'SHARP_A', delaySec: 12, enforce: true, policy: 'cap' },
+    ]);
+
+    expect(
+      extractPartnerRatingTranches({
+        r: [{ groupName: 'PRO_TRANCHE', minEV: 0.03, minWagerCount: 25, rating: 'A' }],
+      }),
+    ).toEqual([{ groupName: 'PRO_TRANCHE', minEv: 0.03, minWagerCount: 25, rating: 'A' }]);
+
+    expect(extractPlayerRatings([{ groupId: 7, groupName: 'VIP', rating: 'sharp' }])).toEqual([
+      { groupId: '7', groupName: 'VIP', rating: 'sharp' },
+    ]);
+
+    expect(
+      extractGroupSettings([
+        { id: 9, groupName: 'AGENT_TEMPLATE', kind: 'agent', isTemplate: 1, isSLE: 0 },
+      ]),
+    ).toEqual([
+      { groupId: '9', groupName: 'AGENT_TEMPLATE', kind: 'agent', isTemplate: true, isSle: false },
+    ]);
+
+    expect(extractReportPeriods(['Game', '1H', 'Game', { label: '2H' }, ''])).toEqual([
+      'Game',
+      '1H',
+      '2H',
+    ]);
+  });
+
+  test('normalizeManagerToolsSupplement builds lookup maps and handles empty bundles safely', () => {
+    const empty = normalizeManagerToolsSupplement(null);
+    expect(empty.summary).toEqual({
+      warehouseEvents: 0,
+      warehouseSnapshots: 0,
+      botDelayRows: 0,
+      ratingTranches: 0,
+      playerRatings: 0,
+      groupSettings: 0,
+      reportPeriods: 0,
+      hasPartnerConfig: false,
+    });
+
+    const full = normalizeManagerToolsSupplement({
+      warehouseLines: { '777': [{ marketId: '6', period: 'Game', figure: 224.5, odds: 1.95 }] },
+      botDelay: [{ groupId: 11, groupName: 'BOTS', botDelay: 15, enforce: true }],
+      partnerRatingTranches: [{ groupName: 'T1', minEV: 0.02, minWagerCount: 10, rating: 'B' }],
+      playerRatings: { playerRatings: [{ groupId: 11, rating: 'high' }] },
+      groupSettings: [
+        { id: 11, groupName: 'BOTS', kind: 'player', isTemplate: false, isSLE: true },
+      ],
+      reportPeriods: ['Game', 'Q1'],
+      partnerConfig: { r: { partnerId: 118 } },
+    });
+
+    expect(full.summary).toEqual({
+      warehouseEvents: 1,
+      warehouseSnapshots: 1,
+      botDelayRows: 1,
+      ratingTranches: 1,
+      playerRatings: 1,
+      groupSettings: 1,
+      reportPeriods: 2,
+      hasPartnerConfig: true,
+    });
+    expect(full.botDelayByGroup.get('BOTS')?.delaySec).toBe(15);
+    expect(full.playerRatingsByGroup.get('11')?.rating).toBe('high');
+    expect(full.groupSettingsById.get('11')?.isSle).toBe(true);
+    expect(full.partnerConfig).toEqual({ partnerId: 118 });
+  });
+});
