@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 4404614
+        "bytes": 4404938
       }
     },
     "metafileEdgeSummary": {
@@ -13963,7 +13963,7 @@
       "path": "src/bot/miniapp-enhancements.test.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 258,
+      "lineCount": 273,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -14970,7 +14970,7 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 2562,
+      "lineCount": 2575,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
@@ -15075,7 +15075,7 @@
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 84759,
+      "bundledBytes": 85083,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",

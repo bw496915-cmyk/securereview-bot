@@ -245,10 +245,25 @@ describe('Mini App auth bootstrap, live UI and domain skew', () => {
       expect(readRequestCookie('miniapp_session=k+1=2&3', 'miniapp_session')).toBe('k+1=2&3');
       // Bun.CookieMap decodes malformed UTF-8 percent sequences lossily without throwing
       expect(readRequestCookie('miniapp_session=%E0%A4%A', 'miniapp_session')).toBe('\uFFFD%A');
+      // Duplicate cookie names are rejected (fail closed) while preserving unrelated cookies
+      expect(
+        readRequestCookie(
+          'miniapp_session=loopback-secret; other=1; miniapp_session=shadow',
+          'miniapp_session',
+        ),
+      ).toBe('');
+      expect(new Bun.CookieMap('a=1; a=2').size).toBe(2);
       const cookie = setCookie.split(';')[0]!;
       const proxied = await fetch(base + '/', { headers: { 'x-forwarded-for': '203.0.113.9' } });
       expect(proxied.headers.get('set-cookie')).toBeNull();
       expect((await fetch(base + '/api/summary')).status).toBe(401);
+      expect(
+        (
+          await fetch(base + '/api/summary', {
+            headers: { cookie: cookie + '; miniapp_session=shadow' },
+          })
+        ).status,
+      ).toBe(401);
       expect((await fetch(base + '/api/summary', { headers: { cookie } })).status).toBe(200);
     } finally {
       await server.stop(true);

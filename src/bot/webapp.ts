@@ -278,9 +278,21 @@ function safeDecodeUriComponent(raw: string): string {
   }
 }
 
+function readUniqueCookie(cookies: Pick<Bun.CookieMap, 'size' | 'entries'>, name: string): string {
+  if (cookies.size === 0) return '';
+  let value: string | null = null;
+  for (const [k, v] of cookies.entries()) {
+    if (k !== name) continue;
+    // Reject ambiguous duplicate cookie names (Bun.CookieMap retains duplicates in size/entries).
+    if (value !== null) return '';
+    value = v;
+  }
+  return value ?? '';
+}
+
 export function readRequestCookie(header: string | null, name: string): string {
   if (!header) return '';
-  return new Bun.CookieMap(header).get(name) ?? '';
+  return readUniqueCookie(new Bun.CookieMap(header), name);
 }
 
 /** True only for addresses on the machine itself (used for local browser auth bootstrap). */
@@ -465,10 +477,11 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     const requestUrl = new URL(req.url);
     const queryKey = requestUrl.searchParams.get('api_key')?.trim();
     if (queryKey) return queryKey;
-    const bunCookies = (req as { cookies?: Pick<Bun.CookieMap, 'get'> }).cookies;
+    const bunCookies = (req as { cookies?: Pick<Bun.CookieMap, 'size' | 'entries'> }).cookies;
     const cookieKey =
-      bunCookies?.get(LOCAL_SESSION_COOKIE) ||
-      readRequestCookie(req.headers.get('cookie'), LOCAL_SESSION_COOKIE);
+      bunCookies && bunCookies.size > 0
+        ? readUniqueCookie(bunCookies, LOCAL_SESSION_COOKIE)
+        : readRequestCookie(req.headers.get('cookie'), LOCAL_SESSION_COOKIE);
     return cookieKey || null;
   };
 
