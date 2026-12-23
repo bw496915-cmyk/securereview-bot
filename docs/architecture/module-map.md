@@ -8,10 +8,10 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 181 (131 source, 50 test) |
-| Exported symbols (incl. re-exports) | 1040 |
-| Local exported functions / classes | 499 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 295 · 88 · 68 |
+| Modules scanned | 183 (132 source, 51 test) |
+| Exported symbols (incl. re-exports) | 1042 |
+| Local exported functions / classes | 500 functions · 10 classes |
+| Exported interfaces / type aliases / consts | 295 · 89 · 68 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **3** |
@@ -216,7 +216,7 @@ _None._
 | `src/audit/customer-audit.ts` | 990 | f:7 · I:9 · T:2 · K:3 (total 21) | 10 / 4 | — |
 | `src/audit/domain-adapters.test.ts` | 147 | — (total 0) | 0 / 3 | — |
 | `src/audit/domain-art.test.ts` | 209 | — (total 0) | 0 / 4 | — |
-| `src/audit/domain-art.ts` | 458 | f:8 · I:1 · T:1 · K:2 (total 12) | 10 / 1 | `APP_ICON_SIZES`, `BRAND_BADGE_SIZES`, `clampBrandImageSize` … (+1) |
+| `src/audit/domain-art.ts` | 458 | f:8 · I:1 · T:1 · K:2 (total 12) | 11 / 1 | `APP_ICON_SIZES`, `BRAND_BADGE_SIZES`, `clampBrandImageSize` … (+1) |
 | `src/audit/domain-branding.test.ts` | 91 | — (total 0) | 0 / 4 | — |
 | `src/audit/domains.ts` | 221 | f:12 · T:2 · K:6 · R:15 (total 35) | 23 / 4 | `AUDIT_DOMAIN_BRANDING`, `DomainBranding`, `HexColor` … (+4) |
 | `src/audit/evidence.ts` | 242 | f:2 · I:2 (total 4) | 2 / 2 | — |
@@ -388,7 +388,7 @@ _None._
 | `src/audit/domain-adapters/gslive.ts` | 143 | K:1 (total 1) | 1 / 2 | — |
 | `src/audit/domain-adapters/types.ts` | 147 | f:3 · I:10 · T:3 · K:1 (total 17) | 6 / 0 | `DomainBranding`, `HexColor`, `ResolvedDomainBranding` … (+2) |
 
-### `entrypoints` (27 modules)
+### `entrypoints` (29 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -405,7 +405,9 @@ _None._
 | `src/core/__glob_fixtures__/sidefx/probe.ts` | 4 | K:1 (total 1) | 0 / 0 | — |
 | `src/core/__glob_fixtures__/sub/gamma.ts` | 3 | K:1 · R:1 (total 2) | 0 / 0 | — |
 | `src/core/artifact-provenance.test.ts` | 86 | — (total 0) | 0 / 2 | — |
-| `src/core/artifact-provenance.ts` | 66 | f:6 · I:3 (total 9) | 8 / 0 | `ArtifactProvenanceInfo`, `buildArtifactTarGz` |
+| `src/core/artifact-provenance.ts` | 66 | f:6 · I:3 (total 9) | 9 / 0 | `ArtifactProvenanceInfo`, `buildArtifactTarGz` |
+| `src/core/asset-inline.test.ts` | 52 | — (total 0) | 0 / 3 | — |
+| `src/core/asset-inline.ts` | 56 | f:1 · T:1 (total 2) | 1 / 0 | — |
 | `src/core/coerce.test.ts` | 31 | — (total 0) | 0 / 1 | — |
 | `src/core/coerce.ts` | 25 | f:3 (total 3) | 24 / 0 | — |
 | `src/core/diff-summary.test.ts` | 19 | — (total 0) | 0 / 1 | — |

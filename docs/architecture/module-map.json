@@ -26,14 +26,14 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 181,
-    "sourceModules": 131,
-    "testModules": 50,
-    "totalExportedSymbols": 1040,
-    "localFunctions": 499,
+    "modules": 183,
+    "sourceModules": 132,
+    "testModules": 51,
+    "totalExportedSymbols": 1042,
+    "localFunctions": 500,
     "classes": 10,
     "interfaces": 295,
-    "typeAliases": 88,
+    "typeAliases": 89,
     "constExports": 68,
     "brandedTypes": 16,
     "visualBrandingSymbols": 21,
@@ -4094,7 +4094,7 @@
       "externalImports": [
         "node:zlib"
       ],
-      "fanIn": 10,
+      "fanIn": 11,
       "fanOut": 1,
       "brandingSymbols": [
         "APP_ICON_SIZES",
@@ -11066,13 +11066,80 @@
       "externalImports": [
         "bun"
       ],
-      "fanIn": 8,
+      "fanIn": 9,
       "fanOut": 0,
       "brandingSymbols": [
         "ArtifactProvenanceInfo",
         "buildArtifactTarGz"
       ],
       "bundledBytes": 393,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/asset-inline.test",
+      "path": "src/core/asset-inline.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 52,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/domain-art",
+        "src/core/artifact-provenance",
+        "src/core/asset-inline"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:fs",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 3,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/asset-inline",
+      "path": "src/core/asset-inline.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 56,
+      "isTest": false,
+      "exportNames": [
+        "InlineImageMime",
+        "loadImageInlineDataUri"
+      ],
+      "symbols": [
+        {
+          "name": "InlineImageMime",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "loadImageInlineDataUri",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:fs",
+        "node:path",
+        "node:url"
+      ],
+      "fanIn": 1,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -13041,6 +13108,10 @@
     {
       "from": "src/core/artifact-provenance.ts",
       "to": "src/core/artifact-provenance.ts"
+    },
+    {
+      "from": "src/core/asset-inline.ts",
+      "to": "src/core/asset-inline.ts"
     },
     {
       "from": "src/core/coerce.ts",
