@@ -1,8 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isPlainRecord } from '../core/coerce.ts';
+
 import { sha256Hex } from '../core/artifact-provenance.ts';
+import { isPlainRecord } from '../core/coerce.ts';
 import {
   buildCodebaseInsightsRuntimeBlock,
   type RuntimeTelemetrySummary,
@@ -500,7 +501,6 @@ export function queryCodebaseInsightsSync(
   return assembleInsights({ options, rootDir, mapBytes, botFiles, botTexts, slowFiles, slowTexts });
 }
 
-import { existsSync } from 'node:fs';
 function readFileSyncExists(p: string): boolean {
   return existsSync(p);
 }

@@ -1,24 +1,26 @@
-// @domain-adapter-imports:start
-import { gsliveAdapter } from './domain-adapters/gslive.ts';
-import { gsbuilderAdapter } from './domain-adapters/gsbuilder.ts';
+// Domain Adapter Registry — canonical audit domains, adapters, branding, and SVG icons.
+// Managed by scripts/new-domain.ts; imports stay sorted under Bun 1.5 `bun fmt --sort-imports`.
+
 import { fantasy402Adapter } from './domain-adapters/fantasy402.ts';
-// @domain-adapter-imports:end
+import { gsbuilderAdapter } from './domain-adapters/gsbuilder.ts';
+import { gsliveAdapter } from './domain-adapters/gslive.ts';
 import {
   AUDIT_DOMAIN_TABS,
-  type DomainBranding,
-  type HexColor,
-  type ResolvedDomainBranding,
   type AuditDomainMetricSpec,
   type AuditDomainSpec,
   type AuditDomainTab,
   type AuditDomainViewSpec,
   type DomainAdapter,
   type DomainBotSpec,
+  type DomainBranding,
   type DomainMiniAppSpec,
   type DomainRollupContext,
   type DomainSnapshotContext,
+  type HexColor,
+  type ResolvedDomainBranding,
 } from './domain-adapters/types.ts';
 import type { AuditDomainRollup } from './types.ts';
+// @domain-adapter-imports:end
 
 export { AUDIT_DOMAIN_TABS, isHexColor } from './domain-adapters/types.ts';
 export type { DomainBranding, HexColor, ResolvedDomainBranding };
@@ -86,14 +88,9 @@ export function getDomainBranding(value: string): ResolvedDomainBranding | null 
   return id ? (AUDIT_DOMAIN_BRANDING[id] ?? null) : null;
 }
 
-export const AUDIT_DOMAIN_SVG: Readonly<Record<AuditDomainId, string>> = {
-  gslive:
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h4l2.5-6.5L13 18.5 16 11l2 1h4"/><circle cx="19.5" cy="5.5" r="2" fill="currentColor" stroke="none"/></svg>',
-  gsbuilder:
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="M3 12.5 12 17l9-4.5"/><path d="M3 17.5 12 22l9-4.5"/></svg>',
-  fantasy402:
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.5c0 4.6 3 8.5 7 9.5 4-1 7-4.9 7-9.5V6l-7-3Z"/><path d="M9 12l2 2 4-4.5"/></svg>',
-};
+export const AUDIT_DOMAIN_SVG: Readonly<Record<AuditDomainId, string>> = Object.fromEntries(
+  AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => [adapter.spec.id, adapter.branding.iconSvg]),
+) as Record<AuditDomainId, string>;
 
 export function renderDomainIcon(
   domain: string,

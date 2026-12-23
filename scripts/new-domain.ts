@@ -1,10 +1,12 @@
 #!/usr/bin/env bun
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+
 import {
-  normalizeAccentHexInput,
+  DEFAULT_DOMAIN_ICON_SVG,
   type DomainBranding,
   type HexColor,
+  normalizeAccentHexInput,
 } from '../src/audit/domain-adapters/types.ts';
 
 export { normalizeAccentHexInput } from '../src/audit/domain-adapters/types.ts';
@@ -89,6 +91,7 @@ export function buildScaffoldBranding(label: string, accentInput?: string): Doma
     textOnAccent: lum > 0.55 ? '#0b1220' : '#ffffff',
     shortTag: cleanTag,
     tagline: label + ' domain integrity & audit stream',
+    iconSvg: DEFAULT_DOMAIN_ICON_SVG,
   };
 }
 
@@ -133,6 +136,8 @@ export const ${adapterName} = {
     textOnAccent: '${branding.textOnAccent}',
     shortTag: '${branding.shortTag}',
     tagline: '${branding.tagline.replaceAll("'", "\\'")}',
+    iconSvg:
+      '${branding.iconSvg.replaceAll("'", "\\'")}',
   },
   views: [
     {
@@ -199,6 +204,36 @@ describe('${label} domain adapter', () => {
 `;
 }
 
+export const DOMAIN_FMT_ARGS = [
+  'fmt',
+  '--no-script',
+  '--no-config',
+  '--print-width=100',
+  '--tab-width=2',
+  '--single-quote',
+  '--end-of-line=lf',
+  '--sort-imports',
+] as const;
+
+export function formatDomainSource(code: string, virtualPath: string): string {
+  const proc = Bun.spawnSync(
+    [process.execPath, ...DOMAIN_FMT_ARGS, '--stdin-filepath', virtualPath],
+    {
+      stdin: new TextEncoder().encode(code),
+      stdout: 'pipe',
+      stderr: 'pipe',
+      windowsHide: true,
+    },
+  );
+  if (proc.exitCode !== 0) {
+    const stderr = new TextDecoder().decode(proc.stderr).trim();
+    throw new Error(
+      `bun fmt failed on scaffolded domain source (${virtualPath}, exit ${proc.exitCode}): ${stderr}`,
+    );
+  }
+  return new TextDecoder().decode(proc.stdout);
+}
+
 export function scaffoldDomain(
   options: ScaffoldDomainOptions,
   rootDir = process.cwd(),
@@ -234,17 +269,23 @@ export function scaffoldDomain(
     );
   }
 
-  const adapterContent = renderAdapterSource({
-    id,
-    label,
-    host,
-    origin,
-    emoji,
-    accent: brandingAccent,
-    aliases,
-    description,
-  });
-  const testContent = renderTestSource(id, label, aliases);
+  const adapterContent = formatDomainSource(
+    renderAdapterSource({
+      id,
+      label,
+      host,
+      origin,
+      emoji,
+      accent: brandingAccent,
+      aliases,
+      description,
+    }),
+    `src/audit/domain-adapters/${id}.ts`,
+  );
+  const testContent = formatDomainSource(
+    renderTestSource(id, label, aliases),
+    `src/audit/domain-adapters/${id}.test.ts`,
+  );
   const adapterName = camelCase(id) + 'Adapter';
   const importLine = `import { ${adapterName} } from './domain-adapters/${id}.ts';`;
   const adapterEntry = `  ${id}: ${adapterName},`;
@@ -279,7 +320,7 @@ export function scaffoldDomain(
         '\n' +
         domainsSource.slice(registryEnd);
     }
-    writeFileSync(domainsPath, domainsSource, 'utf8');
+    writeFileSync(domainsPath, formatDomainSource(domainsSource, 'src/audit/domains.ts'), 'utf8');
   }
 
   return {

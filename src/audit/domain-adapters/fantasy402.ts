@@ -1,4 +1,4 @@
-import { recordNumber, type DomainAdapter } from './types.ts';
+import { type DomainAdapter, recordNumber } from './types.ts';
 
 export const fantasy402Adapter = {
   spec: {
@@ -29,6 +29,8 @@ export const fantasy402Adapter = {
     textOnAccent: '#ffffff',
     shortTag: 'F402',
     tagline: 'Buckeye live ticker, open liability & writer flow',
+    iconSvg:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.5c0 4.6 3 8.5 7 9.5 4-1 7-4.9 7-9.5V6l-7-3Z"/><path d="M9 12l2 2 4-4.5"/></svg>',
   },
   views: [
     {

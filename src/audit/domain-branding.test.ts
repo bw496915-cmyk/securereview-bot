@@ -1,18 +1,21 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  AUDIT_DOMAIN_BRANDING,
-  AUDIT_DOMAIN_ADAPTER_LIST,
-  getDomainBranding,
-  isHexColor,
-} from './domains.ts';
-import { loadTestStore } from '../test-support/test-store.ts';
-import { createMiniAppFetchHandler } from '../bot/webapp.ts';
+
 import {
   buildScaffoldBranding,
   newDomainHelpText,
   parseArgs,
   scaffoldDomain,
 } from '../../scripts/new-domain.ts';
+import { createMiniAppFetchHandler } from '../bot/webapp.ts';
+import { loadTestStore } from '../test-support/test-store.ts';
+import {
+  AUDIT_DOMAIN_ADAPTER_LIST,
+  AUDIT_DOMAIN_BRANDING,
+  AUDIT_DOMAIN_SVG,
+  getDomainBranding,
+  isHexColor,
+  renderDomainIcon,
+} from './domains.ts';
 
 describe('typed domain branding', () => {
   test('every adapter exposes valid hex branding, distinct accents, and resolved CSS tokens', () => {
@@ -32,6 +35,9 @@ describe('typed domain branding', () => {
       expect(resolved.chipLabel).toBe(adapter.miniApp.chipLabel);
       expect(resolved.cssGradient).toContain(b.accent);
       expect(resolved.cssVars['--domain-accent']).toBe(b.accent);
+      expect(b.iconSvg).toContain('<svg ');
+      expect(AUDIT_DOMAIN_SVG[adapter.spec.id]).toBe(b.iconSvg);
+      expect(renderDomainIcon(adapter.spec.id, 16)).toContain('width="16" height="16"');
     }
     expect(accents.size).toBe(AUDIT_DOMAIN_ADAPTER_LIST.length);
     expect(isHexColor('red')).toBe(false);
@@ -57,6 +63,7 @@ describe('typed domain branding', () => {
     const adapterFile = res.files.find((f) => f.path.endsWith('gspoker.ts'));
     expect(adapterFile?.content).toContain('branding: {');
     expect(adapterFile?.content).toContain("accent: '#112233'");
+    expect(adapterFile?.content).toContain('iconSvg:');
     expect(adapterFile?.content).toContain("satisfies DomainAdapter<'gspoker'>");
   });
 

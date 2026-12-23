@@ -17,6 +17,7 @@ tabWidth = 2
 semi = true
 singleQuote = true
 endOfLine = "lf"
+sortImports = true
 
 [lint]
 typeAware = true

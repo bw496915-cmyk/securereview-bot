@@ -161,3 +161,67 @@ describe('Bun v1.5.0 API behavioral contracts', () => {
     expect(() => Object.seal(process.env)).toThrow();
   });
 });
+
+describe('Bun v1.5.0 bun fmt behavioral contracts', () => {
+  function runBunFmtStdin(code: string, filepath: string, extraArgs: readonly string[] = []) {
+    const proc = Bun.spawnSync(
+      [process.execPath, 'fmt', '--no-script', '--stdin-filepath', filepath, ...extraArgs],
+      {
+        stdin: new TextEncoder().encode(code),
+        stdout: 'pipe',
+        stderr: 'pipe',
+        windowsHide: true,
+      },
+    );
+    return {
+      exitCode: proc.exitCode,
+      stdout: new TextDecoder().decode(proc.stdout),
+      stderr: new TextDecoder().decode(proc.stderr),
+    };
+  }
+
+  test('#50734 preserves precedence for x || a + b as number * c', () => {
+    const res = runBunFmtStdin(
+      'const v = x || a + b as number * c;\nconst w = x || a + (b as number) * c;\n',
+      'precedence.ts',
+    );
+    expect(res.exitCode).toBe(0);
+    expect(res.stdout).toContain('const v = x || ((a + b) as number) * c;');
+    expect(res.stdout).toContain('const w = x || a + (b as number) * c;');
+  });
+
+  test('#50466 keeps multi-line // license/file headers intact under --sort-imports', () => {
+    const input = [
+      '// Copyright 2026 Securereview',
+      '// Licensed under MIT',
+      '',
+      "import { z } from './z.ts';",
+      "import { a } from './a.ts';",
+      'export const sum = a + z;',
+      '',
+    ].join('\n');
+    const res = runBunFmtStdin(input, 'header.ts', ['--sort-imports']);
+    expect(res.exitCode).toBe(0);
+    expect(res.stdout.startsWith('// Copyright 2026 Securereview\n// Licensed under MIT\n\n')).toBe(
+      true,
+    );
+    expect(res.stdout.indexOf("from './a.ts'")).toBeLessThan(res.stdout.indexOf("from './z.ts'"));
+  });
+
+  test('#50753 avoids extra carriage return on multi-line CSS declarations with CRLF', () => {
+    const css =
+      '.card {\r\n  background:\r\n    linear-gradient(red, blue),\r\n    linear-gradient(green, yellow);\r\n}\r\n';
+    const res = runBunFmtStdin(css, 'card.css', ['--end-of-line=crlf']);
+    expect(res.exitCode).toBe(0);
+    expect(res.stdout).not.toContain('\r\r');
+    expect(res.stdout).toContain('\r\n');
+  });
+
+  test('#50946 fails safely on unclosed ( in @media instead of truncating the stylesheet', () => {
+    const broken = '@media (max-width: 600px {\n  .a { color: red; }\n}\n.b { color: blue; }\n';
+    const res = runBunFmtStdin(broken, 'broken.css');
+    expect(res.exitCode).not.toBe(0);
+    expect(res.stdout).toBe('');
+    expect(res.stderr).toContain('Unclosed bracket');
+  });
+});

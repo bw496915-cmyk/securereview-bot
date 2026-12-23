@@ -28,6 +28,9 @@ export function normalizeAccentHexInput(input: string): HexColor | null {
   return isHexColor(hex) ? hex : null;
 }
 
+export const DEFAULT_DOMAIN_ICON_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 22 12 12 22 2 12 12 2"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg>';
+
 export interface DomainBranding {
   readonly accent: HexColor;
   readonly surface: HexColor;
@@ -36,6 +39,7 @@ export interface DomainBranding {
   readonly textOnAccent: HexColor;
   readonly shortTag: string;
   readonly tagline: string;
+  readonly iconSvg: string;
 }
 
 export interface ResolvedDomainBranding extends DomainBranding {

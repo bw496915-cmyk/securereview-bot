@@ -3,6 +3,15 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { helpText as auditCliHelpText, runCli as runAuditCli } from '../../audit-cli.ts';
+import {
+  DOMAIN_FMT_ARGS,
+  formatDomainSource,
+  newDomainHelpText,
+  parseArgs,
+  scaffoldDomain,
+} from '../../scripts/new-domain.ts';
 import {
   AUDIT_DOMAIN_ADAPTER_LIST,
   AUDIT_DOMAINS,
@@ -11,8 +20,6 @@ import {
   getDomainAdapterByCommand,
   normalizeAuditDomain,
 } from './domains.ts';
-import { helpText as auditCliHelpText, runCli as runAuditCli } from '../../audit-cli.ts';
-import { newDomainHelpText, parseArgs, scaffoldDomain } from '../../scripts/new-domain.ts';
 
 describe('domain adapter registry', () => {
   test('exposes adapter metadata, views, metrics and bot configuration', () => {
@@ -75,6 +82,43 @@ describe('new-domain scaffold', () => {
         "import { gspokerAdapter } from './domain-adapters/gspoker.ts';",
       );
       expect(domainsSource).toContain('gspoker: gspokerAdapter,');
+      expect(domainsSource.startsWith('// Domain Adapter Registry')).toBe(true);
+      expect(domainsSource).toContain('// @domain-adapter-imports:end');
+      expect(domainsSource.indexOf('gsliveAdapter')).toBeLessThan(
+        domainsSource.indexOf('gspokerAdapter'),
+      );
+
+      // Verify Bun 1.5 fmt idempotence and --debug-check pass on all scaffolded & updated domain files
+      for (const [virtualPath, content] of [
+        ['src/audit/domain-adapters/gspoker.ts', adapterSource],
+        ['src/audit/domain-adapters/gspoker.test.ts', testSource],
+        ['src/audit/domains.ts', domainsSource],
+      ] as const) {
+        expect(formatDomainSource(content, virtualPath)).toBe(content);
+        const debugCheck = Bun.spawnSync(
+          [process.execPath, ...DOMAIN_FMT_ARGS, '--debug-check', '--stdin-filepath', virtualPath],
+          {
+            stdin: new TextEncoder().encode(content),
+            stdout: 'pipe',
+            stderr: 'pipe',
+            windowsHide: true,
+          },
+        );
+        expect(debugCheck.exitCode).toBe(0);
+      }
+
+      // Second domain at opposite ends of alphabet preserves header & marker under --sort-imports
+      scaffoldDomain({ id: 'aaa', label: 'AAA' }, root);
+      scaffoldDomain({ id: 'zbook', label: 'ZBook' }, root);
+      const afterMulti = readFileSync(result.domainsPath, 'utf8');
+      expect(afterMulti.startsWith('// Domain Adapter Registry')).toBe(true);
+      expect(afterMulti.indexOf('aaaAdapter')).toBeLessThan(
+        afterMulti.indexOf('fantasy402Adapter'),
+      );
+      expect(afterMulti.indexOf('zbookAdapter')).toBeLessThan(
+        afterMulti.indexOf('// @domain-adapter-imports:end'),
+      );
+
       expect(() => scaffoldDomain({ id: 'gspoker' }, root)).toThrow(/already exists/);
       expect(() => scaffoldDomain({ id: 'Bad Id' }, root)).toThrow(/Invalid domain id/);
     } finally {
