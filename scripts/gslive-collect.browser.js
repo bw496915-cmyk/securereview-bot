@@ -22,6 +22,8 @@
  *          collectLogs: true,
  *          maxLogBets: 250,
  *          maxEventLogs: 80,
+ *          maxLineEvents: 40,
+ *          collectWarehouseLines: true,
  *          logConcurrency: 4,
  *          maxActivityPages: 10,
  *          focusPlayerIds: []
@@ -40,6 +42,8 @@
  *   { flavor, metadata, events, users, summary, openBets, bettorReport,
  *     eventsEv, usersEv, summaryEv, weeklyPlayers, profilesReport,
  *     externalLimits, vigsReport, partnerPreferences, systemPlayers,
+ *     botDelay, playerRatings, partnerRatingTranches, groupSettings,
+ *     partnerConfig, reportPeriods, warehouseLines,
  *     activityLog, betLogs, eventLogs, priceSnapshots,
  *     reportErrors, bets, source }
  * The audit CLI ingests every field in this bundle directly when placed in the data directory.
@@ -818,6 +822,48 @@
         },
         reportErrors,
       ),
+      fetchOptional(
+        'botDelay',
+        function () {
+          return fetchJson('/manager-tools/groups/botDelay/index.php');
+        },
+        reportErrors,
+      ),
+      fetchOptional(
+        'playerRatings',
+        function () {
+          return fetchJson('/manager-tools/playerRatings/');
+        },
+        reportErrors,
+      ),
+      fetchOptional(
+        'partnerRatingTranches',
+        function () {
+          return fetchJson('/manager-tools/partnerRatingTranches/');
+        },
+        reportErrors,
+      ),
+      fetchOptional(
+        'groupSettings',
+        function () {
+          return fetchJson('/manager-tools/groups/settings/');
+        },
+        reportErrors,
+      ),
+      fetchOptional(
+        'partnerConfig',
+        function () {
+          return fetchJson('/manager-tools/partnerConfig/');
+        },
+        reportErrors,
+      ),
+      fetchOptional(
+        'reportPeriods',
+        function () {
+          return fetchJson('/manager-tools/reports/periods/index.php');
+        },
+        reportErrors,
+      ),
     ]);
 
     var openBets = optionalReports[0];
@@ -831,6 +877,12 @@
     var vigsReport = optionalReports[8];
     var partnerPreferences = optionalReports[9];
     var systemPlayers = optionalReports[10];
+    var botDelay = optionalReports[11];
+    var playerRatings = optionalReports[12];
+    var partnerRatingTranches = optionalReports[13];
+    var groupSettings = optionalReports[14];
+    var partnerConfig = optionalReports[15];
+    var reportPeriods = optionalReports[16];
 
     var activityResult = await fetchActivityLogPaginated(
       partnerId,
@@ -875,13 +927,50 @@
             reportErrors,
           );
 
+    var warehouseLines = {};
+    var maxLineEvents = Math.max(0, Math.floor(config.maxLineEvents ?? 40));
+    if (config.collectWarehouseLines !== false && maxLineEvents > 0) {
+      var focusSet = new Set(
+        (config.focusPlayerIds || []).map(function (p) {
+          return String(p).trim().toUpperCase();
+        }),
+      );
+      var priorityEventIds = [];
+      var otherEventIds = [];
+      var seenEventIds = new Set();
+      for (var bi = 0; bi < betResult.bets.length; bi += 1) {
+        var bRow = betResult.bets[bi];
+        if (!bRow || !bRow.eventId) continue;
+        var evId = String(bRow.eventId).trim();
+        if (!evId || seenEventIds.has(evId)) continue;
+        seenEventIds.add(evId);
+        var bUser = String(bRow.partnerUserId || bRow.player || '')
+          .trim()
+          .toUpperCase();
+        if (focusSet.has(bUser)) priorityEventIds.push(evId);
+        else otherEventIds.push(evId);
+      }
+      var lineEventIds = priorityEventIds.concat(otherEventIds).slice(0, maxLineEvents);
+      await runPool(lineEventIds, config.logConcurrency ?? 4, async function (eventId) {
+        var lines = await fetchOptional(
+          'warehouseLines:' + eventId,
+          function () {
+            var q = new URLSearchParams({ eventId: eventId });
+            return fetchJson('/manager-tools/eventsWarehouse/getLines.php?' + q.toString());
+          },
+          reportErrors,
+        );
+        if (lines !== null && lines !== undefined) warehouseLines[eventId] = lines;
+      });
+    }
+
     var stamp = new Date().toISOString().replace(/[:.]/g, '-');
     var bundle = {
       generatedAt: new Date().toISOString(),
       domain: domain,
       flavor: flavor,
       source: {
-        collectorVersion: '2.0-deep',
+        collectorVersion: '2.1-deep',
         domain: domain,
         origin: window.location ? String(window.location.origin || '') : '',
         flavor: flavor,
@@ -916,6 +1005,13 @@
       vigsReport: vigsReport,
       partnerPreferences: partnerPreferences,
       systemPlayers: systemPlayers,
+      botDelay: botDelay,
+      playerRatings: playerRatings,
+      partnerRatingTranches: partnerRatingTranches,
+      groupSettings: groupSettings,
+      partnerConfig: partnerConfig,
+      reportPeriods: reportPeriods,
+      warehouseLines: warehouseLines,
       activityLog: activityResult.rows,
       betLogs: logResult.betLogs,
       eventLogs: logResult.eventLogs,
@@ -943,7 +1039,9 @@
         Object.keys(logResult.eventLogs).length +
         ' eventLogs, ' +
         activityResult.rows.length +
-        ' activityLog rows)',
+        ' activityLog rows, ' +
+        Object.keys(warehouseLines).length +
+        ' warehouseLines)',
     );
     return {
       filename: filename,
@@ -954,6 +1052,7 @@
       events: Array.isArray(events) ? events.length : 0,
       betLogs: Object.keys(logResult.betLogs).length,
       eventLogs: Object.keys(logResult.eventLogs).length,
+      warehouseLineEvents: Object.keys(warehouseLines).length,
       activityLogRows: activityResult.rows.length,
       systemPlayers: Array.isArray(systemPlayers)
         ? systemPlayers.length
@@ -1091,6 +1190,6 @@
   };
 
   console.log(
-    '[gsliveCollect 2.0-deep] ready. Call await window.gsliveCollectFromHash({partnerId: 118}), window.gsliveCollect({...}), or window.gsliveCollectPlayerDeep({partnerId: 118, playerIds: [...]}).',
+    '[gsliveCollect 2.1-deep] ready. Call await window.gsliveCollectFromHash({partnerId: 118}), window.gsliveCollect({...}), or window.gsliveCollectPlayerDeep({partnerId: 118, playerIds: [...]}).',
   );
 })();
