@@ -81,6 +81,51 @@ export interface PpmOfficialReportSnapshot {
   openBetGroups: PpmOpenBetRow[];
 }
 
+export interface PpmQualificationChannelMeta {
+  readonly label: string;
+  readonly maxSeverity: 'high' | 'medium' | 'low' | 'watch';
+  readonly rule: string;
+}
+
+/** Single source of truth for gsBuilder (PPM) player qualification trigger tags. */
+export const PPM_QUALIFICATION_CHANNELS: Record<string, PpmQualificationChannelMeta> = {
+  stat_edge: {
+    label: 'Stat Edge',
+    maxSeverity: 'high',
+    rule: 'legs >= 10, profitable, and win/profit Z >= 2.2 (or CUSUM >= 2.2 with ex-top > 0)',
+  },
+  near_threshold_z: {
+    label: 'Near Z',
+    maxSeverity: 'watch',
+    rule: 'legs >= 10, profitable, maxZ >= 2.0, and ex-top leg > 0 (below stat_edge cutoff)',
+  },
+  low_leg_high_z: {
+    label: 'Low-Leg Z',
+    maxSeverity: 'watch',
+    rule: '5–9 legs, profitable, ex-top leg > 0, and maxZ >= 2.5 (small-sample triage)',
+  },
+  high_persistent_profit: {
+    label: 'High Profit',
+    maxSeverity: 'low',
+    rule: 'legs >= 10, profit >= $1,000, ex-top >= $750, and ROI >= 15%',
+  },
+  ev_hunter: {
+    label: '+EV Hunter',
+    maxSeverity: 'low',
+    rule: 'Net positive book EV (evSum > 0) with >= 3 book-tagged +EV legs (low at >= 8)',
+  },
+  gslive_flagged_overlap: {
+    label: 'gsLive Overlap',
+    maxSeverity: 'watch',
+    rule: 'Already flagged low, medium, or high on gsLive (excludes watch)',
+  },
+  syndicate_linked_peer: {
+    label: 'Linked Peer',
+    maxSeverity: 'watch',
+    rule: 'Promoted post-linkage via dedicated IP match or tight co-bet sync to a sharp',
+  },
+};
+
 export interface PpmPlayerScoreRow {
   playerId: string;
   agent: string;
@@ -1404,7 +1449,7 @@ export function buildPpmReport(
     }
     const cusumWinRatio = orderedLegs.length > 0 ? cusumPeak / Math.sqrt(orderedLegs.length) : 0;
 
-    // 5-channel multi-signal PPM qualification so no sharp, high-profit, +EV hunter, low-leg burst, or gsLive overlap is missed
+    // 6-channel multi-signal PPM qualification (1-5 below, 6 post-linkage) so no sharp, high-profit, +EV hunter, low-leg burst, gsLive overlap, or linked peer is missed
     const maxSev = (
       a: PpmPlayerScoreRow['severity'],
       b: PpmPlayerScoreRow['severity'],

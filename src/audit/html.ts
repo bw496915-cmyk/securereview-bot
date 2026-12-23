@@ -29,7 +29,7 @@ import {
   type PatternCooccurrenceRow,
   type PlayerPatternRow,
 } from './patterns.ts';
-import type { PpmReport } from './ppm.ts';
+import { PPM_QUALIFICATION_CHANNELS, type PpmReport } from './ppm.ts';
 import type {
   LogisticModel,
   PatternModel,
@@ -290,6 +290,63 @@ function severityBadge(severity: string): string {
           ? 'info'
           : 'muted';
   return '<span class="badge state-pill" data-state="' + state + '">' + safe + '</span>';
+}
+
+function ppmTriggerPills(raw: string): string {
+  if (!raw.trim()) return '<span class="muted">—</span>';
+  return raw
+    .split(/[,;|]+/)
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .map((tag) => {
+      const meta = PPM_QUALIFICATION_CHANNELS[tag];
+      const title = meta ? `${tag} (${meta.maxSeverity}): ${meta.rule}` : tag;
+      return (
+        '<span class="pill" title="' +
+        htmlEscape(title) +
+        '">' +
+        htmlEscape(meta?.label ?? tag) +
+        '</span>'
+      );
+    })
+    .join(' ');
+}
+
+function renderPpmTriggerLegend(players: readonly { qualificationChannels: string }[]): string {
+  const counts = new Map<string, number>();
+  for (const p of players) {
+    for (const tag of p.qualificationChannels
+      .split(/[,;|]+/)
+      .map((s) => s.trim())
+      .filter(Boolean)) {
+      counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+  }
+  const items = Object.entries(PPM_QUALIFICATION_CHANNELS)
+    .map(([tag, meta]) => {
+      const n = counts.get(tag) ?? 0;
+      return (
+        '<div class="kv-row" style="gap:10px"><span><span class="pill">' +
+        htmlEscape(meta.label) +
+        '</span> <code>' +
+        htmlEscape(tag) +
+        '</code> <span class="muted">(' +
+        n +
+        ' · max ' +
+        htmlEscape(meta.maxSeverity) +
+        ')</span></span><span class="muted" style="font-size:12px">' +
+        htmlEscape(meta.rule) +
+        '</span></div>'
+      );
+    })
+    .join('');
+  return (
+    '<details class="exports-drawer" style="margin:6px 0 10px">' +
+    '<summary>What are PPM Triggers? (6 rules / 7 tags — gsBuilder-only, not betting channels)</summary>' +
+    '<div style="padding:8px 0 2px">' +
+    items +
+    '</div></details>'
+  );
 }
 
 function flagPills(flags: string): string {
@@ -6941,8 +6998,9 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
           '<h3>All qualified gsBuilder sharp, +EV hunter &amp; cross-domain candidates (' +
             ppmReport.sharpPlayers.length +
             ' — 100% linked to individual gsBuilder dossiers)</h3>',
+          renderPpmTriggerLegend(ppmReport.sharpPlayers),
           tableToolbar('tbl-ppm-players', {
-            placeholder: 'Search player, agent, event ID, sport, market ID, kind, channel…',
+            placeholder: 'Search player, agent, event ID, sport, market ID, kind, trigger…',
             filters: ['All', 'High', 'Medium', 'Low', 'Watch'],
             filterAttr: 'data-severity',
             total: ppmReport.sharpPlayers.length,
@@ -6954,7 +7012,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
               { label: 'Player' },
               { label: 'Agent' },
               { label: 'Tier' },
-              { label: 'Channels' },
+              { label: 'PPM Triggers' },
               { label: 'Top Event ID' },
               { label: 'Top Sport' },
               { label: 'Top League' },
@@ -6980,7 +7038,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
                 cell(p.agent),
                 cell(p.severity, { rawHtml: severityBadge(p.severity) }),
                 cell(p.qualificationChannels || '—', {
-                  rawHtml: flagPills(p.qualificationChannels),
+                  rawHtml: ppmTriggerPills(p.qualificationChannels),
                 }),
                 cell(p.topEventId || '—', {
                   rawHtml: p.topEventId
