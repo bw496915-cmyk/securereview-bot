@@ -11,12 +11,27 @@ import type {
 } from './ppm.ts';
 import { htmlEscape, safeFileName } from './html.ts';
 
+const USD_INT_FMT = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  maximumFractionDigits: 0,
+});
+const NUM_FMT_CACHE = new Map<number, Intl.NumberFormat>();
+
+function getNumFormatter(digits: number): Intl.NumberFormat {
+  let fmt = NUM_FMT_CACHE.get(digits);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    });
+    NUM_FMT_CACHE.set(digits, fmt);
+  }
+  return fmt;
+}
+
 function money(value: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 0,
-  }).format(value);
+  return USD_INT_FMT.format(value);
 }
 
 function moneySigned(value: number): string {
@@ -29,10 +44,11 @@ function percent(value: number): string {
 }
 
 function num(value: number, digits = 2): string {
-  return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  }).format(round(value, digits));
+  const rounded = round(value, digits);
+  if (digits === 0 && Number.isFinite(rounded)) {
+    return (rounded === 0 ? 0 : rounded).toLocaleString('en-US');
+  }
+  return getNumFormatter(digits).format(rounded);
 }
 
 function severityBadge(severity: string): string {

@@ -27,22 +27,36 @@ export function escapeHtml(value: unknown): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+const BRAND_MONEY_FMT = new Intl.NumberFormat('en-US', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+const BRAND_NUM_FMT_CACHE = new Map<number, Intl.NumberFormat>();
+
+function getBrandNumFormatter(digits: number): Intl.NumberFormat {
+  let fmt = BRAND_NUM_FMT_CACHE.get(digits);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    });
+    BRAND_NUM_FMT_CACHE.set(digits, fmt);
+  }
+  return fmt;
+}
+
 export function num(value: number, digits = 0): string {
   if (!Number.isFinite(value)) return '—';
-  return value.toLocaleString('en-US', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  });
+  if (digits === 0) {
+    const rounded = Math.round(value);
+    return (rounded === 0 ? 0 : rounded).toLocaleString('en-US');
+  }
+  return getBrandNumFormatter(digits).format(value);
 }
 
 export function money(value: number, signed = false): string {
   if (!Number.isFinite(value)) return '—';
-  const formatted =
-    '$' +
-    Math.abs(value).toLocaleString('en-US', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
+  const formatted = '$' + BRAND_MONEY_FMT.format(Math.abs(value));
   if (signed) return value > 0 ? '+' + formatted : value < 0 ? '-' + formatted : formatted;
   return value < 0 ? '-' + formatted : formatted;
 }

@@ -62,7 +62,7 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-function quantile(sorted: readonly number[], q: number): number {
+function quantile(sorted: ArrayLike<number>, q: number): number {
   if (sorted.length === 0) return 0;
   const position = clamp(q, 0, 1) * (sorted.length - 1);
   const lower = Math.floor(position);
@@ -80,7 +80,8 @@ export function bootstrapRoiCi(
   const n = Math.min(profits.length, stakes.length);
   if (n < 5 || iterations <= 0) return { low: 0, high: 0, iterations: 0 };
   const random = mulberry32(seed);
-  const samples = Array<number>(iterations);
+  // TypedArray.sort() without comparator uses Bun 1.5's native fast numeric sort.
+  const samples = new Float64Array(iterations);
   for (let iteration = 0; iteration < iterations; iteration += 1) {
     let profit = 0;
     let stake = 0;
@@ -91,7 +92,7 @@ export function bootstrapRoiCi(
     }
     samples[iteration] = safeDivide(profit, stake);
   }
-  samples.sort((a, b) => a - b);
+  samples.sort();
   return {
     low: quantile(samples, 0.025),
     high: quantile(samples, 0.975),

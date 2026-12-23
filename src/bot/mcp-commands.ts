@@ -331,7 +331,8 @@ function formatBrief(value: unknown): string {
     .slice(0, 6)
     .map(([k, v]) => {
       if (k.endsWith('Cents') && typeof v === 'number') {
-        const dollars = (v / 100).toLocaleString('en-US', { maximumFractionDigits: 0 });
+        const rounded = Math.round(v / 100);
+        const dollars = (rounded === 0 ? 0 : rounded).toLocaleString('en-US');
         const label = k
           .replace(/Cents$/, '')
           .replace(/^total/, 'total')

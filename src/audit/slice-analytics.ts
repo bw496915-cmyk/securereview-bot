@@ -189,7 +189,8 @@ function sortValOf(r: SliceBreakdownRow, sortBy: string): number | null {
 
 export function medianOf(values: readonly number[]): number | null {
   if (values.length === 0) return null;
-  const s = [...values].sort((a, b) => a - b);
+  const s = Float64Array.from(values);
+  s.sort();
   const mid = Math.floor(s.length / 2);
   const v = s.length % 2 === 0 ? (s[mid - 1]! + s[mid]!) / 2 : s[mid]!;
   return round3(v);
@@ -197,7 +198,8 @@ export function medianOf(values: readonly number[]): number | null {
 
 export function percentileOf(values: readonly number[], p: number): number | null {
   if (values.length === 0) return null;
-  const s = [...values].sort((a, b) => a - b);
+  const s = Float64Array.from(values);
+  s.sort();
   const idx = Math.min(s.length - 1, Math.max(0, Math.ceil((p / 100) * s.length) - 1));
   return round3(s[idx]!);
 }
@@ -580,8 +582,9 @@ export function aggregateSlices(
     const uncorrMean = acc.uncorrVals.length
       ? acc.uncorrVals.reduce((a, b) => a + b, 0) / acc.uncorrVals.length
       : null;
-    // One sort for latency quantiles + max instead of three separate sorts/spreads.
-    const latSorted = [...acc.latVals].sort((a, b) => a - b);
+    // One TypedArray sort for latency quantiles + max (Bun 1.5 native fast numeric sort).
+    const latSorted = Float64Array.from(acc.latVals);
+    latSorted.sort();
     const latLen = latSorted.length;
     const latMedian =
       latLen === 0
