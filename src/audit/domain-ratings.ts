@@ -1,40 +1,19 @@
 import type { CustomerAuditReport, CustomerAuditRow } from './customer-audit.ts';
-import { AUDIT_DOMAIN_LIST, type AuditDomainId, getDomainBranding } from './domains.ts';
+import {
+  AUDIT_DOMAIN_ADAPTER_LIST,
+  AUDIT_DOMAIN_LIST,
+  type AuditDomainId,
+  getDomainAdapter,
+  getDomainBranding,
+  type ResolvedDomainBranding,
+} from './domains.ts';
 
 export type DomainRatingTier = 'high' | 'medium' | 'watch' | 'none' | 'not_present';
 
-export interface BrandMapFields {
-  domain: string;
-  label: string;
-  shortLabel: string;
-  shortTag: string;
-  chipLabel: string;
-  emoji: string;
-  accent: string;
-  surface: string;
-  badgeBg: string;
-  badgeText: string;
-  textOnAccent: string;
-  cssGradient: string;
-}
+export type BrandMapFields = ResolvedDomainBranding;
 
 export function brandMapFields(domain: string): BrandMapFields | null {
-  const b = getDomainBranding(domain);
-  if (!b) return null;
-  return {
-    domain: b.domain,
-    label: b.label,
-    shortLabel: b.shortLabel,
-    shortTag: b.shortTag,
-    chipLabel: b.chipLabel,
-    emoji: b.emoji,
-    accent: b.accent,
-    surface: b.surface,
-    badgeBg: b.badgeBg,
-    badgeText: b.badgeText,
-    textOnAccent: b.textOnAccent,
-    cssGradient: b.cssGradient,
-  };
+  return getDomainBranding(domain);
 }
 
 export function allBrandMapFields(): BrandMapFields[] {
@@ -44,46 +23,25 @@ export function allBrandMapFields(): BrandMapFields[] {
 }
 
 export function domainChannelLabel(domain: string): string {
-  switch (domain) {
-    case 'gslive':
-      return 'gsLive tickets';
-    case 'gsbuilder':
-      return 'gsBuilder PPM legs';
-    case 'fantasy402':
-      return 'Fantasy402 open ticker';
-    default:
-      return domain;
-  }
+  const brand = getDomainBranding(domain);
+  if (!brand) return domain;
+  return getDomainAdapter(brand.domain)?.spec.channelLabel ?? brand.domain;
 }
 
-function num(v: unknown): number {
-  const n = Number(v ?? 0);
-  return Number.isFinite(n) ? n : 0;
+function adapterForDomain(domain: string) {
+  const brand = getDomainBranding(domain);
+  return brand ? getDomainAdapter(brand.domain) : undefined;
 }
 
 export function customerDomainPresent(row: CustomerAuditRow, domain: string): boolean {
-  if (domain === 'gslive') return row.inGsLive === 'true';
-  if (domain === 'gsbuilder') return row.inGsBuilder === 'true';
-  if (domain === 'fantasy402') return row.inF402Live === 'true';
-  return false;
+  return adapterForDomain(domain)?.customer.presence(row) ?? false;
 }
 
 export function customerDomainSeverity(row: CustomerAuditRow, domain: string): string {
   if (!customerDomainPresent(row, domain)) return 'absent';
-  if (domain === 'gslive') return (row.gsSeverity || 'none').toLowerCase();
-  if (domain === 'gsbuilder') return (row.ppmSeverity || 'none').toLowerCase();
-  if (domain === 'fantasy402') {
-    const flags = num(row.f402Flags);
-    const context = num(row.f402ContextFlags);
-    const alert = num(row.f402AlertWagers);
-    const blocked = num(row.f402BlockedWagers);
-    const crossWriter = num(row.f402CrossWriterWagers);
-    if (blocked > 0 || flags >= 3) return 'high';
-    if (flags > 0 || alert >= 3 || crossWriter >= 2) return 'medium';
-    if (context > 0 || alert > 0 || crossWriter > 0) return 'watch';
-    return 'none';
-  }
-  return 'none';
+  const adapter = adapterForDomain(domain);
+  if (!adapter) return 'none';
+  return (adapter.customer.severity(row) || 'none').toLowerCase();
 }
 
 export function customerDomainTier(row: CustomerAuditRow, domain: string): DomainRatingTier {
@@ -109,13 +67,14 @@ export function buildCustomerAuditByDomain(
   rows: readonly CustomerAuditRow[],
 ): Record<string, CustomerAuditDomainCoverage> {
   const out: Record<string, CustomerAuditDomainCoverage> = {};
-  for (const spec of AUDIT_DOMAIN_LIST) {
+  for (const adapter of AUDIT_DOMAIN_ADAPTER_LIST) {
+    const spec = adapter.spec;
     const brand = brandMapFields(spec.id);
     if (!brand) continue;
     const tiers = { high: 0, medium: 0, watch: 0, none: 0 };
     let present = 0;
     for (const row of rows) {
-      if (!customerDomainPresent(row, spec.id)) continue;
+      if (!adapter.customer.presence(row)) continue;
       present += 1;
       const tier = customerDomainTier(row, spec.id);
       if (tier !== 'not_present') tiers[tier] += 1;
@@ -123,16 +82,11 @@ export function buildCustomerAuditByDomain(
     out[spec.id] = {
       domain: spec.id,
       brand,
-      channel: domainChannelLabel(spec.id),
+      channel: spec.channelLabel,
       customersPresent: present,
       tiers,
-      settledDataAvailable: spec.id !== 'fantasy402',
-      note:
-        spec.id === 'fantasy402'
-          ? 'Open ticker exposure and routing/integrity flags only; settled W/L is never fabricated.'
-          : spec.id === 'gsbuilder'
-            ? 'PPM leg-level win/profit/EV screen; corroborated with customer-patterns when available.'
-            : 'Settled ticket-level win/profit Z-score and CUSUM screen with BH-FDR control.',
+      settledDataAvailable: adapter.customer.settledDataAvailable,
+      note: adapter.customer.note,
     };
   }
   return out;
@@ -146,9 +100,32 @@ export interface CustomerDomainRatingRow {
   overallScore: number;
   domain: string;
   brandLabel: string;
+  brandShortLabel: string;
   brandShortTag: string;
+  brandChipLabel: string;
   brandEmoji: string;
   brandAccent: string;
+  brandSurface: string;
+  brandBadgeBg: string;
+  brandBadgeText: string;
+  brandTextOnAccent: string;
+  brandGradient: string;
+  brandIconSvg: string;
+  brandTagline: string;
+  brandWordmark: string;
+  brandManagerToolsHost: string;
+  brandManagerToolsOrigin: string;
+  brandManagerToolsUrl: string;
+  brandBundlePrefix: string;
+  brandDossierDir: string;
+  brandDossierIndexPath: string;
+  tagline: string;
+  iconSvg: string;
+  managerToolsHost: string;
+  managerToolsOrigin: string;
+  bundlePrefix: string;
+  dossierDir: string;
+  dossierIndexPath: string;
   channel: string;
   present: 'true' | 'false';
   domainTier: DomainRatingTier;
@@ -166,9 +143,32 @@ export const CUSTOMER_DOMAIN_RATING_COLUMNS: readonly (keyof CustomerDomainRatin
   'overallScore',
   'domain',
   'brandLabel',
+  'brandShortLabel',
   'brandShortTag',
+  'brandChipLabel',
   'brandEmoji',
   'brandAccent',
+  'brandSurface',
+  'brandBadgeBg',
+  'brandBadgeText',
+  'brandTextOnAccent',
+  'brandGradient',
+  'brandIconSvg',
+  'brandTagline',
+  'brandWordmark',
+  'brandManagerToolsHost',
+  'brandManagerToolsOrigin',
+  'brandManagerToolsUrl',
+  'brandBundlePrefix',
+  'brandDossierDir',
+  'brandDossierIndexPath',
+  'tagline',
+  'iconSvg',
+  'managerToolsHost',
+  'managerToolsOrigin',
+  'bundlePrefix',
+  'dossierDir',
+  'dossierIndexPath',
   'channel',
   'present',
   'domainTier',
@@ -181,37 +181,14 @@ export const CUSTOMER_DOMAIN_RATING_COLUMNS: readonly (keyof CustomerDomainRatin
 export function buildCustomerDomainRatings(report: CustomerAuditReport): CustomerDomainRatingRow[] {
   const out: CustomerDomainRatingRow[] = [];
   for (const row of report.rows) {
-    for (const spec of AUDIT_DOMAIN_LIST) {
+    for (const adapter of AUDIT_DOMAIN_ADAPTER_LIST) {
+      const spec = adapter.spec;
       const brand = brandMapFields(spec.id);
       if (!brand) continue;
-      const present = customerDomainPresent(row, spec.id);
-      let activity = 0;
-      let exposure = 0;
-      let flags = '';
-      if (present && spec.id === 'gslive') {
-        activity = num(row.gsTickets);
-        exposure = num(row.gsProfit);
-        flags =
-          'throttle=' +
-          (row.gsThrottle || 'n/a') +
-          ';profileSwitched=' +
-          (row.gsProfileSwitched || 'false');
-      } else if (present && spec.id === 'gsbuilder') {
-        activity = num(row.ppmLegs);
-        exposure = num(row.ppmProfit);
-        flags = 'posEvLegs=' + num(row.ppmPosEvLegs);
-      } else if (present && spec.id === 'fantasy402') {
-        activity = num(row.f402Wagers);
-        exposure = num(row.f402OpenRisk);
-        flags = [
-          row.f402Rules ? 'rules=' + row.f402Rules : '',
-          'alert=' + num(row.f402AlertWagers),
-          'blocked=' + num(row.f402BlockedWagers),
-          'crossWriter=' + num(row.f402CrossWriterWagers),
-        ]
-          .filter(Boolean)
-          .join(';');
-      }
+      const present = adapter.customer.presence(row);
+      const detail = present
+        ? adapter.customer.activity(row)
+        : { activity: 0, exposure: 0, flags: '' };
       out.push({
         customerId: row.customerId,
         agent: row.agent,
@@ -220,16 +197,39 @@ export function buildCustomerDomainRatings(report: CustomerAuditReport): Custome
         overallScore: row.auditScore,
         domain: spec.id,
         brandLabel: brand.label,
+        brandShortLabel: brand.shortLabel,
         brandShortTag: brand.shortTag,
+        brandChipLabel: brand.chipLabel,
         brandEmoji: brand.emoji,
         brandAccent: brand.accent,
-        channel: domainChannelLabel(spec.id),
+        brandSurface: brand.surface,
+        brandBadgeBg: brand.badgeBg,
+        brandBadgeText: brand.badgeText,
+        brandTextOnAccent: brand.textOnAccent,
+        brandGradient: brand.cssGradient,
+        brandIconSvg: brand.assets.iconSvg,
+        brandTagline: brand.tagline,
+        brandWordmark: brand.assets.wordmark,
+        brandManagerToolsHost: brand.managerToolsHost,
+        brandManagerToolsOrigin: brand.managerToolsOrigin,
+        brandManagerToolsUrl: brand.managerToolsUrl,
+        brandBundlePrefix: brand.bundlePrefix,
+        brandDossierDir: brand.dossierDir,
+        brandDossierIndexPath: brand.dossierIndexPath,
+        tagline: brand.tagline,
+        iconSvg: brand.assets.iconSvg,
+        managerToolsHost: brand.managerToolsHost,
+        managerToolsOrigin: brand.managerToolsOrigin,
+        bundlePrefix: brand.bundlePrefix,
+        dossierDir: brand.dossierDir,
+        dossierIndexPath: brand.dossierIndexPath,
+        channel: spec.channelLabel,
         present: present ? 'true' : 'false',
         domainTier: customerDomainTier(row, spec.id),
         domainSeverity: customerDomainSeverity(row, spec.id),
-        activity,
-        profitOrOpenRiskUsd: exposure,
-        flags,
+        activity: detail.activity,
+        profitOrOpenRiskUsd: detail.exposure,
+        flags: detail.flags,
       });
     }
   }

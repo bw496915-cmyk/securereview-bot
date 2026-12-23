@@ -1,5 +1,38 @@
+import { round2 } from '../math.ts';
 import { isScorableTicket } from '../scoring.ts';
-import { type DomainAdapter, recordNumber } from './types.ts';
+import {
+  type DomainAdapter,
+  type DomainCandidateEvidence,
+  type DomainCustomerHooks,
+  recordNumber,
+} from './types.ts';
+
+function num(value: unknown): number {
+  const n = Number(value ?? 0);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function normalizeSeverity(value: string | undefined | null): DomainCandidateEvidence['severity'] {
+  const s = (value ?? 'none').toLowerCase();
+  if (s === 'high' || s === 'medium' || s === 'low' || s === 'watch') return s;
+  return 'none';
+}
+
+const gsliveCustomer: DomainCustomerHooks = {
+  presence: (row) => row.inGsLive === 'true',
+  severity: (row) => (row.gsSeverity || 'none').toLowerCase(),
+  activity: (row) => ({
+    activity: num(row.gsTickets),
+    exposure: num(row.gsProfit),
+    flags:
+      'throttle=' +
+      (row.gsThrottle || 'n/a') +
+      ';profileSwitched=' +
+      (row.gsProfileSwitched || 'false'),
+  }),
+  settledDataAvailable: true,
+  note: 'Settled ticket-level win/profit Z-score and CUSUM screen with BH-FDR control.',
+};
 
 export const gsliveAdapter = {
   spec: {
@@ -17,6 +50,9 @@ export const gsliveAdapter = {
     legacyBundlePrefixes: ['gslive-player-deep-'],
     dossierDir: 'dossiers',
     aliases: ['gslive', 'gs-live', 'gs_live', 'live', 'plive'],
+    channelLabel: 'gsLive tickets',
+    settledDataAvailable: true,
+    auditNote: 'Settled ticket-level win/profit Z-score and CUSUM screen with BH-FDR control.',
   },
   branding: {
     mode: 'dark',
@@ -25,7 +61,11 @@ export const gsliveAdapter = {
     badgeBg: '#14532d',
     badgeText: '#bbf7d0',
     textOnAccent: '#052e16',
+    text: '#e9edf5',
+    muted: '#8f9bb0',
     shortTag: 'LIVE',
+    wordmark: 'gsLive',
+    rasterLogoSource: 'icon-svg',
     tagline: 'In-play execution, latency & settlement integrity',
     iconSvg:
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h4l2.5-6.5L13 18.5 16 11l2 1h4"/><circle cx="19.5" cy="5.5" r="2" fill="currentColor" stroke="none"/></svg>',
@@ -106,6 +146,36 @@ export const gsliveAdapter = {
       { key: 'pricingExceptions', label: 'pricing exceptions', format: 'count' },
     ],
   },
+  customer: gsliveCustomer,
+  extractCandidates: (context) =>
+    context.playerScores
+      .filter((score) => normalizeSeverity(score.severity) !== 'none')
+      .map((score) => ({
+        playerId: score.playerId,
+        agent: score.agent,
+        channel: 'tickets',
+        source: 'gsLive statistical screen',
+        severity: normalizeSeverity(score.severity),
+        score: round2(Math.max(score.winZ, score.profitZ)),
+        scoreKind: 'statistical_z',
+        settledData: 'true',
+        tickets: score.tickets,
+        legs: 0,
+        riskUsd: round2(score.risk),
+        profitUsd: round2(score.profit),
+        roi: Number.isFinite(score.roi) ? round2(score.roi) : null,
+        openRiskUsd: 0,
+        flags: score.flags,
+        evidence:
+          'winZ=' +
+          round2(score.winZ) +
+          ';profitZ=' +
+          round2(score.profitZ) +
+          ';winQ=' +
+          score.winQ +
+          ';profitQ=' +
+          score.profitQ,
+      })),
   rollup: (context) => ({
     tickets: context.tickets.length,
     settledTickets: context.tickets.filter(

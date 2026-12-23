@@ -9,7 +9,7 @@ import {
 
 export { contrastRatio, relativeLuminance };
 import { renderAppIconImage, renderDomainBadgeImage } from '../src/audit/domain-art.ts';
-import { AUDIT_DOMAIN_BRANDING } from '../src/audit/domains.ts';
+import { AUDIT_DOMAINS, AUDIT_DOMAIN_BRANDING } from '../src/audit/domains.ts';
 import type { ResolvedDomainBranding } from '../src/audit/domains.ts';
 import { sha256Hex } from '../src/core/artifact-provenance.ts';
 import { BROWSER_CSS_TARGET_CLI, compileCssForTargets } from '../src/core/browser-targets.ts';
@@ -79,8 +79,8 @@ export async function buildBrandingShowcaseHtml(): Promise<string> {
   const iconBase = await renderAppIconImage({ format: 'png', size: 512 });
   const iconSha = sha256Hex(iconBase.bytes).slice(0, 16);
   const master = await renderSet();
-  // Preserve AUDIT_DOMAIN_ADAPTER_LIST registration order (gslive, gsbuilder, fantasy402) —
-  // matches the green, purple, blue bars in the master brand icon.
+  // Preserve AUDIT_DOMAIN_ADAPTER_LIST registration order; the master brand icon
+  // derives its ascending bars from the same registry.
   const domainIds = Object.keys(AUDIT_DOMAIN_BRANDING);
   const domains: Array<{ brand: ResolvedDomainBranding; img: EncodedBadgeSet }> = [];
   for (const id of domainIds) {
@@ -93,12 +93,11 @@ export async function buildBrandingShowcaseHtml(): Promise<string> {
   const rows = domains
     .map(({ brand }, i) => {
       const y = 70 + i * 165;
-      const aliases =
-        brand.domain === 'gsbuilder'
-          ? 'aliases: ppm · prematch · gs-builder'
-          : brand.domain === 'fantasy402'
-            ? 'alias: f402'
-            : 'canonical: gslive';
+      const spec = AUDIT_DOMAINS[brand.domain as keyof typeof AUDIT_DOMAINS];
+      const aliasList = (spec?.aliases ?? []).filter((alias) => alias !== brand.domain);
+      const aliases = aliasList.length
+        ? 'aliases: ' + aliasList.slice(0, 5).join(' · ')
+        : 'canonical: ' + brand.domain;
       return `
     <path d="M 250 260 C 330 260, 330 ${y + 62}, 400 ${y + 62}" stroke="${esc(brand.accent)}" stroke-width="2.5" fill="none" opacity="0.75"/>
     <rect x="400" y="${y}" width="290" height="126" rx="14" fill="#111827" stroke="${esc(brand.accent)}" stroke-width="1.8"/>

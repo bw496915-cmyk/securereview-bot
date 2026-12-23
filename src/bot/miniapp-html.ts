@@ -1,3 +1,9 @@
+import {
+  APP_BRAND_VIEW,
+  AUDIT_DOMAIN_BRANDING,
+  AUDIT_DOMAIN_LIST,
+  type ResolvedDomainBranding,
+} from '../audit/domains.ts';
 import { MINIAPP_COMPILED_CSS } from '../core/compiled-css.generated.ts';
 
 function resolvePublicLogoUrl(publicBaseUrl?: string): string {
@@ -22,6 +28,114 @@ function resolvePublicLogoUrl(publicBaseUrl?: string): string {
 
 export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
   const ogLogoUrl = resolvePublicLogoUrl(options?.publicBaseUrl);
+  const brands = AUDIT_DOMAIN_LIST.map((spec) => ({
+    spec,
+    brand: AUDIT_DOMAIN_BRANDING[spec.id],
+  }));
+  const domainSummary = brands.map(({ brand }) => brand.emoji + ' ' + brand.label).join(', ');
+  const brandLabel = (id: string) => {
+    const entry = brands.find(({ spec }) => spec.id === id);
+    return entry ? entry.brand.emoji + ' ' + entry.brand.label : id;
+  };
+  const initialDomainChips =
+    '<button class="chip active" data-dom="all">🌐 All Domains</button>' +
+    brands
+      .map(
+        ({ spec, brand }) =>
+          '<button class="chip" data-dom="' +
+          spec.id +
+          '" title="' +
+          brand.tagline.replace(/"/g, '&quot;') +
+          '" style="border-color:' +
+          brand.accent +
+          '">' +
+          brand.emoji +
+          ' ' +
+          brand.chipLabel +
+          '</button>',
+      )
+      .join('');
+  const initialDossierButtons =
+    '<a class="btn btn-accent" href="/reports/index.html" target="_blank">Main Audit Dashboard ↗</a>' +
+    brands
+      .map(
+        ({ brand }) =>
+          '<a class="btn" href="' +
+          brand.dossierIndexPath +
+          '" target="_blank" title="' +
+          brand.tagline.replace(/"/g, '&quot;') +
+          '">' +
+          brand.emoji +
+          ' ' +
+          brand.label +
+          ' Dossiers ↗</a>',
+      )
+      .join('');
+  const brandChip = (
+    spec: (typeof AUDIT_DOMAIN_LIST)[number],
+    brand: ResolvedDomainBranding,
+    attr: string,
+    value: string,
+    active: boolean,
+  ) =>
+    '<button class="chip' +
+    (active ? ' active' : '') +
+    '" data-' +
+    attr +
+    '="' +
+    value +
+    '" title="' +
+    brand.tagline.replace(/"/g, '&quot;') +
+    '" style="border-color:' +
+    brand.accent +
+    '">' +
+    brand.emoji +
+    ' ' +
+    brand.label +
+    '</button>';
+  const profSourceChips =
+    brands.map(({ spec, brand }, i) => brandChip(spec, brand, 'src', spec.id, i === 1)).join('') +
+    '<button class="chip" data-src="customers">🧾 Customer Audit</button>' +
+    '<button class="chip" data-src="canonical">📐 Canonical</button>' +
+    '<button class="chip" data-src="watchlist">⭐ Watchlist</button>';
+  const winDomainChips =
+    '<button class="chip active" data-wdom="">All Domains</button>' +
+    brands.map(({ spec, brand }) => brandChip(spec, brand, 'wdom', spec.id, false)).join('');
+  const sliceDomainChips =
+    '<button class="chip active" data-sdom="all">🌐 All Domains</button>' +
+    brands.map(({ spec, brand }) => brandChip(spec, brand, 'sdom', spec.id, false)).join('');
+  const issueSourceChips =
+    brands.map(({ spec, brand }, i) => brandChip(spec, brand, 'src', spec.id, i === 0)).join('') +
+    '<button class="chip" data-src="all">🌐 All</button>';
+  const embeddedDomainBrands = JSON.stringify(
+    brands.map(({ spec, brand }) => ({
+      id: spec.id,
+      label: brand.label,
+      shortLabel: brand.shortLabel,
+      chipLabel: brand.chipLabel,
+      emoji: brand.emoji,
+      aliases: spec.aliases,
+      tagline: brand.tagline,
+      managerToolsHost: brand.managerToolsHost,
+      managerToolsUrl: brand.managerToolsUrl,
+      dossierIndexPath: brand.dossierIndexPath,
+      metrics: brand.metrics,
+      views: brand.views,
+      iconSvg: brand.assets.iconSvg,
+      branding: {
+        accent: brand.accent,
+        surface: brand.surface,
+        badgeBg: brand.badgeBg,
+        badgeText: brand.badgeText,
+        textOnAccent: brand.textOnAccent,
+        text: brand.text,
+        muted: brand.muted,
+        shortTag: brand.shortTag,
+        tagline: brand.tagline,
+        cssGradient: brand.cssGradient,
+      },
+    })),
+  ).replaceAll('<', '\\u003c');
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -29,8 +143,8 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
   <title>Security &amp; Betting Integrity Mini App</title>
   <meta name="application-name" content="Securereview Audit Bot">
-  <meta name="description" content="Independent cross-domain sportsbook integrity, pricing, settlement &amp; forensic audit console across gsLive, gsBuilder (PPM), and Fantasy402.">
-  <meta name="theme-color" content="#0c0f15">
+  <meta name="description" content="Independent cross-domain sportsbook integrity, pricing, settlement &amp; forensic audit console across ${domainSummary}.">
+  <meta name="theme-color" content="${APP_BRAND_VIEW.theme.background}">
   <meta name="color-scheme" content="dark">
   <link rel="icon" type="image/png" href="/brand/icon.png?size=64">
   <link rel="shortcut icon" href="/favicon.ico">
@@ -39,7 +153,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Securereview Audit Bot">
   <meta property="og:title" content="Betting Integrity &amp; Pricing Audit — Mini App">
-  <meta property="og:description" content="Independent cross-domain sportsbook audit across gsLive, gsBuilder (PPM), and Fantasy402.">
+  <meta property="og:description" content="Independent cross-domain sportsbook audit across ${domainSummary}.">
   <meta property="og:image" content="${ogLogoUrl}">
   <meta property="og:image:type" content="image/png">
   <meta name="twitter:card" content="summary">
@@ -54,7 +168,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
       <img src="/brand/icon.png?size=64" width="28" height="28" style="border-radius:7px;flex-shrink:0" alt="">
       <div>
         <div style="display:flex;align-items:center;gap:7px"><span class="hdr-dot"></span>Security &amp; Betting Integrity</div>
-        <div class="hdr-sub">gsLive, gsBuilder (PPM) &amp; Fantasy402 Audit</div>
+        <div class="hdr-sub">${domainSummary}</div>
       </div>
       <span class="live-pill" id="live-pill"><span class="dot"></span><span id="live-text">Connecting…</span></span>
     </div>
@@ -66,12 +180,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
   </header>
 
   <div class="wrap" style="padding-bottom:0">
-    <div class="chips" id="domain-switch" style="margin:0">
-      <button class="chip active" data-dom="all">🌐 All Domains</button>
-      <button class="chip" data-dom="gslive">🟢 gsLive (plive)</button>
-      <button class="chip" data-dom="gsbuilder">🟣 gsBuilder (PPM)</button>
-      <button class="chip" data-dom="fantasy402">🔵 Fantasy402</button>
-    </div>
+    <div class="chips" id="domain-switch" style="margin:0">${initialDomainChips}</div>
   </div>
 
   <div class="toast" id="toast"></div>
@@ -94,17 +203,12 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
       </div>
       <div id="ov-chains"></div>
       <div class="sec-h">
-        <span id="ov-leaders-title">🎯 Top gsLive Live Alerts &amp; 🔥 Top gsBuilder Sharps</span>
+        <span id="ov-leaders-title">🎯 Domain Leaders</span>
         <button class="btn" onclick="switchTab('profiles')">All Profiles →</button>
       </div>
       <div class="grid-2" id="ov-leaders"></div>
       <div class="sec-h"><span>📄 Interactive Full HTML Reports</span></div>
-      <div class="card" style="display:flex;gap:8px;flex-wrap:wrap">
-        <a class="btn btn-accent" href="/reports/index.html" target="_blank">Main Audit Dashboard ↗</a>
-        <a class="btn" href="/reports/dossiers/index.html" target="_blank">🟢 gsLive Dossiers ↗</a>
-        <a class="btn btn-warn" href="/reports/gsbuilder-dossiers/index.html" target="_blank">🟣 gsBuilder Showcase ↗</a>
-        <a class="btn" href="/reports/gsbuilder-dossiers/index.html#linkage" target="_blank">🔗 gsBuilder #linkage ↗</a>
-      </div>
+      <div class="card" style="display:flex;gap:8px;flex-wrap:wrap">${initialDossierButtons}</div>
     </section>
 
     <!-- TAB 2: CHAINS & CO-BET -->
@@ -136,14 +240,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
 
     <!-- TAB 3: PROFILES & WATCHLIST -->
     <section class="tab-pane" id="tab-profiles">
-      <div class="chips" id="prof-source">
-        <button class="chip active" data-src="gsbuilder">🟣 gsBuilder Dossiers</button>
-        <button class="chip" data-src="gslive">🟢 gsLive Alerts</button>
-        <button class="chip" data-src="fantasy402">🔵 Fantasy402</button>
-        <button class="chip" data-src="customers">🧾 Customer Audit</button>
-        <button class="chip" data-src="canonical">📐 Canonical</button>
-        <button class="chip" data-src="watchlist">⭐ Watchlist</button>
-      </div>
+      <div class="chips" id="prof-source">${profSourceChips}</div>
       <input class="search" id="prof-q" placeholder="Filter player, agent, sport, market ID, channel…">
       <div class="chips" id="prof-channels">
         <button class="chip active" data-ch="all">All</button>
@@ -151,7 +248,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
         <button class="chip" data-ch="low_leg_high_z">Low-Leg Burst</button>
         <button class="chip" data-ch="high_persistent_profit">High Profit</button>
         <button class="chip" data-ch="ev_hunter">+EV Hunter</button>
-        <button class="chip" data-ch="gslive_flagged_overlap">gsLive Live Overlap</button>
+        <button class="chip" data-ch="gslive_flagged_overlap">${brandLabel('gslive')} Overlap</button>
         <button class="chip" data-ch="syndicate_linked_peer">Linked Peer</button>
       </div>
       <div id="prof-list" class="grid-2"></div>
@@ -179,12 +276,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
         <button class="chip" data-wdim="channel_subSport">Ch×Sub</button>
         <button class="chip" data-wdim="subSport_marketId">Sub×Mkt</button>
       </div>
-      <div class="chips" id="win-dom">
-        <button class="chip active" data-wdom="">All Domains</button>
-        <button class="chip" data-wdom="gslive">🟢 gsLive</button>
-        <button class="chip" data-wdom="gsbuilder">🟣 gsBuilder</button>
-        <button class="chip" data-wdom="fantasy402">🔵 F402 Open</button>
-      </div>
+      <div class="chips" id="win-dom">${winDomainChips}</div>
       <div class="chips" id="win-sort">
         <button class="chip active" data-wsort="risk">Largest Risk</button>
         <button class="chip" data-wsort="net">Bettor Net Win</button>
@@ -204,12 +296,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
         <button class="chip" data-sdim="profile">⚙️ Profile</button>
         <button class="chip" data-sdim="agent">🏢 Agent</button>
       </div>
-      <div class="chips" id="slice-dom">
-        <button class="chip active" data-sdom="all">🌐 All Domains</button>
-        <button class="chip" data-sdom="gslive">🟢 gsLive</button>
-        <button class="chip" data-sdom="gsbuilder">🟣 gsBuilder</button>
-        <button class="chip" data-sdom="fantasy402">🔵 F402 Open</button>
-      </div>
+      <div class="chips" id="slice-dom">${sliceDomainChips}</div>
       <div class="chips" id="slice-sort">
         <button class="chip active" data-ssort="netUsd">Bettor Net</button>
         <button class="chip" data-ssort="riskUsd">Settled Risk</button>
@@ -221,15 +308,10 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
       <input class="search" id="slice-q" placeholder="Filter 1Q, 1H, FULL_GAME, NBA, SPREAD, TOTAL, Omega…">
       <div class="meta" id="slice-note" style="margin:4px 0 8px"></div>
       <div id="slice-list"></div>
-      <div class="sec-h"><span>⚡ Top +EV Leaking gsBuilder Markets &amp; Events</span></div>
+      <div class="sec-h"><span>⚡ Top +EV Leaking ${brandLabel('gsbuilder')} Markets &amp; Events</span></div>
       <div class="grid-2" id="ev-grid"></div>
-      <div class="sec-h"><span>⚠️ Deterministic Issues (gsLive Live &amp; gsBuilder)</span></div>
-      <div class="chips" id="iss-src">
-        <button class="chip active" data-src="gslive">🟢 gsLive Live Issues</button>
-        <button class="chip" data-src="gsbuilder">🟣 gsBuilder Issues</button>
-        <button class="chip" data-src="fantasy402">🔵 Fantasy402 Flags</button>
-        <button class="chip" data-src="all">🌐 All</button>
-      </div>
+      <div class="sec-h"><span>⚠️ Deterministic Issues (${brandLabel('gslive')} &amp; ${brandLabel('gsbuilder')})</span></div>
+      <div class="chips" id="iss-src">${issueSourceChips}</div>
       <input class="search" id="iss-q" placeholder="Filter by rule code, player, event ID, market…">
       <div id="iss-list"></div>
     </section>
@@ -250,7 +332,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
       <div class="card">
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
           <button class="chip" data-sdop="freshness">📡 R2 Freshness</button>
-          <button class="chip" data-sdop="gslive">🟢 gsLive Tally</button>
+          <button class="chip" data-sdop="gslive">${brandLabel('gslive')} Tally</button>
           <button class="chip" data-sdop="pending">⏳ F402 Pending</button>
           <button class="chip" data-sdop="agents">🕸 Agents</button>
           <button class="chip" data-sdop="patterns">👥 Sharp Patterns</button>
@@ -318,6 +400,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
 
 <script>
 (() => {
+  const DOMAIN_BRANDS = ${embeddedDomainBrands};
   const pageParams = new URLSearchParams(location.search);
   let miniApiKey = (() => {
     const fromUrl = pageParams.get('api_key') || '';
@@ -348,6 +431,18 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
   }
   const haptic = () => { try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light'); } catch {} };
   const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const safeHex = (v) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : '';
+  const domainBrandList = () => (state.domainCatalog && state.domainCatalog.domains) || DOMAIN_BRANDS;
+  const domainBrand = (id) => {
+    const clean = String(id || '').toLowerCase();
+    const list = domainBrandList();
+    return list.find((d) => d.id === clean)
+      || list.find((d) => (d.aliases || []).includes(clean))
+      || null;
+  };
+  const domainLabel = (id) => { const b = domainBrand(id); return b ? ((b.emoji || '') + ' ' + (b.label || id)).trim() : id; };
+  const domainEmoji = (id) => { const b = domainBrand(id); return (b && b.emoji) || '🔹'; };
+  const domainAccent = (id) => { const b = domainBrand(id); return safeHex(b && ((b.branding && b.branding.accent) || b.accent)); };
   const money = (v) => { const n = Number(v||0); return (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US'); };
   const moneyS = (v) => { const n = Number(v||0); return (n > 0.005 ? '+' : '') + money(n); };
   const pct = (v) => (Number(v||0) * 100).toFixed(1) + '%';
@@ -447,7 +542,8 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
     if (fr && fr.coherent === false && !(sk && sk.skewed)) {
       bits.push('⚠️ Snapshot file spread <b>' + fmtDelta(fr.maxSkewSec) + '</b> exceeds threshold');
     }
-    const labels = { gslive: 'gsLive', gsbuilder: 'gsBuilder', fantasy402: 'Fantasy402', customeraudit: 'Customer Audit' };
+    const labels = { customeraudit: 'Customer Audit' };
+    domainBrandList().forEach((d) => { labels[d.id] = d.label; });
     const rows = ((sk && sk.domains) || []).map(function (row) {
       const cap = row.capturedAt ? new Date(row.capturedAt).toLocaleString() : 'missing';
       const skew = row.skewVsNewestSec === null || row.skewVsNewestSec === undefined ? '' : ' (' + fmtDelta(row.skewVsNewestSec) + ')';
@@ -475,15 +571,12 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
     const catalog = state.domainCatalog;
     let norm = 'all';
     if (clean && clean !== 'all' && clean !== 'both' && clean !== 'combined') {
-      const found = catalog && catalog.domains
-        ? catalog.domains.find((d) => d.id === clean || (d.aliases || []).includes(clean))
-        : null;
+      const found = domainBrandList().find((d) => d.id === clean || (d.aliases || []).includes(clean));
       if (found) norm = found.id;
-      else if (clean === 'gslive' || clean === 'gsbuilder' || clean === 'fantasy402') norm = clean;
     }
     state.domain = norm;
     document.querySelectorAll('#domain-switch .chip').forEach((x) => x.classList.toggle('active', x.getAttribute('data-dom') === norm));
-    if (norm === 'gslive' || norm === 'gsbuilder' || norm === 'fantasy402') {
+    if (norm !== 'all') {
       state.profSource = norm;
       state.issSource = norm;
       state.profChannel = 'all';
@@ -581,8 +674,8 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
         '</div>');
 
       const docBtns = [];
-      if (d.ppmDossierUrl) docBtns.push('<a class="btn btn-warn" href="' + esc(d.ppmDossierUrl) + '" target="_blank">📄 Full PPM Dossier HTML ↗</a>');
-      if (d.gsDossierUrl) docBtns.push('<a class="btn btn-accent" href="' + esc(d.gsDossierUrl) + '" target="_blank">📄 Full gsLive Dossier HTML ↗</a>');
+      if (d.ppmDossierUrl) docBtns.push('<a class="btn btn-warn" href="' + esc(d.ppmDossierUrl) + '" target="_blank">📄 Full ' + esc(domainLabel('gsbuilder')) + ' Dossier HTML ↗</a>');
+      if (d.gsDossierUrl) docBtns.push('<a class="btn btn-accent" href="' + esc(d.gsDossierUrl) + '" target="_blank">📄 Full ' + esc(domainLabel('gslive')) + ' Dossier HTML ↗</a>');
       if (f402 && d.managerToolsUrls && d.managerToolsUrls.fantasy402) docBtns.push('<a class="btn" href="' + esc(d.managerToolsUrls.fantasy402) + '" target="_blank" rel="noopener">🔗 Open on fantasy402.com ↗</a>');
       if (docBtns.length) parts.push('<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">' + docBtns.join('') + '</div>');
 
@@ -813,28 +906,8 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
       .map((d) => {
         const stats = (summary && summary.domains && summary.domains[d.id]) || d.stats || {};
         const emoji = d.emoji || '🔹';
-        const dossierHref = d.dossierIndexPath || (d.id === 'gslive' ? '/reports/dossiers/index.html' : '/reports/gsbuilder-dossiers/index.html');
-        const metricSpecs = d.metrics && d.metrics.length
-          ? d.metrics
-          : (d.id === 'gslive'
-              ? [
-                  { key: 'tickets', label: 'tickets', format: 'count' },
-                  { key: 'scoredPlayers', label: 'scored players', format: 'count' },
-                  { key: 'playerAlerts', label: 'alerts', format: 'count' },
-                  { key: 'deterministicIssues', label: 'issues', format: 'count' },
-                  { key: 'settlementCoverageRate', label: 'settlement', format: 'percent' },
-                  { key: 'pricingExceptions', label: 'pricing exceptions', format: 'count' },
-                ]
-              : [
-                  { key: 'legs', label: 'legs', format: 'count' },
-                  { key: 'tickets', label: 'tickets', format: 'count' },
-                  { key: 'players', label: 'players', format: 'count' },
-                  { key: 'sharpCandidates', label: 'sharp candidates', format: 'count' },
-                  { key: 'positiveEvLegs', label: '+EV legs', format: 'count' },
-                  { key: 'issues', label: 'issues', format: 'count' },
-                  { key: 'coBetLinks', label: 'co-bet links', format: 'count' },
-                  { key: 'dedicatedIpLinks', label: 'dedicated IP', format: 'count' },
-                ]);
+        const dossierHref = d.dossierIndexPath || (d.links && d.links.dossierIndexPath) || '/reports/index.html';
+        const metricSpecs = (d.metrics && d.metrics.length ? d.metrics : []) || [];
         const pills = metricSpecs.map((m) =>
           (m.format === 'percent'
             ? pct(Number(stats[m.key] || 0))
@@ -848,7 +921,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
             : '') +
           '</div>'
         ).join('');
-        const br = d.branding || {};
+        const br = d.branding || (d.brand && d.brand.theme) || {};
         const acc = safeHex(br.accent);
         const surf = safeHex(br.surface);
         const bBg = safeHex(br.badgeBg);
@@ -880,12 +953,28 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
     const dom = state.domain;
     const fSum = (d.fantasy402 && d.fantasy402.summary) || (d.domains && d.domains.fantasy402) || {};
     const cd = d.crossDomain;
-    const gsKpi = '<div class="kpi accent"><div class="kpi-lbl">🟢 gsLive Live Alerts / Dossiers</div><div class="kpi-val">' + d.gsAlerts + ' / ' + d.gsDossiers + '</div><div class="kpi-sub">' + d.gsTickets.toLocaleString() + ' tix · ' + d.gsIssues + ' issues</div></div>';
-    const bldKpi = '<div class="kpi watch-top"><div class="kpi-lbl">🟣 gsBuilder Sharp Dossiers</div><div class="kpi-val">' + d.ppmDossiers + '</div><div class="kpi-sub">' + d.ppmLegs.toLocaleString() + ' legs · ' + d.ppmPosEvLegs.toLocaleString() + ' +EV</div></div>';
-    const f402Kpi = '<div class="kpi pos-top"><div class="kpi-lbl">🔵 Fantasy402 Open Risk</div><div class="kpi-val">' + money(fSum.openRisk || 0) + '</div><div class="kpi-sub">' + Number(fSum.countedWagers || 0).toLocaleString() + ' wagers · ' + (fSum.flagsCount || 0) + ' flags</div></div>';
+    const kpiCard = (id, label, value, sub) => {
+      const accent = domainAccent(id);
+      return '<div class="kpi accent"' + (accent ? ' style="border-top:2px solid ' + accent + '"' : '') + '><div class="kpi-lbl">' + esc(label) + '</div><div class="kpi-val">' + value + '</div><div class="kpi-sub">' + sub + '</div></div>';
+    };
+    const gsKpi = kpiCard('gslive', domainLabel('gslive') + ' Alerts / Dossiers', esc(d.gsAlerts + ' / ' + d.gsDossiers), esc(d.gsTickets.toLocaleString() + ' tix · ' + d.gsIssues + ' issues'));
+    const bldKpi = kpiCard('gsbuilder', domainLabel('gsbuilder') + ' Sharp Dossiers', esc(d.ppmDossiers), esc(d.ppmLegs.toLocaleString() + ' legs · ' + d.ppmPosEvLegs.toLocaleString() + ' +EV'));
+    const f402Kpi = kpiCard('fantasy402', domainLabel('fantasy402') + ' Open Risk', esc(money(fSum.openRisk || 0)), esc(Number(fSum.countedWagers || 0).toLocaleString() + ' wagers · ' + (fSum.flagsCount || 0) + ' flags'));
     const chainKpi = '<div class="kpi warn-top"><div class="kpi-lbl">Firing Chains / Co-Bet</div><div class="kpi-val">' + d.chainsCount + ' / ' + d.coBetLinks + '</div><div class="kpi-sub">' + d.dedicatedIpLinks + ' dedicated IP · ' + d.coBetPlays + ' plays</div></div>';
     const settleKpi = '<div class="kpi pos-top"><div class="kpi-lbl">Settlement / Watchlist</div><div class="kpi-val">' + pct(d.settlementCoverage) + '</div><div class="kpi-sub">' + d.settlementMismatches + ' mismatches · ⭐ ' + state.watchlist.length + ' watched</div></div>';
-    const f402OverlapKpi = '<div class="kpi accent"><div class="kpi-lbl">3-Way Overlap / Cross-Flagged</div><div class="kpi-val">' + (fSum.overlapPlayers || 0) + ' / ' + (fSum.crossDomainFlaggedPlayers || 0) + '</div><div class="kpi-sub">f402∩gsLive ' + (fSum.overlapGsLive || 0) + ' · f402∩gsBuilder ' + (fSum.overlapGsBuilder || 0) + '</div></div>';
+    const f402OverlapKpi = '<div class="kpi accent"><div class="kpi-lbl">3-Way Overlap / Cross-Flagged</div><div class="kpi-val">' + (fSum.overlapPlayers || 0) + ' / ' + (fSum.crossDomainFlaggedPlayers || 0) + '</div><div class="kpi-sub">' + esc(domainLabel('fantasy402')) + ' ∩ ' + esc(domainLabel('gslive')) + ' ' + (fSum.overlapGsLive || 0) + ' · ' + esc(domainLabel('fantasy402')) + ' ∩ ' + esc(domainLabel('gsbuilder')) + ' ' + (fSum.overlapGsBuilder || 0) + '</div></div>';
+    const genericKpi = (brand) => {
+      const stats = (d.domains && d.domains[brand.id]) || {};
+      const metrics = brand.metrics || [];
+      const first = metrics[0];
+      const value = first
+        ? (first.format === 'percent' ? pct(stats[first.key] || 0) : Number(stats[first.key] || 0).toLocaleString())
+        : '—';
+      const sub = metrics.slice(1, 4).map((m) => esc(m.label) + ': <b>' + (m.format === 'percent' ? pct(stats[m.key] || 0) : Number(stats[m.key] || 0).toLocaleString()) + '</b>').join(' · ');
+      return kpiCard(brand.id, domainLabel(brand.id), esc(value), sub);
+    };
+    const extraDomainKpis = domainBrandList().filter((b) => !['gslive', 'gsbuilder', 'fantasy402'].includes(b.id)).map(genericKpi).join('');
+    const selectedDomainBrand = dom !== 'all' ? domainBrand(dom) : null;
     document.getElementById('ov-kpis').innerHTML =
       dom === 'gslive'
         ? gsKpi + settleKpi
@@ -893,13 +982,16 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
           ? bldKpi + chainKpi
           : dom === 'fantasy402'
             ? f402Kpi + f402OverlapKpi
-            : gsKpi + bldKpi + f402Kpi + settleKpi;
+            : dom === 'all'
+              ? gsKpi + bldKpi + f402Kpi + settleKpi + extraDomainKpis
+              : (selectedDomainBrand ? genericKpi(selectedDomainBrand) : '');
 
     const cdEl = document.getElementById('ov-cross-domain');
     if (cdEl) {
       if (cd && (dom === 'all' || dom === 'fantasy402')) {
+        const flagAccent = domainAccent('fantasy402');
         const flagChips = (cd.flags && cd.flags.topCrossDomainFlagged || []).slice(0, 8).map((p) =>
-          '<span class="chain-node" onclick="openPlayer(\\'' + esc(p.playerId) + '\\')" style="display:inline-block;margin:3px;padding:4px 8px;background:rgba(59,130,246,0.12);border-radius:6px"><b>' + esc(p.playerId) + '</b> <span class="muted">' + esc(p.flagRules) + '</span></span>'
+          '<span class="chain-node" onclick="openPlayer(\\'' + esc(p.playerId) + '\\')" style="display:inline-block;margin:3px;padding:4px 8px;background:' + (flagAccent ? flagAccent + '1f' : 'var(--surface-2)') + ';border-radius:6px"><b>' + esc(p.playerId) + '</b> <span class="muted">' + esc(p.flagRules) + '</span></span>'
         ).join('');
         cdEl.innerHTML = '<div class="card"><div class="row-between"><b>🔗 Domain Overlap &amp; Writer Bridges</b><span class="pill">As of ' + esc(cd.asOf ? new Date(cd.asOf).toLocaleTimeString() : 'n/a') + '</span></div>' +
           '<div class="meta" style="margin-top:6px">' +
@@ -927,9 +1019,9 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
 
     document.getElementById('ov-chains').innerHTML =
       dom === 'fantasy402'
-        ? '<div class="card"><b>🔵 Top Fantasy402 Cross-Domain Accounts</b>' + (f402PeopleList || '<div class="meta">No live fantasy402 snapshot loaded yet.</div>') + '</div>'
+        ? '<div class="card"><b>' + esc(domainLabel('fantasy402')) + ' Cross-Domain Accounts</b>' + (f402PeopleList || '<div class="meta">No live ' + esc(domainLabel('fantasy402')) + ' snapshot loaded yet.</div>') + '</div>'
         : dom === 'gslive'
-      ? '<div class="card muted">Viewing <b>gsLive</b> domain. Switch to <b>🟣 gsBuilder</b> or <b>🌐 All</b> for gsBuilder firing-order chains.</div>'
+      ? '<div class="card muted">Viewing <b>' + esc(domainLabel('gslive')) + '</b>. Switch to <b>' + esc(domainLabel('gsbuilder')) + '</b> or <b>🌐 All</b> for firing-order chains.</div>'
       : (d.topChains || []).map((c) => {
           const flow = (c.membersOrdered || '').split(';').filter(Boolean).map((id, i) =>
             (i ? ' <span class="muted">→</span> ' : '<span class="pill pill-warn">1st</span> ') +
@@ -945,18 +1037,24 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
       '<div><b>' + esc(p.playerId) + '</b> ' + sevBadge(p.severity) + ' <span class="muted">' + esc(p.agent) + '</span></div>' +
       '<div style="text-align:right"><span class="' + pCls(p.profit) + '">' + moneyS(p.profit) + '</span> <span class="muted">(' + (isPpm ? p.legs + 'L' : p.tickets + 't') + ')</span></div></div>'
     ).join('') + '</div>';
-    const gsList = mkList('🟢 Top gsLive Live Alerts', d.topGsAlerts || [], false);
-    const bldList = mkList('🟣 Top gsBuilder Sharps', d.topPpmSharps || [], true);
+    const gsList = mkList('Top ' + domainLabel('gslive') + ' Alerts', d.topGsAlerts || [], false);
+    const bldList = mkList('Top ' + domainLabel('gsbuilder') + ' Sharps', d.topPpmSharps || [], true);
     document.getElementById('ov-leaders-title').textContent =
       dom === 'gslive'
-        ? '🟢 Top gsLive Live Alerts'
+        ? 'Top ' + domainLabel('gslive') + ' Alerts'
         : dom === 'gsbuilder'
-          ? '🟣 Top gsBuilder Sharps'
+          ? 'Top ' + domainLabel('gsbuilder') + ' Sharps'
           : dom === 'fantasy402'
-            ? '🔵 Top Fantasy402 Rule Flags'
-            : '🟢 Top gsLive Live Alerts & 🟣 Top gsBuilder Sharps';
+            ? 'Top ' + domainLabel('fantasy402') + ' Rule Flags'
+            : 'Top ' + domainLabel('gslive') + ' Alerts & ' + domainLabel('gsbuilder') + ' Sharps';
     document.getElementById('ov-leaders').innerHTML =
-      dom === 'gslive' ? gsList : dom === 'gsbuilder' ? bldList : dom === 'fantasy402' ? '<div class="card">' + (f402FlagList || '<span class="muted">No fantasy402 flags loaded.</span>') + '</div>' : gsList + bldList;
+      dom === 'gslive'
+        ? gsList
+        : dom === 'gsbuilder'
+          ? bldList
+          : dom === 'fantasy402'
+            ? '<div class="card">' + (f402FlagList || '<span class="muted">No ' + esc(domainLabel('fantasy402')) + ' flags loaded.</span>') + '</div>'
+            : gsList + bldList;
   }
 
   async function loadMcp(liveProbe = false) {
@@ -1340,13 +1438,14 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
     const sum = d.summary || {};
     const cards = (sum.domainCards || []).map((c) => {
       const isSet = String(c.metricScope || '').indexOf('settled') === 0;
-      return '<div class="kpi ' + (c.domain === 'gslive' ? 'pos-top' : c.domain === 'gsbuilder' ? 'watch-top' : 'accent') + '"><div class="kpi-lbl">' + (c.domain === 'gslive' ? '🟢 gsLive' : c.domain === 'gsbuilder' ? '🟣 gsBuilder' : '🔵 F402 Open') + '</div>' +
+      const cAccent = domainAccent(c.domain);
+      return '<div class="kpi ' + (c.domain === 'gslive' ? 'pos-top' : c.domain === 'gsbuilder' ? 'watch-top' : 'accent') + '"' + (cAccent ? ' style="border-top:2px solid ' + cAccent + '"' : '') + '><div class="kpi-lbl">' + esc(domainLabel(c.domain)) + '</div>' +
         '<div class="kpi-val">' + (isSet && c.winRate !== null ? (Number(c.winRate) * 100).toFixed(1) + '%' : 'OPEN') + '</div>' +
         '<div class="kpi-sub">' + (isSet ? c.settledCount + ' ' + c.settledBasis + 's · hold ' + (c.bookHoldPct !== null ? Number(c.bookHoldPct).toFixed(1) + '%' : '—') : c.openTickets + 't · ' + money(c.openRiskUsd)) + '</div></div>';
     }).join('');
     document.getElementById('win-domain-cards').innerHTML = cards;
     const basisShort = (b) => b === 'ticket' ? 'tkt' : b === 'leg' ? 'leg' : b === 'leg_allocated' ? 'leg-alloc' : 'open';
-    document.getElementById('win-note').textContent = 'Showing ' + (d.totalMatched || 0) + ' slices · Channel basis: F402=writer (open), gsLive=stage, gsB=primary player channel';
+    document.getElementById('win-note').textContent = 'Showing ' + (d.totalMatched || 0) + ' slices · Channel basis comes from each domain adapter';
     document.getElementById('win-list').innerHTML = (d.rows || []).map((r) => {
       const isSet = r.metricScope === 'settled';
       const titleBits = [];
@@ -1356,7 +1455,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
       if (r.marketId) titleBits.push('Mkt ' + r.marketId);
       const head = titleBits.join(' · ') || r.sliceKey;
       const small = r.sampleFlag === 'small_sample' ? ' <span class="pill pill-warn">n&lt;20</span>' : '';
-      const domIcon = r.domain === 'gslive' ? '🟢' : r.domain === 'gsbuilder' ? '🟣' : '🔵';
+      const domIcon = domainEmoji(r.domain);
       const body = isSet
         ? 'Win <b>' + (r.winRate !== '' ? (Number(r.winRate) * 100).toFixed(1) + '%' : '—') + '</b> (' + r.wins + '–' + r.losses + ') · Player net <b class="' + pCls(r.playerNetUsd) + '">' + moneyS(r.playerNetUsd) + '</b><br>Book hold <b>' + (r.bookHoldPct !== '' ? Number(r.bookHoldPct).toFixed(1) + '%' : '—') + '</b> · Risk ' + money(r.riskUsd) + ' · <span class="muted">' + esc(r.unitBasis) + '</span>'
         : '<b>OPEN</b> ' + esc(r.openTickets || r.count) + ' tickets · Stake <b>' + money(r.openRiskUsd) + '</b> · To-win ' + money(r.openToWinUsd) + '<br><span class="muted">Open liability (F402 settled feed not captured)</span>';

@@ -10,9 +10,14 @@ import {
   type AuditDomainSpec,
   type AuditDomainTab,
   type AuditDomainViewSpec,
+  DEFAULT_DOMAIN_MUTED,
+  DEFAULT_DOMAIN_TEXT,
   type DomainAdapter,
   type DomainBotSpec,
+  type DomainBrandAssets,
   type DomainBranding,
+  type DomainBrandLinks,
+  type DomainBrandTheme,
   type DomainMiniAppSpec,
   type DomainRollupContext,
   type DomainSnapshotContext,
@@ -61,13 +66,19 @@ export const AUDIT_DOMAIN_LIST: readonly AuditDomainSpec<AuditDomainId>[] =
 
 export function resolveDomainBranding(adapter: DomainAdapter): ResolvedDomainBranding {
   const b = adapter.branding;
-  if (b.mode !== 'dark') {
+  if ((b.mode as string) !== 'dark') {
     throw new Error(
-      `Domain "${adapter.spec.id}" branding mode "${b.mode}" is not supported yet: ` +
-        "mode 'light'/'both' requires data-domain on .domain-card — see src/audit/domain-adapters/types.ts.",
+      `Domain "${adapter.spec.id}" branding mode "${b.mode}" is not supported: ` +
+        "only the dark theme token contract is implemented (DomainBrandingMode is narrowed to 'dark'); " +
+        'light/both tokens and data-domain on .domain-card overrides are not available.',
     );
   }
-  const contrast = validateBrandingContrast(b);
+  const contrast = validateBrandingContrast({
+    ...b,
+    surface: b.surface,
+    text: b.text ?? DEFAULT_DOMAIN_TEXT,
+    muted: b.muted ?? DEFAULT_DOMAIN_MUTED,
+  });
   if (!contrast.ok) {
     const details = contrast.violations
       .map(
@@ -76,17 +87,68 @@ export function resolveDomainBranding(adapter: DomainAdapter): ResolvedDomainBra
       .join('; ');
     throw new Error(`Domain "${adapter.spec.id}" branding failed WCAG AA contrast: ${details}`);
   }
+
+  const id = adapter.spec.id;
+  const text = b.text ?? DEFAULT_DOMAIN_TEXT;
+  const muted = b.muted ?? DEFAULT_DOMAIN_MUTED;
+  const wordmark = b.wordmark ?? adapter.spec.label;
+  const rasterLogoSource = b.rasterLogoSource ?? 'icon-svg';
+  const cssGradient = 'linear-gradient(135deg, ' + b.accent + ' 0%, ' + b.badgeBg + ' 100%)';
+  const theme: DomainBrandTheme = {
+    mode: 'dark',
+    accent: b.accent,
+    surface: b.surface,
+    badgeBg: b.badgeBg,
+    badgeText: b.badgeText,
+    textOnAccent: b.textOnAccent,
+    text,
+    muted,
+    cssGradient,
+  };
+  const assets: DomainBrandAssets = {
+    iconSvg: b.iconSvg,
+    wordmark,
+    rasterLogoSource,
+    badgePath: '/brand/domains/' + id + '.png',
+    logoPath: '/brand/domains/' + id + '.png',
+    appIconPath: '/brand/icon.png',
+  };
+  const links: DomainBrandLinks = {
+    managerTools: adapter.spec.managerToolsUrl,
+    managerToolsHost: adapter.spec.managerToolsHost,
+    managerToolsOrigin: adapter.spec.managerToolsOrigin,
+    dossierDir: adapter.spec.dossierDir,
+    dossierIndexPath: adapter.miniApp.dossierIndexPath,
+  };
   return {
     ...b,
-    domain: adapter.spec.id,
+    domain: id,
     emoji: adapter.spec.emoji,
     label: adapter.spec.label,
     shortLabel: adapter.spec.shortLabel,
+    longLabel: adapter.spec.longLabel,
+    description: adapter.spec.description,
     chipLabel: adapter.miniApp.chipLabel,
-    cssGradient: 'linear-gradient(135deg, ' + b.accent + ' 0%, ' + b.badgeBg + ' 100%)',
+    cssGradient,
+    text,
+    muted,
+    wordmark,
+    rasterLogoSource,
+    managerToolsHost: adapter.spec.managerToolsHost,
+    managerToolsOrigin: adapter.spec.managerToolsOrigin,
+    managerToolsUrl: adapter.spec.managerToolsUrl,
+    bundlePrefix: adapter.spec.bundlePrefix,
+    legacyBundlePrefixes: adapter.spec.legacyBundlePrefixes,
+    dossierDir: adapter.spec.dossierDir,
+    dossierIndexPath: adapter.miniApp.dossierIndexPath,
+    views: adapter.views,
+    metrics: adapter.miniApp.metrics,
+    rollupKeys: adapter.rollupKeys,
+    theme,
+    assets,
+    links,
   };
 }
-
 export const AUDIT_DOMAIN_BRANDING: Readonly<Record<AuditDomainId, ResolvedDomainBranding>> =
   Object.fromEntries(
     AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => [adapter.spec.id, resolveDomainBranding(adapter)]),
@@ -97,10 +159,61 @@ export function getDomainBranding(value: string): ResolvedDomainBranding | null 
   return id ? (AUDIT_DOMAIN_BRANDING[id] ?? null) : null;
 }
 
+/** All canonical + legacy bundle prefixes declared by the adapter registry. */
+export function auditDomainBundlePrefixes(
+  adapters: readonly DomainAdapter[] = AUDIT_DOMAIN_ADAPTER_LIST,
+): readonly string[] {
+  const prefixes = new Set<string>();
+  for (const adapter of adapters) {
+    if (adapter.spec.bundlePrefix) prefixes.add(adapter.spec.bundlePrefix);
+    for (const legacy of adapter.spec.legacyBundlePrefixes) {
+      if (legacy) prefixes.add(legacy);
+    }
+  }
+  return [...prefixes].sort((a, b) => b.length - a.length);
+}
+
+/** Builds the bundle-ingestion matcher from adapter.spec.bundlePrefix/legacyBundlePrefixes. */
+export function buildAuditDomainBundleRegex(
+  adapters: readonly DomainAdapter[] = AUDIT_DOMAIN_ADAPTER_LIST,
+): RegExp {
+  const prefixes = auditDomainBundlePrefixes(adapters);
+  if (prefixes.length === 0) return /$^/;
+  const escaped = prefixes.map((prefix) => prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return new RegExp('^(?:' + escaped.join('|') + ').*\\.json$', 'i');
+}
+
+export function isAuditDomainBundleFile(
+  fileName: string,
+  adapters: readonly DomainAdapter[] = AUDIT_DOMAIN_ADAPTER_LIST,
+): boolean {
+  return buildAuditDomainBundleRegex(adapters).test(fileName);
+}
+
+/** Central resolved application brand view used by favicon/manifest/Mini App shell. */
+export const APP_BRAND_VIEW = {
+  name: 'Betting Integrity & Pricing Audit',
+  shortName: 'Audit Bot',
+  theme: {
+    mode: 'dark' as const,
+    background: '#0c0f15',
+    surface: '#0d1015',
+    text: '#e9edf5',
+    muted: '#8f9bb0',
+  },
+  iconPaths: ['/brand/icon.png?size=192', '/brand/icon.png?size=512'],
+  logoPath: '/logo.png',
+  faviconPath: '/favicon.ico',
+  domainBrands: AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => resolveDomainBranding(adapter)),
+} as const;
+
+export function resolveDomainBrandViewModel(adapter: DomainAdapter): ResolvedDomainBranding {
+  return resolveDomainBranding(adapter);
+}
+
 export const AUDIT_DOMAIN_SVG: Readonly<Record<AuditDomainId, string>> = Object.fromEntries(
   AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => [adapter.spec.id, adapter.branding.iconSvg]),
 ) as Record<AuditDomainId, string>;
-
 export function renderDomainIcon(
   domain: string,
   size: 12 | 16 | 18 | 64 = 16,

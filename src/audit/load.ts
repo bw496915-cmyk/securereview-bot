@@ -3,7 +3,7 @@ import { basename, join } from 'node:path';
 
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import type { PriceSnapshotRow } from './clv.ts';
-import { detectDomainFromHostOrFlavor } from './domains.ts';
+import { buildAuditDomainBundleRegex, detectDomainFromHostOrFlavor } from './domains.ts';
 import type {
   ActivityLogEntry,
   BetLogEntry,
@@ -76,8 +76,8 @@ interface BundleFile {
   source: CollectorSource | null;
 }
 
-const BUNDLE_FILE_RE =
-  /^(gslive-audit-bundle-|gsbuilder-audit-bundle-|ppm-audit-bundle-|gslive-player-deep-|gsbuilder-player-deep-).*\.json$/i;
+// Derived from every registered adapter's spec.bundlePrefix + spec.legacyBundlePrefixes.
+const BUNDLE_FILE_RE = buildAuditDomainBundleRegex();
 
 function textOf(value: unknown): string {
   if (value === null || value === undefined) return '';
@@ -403,7 +403,7 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
 
   if (bundleFiles.length === 0 && betFiles.length === 0) {
     throw new Error(
-      'No bet-history files found (expected bets-*.json or gslive-audit-bundle-*.json).',
+      'No bet-history files found (expected bets-*.json or a registered domain bundle prefix).',
     );
   }
   if (bundleFiles.length === 0 && !eventsFile) {

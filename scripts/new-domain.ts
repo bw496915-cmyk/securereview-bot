@@ -79,7 +79,27 @@ export function buildScaffoldBranding(label: string, accentInput?: string): Doma
       'Invalid --accent color "' + raw + '". Expected #RGB or #RRGGBB hex (e.g. #f00 -> #ff0000).',
     );
   }
-  const surface = blendWithBase(accent, 0.18);
+  // Dark surfaces are preferred, but very dark accents cannot satisfy AA as text on a
+  // dark surface. In that case derive a light surface and matching dark body tokens.
+  const darkSurface = blendWithBase(accent, 0.18);
+  const deepestDark = '#080b12' as HexColor;
+  const lightSurface = blendWithBase(accent, 0.05, '#f8fafc');
+  const surfaceCandidates: HexColor[] = [
+    darkSurface,
+    deepestDark,
+    '#000000',
+    lightSurface,
+    '#ffffff',
+  ];
+  const surface =
+    surfaceCandidates.find((cand) => contrastRatio(accent, cand) >= MIN_BRAND_CONTRAST_AA) ??
+    surfaceCandidates.reduce((best, cand) =>
+      contrastRatio(accent, cand) > contrastRatio(accent, best) ? cand : best,
+    );
+  const text: HexColor =
+    contrastRatio('#e9edf5', surface) >= MIN_BRAND_CONTRAST_AA ? '#e9edf5' : '#0b1220';
+  const muted: HexColor =
+    contrastRatio('#a5b3c7', surface) >= MIN_BRAND_CONTRAST_AA ? '#a5b3c7' : '#475569';
   const badgeBg = blendWithBase(accent, 0.3);
   const badgeText: HexColor =
     contrastRatio(accent, badgeBg) >= MIN_BRAND_CONTRAST_AA
@@ -101,9 +121,13 @@ export function buildScaffoldBranding(label: string, accentInput?: string): Doma
     badgeBg,
     badgeText,
     textOnAccent,
+    text,
+    muted,
     shortTag: cleanTag,
     tagline: label + ' domain integrity & audit stream',
     iconSvg: DEFAULT_DOMAIN_ICON_SVG,
+    wordmark: label,
+    rasterLogoSource: 'icon-svg',
   };
   const contrast = validateBrandingContrast(branding);
   if (!contrast.ok) {
@@ -149,6 +173,9 @@ export const ${adapterName} = {
     legacyBundlePrefixes: [],
     dossierDir: '${id}-dossiers',
     aliases: ${JSON.stringify(aliases)},
+    channelLabel: '${label} audit channel',
+    settledDataAvailable: true,
+    auditNote: '${label} domain scaffold note; replace with domain-specific rating semantics.',
   },
   branding: {
     mode: 'dark',
@@ -157,8 +184,12 @@ export const ${adapterName} = {
     badgeBg: '${branding.badgeBg}',
     badgeText: '${branding.badgeText}',
     textOnAccent: '${branding.textOnAccent}',
+    text: '${branding.text}',
+    muted: '${branding.muted}',
     shortTag: '${branding.shortTag}',
     tagline: '${branding.tagline.replaceAll("'", "\\'")}',
+    wordmark: '${branding.wordmark}',
+    rasterLogoSource: 'icon-svg',
     iconSvg:
       '${branding.iconSvg.replaceAll("'", "\\'")}',
   },
@@ -188,6 +219,14 @@ export const ${adapterName} = {
       { key: 'issues', label: 'issues', format: 'count' },
     ],
   },
+  customer: {
+    presence: () => false,
+    severity: () => 'none',
+    activity: () => ({ activity: 0, exposure: 0, flags: '' }),
+    settledDataAvailable: true,
+    note: '${label} domain scaffold note; replace with domain-specific rating semantics.',
+  },
+  extractCandidates: () => [],
   rollup: (context) => ({
     // TODO: replace with domain-specific analysis/rollup calculations.
     records: 0,

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { writeTextAtomic } from './atomic-write.ts';
 import { toCsv } from './csv.ts';
 import type { CustomerAuditReport } from './customer-audit.ts';
+import type { DomainCandidateSeverity } from './domain-adapters/types.ts';
 import {
   allBrandMapFields,
   type BrandMapFields,
@@ -12,26 +13,50 @@ import {
   type CustomerAuditDomainCoverage,
   domainChannelLabel,
 } from './domain-ratings.ts';
-import type { Fantasy402PlayerRow, Fantasy402Report } from './fantasy402.ts';
-import { round2 } from './math.ts';
-import type { PpmPlayerScoreRow, PpmReport } from './ppm.ts';
+import { AUDIT_DOMAIN_ADAPTER_LIST, getDomainBranding } from './domains.ts';
+import type { Fantasy402Report } from './fantasy402.ts';
+import type { PpmReport } from './ppm.ts';
 import type { PlayerScore } from './types.ts';
 
-export type CandidateSeverity = 'high' | 'medium' | 'low' | 'watch' | 'none';
+export type CandidateSeverity = DomainCandidateSeverity;
 
 export interface BrandCandidateRow {
   domain: string;
   brandLabel: string;
+  brandShortLabel: string;
   brandShortTag: string;
+  brandChipLabel: string;
   brandEmoji: string;
   brandAccent: string;
+  brandSurface: string;
+  brandBadgeBg: string;
+  brandBadgeText: string;
+  brandTextOnAccent: string;
+  brandGradient: string;
+  brandIconSvg: string;
+  brandTagline: string;
+  brandWordmark: string;
+  brandManagerToolsHost: string;
+  brandManagerToolsOrigin: string;
+  brandManagerToolsUrl: string;
+  brandBundlePrefix: string;
+  brandDossierDir: string;
+  brandDossierIndexPath: string;
+  // Flat aliases from the same resolved brand view (stable CSV/API field names).
+  tagline: string;
+  iconSvg: string;
+  managerToolsHost: string;
+  managerToolsOrigin: string;
+  bundlePrefix: string;
+  dossierDir: string;
+  dossierIndexPath: string;
   channel: string;
   source: string;
   playerId: string;
   agent: string;
   severity: CandidateSeverity;
   score: number;
-  scoreKind: 'statistical_z' | 'ppm_signal_z' | 'f402_risk_points';
+  scoreKind: string;
   settledData: 'true' | 'false';
   tickets: number;
   legs: number;
@@ -46,9 +71,32 @@ export interface BrandCandidateRow {
 export const BRAND_CANDIDATE_COLUMNS: readonly (keyof BrandCandidateRow)[] = [
   'domain',
   'brandLabel',
+  'brandShortLabel',
   'brandShortTag',
+  'brandChipLabel',
   'brandEmoji',
   'brandAccent',
+  'brandSurface',
+  'brandBadgeBg',
+  'brandBadgeText',
+  'brandTextOnAccent',
+  'brandGradient',
+  'brandIconSvg',
+  'brandTagline',
+  'brandWordmark',
+  'brandManagerToolsHost',
+  'brandManagerToolsOrigin',
+  'brandManagerToolsUrl',
+  'brandBundlePrefix',
+  'brandDossierDir',
+  'brandDossierIndexPath',
+  'tagline',
+  'iconSvg',
+  'managerToolsHost',
+  'managerToolsOrigin',
+  'bundlePrefix',
+  'dossierDir',
+  'dossierIndexPath',
   'channel',
   'source',
   'playerId',
@@ -81,6 +129,7 @@ export interface BrandCoverageEntry {
 
 export interface BrandChannelCoverage {
   domain: string;
+  brand: BrandMapFields;
   brandLabel: string;
   brandShortTag: string;
   brandEmoji: string;
@@ -125,150 +174,56 @@ const SEVERITY_ORDER: Record<string, number> = {
   none: 4,
 };
 
-function normalizeSeverity(value: string | undefined | null): CandidateSeverity {
-  const s = (value ?? 'none').toLowerCase();
-  if (s === 'high' || s === 'medium' || s === 'low' || s === 'watch') return s;
-  return 'none';
-}
-
-function gsCandidate(score: PlayerScore, brand: BrandMapFields): BrandCandidateRow {
+function toCandidateRow(
+  domain: string,
+  brand: BrandMapFields,
+  evidence: ReturnType<(typeof AUDIT_DOMAIN_ADAPTER_LIST)[number]['extractCandidates']>[number],
+): BrandCandidateRow {
   return {
-    domain: brand.domain,
+    domain,
     brandLabel: brand.label,
+    brandShortLabel: brand.shortLabel,
     brandShortTag: brand.shortTag,
+    brandChipLabel: brand.chipLabel,
     brandEmoji: brand.emoji,
     brandAccent: brand.accent,
-    channel: 'tickets',
-    source: 'gsLive statistical screen',
-    playerId: score.playerId,
-    agent: score.agent,
-    severity: normalizeSeverity(score.severity),
-    score: round2(Math.max(score.winZ, score.profitZ)),
-    scoreKind: 'statistical_z',
-    settledData: 'true',
-    tickets: score.tickets,
-    legs: 0,
-    riskUsd: round2(score.risk),
-    profitUsd: round2(score.profit),
-    roi: Number.isFinite(score.roi) ? round2(score.roi) : null,
-    openRiskUsd: 0,
-    flags: score.flags,
-    evidence:
-      'winZ=' +
-      round2(score.winZ) +
-      ';profitZ=' +
-      round2(score.profitZ) +
-      ';winQ=' +
-      score.winQ +
-      ';profitQ=' +
-      score.profitQ,
-  };
-}
-
-function ppmChannel(player: PpmPlayerScoreRow): string {
-  const first = player.qualificationChannels
-    .split(';')
-    .map((s) => s.trim())
-    .filter(Boolean)[0];
-  return first || 'model_ev';
-}
-
-function ppmCandidate(player: PpmPlayerScoreRow, brand: BrandMapFields): BrandCandidateRow {
-  return {
-    domain: brand.domain,
-    brandLabel: brand.label,
-    brandShortTag: brand.shortTag,
-    brandEmoji: brand.emoji,
-    brandAccent: brand.accent,
-    channel: ppmChannel(player),
-    source: 'gsBuilder PPM screen',
-    playerId: player.playerId,
-    agent: player.agent,
-    severity: normalizeSeverity(player.severity),
-    score: round2(Math.max(player.winZ, player.profitZ, player.evAlphaZ)),
-    scoreKind: 'ppm_signal_z',
-    settledData: 'true',
-    tickets: player.tickets,
-    legs: player.legs,
-    riskUsd: round2(player.risk),
-    profitUsd: round2(player.profit),
-    roi: Number.isFinite(player.roi) ? round2(player.roi) : null,
-    openRiskUsd: 0,
-    flags: player.qualificationChannels,
-    evidence:
-      'winZ=' +
-      round2(player.winZ) +
-      ';profitZ=' +
-      round2(player.profitZ) +
-      ';evAlphaZ=' +
-      round2(player.evAlphaZ) +
-      ';positiveEvLegs=' +
-      player.positiveEvLegs,
-  };
-}
-
-function f402Severity(player: Fantasy402PlayerRow): CandidateSeverity {
-  const flags = player.customerFlagsCount;
-  const context = player.contextFlagsCount;
-  const alert = player.alertWriterWagers;
-  const blocked = player.blockedWriterWagers;
-  const crossWriter = player.crossWriterWagers;
-  if (blocked > 0 || flags >= 3) return 'high';
-  if (flags > 0 || alert >= 3 || crossWriter >= 2) return 'medium';
-  if (context > 0 || alert > 0 || crossWriter > 0) return 'watch';
-  return 'none';
-}
-
-function f402Channel(player: Fantasy402PlayerRow): string {
-  if (player.blockedWriterWagers > 0) return 'blocked_writer';
-  if (player.alertWriterWagers > 0) return 'alert_writer';
-  if (player.crossWriterWagers > 0) return 'cross_writer';
-  if (player.customerFlagsCount > 0) return 'customer_flags';
-  return 'context_flags';
-}
-
-function f402Candidate(player: Fantasy402PlayerRow, brand: BrandMapFields): BrandCandidateRow {
-  const severity = f402Severity(player);
-  const riskPoints =
-    player.customerFlagsCount * 10 +
-    player.alertWriterWagers * 2 +
-    player.blockedWriterWagers * 5 +
-    player.contextFlagsCount * 2 +
-    player.crossWriterWagers * 2;
-  return {
-    domain: brand.domain,
-    brandLabel: brand.label,
-    brandShortTag: brand.shortTag,
-    brandEmoji: brand.emoji,
-    brandAccent: brand.accent,
-    channel: f402Channel(player),
-    source: 'Fantasy402 risk / routing flags (open-only)',
-    playerId: player.playerId,
-    agent: player.agent,
-    severity,
-    score: riskPoints,
-    scoreKind: 'f402_risk_points',
-    settledData: 'false',
-    tickets: 0,
-    legs: player.legsCount,
-    riskUsd: 0,
-    profitUsd: 0,
-    roi: null,
-    openRiskUsd: round2(player.openRisk),
-    flags: player.flagRules,
-    evidence:
-      'wagers=' +
-      player.wagers +
-      ';openRisk=' +
-      round2(player.openRisk) +
-      ';alert=' +
-      player.alertWriterWagers +
-      ';blocked=' +
-      player.blockedWriterWagers +
-      ';crossWriter=' +
-      player.crossWriterWagers +
-      ';crossDomainSeverity=' +
-      player.crossDomainSeverity,
+    brandSurface: brand.surface,
+    brandBadgeBg: brand.badgeBg,
+    brandBadgeText: brand.badgeText,
+    brandTextOnAccent: brand.textOnAccent,
+    brandGradient: brand.cssGradient,
+    brandIconSvg: brand.assets.iconSvg,
+    brandTagline: brand.tagline,
+    brandWordmark: brand.assets.wordmark,
+    brandManagerToolsHost: brand.managerToolsHost,
+    brandManagerToolsOrigin: brand.managerToolsOrigin,
+    brandManagerToolsUrl: brand.managerToolsUrl,
+    brandBundlePrefix: brand.bundlePrefix,
+    brandDossierDir: brand.dossierDir,
+    brandDossierIndexPath: brand.dossierIndexPath,
+    tagline: brand.tagline,
+    iconSvg: brand.assets.iconSvg,
+    managerToolsHost: brand.managerToolsHost,
+    managerToolsOrigin: brand.managerToolsOrigin,
+    bundlePrefix: brand.bundlePrefix,
+    dossierDir: brand.dossierDir,
+    dossierIndexPath: brand.dossierIndexPath,
+    channel: evidence.channel,
+    source: evidence.source,
+    playerId: evidence.playerId,
+    agent: evidence.agent,
+    severity: evidence.severity,
+    score: evidence.score,
+    scoreKind: evidence.scoreKind,
+    settledData: evidence.settledData,
+    tickets: evidence.tickets,
+    legs: evidence.legs,
+    riskUsd: evidence.riskUsd,
+    profitUsd: evidence.profitUsd,
+    roi: evidence.roi,
+    openRiskUsd: evidence.openRiskUsd,
+    flags: evidence.flags,
+    evidence: evidence.evidence,
   };
 }
 
@@ -276,29 +231,19 @@ export function buildBrandCandidateReport(input: BuildBrandCandidateInput): Bran
   const brandMap = allBrandMapFields();
   const byDomain = new Map(brandMap.map((b) => [b.domain, b]));
   const candidates: BrandCandidateRow[] = [];
+  const context = {
+    playerScores: input.playerScores,
+    ppmReport: input.ppmReport,
+    fantasy402Report: input.fantasy402Report,
+    customerAuditReport: input.customerAuditReport,
+  };
 
-  const gsBrand = byDomain.get('gslive');
-  if (gsBrand) {
-    for (const score of input.playerScores) {
-      if (normalizeSeverity(score.severity) === 'none') continue;
-      candidates.push(gsCandidate(score, gsBrand));
-    }
-  }
-
-  const gsBuilderBrand = byDomain.get('gsbuilder');
-  if (gsBuilderBrand && input.ppmReport) {
-    for (const player of input.ppmReport.sharpPlayers) {
-      const severity = normalizeSeverity(player.severity);
-      if (severity === 'none') continue;
-      candidates.push(ppmCandidate(player, gsBuilderBrand));
-    }
-  }
-
-  const f402Brand = byDomain.get('fantasy402');
-  if (f402Brand && input.fantasy402Report) {
-    for (const player of input.fantasy402Report.players) {
-      if (f402Severity(player) === 'none') continue;
-      candidates.push(f402Candidate(player, f402Brand));
+  for (const adapter of AUDIT_DOMAIN_ADAPTER_LIST) {
+    const brand = byDomain.get(adapter.spec.id) ?? getDomainBranding(adapter.spec.id);
+    if (!brand) continue;
+    for (const evidence of adapter.extractCandidates(context)) {
+      if (evidence.severity === 'none') continue;
+      candidates.push(toCandidateRow(adapter.spec.id, brand, evidence));
     }
   }
 
@@ -314,6 +259,7 @@ export function buildBrandCandidateReport(input: BuildBrandCandidateInput): Bran
     : {};
 
   const brands: BrandCoverageEntry[] = brandMap.map((brand) => {
+    const adapter = AUDIT_DOMAIN_ADAPTER_LIST.find((item) => item.spec.id === brand.domain);
     const audit = auditByDomain[brand.domain];
     const mine = candidates.filter((c) => c.domain === brand.domain);
     const candidateTiers = { high: 0, medium: 0, low: 0, watch: 0 };
@@ -335,12 +281,11 @@ export function buildBrandCandidateReport(input: BuildBrandCandidateInput): Bran
       customerTiers: audit?.tiers ?? { high: 0, medium: 0, watch: 0, none: 0 },
       candidates: mine.length,
       candidateTiers,
-      settledDataAvailable: brand.domain !== 'fantasy402',
+      settledDataAvailable: adapter?.customer.settledDataAvailable ?? true,
       note:
         audit?.note ??
-        (brand.domain === 'fantasy402'
-          ? 'Open ticker exposure and routing/integrity flags only; settled W/L is never fabricated.'
-          : 'Settled screen; brand-map metadata attached from AUDIT_DOMAIN_BRANDING.'),
+        adapter?.customer.note ??
+        'Settled screen; brand-map metadata attached from AUDIT_DOMAIN_BRANDING.',
     };
   });
 
@@ -349,8 +294,10 @@ export function buildBrandCandidateReport(input: BuildBrandCandidateInput): Bran
     const key = c.domain + '|' + c.channel;
     let row = channelMap.get(key);
     if (!row) {
+      const brand = byDomain.get(c.domain)!;
       row = {
         domain: c.domain,
+        brand,
         brandLabel: c.brandLabel,
         brandShortTag: c.brandShortTag,
         brandEmoji: c.brandEmoji,
@@ -379,8 +326,8 @@ export function buildBrandCandidateReport(input: BuildBrandCandidateInput): Bran
 
   const customersChecked = input.customerAuditReport?.summary.totalCustomers ?? 0;
   const customersWithAnyDomain = input.customerAuditReport
-    ? input.customerAuditReport.rows.filter(
-        (r) => r.inGsLive === 'true' || r.inGsBuilder === 'true' || r.inF402Live === 'true',
+    ? input.customerAuditReport.rows.filter((r) =>
+        AUDIT_DOMAIN_ADAPTER_LIST.some((adapter) => adapter.customer.presence(r)),
       ).length
     : 0;
   return {

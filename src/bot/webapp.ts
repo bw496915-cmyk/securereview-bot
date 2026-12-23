@@ -23,10 +23,10 @@ import {
 } from '../audit/domain-art.ts';
 import { allBrandMapFields } from '../audit/domain-ratings.ts';
 import {
+  APP_BRAND_VIEW,
   AUDIT_DOMAIN_BRANDING,
   AUDIT_DOMAIN_LIST,
   AUDIT_DOMAIN_TABS,
-  AUDIT_DOMAIN_VIEWS,
   getDomainAdapter,
   managerToolsBetHistoryUrl,
   normalizeAuditDomain,
@@ -184,33 +184,55 @@ interface MiniAppRouteParams {
   domain?: string;
 }
 
-const MINIAPP_MANIFEST = {
-  id: '/',
-  name: 'Securereview Audit Bot',
-  short_name: 'Audit Bot',
-  description:
-    'Independent cross-domain sportsbook integrity, pricing, settlement & forensic audit Mini App across gsLive, gsBuilder (PPM), and Fantasy402',
-  start_url: '/',
-  scope: '/',
-  display: 'standalone',
-  background_color: '#0c0f15',
-  theme_color: '#0c0f15',
-  categories: ['finance', 'security', 'utilities'],
-  icons: [
-    {
-      src: '/brand/icon.png?size=192',
-      sizes: '192x192',
-      type: 'image/png',
-      purpose: 'any maskable',
-    },
-    {
-      src: '/brand/icon.png?size=512',
-      sizes: '512x512',
-      type: 'image/png',
-      purpose: 'any maskable',
-    },
-  ],
-} as const;
+export function buildMiniAppManifest(): Record<string, unknown> {
+  const domainBrands = AUDIT_DOMAIN_LIST.map((spec) => ({
+    spec,
+    brand: AUDIT_DOMAIN_BRANDING[spec.id],
+  }));
+  return {
+    id: '/',
+    name: APP_BRAND_VIEW.name,
+    short_name: APP_BRAND_VIEW.shortName,
+    description:
+      'Independent cross-domain sportsbook integrity, pricing, settlement & forensic audit Mini App across ' +
+      domainBrands.map(({ brand }) => brand.label).join(', '),
+    start_url: '/',
+    scope: '/',
+    display: 'standalone',
+    background_color: APP_BRAND_VIEW.theme.background,
+    theme_color: APP_BRAND_VIEW.theme.background,
+    categories: ['finance', 'security', 'utilities'],
+    icons: [
+      {
+        src: '/brand/icon.png?size=192',
+        sizes: '192x192',
+        type: 'image/png',
+        purpose: 'any maskable',
+      },
+      {
+        src: '/brand/icon.png?size=512',
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'any maskable',
+      },
+    ],
+    shortcuts: domainBrands.map(({ spec, brand }) => ({
+      name: brand.label,
+      short_name: brand.shortLabel,
+      description: brand.tagline,
+      url: '/?domain=' + encodeURIComponent(spec.id),
+      icons: [
+        {
+          src: brand.assets.badgePath + '?size=96',
+          sizes: '96x96',
+          type: 'image/png',
+        },
+      ],
+    })),
+  };
+}
+
+const _MINIAPP_MANIFEST = buildMiniAppManifest();
 
 let showcaseHtmlCache: {
   size: number;
@@ -533,7 +555,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     }
 
     if (pathname === '/manifest.webmanifest') {
-      return new Response(JSON.stringify(MINIAPP_MANIFEST), {
+      return new Response(JSON.stringify(buildMiniAppManifest()), {
         headers: {
           'content-type': 'application/manifest+json; charset=utf-8',
           'cache-control': 'public, max-age=300',
@@ -619,8 +641,10 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         updatedAt: store.snapshotUpdatedAt,
         loadedAt: store.loadedAt,
         tabs: AUDIT_DOMAIN_TABS,
+        brand: APP_BRAND_VIEW,
         domains: AUDIT_DOMAIN_LIST.map((spec) => {
           const adapter = getDomainAdapter(spec.id);
+          const brand = AUDIT_DOMAIN_BRANDING[spec.id];
           return {
             id: spec.id,
             emoji: spec.emoji,
@@ -628,16 +652,27 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
             shortLabel: spec.shortLabel,
             longLabel: spec.longLabel,
             description: spec.description,
-            managerToolsHost: spec.managerToolsHost,
-            managerToolsOrigin: spec.managerToolsOrigin,
-            managerToolsUrl: spec.managerToolsUrl,
-            dossierDir: spec.dossierDir,
+            channelLabel: spec.channelLabel,
+            managerToolsHost: brand.managerToolsHost,
+            managerToolsOrigin: brand.managerToolsOrigin,
+            managerToolsUrl: brand.managerToolsUrl,
+            bundlePrefix: brand.bundlePrefix,
+            legacyBundlePrefixes: brand.legacyBundlePrefixes,
+            dossierDir: brand.dossierDir,
             aliases: spec.aliases,
-            views: AUDIT_DOMAIN_VIEWS[spec.id],
-            chipLabel: adapter?.miniApp.chipLabel,
-            branding: AUDIT_DOMAIN_BRANDING[spec.id],
-            dossierIndexPath: adapter?.miniApp.dossierIndexPath,
-            metrics: adapter?.miniApp.metrics,
+            views: brand.views,
+            chipLabel: brand.chipLabel,
+            branding: brand,
+            brand,
+            theme: brand.theme,
+            assets: brand.assets,
+            links: brand.links,
+            iconSvg: brand.assets.iconSvg,
+            tagline: brand.tagline,
+            wordmark: brand.assets.wordmark,
+            dossierIndexPath: brand.dossierIndexPath,
+            metrics: brand.metrics,
+            rollupKeys: brand.rollupKeys,
             bot: adapter?.bot,
             stats: store.domainsSummary[spec.id],
           };
@@ -648,6 +683,10 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     if (pathname === '/api/brand-coverage' && req.method === 'GET') {
       const file = Bun.file(resolve(store.outDir, 'brand_coverage.json'));
       if (await file.exists()) {
+        const parsed = (await file.json().catch(() => null)) as Record<string, unknown> | null;
+        if (parsed && typeof parsed === 'object') {
+          return json({ ...parsed, brandMap: allBrandMapFields() });
+        }
         return new Response(file, {
           headers: {
             'content-type': 'application/json; charset=utf-8',
@@ -1878,8 +1917,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         gsBuilderDossierUrl: store.hasPpmDossier(playerId)
           ? '/reports/gsbuilder-dossiers/' + encodeURIComponent(safeFileName(playerId) + '.html')
           : null,
+        // Deprecated alias kept for older clients; points at the single canonical gsBuilder dossier path.
         ppmDossierUrl: store.hasPpmDossier(playerId)
-          ? '/reports/ppm-dossiers/' + encodeURIComponent(safeFileName(playerId) + '.html')
+          ? '/reports/gsbuilder-dossiers/' + encodeURIComponent(safeFileName(playerId) + '.html')
           : null,
       });
     }
@@ -1933,7 +1973,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       return serveAuditZip(req, store.outDir);
     }
 
-    // Serve static report files safely under /reports/* (preferring gsbuilder-dossiers/* with ppm-dossiers/* fallback)
+    // Serve static report files safely under /reports/* from their canonical adapter directory.
     if (pathname.startsWith('/reports/')) {
       const rawRel = safeDecodeUriComponent(pathname.slice('/reports/'.length));
       if (!isSafeRelativeReportPath(rawRel)) {
@@ -1941,21 +1981,11 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       }
       const baseDir = resolve(store.outDir);
       const directTarget = resolve(baseDir, normalize(rawRel));
-      const fallbackRel = rawRel.replace(/^gsbuilder-dossiers(?=\/|$)/i, 'ppm-dossiers');
-      const fallbackTarget = resolve(baseDir, normalize(fallbackRel));
       const directStat = isWithinBaseDir(baseDir, directTarget)
         ? await stat(directTarget).catch(() => null)
         : null;
-      const fallbackStat =
-        !directStat?.isFile() && isWithinBaseDir(baseDir, fallbackTarget)
-          ? await stat(fallbackTarget).catch(() => null)
-          : null;
-      const target = directStat?.isFile()
-        ? directTarget
-        : fallbackStat?.isFile()
-          ? fallbackTarget
-          : null;
-      const st = directStat?.isFile() ? directStat : fallbackStat?.isFile() ? fallbackStat : null;
+      const target = directStat?.isFile() ? directTarget : null;
+      const st = directStat?.isFile() ? directStat : null;
       if (!target || !st) {
         return new Response('Not found', { status: 404 });
       }
@@ -2269,7 +2299,7 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
     '/health': new Response('OK', {
       headers: { 'content-type': 'text/plain; charset=utf-8', ...corsHeaders },
     }),
-    '/manifest.webmanifest': new Response(JSON.stringify(MINIAPP_MANIFEST), {
+    '/manifest.webmanifest': new Response(JSON.stringify(buildMiniAppManifest()), {
       headers: {
         'content-type': 'application/manifest+json; charset=utf-8',
         'cache-control': 'public, max-age=300',

@@ -7,9 +7,9 @@ import { buildBrandCandidateReport, writeBrandCoverageOutputs } from './brand-ca
 import type { CustomerAuditReport, CustomerAuditRow } from './customer-audit.ts';
 import {
   allBrandMapFields,
-  brandMapFields,
   buildCustomerDomainRatings,
   customerDomainTier,
+  brandMapFields,
 } from './domain-ratings.ts';
 import { AUDIT_DOMAIN_BRANDING } from './domains.ts';
 import type { Fantasy402PlayerRow, Fantasy402Report } from './fantasy402.ts';

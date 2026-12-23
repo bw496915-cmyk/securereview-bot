@@ -16,9 +16,9 @@ import {
 import { AUDIT_DOMAIN_BRANDING, type AuditDomainId, isHexColor } from './domains.ts';
 
 const BADGE_PNG_SHA256: Record<AuditDomainId, string> = {
-  gslive: '82cb5c2bcd75bd52540d01b5cd31e355c231a4dbc98dbc3f464ad62c049e9e5a',
-  gsbuilder: '40d039752305482c117ed84e116faf59388e338c6b6fd6a4a7b5c3813e6c4c7f',
-  fantasy402: 'f8f51d5801ac7f681fe24ba50150c9937483b112d65b3914e420363eeedf3ca7',
+  gslive: 'c41508f1e6ce87c9a244d262e61315667989191e2391084d0a973947a9d039c1',
+  gsbuilder: 'cc29968f62c8cffa7e6d8654a08598141256002aa263cb3950eac25cabe58eb1',
+  fantasy402: 'd5489a08a1f3c3ad64b34cac2af191bf9703ad33b921a109e4bd63dd056da29c',
 };
 
 const FORMAT_TOLERANCE: Record<BadgeImageFormat, number> = {

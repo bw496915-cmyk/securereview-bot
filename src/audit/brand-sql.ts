@@ -13,8 +13,13 @@ export interface BrandAuditSqlRow {
   badge_bg: string;
   badge_text: string;
   text_on_accent: string;
+  text: string;
+  muted: string;
   text_on_accent_ratio: number;
   badge_ratio: number;
+  text_on_surface_ratio: number;
+  accent_on_surface_ratio: number;
+  muted_on_surface_ratio: number;
   aa_pass: number;
 }
 
@@ -29,6 +34,9 @@ export interface BrandAuditSummaryRow {
   passCount: number;
   minTextOnAccentRatio: number | null;
   minBadgeRatio: number | null;
+  minTextOnSurfaceRatio: number | null;
+  minAccentOnSurfaceRatio: number | null;
+  minMutedOnSurfaceRatio: number | null;
 }
 
 export interface BrandAuditDbHandle {
@@ -83,14 +91,16 @@ export function openBrandAuditDb(
       surface TEXT NOT NULL,
       badge_bg TEXT NOT NULL,
       badge_text TEXT NOT NULL,
-      text_on_accent TEXT NOT NULL
+      text_on_accent TEXT NOT NULL,
+      text TEXT NOT NULL DEFAULT '#e9edf5',
+      muted TEXT NOT NULL DEFAULT '#8f9bb0'
     )
   `);
 
   const insert = db.prepare(`
     INSERT INTO domain_brands (
-      domain, label, short_tag, mode, accent, surface, badge_bg, badge_text, text_on_accent
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      domain, label, short_tag, mode, accent, surface, badge_bg, badge_text, text_on_accent, text, muted
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   for (const b of Object.values(AUDIT_DOMAIN_BRANDING)) {
@@ -104,6 +114,8 @@ export function openBrandAuditDb(
       b.badgeBg,
       b.badgeText,
       b.textOnAccent,
+      b.text,
+      b.muted,
     );
   }
 
@@ -144,11 +156,19 @@ export function queryBrandAuditContrast(): BrandAuditSqlRow[] {
         badge_bg,
         badge_text,
         text_on_accent,
+        text,
+        muted,
         contrast_ratio(text_on_accent, accent) AS text_on_accent_ratio,
         contrast_ratio(badge_text, badge_bg) AS badge_ratio,
+        contrast_ratio(text, surface) AS text_on_surface_ratio,
+        contrast_ratio(accent, surface) AS accent_on_surface_ratio,
+        contrast_ratio(muted, surface) AS muted_on_surface_ratio,
         CASE
           WHEN wcag_aa_pass(text_on_accent, accent) = 1
             AND wcag_aa_pass(badge_text, badge_bg) = 1
+            AND wcag_aa_pass(text, surface) = 1
+            AND wcag_aa_pass(accent, surface) = 1
+            AND wcag_aa_pass(muted, surface) = 1
           THEN 1
           ELSE 0
         END AS aa_pass
@@ -174,12 +194,18 @@ export function queryBrandAuditSummary(): BrandAuditSummaryRow {
           CASE
             WHEN wcag_aa_pass(text_on_accent, accent) = 1
               AND wcag_aa_pass(badge_text, badge_bg) = 1
+              AND wcag_aa_pass(text, surface) = 1
+              AND wcag_aa_pass(accent, surface) = 1
+              AND wcag_aa_pass(muted, surface) = 1
             THEN 1
             ELSE 0
           END
         ) AS passCount,
         min_contrast(contrast_ratio(text_on_accent, accent)) AS minTextOnAccentRatio,
-        min_contrast(contrast_ratio(badge_text, badge_bg)) AS minBadgeRatio
+        min_contrast(contrast_ratio(badge_text, badge_bg)) AS minBadgeRatio,
+        min_contrast(contrast_ratio(text, surface)) AS minTextOnSurfaceRatio,
+        min_contrast(contrast_ratio(accent, surface)) AS minAccentOnSurfaceRatio,
+        min_contrast(contrast_ratio(muted, surface)) AS minMutedOnSurfaceRatio
       FROM domain_brands
     `,
     )

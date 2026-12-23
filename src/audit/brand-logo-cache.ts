@@ -1,9 +1,41 @@
 import { RedisClient, type RedisOptions } from 'bun';
 
-import { getStaticAppLogoPng } from './domain-art.ts';
+import { getStaticAppLogoPng, getStaticDomainBadgePng } from './domain-art.ts';
+import { AUDIT_DOMAIN_ADAPTER_LIST, getDomainBranding } from './domains.ts';
 
 export const BRAND_LOGO_REDIS_KEY = 'images';
 export const BRAND_LOGO_REDIS_FIELD = 'logo';
+/** Per-domain keys live under images:domains:<id> with field "logo". */
+export const BRAND_DOMAIN_LOGO_REDIS_KEY_PREFIX = 'images:domains:';
+export const BRAND_DOMAIN_LOGO_REDIS_FIELD = 'logo';
+
+export function brandDomainId(value: string): string {
+  return getDomainBranding(value)?.domain ?? value.trim().toLowerCase();
+}
+
+export function brandDomainLogoRedisKey(domain: string): string {
+  return BRAND_DOMAIN_LOGO_REDIS_KEY_PREFIX + brandDomainId(domain);
+}
+
+export function brandDomainLogoRedisField(domain: string): string {
+  return brandDomainId(domain) + ':logo';
+}
+
+export function brandLogoRedisLocation(
+  domain?: string | null,
+  options: { key?: string; field?: string } = {},
+): { key: string; field: string } {
+  if (!domain) {
+    return {
+      key: options.key ?? BRAND_LOGO_REDIS_KEY,
+      field: options.field ?? BRAND_LOGO_REDIS_FIELD,
+    };
+  }
+  return {
+    key: options.key ?? brandDomainLogoRedisKey(domain),
+    field: options.field ?? BRAND_DOMAIN_LOGO_REDIS_FIELD,
+  };
+}
 
 /** Native Bun 1.5 Redis TLS configuration (includes `serverName` and `checkServerIdentity`). */
 export type BrandLogoRedisTlsOptions = NonNullable<RedisOptions['tls']>;
@@ -29,6 +61,8 @@ export interface BrandLogoRedisClient {
 export interface BrandLogoRedisOptions {
   client?: BrandLogoRedisClient | null;
   redisOptions?: RedisOptions;
+  /** Optional domain id/alias; selects the per-domain key/field when key/field are omitted. */
+  domain?: string;
   key?: string;
   field?: string;
   /** Optional key incremented via native `INCREX` on cache hit. */
@@ -61,8 +95,7 @@ export async function cacheBrandLogoInRedis(
   const client =
     options.client === undefined ? getOptionalBrandLogoRedis(options.redisOptions) : options.client;
   if (!client) return false;
-  const key = options.key ?? BRAND_LOGO_REDIS_KEY;
-  const field = options.field ?? BRAND_LOGO_REDIS_FIELD;
+  const { key, field } = brandLogoRedisLocation(options.domain, options);
   await client.hset(key, field, bytes);
   return true;
 }
@@ -78,8 +111,7 @@ export async function getCachedBrandLogoFromRedis(
   const client =
     options.client === undefined ? getOptionalBrandLogoRedis(options.redisOptions) : options.client;
   if (!client) return null;
-  const key = options.key ?? BRAND_LOGO_REDIS_KEY;
-  const field = options.field ?? BRAND_LOGO_REDIS_FIELD;
+  const { key, field } = brandLogoRedisLocation(options.domain, options);
   const value = await client.hget(key, field, { buffer: true });
   if (value && options.hitCounterKey) {
     const ttl = Math.max(1, Math.floor(options.hitCounterTtlSec ?? 3600));
@@ -87,3 +119,52 @@ export async function getCachedBrandLogoFromRedis(
   }
   return value;
 }
+
+export interface DomainBrandLogoSeedResult {
+  readonly domain: string;
+  readonly key: string;
+  readonly field: string;
+  readonly bytes: number;
+  readonly cached: boolean;
+}
+
+/** Seeds one domain's raster logo (from its adapter iconSvg) into a per-domain Redis key. */
+export async function cacheDomainBrandLogoInRedis(
+  domain: string,
+  bytes?: Uint8Array,
+  options: BrandLogoRedisOptions = {},
+): Promise<boolean> {
+  const brand = getDomainBranding(domain);
+  if (!brand) return false;
+  const source = bytes ?? getStaticDomainBadgePng(brand.domain)?.bytes;
+  if (!source) return false;
+  return cacheBrandLogoInRedis(source, { ...options, domain: brand.domain });
+}
+
+/** Reads one domain's raster logo from its per-domain Redis key using binary hget. */
+export async function getCachedDomainBrandLogoFromRedis(
+  domain: string,
+  options: BrandLogoRedisOptions = {},
+): Promise<Buffer<ArrayBuffer> | null> {
+  const brand = getDomainBranding(domain);
+  if (!brand) return null;
+  return getCachedBrandLogoFromRedis({ ...options, domain: brand.domain });
+}
+
+/** Seeds Redis for every registered adapter; returns the per-domain key/field manifest. */
+export async function cacheDomainBrandLogosInRedis(
+  options: BrandLogoRedisOptions = {},
+): Promise<DomainBrandLogoSeedResult[]> {
+  const results: DomainBrandLogoSeedResult[] = [];
+  for (const adapter of AUDIT_DOMAIN_ADAPTER_LIST) {
+    const domain = adapter.spec.id;
+    const bytes = getStaticDomainBadgePng(domain)?.bytes;
+    if (!bytes) continue;
+    const { key, field } = brandLogoRedisLocation(domain, options);
+    const cached = await cacheBrandLogoInRedis(bytes, { ...options, domain });
+    results.push({ domain, key, field, bytes: bytes.byteLength, cached });
+  }
+  return results;
+}
+
+export const seedDomainBrandLogosInRedis = cacheDomainBrandLogosInRedis;

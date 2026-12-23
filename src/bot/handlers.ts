@@ -89,7 +89,10 @@ export const EXPORT_FILES: Record<string, { file: string; label: string }> = {
   summaryjson: { file: 'run_summary.json', label: 'Run Summary JSON' },
   dashboard: { file: 'index.html', label: 'Full Standalone HTML Dashboard' },
   dossiersindex: { file: 'dossiers/index.html', label: 'gsLive Dossiers Index HTML' },
-  ppmdossiersindex: { file: 'ppm-dossiers/index.html', label: 'PPM Sharp Dossiers Index HTML' },
+  ppmdossiersindex: {
+    file: 'gsbuilder-dossiers/index.html',
+    label: 'gsBuilder Sharp Dossiers Index HTML',
+  },
 };
 
 export interface BotRuntimeConfig {
@@ -2740,7 +2743,7 @@ export class SecurityAuditBot {
   ): Promise<boolean> {
     const pid = rawPlayerId.trim().toUpperCase();
     const safe = safeFileName(pid) + '.html';
-    const subDir = flavor === 'gslive' ? 'dossiers' : 'ppm-dossiers';
+    const subDir = flavor === 'gslive' ? 'dossiers' : 'gsbuilder-dossiers';
     const fullPath = join(this.config.store.getReportDir(), subDir, safe);
     if (!(await Bun.file(fullPath).exists())) {
       return false;

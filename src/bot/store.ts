@@ -8,7 +8,11 @@ import {
   type CustomerAuditSummary,
   type CustomerPatternsCache,
 } from '../audit/customer-audit.ts';
-import { AUDIT_DOMAIN_ADAPTER_LIST, buildSnapshotDomainRollups } from '../audit/domains.ts';
+import {
+  AUDIT_DOMAIN_ADAPTER_LIST,
+  buildSnapshotDomainRollups,
+  getDomainAdapter,
+} from '../audit/domains.ts';
 import { type CrossDomainSummary, type Fantasy402Report } from '../audit/fantasy402.ts';
 import { safeFileName } from '../audit/html.ts';
 import type {
@@ -668,9 +672,17 @@ export async function loadAuditBotStore(outDir: string): Promise<AuditBotStore> 
 
   const ppmSharps = ppmPlayers.filter((p) => (p.severity ?? 'none') !== 'none');
   const gsDossierPath = (playerId: string): string =>
-    join(outDir, 'dossiers', safeFileName(playerId) + '.html');
+    join(
+      outDir,
+      getDomainAdapter('gslive')?.spec.dossierDir ?? 'dossiers',
+      safeFileName(playerId) + '.html',
+    );
   const ppmDossierPath = (playerId: string): string =>
-    join(outDir, 'ppm-dossiers', safeFileName(playerId) + '.html');
+    join(
+      outDir,
+      getDomainAdapter('gsbuilder')?.spec.dossierDir ?? 'gsbuilder-dossiers',
+      safeFileName(playerId) + '.html',
+    );
 
   const computedDomains = buildSnapshotDomainRollups({
     runSummary,

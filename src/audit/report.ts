@@ -15,6 +15,7 @@ import { buildBrandCandidateReport, writeBrandCoverageOutputs } from './brand-ca
 import type { ClvReport, ClvRow, PriceMovementRow } from './clv.ts';
 import { toCsv } from './csv.ts';
 import { type CustomerAuditReport, writeCustomerAuditOutputs } from './customer-audit.ts';
+import { getDomainAdapter } from './domains.ts';
 import type { AgentSummaryRow, PlayerEvidenceRow } from './evidence.ts';
 import { type Fantasy402Report, writeFantasy402Outputs } from './fantasy402.ts';
 import type { AccountLinkageRow, OddsBucketRow, PlayerForensicRow } from './forensics.ts';
@@ -1786,7 +1787,10 @@ export async function writeAuditOutputs(outputs: AuditOutputs): Promise<void> {
     betlogMetaReport,
   } = outputs;
   await mkdir(summary.outDir, { recursive: true });
-  const dossiersDir = join(summary.outDir, 'dossiers');
+  const dossiersDir = join(
+    summary.outDir,
+    getDomainAdapter('gslive')?.spec.dossierDir ?? 'dossiers',
+  );
   await mkdir(dossiersDir, { recursive: true });
 
   const brandCandidateReport = buildBrandCandidateReport({
@@ -1864,42 +1868,30 @@ export async function writeAuditOutputs(outputs: AuditOutputs): Promise<void> {
 
   const ppmDossierWrites: Promise<void>[] = [];
   if (ppmReport && ppmReport.sharpPlayers.length > 0) {
-    const gsbuilderDossiersDir = join(summary.outDir, 'gsbuilder-dossiers');
-    const ppmDossiersDir = join(summary.outDir, 'ppm-dossiers');
-    await Promise.all([
-      mkdir(gsbuilderDossiersDir, { recursive: true }),
-      mkdir(ppmDossiersDir, { recursive: true }),
-    ]);
+    // Canonical gsBuilder dossier directory comes from the adapter registry (single write target).
+    const gsbuilderDossiersDir = join(
+      summary.outDir,
+      getDomainAdapter('gsbuilder')?.spec.dossierDir ?? 'gsbuilder-dossiers',
+    );
+    await mkdir(gsbuilderDossiersDir, { recursive: true });
     const expectedPpmFiles = new Set([
       ...ppmReport.sharpPlayers.map((player) => safeFileName(player.playerId) + '.html'),
       'index.html',
     ]);
-    const [existingGsBuilderFiles, existingPpmFiles] = await Promise.all([
-      readdir(gsbuilderDossiersDir),
-      readdir(ppmDossiersDir),
-    ]);
-    await Promise.all([
-      ...existingGsBuilderFiles
+    const existingGsBuilderFiles = await readdir(gsbuilderDossiersDir);
+    await Promise.all(
+      existingGsBuilderFiles
         .filter((name) => name.endsWith('.html') && !expectedPpmFiles.has(name))
         .map((name) => unlink(join(gsbuilderDossiersDir, name))),
-      ...existingPpmFiles
-        .filter((name) => name.endsWith('.html') && !expectedPpmFiles.has(name))
-        .map((name) => unlink(join(ppmDossiersDir, name))),
-    ]);
+    );
     const gsliveDossierSet = new Set(dossierPlayers.map((player) => player.playerId));
     for (const sharpPlayer of ppmReport.sharpPlayers) {
       const fileName = safeFileName(sharpPlayer.playerId) + '.html';
       const html = buildPpmDossierHtml(sharpPlayer, ppmReport, gsliveDossierSet);
-      ppmDossierWrites.push(
-        writeTextAtomic(join(gsbuilderDossiersDir, fileName), html),
-        writeTextAtomic(join(ppmDossiersDir, fileName), html),
-      );
+      ppmDossierWrites.push(writeTextAtomic(join(gsbuilderDossiersDir, fileName), html));
     }
     const indexHtml = buildPpmDossierIndexHtml(ppmReport, gsliveDossierSet);
-    ppmDossierWrites.push(
-      writeTextAtomic(join(gsbuilderDossiersDir, 'index.html'), indexHtml),
-      writeTextAtomic(join(ppmDossiersDir, 'index.html'), indexHtml),
-    );
+    ppmDossierWrites.push(writeTextAtomic(join(gsbuilderDossiersDir, 'index.html'), indexHtml));
   }
 
   await Promise.all([

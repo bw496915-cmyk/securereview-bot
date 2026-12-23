@@ -1,4 +1,67 @@
-import { type DomainAdapter, recordNumber } from './types.ts';
+import { round2 } from '../math.ts';
+import {
+  type DomainAdapter,
+  type DomainCandidateEvidence,
+  type DomainCustomerHooks,
+  recordNumber,
+} from './types.ts';
+
+function num(value: unknown): number {
+  const n = Number(value ?? 0);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function f402SeverityFromCounts(input: {
+  flags: number;
+  context: number;
+  alert: number;
+  blocked: number;
+  crossWriter: number;
+}): DomainCandidateEvidence['severity'] {
+  if (input.blocked > 0 || input.flags >= 3) return 'high';
+  if (input.flags > 0 || input.alert >= 3 || input.crossWriter >= 2) return 'medium';
+  if (input.context > 0 || input.alert > 0 || input.crossWriter > 0) return 'watch';
+  return 'none';
+}
+
+function f402Channel(player: {
+  blockedWriterWagers: number;
+  alertWriterWagers: number;
+  crossWriterWagers: number;
+  customerFlagsCount: number;
+}): string {
+  if (player.blockedWriterWagers > 0) return 'blocked_writer';
+  if (player.alertWriterWagers > 0) return 'alert_writer';
+  if (player.crossWriterWagers > 0) return 'cross_writer';
+  if (player.customerFlagsCount > 0) return 'customer_flags';
+  return 'context_flags';
+}
+
+const fantasy402Customer: DomainCustomerHooks = {
+  presence: (row) => row.inF402Live === 'true',
+  severity: (row) =>
+    f402SeverityFromCounts({
+      flags: num(row.f402Flags),
+      context: num(row.f402ContextFlags),
+      alert: num(row.f402AlertWagers),
+      blocked: num(row.f402BlockedWagers),
+      crossWriter: num(row.f402CrossWriterWagers),
+    }),
+  activity: (row) => ({
+    activity: num(row.f402Wagers),
+    exposure: num(row.f402OpenRisk),
+    flags: [
+      row.f402Rules ? 'rules=' + row.f402Rules : '',
+      'alert=' + num(row.f402AlertWagers),
+      'blocked=' + num(row.f402BlockedWagers),
+      'crossWriter=' + num(row.f402CrossWriterWagers),
+    ]
+      .filter(Boolean)
+      .join(';'),
+  }),
+  settledDataAvailable: false,
+  note: 'Open ticker exposure and routing/integrity flags only; settled W/L is never fabricated.',
+};
 
 export const fantasy402Adapter = {
   spec: {
@@ -16,6 +79,10 @@ export const fantasy402Adapter = {
     legacyBundlePrefixes: ['f402-bundle-'],
     dossierDir: 'fantasy402',
     aliases: ['fantasy402', 'f402', 'buckeye', 'fantasy-402', 'f402book'],
+    channelLabel: 'Fantasy402 open ticker',
+    settledDataAvailable: false,
+    auditNote:
+      'Open ticker exposure and routing/integrity flags only; settled W/L is never fabricated.',
   },
   playerUrl: (playerId: string) =>
     playerId.trim()
@@ -24,11 +91,15 @@ export const fantasy402Adapter = {
   branding: {
     mode: 'dark',
     accent: '#3b82f6',
-    surface: '#0d2547',
+    surface: '#0a1d38',
     badgeBg: '#1e3a8a',
     badgeText: '#bfdbfe',
     textOnAccent: '#041126',
+    text: '#e9edf5',
+    muted: '#a5b3c7',
     shortTag: 'F402',
+    wordmark: 'Fantasy402',
+    rasterLogoSource: 'icon-svg',
     tagline: 'Buckeye live ticker, open liability & writer flow',
     iconSvg:
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.5c0 4.6 3 8.5 7 9.5 4-1 7-4.9 7-9.5V6l-7-3Z"/><path d="M9 12l2 2 4-4.5"/></svg>',
@@ -120,6 +191,58 @@ export const fantasy402Adapter = {
       { key: 'crossDomainFlaggedPlayers', label: 'cross-flagged', format: 'count' },
       { key: 'pendingRisk', label: 'pending risk ($)', format: 'count' },
     ],
+  },
+  customer: fantasy402Customer,
+  extractCandidates: (context) => {
+    if (!context.fantasy402Report) return [];
+    const rows: DomainCandidateEvidence[] = [];
+    for (const player of context.fantasy402Report.players) {
+      const severity = f402SeverityFromCounts({
+        flags: player.customerFlagsCount,
+        context: player.contextFlagsCount,
+        alert: player.alertWriterWagers,
+        blocked: player.blockedWriterWagers,
+        crossWriter: player.crossWriterWagers,
+      });
+      if (severity === 'none') continue;
+      const riskPoints =
+        player.customerFlagsCount * 10 +
+        player.alertWriterWagers * 2 +
+        player.blockedWriterWagers * 5 +
+        player.contextFlagsCount * 2 +
+        player.crossWriterWagers * 2;
+      rows.push({
+        playerId: player.playerId,
+        agent: player.agent,
+        channel: f402Channel(player),
+        source: 'Fantasy402 risk / routing flags (open-only)',
+        severity,
+        score: riskPoints,
+        scoreKind: 'f402_risk_points',
+        settledData: 'false',
+        tickets: 0,
+        legs: player.legsCount,
+        riskUsd: 0,
+        profitUsd: 0,
+        roi: null,
+        openRiskUsd: round2(player.openRisk),
+        flags: player.flagRules,
+        evidence:
+          'wagers=' +
+          player.wagers +
+          ';openRisk=' +
+          round2(player.openRisk) +
+          ';alert=' +
+          player.alertWriterWagers +
+          ';blocked=' +
+          player.blockedWriterWagers +
+          ';crossWriter=' +
+          player.crossWriterWagers +
+          ';crossDomainSeverity=' +
+          player.crossDomainSeverity,
+      });
+    }
+    return rows;
   },
   rollup: (context) => {
     const s = context.fantasy402Report?.summary;

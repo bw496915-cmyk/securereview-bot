@@ -218,7 +218,8 @@ main {
   margin: 0 0 12px;
 }
 .domain-card {
-  background: var(--surface);
+  background: var(--brand-surface, var(--surface));
+  color: var(--brand-text, var(--text));
   border: 1px solid var(--border);
   border-top: 2px solid var(--brand-accent, var(--accent));
   border-radius: 12px;
@@ -1100,6 +1101,6 @@ code {
   border-color: rgba(74, 222, 128, 0.35);
 }
 .btn-manifest-primary {
-  border-color: #22c55e;
-  color: #4ade80;
+  border-color: var(--brand-accent, var(--accent));
+  color: var(--brand-accent, var(--accent));
 }

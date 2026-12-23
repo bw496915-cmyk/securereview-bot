@@ -5,6 +5,7 @@ import { deriveAuditWindowSec } from './branded.ts';
 import type { ClvReport, PriceMovementRow } from './clv.ts';
 import type { CustomerAuditReport } from './customer-audit.ts';
 import {
+  APP_BRAND_VIEW,
   AUDIT_DOMAIN_BRANDING,
   AUDIT_DOMAIN_LIST,
   AUDIT_DOMAINS,
@@ -1728,11 +1729,43 @@ const SHARED_JS = `
 })();
 `;
 
-const BRAND_FAVICON_URI =
-  'data:image/svg+xml,' +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0f172a"/><rect x="12" y="32" width="10" height="20" rx="3" fill="#22c55e"/><rect x="27" y="22" width="10" height="30" rx="3" fill="#a855f7"/><rect x="42" y="12" width="10" height="40" rx="3" fill="#3b82f6"/></svg>',
-  );
+function buildBrandFaviconUri(): string {
+  const brands = Object.values(AUDIT_DOMAIN_BRANDING);
+  const count = Math.max(1, brands.length);
+  const barWidth = count === 3 ? 10 : Math.max(4, Math.min(10, Math.floor(40 / count)));
+  const gap =
+    count === 1 ? 0 : count === 3 ? 5 : Math.max(1, (44 - barWidth * count) / (count - 1));
+  const startX = count === 3 ? 12 : (64 - (barWidth * count + gap * (count - 1))) / 2;
+  const rects = brands
+    .map((brand, i) => {
+      const height = count === 3 ? 20 + i * 10 : 12 + ((i + 1) * 32) / count;
+      const y = count === 3 ? 32 - i * 10 : 52 - height;
+      const x = startX + i * (barWidth + gap);
+      return (
+        '<rect x="' +
+        x.toFixed(1) +
+        '" y="' +
+        y.toFixed(1) +
+        '" width="' +
+        barWidth +
+        '" height="' +
+        height.toFixed(1) +
+        '" rx="3" fill="' +
+        brand.accent +
+        '"/>'
+      );
+    })
+    .join('');
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="' +
+    APP_BRAND_VIEW.theme.background +
+    '"/>' +
+    rects +
+    '</svg>';
+  return 'data:image/svg+xml,' + encodeURIComponent(svg);
+}
+
+const BRAND_FAVICON_URI = buildBrandFaviconUri();
 
 /** Redacts local OS home directory prefixes (e.g. C:\Users\<name>\Downloads -> ~/Downloads) before rendering in HTML. */
 export function sanitizeDisplaySourcePath(raw: string): string {
@@ -1751,7 +1784,7 @@ function pageShell(title: string, topbarHtml: string, body: string[]): string {
     '<!doctype html>',
     '<html lang="en"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
-    '<meta name="theme-color" content="#0d1015">',
+    '<meta name="theme-color" content="' + APP_BRAND_VIEW.theme.surface + '">',
     '<meta name="color-scheme" content="dark">',
     '<link rel="icon" type="image/svg+xml" href="' + BRAND_FAVICON_URI + '">',
     '<title>' + htmlEscape(title) + '</title>',
@@ -4352,6 +4385,69 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     ...(ppmReport ? [AUDIT_DOMAINS.gsbuilder] : []),
     ...(fantasy402Report ? [AUDIT_DOMAINS.fantasy402] : []),
   ];
+  const heroDomainCards = AUDIT_DOMAIN_LIST.map((spec) => {
+    const brand = AUDIT_DOMAIN_BRANDING[spec.id];
+    const stats = (summary.domains?.[spec.id] ?? {}) as Record<string, unknown>;
+    const metrics = brand.metrics;
+    const first = metrics[0];
+    const headline = first
+      ? first.format === 'percent'
+        ? percent(Number(stats[first.key] ?? 0))
+        : Number(stats[first.key] ?? 0).toLocaleString('en-US')
+      : '—';
+    const detail = metrics
+      .slice(1, 4)
+      .map(
+        (metric) =>
+          htmlEscape(metric.label) +
+          ': <b>' +
+          (metric.format === 'percent'
+            ? percent(Number(stats[metric.key] ?? 0))
+            : Number(stats[metric.key] ?? 0).toLocaleString('en-US')) +
+          '</b>',
+      )
+      .join(' · ');
+    const dossierHref = htmlEscape(brand.dossierDir + '/index.html');
+    return (
+      '<article class="domain-card" data-domain="' +
+      htmlEscape(spec.id) +
+      '" style="--brand-accent:' +
+      brand.accent +
+      ';--brand-surface:' +
+      brand.surface +
+      ';--brand-badge-bg:' +
+      brand.badgeBg +
+      ';--brand-badge-text:' +
+      brand.badgeText +
+      ';--brand-text-on-accent:' +
+      brand.textOnAccent +
+      '">' +
+      '<div class="domain-eyebrow">' +
+      renderDomainIcon(spec.id, 16) +
+      ' ' +
+      htmlEscape(brand.label) +
+      ' · ' +
+      htmlEscape(brand.managerToolsHost) +
+      '</div>' +
+      '<div class="domain-kpi kpi-num">' +
+      htmlEscape(headline) +
+      ' ' +
+      htmlEscape(first?.label ?? 'metrics') +
+      '</div>' +
+      '<div class="domain-meta">' +
+      (detail ? detail + ' · ' : '') +
+      '<a href="#' +
+      htmlEscape(spec.id) +
+      '">' +
+      htmlEscape(brand.label) +
+      ' ↓</a> · <a href="' +
+      dossierHref +
+      '">Dossiers →</a>' +
+      '</div>' +
+      '</article>'
+    );
+  }).join('');
+
   const domainCountLabel =
     activeDomainSpecs.length === 1 ? '1 Domain' : `${activeDomainSpecs.length} Domains`;
   const generatedAtUtc = summary.generatedAt.replace('T', ' ').slice(0, 19) + ' UTC';
@@ -4360,7 +4456,6 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     ' → ' +
     (summary.analysisTo?.slice(0, 10) ?? 'n/a');
   const sourceLabel = sanitizeDisplaySourcePath(summary.dataDir);
-  const f402Summary = fantasy402Report?.summary;
 
   return pageShell('Betting Integrity & Pricing Audit', topbar, [
     '<header class="hero">',
@@ -4389,89 +4484,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
       '<a class="btn-ghost" href="/status">Live Status</a>' +
       '<a class="btn-ghost" href="/brand/showcase">Brand Spec</a>' +
       '</div></div>',
-    '<div class="hero-domains">' +
-      '<article class="domain-card" style="--brand-accent:' +
-      AUDIT_DOMAIN_BRANDING.gslive.accent +
-      '">' +
-      '<div class="domain-eyebrow">' +
-      renderDomainIcon('gslive', 16) +
-      ' ' +
-      htmlEscape(AUDIT_DOMAINS.gslive.label) +
-      ' · ' +
-      htmlEscape(AUDIT_DOMAINS.gslive.managerToolsHost) +
-      '</div>' +
-      '<div class="domain-kpi kpi-num">' +
-      summary.tickets.toLocaleString('en-US') +
-      ' tickets · ' +
-      summary.playerAlerts.toLocaleString('en-US') +
-      ' alerts</div>' +
-      '<div class="domain-meta">' +
-      summary.scoredPlayers.toLocaleString('en-US') +
-      ' players · ' +
-      summary.deterministicIssues.toLocaleString('en-US') +
-      ' issues · <a href="#candidates">Candidates ↓</a> · <a href="dossiers/index.html">gsLive Dossiers (' +
-      summary.dossierCount +
-      ') →</a></div>' +
-      '</article>' +
-      '<article class="domain-card" style="--brand-accent:' +
-      AUDIT_DOMAIN_BRANDING.gsbuilder.accent +
-      '">' +
-      '<div class="domain-eyebrow">' +
-      renderDomainIcon('gsbuilder', 16) +
-      ' ' +
-      htmlEscape(AUDIT_DOMAINS.gsbuilder.label) +
-      ' (PPM) · ' +
-      htmlEscape(AUDIT_DOMAINS.gsbuilder.managerToolsHost) +
-      '</div>' +
-      '<div class="domain-kpi kpi-num">' +
-      (ppmReport
-        ? ppmReport.summary.legs.toLocaleString('en-US') +
-          ' legs · ' +
-          ppmReport.sharpPlayers.length.toLocaleString('en-US') +
-          ' sharp dossiers'
-        : 'Not loaded') +
-      '</div>' +
-      '<div class="domain-meta">' +
-      (ppmReport
-        ? ppmReport.summary.players.toLocaleString('en-US') +
-          ' players (' +
-          ppmReport.summary.gsliveOverlapPlayers.toLocaleString('en-US') +
-          ' overlap) · ' +
-          ppmReport.summary.positiveEvLegs.toLocaleString('en-US') +
-          ' +EV · <a href="#gsbuilder">gsBuilder ↓</a> · <a href="gsbuilder-dossiers/index.html">Showcase →</a> · <a href="gsbuilder-dossiers/index.html#linkage">#linkage →</a>'
-        : 'Pass --gsbuilder-dir to load gsBuilder/PPM exports') +
-      '</div>' +
-      '</article>' +
-      '<article class="domain-card" style="--brand-accent:' +
-      AUDIT_DOMAIN_BRANDING.fantasy402.accent +
-      '">' +
-      '<div class="domain-eyebrow">' +
-      renderDomainIcon('fantasy402', 16) +
-      ' ' +
-      htmlEscape(AUDIT_DOMAINS.fantasy402.label) +
-      ' · ' +
-      htmlEscape(AUDIT_DOMAINS.fantasy402.managerToolsHost) +
-      '</div>' +
-      '<div class="domain-kpi kpi-num">' +
-      (f402Summary
-        ? htmlEscape(money(f402Summary.openRisk)) +
-          ' open risk · ' +
-          f402Summary.flagsCount.toLocaleString('en-US') +
-          ' flags'
-        : 'Not loaded') +
-      '</div>' +
-      '<div class="domain-meta">' +
-      (f402Summary
-        ? f402Summary.customers.toLocaleString('en-US') +
-          ' customers · ' +
-          f402Summary.countedWagers.toLocaleString('en-US') +
-          ' wagers · ' +
-          f402Summary.overlapPlayers.toLocaleString('en-US') +
-          ' 3-way overlap · <a href="#domains">Domains ↓</a>'
-        : 'Load Fantasy402 bundle to enable 3-way overlap &amp; open risk') +
-      '</div>' +
-      '</article>' +
-      '</div>',
+    '<div class="hero-domains">' + heroDomainCards + '</div>',
     '<details class="exports-drawer">' +
       '<summary>Raw CSV &amp; JSON Artifacts (' +
       csvFiles.length +

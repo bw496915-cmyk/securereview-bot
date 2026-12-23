@@ -1733,7 +1733,7 @@ function handlePatterns(store: AuditBotStore, arg: string): BotResponse {
 const EXPORT_MAP: Record<string, { file: string; label: string }> = {
   dashboard: { file: 'index.html', label: 'Main Audit Dashboard HTML' },
   'ppm-showcase': {
-    file: join('ppm-dossiers', 'index.html'),
+    file: join('gsbuilder-dossiers', 'index.html'),
     label: 'PPM Sharp Dossiers Showcase HTML',
   },
   'dossiers-index': { file: join('dossiers', 'index.html'), label: 'gsLive Dossiers Index HTML' },
@@ -1776,7 +1776,7 @@ const EXPORT_MAP: Record<string, { file: string; label: string }> = {
   },
   'ppm-players': { file: 'ppm_player_scores.csv', label: 'gsBuilder (PPM) Player Scores CSV' },
   'gsbuilder-showcase': {
-    file: join('ppm-dossiers', 'index.html'),
+    file: join('gsbuilder-dossiers', 'index.html'),
     label: 'gsBuilder Sharp Dossiers Showcase HTML',
   },
   'gsbuilder-linkage': {

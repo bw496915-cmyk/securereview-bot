@@ -128,7 +128,10 @@ describe('typed domain branding', () => {
     for (const mode of ['light', 'both'] as const) {
       const nonDarkAdapter = {
         ...AUDIT_DOMAIN_ADAPTER_LIST[0]!,
-        branding: { ...AUDIT_DOMAIN_ADAPTER_LIST[0]!.branding, mode },
+        branding: {
+          ...AUDIT_DOMAIN_ADAPTER_LIST[0]!.branding,
+          mode: mode as unknown as (typeof AUDIT_DOMAIN_ADAPTER_LIST)[0]['branding']['mode'],
+        },
       };
       expect(() => resolveDomainBranding(nonDarkAdapter)).toThrow('data-domain on .domain-card');
     }
@@ -166,14 +169,14 @@ describe('typed domain branding', () => {
       },
       gsbuilder: {
         accent: '#a855f7',
-        surface: '#24133d',
+        surface: '#1b0d30',
         badgeBg: '#3b0764',
         badgeText: '#e9d5ff',
         textOnAccent: '#090214',
       },
       fantasy402: {
         accent: '#3b82f6',
-        surface: '#0d2547',
+        surface: '#0a1d38',
         badgeBg: '#1e3a8a',
         badgeText: '#bfdbfe',
         textOnAccent: '#041126',

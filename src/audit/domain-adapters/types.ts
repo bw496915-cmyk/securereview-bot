@@ -1,3 +1,4 @@
+import type { CustomerAuditReport, CustomerAuditRow } from '../customer-audit.ts';
 import type { Fantasy402Report } from '../fantasy402.ts';
 import type { LinkageReport } from '../linkage.ts';
 import type { PpmReport } from '../ppm.ts';
@@ -49,8 +50,11 @@ export function contrastRatio(a: string, b: string): number {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
+export type BrandingContrastPair =
+  'textOnAccent/accent' | 'badgeText/badgeBg' | 'text/surface' | 'accent/surface' | 'muted/surface';
+
 export interface BrandingContrastViolation {
-  readonly pair: 'textOnAccent/accent' | 'badgeText/badgeBg';
+  readonly pair: BrandingContrastPair;
   readonly foreground: HexColor;
   readonly background: HexColor;
   readonly ratio: number;
@@ -61,45 +65,70 @@ export interface BrandingContrastReport {
   readonly ok: boolean;
   readonly textOnAccentRatio: number;
   readonly badgeRatio: number;
+  readonly textOnSurfaceRatio: number;
+  readonly accentOnSurfaceRatio: number;
+  readonly mutedOnSurfaceRatio: number;
   readonly violations: readonly BrandingContrastViolation[];
 }
 
+export interface BrandingContrastPalette {
+  readonly accent: HexColor;
+  readonly textOnAccent: HexColor;
+  readonly badgeBg: HexColor;
+  readonly badgeText: HexColor;
+  readonly surface?: HexColor;
+  readonly text?: HexColor;
+  readonly muted?: HexColor;
+}
+
+export const DEFAULT_DOMAIN_TEXT: HexColor = '#e9edf5';
+export const DEFAULT_DOMAIN_MUTED: HexColor = '#8f9bb0';
+export const DEFAULT_DOMAIN_SURFACE: HexColor = '#141820';
+
 /**
- * Validates that a domain's branding palette meets WCAG AA (>= 4.5:1)
- * for both `textOnAccent` on `accent` and `badgeText` on `badgeBg`.
+ * Validates WCAG AA contrast for every foreground/background pair rendered by the
+ * dashboard, badges and Mini App: textOnAccent/accent, badgeText/badgeBg,
+ * text/surface, accent/surface and muted/surface.
  */
 export function validateBrandingContrast(
-  branding: Pick<DomainBranding, 'accent' | 'textOnAccent' | 'badgeBg' | 'badgeText'>,
+  branding: BrandingContrastPalette,
   threshold = MIN_BRAND_CONTRAST_AA,
 ): BrandingContrastReport {
-  const textOnAccentRatio =
-    Math.round(contrastRatio(branding.textOnAccent, branding.accent) * 100) / 100;
-  const badgeRatio = Math.round(contrastRatio(branding.badgeText, branding.badgeBg) * 100) / 100;
+  const surface = branding.surface ?? DEFAULT_DOMAIN_SURFACE;
+  const text = branding.text ?? DEFAULT_DOMAIN_TEXT;
+  const muted = branding.muted ?? DEFAULT_DOMAIN_MUTED;
+  const round = (value: number) => Math.round(value * 100) / 100;
+  const textOnAccentRatio = round(contrastRatio(branding.textOnAccent, branding.accent));
+  const badgeRatio = round(contrastRatio(branding.badgeText, branding.badgeBg));
+  const textOnSurfaceRatio = round(contrastRatio(text, surface));
+  const accentOnSurfaceRatio = round(contrastRatio(branding.accent, surface));
+  const mutedOnSurfaceRatio = round(contrastRatio(muted, surface));
   const violations: BrandingContrastViolation[] = [];
 
-  if (textOnAccentRatio < threshold) {
-    violations.push({
-      pair: 'textOnAccent/accent',
-      foreground: branding.textOnAccent,
-      background: branding.accent,
-      ratio: textOnAccentRatio,
-      threshold,
-    });
-  }
-  if (badgeRatio < threshold) {
-    violations.push({
-      pair: 'badgeText/badgeBg',
-      foreground: branding.badgeText,
-      background: branding.badgeBg,
-      ratio: badgeRatio,
-      threshold,
-    });
-  }
+  const add = (
+    pair: BrandingContrastPair,
+    foreground: HexColor,
+    background: HexColor,
+    ratio: number,
+  ) => {
+    if (ratio < threshold) {
+      violations.push({ pair, foreground, background, ratio, threshold });
+    }
+  };
+
+  add('textOnAccent/accent', branding.textOnAccent, branding.accent, textOnAccentRatio);
+  add('badgeText/badgeBg', branding.badgeText, branding.badgeBg, badgeRatio);
+  add('text/surface', text, surface, textOnSurfaceRatio);
+  add('accent/surface', branding.accent, surface, accentOnSurfaceRatio);
+  add('muted/surface', muted, surface, mutedOnSurfaceRatio);
 
   return {
     ok: violations.length === 0,
     textOnAccentRatio,
     badgeRatio,
+    textOnSurfaceRatio,
+    accentOnSurfaceRatio,
+    mutedOnSurfaceRatio,
     violations,
   };
 }
@@ -107,18 +136,53 @@ export function validateBrandingContrast(
 export const DEFAULT_DOMAIN_ICON_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 22 12 12 22 2 12 12 2"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg>';
 
-export type DomainBrandingMode = 'dark' | 'light' | 'both';
+/**
+ * The product currently ships a single dark surface contract. The previous
+ * 'light' | 'both' union promised themes that had no token set or data-domain
+ * CSS overrides; keep this narrowed until a real light token set exists.
+ */
+export type DomainBrandingMode = 'dark';
+
+/** Per-domain asset contract: inline vector icon + raster logo source/wordmark. */
+export interface DomainBrandAssets {
+  readonly iconSvg: string;
+  readonly wordmark: string;
+  /** Source used to rasterize the badge/logo: the adapter iconSvg is canonical. */
+  readonly rasterLogoSource: 'icon-svg';
+  readonly badgePath: string;
+  readonly logoPath: string;
+  readonly appIconPath: string;
+}
+
+export interface DomainBrandTheme {
+  readonly mode: DomainBrandingMode;
+  readonly accent: HexColor;
+  readonly surface: HexColor;
+  readonly badgeBg: HexColor;
+  readonly badgeText: HexColor;
+  readonly textOnAccent: HexColor;
+  readonly text: HexColor;
+  readonly muted: HexColor;
+  readonly cssGradient: string;
+}
+
+export interface DomainBrandLinks {
+  readonly managerTools: string;
+  readonly managerToolsHost: string;
+  readonly managerToolsOrigin: string;
+  readonly dossierDir: string;
+  readonly dossierIndexPath: string;
+}
 
 /**
  * Live consumer map (verify with: grep -rn 'branding\.\(accent\|badgeBg\|badgeText\)' src/):
  *   accent       — dashboard .domain-card (--brand-accent), Mini App .chip, badge gradient start
  *   badgeBg      — badge gradient end, domains.ts cssGradient, dashboard/Mini App
  *   badgeText    — badge glyph fill, Mini App
- *   textOnAccent — showcase + WCAG validator only; not rendered in production today
+ *   textOnAccent — button/label foreground on accent fills
  *
- * Invariants: every surface hardcodes `color-scheme: dark` (no prefers-color-scheme anywhere).
- * `mode` is enforced as `'dark'` in `resolveDomainBranding()` until `data-domain` is added to
- * `.domain-card` (inline `--brand-accent` currently beats any @media override at the same element).
+ * Invariants: every surface is dark (color-scheme: dark). The token set is
+ * validated by validateBrandingContrast() for all rendered pairs.
  */
 export interface DomainBranding {
   readonly mode: DomainBrandingMode;
@@ -127,18 +191,48 @@ export interface DomainBranding {
   readonly badgeBg: HexColor;
   readonly badgeText: HexColor;
   readonly textOnAccent: HexColor;
+  /** Body text token (defaults to the dashboard --text token when omitted). */
+  readonly text?: HexColor;
+  /** Muted body text token (defaults to the dashboard --muted token when omitted). */
+  readonly muted?: HexColor;
   readonly shortTag: string;
   readonly tagline: string;
   readonly iconSvg: string;
+  /** Wordmark rendered next to the raster logo/icon. */
+  readonly wordmark?: string;
+  /** Raster logo source; defaults to the canonical iconSvg. */
+  readonly rasterLogoSource?: 'icon-svg';
 }
 
-export interface ResolvedDomainBranding extends DomainBranding {
+export interface ResolvedDomainBranding extends Omit<
+  DomainBranding,
+  'text' | 'muted' | 'wordmark' | 'rasterLogoSource'
+> {
   readonly domain: string;
   readonly emoji: string;
   readonly label: string;
   readonly shortLabel: string;
+  readonly longLabel: string;
+  readonly description: string;
   readonly chipLabel: string;
   readonly cssGradient: string;
+  readonly text: HexColor;
+  readonly muted: HexColor;
+  readonly wordmark: string;
+  readonly rasterLogoSource: 'icon-svg';
+  readonly managerToolsHost: string;
+  readonly managerToolsOrigin: string;
+  readonly managerToolsUrl: string;
+  readonly bundlePrefix: string;
+  readonly legacyBundlePrefixes: readonly string[];
+  readonly dossierDir: string;
+  readonly dossierIndexPath: string;
+  readonly views: readonly AuditDomainViewSpec[];
+  readonly metrics: readonly AuditDomainMetricSpec[];
+  readonly rollupKeys: readonly string[];
+  readonly theme: DomainBrandTheme;
+  readonly assets: DomainBrandAssets;
+  readonly links: DomainBrandLinks;
 }
 
 export const AUDIT_DOMAIN_TABS = ['overview', 'chains', 'profiles', 'search', 'ev'] as const;
@@ -158,6 +252,12 @@ export interface AuditDomainSpec<Id extends string = string> {
   readonly legacyBundlePrefixes: readonly string[];
   readonly dossierDir: string;
   readonly aliases: readonly string[];
+  /** Human-readable customer/rating channel label for this domain. */
+  readonly channelLabel: string;
+  /** Whether the domain exposes settled W/L data (false for open-ticker/risk-only). */
+  readonly settledDataAvailable?: boolean;
+  /** Optional explanatory note used by customer ratings and brand coverage. */
+  readonly auditNote?: string;
 }
 
 export interface AuditDomainViewSpec {
@@ -215,6 +315,50 @@ export interface DomainSnapshotContext {
 
 export type DomainRollupMetrics = Record<string, number | string>;
 
+/** Customer-level presence/severity/activity behavior owned by each adapter. */
+export interface DomainCustomerActivity {
+  readonly activity: number;
+  readonly exposure: number;
+  readonly flags: string;
+}
+
+export interface DomainCustomerHooks {
+  readonly presence: (row: CustomerAuditRow) => boolean;
+  readonly severity: (row: CustomerAuditRow) => string;
+  readonly activity: (row: CustomerAuditRow) => DomainCustomerActivity;
+  readonly settledDataAvailable: boolean;
+  readonly note: string;
+}
+
+export type DomainCandidateSeverity = 'high' | 'medium' | 'low' | 'watch' | 'none';
+
+/** Adapter-owned candidate evidence, mapped onto BrandCandidateRow by the report builder. */
+export interface DomainCandidateEvidence {
+  readonly playerId: string;
+  readonly agent: string;
+  readonly channel: string;
+  readonly source: string;
+  readonly severity: DomainCandidateSeverity;
+  readonly score: number;
+  readonly scoreKind: string;
+  readonly settledData: 'true' | 'false';
+  readonly tickets: number;
+  readonly legs: number;
+  readonly riskUsd: number;
+  readonly profitUsd: number;
+  readonly roi: number | null;
+  readonly openRiskUsd: number;
+  readonly flags: string;
+  readonly evidence: string;
+}
+
+export interface DomainCandidateContext {
+  readonly playerScores: readonly PlayerScore[];
+  readonly ppmReport?: PpmReport | null;
+  readonly fantasy402Report?: Fantasy402Report | null;
+  readonly customerAuditReport?: CustomerAuditReport | null;
+}
+
 export interface DomainAdapter<Id extends string = string> {
   readonly spec: AuditDomainSpec<Id>;
   readonly views: readonly AuditDomainViewSpec[];
@@ -222,6 +366,10 @@ export interface DomainAdapter<Id extends string = string> {
   readonly bot: DomainBotSpec;
   readonly miniApp: DomainMiniAppSpec;
   readonly branding: DomainBranding;
+  readonly customer: DomainCustomerHooks;
+  readonly extractCandidates: (
+    context: DomainCandidateContext,
+  ) => readonly DomainCandidateEvidence[];
   readonly playerUrl?: (playerId: string) => string;
   readonly rollup: (context: DomainRollupContext) => DomainRollupMetrics;
   readonly snapshotRollup: (context: DomainSnapshotContext) => DomainRollupMetrics;

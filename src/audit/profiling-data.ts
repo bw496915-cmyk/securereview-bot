@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import type { CustomerPatternsCache } from './customer-audit.ts';
+import { isAuditDomainBundleFile } from './domains.ts';
 import { resolveMarketKind } from './market-registry.ts';
 import { round2 } from './math.ts';
 import { americanToDecimal, type PpmLeg } from './ppm.ts';
@@ -575,9 +576,10 @@ export async function fingerprintProfilingSources(
 ): Promise<string> {
   const [gsFiles, ppmFiles, f402Files] = await Promise.all([
     fingerprintFiles(paths.dataDir, (n) =>
-      /^(bets-.*\.json|gslive-audit-bundle-.*\.json|events.*\.json|mt-meta\.json|metadata\.json|price-snapshots.*\.json)$/i.test(
-        n,
-      ),
+      ((n) =>
+        /^(bets-.*\.json|events.*\.json|mt-meta\.json|metadata\.json|price-snapshots.*\.json)$/i.test(
+          n,
+        ) || isAuditDomainBundleFile(n))(n),
     ),
     fingerprintFiles(paths.ppmDir, (n) => /^.*\.csv$/i.test(n)),
     fingerprintFiles(paths.fantasy402Dir, (n) => /^live-bundle\.json$/i.test(n)),
