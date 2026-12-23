@@ -1189,7 +1189,7 @@ export function buildPpmDossierHtml(
 
   const topbar =
     '<header class="topbar"><div class="topbar-inner">' +
-    '<div class="brand"><span class="brand-dot"></span><a href="../index.html#gsbuilder" style="color:inherit">Betting Audit</a> <span class="muted">/</span> <a href="index.html" style="color:inherit">gsBuilder Dossiers</a> <span class="muted">/</span> ' +
+    '<div class="brand"><img src="/brand/icon.png?size=64" width="22" height="22" class="brand-logo" alt="Securereview app icon"><a href="../index.html#gsbuilder" style="color:inherit">Betting Audit</a> <span class="muted">/</span> <a href="index.html" style="color:inherit">gsBuilder Dossiers</a> <span class="muted">/</span> ' +
     htmlEscape(player.playerId) +
     '</div>' +
     '<nav class="nav-links">' +
@@ -1965,7 +1965,7 @@ export function buildPpmDossierIndexHtml(
 
   const topbar =
     '<header class="topbar"><div class="topbar-inner">' +
-    '<div class="brand"><span class="brand-dot"></span><a href="../index.html#gsbuilder" style="color:inherit">Betting Audit</a> <span class="muted">/</span> gsBuilder Sharp Dossiers Showcase</div>' +
+    '<div class="brand"><img src="/brand/icon.png?size=64" width="22" height="22" class="brand-logo" alt="Securereview app icon"><a href="../index.html#gsbuilder" style="color:inherit">Betting Audit</a> <span class="muted">/</span> gsBuilder Sharp Dossiers Showcase</div>' +
     '<nav class="nav-links">' +
     (agentClusters.length > 0
       ? '<a href="#clusters">Agent Clusters (' + agentClusters.length + ')</a>'
