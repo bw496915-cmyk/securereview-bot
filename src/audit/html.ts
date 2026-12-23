@@ -6968,7 +6968,8 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
               { label: 'Tier' },
               { label: 'Channels' },
               { label: 'Top Event ID' },
-              { label: 'Sport / League' },
+              { label: 'Top Sport' },
+              { label: 'Top League' },
               { label: 'Market ID', numeric: true },
               { label: 'Market Kind' },
               { label: 'Top Market' },
@@ -7002,7 +7003,8 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
                       '</span>'
                     : '<span class="muted">—</span>',
                 }),
-                cell(p.topSport + ' / ' + p.topLeague),
+                cell(p.topSport || '—'),
+                cell(p.topLeague || '—'),
                 cell(p.topMarketId, {
                   numeric: true,
                   sortValue: /^\d+$/.test(p.topMarketId) ? Number(p.topMarketId) : p.topMarketId,
