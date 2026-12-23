@@ -1,7 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 
 import { loadTestStore } from '../test-support/test-store.ts';
-import { createMiniAppFetchHandler, startMiniAppServer } from './webapp.ts';
+import {
+  buildLocalSessionCookie,
+  createMiniAppFetchHandler,
+  startMiniAppServer,
+} from './webapp.ts';
 
 const callbacks = {
   getWatchlist: () => [],
@@ -218,9 +222,17 @@ describe('Mini App auth bootstrap, live UI and domain skew', () => {
       const root = await fetch(base + '/');
       expect(root.status).toBe(200);
       const setCookie = root.headers.get('set-cookie') ?? '';
-      expect(setCookie).toContain('miniapp_session=');
-      expect(setCookie).toContain('HttpOnly');
-      expect(setCookie).toContain('SameSite=Strict');
+      expect(setCookie).toBe(
+        'miniapp_session=loopback-secret; Path=/; Max-Age=43200; HttpOnly; SameSite=Strict',
+      );
+      expect(setCookie).not.toContain('Secure');
+      expect(setCookie).not.toContain('Domain=');
+      expect(buildLocalSessionCookie('a;b=c d/e').toString()).toBe(
+        'miniapp_session=a%3Bb%3Dc%20d%2Fe; Path=/; Max-Age=43200; HttpOnly; SameSite=Strict',
+      );
+      expect(buildLocalSessionCookie('', 0).toString()).toBe(
+        'miniapp_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict',
+      );
       const cookie = setCookie.split(';')[0]!;
       const proxied = await fetch(base + '/', { headers: { 'x-forwarded-for': '203.0.113.9' } });
       expect(proxied.headers.get('set-cookie')).toBeNull();

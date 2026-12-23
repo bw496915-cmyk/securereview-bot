@@ -179,6 +179,26 @@ function json(data: unknown, status = 200): Response {
 }
 
 const LOCAL_SESSION_COOKIE = 'miniapp_session';
+const LOCAL_SESSION_MAX_AGE_SEC = 43200;
+
+/**
+ * Builds the loopback-only `miniapp_session` cookie using typed `Bun.Cookie` (`CookieInit`).
+ * Intentionally omits `domain` (host-only) and `secure` (served only on loopback HTTP with
+ * `!viaProxy`). Pass `value = ''` and `maxAge = 0` to clear with identical attributes.
+ */
+export function buildLocalSessionCookie(
+  value: string,
+  maxAge = LOCAL_SESSION_MAX_AGE_SEC,
+): Bun.Cookie {
+  return new Bun.Cookie({
+    name: LOCAL_SESSION_COOKIE,
+    value,
+    path: '/',
+    httpOnly: true,
+    sameSite: 'strict',
+    maxAge,
+  });
+}
 
 interface MiniAppRouteParams {
   id?: string;
@@ -2279,13 +2299,7 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
       const res = await dispatch(req);
       if (!verifyApiKey(existing, expectedKeyBytes)) {
         const headers = new Headers(res.headers);
-        headers.append(
-          'set-cookie',
-          LOCAL_SESSION_COOKIE +
-            '=' +
-            encodeURIComponent(apiKey) +
-            '; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200',
-        );
+        headers.append('set-cookie', buildLocalSessionCookie(apiKey).toString());
         return new Response(res.body, { status: res.status, headers });
       }
       return res;

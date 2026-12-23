@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 4404685
+        "bytes": 4404881
       }
     },
     "metafileEdgeSummary": {
@@ -29,8 +29,8 @@
     "modules": 276,
     "sourceModules": 180,
     "testModules": 96,
-    "totalExportedSymbols": 1419,
-    "localFunctions": 653,
+    "totalExportedSymbols": 1420,
+    "localFunctions": 654,
     "classes": 10,
     "interfaces": 373,
     "typeAliases": 106,
@@ -13963,7 +13963,7 @@
       "path": "src/bot/miniapp-enhancements.test.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 234,
+      "lineCount": 246,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -14970,12 +14970,13 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 2559,
+      "lineCount": 2573,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
         "MiniAppServerOptions",
         "broadcastMiniAppEvent",
+        "buildLocalSessionCookie",
         "buildMiniAppManifest",
         "createMiniAppFetchHandler",
         "isLoopbackAddress",
@@ -14995,6 +14996,11 @@
         },
         {
           "name": "broadcastMiniAppEvent",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildLocalSessionCookie",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -15063,7 +15069,7 @@
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 84830,
+      "bundledBytes": 85026,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
