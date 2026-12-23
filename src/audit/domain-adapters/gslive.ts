@@ -19,6 +19,7 @@ export const gsliveAdapter = {
     aliases: ['gslive', 'gs-live', 'gs_live', 'live', 'plive'],
   },
   branding: {
+    mode: 'dark',
     accent: '#22c55e',
     surface: '#0b2a1c',
     badgeBg: '#14532d',

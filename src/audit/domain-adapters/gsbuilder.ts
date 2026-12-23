@@ -18,6 +18,7 @@ export const gsbuilderAdapter = {
     aliases: ['gsbuilder', 'gs-builder', 'gs_builder', 'builder', 'ppm', 'prematch'],
   },
   branding: {
+    mode: 'dark',
     accent: '#a855f7',
     surface: '#24133d',
     badgeBg: '#3b0764',

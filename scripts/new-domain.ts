@@ -95,6 +95,7 @@ export function buildScaffoldBranding(label: string, accentInput?: string): Doma
       .toUpperCase()
       .slice(0, 10) || 'DOMAIN';
   const branding: DomainBranding = {
+    mode: 'dark',
     accent,
     surface,
     badgeBg,
@@ -150,6 +151,7 @@ export const ${adapterName} = {
     aliases: ${JSON.stringify(aliases)},
   },
   branding: {
+    mode: 'dark',
     accent: '${branding.accent}',
     surface: '${branding.surface}',
     badgeBg: '${branding.badgeBg}',

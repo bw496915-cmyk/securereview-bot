@@ -61,6 +61,12 @@ export const AUDIT_DOMAIN_LIST: readonly AuditDomainSpec<AuditDomainId>[] =
 
 export function resolveDomainBranding(adapter: DomainAdapter): ResolvedDomainBranding {
   const b = adapter.branding;
+  if (b.mode !== 'dark') {
+    throw new Error(
+      `Domain "${adapter.spec.id}" branding mode "${b.mode}" is not supported yet: ` +
+        "mode 'light'/'both' requires data-domain on .domain-card — see src/audit/domain-adapters/types.ts.",
+    );
+  }
   const contrast = validateBrandingContrast(b);
   if (!contrast.ok) {
     const details = contrast.violations

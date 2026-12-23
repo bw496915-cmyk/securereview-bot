@@ -120,6 +120,18 @@ describe('typed domain branding', () => {
     expect(badReport.violations[0]?.pair).toBe('textOnAccent/accent');
     expect(() => resolveDomainBranding(badAdapter)).toThrow('WCAG AA contrast');
 
+    // Non-dark mode throws at boot until data-domain markup prerequisite lands
+    for (const adapter of AUDIT_DOMAIN_ADAPTER_LIST) {
+      expect(adapter.branding.mode).toBe('dark');
+    }
+    for (const mode of ['light', 'both'] as const) {
+      const nonDarkAdapter = {
+        ...AUDIT_DOMAIN_ADAPTER_LIST[0]!,
+        branding: { ...AUDIT_DOMAIN_ADAPTER_LIST[0]!.branding, mode },
+      };
+      expect(() => resolveDomainBranding(nonDarkAdapter)).toThrow('data-domain on .domain-card');
+    }
+
     // Scaffolded palettes always satisfy WCAG AA across dark, mid, and light accents
     for (const hex of ['#112233', '#3b82f6', '#a855f7', '#ff8800', '#ffff00']) {
       const derived = buildScaffoldBranding('TestDomain', hex);
