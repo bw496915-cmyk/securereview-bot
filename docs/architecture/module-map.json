@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 3,
-        "bytes": 4101355
+        "bytes": 4101144
       }
     },
     "metafileEdgeSummary": {
@@ -7289,7 +7289,7 @@
       "fanIn": 2,
       "fanOut": 9,
       "brandingSymbols": [],
-      "bundledBytes": 81938,
+      "bundledBytes": 81814,
       "metafileStaticDeps": [
         "src/audit/atomic-write",
         "src/audit/csv",
@@ -8213,7 +8213,7 @@
       "path": "src/bot/audit-handlers.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 3373,
+      "lineCount": 3367,
       "isTest": false,
       "exportNames": [
         "BOT_COMMANDS",
@@ -8310,7 +8310,7 @@
       "fanIn": 18,
       "fanOut": 14,
       "brandingSymbols": [],
-      "bundledBytes": 145080,
+      "bundledBytes": 144978,
       "metafileStaticDeps": [
         "src/audit/cluster-id",
         "src/audit/domains",
@@ -10147,7 +10147,7 @@
       "path": "src/bot/instance-lock.ts",
       "area": "src/bot",
       "layer": "bot-runtime-store",
-      "lineCount": 439,
+      "lineCount": 438,
       "isTest": false,
       "exportNames": [
         "AcquirePollerLockOptions",
@@ -10248,7 +10248,7 @@
       "fanIn": 3,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 11126,
+      "bundledBytes": 11141,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },

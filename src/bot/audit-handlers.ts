@@ -491,9 +491,6 @@ function handleDomainRollup(
     if (sub !== 'summary' && sub !== 'overview') return handlePpm(store, arg);
   }
   const s = store.runSummary;
-  const p = store.ppmSummary;
-  const so = store.settlementSummary;
-  const l = store.linkageSummary;
   const domains = (store.domainsSummary ?? s.domains ?? {}) as Record<
     string,
     Record<string, unknown>
@@ -504,9 +501,6 @@ function handleDomainRollup(
     {};
   const origin =
     typeof d.managerToolsOrigin === 'string' ? d.managerToolsOrigin : spec.managerToolsOrigin;
-  void p;
-  void so;
-  void l;
   const lines: string[] = [
     `${spec.emoji} <b>${esc(adapter.bot.rollupTitle)}</b>`,
     '',

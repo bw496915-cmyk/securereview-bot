@@ -343,7 +343,7 @@ _None._
 | --- | --- | --- | --- | --- |
 | `src/bot/audit-bot.test.ts` | 615 | — (total 0) | 0 / 6 | — |
 | `src/bot/audit-commands.ts` | 544 | f:2 (total 2) | 3 / 10 | — |
-| `src/bot/audit-handlers.ts` | 3373 | f:2 · K:3 · R:6 (total 11) | 18 / 14 | — |
+| `src/bot/audit-handlers.ts` | 3367 | f:2 · K:3 · R:6 (total 11) | 18 / 14 | — |
 | `src/bot/audit-telegram.ts` | 4 | R:3 (total 3) | 4 / 2 | — |
 | `src/bot/audit-workspace.ts` | 198 | f:1 · C:1 · I:1 · T:1 (total 4) | 2 / 3 | — |
 | `src/bot/bot-config-tunnel-fix.test.ts` | 239 | — (total 0) | 0 / 2 | — |
@@ -386,7 +386,7 @@ _None._
 | `src/bot/automation.test.ts` | 148 | — (total 0) | 0 / 2 | — |
 | `src/bot/automation.ts` | 468 | f:8 · I:7 (total 15) | 4 / 2 | — |
 | `src/bot/instance-lock.test.ts` | 262 | — (total 0) | 0 / 1 | — |
-| `src/bot/instance-lock.ts` | 439 | f:9 · I:5 (total 14) | 3 / 0 | — |
+| `src/bot/instance-lock.ts` | 438 | f:9 · I:5 (total 14) | 3 / 0 | — |
 | `src/bot/snapshot-store.test.ts` | 45 | — (total 0) | 0 / 1 | — |
 | `src/bot/snapshot-store.ts` | 321 | C:1 · I:2 · T:1 (total 4) | 2 / 0 | — |
 | `src/bot/store.ts` | 819 | f:11 · I:1 · T:1 · R:4 (total 17) | 30 / 6 | — |

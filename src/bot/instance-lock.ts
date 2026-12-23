@@ -365,20 +365,19 @@ export async function acquireTelegramPollerLock(
       }
     };
 
+    const heartbeat = async (): Promise<void> => {
+      if (released) return;
+      if (!(await stillOwns()) || released) return;
+      const next: PollerLockRecord = {
+        ...record,
+        heartbeatAt: new Date(now()).toISOString(),
+      };
+      await io.writeFileAtomic(lockPath, JSON.stringify(next, null, 2) + '\n');
+    };
     const timer =
       heartbeatMs > 0
         ? setInterval(() => {
-            if (released) return;
-            void stillOwns()
-              .then((owns) => {
-                if (!owns || released) return;
-                const next: PollerLockRecord = {
-                  ...record,
-                  heartbeatAt: new Date(now()).toISOString(),
-                };
-                return io.writeFileAtomic(lockPath, JSON.stringify(next, null, 2) + '\n');
-              })
-              .catch(() => {});
+            void heartbeat().catch(() => {});
           }, heartbeatMs)
         : null;
     timer?.unref?.();

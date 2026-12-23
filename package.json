@@ -13,7 +13,7 @@
     "test:coverage": "bun test --coverage --coverage-reporter=text --coverage-reporter=lcov && bun scripts/check-coverage.ts",
     "typecheck": "bun check --no-script",
     "check:aot": "bun check --aot bot-cli.ts",
-    "lint": "bun lint --no-script --type-aware --max-warnings=0",
+    "lint": "bun lint --no-script --type-aware -D correctness --max-warnings=0",
     "lint:fix": "bun lint --no-script --fix",
     "fmt": "bun fmt --no-script",
     "fmt:check": "bun fmt --no-script --check",
