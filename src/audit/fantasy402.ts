@@ -1185,11 +1185,11 @@ export async function fetchFantasy402Bundle(
     return parsed;
   };
 
-  const [liveWagers, liveBets, kpis] = await Promise.all([
-    getJson('/api/live-wagers?source=auto'),
-    getJson('/api/live-bets?source=auto'),
-    getJson('/api/kpis'),
-  ]);
+  const { liveWagers, liveBets, kpis } = await Promise.allKeyed({
+    liveWagers: getJson('/api/live-wagers?source=auto'),
+    liveBets: getJson('/api/live-bets?source=auto'),
+    kpis: getJson('/api/kpis'),
+  });
 
   return {
     version: 1,

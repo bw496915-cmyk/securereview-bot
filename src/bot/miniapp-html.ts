@@ -160,12 +160,46 @@ export function buildMiniAppHtml(): string {
       background: var(--surface-2); border: 1px solid var(--accent); color: var(--text);
       padding: 7px 14px; border-radius: 999px; font-size: 12px; display: none;
     }
+
+    body { background: radial-gradient(1200px 520px at 50% -12%, rgba(96,165,250,0.10), transparent 62%), var(--bg); }
+    .wrap { max-width: 1480px; }
+    .hdr-sub { font-size: 10.5px; color: var(--muted); font-weight: 500; margin-top: 2px; }
+    .live-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+    .live-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+    .live-pill.on { color: #6ee7b7; border-color: rgba(52,211,153,0.35); background: rgba(52,211,153,0.08); }
+    .live-pill.on .dot { background: var(--pos); box-shadow: 0 0 8px var(--pos); }
+    .fresh-banner { border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; border: 1px solid var(--border); background: var(--surface); font-size: 12px; }
+    .fresh-banner.warn { border-color: rgba(251,191,36,0.4); background: rgba(251,191,36,0.08); }
+    .fresh-banner.ok { border-color: rgba(52,211,153,0.3); background: rgba(52,211,153,0.06); }
+    .fresh-banner.err { border-color: rgba(248,113,113,0.45); background: rgba(248,113,113,0.08); }
+    .fresh-grid { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+    .fresh-pill { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; font-size: 10.5px; color: var(--muted); }
+    .fresh-pill b { color: var(--text); }
+    .auth-gate[hidden] { display: none !important; }
+    .auth-gate { position: fixed; inset: 0; z-index: 80; background: rgba(6,9,14,0.86); backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; padding: 18px; }
+    .auth-card { width: min(420px, 100%); background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: 0 24px 80px rgba(0,0,0,0.45); }
+    .auth-card h2 { margin: 8px 0 4px; font-size: 18px; }
+    .auth-card p { margin: 0 0 12px; color: var(--muted); font-size: 12px; }
+    .auth-card input { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-bottom: 10px; outline: none; }
+    .auth-card input:focus { border-color: var(--accent); }
+    .auth-card .btn { width: 100%; padding: 10px; font-size: 13px; }
+    .loading-card { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+    .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
   <header class="hdr">
-    <div class="hdr-title"><img src="/brand/icon.png?size=64" width="26" height="26" style="border-radius:6px;margin-right:4px;vertical-align:middle" alt=""><span class="hdr-dot"></span>gsLive &amp; gsBuilder Audit</div>
+    <div class="hdr-title">
+      <img src="/brand/icon.png?size=64" width="28" height="28" style="border-radius:7px;flex-shrink:0" alt="">
+      <div>
+        <div style="display:flex;align-items:center;gap:7px"><span class="hdr-dot"></span>Security &amp; Betting Integrity</div>
+        <div class="hdr-sub">gsLive &amp; gsBuilder Audit · Fantasy402</div>
+      </div>
+      <span class="live-pill" id="live-pill"><span class="dot"></span><span id="live-text">Connecting…</span></span>
+    </div>
     <div class="hdr-actions">
+      <button class="btn" id="btn-refresh" title="Reload snapshot data">↻ Refresh</button>
       <button class="btn btn-accent" id="btn-rerun">🔄 Re-Run</button>
       <a class="btn" href="/reports/index.html" target="_blank">Dashboard ↗</a>
     </div>
@@ -185,6 +219,7 @@ export function buildMiniAppHtml(): string {
   <main class="wrap">
     <!-- TAB 1: OVERVIEW -->
     <section class="tab-pane active" id="tab-overview">
+      <div id="ov-freshness"></div>
       <div class="kpis" id="ov-kpis"></div>
       <div class="sec-h">
         <span>🧭 Domain Catalog &amp; Views</span>
@@ -409,10 +444,25 @@ export function buildMiniAppHtml(): string {
     </div>
   </div>
 
+
+<div class="auth-gate" id="auth-gate" hidden>
+  <div class="auth-card">
+    <div style="font-size:26px">🔐</div>
+    <h2>Mini App API key required</h2>
+    <p id="auth-msg">Enter the Mini App API key to load live audit data. Telegram launches include it automatically.</p>
+    <input id="auth-key" type="password" placeholder="Paste Mini App API key" autocomplete="off" spellcheck="false">
+    <button class="btn btn-accent" id="auth-connect">Unlock audit data</button>
+    <p style="margin-top:10px;margin-bottom:0">Local key file: <code>data/miniapp-api-key.txt</code></p>
+  </div>
+</div>
+
 <script>
 (() => {
   const pageParams = new URLSearchParams(location.search);
-  const miniApiKey = pageParams.get('api_key') || '';
+  let miniApiKey = (() => {
+    const fromUrl = pageParams.get('api_key') || '';
+    try { return fromUrl || sessionStorage.getItem('miniapp_api_key') || ''; } catch { return fromUrl; }
+  })();
   const withKey = (u) => {
     if (!miniApiKey) return u;
     const sep = u.includes('?') ? '&' : '?';
@@ -461,6 +511,91 @@ export function buildMiniAppHtml(): string {
     clearTimeout(window._tTimer);
     window._tTimer = setTimeout(() => { el.style.display = 'none'; }, 2400);
   };
+
+  let liveSocket = null;
+  let liveRetryTimer = null;
+  function setLive(on, text) {
+    const pill = document.getElementById('live-pill');
+    const lbl = document.getElementById('live-text');
+    if (pill) pill.classList.toggle('on', Boolean(on));
+    if (lbl) lbl.textContent = text || (on ? 'Live' : 'Offline');
+  }
+  function activeTabName() {
+    const pane = document.querySelector('.tab-pane.active');
+    return pane ? pane.id.replace('tab-', '') : 'overview';
+  }
+  async function loadTabData(tab) {
+    if (tab === 'chains') { await loadChains(); await loadCoBet(); await loadPlays(); return; }
+    if (tab === 'profiles') { await loadProfiles(); return; }
+    if (tab === 'search') { await loadIps(); return; }
+    if (tab === 'ev') { await loadWinners(); await loadSlices(); await loadEv(); await loadIssues(); return; }
+    if (tab === 'mcp') { await loadMcp(); }
+  }
+  async function refreshAll() {
+    await loadOverview();
+    await loadDomainCatalog();
+    const tab = activeTabName();
+    if (tab !== 'overview') await loadTabData(tab);
+  }
+  function connectLive() {
+    try {
+      if (liveSocket && (liveSocket.readyState === 0 || liveSocket.readyState === 1)) return;
+      if (liveRetryTimer) { clearTimeout(liveRetryTimer); liveRetryTimer = null; }
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = proto + '//' + location.host + '/ws' + (miniApiKey ? '?api_key=' + encodeURIComponent(miniApiKey) : '');
+      const ws = new WebSocket(wsUrl);
+      liveSocket = ws;
+      ws.onopen = function () { setLive(true, 'Live'); };
+      ws.onmessage = function (ev) {
+        let msg = null;
+        try { msg = JSON.parse(String(ev.data)); } catch (e) { return; }
+        if (!msg || !msg.type) return;
+        if (msg.type === 'audit_reloaded' || msg.type === 'fantasy402_refreshed' || msg.type === 'customer_audit_refreshed') {
+          setLive(true, 'Updating…');
+          refreshAll().then(function () { setLive(true, 'Live'); toast('✅ Data updated'); })
+            .catch(function (e) { setLive(false, 'Offline'); toast('⚠️ Refresh failed: ' + e.message); });
+        }
+      };
+      ws.onclose = function () {
+        if (liveSocket === ws) liveSocket = null;
+        setLive(false, 'Reconnecting…');
+        if (!authGateShown) {
+          if (liveRetryTimer) clearTimeout(liveRetryTimer);
+          liveRetryTimer = setTimeout(connectLive, 4000);
+        }
+      };
+      ws.onerror = function () {};
+    } catch (e) {
+      setLive(false, 'Offline');
+    }
+  }
+  function renderFreshness(d) {
+    const el = document.getElementById('ov-freshness');
+    if (!el) return;
+    const sk = d && d.domainSkew;
+    const fr = d && d.freshness;
+    if (!sk && !fr) { el.innerHTML = ''; return; }
+    const bad = Boolean((sk && sk.skewed) || (fr && fr.coherent === false));
+    const bits = [];
+    if (sk && sk.skewed) {
+      bits.push('⚠️ <b>Snapshot skew detected</b> — max spread <b>' + fmtDelta(sk.maxSkewSec) + '</b>' +
+        ((sk.missingDomains && sk.missingDomains.length) ? ' · missing: ' + esc(sk.missingDomains.join(', ')) : '') +
+        ((sk.invalidDomains && sk.invalidDomains.length) ? ' · invalid: ' + esc(sk.invalidDomains.join(', ')) : ''));
+    } else if (sk) {
+      bits.push('✓ <b>Per-domain snapshots aligned</b> — max spread ' + fmtDelta(sk.maxSkewSec));
+    }
+    if (fr && fr.coherent === false && !(sk && sk.skewed)) {
+      bits.push('⚠️ Snapshot file spread <b>' + fmtDelta(fr.maxSkewSec) + '</b> exceeds threshold');
+    }
+    const labels = { gslive: 'gsLive', gsbuilder: 'gsBuilder', fantasy402: 'Fantasy402', customeraudit: 'Customer Audit' };
+    const rows = ((sk && sk.domains) || []).map(function (row) {
+      const cap = row.capturedAt ? new Date(row.capturedAt).toLocaleString() : 'missing';
+      const skew = row.skewVsNewestSec === null || row.skewVsNewestSec === undefined ? '' : ' (' + fmtDelta(row.skewVsNewestSec) + ')';
+      return '<span class="fresh-pill"><b>' + esc(labels[row.domain] || row.domain) + '</b> ' + esc(cap) + esc(skew) + '</span>';
+    }).join('');
+    el.innerHTML = '<div class="fresh-banner ' + (bad ? 'warn' : 'ok') + '"><div>' + bits.join(' · ') + '</div>' +
+      (rows ? '<div class="fresh-grid">' + rows + '</div>' : '') + '</div>';
+  }
 
   let state = {
     domain: 'all',
@@ -515,10 +650,32 @@ export function buildMiniAppHtml(): string {
   };
   document.querySelectorAll('.nav-btn').forEach((b) => b.addEventListener('click', () => switchTab(b.getAttribute('data-tab'))));
 
+  let authGateShown = false;
+  function showAuthGate(message) {
+    const gate = document.getElementById('auth-gate');
+    if (!gate) return;
+    const msg = document.getElementById('auth-msg');
+    if (msg && message) msg.textContent = message;
+    gate.hidden = false;
+    authGateShown = true;
+    const input = document.getElementById('auth-key');
+    if (input) setTimeout(function () { input.focus(); }, 60);
+  }
+  function hideAuthGate() {
+    const gate = document.getElementById('auth-gate');
+    if (gate) gate.hidden = true;
+    authGateShown = false;
+  }
   async function api(url, opts) {
     const headers = Object.assign({}, (opts && opts.headers) || {});
     if (miniApiKey) headers['x-api-key'] = miniApiKey;
     const r = await fetch(url, Object.assign({}, opts || {}, { headers }));
+    if (r.status === 401) {
+      showAuthGate('The Mini App API key is missing or invalid. Unlock to load audit data.');
+      const e = new Error('API key required');
+      e.status = 401;
+      throw e;
+    }
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return r.json();
   }
@@ -750,12 +907,21 @@ export function buildMiniAppHtml(): string {
     try {
       await api('/api/runaudit', { method: 'POST' });
       toast('✅ Audit complete & reloaded');
-      await loadOverview();
+      await refreshAll();
     } catch (e) {
       toast('❌ Audit failed: ' + e.message);
     } finally {
       btn.disabled = false; btn.textContent = '🔄 Re-Run';
     }
+  };
+
+  document.getElementById('btn-refresh').onclick = async () => {
+    haptic();
+    const btn = document.getElementById('btn-refresh');
+    btn.disabled = true; btn.textContent = '⏳ Loading…';
+    try { await refreshAll(); toast('✅ Snapshot refreshed'); }
+    catch (e) { toast('❌ Refresh failed: ' + e.message); }
+    finally { btn.disabled = false; btn.textContent = '↻ Refresh'; }
   };
 
   window.openDomainView = (dom, tab) => {
@@ -849,6 +1015,7 @@ export function buildMiniAppHtml(): string {
   }
 
   function renderOverview(d) {
+    renderFreshness(d);
     renderDomainCatalog(d);
     const dom = state.domain;
     const fSum = (d.fantasy402 && d.fantasy402.summary) || (d.domains && d.domains.fantasy402) || {};
@@ -1439,22 +1606,59 @@ export function buildMiniAppHtml(): string {
   let sliceTimer;
   document.getElementById('slice-q').addEventListener('input', () => { clearTimeout(sliceTimer); sliceTimer = setTimeout(loadSlices, 160); });
 
-  rewriteReportLinks(document);
-  loadOverview().then(loadDomainCatalog).then(() => {
-    const params = new URLSearchParams(location.search);
-    const dom = params.get('domain');
-    const tab = params.get('tab');
-    const source = params.get('source');
-    const player = params.get('player');
-    if (dom) setDomain(dom);
-    if (source === 'customers' || source === 'canonical') {
-      state.profSource = source;
-      state.profChannel = 'all';
-      document.querySelectorAll('#prof-source .chip').forEach((x) => x.classList.toggle('active', x.getAttribute('data-src') === source));
-    }
-    if (tab && ['overview','chains','profiles','search','ev','mcp'].includes(tab)) switchTab(tab);
-    if (player) openPlayer(player);
+  document.getElementById('auth-connect').onclick = async () => {
+    const input = document.getElementById('auth-key');
+    const val = input ? input.value.trim() : '';
+    if (!val) { showAuthGate('Paste the API key from data/miniapp-api-key.txt.'); return; }
+    miniApiKey = val;
+    try { sessionStorage.setItem('miniapp_api_key', val); } catch (e) {}
+    hideAuthGate();
+    await boot();
+  };
+  const authInput = document.getElementById('auth-key');
+  if (authInput) authInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') document.getElementById('auth-connect').click();
   });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && !authGateShown) refreshAll().catch(function () {});
+  });
+  async function boot() {
+    const kpis = document.getElementById('ov-kpis');
+    if (kpis) kpis.innerHTML = '<div class="card loading-card"><span class="spinner"></span>Loading audit snapshot…</div>';
+    const doms = document.getElementById('ov-domains');
+    if (doms) doms.innerHTML = '<div class="card loading-card"><span class="spinner"></span>Loading domain catalog…</div>';
+    try {
+      await loadOverview();
+      await loadDomainCatalog();
+      const params = new URLSearchParams(location.search);
+      const dom = params.get('domain');
+      const tab = params.get('tab');
+      const source = params.get('source');
+      const player = params.get('player');
+      if (dom) setDomain(dom);
+      if (source === 'customers' || source === 'canonical') {
+        state.profSource = source;
+        state.profChannel = 'all';
+        document.querySelectorAll('#prof-source .chip').forEach(function (x) { x.classList.toggle('active', x.getAttribute('data-src') === source); });
+      }
+      if (tab && ['overview','chains','profiles','search','ev','mcp'].indexOf(tab) >= 0) switchTab(tab);
+      if (player) openPlayer(player);
+      hideAuthGate();
+      setLive(true, 'Live');
+      connectLive();
+    } catch (e) {
+      if (e && e.status === 401) {
+        showAuthGate();
+        setLive(false, 'Locked');
+      } else {
+        const host = document.getElementById('ov-freshness');
+        if (host) host.innerHTML = '<div class="fresh-banner err">⚠️ Could not load audit data: ' + esc((e && e.message) || String(e)) + ' <button class="btn" onclick="location.reload()">Retry</button></div>';
+        setLive(false, 'Offline');
+      }
+    }
+  }
+  rewriteReportLinks(document);
+  boot();
 })();
 </script>
 </body>

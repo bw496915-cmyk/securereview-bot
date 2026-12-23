@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { brotliDecompressSync } from 'node:zlib';
 import { buildAuditExportBundle, writeAuditExportBundleZip } from './export-bundle.ts';
 import { loadAuditBotStore, type AuditBotStore } from './store.ts';
 import { routeBotMessage } from './audit-handlers.ts';
@@ -109,6 +110,27 @@ describe('Bun 1.5 quick batch: Archive zip, gzip/ETag, Promise.allKeyed, memoize
     const decoded = new TextDecoder().decode(Bun.gunzipSync(gzBytes));
     expect(decoded).toContain('cross-domain audit payload');
     expect(gzBytes.length).toBeLessThan((await plain.arrayBuffer()).byteLength);
+
+    const br = await handler(
+      new Request('http://localhost/reports/big.html', {
+        headers: { 'x-api-key': 'zip-secret', 'accept-encoding': 'gzip, deflate, br' },
+      }),
+    );
+    expect(br.status).toBe(200);
+    expect(br.headers.get('content-encoding')).toBe('br');
+    const brBytes = new Uint8Array(await br.arrayBuffer());
+    expect(new TextDecoder().decode(brotliDecompressSync(brBytes))).toContain(
+      'cross-domain audit payload',
+    );
+    expect(brBytes.length).toBeLessThan(gzBytes.length);
+    expect(etag).toMatch(/^"audit-[0-9a-f]+"$/);
+
+    const weakNotMod = await handler(
+      new Request('http://localhost/reports/big.html', {
+        headers: { 'x-api-key': 'zip-secret', 'if-none-match': 'W/' + etag },
+      }),
+    );
+    expect(weakNotMod.status).toBe(304);
 
     const notMod = await handler(
       new Request('http://localhost/reports/big.html', {

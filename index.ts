@@ -14,8 +14,58 @@ export {
 export type { BadgeImageFormat, DomainBadgeImage } from './src/audit/domain-art.ts';
 export { AUDIT_POLICIES, resolveAuditPolicy } from './src/audit/policy.ts';
 export type { AuditPolicy, AuditPolicyProfileId } from './src/audit/policy.ts';
-export * from './src/audit/branded.ts';
-export * from './src/audit/pattern-variants.ts';
+export {
+  asPlayerId,
+  toCanonicalStem,
+  asAgentId,
+  asEventId,
+  asMarketId,
+  asTicketId,
+  asUsd,
+  asUnixSec,
+  asSeconds,
+  asSlippageBps,
+  asEvEdgeBps,
+  asClosingClvBps,
+  asScore0To100,
+  asUserGroupId,
+  asExactPValue,
+  asTopWinShareBps,
+  shareToTopWinBps,
+  isoToUnixSec,
+  deriveAuditWindowSec,
+} from './src/audit/branded.ts';
+export type {
+  Brand,
+  PlayerId,
+  CanonicalStem,
+  AgentId,
+  EventId,
+  MarketId,
+  TicketId,
+  UsdAmount,
+  UnixSec,
+  Seconds,
+  SlippageBps,
+  EvEdgeBps,
+  ClosingClvBps,
+  Score0To100,
+  UserGroupId,
+  ExactPValue,
+  TopWinShareBps,
+} from './src/audit/branded.ts';
+export {
+  PATTERN_VARIANT_IDS,
+  PATTERN_VARIANT_SPECS,
+  classifyPatternVariants,
+  jaccardBps,
+} from './src/audit/pattern-variants.ts';
+export type {
+  PatternVariant,
+  PatternVariantCategory,
+  PatternVariantSpec,
+  PatternMetrics,
+} from './src/audit/pattern-variants.ts';
 export { queryLookalikesTool, buildLookalikeExplanation } from './src/audit/lookalikes-tool.ts';
 export type {
   LookalikeMatch,
@@ -24,3 +74,20 @@ export type {
   IncludeLookalikesInput,
   IncludeLookalikesOptions,
 } from './src/audit/lookalikes-tool.ts';
+export {
+  PROFILE_STRING_FIELDS,
+  fmtBps,
+  fmtPct,
+  fmtSec,
+  parseProfileNumber,
+} from './src/audit/profiling-format.ts';
+export {
+  AUDIT_DIFF_METRICS,
+  diffAuditRunSummaries,
+  writeAuditRunDiff,
+} from './src/audit/audit-diff.ts';
+export {
+  getEnabledBuildFeatures,
+  isDebugAuditEnabled,
+} from './src/core/build-features.ts';
+export type { BuildFeatureFlagsSnapshot } from './src/core/build-features.ts';

@@ -1479,7 +1479,14 @@ export function queryChannelDomain(
       }
       base.ppmQualificationChannels = [...byChannel.values()]
         .sort((a, b) => b.players - a.players)
-        .map((c) => ({ ...c, totalProfitUsd: Math.round(c.totalProfitUsd * 100) / 100 }));
+        .map((c) => ({
+          channel: c.channel,
+          players: c.players,
+          flaggedPlayers: c.flaggedPlayers,
+          totalLegs: c.totalLegs,
+          totalProfitUsd: Math.round(c.totalProfitUsd * 100) / 100,
+          posEvLegs: c.posEvLegs,
+        }));
     }
 
     if (id === 'gslive') {

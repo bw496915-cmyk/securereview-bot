@@ -8,6 +8,12 @@ import { callBookdeskOpsTool } from '../mcp/client.ts';
 import type { McpEnv } from '../mcp/types.ts';
 import { toCsv } from './csv.ts';
 import { getF402FlagCounts } from './fantasy402.ts';
+import {
+  buildCustomerAuditByDomain,
+  buildCustomerDomainRatings,
+  CUSTOMER_DOMAIN_RATING_COLUMNS,
+  type CustomerAuditDomainCoverage,
+} from './domain-ratings.ts';
 
 export interface Fantasy402CustomerAuditSlice {
   summary: { asOf: string };
@@ -253,6 +259,7 @@ export interface CustomerAuditSummary {
   f402TickerAsOf: string | null;
   wagersByState: CustomerWagersByStateInfo | null;
   sourceWarnings: string[];
+  byDomain?: Record<string, CustomerAuditDomainCoverage>;
   topAgentsByHigh: Array<{
     agent: string;
     highCount: number;
@@ -792,6 +799,7 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
     f402TickerAsOf: f402AsOfRaw || null,
     wagersByState: wbs,
     sourceWarnings,
+    byDomain: buildCustomerAuditByDomain(rows),
     topAgentsByHigh,
   };
 
@@ -859,18 +867,18 @@ export async function fetchCustomerAuditCachesFromMcp(
     fetch: options.fetch,
     timeoutMs: options.timeoutMs ?? 25_000,
   };
-  const [cpRes, wbsRes] = await Promise.all([
-    callBookdeskOpsTool(
+  const { customerPatterns: cpRes, wagersByState: wbsRes } = await Promise.allKeyed({
+    customerPatterns: callBookdeskOpsTool(
       'r2_get_json_report',
       { key: 'customer-patterns/latest.json', maxBytes: 2_500_000 },
       fetchOpts,
     ),
-    callBookdeskOpsTool(
+    wagersByState: callBookdeskOpsTool(
       'r2_get_json_report',
       { key: 'wagers-by-state/latest.json', maxBytes: 200_000 },
       fetchOpts,
     ),
-  ]);
+  });
   const cpObj = isRecord(cpRes) ? cpRes : {};
   const cpData = isRecord(cpObj.data) ? cpObj.data : null;
   let customerPatterns: CustomerPatternsCache | null = null;
@@ -948,6 +956,7 @@ export function buildCustomerAuditHtmlReport(report: CustomerAuditReport): strin
   <div class="card"><div class="muted">Closing-Line Sharp</div><div class="kpi">${s.closingLineSharpCount}</div><div class="muted">styles / CLV window</div></div>
 </div>
 ${s.sourceWarnings.length ? `<div class="card" style="border-color:#f59e0b"><b>⚠️ Source window &amp; pipeline notes</b><ul>${s.sourceWarnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
+${'<h2>🏷️ Coverage by brand / domain</h2><div class="grid">' + Object.values(s.byDomain ?? {}).map((d) => '<div class="card" style="border-color:' + esc(d.brand.accent) + '"><div class="muted">' + esc(d.brand.emoji + ' ' + d.brand.label) + ' <span class="pill">' + esc(d.brand.shortTag) + '</span></div><div class="kpi" style="color:' + esc(d.brand.accent) + '">' + d.customersPresent.toLocaleString('en-US') + '</div><div class="muted">customers present · ' + d.tiers.high + ' high / ' + d.tiers.medium + ' medium / ' + d.tiers.watch + ' watch</div><div class="muted">' + esc(d.channel) + ' · ' + (d.settledDataAvailable ? 'settled screen' : 'open-only') + ' · ' + esc(d.note) + '</div></div>').join('') + '</div>'}
 ${tierRow(
   '🔴 High-priority customer audit candidates',
   report.rows.filter((r) => r.tier === 'high'),
@@ -980,6 +989,10 @@ export async function writeCustomerAuditOutputs(
       JSON.stringify(report.summary, null, 2) + '\n',
     ),
     writeTextAtomic(join(outDir, 'customer_audit.csv'), toCsv(CUSTOMER_AUDIT_COLUMNS, report.rows)),
+    writeTextAtomic(
+      join(outDir, 'customer_brand_ratings.csv'),
+      toCsv(CUSTOMER_DOMAIN_RATING_COLUMNS, buildCustomerDomainRatings(report)),
+    ),
     writeTextAtomic(join(dir, 'index.html'), buildCustomerAuditHtmlReport(report)),
   ]);
 }

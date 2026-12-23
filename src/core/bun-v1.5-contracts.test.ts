@@ -1,0 +1,164 @@
+import { describe, expect, test } from 'bun:test';
+import { closeSync, ftruncateSync, openSync, statSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+describe('Bun v1.5.0 API behavioral contracts', () => {
+  test('Bun.$ export A preserves current value and reflects reassignment', async () => {
+    const out = await Bun.$`A=hello; export A; echo $A; A=world; echo $A`.text();
+    expect(out.trim().split(/\r?\n/)).toEqual(['hello', 'world']);
+  });
+
+  test('Bun.$ redirecting from an already-read Response rejects with ERR_BODY_ALREADY_USED', async () => {
+    const res = new Response('consumed');
+    expect(await res.text()).toBe('consumed');
+    let errCode = '';
+    try {
+      await Bun.$`cat < ${res}`.text();
+    } catch (err) {
+      errCode = String((err as { code?: string })?.code ?? (err as Error)?.message ?? '');
+    }
+    expect(errCode).toContain('ERR_BODY_ALREADY_USED');
+  });
+
+  test('Bun.Cookie does not double percent-encode parsed values', () => {
+    const parsed = Bun.Cookie.parse('a=b%20c');
+    expect(parsed.toString().startsWith('a=b%20c')).toBe(true);
+    expect(parsed.toString()).not.toContain('b%2520c');
+  });
+
+  test('Bun.file() missing file text() and bytes() reject asynchronously', async () => {
+    const missing = Bun.file(join(tmpdir(), `bun15-missing-${crypto.randomUUID()}.txt`));
+    const pText = missing.text();
+    const pBytes = missing.bytes();
+    expect(pText).toBeInstanceOf(Promise);
+    expect(pBytes).toBeInstanceOf(Promise);
+    await expect(pText).rejects.toThrow();
+    await expect(pBytes).rejects.toThrow();
+  });
+
+  test('Bun.Archive.write(*.zip) writes ZIP magic and rejects trailing-slash file entries', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'bun15-archive-'));
+    try {
+      const zipPath = join(dir, 'a.zip');
+      await Bun.Archive.write(zipPath, { 'hello.txt': 'bun15' });
+      const bytes = await Bun.file(zipPath).bytes();
+      expect(bytes[0]).toBe(0x50); // P
+      expect(bytes[1]).toBe(0x4b); // K
+      expect(() => new Bun.Archive({ 'dir/': 'contents' })).toThrow();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('Bun.gunzipSync() decompresses concatenated multi-member gzip streams', () => {
+    const part1 = Bun.gzipSync(new TextEncoder().encode('hello-'));
+    const part2 = Bun.gzipSync(new TextEncoder().encode('bun15'));
+    const combined = new Uint8Array(part1.byteLength + part2.byteLength);
+    combined.set(part1, 0);
+    combined.set(part2, part1.byteLength);
+    const decoded = new TextDecoder().decode(Bun.gunzipSync(combined));
+    expect(decoded).toBe('hello-bun15');
+  });
+
+  test('Bun.password.hash() and verify() reject non-string/non-buffer input', () => {
+    expect(() => Bun.password.hash(12345 as unknown as string)).toThrow();
+    expect(() => Bun.password.verify(12345 as unknown as string, 'hash')).toThrow();
+  });
+
+  test('Bun.CryptoHasher update("utf-16le") matches "utf16le" (not UTF-8)', () => {
+    const hDash = new Bun.CryptoHasher('sha256').update('audit', 'utf-16le').digest('hex');
+    const hPlain = new Bun.CryptoHasher('sha256').update('audit', 'utf16le').digest('hex');
+    const hUtf8 = new Bun.CryptoHasher('sha256').update('audit', 'utf8').digest('hex');
+    expect(hDash).toBe(hPlain);
+    expect(hDash).not.toBe(hUtf8);
+  });
+
+  test('Bun.color() returns null for currentColor, system colors, and light-dark() in hex/rgb formats', () => {
+    expect(Bun.color('currentColor', 'hex')).toBeNull();
+    expect(Bun.color('CanvasText', 'hex')).toBeNull();
+    expect(Bun.color('ButtonFace', 'rgb')).toBeNull();
+    expect(Bun.color('light-dark(white, black)', 'hex')).toBeNull();
+    expect(Bun.color('light-dark(white, black)', 'rgb')).toBeNull();
+    expect(Bun.color('#f00', 'hex')).toBe('#ff0000');
+  });
+
+  test('Bun.write(path, "") empties a file while Bun.write(fd, "") does not truncate', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'bun15-write-'));
+    try {
+      const p = join(dir, 'empty.txt');
+      await Bun.write(p, 'non-empty');
+      await Bun.write(p, '');
+      expect(await Bun.file(p).text()).toBe('');
+
+      const pFd = join(dir, 'fd.txt');
+      await Bun.write(pFd, 'keep-me');
+      const fd = openSync(pFd, 'r+');
+      try {
+        await Bun.write(fd as unknown as Parameters<typeof Bun.write>[0], '');
+        expect(await Bun.file(pFd).text()).toBe('keep-me');
+        ftruncateSync(fd, 0);
+        expect(await Bun.file(pFd).text()).toBe('');
+      } finally {
+        closeSync(fd);
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('Bun.S3Client rejects hostless endpoint instead of falling back to AWS', () => {
+    let errCode = '';
+    try {
+      const client = new Bun.S3Client({
+        endpoint: 'http://',
+        accessKeyId: 'test',
+        secretAccessKey: 'test',
+        bucket: 'test',
+      });
+      client.file('probe.txt');
+    } catch (err) {
+      errCode = String((err as { code?: string })?.code ?? (err as Error)?.message ?? '');
+    }
+    expect(['ERR_S3_INVALID_ENDPOINT', 'ERR_INVALID_ARG_TYPE'].some((c) => errCode.includes(c))).toBe(
+      true,
+    );
+  });
+
+  test('Bun.Archive compress option is honored by Bun.write and extract supports { mtime: false }', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'bun15-tar-'));
+    try {
+      const tgzPath = join(dir, 'bundle.tar.gz');
+      const archive = new Bun.Archive({ 'note.txt': 'hello' }, { compress: 'gzip' });
+      await Bun.write(tgzPath, archive);
+      const bytes = await Bun.file(tgzPath).bytes();
+      expect(bytes[0]).toBe(0x1f); // gzip magic
+      expect(bytes[1]).toBe(0x8b);
+
+      const outDir = join(dir, 'out');
+      const before = Date.now() - 5_000;
+      await new Bun.Archive(bytes).extract(outDir, { mtime: false });
+      const st = statSync(join(outDir, 'note.txt'));
+      expect(st.mtimeMs).toBeGreaterThanOrEqual(before);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('Bun.XML.stringify() throws when indent contains non-whitespace', () => {
+    const xmlApi = (
+      Bun as unknown as {
+        XML?: { stringify: (v: unknown, replacer?: null, space?: string | number) => string };
+      }
+    ).XML;
+    if (!xmlApi) return;
+    expect(() => xmlApi.stringify({ root: 'ok' }, null, '--')).toThrow();
+    expect(xmlApi.stringify({ root: 'ok' }, null, '  ')).toContain('<root>');
+  });
+
+  test('freezing or sealing process.env throws on Bun v1.5', () => {
+    expect(() => Object.freeze(process.env)).toThrow();
+    expect(() => Object.seal(process.env)).toThrow();
+  });
+});

@@ -16,6 +16,13 @@ export interface ShowcaseResult {
   extractedText: string;
   traceId: string;
   tracePath: string;
+  routes: {
+    staticHealth: string;
+    precedence: string;
+    param: string;
+    wildcard: string;
+    fallbackStatus: number;
+  };
   sqlAnswer: number;
   extglobMatchesIndex: boolean;
   extglobSkipsTest: boolean;
@@ -85,6 +92,42 @@ export async function runShowcase(): Promise<ShowcaseResult> {
     }
   })();
 
+  // 4b. Bun.serve native routes: static response, param decode, precedence & wildcard fallback
+  const routeServer = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    routes: {
+      '/health': new Response('OK'),
+      '/users/me': new Response('me'),
+      '/users/:id': (req) => Response.json({ id: req.params.id }),
+      '/files/*': (req) => Response.json({ wildcard: new URL(req.url).pathname.slice('/files/'.length) }),
+    },
+    fetch() {
+      return new Response('unmatched', { status: 404 });
+    },
+  });
+  const routeBase = 'http://127.0.0.1:' + String(routeServer.port);
+  const routes = await (async () => {
+    try {
+      const [health, precedence, param, wildcard, fallback] = await Promise.all([
+        fetch(routeBase + '/health').then((r) => r.text()),
+        fetch(routeBase + '/users/me').then((r) => r.text()),
+        fetch(routeBase + '/users/Ada%20Lovelace').then((r) => r.json()) as Promise<{ id: string }>,
+        fetch(routeBase + '/files/a/b.txt').then((r) => r.json()) as Promise<{ wildcard: string }>,
+        fetch(routeBase + '/unmatched-route'),
+      ]);
+      return {
+        staticHealth: health,
+        precedence,
+        param: param.id,
+        wildcard: wildcard.wildcard,
+        fallbackStatus: fallback.status,
+      };
+    } finally {
+      await routeServer.stop(true);
+    }
+  })();
+
   // 5. bun:sqlite user-defined SQL function
   const sqlAnswer = (() => {
     const db = new Database(':memory:');
@@ -125,6 +168,7 @@ export async function runShowcase(): Promise<ShowcaseResult> {
     extractedText,
     traceId: trace.traceId,
     tracePath: trace.path,
+    routes,
     sqlAnswer,
     extglobMatchesIndex,
     extglobSkipsTest,

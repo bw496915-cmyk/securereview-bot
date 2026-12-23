@@ -341,12 +341,20 @@ describe('customer-audit rule engine', () => {
     expect(existsSync(join(outDir, 'customer_audit_summary.json'))).toBe(true);
     expect(existsSync(join(outDir, 'customer_audit.csv'))).toBe(true);
     expect(existsSync(join(outDir, 'customer_audit', 'index.html'))).toBe(true);
+    expect(existsSync(join(outDir, 'customer_brand_ratings.csv'))).toBe(true);
+    expect(report.summary.byDomain?.gslive?.brand.accent).toMatch(/^#/);
+    expect(report.summary.byDomain?.gsbuilder).toBeDefined();
+    expect(report.summary.byDomain?.fantasy402).toBeDefined();
 
     const csv = await readFile(join(outDir, 'customer_audit.csv'), 'utf8');
     expect(csv.split('\n')[0]).toContain('f402BlockedWagers');
     const html = await readFile(join(outDir, 'customer_audit', 'index.html'), 'utf8');
     expect(html).toContain('Cross-Domain Customer Audit');
     expect(html).toContain('f402_clone_or_replay');
+    expect(html).toContain('Coverage by brand / domain');
+    const brandCsv = await readFile(join(outDir, 'customer_brand_ratings.csv'), 'utf8');
+    expect(brandCsv.split(/\r?\n/)[0]).toContain('brandLabel');
+    expect(brandCsv).toContain('CACHE1');
 
     await saveCustomerAuditCaches(
       cacheDir,

@@ -56,12 +56,20 @@ export interface TelegramApiResponse<T> {
 export class TelegramClient {
   private readonly transport: TelegramTransport;
 
-  constructor(token?: string) {
+  constructor(token?: string, options?: { baseUrl?: string; fetch?: typeof fetch }) {
     const value = token ?? process.env.TELEGRAM_BOT_TOKEN ?? '';
     if (!value.includes(':')) {
       throw new Error('TELEGRAM_BOT_TOKEN is missing or invalid');
     }
-    this.transport = new TelegramTransport(value);
+    this.transport = new TelegramTransport(value, options?.baseUrl, options?.fetch);
+  }
+
+  close(): void {
+    this.transport.close();
+  }
+
+  [Symbol.dispose](): void {
+    this.close();
   }
 
   private call<T>(method: string, payload: Record<string, unknown> = {}): Promise<T> {

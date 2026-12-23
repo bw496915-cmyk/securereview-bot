@@ -1,0 +1,3 @@
+#!/usr/bin/env bun
+echo "Checking latest audit artifacts..."
+bun -e "const fs=require('node:fs'); const path=require('node:path'); const dir=path.join('reports','audit','latest'); const required=['index.html','run_summary.json','brand_coverage.json','brand_candidates.csv','customer_brand_ratings.csv']; const missing=required.filter((f)=>!fs.existsSync(path.join(dir,f))); if(missing.length){console.error('Missing audit artifacts: '+missing.join(', '));process.exit(1)} let total=0; for(const f of required){const s=fs.statSync(path.join(dir,f)); total+=s.size; console.log('  ok  '+f+' ('+s.size+' bytes)')} console.log('Audit artifacts OK: '+required.length+' files, '+total+' bytes');"

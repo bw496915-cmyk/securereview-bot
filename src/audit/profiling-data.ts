@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { americanToDecimal, type PpmLeg } from './ppm.ts';
 import { resolveMarketKind } from './market-registry.ts';
 import type { CustomerPatternsCache } from './customer-audit.ts';
@@ -531,7 +532,10 @@ export function resolveProfilingPaths(options: ProfilingPathOptions = {}): {
   outDir: string;
 } {
   const env = options.env ?? process.env;
-  const root = join(import.meta.dir, '..', '..');
+  const meta = import.meta as { dir?: string; dirname?: string; url?: string };
+  const baseDir =
+    meta.dir ?? meta.dirname ?? (meta.url ? dirname(fileURLToPath(meta.url)) : process.cwd());
+  const root = join(baseDir, '..', '..');
   return {
     dataDir: options.dataDir ?? env.AUDIT_DATA_DIR?.trim() ?? join(root, 'data', 'raw'),
     ppmDir:

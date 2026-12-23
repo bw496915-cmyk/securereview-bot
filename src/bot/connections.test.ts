@@ -85,4 +85,79 @@ describe('Mini App connection registry and live WebSocket stream', () => {
       await server.stop(true);
     }
   });
+
+  test('dispatches static, SIMD-decoded :param, method-restricted, and wildcard routes via Bun.serve routes', async () => {
+    const store = await loadTestStore();
+    let watched = ['TOWN111'];
+    const server = startMiniAppServer({
+      port: 0,
+      hostname: '127.0.0.1',
+      apiKey: '',
+      getStore: () => store,
+      getWatchlist: () => watched,
+      addWatch: (id) => {
+        watched = [...new Set([...watched, id])];
+        return Promise.resolve(watched);
+      },
+      removeWatch: (id) => {
+        watched = watched.filter((item) => item !== id);
+        return Promise.resolve(watched);
+      },
+      runAuditAndReload: () => Promise.resolve(),
+    });
+    try {
+      const base = 'http://127.0.0.1:' + String(server.port);
+
+      // Zero-allocation static routes
+      const manifestRes = await fetch(base + '/manifest.webmanifest');
+      expect(manifestRes.status).toBe(200);
+      const manifest = (await manifestRes.json()) as { short_name: string };
+      expect(manifest.short_name).toBe('Audit Bot');
+
+      const rootRes = await fetch(base + '/');
+      expect(rootRes.status).toBe(200);
+      expect(await rootRes.text()).toContain('Security &amp; Betting Integrity Mini App');
+
+      // SIMD-decoded :param routes (percent-encoded valid ID + malformed % stays literal without 500)
+      const encodedPlayerRes = await fetch(base + '/api/player/%54OWN111');
+      expect(encodedPlayerRes.status).toBe(200);
+      const playerBody = (await encodedPlayerRes.json()) as { playerId: string };
+      expect(playerBody.playerId).toBe('TOWN111');
+
+      const malformedRes = await fetch(base + '/api/player/100%ZZ');
+      expect(malformedRes.status).toBe(404);
+
+      const badgeRes = await fetch(base + '/brand/domains/gslive.png');
+      expect(badgeRes.status).toBe(200);
+      expect(badgeRes.headers.get('content-type')).toContain('image/png');
+
+      // Watchlist POST + DELETE :id via native method routing
+      const addRes = await fetch(base + '/api/watchlist', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id: 'TD114' }),
+      });
+      expect(addRes.status).toBe(200);
+      expect(((await addRes.json()) as { watchlist: string[] }).watchlist).toContain('TD114');
+
+      const delRes = await fetch(base + '/api/watchlist/%54D114', { method: 'DELETE' });
+      expect(delRes.status).toBe(200);
+      expect(((await delRes.json()) as { watchlist: string[] }).watchlist).not.toContain('TD114');
+
+      // Native per-method 405 & CORS OPTIONS preflight
+      const badMethodRes = await fetch(base + '/api/health', { method: 'POST' });
+      expect(badMethodRes.status).toBe(405);
+
+      const preflightRes = await fetch(base + '/api/player/TOWN111', { method: 'OPTIONS' });
+      expect(preflightRes.status).toBe(204);
+      expect(preflightRes.headers.get('access-control-allow-methods')).toContain('DELETE');
+
+      // Wildcard /reports/* route serving mirrored gsbuilder-dossiers
+      const linkageRes = await fetch(base + '/reports/gsbuilder-dossiers/index.html');
+      expect(linkageRes.status).toBe(200);
+      expect(await linkageRes.text()).toContain('gsBuilder (PPM) Matching-Play Lead/Lag');
+    } finally {
+      await server.stop(true);
+    }
+  });
 });

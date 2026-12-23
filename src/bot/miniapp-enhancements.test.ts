@@ -1,0 +1,222 @@
+import { describe, expect, test } from 'bun:test';
+import { createMiniAppFetchHandler, startMiniAppServer } from './webapp.ts';
+import { loadTestStore } from '../test-support/test-store.ts';
+
+const callbacks = {
+  getWatchlist: () => [],
+  addWatch: () => Promise.resolve([]),
+  removeWatch: () => Promise.resolve([]),
+  runAuditAndReload: () => Promise.resolve(),
+};
+
+describe('Mini App auth bootstrap, live UI and domain skew', () => {
+  test('HTML ships auth gate/live UI and API accepts valid session cookies securely', async () => {
+    const store = await loadTestStore();
+    const handler = createMiniAppFetchHandler({
+      apiKey: 'cookie-secret',
+      getStore: () => store,
+      ...callbacks,
+    });
+    const html = await (await handler(new Request('http://localhost/'))).text();
+    expect(html).toContain('auth-gate');
+    expect(html).toContain('live-pill');
+    expect(html).toContain('new WebSocket');
+    expect(html).toContain('renderFreshness');
+    expect((await handler(new Request('http://localhost/api/summary'))).status).toBe(401);
+    expect(
+      (await handler(new Request('http://localhost/api/summary', { headers: { cookie: 'miniapp_session=wrong' } }))).status,
+    ).toBe(401);
+    const res = await handler(
+      new Request('http://localhost/api/summary', { headers: { cookie: 'miniapp_session=cookie-secret' } }),
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { domainSkew?: { expectedDomains: string[]; domains: unknown[] } };
+    expect(body.domainSkew?.expectedDomains).toEqual(['gslive', 'gsbuilder', 'fantasy402']);
+    expect(Array.isArray(body.domainSkew?.domains)).toBe(true);
+  });
+
+  test('Bun.serve routes handle static manifest, SIMD-decoded :domain badge params, wildcard auth and fallback', async () => {
+    const store = await loadTestStore();
+    const server = startMiniAppServer({
+      port: 0,
+      hostname: '127.0.0.1',
+      apiKey: 'route-secret',
+      getStore: () => store,
+      ...callbacks,
+    });
+    try {
+      const base = 'http://127.0.0.1:' + String(server.port);
+      const manifest = await fetch(base + '/manifest.webmanifest');
+      expect(manifest.status).toBe(200);
+      expect(manifest.headers.get('content-type') ?? '').toContain('json');
+      const manifestBody = (await manifest.json()) as { name?: string };
+      expect(typeof manifestBody).toBe('object');
+
+      const badge = await fetch(base + '/brand/domains/ppm.png');
+      expect(badge.status).toBe(200);
+      expect(badge.headers.get('content-type') ?? '').toContain('image/png');
+      expect(badge.headers.get('etag')).toBeTruthy();
+      expect((await fetch(base + '/brand/domains/not-a-domain')).status).toBe(404);
+
+      // Wildcard /reports/* route must hit dispatch auth before file serving.
+      expect((await fetch(base + '/reports/run_summary.json')).status).toBe(401);
+      expect((await fetch(base + '/api/summary')).status).toBe(401);
+      // Unmatched requests fall through to the fetch handler.
+      expect((await fetch(base + '/does-not-exist')).status).toBe(404);
+    } finally {
+      await server.stop(true);
+    }
+  });
+
+  test('Bun.serve method-map routes handle watchlist CRUD, decoded :id params, auth and 405s', async () => {
+    const store = await loadTestStore();
+    let watchlist: string[] = [];
+    const server = startMiniAppServer({
+      port: 0,
+      hostname: '127.0.0.1',
+      apiKey: 'watch-secret',
+      getStore: () => store,
+      getWatchlist: () => watchlist,
+      addWatch: (id: string) => Promise.resolve((watchlist = [...new Set([...watchlist, id])])),
+      removeWatch: (id: string) =>
+        Promise.resolve((watchlist = watchlist.filter((entry) => entry !== id))),
+      runAuditAndReload: () => Promise.resolve(),
+    });
+    try {
+      const base = 'http://127.0.0.1:' + String(server.port);
+      const auth = { 'x-api-key': 'watch-secret' };
+      const jsonAuth = { ...auth, 'content-type': 'application/json' };
+
+      expect((await fetch(base + '/api/watchlist')).status).toBe(401);
+      const initial = await fetch(base + '/api/watchlist', { headers: auth });
+      expect(initial.status).toBe(200);
+      expect(await initial.json()).toEqual({ watchlist: [] });
+
+      const added = await fetch(base + '/api/watchlist', {
+        method: 'POST',
+        headers: jsonAuth,
+        body: JSON.stringify({ id: 'PLAYER 42' }),
+      });
+      expect(added.status).toBe(200);
+      expect(await added.json()).toEqual({ watchlist: ['PLAYER 42'] });
+
+      const listed = await fetch(base + '/api/watchlist', { headers: auth });
+      expect(await listed.json()).toEqual({ watchlist: ['PLAYER 42'] });
+
+      // Bun.serve decodes the :id parameter before dispatch; encoded spaces arrive as a space.
+      const removed = await fetch(base + '/api/watchlist/PLAYER%2042', {
+        method: 'DELETE',
+        headers: auth,
+      });
+      expect(removed.status).toBe(200);
+      expect(await removed.json()).toEqual({ watchlist: [] });
+
+      const badPost = await fetch(base + '/api/watchlist', {
+        method: 'POST',
+        headers: jsonAuth,
+        body: JSON.stringify({}),
+      });
+      expect(badPost.status).toBe(400);
+
+      const noPut = await fetch(base + '/api/watchlist', { method: 'PUT', headers: auth });
+      expect(noPut.status).toBe(405);
+      expect(noPut.headers.get('allow')).toContain('GET, POST, OPTIONS');
+      const noGet = await fetch(base + '/api/watchlist/PLAYER%2042', { headers: auth });
+      expect(noGet.status).toBe(405);
+      expect(noGet.headers.get('allow')).toContain('DELETE, OPTIONS');
+    } finally {
+      await server.stop(true);
+    }
+  });
+
+  test('ServerWebSocket.subscriptions is reflected in connected, status and subscribe responses', async () => {
+    const store = await loadTestStore();
+    const server = startMiniAppServer({
+      port: 0,
+      hostname: '127.0.0.1',
+      apiKey: 'ws-secret',
+      getStore: () => store,
+      ...callbacks,
+    });
+    try {
+      const ws = new WebSocket('ws://127.0.0.1:' + String(server.port) + '/ws?api_key=ws-secret');
+      const queue: Array<Record<string, unknown>> = [];
+      let wake: (() => void) | null = null;
+      ws.onmessage = (event) => {
+        const parsed: unknown = JSON.parse(String(event.data));
+        if (parsed && typeof parsed === 'object') {
+          queue.push(parsed as Record<string, unknown>);
+          wake?.();
+          wake = null;
+        }
+      };
+      const next = async (): Promise<Record<string, unknown>> => {
+        if (queue.length === 0) {
+          await new Promise<void>((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error('WebSocket message timeout')), 2000);
+            wake = () => {
+              clearTimeout(timer);
+              resolve();
+            };
+          });
+        }
+        return queue.shift()!;
+      };
+      await new Promise<void>((resolve, reject) => {
+        ws.onopen = () => resolve();
+        ws.onerror = () => reject(new Error('WebSocket connection failed'));
+      });
+
+      const connected = (await next()) as { type?: string; subscriptions?: string[] };
+      expect(connected.type).toBe('connected');
+      expect(connected.subscriptions).toContain('audit');
+
+      ws.send(JSON.stringify({ type: 'status' }));
+      const status = (await next()) as { type?: string; subscriptions?: string[] };
+      expect(status.type).toBe('status');
+      expect(status.subscriptions).toContain('audit');
+
+      ws.send(JSON.stringify({ type: 'subscribe', channel: 'profiles' }));
+      const subscribed = (await next()) as { type?: string; subscriptions?: string[] };
+      expect(subscribed.type).toBe('subscribed');
+      expect(subscribed.subscriptions).toContain('audit');
+      expect(subscribed.subscriptions).toContain('profiles');
+
+      ws.send(JSON.stringify({ type: 'unsubscribe', channel: 'profiles' }));
+      const unsubscribed = (await next()) as { type?: string; subscriptions?: string[] };
+      expect(unsubscribed.type).toBe('unsubscribed');
+      expect(unsubscribed.subscriptions).toContain('audit');
+      expect(unsubscribed.subscriptions).not.toContain('profiles');
+      ws.close();
+    } finally {
+      await server.stop(true);
+    }
+  });
+
+  test('loopback page load sets an HttpOnly SameSite cookie that authenticates API calls', async () => {
+    const store = await loadTestStore();
+    const server = startMiniAppServer({
+      port: 0,
+      hostname: '127.0.0.1',
+      apiKey: 'loopback-secret',
+      getStore: () => store,
+      ...callbacks,
+    });
+    try {
+      const base = 'http://127.0.0.1:' + String(server.port);
+      const root = await fetch(base + '/');
+      expect(root.status).toBe(200);
+      const setCookie = root.headers.get('set-cookie') ?? '';
+      expect(setCookie).toContain('miniapp_session=');
+      expect(setCookie).toContain('HttpOnly');
+      expect(setCookie).toContain('SameSite=Strict');
+      const cookie = setCookie.split(';')[0]!;
+      const proxied = await fetch(base + '/', { headers: { 'x-forwarded-for': '203.0.113.9' } });
+      expect(proxied.headers.get('set-cookie')).toBeNull();
+      expect((await fetch(base + '/api/summary')).status).toBe(401);
+      expect((await fetch(base + '/api/summary', { headers: { cookie } })).status).toBe(200);
+    } finally {
+      await server.stop(true);
+    }
+  });
+});

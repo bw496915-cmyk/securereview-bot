@@ -1841,6 +1841,18 @@ const EXPORT_MAP: Record<string, { file: string; label: string }> = {
     file: join('customer_audit', 'index.html'),
     label: 'Customer Audit HTML Report',
   },
+  'customer-brand-ratings': {
+    file: 'customer_brand_ratings.csv',
+    label: 'Customer Ratings by Brand & Domain CSV',
+  },
+  'brand-candidates': {
+    file: 'brand_candidates.csv',
+    label: 'Cross-Brand Candidate Screen CSV',
+  },
+  'brand-coverage': {
+    file: 'brand_coverage.json',
+    label: 'Cross-Brand Coverage & Brand Map JSON',
+  },
   'winner-breakdowns': { file: 'winner_breakdowns.csv', label: 'Winners & P&L Breakdowns CSV' },
   'winner-breakdowns-summary': {
     file: 'winner_breakdowns_summary.json',

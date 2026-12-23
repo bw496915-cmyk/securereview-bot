@@ -791,6 +791,7 @@ function measuredCustomerClv(
   dataset: ProfilingDataset,
   identityIds: readonly string[],
   canonicalKey: string,
+  allowStemFallback = true,
 ): {
   clvBps: number | null;
   betCount: number | null;
@@ -802,7 +803,7 @@ function measuredCustomerClv(
     const row = dataset.customerPatternsByExactId.get(upperId(id));
     if (row) rows.push(row);
   }
-  if (rows.length === 0) {
+  if (rows.length === 0 && allowStemFallback) {
     rows.push(...(dataset.customerPatternsByStem.get(canonicalKey) ?? []));
   }
   const clvs: number[] = [];
@@ -824,25 +825,28 @@ function harvestForIdentities(
   dataset: ProfilingDataset,
   identityIds: readonly string[],
   canonicalKey: string,
+  allowStemFallback = true,
 ): { rows: HarvestProfile[]; clvBps: number | null } {
   const rows: HarvestProfile[] = [];
   for (const id of identityIds) {
     const h = dataset.harvestByExactId.get(upperId(id));
     if (h) rows.push(h);
   }
-  if (rows.length === 0) rows.push(...(dataset.harvestByStem.get(canonicalKey) ?? []));
+  if (rows.length === 0 && allowStemFallback) {
+    rows.push(...(dataset.harvestByStem.get(canonicalKey) ?? []));
+  }
   const clvs = rows.map((r) => r.measuredClvBps).filter((v): v is number => v !== null);
   return { rows: rows.slice(0, 10), clvBps: average(clvs) };
 }
 
-export function buildPlayerProfileRow(
+function buildPlayerProfileFromLegs(
   dataset: ProfilingDataset,
   canonicalKey: string,
-): PlayerProfileRow | null {
-  const legs = dataset.legsByCanonical.get(canonicalKey);
-  if (!legs || legs.length === 0) return null;
-  const identityIds = dataset.canonicalIdentityIds.get(canonicalKey) ?? [canonicalKey];
-  const display = dataset.canonicalDisplayId.get(canonicalKey) ?? identityIds[0] ?? canonicalKey;
+  identityIds: readonly string[],
+  display: string,
+  legs: readonly ProfileLeg[],
+  allowStemFallback = true,
+): PlayerProfileRow {
   const agents = [...new Set(legs.map((l) => l.agent).filter(Boolean))].sort((a, b) =>
     a.localeCompare(b),
   );
@@ -877,8 +881,8 @@ export function buildPlayerProfileRow(
 
   const gsPrice = summarizePriceValue(gsLegs, dataset.pipelineClvByBetId);
   const ppmPrice = summarizePriceValue(ppmLegs, dataset.pipelineClvByBetId);
-  const custClv = measuredCustomerClv(dataset, identityIds, canonicalKey);
-  const harvest = harvestForIdentities(dataset, identityIds, canonicalKey);
+  const custClv = measuredCustomerClv(dataset, identityIds, canonicalKey, allowStemFallback);
+  const harvest = harvestForIdentities(dataset, identityIds, canonicalKey, allowStemFallback);
   const harvestPrimary = harvest.rows[0] ?? null;
 
   const pipelineVals = legs
@@ -888,7 +892,7 @@ export function buildPlayerProfileRow(
   return {
     playerId: display,
     canonicalKey,
-    playerIds: identityIds,
+    playerIds: [...identityIds],
     agents,
     domains: (['gslive', 'gsbuilder', 'fantasy402'] as ProfileDomain[]).filter((d) =>
       legs.some((l) => l.domain === d),
@@ -937,6 +941,17 @@ export function buildPlayerProfileRow(
   };
 }
 
+
+export function buildPlayerProfileRow(
+  dataset: ProfilingDataset,
+  canonicalKey: string,
+): PlayerProfileRow | null {
+  const legs = dataset.legsByCanonical.get(canonicalKey);
+  if (!legs || legs.length === 0) return null;
+  const identityIds = dataset.canonicalIdentityIds.get(canonicalKey) ?? [canonicalKey];
+  const display = dataset.canonicalDisplayId.get(canonicalKey) ?? identityIds[0] ?? canonicalKey;
+  return buildPlayerProfileFromLegs(dataset, canonicalKey, identityIds, display, legs, true);
+}
 const playerRowsCache = new WeakMap<ProfilingDataset, PlayerProfileRow[]>();
 
 export function buildPlayerProfileRows(dataset: ProfilingDataset): PlayerProfileRow[] {
@@ -1035,52 +1050,12 @@ export function buildCrossDomainPlayerProfile(
   }
 
   const legs = resolved.legs;
-  const profile = buildPlayerProfileRow(dataset, resolved.canonicalKey);
-  // When siblings are excluded, recompute the headline row from exact legs only via a temp view:
-  // profile fields for counts are replaced by exact-leg aggregates below in `domains`/latency/price,
-  // while identity context still references the canonical group.
-  const effectiveProfile = includeSiblings || !profile ? profile : { ...profile };
-  if (!includeSiblings && profile && effectiveProfile) {
-    effectiveProfile.playerId = upperId(query);
-    const exactLegs = dataset.legsByExactId.get(upperId(query)) ?? [];
-    let w = 0;
-    let lss = 0;
-    let settled = 0;
-    let open = 0;
-    let risk = 0;
-    let net = 0;
-    let openRisk = 0;
-    for (const leg of exactLegs) {
-      if (SETTLED.has(leg.outcome)) {
-        settled += 1;
-        risk += leg.riskUsd;
-        net += leg.netUsd;
-        if (leg.outcome === 'win') w += 1;
-        else if (leg.outcome === 'loss') lss += 1;
-      } else {
-        open += 1;
-        openRisk += leg.riskUsd;
-      }
-    }
-    effectiveProfile.legs = exactLegs.length;
-    effectiveProfile.settledLegs = settled;
-    effectiveProfile.openLegs = open;
-    effectiveProfile.wins = w;
-    effectiveProfile.losses = lss;
-    effectiveProfile.winRate = w + lss > 0 ? round4(w / (w + lss)) : null;
-    effectiveProfile.settledRiskUsd = round2(risk);
-    effectiveProfile.openRiskUsd = round2(openRisk);
-    effectiveProfile.playerNetUsd = round2(net);
-    effectiveProfile.roi = risk > 0 ? round4(net / risk) : null;
-    effectiveProfile.bookHoldPct = risk > 0 ? round4((-net / risk) * 100) : null;
-    effectiveProfile.domains = (['gslive', 'gsbuilder', 'fantasy402'] as ProfileDomain[]).filter(
-      (d) => exactLegs.some((x) => x.domain === d),
-    );
-    effectiveProfile.domainCount = effectiveProfile.domains.length;
-    effectiveProfile.gsLegs = exactLegs.filter((x) => x.domain === 'gslive').length;
-    effectiveProfile.ppmLegs = exactLegs.filter((x) => x.domain === 'gsbuilder').length;
-    effectiveProfile.f402Legs = exactLegs.filter((x) => x.domain === 'fantasy402').length;
-  }
+  const exactId = upperId(query);
+  const exactLegs = dataset.legsByExactId.get(exactId) ?? [];
+  const profile = includeSiblings
+    ? buildPlayerProfileRow(dataset, resolved.canonicalKey)
+    : buildPlayerProfileFromLegs(dataset, exactId, [exactId], exactId, exactLegs, false);
+  const effectiveProfile = profile;
 
   const identities = resolved.identityIds.map((id) => {
     const mine = dataset.legsByExactId.get(id) ?? [];
@@ -1107,8 +1082,18 @@ export function buildCrossDomainPlayerProfile(
     };
   });
 
-  const custClv = measuredCustomerClv(dataset, resolved.identityIds, resolved.canonicalKey);
-  const harvest = harvestForIdentities(dataset, resolved.identityIds, resolved.canonicalKey);
+  const custClv = measuredCustomerClv(
+    dataset,
+    resolved.identityIds,
+    resolved.canonicalKey,
+    includeSiblings,
+  );
+  const harvest = harvestForIdentities(
+    dataset,
+    resolved.identityIds,
+    resolved.canonicalKey,
+    includeSiblings,
+  );
   const harvestPrimary = harvest.rows[0] ?? null;
   const pipelineVals = legs
     .map((l) => dataset.pipelineClvByBetId.get(l.legId))

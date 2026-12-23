@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { isPlainRecord } from '../core/coerce.ts';
 import { sha256Hex } from '../core/artifact-provenance.ts';
 import {
@@ -427,7 +428,10 @@ function assembleInsights(params: {
 }
 
 function defaultRootDir(): string {
-  return resolve(import.meta.dirname, '..', '..');
+  const meta = import.meta as { dir?: string; dirname?: string; url?: string };
+  const baseDir =
+    meta.dir ?? meta.dirname ?? (meta.url ? dirname(fileURLToPath(meta.url)) : process.cwd());
+  return resolve(baseDir, '..', '..');
 }
 
 function mapPathOf(rootDir: string): string {
@@ -435,12 +439,12 @@ function mapPathOf(rootDir: string): string {
 }
 
 async function listSourceFiles(rootDir: string, pattern: string): Promise<string[]> {
-  const paths = await Array.fromAsync(
+  const paths: string[] = await Array.fromAsync(
     new Bun.Glob(pattern).scan({ cwd: rootDir, onlyFiles: true }),
   );
   return paths
-    .map((p) => p.replace(/\\/g, '/'))
-    .filter((p) => !p.endsWith('.test.ts'))
+    .map((p: string) => p.replace(/\\/g, '/'))
+    .filter((p: string) => !p.endsWith('.test.ts'))
     .sort();
 }
 

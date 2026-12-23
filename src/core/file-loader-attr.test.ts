@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 
 const root = mkdtempSync(join(tmpdir(), 'file-attr-test-'));
 afterAll(() => {
@@ -64,4 +64,43 @@ describe('Bun file loader: with { type: "file" } attribute and ambient module ty
     });
     expect(proc.exitCode).toBe(0);
   });
+  test('default unknown extension returns an absolute runtime path and is copied by Bun.build', async () => {
+    const runtimeDir = join(root, 'runtime-default');
+    mkdirSync(runtimeDir, { recursive: true });
+    writeFileSync(join(runtimeDir, 'logo.svg'), '<svg/>');
+    writeFileSync(
+      join(runtimeDir, 'entry.ts'),
+      "import logo from './logo.svg';\nconsole.log(logo);\n",
+    );
+    const runtime = Bun.spawnSync([process.execPath, join(runtimeDir, 'entry.ts')], {
+      cwd: runtimeDir,
+      windowsHide: true,
+    });
+    expect(runtime.exitCode).toBe(0);
+    const runtimePath = runtime.stdout.toString().trim();
+    expect(isAbsolute(runtimePath)).toBe(true);
+    expect(runtimePath.endsWith('logo.svg')).toBe(true);
+    expect(await Bun.file(runtimePath).exists()).toBe(true);
+
+    const bundleDir = join(root, 'bundle-default');
+    mkdirSync(bundleDir, { recursive: true });
+    writeFileSync(join(bundleDir, 'logo.svg'), '<svg/>');
+    writeFileSync(
+      join(bundleDir, 'entry.ts'),
+      "import logo from './logo.svg';\nexport const logoPath = logo;\n",
+    );
+    const res = await Bun.build({
+      entrypoints: [join(bundleDir, 'entry.ts')],
+      target: 'bun',
+      outdir: join(bundleDir, 'out'),
+    });
+    expect(res.success).toBe(true);
+    const assets = res.outputs.filter((o) => o.kind === 'asset');
+    expect(assets).toHaveLength(1);
+    const entry = res.outputs.find((o) => o.kind === 'entry-point')!;
+    const js = await entry.text();
+    expect(js).toContain('.svg');
+    expect(js).not.toContain('<svg/>');
+  });
+
 });

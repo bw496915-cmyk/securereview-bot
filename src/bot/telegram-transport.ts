@@ -70,25 +70,53 @@ export interface TelegramUpdate {
   };
 }
 
-interface TelegramEnvelope<T> {
-  ok: boolean;
-  result?: T;
-  description?: string;
-  error_code?: number;
-  parameters?: { retry_after?: number };
-}
+const NATIVE_FETCH = globalThis.fetch;
 
 /**
  * Single thin HTTP transport for Telegram Bot API over JSON or multipart FormData.
- * Handles token redaction, structured API errors with retryAfter, and network causes.
+ * Uses Bun 1.5's `Bun.FetchSession` for persistent pooled connections (while honoring an
+ * explicit `customFetch` or a test-monkey-patched `globalThis.fetch`), token redaction,
+ * structured API errors with retryAfter, and clean disposal.
  */
 export class TelegramTransport {
   private readonly baseUrl: string;
   private readonly token: string;
+  private readonly session: Bun.FetchSession | null;
+  private readonly customFetch: typeof fetch | null;
+  private readonly userAgent: string;
 
-  constructor(token: string, baseUrl?: string) {
+  constructor(token: string, baseUrl?: string, customFetch?: typeof fetch) {
     this.token = token;
     this.baseUrl = baseUrl ?? 'https://api.telegram.org/bot' + token;
+    this.customFetch = customFetch ?? null;
+    this.userAgent =
+      typeof Bun !== 'undefined'
+        ? 'securereview-bot/0.1.0 (Bun/' + Bun.version + ')'
+        : 'securereview-bot/0.1.0';
+    this.session =
+      !customFetch && typeof Bun !== 'undefined' && typeof Bun.FetchSession === 'function'
+        ? new Bun.FetchSession()
+        : null;
+  }
+
+  private doFetch(url: string, init: RequestInit): Promise<Response> {
+    const headers = new Headers(init.headers);
+    if (!headers.has('user-agent')) {
+      headers.set('user-agent', this.userAgent);
+    }
+    const nextInit: RequestInit = { ...init, headers };
+    if (this.customFetch) return this.customFetch(url, nextInit);
+    if (globalThis.fetch !== NATIVE_FETCH) return globalThis.fetch(url, nextInit);
+    if (this.session) return this.session.fetch(url, nextInit);
+    return fetch(url, nextInit);
+  }
+
+  close(): void {
+    this.session?.close();
+  }
+
+  [Symbol.dispose](): void {
+    this.close();
   }
 
   redact(text: string): string {
@@ -96,9 +124,9 @@ export class TelegramTransport {
   }
 
   private async parseEnvelope<T>(method: string, res: Response): Promise<T> {
-    let payload: TelegramEnvelope<T>;
+    let raw: unknown;
     try {
-      payload = (await res.json()) as TelegramEnvelope<T>;
+      raw = await res.json();
     } catch {
       throw new TelegramApiError(
         method,
@@ -106,21 +134,38 @@ export class TelegramTransport {
         res.status,
       );
     }
-    if (!payload.ok) {
+    if (typeof raw !== 'object' || raw === null) {
       throw new TelegramApiError(
         method,
-        this.redact(payload.description ?? 'unknown error'),
-        payload.error_code ?? res.status,
-        payload.parameters?.retry_after,
+        this.redact('invalid JSON envelope (HTTP ' + res.status + ')'),
+        res.status,
       );
     }
-    return payload.result as T;
+    const obj = raw as Record<string, unknown>;
+    const ok = obj.ok === true;
+    const description = typeof obj.description === 'string' ? obj.description : undefined;
+    const errorCode = typeof obj.error_code === 'number' ? obj.error_code : undefined;
+    const params =
+      typeof obj.parameters === 'object' && obj.parameters !== null
+        ? (obj.parameters as Record<string, unknown>)
+        : null;
+    const retryAfter =
+      params && typeof params.retry_after === 'number' ? params.retry_after : undefined;
+    if (!ok) {
+      throw new TelegramApiError(
+        method,
+        this.redact(description ?? 'unknown error'),
+        errorCode ?? res.status,
+        retryAfter,
+      );
+    }
+    return obj.result as T;
   }
 
   async post<T>(method: string, payload?: Record<string, unknown>): Promise<T> {
     let res: Response;
     try {
-      res = await fetch(this.baseUrl + '/' + method, {
+      res = await this.doFetch(this.baseUrl + '/' + method, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(payload ?? {}),
@@ -135,7 +180,7 @@ export class TelegramTransport {
   async postForm<T>(method: string, form: FormData): Promise<T> {
     let res: Response;
     try {
-      res = await fetch(this.baseUrl + '/' + method, { method: 'POST', body: form });
+      res = await this.doFetch(this.baseUrl + '/' + method, { method: 'POST', body: form });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       throw new Error('Telegram ' + method + ' network error: ' + this.redact(msg), { cause: err });

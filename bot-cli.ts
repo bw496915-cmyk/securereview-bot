@@ -545,7 +545,15 @@ async function main(): Promise<void> {
   }
 
   const client = new TelegramClient(token);
-  const [me, wh] = await Promise.all([client.getMe(), client.getWebhookInfo()]);
+  registerShutdown(() => {
+    client.close();
+    tunnelStop?.();
+    void server.stop(true);
+  });
+  const { me, wh } = await Promise.allKeyed({
+    me: client.getMe(),
+    wh: client.getWebhookInfo(),
+  });
   if (wh.url) {
     await client.deleteWebhook(false);
   }
@@ -1149,6 +1157,21 @@ async function main(): Promise<void> {
   }
 }
 
+const shutdownHooks: Array<() => void> = [];
+function registerShutdown(fn: () => void): void {
+  shutdownHooks.push(fn);
+}
+function runShutdownAndExit(code: number): never {
+  for (const fn of shutdownHooks) {
+    try {
+      fn();
+    } catch {
+      // Ignore cleanup errors during shutdown.
+    }
+  }
+  process.exit(code);
+}
+
 process.on('unhandledRejection', (reason) => {
   console.error('Unhandled rejection (kept alive):', reason);
 });
@@ -1156,7 +1179,7 @@ process.on('uncaughtException', (err) => {
   console.error('Uncaught exception (kept alive):', err);
 });
 
-process.on('SIGINT', () => process.exit(0));
-process.on('SIGTERM', () => process.exit(0));
+process.on('SIGINT', () => runShutdownAndExit(0));
+process.on('SIGTERM', () => runShutdownAndExit(0));
 
 await main();

@@ -4,6 +4,13 @@ import { queryPlayerProfile, querySliceAnalytics } from './audit-tools.ts';
 import { explainWhySharp, findSharpLookalikes } from './lookalikes.ts';
 import type { CrossDomainPlayerProfile } from './profiling-engine.ts';
 import { SLICE_DIMENSIONS, SLICE_SORT_FIELDS, type SliceBreakdownRow } from './slice-analytics.ts';
+import {
+  PROFILE_STRING_FIELDS,
+  fmtBps,
+  fmtPct,
+  fmtSec,
+  parseProfileNumber,
+} from './profiling-format.ts';
 
 function requireVal(argv: readonly string[], idx: number, flag: string): string {
   const v = argv[idx + 1];
@@ -22,45 +29,13 @@ function moneySigned(v: number): string {
   return '$0';
 }
 
-function fmtPct(v: number | null): string {
-  return v === null || !Number.isFinite(v) ? '—' : (v * 100).toFixed(1) + '%';
-}
-
-function fmtBps(v: number | null): string {
-  if (v === null || !Number.isFinite(v)) return '—';
-  const r = Math.round(v * 10) / 10;
-  return (r > 0 ? '+' : '') + r.toFixed(1) + 'bps';
-}
-
-function fmtSec(v: number | null): string {
-  return v === null || !Number.isFinite(v) ? '—' : v.toFixed(1) + 's';
-}
-
-const PROFILE_STRING_FIELDS = new Set([
-  'playerId',
-  'canonicalKey',
-  'playerIds',
-  'agents',
-  'domains',
-  'harvestContextType',
-  'topSport',
-  'topSubSport',
-  'topPeriod',
-  'topMarket',
-  'topBetType',
-  'topProfile',
-]);
-
 export function profileRowToJson(row: Record<string, string>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(row)) {
     if (PROFILE_STRING_FIELDS.has(key)) {
       out[key] = value;
-    } else if (value === '' || value === undefined || value === null) {
-      out[key] = null;
     } else {
-      const parsed = Number(value);
-      out[key] = Number.isFinite(parsed) ? parsed : value;
+      out[key] = parseProfileNumber(value, key, false);
     }
   }
   return out;

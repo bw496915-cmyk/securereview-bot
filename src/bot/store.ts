@@ -490,6 +490,7 @@ export async function loadAuditBotStore(outDir: string): Promise<AuditBotStore> 
     sliceBreakdownRows,
     profilingLegsRaw,
     customerProfilesHarvestRaw,
+    gsLinkage,
   } = await Promise.allKeyed({
     runSummary: readJsonIfExists<Record<string, unknown>>(join(outDir, 'run_summary.json'), {}),
     domainsSummaryRaw: readJsonIfExists<unknown>(join(outDir, 'domains_summary.json'), null),
@@ -600,10 +601,9 @@ export async function loadAuditBotStore(outDir: string): Promise<AuditBotStore> 
       join(outDir, 'customer_profiles_harvest.json'),
       null,
     ),
+    gsLinkage: readCsvIfExists(join(outDir, 'account_linkage.csv')),
   });
   const customerAuditSummary = customerAuditSummaryRaw;
-
-  const gsLinkage = await readCsvIfExists(join(outDir, 'account_linkage.csv'));
   const profileLegs: ProfileLeg[] = Array.isArray(profilingLegsRaw?.legs)
     ? profilingLegsRaw.legs
     : [];

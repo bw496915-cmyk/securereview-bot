@@ -66,6 +66,7 @@ import { explainWhySharp, findSharpLookalikes } from '../audit/lookalikes.ts';
 import { findMcpServer, mcpCatalog, mcpStatusView, resolveMcpServers } from '../mcp/registry.ts';
 import type { McpEnv } from '../mcp/types.ts';
 import { buildMiniAppHtml } from './miniapp-html.ts';
+import statusPage from './status-page.html';
 import { buildCustomerFlagBreakdown } from './player-explainer.ts';
 import { applyConnectionAuditReport, type AuditBotStore, type CsvRecord } from './store.ts';
 
@@ -348,6 +349,8 @@ export interface MiniAppServerOptions {
   mcpTimeoutMs?: number;
   port: number;
   hostname?: string;
+  /** Opt into Bun.serve experimental HTTP/2 (HTTP/1.1 remains available for WebSockets). */
+  http2?: boolean;
   getWsClientCount?: () => number;
 }
 
@@ -356,8 +359,14 @@ export type MiniAppFetchHandlerOptions = Omit<MiniAppServerOptions, 'port' | 'ho
   hostname?: string;
 };
 
+function envFlagEnabled(name: string): boolean {
+  const value = process.env[name]?.trim().toLowerCase();
+  return value === '1' || value === 'true' || value === 'yes' || value === 'on';
+}
+
 function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
   const appHtml = buildMiniAppHtml();
+  const http2Enabled = options.http2 ?? envFlagEnabled('MINIAPP_HTTP2');
   const serveAuditZip = createCachedAuditZipResponder();
   const corsHeaders: Record<string, string> = {
     'access-control-allow-origin': process.env.MINIAPP_ALLOWED_ORIGIN?.trim() || '*',
@@ -496,6 +505,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
           process.env.MINIAPP_PUBLIC_URL?.trim() || process.env.TELEGRAM_MINIAPP_URL?.trim() || '',
         websocketPath: '/ws',
         websocketClients: options.getWsClientCount?.() ?? 0,
+        http2: http2Enabled,
         apiKeyRequired: Boolean(apiKey),
         corsOrigin: process.env.MINIAPP_ALLOWED_ORIGIN?.trim() || '*',
         loadedAt: store.loadedAt,
@@ -2012,12 +2022,14 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
     options.apiKey !== undefined
       ? options.apiKey.trim()
       : process.env.MINIAPP_API_KEY?.trim() || '';
+  const http2Enabled = options.http2 ?? envFlagEnabled('MINIAPP_HTTP2');
   let broadcastEvent: (payload: Record<string, unknown>) => void = () => {};
   let reloadStaticRoutes: () => void = () => {};
   const runtimeOptions: MiniAppFetchHandlerOptions = {
     ...options,
     port: options.port,
     hostname,
+    http2: http2Enabled,
     getWsClientCount: () => wsClients,
     runAuditAndReload: async () => {
       await options.runAuditAndReload();
@@ -2189,6 +2201,7 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
     },
 
     // Core, domain, policy, tools & analytics GET routes (rate-limited + constant-time API guard)
+    '/status': statusPage,
     '/api/connections': getOnly,
     '/api/health': getOnly,
     '/api/export-bundle': getOnly,
@@ -2281,6 +2294,7 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
   const httpServer = Bun.serve({
     port: options.port,
     hostname,
+    ...(http2Enabled ? { http2: true } : {}),
     routes: buildRoutes(),
     fetch(req) {
       if (req.method === 'OPTIONS') {
@@ -2291,10 +2305,12 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
     websocket: {
       idleTimeout: 120,
       maxPayloadLength: 64 * 1024,
+      backpressureLimit: 256 * 1024,
+      closeOnBackpressureLimit: false,
       open(ws) {
         wsClients += 1;
         ws.subscribe('audit');
-        ws.send(
+        const status = ws.send(
           JSON.stringify({
             type: 'connected',
             channel: 'audit',
@@ -2303,31 +2319,34 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
             serverTime: new Date().toISOString(),
           }),
         );
+        if (status === -1) ws.pause();
       },
       message(ws, message) {
+        const reply = (body: Record<string, unknown>): void => {
+          const status = ws.send(JSON.stringify(body));
+          if (status === -1) ws.pause();
+        };
         let parsed: unknown;
         try {
           parsed = JSON.parse(String(message));
         } catch {
-          ws.send(JSON.stringify({ type: 'error', error: 'invalid_json' }));
+          reply({ type: 'error', error: 'invalid_json' });
           return;
         }
         const payload =
           parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
         const type = typeof payload.type === 'string' ? payload.type : '';
         if (type === 'ping') {
-          ws.send(JSON.stringify({ type: 'pong', serverTime: new Date().toISOString() }));
+          reply({ type: 'pong', serverTime: new Date().toISOString() });
           return;
         }
         if (type === 'status') {
-          ws.send(
-            JSON.stringify({
-              type: 'status',
-              clients: wsClients,
-              subscriptions: [...ws.subscriptions],
-              serverTime: new Date().toISOString(),
-            }),
-          );
+          reply({
+            type: 'status',
+            clients: wsClients,
+            subscriptions: [...ws.subscriptions],
+            serverTime: new Date().toISOString(),
+          });
           return;
         }
         if (
@@ -2337,28 +2356,28 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
         ) {
           if (type === 'subscribe') ws.subscribe(payload.channel);
           else ws.unsubscribe(payload.channel);
-          ws.send(
-            JSON.stringify({
-              type: type + 'd',
-              channel: payload.channel,
-              subscriptions: [...ws.subscriptions],
-            }),
-          );
+          reply({
+            type: type + 'd',
+            channel: payload.channel,
+            subscriptions: [...ws.subscriptions],
+          });
           return;
         }
         if (type === 'unsubscribe_all') {
           const removed = [...ws.subscriptions];
           for (const topic of removed) ws.unsubscribe(topic);
-          ws.send(
-            JSON.stringify({
-              type: 'unsubscribed_all',
-              removed,
-              subscriptions: [...ws.subscriptions],
-            }),
-          );
+          reply({
+            type: 'unsubscribed_all',
+            removed,
+            subscriptions: [...ws.subscriptions],
+          });
           return;
         }
-        ws.send(JSON.stringify({ type: 'error', error: 'unknown_message' }));
+        reply({ type: 'error', error: 'unknown_message' });
+      },
+      drain(ws) {
+        // Resume incoming frames once TCP write buffer drains (Bun 1.5 WebSocket backpressure)
+        ws.resume();
       },
       close(ws) {
         for (const topic of ws.subscriptions) ws.unsubscribe(topic);

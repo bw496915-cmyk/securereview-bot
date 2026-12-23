@@ -44,6 +44,7 @@ import type { ReplayAlertRow, ReplayEventRow, ReplaySnapshotRow, ReplaySummary }
 import type { ClvReport, ClvRow, PriceMovementRow } from './clv.ts';
 import { writeFantasy402Outputs, type Fantasy402Report } from './fantasy402.ts';
 import { writeCustomerAuditOutputs, type CustomerAuditReport } from './customer-audit.ts';
+import { buildBrandCandidateReport, writeBrandCoverageOutputs } from './brand-candidates.ts';
 import { writeWinnerBreakdownOutputs, type WinnerBreakdownReport } from './winner-breakdowns.ts';
 import type { ProfilingReport } from './profiling-engine.ts';
 import { writeProfilingOutputs } from './profiling-output.ts';
@@ -1283,33 +1284,68 @@ function roundedMarket(score: MarketScore): MarketScore {
 
 function roundedEvidence(row: PlayerEvidenceRow): PlayerEvidenceRow {
   return {
-    ...row,
+    playerId: row.playerId,
+    userId: row.userId,
+    agent: row.agent,
+    ticketId: row.ticketId,
+    ticketNumber: row.ticketNumber,
+    eventStartTimeIso: row.eventStartTimeIso,
+    calcTimeIso: row.calcTimeIso,
     bet: round(row.bet, 2),
     finalOdds: round(row.finalOdds, 4),
     toWin: round(row.toWin, 2),
     groupResult: round(row.groupResult, 3),
+    won: row.won,
     expectedWinProb: round(row.expectedWinProb, 6),
     winZContribution: round(row.winZContribution, 4),
     profitZContribution: round(row.profitZContribution, 4),
+    topSport: row.topSport,
+    topMarket: row.topMarket,
+    ticketEventId: row.ticketEventId,
+    ticketSport: row.ticketSport,
+    ticketLeague: row.ticketLeague,
+    ticketMarketId: row.ticketMarketId,
+    ticketMarketKind: row.ticketMarketKind,
+    ticketMarket: row.ticketMarket,
+    offeredLimit: row.offeredLimit,
+    isMaxLimit: row.isMaxLimit,
+    isToWinSized: row.isToWinSized,
+    hasAltLine: row.hasAltLine,
+    profile: row.profile,
+    configuredDelay: row.configuredDelay,
     acceptLatencySec: row.acceptLatencySec !== null ? round(row.acceptLatencySec, 3) : null,
+    acceptMode: row.acceptMode,
+    supplementalState: row.supplementalState,
+    feedSource: row.feedSource,
+    hasCorrelatedSgp: row.hasCorrelatedSgp,
+    hasMarketSet: row.hasMarketSet,
+    settlement: row.settlement,
   };
 }
 
 function roundedAgent(row: AgentSummaryRow): AgentSummaryRow {
   return {
-    ...row,
+    agent: row.agent,
+    players: row.players,
+    tickets: row.tickets,
+    wins: row.wins,
+    losses: row.losses,
     risk: round(row.risk, 2),
     profit: round(row.profit, 3),
     roi: round(row.roi, 6),
     expectedWins: round(row.expectedWins, 4),
     winZ: round(row.winZ, 4),
     profitZ: round(row.profitZ, 4),
+    flaggedPlayers: row.flaggedPlayers,
+    topFlaggedPlayer: row.topFlaggedPlayer,
   };
 }
 
 function roundedReconciliation(row: ReportReconciliationRow): ReportReconciliationRow {
   return {
-    ...row,
+    playerId: row.playerId,
+    userId: row.userId,
+    agent: row.agent,
     rawRisk: round(row.rawRisk, 3),
     rawBet: round(row.rawBet, 3),
     rawToWin: round(row.rawToWin, 3),
@@ -1328,30 +1364,55 @@ function roundedReconciliation(row: ReportReconciliationRow): ReportReconciliati
     profitDiff: round(row.profitDiff, 3),
     wagerCountDiff: round(row.wagerCountDiff, 6),
     legCountDiff: round(row.legCountDiff, 3),
+    match: row.match,
+    note: row.note,
   };
 }
 
 function roundedForensic(row: PlayerForensicRow): PlayerForensicRow {
   return {
-    ...row,
+    playerId: row.playerId,
+    userId: row.userId,
+    agent: row.agent,
+    severity: row.severity,
+    tickets: row.tickets,
+    legs: row.legs,
+    liveTickets: row.liveTickets,
     liveShare: round(row.liveShare, 6),
+    straightTickets: row.straightTickets,
+    parlayTickets: row.parlayTickets,
     parlayShare: round(row.parlayShare, 6),
+    firstTicketAt: row.firstTicketAt,
+    lastTicketAt: row.lastTicketAt,
     risk: round(row.risk, 2),
     profit: round(row.profit, 3),
     roi: round(row.roi, 6),
     profitExcludingTopWin: round(row.profitExcludingTopWin, 3),
     maxWin: round(row.maxWin, 2),
     topWinShare: round(row.topWinShare, 6),
+    longestWinStreak: row.longestWinStreak,
+    currentWinStreak: row.currentWinStreak,
     avgStake: round(row.avgStake, 2),
     stakeHhi: round(row.stakeHhi, 6),
     avgOdds: round(row.avgOdds, 4),
     medianOdds: round(row.medianOdds, 4),
+    ipCount: row.ipCount,
+    userGroupIds: row.userGroupIds,
+    sameGroupFlaggedPeers: row.sameGroupFlaggedPeers,
+    sameIpFlaggedPeers: row.sameIpFlaggedPeers,
+    suspectedBot: row.suspectedBot,
   };
 }
 
 function roundedOddsBucket(row: OddsBucketRow): OddsBucketRow {
   return {
-    ...row,
+    playerId: row.playerId,
+    userId: row.userId,
+    agent: row.agent,
+    severity: row.severity,
+    bucket: row.bucket,
+    tickets: row.tickets,
+    wins: row.wins,
     risk: round(row.risk, 2),
     profit: round(row.profit, 3),
     roi: round(row.roi, 6),
@@ -1362,7 +1423,14 @@ function roundedOddsBucket(row: OddsBucketRow): OddsBucketRow {
 
 function roundedDiagnostic(row: ReconciliationDiagnosticRow): ReconciliationDiagnosticRow {
   return {
-    ...row,
+    playerId: row.playerId,
+    userId: row.userId,
+    agent: row.agent,
+    reportLegs: row.reportLegs,
+    eventLegs: row.eventLegs,
+    calcLegs: row.calcLegs,
+    logLegs: row.logLegs,
+    resultLegs: row.resultLegs,
     reportProfit: round(row.reportProfit, 3),
     eventProfit: round(row.eventProfit, 3),
     calcProfit: round(row.calcProfit, 3),
@@ -1370,23 +1438,32 @@ function roundedDiagnostic(row: ReconciliationDiagnosticRow): ReconciliationDiag
     resultProfit: round(row.resultProfit, 3),
     profitDiff: round(row.profitDiff, 3),
     legDiff: round(row.legDiff, 3),
+    bestMatchingBasis: row.bestMatchingBasis,
+    causeHint: row.causeHint,
   };
 }
 
 function roundedStatistic(row: PlayerStatisticalRow): PlayerStatisticalRow {
   return {
-    ...row,
+    playerId: row.playerId,
+    userId: row.userId,
+    agent: row.agent,
+    tickets: row.tickets,
+    wins: row.wins,
     expectedWins: round(row.expectedWins, 4),
     exactWinP: round(row.exactWinP, 8),
     exactWinQ: round(row.exactWinQ, 8),
     roiCiLow: round(row.roiCiLow, 6),
     roiCiHigh: round(row.roiCiHigh, 6),
+    bootstrapIterations: row.bootstrapIterations,
   };
 }
 
 function roundedSummaryRecon(row: SummaryReconciliationRow): SummaryReconciliationRow {
   return {
-    ...row,
+    sport: row.sport,
+    marketTypeCategory: row.marketTypeCategory,
+    market: row.market,
     rawRisk: round(row.rawRisk, 3),
     rawBet: round(row.rawBet, 3),
     rawToWin: round(row.rawToWin, 3),
@@ -1401,12 +1478,21 @@ function roundedSummaryRecon(row: SummaryReconciliationRow): SummaryReconciliati
     reportLegCount: round(row.reportLegCount, 3),
     profitDiff: round(row.profitDiff, 3),
     legDiff: round(row.legDiff, 3),
+    match: row.match,
+    note: row.note,
   };
 }
 
 function roundedPlayerPattern(row: PlayerPatternRow): PlayerPatternRow {
   return {
-    ...row,
+    playerId: row.playerId,
+    userId: row.userId,
+    agent: row.agent,
+    severity: row.severity,
+    archetype: row.archetype,
+    ringClusterId: row.ringClusterId,
+    tickets: row.tickets,
+    activeDays: row.activeDays,
     ticketsPerActiveDay: round(row.ticketsPerActiveDay, 4),
     liveShare: round(row.liveShare, 6),
     parlayShare: round(row.parlayShare, 6),
@@ -1416,24 +1502,50 @@ function roundedPlayerPattern(row: PlayerPatternRow): PlayerPatternRow {
     longshotShare: round(row.longshotShare, 6),
     avgOdds: round(row.avgOdds, 4),
     medianOdds: round(row.medianOdds, 4),
+    topSport: row.topSport,
     topSportShare: round(row.topSportShare, 6),
+    topLeague: row.topLeague,
     topLeagueShare: round(row.topLeagueShare, 6),
+    topMarketId: row.topMarketId,
+    topMarket: row.topMarket,
     topMarketShare: round(row.topMarketShare, 6),
+    longestWinStreak: row.longestWinStreak,
+    maxEventStack: row.maxEventStack,
     positiveOddsMoveShare: round(row.positiveOddsMoveShare, 6),
     maxLimitShare: round(row.maxLimitShare, 6),
     toWinSizingShare: round(row.toWinSizingShare, 6),
     altLineShare: round(row.altLineShare, 6),
     stakeHhi: round(row.stakeHhi, 6),
     stakeEscalation: round(row.stakeEscalation, 4),
+    maxTicketsInHour: row.maxTicketsInHour,
     singleWinShare: round(row.singleWinShare, 6),
     roi: round(row.roi, 6),
     profit: round(row.profit, 3),
+    sameGroupFlaggedPeers: row.sameGroupFlaggedPeers,
+    sameIpFlaggedPeers: row.sameIpFlaggedPeers,
+    dedicatedIpPeers: row.dedicatedIpPeers,
+    syncCoBetPeers: row.syncCoBetPeers,
+    ipCount: row.ipCount,
+    suspectedBot: row.suspectedBot,
+    patternCount: row.patternCount,
+    patterns: row.patterns,
   };
 }
 
 function roundedPatternCatalog(row: PatternCatalogRow): PatternCatalogRow {
   return {
-    ...row,
+    pattern: row.pattern,
+    category: row.category,
+    playerCount: row.playerCount,
+    flaggedCount: row.flaggedCount,
+    shadowRingCount: row.shadowRingCount,
+    profitableCount: row.profitableCount,
+    profitableRate: row.profitableRate,
+    populationShare: row.populationShare,
+    alertShare: row.alertShare,
+    alertLift: row.alertLift,
+    flaggedProfit: row.flaggedProfit,
+    flaggedAvgRoi: row.flaggedAvgRoi,
     totalProfit: round(row.totalProfit, 3),
     avgRoi: round(row.avgRoi, 6),
     avgProfit: round(row.avgProfit, 3),
@@ -1442,7 +1554,13 @@ function roundedPatternCatalog(row: PatternCatalogRow): PatternCatalogRow {
 
 function roundedReplayEvent(row: ReplayEventRow): ReplayEventRow {
   return {
-    ...row,
+    cutoffIso: row.cutoffIso,
+    horizonEndIso: row.horizonEndIso,
+    lookbackTickets: row.lookbackTickets,
+    eligiblePlayers: row.eligiblePlayers,
+    alerts: row.alerts,
+    observableAlerts: row.observableAlerts,
+    futureTickets: row.futureTickets,
     futureRisk: round(row.futureRisk, 2),
     futureProfit: round(row.futureProfit, 3),
     futureRoi: round(row.futureRoi, 6),
@@ -1455,23 +1573,39 @@ function roundedReplayEvent(row: ReplayEventRow): ReplayEventRow {
 
 function roundedReplayAlert(row: ReplayAlertRow): ReplayAlertRow {
   return {
-    ...row,
+    cutoffIso: row.cutoffIso,
+    playerId: row.playerId,
+    userId: row.userId,
+    agent: row.agent,
+    severity: row.severity,
+    lookbackTickets: row.lookbackTickets,
     lookbackRisk: round(row.lookbackRisk, 2),
     lookbackProfit: round(row.lookbackProfit, 3),
     winZ: round(row.winZ, 4),
     profitZ: round(row.profitZ, 4),
     cusumWinRatio: round(row.cusumWinRatio, 4),
+    futureTickets: row.futureTickets,
     futureRisk: round(row.futureRisk, 2),
     futureProfit: round(row.futureProfit, 3),
     futureRoi: round(row.futureRoi, 6),
+    futureWins: row.futureWins,
+    futurePositive: row.futurePositive,
+    observable: row.observable,
+    patterns: row.patterns,
   };
 }
 
 function roundedPlayerPrediction(row: PlayerPredictionRow): PlayerPredictionRow {
   return {
-    ...row,
+    playerId: row.playerId,
+    userId: row.userId,
+    agent: row.agent,
+    severity: row.severity,
+    patterns: row.patterns,
     predictedPositiveProb: round(row.predictedPositiveProb, 8),
     expectedLift: round(row.expectedLift, 8),
+    topDrivers: row.topDrivers,
+    tickets: row.tickets,
     profit: round(row.profit, 3),
     roi: round(row.roi, 6),
   };
@@ -1479,15 +1613,24 @@ function roundedPlayerPrediction(row: PlayerPredictionRow): PlayerPredictionRow 
 
 function roundedPredictionBacktest(row: PredictionBacktestRow): PredictionBacktestRow {
   return {
-    ...row,
+    cutoffIso: row.cutoffIso,
+    playerId: row.playerId,
+    severity: row.severity,
+    actualFuturePositive: row.actualFuturePositive,
     actualFutureRoi: round(row.actualFutureRoi, 6),
     predictedPositiveProb: round(row.predictedPositiveProb, 8),
+    patterns: row.patterns,
   };
 }
 
 function roundedReplaySnapshot(row: ReplaySnapshotRow): ReplaySnapshotRow {
   return {
-    ...row,
+    cutoffIso: row.cutoffIso,
+    playerId: row.playerId,
+    userId: row.userId,
+    agent: row.agent,
+    severity: row.severity,
+    tickets: row.tickets,
     risk: round(row.risk, 2),
     profit: round(row.profit, 3),
     roi: round(row.roi, 6),
@@ -1500,17 +1643,33 @@ function roundedReplaySnapshot(row: ReplaySnapshotRow): ReplaySnapshotRow {
     parlayShare: round(row.parlayShare, 6),
     topMarketShare: round(row.topMarketShare, 6),
     stakeHhi: round(row.stakeHhi, 6),
+    longestWinStreak: row.longestWinStreak,
+    maxLimitShare: row.maxLimitShare,
+    toWinSizingShare: row.toWinSizingShare,
+    altLineShare: row.altLineShare,
+    positiveOddsMoveShare: row.positiveOddsMoveShare,
+    maxEventStack: row.maxEventStack,
+    patterns: row.patterns,
+    futureTickets: row.futureTickets,
     futureRisk: round(row.futureRisk, 2),
     futureProfit: round(row.futureProfit, 3),
     futureRoi: round(row.futureRoi, 6),
+    futurePositive: row.futurePositive,
+    observable: row.observable,
   };
 }
 
 function roundedSnapshotPrediction(row: SnapshotPlayerPredictionRow): SnapshotPlayerPredictionRow {
   return {
-    ...row,
+    playerId: row.playerId,
+    userId: row.userId,
+    agent: row.agent,
+    severity: row.severity,
+    patterns: row.patterns,
     predictedPositiveProb: round(row.predictedPositiveProb, 8),
     expectedLift: round(row.expectedLift, 8),
+    topDrivers: row.topDrivers,
+    tickets: row.tickets,
     profit: round(row.profit, 3),
     roi: round(row.roi, 6),
   };
@@ -1520,26 +1679,41 @@ function roundedSnapshotBacktest(
   row: SnapshotPredictionBacktestRow,
 ): SnapshotPredictionBacktestRow {
   return {
-    ...row,
+    cutoffIso: row.cutoffIso,
+    playerId: row.playerId,
+    severity: row.severity,
+    actualFuturePositive: row.actualFuturePositive,
     actualFutureRoi: round(row.actualFutureRoi, 6),
     predictedPositiveProb: round(row.predictedPositiveProb, 8),
+    patterns: row.patterns,
   };
 }
 
 function roundedClv(row: ClvRow): ClvRow {
   return {
-    ...row,
+    ticketId: row.ticketId,
+    betId: row.betId,
+    playerId: row.playerId,
+    eventId: row.eventId,
+    marketId: row.marketId,
+    period: row.period,
+    selection: row.selection,
     offeredOdds: round(row.offeredOdds, 4),
     closingOdds: round(row.closingOdds, 4),
     fairProb: round(row.fairProb, 6),
+    fairProbSource: row.fairProbSource,
     clv: round(row.clv, 6),
     expectedValue: round(row.expectedValue, 6),
+    snapshotSource: row.snapshotSource,
   };
 }
 
 function roundedPriceMovement(row: PriceMovementRow): PriceMovementRow {
   return {
-    ...row,
+    playerId: row.playerId,
+    userId: row.userId,
+    agent: row.agent,
+    legs: row.legs,
     avgMovement: round(row.avgMovement, 6),
     medianMovement: round(row.medianMovement, 6),
     positiveMovementShare: round(row.positiveMovementShare, 6),
@@ -1549,7 +1723,25 @@ function roundedPriceMovement(row: PriceMovementRow): PriceMovementRow {
 }
 
 function roundedRegistry(row: MarketRegistryRow): MarketRegistryRow {
-  return { ...row, coverageRate: round(row.coverageRate, 6) };
+  return {
+    ruleKey: row.ruleKey,
+    ruleFamily: row.ruleFamily,
+    supported: row.supported,
+    requires: row.requires,
+    notes: row.notes,
+    marketId: row.marketId,
+    description: row.description,
+    category: row.category,
+    behavior: row.behavior,
+    flags: row.flags,
+    observedLegs: row.observedLegs,
+    coveredLegs: row.coveredLegs,
+    coverageRate: round(row.coverageRate, 6),
+    mismatches: row.mismatches,
+    pushes: row.pushes,
+    skipped: row.skipped,
+    skipReasons: row.skipReasons,
+  };
 }
 
 export async function writeAuditOutputs(outputs: AuditOutputs): Promise<void> {
@@ -1596,6 +1788,13 @@ export async function writeAuditOutputs(outputs: AuditOutputs): Promise<void> {
   const dossiersDir = join(summary.outDir, 'dossiers');
   await mkdir(dossiersDir, { recursive: true });
 
+  const brandCandidateReport = buildBrandCandidateReport({
+    playerScores,
+    ppmReport,
+    fantasy402Report: outputs.fantasy402Report ?? null,
+    customerAuditReport: outputs.customerAuditReport ?? null,
+    generatedAt: summary.generatedAt,
+  });
   const playerRows = playerScores.map(roundedPlayer);
   const marketRows = marketScores.map(roundedMarket);
   const playerAlerts = playerRows.filter(
@@ -1978,6 +2177,7 @@ export async function writeAuditOutputs(outputs: AuditOutputs): Promise<void> {
     ...(outputs.customerAuditReport
       ? [writeCustomerAuditOutputs(summary.outDir, outputs.customerAuditReport)]
       : []),
+    writeBrandCoverageOutputs(summary.outDir, brandCandidateReport),
     ...(outputs.winnerBreakdownReport
       ? [writeWinnerBreakdownOutputs(summary.outDir, outputs.winnerBreakdownReport)]
       : []),

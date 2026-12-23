@@ -588,28 +588,53 @@ function parseRatioPair(raw: string): number {
 }
 
 function mergePpmLeg(base: PpmLeg, next: PpmLeg): PpmLeg {
-  const merged: PpmLeg = { ...base };
-  if (next.enriched50Col) {
-    merged.enriched50Col = true;
-    if (next.uncorrelatedOdds !== undefined) merged.uncorrelatedOdds = next.uncorrelatedOdds;
-    if (next.ipAddress) merged.ipAddress = next.ipAddress;
-    if (next.userGroupId) merged.userGroupId = next.userGroupId;
-    if (next.delay !== undefined) merged.delay = next.delay;
-    if (next.premium !== undefined) merged.premium = next.premium;
-    if (next.freeBet) merged.freeBet = next.freeBet;
-    if (next.wagerTypeCategory) merged.wagerTypeCategory = next.wagerTypeCategory;
-    if (next.propFigure) merged.propFigure = next.propFigure;
-    if (next.contestant) merged.contestant = next.contestant;
-    if (next.featuredBetId) merged.featuredBetId = next.featuredBetId;
-    if (next.featuredBetPrice) merged.featuredBetPrice = next.featuredBetPrice;
-    if (next.adminUser) merged.adminUser = next.adminUser;
-    if (next.disclaimer) merged.disclaimer = next.disclaimer;
-    if (next.teaserName) merged.teaserName = next.teaserName;
-    if (next.ifBet) merged.ifBet = next.ifBet;
-    if (next.openSpots !== undefined) merged.openSpots = next.openSpots;
-  }
-  if (next.isReversedCredit) merged.isReversedCredit = true;
-  return merged;
+  const enrich = Boolean(next.enriched50Col);
+  return {
+    id: base.id,
+    betGroup: base.betGroup,
+    ticket: base.ticket,
+    partner: base.partner,
+    playerId: base.playerId,
+    agent: base.agent,
+    profile: base.profile,
+    eventId: base.eventId,
+    sport: base.sport,
+    league: base.league,
+    eventDetails: base.eventDetails,
+    type: base.type,
+    market: base.market,
+    marketId: base.marketId,
+    period: base.period,
+    side: base.side,
+    figure: base.figure,
+    risk: base.risk,
+    toWin: base.toWin,
+    result: base.result,
+    ev: base.ev,
+    decimalOdds: base.decimalOdds,
+    betTime: base.betTime,
+    gradeTime: base.gradeTime,
+    state: base.state,
+    acceptType: base.acceptType,
+    uncorrelatedOdds: enrich && next.uncorrelatedOdds !== undefined ? next.uncorrelatedOdds : base.uncorrelatedOdds,
+    ipAddress: enrich && next.ipAddress ? next.ipAddress : base.ipAddress,
+    userGroupId: enrich && next.userGroupId ? next.userGroupId : base.userGroupId,
+    delay: enrich && next.delay !== undefined ? next.delay : base.delay,
+    premium: enrich && next.premium !== undefined ? next.premium : base.premium,
+    freeBet: enrich && next.freeBet ? next.freeBet : base.freeBet,
+    wagerTypeCategory: enrich && next.wagerTypeCategory ? next.wagerTypeCategory : base.wagerTypeCategory,
+    propFigure: enrich && next.propFigure ? next.propFigure : base.propFigure,
+    contestant: enrich && next.contestant ? next.contestant : base.contestant,
+    featuredBetId: enrich && next.featuredBetId ? next.featuredBetId : base.featuredBetId,
+    featuredBetPrice: enrich && next.featuredBetPrice ? next.featuredBetPrice : base.featuredBetPrice,
+    adminUser: enrich && next.adminUser ? next.adminUser : base.adminUser,
+    disclaimer: enrich && next.disclaimer ? next.disclaimer : base.disclaimer,
+    teaserName: enrich && next.teaserName ? next.teaserName : base.teaserName,
+    ifBet: enrich && next.ifBet ? next.ifBet : base.ifBet,
+    openSpots: enrich && next.openSpots !== undefined ? next.openSpots : base.openSpots,
+    isReversedCredit: next.isReversedCredit ? true : base.isReversedCredit,
+    enriched50Col: enrich ? true : base.enriched50Col,
+  };
 }
 
 function parseOfficialReports(
@@ -772,12 +797,12 @@ export async function loadPpmLegs(ppmDir: string | undefined): Promise<{
   const eventsFile = pickFile(/^ppm-events-.*\.csv$/i);
   const summaryFile = pickFile(/^ppm-summary-.*\.csv$/i);
   const openBetsFile = pickFile(/^ppm-open-bets-.*\.csv$/i);
-  const [playersCsv, eventsCsv, summaryCsv, openBetsCsv] = await Promise.all([
-    playersFile ? Bun.file(join(ppmDir, playersFile)).text() : Promise.resolve(null),
-    eventsFile ? Bun.file(join(ppmDir, eventsFile)).text() : Promise.resolve(null),
-    summaryFile ? Bun.file(join(ppmDir, summaryFile)).text() : Promise.resolve(null),
-    openBetsFile ? Bun.file(join(ppmDir, openBetsFile)).text() : Promise.resolve(null),
-  ]);
+  const { playersCsv, eventsCsv, summaryCsv, openBetsCsv } = await Promise.allKeyed({
+    playersCsv: playersFile ? Bun.file(join(ppmDir, playersFile)).text() : Promise.resolve(null),
+    eventsCsv: eventsFile ? Bun.file(join(ppmDir, eventsFile)).text() : Promise.resolve(null),
+    summaryCsv: summaryFile ? Bun.file(join(ppmDir, summaryFile)).text() : Promise.resolve(null),
+    openBetsCsv: openBetsFile ? Bun.file(join(ppmDir, openBetsFile)).text() : Promise.resolve(null),
+  });
   const officialReport = parseOfficialReports(playersCsv, eventsCsv, summaryCsv, openBetsCsv);
 
   return { legs: [...byId.values()], files: allBetCsvs.length, officialReport };

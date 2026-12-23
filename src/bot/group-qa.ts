@@ -186,13 +186,50 @@ export function removeConnectedGroup(
   return groups.filter((g) => g.chatId !== chatId);
 }
 
+function isWordCharCode(code: number): boolean {
+  return (
+    (code >= 48 && code <= 57) || // 0-9
+    (code >= 65 && code <= 90) || // A-Z
+    (code >= 97 && code <= 122) || // a-z
+    code === 95 // _
+  );
+}
+
+function hasBotMention(text: string, botUsername: string): boolean {
+  const needle = '@' + botUsername.toLowerCase();
+  const hay = text.toLowerCase();
+  let from = 0;
+  for (;;) {
+    const idx = hay.indexOf(needle, from);
+    if (idx < 0) return false;
+    const end = idx + needle.length;
+    if (end >= hay.length || !isWordCharCode(hay.charCodeAt(end))) return true;
+    from = end;
+  }
+}
+
 export function stripBotMention(text: string, botUsername?: string): string {
   if (!botUsername) return text.trim();
-  const escaped = botUsername.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return text
-    .replace(new RegExp(`@${escaped}\\b`, 'gi'), ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const needle = '@' + botUsername.toLowerCase();
+  const hay = text.toLowerCase();
+  let out = '';
+  let cursor = 0;
+  for (;;) {
+    const idx = hay.indexOf(needle, cursor);
+    if (idx < 0) {
+      out += text.slice(cursor);
+      break;
+    }
+    const end = idx + needle.length;
+    if (end >= hay.length || !isWordCharCode(hay.charCodeAt(end))) {
+      out += text.slice(cursor, idx) + ' ';
+      cursor = end;
+    } else {
+      out += text.slice(cursor, end);
+      cursor = end;
+    }
+  }
+  return out.replace(/\s+/g, ' ').trim();
 }
 
 export function isGroupChatType(chatType?: string): boolean {
@@ -228,10 +265,7 @@ export function shouldHandleGroupMessage(params: {
 
   // Direct mention or reply to bot
   if (isReplyToBot) return true;
-  if (botUsername) {
-    const escaped = botUsername.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    if (new RegExp(`@${escaped}\\b`, 'i').test(trimmed)) return true;
-  }
+  if (botUsername && hasBotMention(trimmed, botUsername)) return true;
 
   if (qaMode === 'mentions') return false;
 

@@ -30,6 +30,9 @@ import type { ClvReport, PriceMovementRow } from './clv.ts';
 import type { BetlogMetaReport, ThrottleStatus } from './betlog-meta.ts';
 import type { MicrostructureReport } from './microstructure.ts';
 import type { PpmReport } from './ppm.ts';
+import type { Fantasy402Report } from './fantasy402.ts';
+import type { CustomerAuditReport } from './customer-audit.ts';
+import { buildBrandCandidateReport } from './brand-candidates.ts';
 import type { ProfilingReport } from './profiling-engine.ts';
 import type { SettlementOracleResult } from './settlement-oracle.ts';
 import type { MarketRegistryRow, MarketRegistrySummary } from './market-registry.ts';
@@ -82,6 +85,8 @@ export interface HtmlReportData {
   clvReport?: ClvReport;
   priceMovement?: PriceMovementRow[];
   ppmReport?: PpmReport | null;
+  fantasy402Report?: Fantasy402Report;
+  customerAuditReport?: CustomerAuditReport;
   profilingReport?: ProfilingReport;
   microstructureReport?: MicrostructureReport;
   betlogMetaReport?: BetlogMetaReport;
@@ -3091,6 +3096,8 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     clvReport,
     priceMovement = [],
     ppmReport = null,
+    fantasy402Report,
+    customerAuditReport,
     profilingReport,
     microstructureReport,
     betlogMetaReport,
@@ -3124,6 +3131,94 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
   const playerById = new Map(playerScores.map((p) => [p.playerId, p]));
   const marketAlerts = marketScores.filter((score) => score.severity !== 'none');
   const flaggedAgents = agentSummary.filter((row) => row.flaggedPlayers > 0);
+  const brandCoverage = buildBrandCandidateReport({
+    playerScores,
+    ppmReport,
+    fantasy402Report: fantasy402Report ?? null,
+    customerAuditReport: customerAuditReport ?? null,
+    generatedAt: summary.generatedAt,
+  });
+  const brandCardsHtml =
+    '<div class="cards">' +
+    brandCoverage.brands
+      .map(
+        (b) =>
+          '<div class="card" style="border-left:4px solid ' +
+          b.brand.accent +
+          '"><span class="card-label">' +
+          htmlEscape(b.brand.emoji + ' ' + b.brand.label) +
+          ' <span class="pill" style="color:' +
+          b.brand.accent +
+          ';border-color:' +
+          b.brand.accent +
+          ';background:' +
+          b.brand.badgeBg +
+          '">' +
+          htmlEscape(b.brand.shortTag) +
+          '</span></span><b>' +
+          b.customersPresent.toLocaleString('en-US') +
+          '</b><span class="card-sub">customers present · ' +
+          b.customerTiers.high +
+          ' high / ' +
+          b.customerTiers.medium +
+          ' medium / ' +
+          b.customerTiers.watch +
+          ' watch</span><span class="card-sub">' +
+          b.candidates +
+          ' candidates (' +
+          b.candidateTiers.high +
+          'H/' +
+          b.candidateTiers.medium +
+          'M/' +
+          b.candidateTiers.low +
+          'L/' +
+          b.candidateTiers.watch +
+          'W) · ' +
+          (b.settledDataAvailable ? 'settled screen' : 'open-only') +
+          '</span><span class="card-sub">' +
+          htmlEscape(b.channel) +
+          ' · ' +
+          htmlEscape(b.note) +
+          '</span></div>',
+      )
+      .join('') +
+    '</div>';
+  const brandCandidateRows: TableRow[] = brandCoverage.candidates.map((c) => {
+    const playerHtml =
+      c.domain === 'gsbuilder'
+        ? ppmPlayerLink(c.playerId)
+        : c.domain === 'gslive'
+          ? playerLink(c.playerId, dossierSet)
+          : '<code>' + htmlEscape(c.playerId) + '</code>';
+    const activity = c.tickets > 0 ? c.tickets + 'T' : c.legs + 'L';
+    const exposure =
+      c.settledData === 'true'
+        ? moneySigned(c.profitUsd) + ' / ' + money(c.riskUsd) + ' risk'
+        : money(c.openRiskUsd) + ' open';
+    return {
+      attrs: { 'data-severity': c.severity },
+      cells: [
+        cell(c.brandShortTag, {
+          rawHtml:
+            '<span class="pill" style="color:' +
+            c.brandAccent +
+            ';border-color:' +
+            c.brandAccent +
+            '">' +
+            htmlEscape(c.brandEmoji + ' ' + c.brandShortTag) +
+            '</span>',
+        }),
+        cell(c.channel),
+        cell(c.playerId, { rawHtml: playerHtml }),
+        cell(c.agent),
+        cell(c.severity, { rawHtml: severityBadge(c.severity) }),
+        cell(c.score.toFixed(2), { numeric: true, sortValue: c.score }),
+        cell(activity, { numeric: true }),
+        cell(exposure, { numeric: true }),
+        cell(c.flags, { rawHtml: c.flags ? flagPills(c.flags) : '<span class="muted">—</span>' }),
+      ],
+    };
+  });
 
   const highAlerts = playerAlerts.filter((p) => p.severity === 'high').length;
   const medAlerts = playerAlerts.filter((p) => p.severity === 'medium').length;
@@ -4840,7 +4935,34 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
       : []),
 
     '<section id="candidates"><h2>Winning-player candidates</h2>',
-    '<p class="section-desc">Profitable players exceeding conservative break-even Z-score / CUSUM thresholds with Benjamini–Hochberg FDR control. Click any column header to sort or player ID to open their dossier.</p>',
+    '<p class="section-desc"><b>Cross-brand coverage:</b> every domain adapter is included and rendered with the shared <code>AUDIT_DOMAIN_BRANDING</code> brand map. gsLive and gsBuilder use settled ticket/leg statistical screens; Fantasy402 adds open-ticker routing/integrity flags only (no fabricated settled W/L).</p>',
+    brandCardsHtml,
+    '<h3 style="margin-top:18px">Cross-brand candidate screen</h3>',
+    '<p class="section-desc">Unified candidates by channel / brand / domain. Sort by any column or filter by severity. The gsLive table below retains the full statistical detail.</p>',
+    tableToolbar('tbl-brand-candidates', {
+      placeholder: 'Search brand, channel, player, flag…',
+      filters: ['All', 'High', 'Medium', 'Low', 'Watch'],
+      filterAttr: 'data-severity',
+      total: brandCandidateRows.length,
+    }),
+    renderTable(
+      'tbl-brand-candidates',
+      [
+        { label: 'Brand' },
+        { label: 'Channel' },
+        { label: 'Player' },
+        { label: 'Agent' },
+        { label: 'Severity' },
+        { label: 'Score', numeric: true },
+        { label: 'Activity', numeric: true },
+        { label: 'Exposure / P&L', numeric: true },
+        { label: 'Flags' },
+      ],
+      brandCandidateRows,
+      { emptyText: 'No cross-brand candidates generated.' },
+    ),
+    '<h3 style="margin-top:18px">gsLive statistical candidate detail</h3>',
+    '<p class="section-desc">Profitable gsLive players exceeding conservative break-even Z-score / CUSUM thresholds with Benjamini–Hochberg FDR control. Click any column header to sort or player ID to open their dossier.</p>',
     tableToolbar('tbl-candidates', {
       placeholder: 'Search player, flag…',
       filters: ['All', 'High', 'Medium', 'Low'],

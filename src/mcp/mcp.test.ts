@@ -1202,4 +1202,48 @@ describe('MCP CLI', () => {
     });
     expect(mcpStatusView(effectiveServer).statusDetail).toContain('Set TOKEN');
   });
+
+  test('HttpMcpClient uses Bun.FetchSession over live HTTP and supports using/Symbol.dispose', async () => {
+    const server = Bun.serve({
+      port: 0,
+      routes: {
+        '/mcp': {
+          POST: async (req) => {
+            const body = (await req.json()) as { id?: number; method: string };
+            if (body.method === 'initialize') {
+              return Response.json(
+                {
+                  jsonrpc: '2.0',
+                  id: body.id,
+                  result: {
+                    protocolVersion: '2025-03-26',
+                    capabilities: {},
+                    serverInfo: { name: 'session-test', version: '1.0.0' },
+                  },
+                },
+                { headers: { 'mcp-session-id': 'sess-fetch-1' } },
+              );
+            }
+            if (body.method === 'notifications/initialized') {
+              return new Response(null, { status: 202 });
+            }
+            return Response.json({
+              jsonrpc: '2.0',
+              id: body.id,
+              result: { tools: [{ name: 'ping_tool', description: 'Ping' }] },
+            });
+          },
+        },
+      },
+      fetch: () => new Response('Not Found', { status: 404 }),
+    });
+
+    try {
+      using client = createMcpClient(httpServer({ url: server.url.origin + '/mcp' }));
+      const tools = await client.listTools();
+      expect(tools.map((t) => t.name)).toEqual(['ping_tool']);
+    } finally {
+      await server.stop(true);
+    }
+  });
 });

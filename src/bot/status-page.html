@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Securereview Live Status — Bun 1.5 HTML Route</title>
+  <style>
+    :root { color-scheme: dark; --bg: #070b14; --panel: #0f172a; --line: #1e293b; --text: #e5e7eb; --muted: #94a3b8; --ok: #34d399; --accent: #60a5fa; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, -apple-system, sans-serif; }
+    .wrap { max-width: 860px; margin: 0 auto; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #1e293b; color: var(--text); }
+    .pill-ok { background: #052e16; color: #86efac; border: 1px solid #166534; }
+    a.btn { display: inline-block; padding: 7px 12px; border-radius: 8px; background: #1e293b; color: var(--accent); text-decoration: none; font-weight: 600; font-size: 12.5px; }
+    a.btn:hover { background: #26354d; }
+    pre { background: #090e1a; border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow-x: auto; font-size: 12px; color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="card">
+      <div class="row">
+        <h1 style="margin:0;font-size:22px">Securereview Live Status</h1>
+        <span class="pill pill-ok" id="ws-badge">Connecting…</span>
+        <span class="pill" id="env-badge">Bun 1.5 HTML Route</span>
+      </div>
+      <p style="color:var(--muted);margin:8px 0 12px">
+        Served via native Bun 1.5 HTML import (<code>import statusPage from './status-page.html'</code>) with automatic TS/CSS bundling and production minification.
+      </p>
+      <div class="row">
+        <a class="btn" href="/">Mini App</a>
+        <a class="btn" href="/reports/index.html">Audit Dashboard</a>
+        <a class="btn" href="/reports/latest.zip">Download ZIP Bundle</a>
+        <a class="btn" href="/brand/showcase">Brand Showcase</a>
+      </div>
+    </div>
+    <div class="card">
+      <h2 style="margin:0 0 8px;font-size:16px">Live WebSocket (<code>/ws</code> + <code>ws.subscriptions</code>)</h2>
+      <pre id="ws-log">Connecting to /ws…</pre>
+    </div>
+  </main>
+  <script type="module" src="./status-page.ts"></script>
+</body>
+</html>

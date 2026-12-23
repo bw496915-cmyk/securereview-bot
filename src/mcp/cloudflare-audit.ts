@@ -2,6 +2,7 @@ import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { callBookdeskOpsTool, callMcpTool, extractMcpText } from './client.ts';
 import { findMcpServer } from './registry.ts';
 import type { McpEnv } from './types.ts';
@@ -135,8 +136,14 @@ export const DEFAULT_CORS_ORIGIN_HOSTS: readonly string[] = [
   'www.bookdeskops.com',
 ];
 
+const CLOUDFLARE_AUDIT_META = import.meta as { dir?: string; dirname?: string; url?: string };
+const CLOUDFLARE_AUDIT_DIR =
+  CLOUDFLARE_AUDIT_META.dir ??
+  CLOUDFLARE_AUDIT_META.dirname ??
+  (CLOUDFLARE_AUDIT_META.url ? dirname(fileURLToPath(CLOUDFLARE_AUDIT_META.url)) : process.cwd());
+
 export const DEFAULT_CACHED_INVENTORY_PATH = resolve(
-  import.meta.dir,
+  CLOUDFLARE_AUDIT_DIR,
   '..',
   '..',
   'data',
@@ -754,15 +761,15 @@ export async function fetchCloudflareInventoryViaRest(options: {
   const resultArray = (env: Record<string, unknown>): Record<string, unknown>[] =>
     Array.isArray(env.result) ? env.result.filter(isRecord) : [];
 
-  const [zonesEnv, wdEnv, tunEnv, appsEnv, pagesEnv] = await Promise.all([
-    request('/zones', { per_page: 50 }),
-    request(`/accounts/${options.accountId}/workers/domains`).catch(() => ({ result: [] })),
-    request(`/accounts/${options.accountId}/cfd_tunnel`).catch(() => ({ result: [] })),
-    request(`/accounts/${options.accountId}/access/apps`, { per_page: 100 }).catch(() => ({
+  const { zonesEnv, wdEnv, tunEnv, appsEnv, pagesEnv } = await Promise.allKeyed({
+    zonesEnv: request('/zones', { per_page: 50 }),
+    wdEnv: request(`/accounts/${options.accountId}/workers/domains`).catch(() => ({ result: [] })),
+    tunEnv: request(`/accounts/${options.accountId}/cfd_tunnel`).catch(() => ({ result: [] })),
+    appsEnv: request(`/accounts/${options.accountId}/access/apps`, { per_page: 100 }).catch(() => ({
       result: [],
     })),
-    request(`/accounts/${options.accountId}/pages/projects`).catch(() => ({ result: [] })),
-  ]);
+    pagesEnv: request(`/accounts/${options.accountId}/pages/projects`).catch(() => ({ result: [] })),
+  });
 
   const zones = resultArray(zonesEnv).map((z) => ({
     id: strOf(z.id),

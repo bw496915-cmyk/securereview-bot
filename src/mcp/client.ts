@@ -83,6 +83,7 @@ export interface McpClient {
   listTools(): Promise<McpToolDefinition[]>;
   callTool(name: string, args?: Record<string, unknown>): Promise<McpCallResult>;
   close(): void;
+  [Symbol.dispose](): void;
 }
 
 abstract class BaseMcpClient implements McpClient {
@@ -97,6 +98,10 @@ abstract class BaseMcpClient implements McpClient {
   ): Promise<unknown>;
 
   abstract close(): void;
+
+  [Symbol.dispose](): void {
+    this.close();
+  }
 
   async initialize(): Promise<McpInitializeResult> {
     if (this.initialized && this.initResult) return this.initResult;
@@ -155,10 +160,12 @@ abstract class BaseMcpClient implements McpClient {
 }
 
 const TRANSIENT_HTTP_STATUSES = new Set([429, 502, 503, 504]);
+const NATIVE_MCP_FETCH = globalThis.fetch;
 
 class HttpMcpClient extends BaseMcpClient {
   private readonly server: McpServerConnection;
-  private readonly fetchImpl: typeof fetch;
+  private readonly customFetch: typeof fetch | null;
+  private readonly httpSession: Bun.FetchSession | null;
   private readonly timeoutMs: number;
   private readonly maxRetries: number;
   private readonly retryDelayMs: number;
@@ -167,10 +174,21 @@ class HttpMcpClient extends BaseMcpClient {
   constructor(server: McpServerConnection, options: McpClientOptions = {}) {
     super();
     this.server = server;
-    this.fetchImpl = options.fetch ?? fetch;
+    this.customFetch = options.fetch ?? null;
+    this.httpSession =
+      !options.fetch && typeof Bun !== 'undefined' && typeof Bun.FetchSession === 'function'
+        ? new Bun.FetchSession()
+        : null;
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.maxRetries = Math.max(0, Math.min(3, options.retries ?? 1));
     this.retryDelayMs = Math.max(0, Math.min(5000, options.retryDelayMs ?? 150));
+  }
+
+  private doFetch(url: string, init: RequestInit): Promise<Response> {
+    if (this.customFetch) return this.customFetch(url, init);
+    if (globalThis.fetch !== NATIVE_MCP_FETCH) return globalThis.fetch(url, init);
+    if (this.httpSession) return this.httpSession.fetch(url, init);
+    return fetch(url, init);
   }
 
   private async sendOnce(method: string, message: JsonRpcRequestMessage): Promise<Response> {
@@ -186,7 +204,7 @@ class HttpMcpClient extends BaseMcpClient {
     while (true) {
       let res: Response;
       try {
-        res = await this.fetchImpl(this.server.url ?? '', {
+        res = await this.doFetch(this.server.url ?? '', {
           method: 'POST',
           headers,
           body: JSON.stringify(message),
@@ -299,6 +317,7 @@ class HttpMcpClient extends BaseMcpClient {
 
   close(): void {
     this.sessionId = '';
+    this.httpSession?.close();
   }
 }
 
@@ -330,7 +349,7 @@ class StdioMcpClient extends BaseMcpClient {
     const args = this.server.args ?? [];
     const childEnv: Record<string, string> = {};
     for (const [key, value] of Object.entries(process.env)) {
-      if (value !== undefined) childEnv[key] = value;
+      if (typeof value === 'string') childEnv[key] = value;
     }
     Object.assign(childEnv, this.server.env ?? {});
     const proc = Bun.spawn([command, ...args], {

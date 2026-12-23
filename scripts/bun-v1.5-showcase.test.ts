@@ -16,6 +16,13 @@ describe('Bun v1.5 feature showcase', () => {
     expect(result.extractedText).toBe('Hello from Bun 1.5 zip!');
     expect(result.traceId).toBe('bun-1.5-trace');
     expect(result.tracePath).toBe('/health');
+    expect(result.routes).toEqual({
+      staticHealth: 'OK',
+      precedence: 'me',
+      param: 'Ada Lovelace',
+      wildcard: 'a/b.txt',
+      fallbackStatus: 404,
+    });
     expect(result.sqlAnswer).toBe(42);
     expect(result.extglobMatchesIndex).toBe(true);
     expect(result.extglobSkipsTest).toBe(false);
