@@ -1,6 +1,23 @@
-import type { DomainAdapter } from './domain-adapters/types.ts';
+import {
+  type BrandingContrastReport,
+  type BrandingContrastViolation,
+  contrastRatio,
+  type DomainAdapter,
+  MIN_BRAND_CONTRAST_AA,
+  relativeLuminance,
+  validateBrandingContrast,
+} from './domain-adapters/types.ts';
 import { rgbChannels } from './domain-art.ts';
 import { AUDIT_DOMAIN_ADAPTER_LIST, AUDIT_DOMAIN_BRANDING } from './domains.ts';
+
+export {
+  MIN_BRAND_CONTRAST_AA,
+  contrastRatio,
+  relativeLuminance,
+  validateBrandingContrast,
+  type BrandingContrastReport,
+  type BrandingContrastViolation,
+};
 
 export interface AccentPairDistance {
   readonly domainA: string;
@@ -76,6 +93,13 @@ export function auditBrandingCollisions(
       issues.push(`Accent hex collision "${accent}" shared by ${prevAccent} and ${id}`);
     }
     seenAccents.set(accent, id);
+
+    const contrast = validateBrandingContrast(adapter.branding);
+    for (const v of contrast.violations) {
+      issues.push(
+        `Contrast violation for ${id} (${v.pair}: ${v.foreground} on ${v.background} is ${v.ratio}:1 < ${v.threshold}:1)`,
+      );
+    }
   }
 
   const pairs: AccentPairDistance[] = [];

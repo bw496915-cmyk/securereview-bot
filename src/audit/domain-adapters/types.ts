@@ -28,6 +28,82 @@ export function normalizeAccentHexInput(input: string): HexColor | null {
   return isHexColor(hex) ? hex : null;
 }
 
+/** WCAG 2.1 AA minimum contrast ratio for normal text. */
+export const MIN_BRAND_CONTRAST_AA = 4.5;
+
+/** WCAG relative luminance from linearized sRGB channels. */
+export function relativeLuminance(hex: string): number {
+  const c = Bun.color(hex, '{rgb}');
+  if (!c) throw new Error(`Invalid color hex: ${hex}`);
+  const lin = (v: number) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+}
+
+/** WCAG contrast ratio in range [1, 21]. */
+export function contrastRatio(a: string, b: string): number {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+export interface BrandingContrastViolation {
+  readonly pair: 'textOnAccent/accent' | 'badgeText/badgeBg';
+  readonly foreground: HexColor;
+  readonly background: HexColor;
+  readonly ratio: number;
+  readonly threshold: number;
+}
+
+export interface BrandingContrastReport {
+  readonly ok: boolean;
+  readonly textOnAccentRatio: number;
+  readonly badgeRatio: number;
+  readonly violations: readonly BrandingContrastViolation[];
+}
+
+/**
+ * Validates that a domain's branding palette meets WCAG AA (>= 4.5:1)
+ * for both `textOnAccent` on `accent` and `badgeText` on `badgeBg`.
+ */
+export function validateBrandingContrast(
+  branding: Pick<DomainBranding, 'accent' | 'textOnAccent' | 'badgeBg' | 'badgeText'>,
+  threshold = MIN_BRAND_CONTRAST_AA,
+): BrandingContrastReport {
+  const textOnAccentRatio =
+    Math.round(contrastRatio(branding.textOnAccent, branding.accent) * 100) / 100;
+  const badgeRatio = Math.round(contrastRatio(branding.badgeText, branding.badgeBg) * 100) / 100;
+  const violations: BrandingContrastViolation[] = [];
+
+  if (textOnAccentRatio < threshold) {
+    violations.push({
+      pair: 'textOnAccent/accent',
+      foreground: branding.textOnAccent,
+      background: branding.accent,
+      ratio: textOnAccentRatio,
+      threshold,
+    });
+  }
+  if (badgeRatio < threshold) {
+    violations.push({
+      pair: 'badgeText/badgeBg',
+      foreground: branding.badgeText,
+      background: branding.badgeBg,
+      ratio: badgeRatio,
+      threshold,
+    });
+  }
+
+  return {
+    ok: violations.length === 0,
+    textOnAccentRatio,
+    badgeRatio,
+    violations,
+  };
+}
+
 export const DEFAULT_DOMAIN_ICON_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 22 12 12 22 2 12 12 2"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg>';
 

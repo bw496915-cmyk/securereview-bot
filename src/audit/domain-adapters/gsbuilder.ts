@@ -22,7 +22,7 @@ export const gsbuilderAdapter = {
     surface: '#24133d',
     badgeBg: '#3b0764',
     badgeText: '#e9d5ff',
-    textOnAccent: '#ffffff',
+    textOnAccent: '#090214',
     shortTag: 'PREMATCH',
     tagline: 'PPM props, parlays & +EV qualification channels',
     iconSvg:

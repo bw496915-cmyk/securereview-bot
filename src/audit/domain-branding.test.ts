@@ -8,6 +8,7 @@ import {
 } from '../../scripts/new-domain.ts';
 import { createMiniAppFetchHandler } from '../bot/webapp.ts';
 import { loadTestStore } from '../test-support/test-store.ts';
+import { auditBrandingCollisions, validateBrandingContrast } from './branding-audit.ts';
 import {
   AUDIT_DOMAIN_ADAPTER_LIST,
   AUDIT_DOMAIN_BRANDING,
@@ -15,6 +16,7 @@ import {
   getDomainBranding,
   isHexColor,
   renderDomainIcon,
+  resolveDomainBranding,
 } from './domains.ts';
 
 describe('typed domain branding', () => {
@@ -93,5 +95,36 @@ describe('typed domain branding', () => {
     const html = await htmlRes.text();
     expect(html).toContain('safeHex');
     expect(html).toContain('d.branding');
+  });
+
+  test('WCAG AA contrast validation enforces >= 4.5:1 on all adapters and rejects low-contrast palettes', () => {
+    for (const adapter of AUDIT_DOMAIN_ADAPTER_LIST) {
+      const report = validateBrandingContrast(adapter.branding);
+      expect(report.ok).toBe(true);
+      expect(report.textOnAccentRatio).toBeGreaterThanOrEqual(4.5);
+      expect(report.badgeRatio).toBeGreaterThanOrEqual(4.5);
+      expect(report.violations).toEqual([]);
+    }
+    expect(auditBrandingCollisions().ok).toBe(true);
+
+    // Low-contrast palette fails validation and throws in resolveDomainBranding
+    const badAdapter = {
+      ...AUDIT_DOMAIN_ADAPTER_LIST[0]!,
+      branding: {
+        ...AUDIT_DOMAIN_ADAPTER_LIST[0]!.branding,
+        accent: '#a855f7' as const,
+        textOnAccent: '#ffffff' as const,
+      },
+    };
+    const badReport = validateBrandingContrast(badAdapter.branding);
+    expect(badReport.ok).toBe(false);
+    expect(badReport.violations[0]?.pair).toBe('textOnAccent/accent');
+    expect(() => resolveDomainBranding(badAdapter)).toThrow('WCAG AA contrast');
+
+    // Scaffolded palettes always satisfy WCAG AA across dark, mid, and light accents
+    for (const hex of ['#112233', '#3b82f6', '#a855f7', '#ff8800', '#ffff00']) {
+      const derived = buildScaffoldBranding('TestDomain', hex);
+      expect(validateBrandingContrast(derived).ok).toBe(true);
+    }
   });
 });

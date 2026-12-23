@@ -3,10 +3,13 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import {
+  contrastRatio,
   DEFAULT_DOMAIN_ICON_SVG,
   type DomainBranding,
   type HexColor,
+  MIN_BRAND_CONTRAST_AA,
   normalizeAccentHexInput,
+  validateBrandingContrast,
 } from '../src/audit/domain-adapters/types.ts';
 
 export { normalizeAccentHexInput } from '../src/audit/domain-adapters/types.ts';
@@ -76,23 +79,41 @@ export function buildScaffoldBranding(label: string, accentInput?: string): Doma
       'Invalid --accent color "' + raw + '". Expected #RGB or #RRGGBB hex (e.g. #f00 -> #ff0000).',
     );
   }
-  const [r, g, b] = parseHexChannels(accent);
-  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  const surface = blendWithBase(accent, 0.18);
+  const badgeBg = blendWithBase(accent, 0.3);
+  const badgeText: HexColor =
+    contrastRatio(accent, badgeBg) >= MIN_BRAND_CONTRAST_AA
+      ? accent
+      : contrastRatio(blendWithBase(accent, 0.25, '#ffffff'), badgeBg) >= MIN_BRAND_CONTRAST_AA
+        ? blendWithBase(accent, 0.25, '#ffffff')
+        : '#f8fafc';
+  const textOnAccent: HexColor =
+    contrastRatio('#0b1220', accent) >= contrastRatio('#ffffff', accent) ? '#0b1220' : '#ffffff';
   const cleanTag =
     label
       .replace(/[^a-z0-9]/gi, '')
       .toUpperCase()
       .slice(0, 10) || 'DOMAIN';
-  return {
+  const branding: DomainBranding = {
     accent,
-    surface: blendWithBase(accent, 0.18),
-    badgeBg: blendWithBase(accent, 0.3),
-    badgeText: accent,
-    textOnAccent: lum > 0.55 ? '#0b1220' : '#ffffff',
+    surface,
+    badgeBg,
+    badgeText,
+    textOnAccent,
     shortTag: cleanTag,
     tagline: label + ' domain integrity & audit stream',
     iconSvg: DEFAULT_DOMAIN_ICON_SVG,
   };
+  const contrast = validateBrandingContrast(branding);
+  if (!contrast.ok) {
+    const details = contrast.violations
+      .map(
+        (v) => `${v.pair} (${v.foreground} on ${v.background} = ${v.ratio}:1 < ${v.threshold}:1)`,
+      )
+      .join('; ');
+    throw new Error(`Derived branding for "${label}" failed WCAG AA contrast: ${details}`);
+  }
+  return branding;
 }
 
 function renderAdapterSource(

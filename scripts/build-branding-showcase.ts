@@ -4,7 +4,11 @@ import { join, resolve } from 'node:path';
 import {
   auditBrandingCollisions,
   buildNamespacedBrandCssVars,
+  contrastRatio,
+  relativeLuminance,
 } from '../src/audit/branding-audit.ts';
+
+export { contrastRatio, relativeLuminance };
 import { renderAppIconImage, renderDomainBadgeImage } from '../src/audit/domain-art.ts';
 import { AUDIT_DOMAIN_BRANDING } from '../src/audit/domains.ts';
 import type { ResolvedDomainBranding } from '../src/audit/domains.ts';
@@ -18,24 +22,6 @@ function esc(s: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
-}
-
-/** WCAG relative luminance from linearized sRGB channels. */
-export function relativeLuminance(hex: string): number {
-  const c = Bun.color(hex, '{rgb}');
-  if (!c) throw new Error(`Invalid color hex: ${hex}`);
-  const lin = (v: number) => {
-    const s = v / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
-}
-
-/** WCAG contrast ratio in range [1, 21]. */
-export function contrastRatio(a: string, b: string): number {
-  const la = relativeLuminance(a);
-  const lb = relativeLuminance(b);
-  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
 interface EncodedBadgeSet {

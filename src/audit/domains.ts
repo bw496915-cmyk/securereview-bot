@@ -18,6 +18,7 @@ import {
   type DomainSnapshotContext,
   type HexColor,
   type ResolvedDomainBranding,
+  validateBrandingContrast,
 } from './domain-adapters/types.ts';
 import type { AuditDomainRollup } from './types.ts';
 // @domain-adapter-imports:end
@@ -60,6 +61,15 @@ export const AUDIT_DOMAIN_LIST: readonly AuditDomainSpec<AuditDomainId>[] =
 
 export function resolveDomainBranding(adapter: DomainAdapter): ResolvedDomainBranding {
   const b = adapter.branding;
+  const contrast = validateBrandingContrast(b);
+  if (!contrast.ok) {
+    const details = contrast.violations
+      .map(
+        (v) => `${v.pair} (${v.foreground} on ${v.background} = ${v.ratio}:1 < ${v.threshold}:1)`,
+      )
+      .join('; ');
+    throw new Error(`Domain "${adapter.spec.id}" branding failed WCAG AA contrast: ${details}`);
+  }
   return {
     ...b,
     domain: adapter.spec.id,

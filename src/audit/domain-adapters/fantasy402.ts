@@ -26,7 +26,7 @@ export const fantasy402Adapter = {
     surface: '#0d2547',
     badgeBg: '#1e3a8a',
     badgeText: '#bfdbfe',
-    textOnAccent: '#ffffff',
+    textOnAccent: '#041126',
     shortTag: 'F402',
     tagline: 'Buckeye live ticker, open liability & writer flow',
     iconSvg:
