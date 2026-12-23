@@ -81,6 +81,18 @@ export interface PpmOfficialReportSnapshot {
   openBetGroups: PpmOpenBetRow[];
 }
 
+export const PPM_QUALIFICATION_CHANNEL_KEYS = [
+  'stat_edge',
+  'near_threshold_z',
+  'low_leg_high_z',
+  'high_persistent_profit',
+  'ev_hunter',
+  'gslive_flagged_overlap',
+  'syndicate_linked_peer',
+] as const;
+
+export type PpmQualificationChannel = (typeof PPM_QUALIFICATION_CHANNEL_KEYS)[number];
+
 export interface PpmQualificationChannelMeta {
   readonly label: string;
   readonly maxSeverity: 'high' | 'medium' | 'low' | 'watch';
@@ -88,7 +100,10 @@ export interface PpmQualificationChannelMeta {
 }
 
 /** Single source of truth for gsBuilder (PPM) player qualification trigger tags. */
-export const PPM_QUALIFICATION_CHANNELS: Record<string, PpmQualificationChannelMeta> = {
+export const PPM_QUALIFICATION_CHANNELS: Record<
+  PpmQualificationChannel,
+  PpmQualificationChannelMeta
+> = {
   stat_edge: {
     label: 'Stat Edge',
     maxSeverity: 'high',
@@ -125,6 +140,40 @@ export const PPM_QUALIFICATION_CHANNELS: Record<string, PpmQualificationChannelM
     rule: 'Promoted post-linkage via dedicated IP match or tight co-bet sync to a sharp',
   },
 };
+
+export function parsePpmQualificationChannels(raw: string): string[] {
+  if (!raw.trim()) return [];
+  return raw
+    .split(/[,;|]+/)
+    .map((tag) => tag.trim())
+    .filter(Boolean);
+}
+
+export function isPpmQualificationChannel(tag: string): tag is PpmQualificationChannel {
+  return Object.hasOwn(PPM_QUALIFICATION_CHANNELS, tag);
+}
+
+/** Counts how many players matched each known PPM qualification trigger (per-player deduped). */
+export function countPpmQualificationChannels(
+  players: readonly { qualificationChannels: string }[],
+): Record<PpmQualificationChannel, number> {
+  const counts: Record<PpmQualificationChannel, number> = {
+    stat_edge: 0,
+    near_threshold_z: 0,
+    low_leg_high_z: 0,
+    high_persistent_profit: 0,
+    ev_hunter: 0,
+    gslive_flagged_overlap: 0,
+    syndicate_linked_peer: 0,
+  };
+  for (const player of players) {
+    const seen = new Set(parsePpmQualificationChannels(player.qualificationChannels));
+    for (const tag of seen) {
+      if (isPpmQualificationChannel(tag)) counts[tag] += 1;
+    }
+  }
+  return counts;
+}
 
 export interface PpmPlayerScoreRow {
   playerId: string;

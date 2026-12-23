@@ -29,7 +29,14 @@ import {
   type PatternCooccurrenceRow,
   type PlayerPatternRow,
 } from './patterns.ts';
-import { PPM_QUALIFICATION_CHANNELS, type PpmReport } from './ppm.ts';
+import {
+  countPpmQualificationChannels,
+  isPpmQualificationChannel,
+  parsePpmQualificationChannels,
+  PPM_QUALIFICATION_CHANNEL_KEYS,
+  PPM_QUALIFICATION_CHANNELS,
+  type PpmReport,
+} from './ppm.ts';
 import type {
   LogisticModel,
   PatternModel,
@@ -292,14 +299,12 @@ function severityBadge(severity: string): string {
   return '<span class="badge state-pill" data-state="' + state + '">' + safe + '</span>';
 }
 
-function ppmTriggerPills(raw: string): string {
-  if (!raw.trim()) return '<span class="muted">—</span>';
-  return raw
-    .split(/[,;|]+/)
-    .map((t) => t.trim())
-    .filter(Boolean)
+export function ppmTriggerPills(raw: string): string {
+  const tags = parsePpmQualificationChannels(raw);
+  if (tags.length === 0) return '<span class="muted">—</span>';
+  return tags
     .map((tag) => {
-      const meta = PPM_QUALIFICATION_CHANNELS[tag];
+      const meta = isPpmQualificationChannel(tag) ? PPM_QUALIFICATION_CHANNELS[tag] : undefined;
       const title = meta ? `${tag} (${meta.maxSeverity}): ${meta.rule}` : tag;
       return (
         '<span class="pill" title="' +
@@ -312,37 +317,32 @@ function ppmTriggerPills(raw: string): string {
     .join(' ');
 }
 
-function renderPpmTriggerLegend(players: readonly { qualificationChannels: string }[]): string {
-  const counts = new Map<string, number>();
-  for (const p of players) {
-    for (const tag of p.qualificationChannels
-      .split(/[,;|]+/)
-      .map((s) => s.trim())
-      .filter(Boolean)) {
-      counts.set(tag, (counts.get(tag) ?? 0) + 1);
-    }
-  }
-  const items = Object.entries(PPM_QUALIFICATION_CHANNELS)
-    .map(([tag, meta]) => {
-      const n = counts.get(tag) ?? 0;
-      return (
-        '<div class="kv-row" style="gap:10px"><span><span class="pill">' +
-        htmlEscape(meta.label) +
-        '</span> <code>' +
-        htmlEscape(tag) +
-        '</code> <span class="muted">(' +
-        n +
-        ' · max ' +
-        htmlEscape(meta.maxSeverity) +
-        ')</span></span><span class="muted" style="font-size:12px">' +
-        htmlEscape(meta.rule) +
-        '</span></div>'
-      );
-    })
-    .join('');
+export function renderPpmTriggerLegend(
+  players: readonly { qualificationChannels: string }[],
+): string {
+  const counts = countPpmQualificationChannels(players);
+  const items = PPM_QUALIFICATION_CHANNEL_KEYS.map((tag) => {
+    const meta = PPM_QUALIFICATION_CHANNELS[tag];
+    const n = counts[tag];
+    return (
+      '<div class="kv-row" style="gap:10px"><span><span class="pill">' +
+      htmlEscape(meta.label) +
+      '</span> <code>' +
+      htmlEscape(tag) +
+      '</code> <span class="muted">(' +
+      n +
+      ' · max ' +
+      htmlEscape(meta.maxSeverity) +
+      ')</span></span><span class="muted" style="font-size:12px">' +
+      htmlEscape(meta.rule) +
+      '</span></div>'
+    );
+  }).join('');
   return (
     '<details class="exports-drawer" style="margin:6px 0 10px">' +
-    '<summary>What are PPM Triggers? (6 rules / 7 tags — gsBuilder-only, not betting channels)</summary>' +
+    '<summary>What are PPM Triggers? (6 rules / ' +
+    PPM_QUALIFICATION_CHANNEL_KEYS.length +
+    ' tags — gsBuilder-only, not betting channels)</summary>' +
     '<div style="padding:8px 0 2px">' +
     items +
     '</div></details>'

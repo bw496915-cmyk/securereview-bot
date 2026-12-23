@@ -3,14 +3,17 @@ import { formatMoney as money } from '../core/format-math.ts';
 import { AUDIT_DOMAINS, managerToolsBetHistoryUrl } from './domains.ts';
 import { htmlEscape, safeFileName } from './html.ts';
 import { round } from './math.ts';
-import type {
-  PpmCoBetChainRow,
-  PpmCoBetLinkRow,
-  PpmCoBetPlayRow,
-  PpmLegEvidenceRow,
-  PpmOddsBucketRow,
-  PpmPlayerScoreRow,
-  PpmReport,
+import {
+  countPpmQualificationChannels,
+  PPM_QUALIFICATION_CHANNEL_KEYS,
+  PPM_QUALIFICATION_CHANNELS,
+  type PpmCoBetChainRow,
+  type PpmCoBetLinkRow,
+  type PpmCoBetPlayRow,
+  type PpmLegEvidenceRow,
+  type PpmOddsBucketRow,
+  type PpmPlayerScoreRow,
+  type PpmReport,
 } from './ppm.ts';
 import {
   buildThemeToggleJs,
@@ -1862,26 +1865,34 @@ export function buildPpmDossierIndexHtml(
     (r) => gsliveDossierSet.has(r.sharpPlayerId) || gsliveDossierSet.has(r.peerPlayerId),
   ).length;
   const gsbuilderOnlyLinksCount = coBetLinks.length - crossDomainLinksCount;
-  const chLinked = sharp.filter((p) =>
-    p.qualificationChannels.includes('syndicate_linked_peer'),
-  ).length;
+  const channelCounts = countPpmQualificationChannels(sharp);
   const highCount = sharp.filter((p) => p.severity === 'high').length;
   const medCount = sharp.filter((p) => p.severity === 'medium').length;
   const lowCount = sharp.filter((p) => p.severity === 'low').length;
   const watchCount = sharp.filter((p) => p.severity === 'watch').length;
-  const chStat = sharp.filter(
-    (p) =>
-      p.qualificationChannels.includes('stat_edge') ||
-      p.qualificationChannels.includes('near_threshold_z'),
-  ).length;
-  const chLowLeg = sharp.filter((p) => p.qualificationChannels.includes('low_leg_high_z')).length;
-  const chProfit = sharp.filter((p) =>
-    p.qualificationChannels.includes('high_persistent_profit'),
-  ).length;
-  const chEv = sharp.filter((p) => p.qualificationChannels.includes('ev_hunter')).length;
-  const chGs = sharp.filter((p) =>
-    p.qualificationChannels.includes('gslive_flagged_overlap'),
-  ).length;
+  const chStat = sharp.filter((p) => {
+    const raw = p.qualificationChannels;
+    return raw.includes('stat_edge') || raw.includes('near_threshold_z');
+  }).length;
+  const chLowLeg = channelCounts.low_leg_high_z;
+  const chProfit = channelCounts.high_persistent_profit;
+  const chEv = channelCounts.ev_hunter;
+  const chGs = channelCounts.gslive_flagged_overlap;
+  const renderTriggerFilterButtons = (includeCounts: boolean): string =>
+    '<button type="button" class="filter-btn active" data-filter-val="all">All Triggers</button>' +
+    PPM_QUALIFICATION_CHANNEL_KEYS.map((tag) => {
+      const meta = PPM_QUALIFICATION_CHANNELS[tag];
+      const suffix = includeCounts ? ' (' + channelCounts[tag] + ')' : '';
+      return (
+        '<button type="button" class="filter-btn" data-filter-val="' +
+        htmlEscape(tag) +
+        '" title="' +
+        htmlEscape(`${tag} (${meta.maxSeverity}): ${meta.rule}`) +
+        '">' +
+        htmlEscape(meta.label + suffix) +
+        '</button>'
+      );
+    }).join('');
   const totalProfit = sharp.reduce((s, p) => s + p.profit, 0);
   const totalExTop = sharp.reduce((s, p) => s + p.profitExTopLeg, 0);
   const totalEv = sharp.reduce((s, p) => s + p.evSum, 0);
@@ -2444,24 +2455,7 @@ export function buildPpmDossierIndexHtml(
       ')</button>' +
       '</div>' +
       '<div class="filter-group" data-filter-for="ppm-spotlight-grid" data-filter-attr="data-channels">' +
-      '<button type="button" class="filter-btn active" data-filter-val="all">All Channels</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="stat_edge">Stat Edge</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="near_threshold_z">Near Z (2.0–2.5)</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="low_leg_high_z">Low-Leg (' +
-      chLowLeg +
-      ')</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="high_persistent_profit">High Profit (' +
-      chProfit +
-      ')</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="ev_hunter">+EV Hunter (' +
-      chEv +
-      ')</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="gslive_flagged_overlap">gsLive Overlap (' +
-      chGs +
-      ')</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="syndicate_linked_peer">Linked Peer (' +
-      chLinked +
-      ')</button>' +
+      renderTriggerFilterButtons(true) +
       '</div>' +
       '<span class="row-count muted" data-count-for="ppm-spotlight-grid">Showing ' +
       sharp.length +
@@ -2508,14 +2502,7 @@ export function buildPpmDossierIndexHtml(
       ')</button>' +
       '</div>' +
       '<div class="filter-group" data-filter-for="ppm-dossier-matrix" data-filter-attr="data-channels">' +
-      '<button type="button" class="filter-btn active" data-filter-val="all">All Channels</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="stat_edge">Stat Edge</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="near_threshold_z">Near Z</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="low_leg_high_z">Low-Leg</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="high_persistent_profit">High Profit</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="ev_hunter">+EV Hunter</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="gslive_flagged_overlap">gsLive Overlap</button>' +
-      '<button type="button" class="filter-btn" data-filter-val="syndicate_linked_peer">Linked Peer</button>' +
+      renderTriggerFilterButtons(false) +
       '</div>' +
       '<button type="button" class="export-btn" data-export-for="ppm-dossier-matrix" data-export-name="gsbuilder-sharp-dossiers.csv">Export visible CSV</button>' +
       '<span class="row-count muted" data-count-for="ppm-dossier-matrix">Showing ' +
@@ -2527,7 +2514,7 @@ export function buildPpmDossierIndexHtml(
       '<th class="sortable" data-col="0" data-type="text">Player<span class="sort-ind"></span></th>' +
       '<th class="sortable" data-col="1" data-type="text">Agent<span class="sort-ind"></span></th>' +
       '<th class="sortable" data-col="2" data-type="text">Tier<span class="sort-ind"></span></th>' +
-      '<th class="sortable" data-col="3" data-type="text">Channels<span class="sort-ind"></span></th>' +
+      '<th class="sortable" data-col="3" data-type="text">PPM Triggers<span class="sort-ind"></span></th>' +
       '<th class="sortable" data-col="4" data-type="text">Top Event ID<span class="sort-ind"></span></th>' +
       '<th class="sortable" data-col="5" data-type="text">Sport / League<span class="sort-ind"></span></th>' +
       '<th class="sortable num" data-col="6" data-type="num">Mkt ID<span class="sort-ind"></span></th>' +
