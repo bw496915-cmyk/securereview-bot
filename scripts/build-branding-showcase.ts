@@ -8,6 +8,7 @@ import {
 } from '../src/audit/branding-audit.ts';
 import { renderAppIconImage, renderDomainBadgeImage } from '../src/audit/domain-art.ts';
 import { sha256Hex } from '../src/core/artifact-provenance.ts';
+import { BROWSER_CSS_TARGET_CLI, compileCssForTargets } from '../src/core/browser-targets.ts';
 import { summarizeTextDrift } from '../src/core/diff-summary.ts';
 
 function esc(s: string): string {
@@ -199,19 +200,8 @@ export async function buildBrandingShowcaseHtml(): Promise<string> {
     )
     .join('\n');
 
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>Branding Showcase Map — @securereview_bot</title>
-<meta name="application-name" content="Securereview Audit Bot"/>
-<meta name="description" content="Single-source-of-truth domain branding palette, WCAG contrast audit, and live static/file delivery map for @securereview_bot."/>
-<meta name="theme-color" content="#070b14"/>
-<meta name="color-scheme" content="dark"/>
-<link rel="icon" type="image/webp" href="${master.webp64}"/>
-<style>
-:root { color-scheme: dark; --bg:#070b14; --panel:#0f172a; --line:#1e293b; --text:#e5e7eb; --muted:#94a3b8; }
+  const compiledCss = await compileCssForTargets(
+    `:root { color-scheme: dark; --bg:#070b14; --panel:#0f172a; --line:#1e293b; --text:#e5e7eb; --muted:#94a3b8; }
 * { box-sizing:border-box; }
 body { margin:0; background:radial-gradient(1200px 600px at 20% -10%, #142036 0%, var(--bg) 60%); color:var(--text); font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; padding:28px; }
 h1 { margin:0 0 6px; font-size:28px; letter-spacing:-0.02em; }
@@ -266,8 +256,22 @@ body.surf-checker .imgs, body.surf-checker .scale-strip { background:repeating-c
 .mono { color:var(--muted); word-break:break-all; }
 table { width:100%; border-collapse:collapse; font-size:13px; }
 th,td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); }
-th { color:var(--muted); font-weight:600; }
-</style>
+th { color:var(--muted); font-weight:600; }`,
+    { filename: 'branding-showcase.css' },
+  );
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Branding Showcase Map — @securereview_bot</title>
+<meta name="application-name" content="Securereview Audit Bot"/>
+<meta name="description" content="Single-source-of-truth domain branding palette, WCAG contrast audit, and live static/file delivery map for @securereview_bot."/>
+<meta name="theme-color" content="#070b14"/>
+<meta name="color-scheme" content="dark"/>
+<link rel="icon" type="image/webp" href="${master.webp64}"/>
+<style>${compiledCss}</style>
 </head>
 <body>
 <h1>Branding Showcase Map</h1>
@@ -335,6 +339,7 @@ th { color:var(--muted); font-weight:600; }
 <tr><td>Image decode &amp; resize</td><td><code>Bun.Image</code>, <code>Bun.file(p).image()</code>, <code>.resize(w,h)</code></td><td>lanczos3 resampling; native codecs</td></tr>
 <tr><td>Encoding &amp; file write</td><td><code>.webp({quality})</code> / <code>.png()</code> / <code>.jpeg()</code> → <code>.bytes()</code> or <code>.write(path)</code></td><td>Real WebP/PNG/JPEG containers — verified by RIFF/WEBP magic + decoded <code>metadata().format</code> &amp; dimensions</td></tr>
 <tr><td>HTTP caching &amp; static routes</td><td><code>Bun.serve({ routes })</code>, <code>ETag</code>, <code>If-None-Match</code></td><td>Zero-alloc in-memory static routes (<code>/logo.png</code>, <code>/brand/logo.png</code>, <code>/apple-touch-icon.png</code>, <code>/favicon.ico</code>, <code>/manifest.webmanifest</code>) + cached ETag routes (<code>/brand/icon.*</code>, <code>/brand/domains/:domain</code>, <code>/brand/showcase</code>)</td></tr>
+<tr><td>Browser CSS/JS floor</td><td><code>Bun.build({ cssTarget })</code>, <code>css:check</code>, <code>browser-compat.test.ts</code></td><td>Pinned Option A floor (<code>${esc(BROWSER_CSS_TARGET_CLI)}</code>) with automatic Safari &lt; 18 <code>-webkit-backdrop-filter</code> / <code>-webkit-user-select</code> prefixes and CI gates against <code>light-dark()</code> / <code>:dir()</code></td></tr>
 <tr><td>Report ZIP &amp; compression</td><td><code>Bun.Archive</code>, <code>Bun.hash.wyhash</code>, <code>Bun.gzipSync</code></td><td>Cached <code>/reports/latest.zip</code> + pre-compressed <code>/reports/*</code> with <code>304 Not Modified</code> &amp; <code>nosniff</code></td></tr>
 </tbody>
 </table>

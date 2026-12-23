@@ -19,8 +19,8 @@ export async function writeTextAtomic(path: string, content: string): Promise<vo
         return;
       } catch (err) {
         const code = (err as { code?: string } | null)?.code ?? '';
-        if (attempt >= 4 || !RETRYABLE_WIN_CODES.has(code)) throw err;
-        await Bun.sleep(20 * (attempt + 1));
+        if (attempt >= 8 || !RETRYABLE_WIN_CODES.has(code)) throw err;
+        await Bun.sleep(Math.min(120, 15 * (attempt + 1)));
       }
     }
   } catch (err) {

@@ -40,6 +40,13 @@ function extractInlineScriptBlocks(html: string): string[] {
   return blocks;
 }
 
+function extractTemplateConst(source: string, constName: string): string {
+  const re = new RegExp(`const\\s+${constName}\\s*=\\s*\`([\\s\\S]*?)\`;`);
+  const match = re.exec(source);
+  if (!match?.[1]) throw new Error(`Could not locate template literal const ${constName}`);
+  return match[1].replaceAll('\\\\', '\\').trim();
+}
+
 /**
  * ES2023+ browser JS features unsupported on Option A floor (Safari 15.4 / iOS 15.4 / Chrome 100 / Firefox 102).
  */
@@ -52,16 +59,25 @@ const UNSUPPORTED_OPTION_A_JS_PATTERNS: ReadonlyArray<{
     pattern: /\b(?:Object|Map)\.groupBy\s*\(/,
   },
   {
-    name: 'Array.prototype.toSorted/toReversed/toSpliced (Chrome 110 / Safari 16)',
-    pattern: /\.\s*(?:toSorted|toReversed|toSpliced)\s*\(/,
+    name: 'Array.prototype.toSorted/toReversed/toSpliced/with (Chrome 110 / Safari 16)',
+    pattern: /\.\s*(?:toSorted|toReversed|toSpliced|with)\s*\(/,
   },
   {
-    name: 'Array.prototype.findLast/findLastIndex (Safari 15.4 ok, Chrome 97 ok, Firefox 104)',
+    name: 'Array.prototype.findLast/findLastIndex (Firefox 104)',
     pattern: /\.\s*(?:findLast|findLastIndex)\s*\(/,
+  },
+  {
+    name: 'Set.prototype set methods (Chrome 122 / Safari 17)',
+    pattern:
+      /\.\s*(?:union|intersection|difference|symmetricDifference|isSubsetOf|isSupersetOf|isDisjointFrom)\s*\(/,
   },
   {
     name: 'Promise.withResolvers (Chrome 119 / Safari 17.4)',
     pattern: /\bPromise\.withResolvers\s*\(/,
+  },
+  {
+    name: 'RegExp /v unicodeSets flag (Chrome 112 / Safari 17)',
+    pattern: /new\s+RegExp\s*\([^)]*,\s*['"][dgimsuy]*v[dgimsuy]*['"]\s*\)/,
   },
   {
     name: 'Explicit Resource Management `using` in inline browser script',
@@ -162,17 +178,19 @@ describe('Option A browser compatibility contract (chrome100,edge100,firefox102,
     }
   });
 
-  test('inline browser <script> blocks parse cleanly and avoid JS APIs unsupported on Chrome 100 / Firefox 102 / Safari 15.4', async () => {
-    const showcaseHtml = await Bun.file(
-      resolve(PROJECT_ROOT, 'docs', 'architecture', 'branding-showcase.html'),
-    ).text();
-    const statusScript = await Bun.file(
-      resolve(PROJECT_ROOT, 'src', 'bot', 'status-page.ts'),
-    ).text();
+  test('inline browser <script> blocks across all 5 surfaces parse cleanly and avoid Option-A-unsupported JS APIs', async () => {
+    const [showcaseHtml, statusScript, dashboardSrc, ppmHtmlSrc] = await Promise.all([
+      Bun.file(resolve(PROJECT_ROOT, 'docs', 'architecture', 'branding-showcase.html')).text(),
+      Bun.file(resolve(PROJECT_ROOT, 'src', 'bot', 'status-page.ts')).text(),
+      Bun.file(resolve(PROJECT_ROOT, 'src', 'audit', 'html.ts')).text(),
+      Bun.file(resolve(PROJECT_ROOT, 'src', 'audit', 'ppm-html.ts')).text(),
+    ]);
     const transpiler = new Bun.Transpiler({ loader: 'ts' });
 
     const scriptSurfaces: Array<{ name: string; scripts: string[] }> = [
       { name: 'miniapp-html.ts', scripts: extractInlineScriptBlocks(buildMiniAppHtml()) },
+      { name: 'html.ts (SHARED_JS)', scripts: [extractTemplateConst(dashboardSrc, 'SHARED_JS')] },
+      { name: 'ppm-html.ts (PPM_JS)', scripts: [extractTemplateConst(ppmHtmlSrc, 'PPM_JS')] },
       { name: 'branding-showcase.html', scripts: extractInlineScriptBlocks(showcaseHtml) },
       { name: 'status-page.ts', scripts: [statusScript] },
     ];
@@ -189,5 +207,25 @@ describe('Option A browser compatibility contract (chrome100,edge100,firefox102,
         }
       }
     }
+  });
+
+  test('status-page.html bundles cleanly through Bun.build({ cssTarget }) and attaches runtime brand links', async () => {
+    const build = await Bun.build({
+      entrypoints: [resolve(PROJECT_ROOT, 'src', 'bot', 'status-page.html')],
+      target: 'browser',
+      cssTarget: [...BROWSER_CSS_TARGETS],
+      minify: true,
+    });
+    expect(build.success).toBe(true);
+    expect(build.outputs.length).toBeGreaterThanOrEqual(2);
+
+    const jsOutputs = await Promise.all(
+      build.outputs.filter((o) => o.path.endsWith('.js')).map((o) => o.text()),
+    );
+    const bundledJs = jsOutputs.join('\n');
+    expect(bundledJs).toContain('/brand/icon.png?size=64');
+    expect(bundledJs).toContain('/favicon.ico');
+    expect(bundledJs).toContain('/apple-touch-icon.png');
+    expect(bundledJs).toContain('/manifest.webmanifest');
   });
 });

@@ -2,8 +2,21 @@ interface DomEl {
   textContent: string | null;
 }
 
+interface DomLinkEl {
+  rel: string;
+  href: string;
+  type: string;
+  sizes: string;
+}
+
+interface DomHeadEl {
+  appendChild(node: DomLinkEl): void;
+}
+
 declare const document: {
+  readonly head?: DomHeadEl | null;
   getElementById(id: string): DomEl | null;
+  createElement(tag: 'link'): DomLinkEl;
 };
 
 declare const location: {
@@ -11,6 +24,25 @@ declare const location: {
   readonly host: string;
   readonly search: string;
 };
+
+// Attach runtime-served brand icons & manifest dynamically so Bun's HTML bundler
+// doesn't try to resolve runtime Bun.serve routes (/brand/icon.png, /favicon.ico) on disk.
+if (document.head) {
+  const links: ReadonlyArray<{ rel: string; href: string; type?: string; sizes?: string }> = [
+    { rel: 'icon', href: '/brand/icon.png?size=64', type: 'image/png' },
+    { rel: 'shortcut icon', href: '/favicon.ico' },
+    { rel: 'apple-touch-icon', href: '/apple-touch-icon.png', sizes: '192x192' },
+    { rel: 'manifest', href: '/manifest.webmanifest' },
+  ];
+  for (const spec of links) {
+    const el = document.createElement('link');
+    el.rel = spec.rel;
+    el.href = spec.href;
+    if (spec.type) el.type = spec.type;
+    if (spec.sizes) el.sizes = spec.sizes;
+    document.head.appendChild(el);
+  }
+}
 
 const badge = document.getElementById('ws-badge');
 const logEl = document.getElementById('ws-log');
