@@ -185,6 +185,8 @@ const LOCAL_SESSION_MAX_AGE_SEC = 43200;
  * Builds the loopback-only `miniapp_session` cookie using typed `Bun.Cookie` (`CookieInit`).
  * Intentionally omits `domain` (host-only) and `secure` (served only on loopback HTTP with
  * `!viaProxy`). Pass `value = ''` and `maxAge = 0` to clear with identical attributes.
+ * Always construct fresh — never mutate `.domain` after construction (Bun 1.5 serializes
+ * literal `Domain=null` / `Domain=undefined`); construction with `null` is fine.
  */
 export function buildLocalSessionCookie(
   value: string,

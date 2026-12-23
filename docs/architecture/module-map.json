@@ -14970,7 +14970,7 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 2575,
+      "lineCount": 2577,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",

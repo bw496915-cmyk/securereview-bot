@@ -537,7 +537,7 @@ _None._
 | `src/bot/miniapp-enhancements.test.ts` | 273 | — (total 0) | 0 / 2 | — |
 | `src/bot/miniapp-html.ts` | 1667 | f:1 (total 1) | 3 / 2 | — |
 | `src/bot/miniapp-http2.test.ts` | 71 | — (total 0) | 0 / 2 | — |
-| `src/bot/webapp.ts` | 2575 | f:8 · I:1 · T:1 (total 10) | 24 / 22 | `startMiniAppServer` |
+| `src/bot/webapp.ts` | 2577 | f:8 · I:1 · T:1 (total 10) | 24 / 22 | `startMiniAppServer` |
 
 ### `test-support` (1 modules)
 
