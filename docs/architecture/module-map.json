@@ -26,11 +26,11 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 179,
-    "sourceModules": 130,
-    "testModules": 49,
-    "totalExportedSymbols": 1038,
-    "localFunctions": 497,
+    "modules": 181,
+    "sourceModules": 131,
+    "testModules": 50,
+    "totalExportedSymbols": 1040,
+    "localFunctions": 499,
     "classes": 10,
     "interfaces": 295,
     "typeAliases": 88,
@@ -1536,7 +1536,7 @@
       "path": "scripts/build-branding-showcase.test.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 37,
+      "lineCount": 60,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -1547,6 +1547,8 @@
       "dynamicLocalImports": [],
       "externalImports": [
         "bun:test",
+        "node:fs",
+        "node:os",
         "node:path"
       ],
       "fanIn": 0,
@@ -1561,7 +1563,7 @@
       "path": "scripts/build-branding-showcase.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 316,
+      "lineCount": 329,
       "isTest": false,
       "exportNames": [
         "buildBrandingShowcaseHtml",
@@ -1595,7 +1597,8 @@
       "localImports": [
         "src/audit/domain-art",
         "src/audit/domains",
-        "src/core/artifact-provenance"
+        "src/core/artifact-provenance",
+        "src/core/diff-summary"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -1603,7 +1606,7 @@
         "node:path"
       ],
       "fanIn": 1,
-      "fanOut": 3,
+      "fanOut": 4,
       "brandingSymbols": [
         "buildBrandingShowcaseHtml",
         "checkBrandingShowcaseDrift"
@@ -1641,7 +1644,7 @@
       "path": "scripts/build-module-map.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 1245,
+      "lineCount": 1262,
       "isTest": false,
       "exportNames": [
         "ArtifactKind",
@@ -1831,6 +1834,7 @@
       "localImports": [
         "src/audit/domains",
         "src/core/artifact-provenance",
+        "src/core/diff-summary",
         "src/core/transpile"
       ],
       "dynamicLocalImports": [],
@@ -1839,7 +1843,7 @@
         "node:path"
       ],
       "fanIn": 2,
-      "fanOut": 3,
+      "fanOut": 4,
       "brandingSymbols": [
         "ArtifactKind",
         "ArtifactKindSummary",
@@ -1855,7 +1859,7 @@
       "path": "scripts/bundle-brand-assets.test.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 79,
+      "lineCount": 95,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -1884,11 +1888,12 @@
       "path": "scripts/bundle-brand-assets.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 165,
+      "lineCount": 234,
       "isTest": false,
       "exportNames": [
         "BrandAssetBundleManifest",
         "BundleBrandAssetsOptions",
+        "buildInlineBrandAssetMap",
         "bundleBrandAssets",
         "extractFileLoaderExport",
         "parseBrandBundleArgs"
@@ -1903,6 +1908,11 @@
           "name": "BundleBrandAssetsOptions",
           "kind": "interface",
           "isTypeOnly": true
+        },
+        {
+          "name": "buildInlineBrandAssetMap",
+          "kind": "function",
+          "isTypeOnly": false
         },
         {
           "name": "bundleBrandAssets",
@@ -1936,6 +1946,7 @@
       "brandingSymbols": [
         "BrandAssetBundleManifest",
         "BundleBrandAssetsOptions",
+        "buildInlineBrandAssetMap",
         "bundleBrandAssets",
         "parseBrandBundleArgs"
       ],
@@ -11130,6 +11141,60 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/core/diff-summary.test",
+      "path": "src/core/diff-summary.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 19,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/core/diff-summary"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/diff-summary",
+      "path": "src/core/diff-summary.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 36,
+      "isTest": false,
+      "exportNames": [
+        "summarizeTextDrift"
+      ],
+      "symbols": [
+        {
+          "name": "summarizeTextDrift",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun"
+      ],
+      "fanIn": 3,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/core/file-loader-attr.test",
       "path": "src/core/file-loader-attr.test.ts",
       "area": "root",
@@ -12980,6 +13045,10 @@
     {
       "from": "src/core/coerce.ts",
       "to": "src/core/coerce.ts"
+    },
+    {
+      "from": "src/core/diff-summary.ts",
+      "to": "src/core/diff-summary.ts"
     },
     {
       "from": "src/core/image-webp.ts",

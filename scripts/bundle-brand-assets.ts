@@ -162,3 +162,72 @@ if (import.meta.main) {
     console.log(`  ${key}: ${entry.urlPath} (${entry.bytes} B)`);
   }
 }
+
+/**
+ * Uses Bun 1.5's native `base64` loader inside an in-memory Bun.build (no outdir -> writes nothing on disk)
+ * to inline badges as browser-safe `data:image/...;base64,...` strings.
+ * Note: Bun 1.5's `dataurl` loader produced NON-base64 `data:image/webp,<raw bytes>` strings on binary WebP
+ * in our probe, which browsers won't render cleanly — `base64` loader output is pure base64 and round-trip verified.
+ */
+export async function buildInlineBrandAssetMap(
+  options: {
+    format?: BadgeImageFormat;
+    size?: number;
+    domains?: readonly string[];
+  } = {},
+): Promise<Record<string, string>> {
+  const format = options.format ?? 'webp';
+  const size = options.size ?? 64;
+  const mime = format === 'webp' ? 'image/webp' : format === 'png' ? 'image/png' : 'image/jpeg';
+  const scratch = await mkdtemp(join(tmpdir(), 'brand-inline-'));
+  try {
+    const exported = await exportBrandAssets({
+      outDir: scratch,
+      sizes: [size],
+      formats: [format],
+      ...(options.domains ? { domains: options.domains } : {}),
+    });
+    const lines: string[] = [];
+    const keys: string[] = [];
+    for (let i = 0; i < exported.length; i++) {
+      const rel = './' + exported[i]!.file.split(/[\\/]/).pop()!.replace(/'/g, '');
+      lines.push(`import a${i} from ${JSON.stringify(rel)} with { type: "base64" };`);
+      keys.push(`${exported[i]!.domain}.${format}`);
+    }
+    lines.push(
+      'export default { ' + keys.map((k, i) => `${JSON.stringify(k)}: a${i}`).join(', ') + ' };',
+    );
+    const entryPath = join(scratch, 'inline-entry.ts');
+    await Bun.write(entryPath, lines.join('\n') + '\n');
+
+    const build = await Bun.build({
+      entrypoints: [entryPath],
+      target: 'bun',
+    });
+    if (!build.success) throw new AggregateError(build.logs, 'Inline base64 Bun.build failed');
+    const ep = build.outputs.find((o) => o.kind === 'entry-point');
+    if (!ep) throw new Error('Inline build produced no entry-point output');
+    const js = await ep.text();
+    const dataUriJs = 'data:text/javascript;base64,' + Buffer.from(js, 'utf8').toString('base64');
+    const mod = (await import(dataUriJs)) as { default: Record<string, string> };
+    const rawMap = mod.default;
+
+    const out: Record<string, string> = {};
+    for (let i = 0; i < exported.length; i++) {
+      const key = keys[i]!;
+      const b64 = rawMap[key];
+      if (typeof b64 !== 'string' || b64.length === 0) {
+        throw new Error(`Missing base64 export for ${key}`);
+      }
+      const sourceBytes = await Bun.file(exported[i]!.file).bytes();
+      const decoded = Buffer.from(b64, 'base64');
+      if (sha256Hex(decoded) !== sha256Hex(sourceBytes)) {
+        throw new Error(`Base64 round-trip hash mismatch for ${key}`);
+      }
+      out[key] = `data:${mime};base64,${b64}`;
+    }
+    return out;
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
+}

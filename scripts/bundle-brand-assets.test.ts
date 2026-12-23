@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  buildInlineBrandAssetMap,
   bundleBrandAssets,
   extractFileLoaderExport,
   parseBrandBundleArgs,
@@ -74,5 +75,20 @@ describe('file loader brand asset bundler (naming.asset + publicPath)', () => {
     expect(isLocalAssetSpecifier('./fonts/Inter.woff2')).toBe(true);
     expect(isLocalAssetSpecifier('react')).toBe(false);
     expect(isLocalAssetSpecifier('./store.ts')).toBe(false);
+  });
+});
+
+describe('buildInlineBrandAssetMap (Bun 1.5 base64 loader, in-memory Bun.build)', () => {
+  test('returns browser-safe data:image/webp;base64 URLs that decode to valid RIFF/WEBP bytes', async () => {
+    const map = await buildInlineBrandAssetMap({ size: 64, domains: ['gslive', 'icon'] });
+    expect(Object.keys(map).sort()).toEqual(['gslive.webp', 'icon.webp']);
+    for (const uri of Object.values(map)) {
+      expect(uri.startsWith('data:image/webp;base64,')).toBe(true);
+      const b64 = uri.slice('data:image/webp;base64,'.length);
+      const raw = Buffer.from(b64, 'base64');
+      expect(raw.subarray(0, 4).toString()).toBe('RIFF');
+      expect(raw.subarray(8, 12).toString()).toBe('WEBP');
+      expect(raw.length).toBeGreaterThan(200);
+    }
   });
 });

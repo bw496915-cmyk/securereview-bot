@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { AUDIT_DOMAIN_BRANDING } from '../src/audit/domains.ts';
 import { createTranspiler } from '../src/core/transpile.ts';
 import { buildDeterministicManifest, sha256Hex } from '../src/core/artifact-provenance.ts';
+import { summarizeTextDrift } from '../src/core/diff-summary.ts';
 
 export type SymbolKind = 'function' | 'class' | 'interface' | 'type' | 'const' | 'reexport';
 
@@ -1231,6 +1232,22 @@ if (import.meta.main) {
       console.error(
         'Artifact drift detected (run bun run map:modules): ' + drift.diverging.join(', '),
       );
+      const { files } = await generateModuleMap(rootDir, { write: false });
+      for (const item of drift.diverging) {
+        const name = item.replace(/ \(missing on disk\)$/, '') as keyof ModuleMapFiles;
+        const expectedBytes = files[name];
+        if (!expectedBytes) continue;
+        const diskPath = join(
+          rootDir,
+          'docs',
+          'architecture',
+          item.replace(/ \(missing on disk\)$/, ''),
+        );
+        const onDisk = (await Bun.file(diskPath).exists()) ? await Bun.file(diskPath).text() : '';
+        console.error(
+          summarizeTextDrift(item, onDisk, new TextDecoder().decode(expectedBytes), 16),
+        );
+      }
       process.exit(1);
     }
     console.log(

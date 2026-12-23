@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import {
   buildBrandingShowcaseHtml,
   checkBrandingShowcaseDrift,
@@ -32,5 +34,26 @@ describe('branding showcase map generator', () => {
     expect(selfSrc).not.toMatch(/bobby|C:\\Users|C:\/Users/i);
     // Generated showcase on disk must pass zero-drift check after brand:map
     expect(await checkBrandingShowcaseDrift()).toEqual({ ok: true, diverging: [] });
+  });
+});
+
+describe('brand showcase drift failure preview (Bun.diff)', () => {
+  test('includes unified-style preview text only on mismatch, never on clean match', async () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'bshow-drift-'));
+    try {
+      mkdirSync(join(tmp, 'docs', 'architecture'), { recursive: true });
+      const html = await buildBrandingShowcaseHtml();
+      writeFileSync(
+        join(tmp, 'docs', 'architecture', 'branding-showcase.html'),
+        html.replace('<h1>Branding Showcase Map</h1>', '<h1>Old Stale Title</h1>'),
+      );
+      const drift = await checkBrandingShowcaseDrift(tmp);
+      expect(drift.ok).toBe(false);
+      expect(drift.preview).toBeTruthy();
+      expect(drift.preview).toContain('Old Stale Title');
+      expect(drift.preview).toContain('Branding Showcase Map');
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });

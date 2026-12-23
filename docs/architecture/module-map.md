@@ -8,9 +8,9 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 179 (130 source, 49 test) |
-| Exported symbols (incl. re-exports) | 1038 |
-| Local exported functions / classes | 497 functions · 10 classes |
+| Modules scanned | 181 (131 source, 50 test) |
+| Exported symbols (incl. re-exports) | 1040 |
+| Local exported functions / classes | 499 functions · 10 classes |
 | Exported interfaces / type aliases / consts | 295 · 88 · 68 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
@@ -292,12 +292,12 @@ _None._
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
 | `scripts/benchmark.ts` | 327 | f:3 · I:1 · T:1 · K:1 (total 6) | 0 / 5 | — |
-| `scripts/build-branding-showcase.test.ts` | 37 | — (total 0) | 0 / 1 | — |
-| `scripts/build-branding-showcase.ts` | 316 | f:4 (total 4) | 1 / 3 | `buildBrandingShowcaseHtml`, `checkBrandingShowcaseDrift` |
+| `scripts/build-branding-showcase.test.ts` | 60 | — (total 0) | 0 / 1 | — |
+| `scripts/build-branding-showcase.ts` | 329 | f:4 (total 4) | 1 / 4 | `buildBrandingShowcaseHtml`, `checkBrandingShowcaseDrift` |
 | `scripts/build-module-map.test.ts` | 241 | — (total 0) | 0 / 1 | — |
-| `scripts/build-module-map.ts` | 1245 | f:18 · I:8 · T:4 (total 30) | 2 / 3 | `ArtifactKind`, `ArtifactKindSummary`, `isExecutableJsArtifact` … (+1) |
-| `scripts/bundle-brand-assets.test.ts` | 79 | — (total 0) | 0 / 3 | — |
-| `scripts/bundle-brand-assets.ts` | 165 | f:3 · I:2 (total 5) | 1 / 2 | `BrandAssetBundleManifest`, `BundleBrandAssetsOptions`, `bundleBrandAssets` … (+1) |
+| `scripts/build-module-map.ts` | 1262 | f:18 · I:8 · T:4 (total 30) | 2 / 4 | `ArtifactKind`, `ArtifactKindSummary`, `isExecutableJsArtifact` … (+1) |
+| `scripts/bundle-brand-assets.test.ts` | 95 | — (total 0) | 0 / 3 | — |
+| `scripts/bundle-brand-assets.ts` | 234 | f:4 · I:2 (total 6) | 1 / 2 | `BrandAssetBundleManifest`, `BundleBrandAssetsOptions`, `buildInlineBrandAssetMap` … (+2) |
 | `scripts/check-coverage.test.ts` | 37 | — (total 0) | 0 / 1 | — |
 | `scripts/check-coverage.ts` | 96 | f:3 · I:2 (total 5) | 1 / 0 | — |
 | `scripts/cloudflare/bookdeskops-mcp.worker.test.ts` | 273 | — (total 0) | 0 / 0 | — |
@@ -388,7 +388,7 @@ _None._
 | `src/audit/domain-adapters/gslive.ts` | 143 | K:1 (total 1) | 1 / 2 | — |
 | `src/audit/domain-adapters/types.ts` | 147 | f:3 · I:10 · T:3 · K:1 (total 17) | 6 / 0 | `DomainBranding`, `HexColor`, `ResolvedDomainBranding` … (+2) |
 
-### `entrypoints` (25 modules)
+### `entrypoints` (27 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -408,6 +408,8 @@ _None._
 | `src/core/artifact-provenance.ts` | 66 | f:6 · I:3 (total 9) | 8 / 0 | `ArtifactProvenanceInfo`, `buildArtifactTarGz` |
 | `src/core/coerce.test.ts` | 31 | — (total 0) | 0 / 1 | — |
 | `src/core/coerce.ts` | 25 | f:3 (total 3) | 24 / 0 | — |
+| `src/core/diff-summary.test.ts` | 19 | — (total 0) | 0 / 1 | — |
+| `src/core/diff-summary.ts` | 36 | f:1 (total 1) | 3 / 0 | — |
 | `src/core/file-loader-attr.test.ts` | 68 | — (total 0) | 0 / 0 | — |
 | `src/core/image-webp.test.ts` | 353 | — (total 0) | 0 / 2 | — |
 | `src/core/image-webp.ts` | 505 | f:7 · I:6 · T:1 · K:2 (total 16) | 1 / 0 | — |

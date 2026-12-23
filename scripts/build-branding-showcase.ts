@@ -4,6 +4,7 @@ import { AUDIT_DOMAIN_BRANDING } from '../src/audit/domains.ts';
 import type { ResolvedDomainBranding } from '../src/audit/domains.ts';
 import { renderAppIconImage, renderDomainBadgeImage } from '../src/audit/domain-art.ts';
 import { sha256Hex } from '../src/core/artifact-provenance.ts';
+import { summarizeTextDrift } from '../src/core/diff-summary.ts';
 
 function esc(s: string): string {
   return s
@@ -280,7 +281,7 @@ document.querySelectorAll('.format-preview').forEach(function (box) {
 
 export async function checkBrandingShowcaseDrift(
   rootDir: string = resolve(import.meta.dirname, '..'),
-): Promise<{ ok: boolean; diverging: string[] }> {
+): Promise<{ ok: boolean; diverging: string[]; preview?: string }> {
   const expected = new TextEncoder().encode(await buildBrandingShowcaseHtml());
   const path = join(rootDir, 'docs', 'architecture', 'branding-showcase.html');
   if (!(await Bun.file(path).exists())) {
@@ -288,7 +289,18 @@ export async function checkBrandingShowcaseDrift(
   }
   const onDisk = await Bun.file(path).bytes();
   const match = sha256Hex(onDisk) === sha256Hex(expected);
-  return { ok: match, diverging: match ? [] : ['branding-showcase.html'] };
+  if (match) return { ok: true, diverging: [] };
+  const decoder = new TextDecoder();
+  return {
+    ok: false,
+    diverging: ['branding-showcase.html'],
+    preview: summarizeTextDrift(
+      'branding-showcase.html',
+      decoder.decode(onDisk),
+      decoder.decode(expected),
+      20,
+    ),
+  };
 }
 
 if (import.meta.main) {
@@ -301,6 +313,7 @@ if (import.meta.main) {
       console.error(
         'Artifact drift detected (run bun run brand:map): ' + drift.diverging.join(', '),
       );
+      if (drift.preview) console.error(drift.preview);
       process.exit(1);
     }
     console.log('Brand showcase drift check PASS: in-memory hash matches disk (mtimes untouched).');
