@@ -981,6 +981,37 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
       openWorldHint: false,
     },
   },
+  {
+    name: 'manager_tools_session',
+    description:
+      'Inspect GS Manager Tools (plive.sportswidgets.pro & ppm.sportswidgets.pro) session auth readiness, probe live session headers (GSLIVE_MT_COOKIE / GSLIVE_MT_TOKEN / GSBUILDER_MT_COOKIE), pull observed market registry & profile templates, or generate a dry-run Apply Settings plan from trader_action_queue + lookalikes.',
+    inputSchema: objSchema(
+      {
+        action: {
+          type: 'string',
+          enum: ['status', 'probe', 'registry', 'profiles', 'apply_plan'],
+          default: 'status',
+          description:
+            'status (auth readiness), probe (verify live session cookie/token), registry (market registry), profiles (AGENT_*/PLAYER_* templates), or apply_plan (dry-run remediation plan).',
+        },
+        domain: {
+          type: 'string',
+          enum: ['gslive', 'gsbuilder', 'all'],
+          default: 'all',
+          description: 'Manager Tools domain scope.',
+        },
+        limit: LIMIT_PROP(25, 200),
+      },
+      [],
+    ),
+    annotations: {
+      title: 'GS Manager Tools Session, Registry & Dry-Run Apply Plan',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+  },
 ];
 
 export function getAuditToolDefinition(name: string): AuditToolDefinition | undefined {

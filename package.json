@@ -26,6 +26,8 @@
     "slices": "bun audit-cli.ts slices",
     "profile": "bun audit-cli.ts profile",
     "lookalikes": "bun audit-cli.ts lookalikes",
+    "mt:status": "bun audit-tools-cli.ts call manager_tools_session '{\"action\":\"status\"}'",
+    "mt:plan": "bun audit-tools-cli.ts call manager_tools_session '{\"action\":\"apply_plan\"}'",
     "new-domain": "bun scripts/new-domain.ts",
     "mcp": "bun mcp-cli.ts",
     "mcp:audit": "bun audit-mcp-server.ts",

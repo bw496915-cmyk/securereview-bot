@@ -6,6 +6,12 @@ import {
   simulatePolicyOnCustomers,
   tierForScore,
 } from './policy.ts';
+import {
+  buildManagerToolsApplyPlan,
+  getManagerToolsAuthStatus,
+  probeManagerToolsSession,
+  type ManagerToolsDomain,
+} from '../mcp/manager-tools-session.ts';
 import type { McpEnv } from '../mcp/types.ts';
 import { runCloudflareConnectionAudit } from '../mcp/cloudflare-audit.ts';
 import {
@@ -2494,6 +2500,69 @@ export function queryAuditPolicy(
   };
 }
 
+export async function queryManagerToolsSession(
+  store: AuditBotStore,
+  input: Record<string, unknown> = {},
+  ctx: { mcpEnv?: McpEnv; fetch?: typeof fetch } = {},
+): Promise<Record<string, unknown>> {
+  const action = optEnum(
+    input,
+    'action',
+    ['status', 'probe', 'registry', 'profiles', 'apply_plan'],
+    'status',
+  );
+  const domainArg = optEnum(input, 'domain', ['gslive', 'gsbuilder', 'all'], 'all');
+  const limit = optInt(input, 'limit', 1, 200, 25);
+  const domains: ManagerToolsDomain[] =
+    domainArg === 'all' ? ['gslive', 'gsbuilder'] : [domainArg as ManagerToolsDomain];
+  const env = ctx.mcpEnv ?? process.env;
+  const auth = domains.map((d) => getManagerToolsAuthStatus(d, env));
+
+  if (action === 'status') {
+    return {
+      action,
+      auth,
+      setupGuide:
+        'Sign in to Manager Tools in your browser, copy your session Cookie (or Bearer token), and set GSLIVE_MT_COOKIE (for plive.sportswidgets.pro) and/or GSBUILDER_MT_COOKIE (for ppm.sportswidgets.pro) in gitignored .env.local. Then run action="probe".',
+    };
+  }
+  if (action === 'probe') {
+    const probes = await Promise.all(
+      domains.map((d) => probeManagerToolsSession(d, { env, fetch: ctx.fetch })),
+    );
+    return { action, auth, probes };
+  }
+  if (action === 'registry') {
+    return {
+      action,
+      source: 'local_snapshot',
+      auth,
+      registrySummary: {
+        templates: store.runSummary.registryTemplates ?? 0,
+        observedMarkets: store.runSummary.registryObservedMarkets ?? 0,
+        supported: store.runSummary.registrySupportedObservedMarkets ?? 0,
+        unsupported: store.runSummary.registryUnsupportedObservedMarkets ?? 0,
+      },
+      pricingExceptions: store.pricingExceptions.slice(0, limit),
+      ppmMarkets: store.ppmMarkets.slice(0, limit),
+    };
+  }
+  if (action === 'profiles') {
+    return {
+      action,
+      source: 'local_snapshot',
+      auth,
+      totalProfiles: store.profileTemplates.length,
+      profiles: store.profileTemplates.slice(0, limit),
+    };
+  }
+  return {
+    action,
+    auth,
+    ...buildManagerToolsApplyPlan(store, limit),
+  };
+}
+
 export async function callAuditTool(
   name: string,
   args: Record<string, unknown> | undefined,
@@ -2534,6 +2603,11 @@ export async function callAuditTool(
       return queryAuditPolicy(ctx.store, input);
     case 'telegram_command':
       return runTelegramCommand(ctx.store, input);
+    case 'manager_tools_session':
+      return queryManagerToolsSession(ctx.store, input, {
+        mcpEnv: ctx.mcpEnv,
+        fetch: ctx.fetch,
+      });
     default:
       throw new AuditToolInputError(`Unsupported audit tool "${name}"`);
   }

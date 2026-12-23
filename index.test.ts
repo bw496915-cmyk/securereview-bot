@@ -2,10 +2,10 @@ import { describe, expect, test } from 'bun:test';
 import { AUDIT_TOOL_DEFINITIONS, callAuditTool, loadAuditBotStore, runAudit } from './index.ts';
 
 describe('package entry barrel', () => {
-  test('exposes the audit runner, store loader, and 12 read-only tool definitions', () => {
+  test('exposes the audit runner, store loader, and 13 read-only tool definitions', () => {
     expect(typeof runAudit).toBe('function');
     expect(typeof loadAuditBotStore).toBe('function');
-    expect(AUDIT_TOOL_DEFINITIONS).toHaveLength(12);
+    expect(AUDIT_TOOL_DEFINITIONS).toHaveLength(13);
     expect(AUDIT_TOOL_DEFINITIONS.every((t) => t.annotations?.readOnlyHint === true)).toBe(true);
     const names = AUDIT_TOOL_DEFINITIONS.map((t) => t.name);
     expect(

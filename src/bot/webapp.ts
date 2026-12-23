@@ -921,6 +921,25 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
       }
     }
 
+    if (pathname === '/api/manager-tools' && req.method === 'GET') {
+      const action = (url.searchParams.get('action') ?? 'status').trim().toLowerCase();
+      const domain = (url.searchParams.get('domain') ?? 'all').trim().toLowerCase();
+      const limitRaw = Number(url.searchParams.get('limit') ?? 25);
+      const limit = Number.isFinite(limitRaw) ? Math.min(200, Math.max(1, Math.floor(limitRaw))) : 25;
+      try {
+        const result = await callAuditTool(
+          'manager_tools_session',
+          { action, domain, limit },
+          { store, mcpEnv: options.mcpEnv, fetch: options.mcpFetch },
+        );
+        return json({ updatedAt: store.snapshotUpdatedAt, ...(result as Record<string, unknown>) });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (error instanceof AuditToolInputError) return json({ error: message }, 400);
+        return json({ error: message }, 500);
+      }
+    }
+
     if (pathname === '/api/lookalikes' && req.method === 'GET') {
       const anchor = (url.searchParams.get('anchor') ?? '').trim();
       const unflaggedOnly =
