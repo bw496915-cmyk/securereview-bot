@@ -105,4 +105,22 @@ describe('supplementalConfirmation and freeBets normalizers (mirroring upstream 
     expect(req.params.partner).toBe(118);
     expect(req.data).toEqual({ userFreeBets: [987] });
   });
+
+  test('resolveBetRowStatusLabel covers push, cashout, betStatus fallback, and empty supplemental state', () => {
+    expect(resolveBetRowStatusLabel({ state: 2, isWin: -1 })).toBe('push');
+    expect(resolveBetRowStatusLabel({ state: 3 })).toBe('cashout');
+    expect(resolveBetRowStatusLabel({ state: 1, betStatus: 'open' })).toBe('open');
+    expect(resolveBetRowStatusLabel({ state: 2, isWin: -2, supplementalConfirmation: null })).toBe(
+      'cancel',
+    );
+    expect(
+      resolveBetRowStatusLabel({
+        state: 2,
+        isWin: -2,
+        supplementalConfirmation: '{"state":"   "}',
+      }),
+    ).toBe('cancel');
+    expect(parseSupplementalConfirmation('')).toEqual({ state: null, known: false });
+    expect(parseSupplementalConfirmation(null)).toEqual({ state: null, known: false });
+  });
 });

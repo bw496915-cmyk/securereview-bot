@@ -239,4 +239,33 @@ describe('fixedOddsParlays normalizer (sport-scoped merge key + precedence)', ()
     expect(parsed?.leagues).toHaveLength(1);
     expect(parsed?.leagues[0]?.key).toBe('1|42|0|');
   });
+
+  test('fixedOddsParlays isolates points mismatch, dedupes groups, and scopes onPush to teasers', () => {
+    const teaser = normalizeFixedOddsParlay({
+      type: 'teaser',
+      onPush: 'tie',
+      blockedGroups: [9, '3', 9, 'bad'],
+      allowedGroups: ['5', 2, 5],
+      leagues: [{ sportId: 1, leagueId: 42, periodId: 0, points: 6, marketId: 12 }],
+    });
+    const parlay = normalizeFixedOddsParlay({
+      type: 'parlay',
+      onPush: 'tie',
+      leagues: [],
+    });
+
+    expect(teaser?.onPush).toBe('tie');
+    expect(teaser?.blockedGroups).toEqual([3, 9]);
+    expect(teaser?.allowedGroups).toEqual([2, 5]);
+    expect(parlay?.onPush).toBeNull();
+    expect(
+      resolveFixedOddsLeagueRule(teaser!.leagues, {
+        sportId: 1,
+        leagueId: 42,
+        periodId: 0,
+        marketId: 12,
+        points: 7,
+      }),
+    ).toBeNull();
+  });
 });
