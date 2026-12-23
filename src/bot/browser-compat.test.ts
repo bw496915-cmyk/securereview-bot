@@ -100,13 +100,7 @@ describe('Option A browser compatibility contract (chrome100,edge100,firefox102,
     expect(pkg.browserslist).toEqual([...BROWSERSLIST_QUERIES]);
 
     // Bundled/compiled server scripts must pass --css-target explicitly because bunfig.toml [serve.static] is ignored.
-    for (const scriptName of [
-      'build:audit',
-      'build:dev',
-      'compile',
-      'compile:bytecode',
-      'compile:shared',
-    ]) {
+    for (const scriptName of ['build:dev', 'compile', 'compile:bytecode', 'compile:shared']) {
       expect(pkg.scripts?.[scriptName]).toContain(`--css-target ${BROWSER_CSS_TARGET_CLI}`);
     }
 

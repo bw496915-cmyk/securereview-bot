@@ -333,7 +333,6 @@ function str(value: unknown, fallback = ''): string {
   return fallback;
 }
 
-
 function isExcludedWriter(writer: string): boolean {
   return writer === 'alert' || writer === 'blocked';
 }

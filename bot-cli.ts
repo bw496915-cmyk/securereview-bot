@@ -652,34 +652,34 @@ async function main(): Promise<void> {
       autoCronExpr,
       safeHandler('cron:auto-audit', async () => {
         if (auditRunning) return;
-      const fp = await fingerprintWorkspaceInputs(dataDir, ppmDir).catch(() => '');
-      if (!fp || fp === lastFingerprint) return;
-      lastFingerprint = fp;
-      try {
-        await runAuditAndReload();
-        lastAutoRunAt = new Date().toISOString();
-        if (subscribers.size > 0) {
-          const digest = routeBotMessage('/digest', store, {
-            miniAppUrl,
-            miniAppApiKey,
-            watchlist,
-          });
-          for (const subChatId of subscribers) {
-            await client
-              .sendMessage(
-                subChatId,
-                '🔔 <b>Automated Audit Refresh Detected Updated Exports</b>\n\n' + digest.text,
-                { parseMode: 'HTML', replyMarkup: digest.replyMarkup },
-              )
-              .catch(() => {});
+        const fp = await fingerprintWorkspaceInputs(dataDir, ppmDir).catch(() => '');
+        if (!fp || fp === lastFingerprint) return;
+        lastFingerprint = fp;
+        try {
+          await runAuditAndReload();
+          lastAutoRunAt = new Date().toISOString();
+          if (subscribers.size > 0) {
+            const digest = routeBotMessage('/digest', store, {
+              miniAppUrl,
+              miniAppApiKey,
+              watchlist,
+            });
+            for (const subChatId of subscribers) {
+              await client
+                .sendMessage(
+                  subChatId,
+                  '🔔 <b>Automated Audit Refresh Detected Updated Exports</b>\n\n' + digest.text,
+                  { parseMode: 'HTML', replyMarkup: digest.replyMarkup },
+                )
+                .catch(() => {});
+            }
           }
+        } catch (err) {
+          console.error(
+            'Auto-refresh audit failed:',
+            err instanceof Error ? err.message : String(err),
+          );
         }
-      } catch (err) {
-        console.error(
-          'Auto-refresh audit failed:',
-          err instanceof Error ? err.message : String(err),
-        );
-      }
       }),
     );
     autoAuditJob.unref();

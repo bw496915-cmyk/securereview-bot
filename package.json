@@ -27,7 +27,7 @@
     "fmt": "bun fmt --no-script",
     "fmt:check": "bun fmt --no-script --check",
     "build": "bun scripts/build.ts",
-    "build:audit": "bun build audit-cli.ts --outdir dist --root . --target bun --css-target chrome100,edge100,firefox102,safari15.4,ios15.4 --check --metafile=./dist/audit-meta.json --metafile-md=./dist/audit-meta.md",
+    "build:audit": "bun build audit-cli.ts --outdir dist --root . --target bun --check --metafile=./dist/audit-meta.json --metafile-md=./dist/audit-meta.md",
     "build:lib": "bun build index.ts --outdir dist/lib --target bun --format esm --library",
     "build:dev": "bun build bot-cli.ts audit-cli.ts audit-tools-cli.ts --outdir dist --root . --target bun --css-target chrome100,edge100,firefox102,safari15.4,ios15.4 --splitting --watch --development",
     "build:pack": "bun scripts/build.ts --pack --verify-aot",

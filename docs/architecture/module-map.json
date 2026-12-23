@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 4278328
+        "bytes": 4278940
       }
     },
     "metafileEdgeSummary": {
@@ -2437,7 +2437,7 @@
       "path": "scripts/build-branding-showcase.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 435,
+      "lineCount": 440,
       "isTest": false,
       "exportNames": [
         "buildBrandingShowcaseHtml",
@@ -2473,6 +2473,7 @@
         "src/audit/domain-art",
         "src/audit/domains",
         "src/core/artifact-provenance",
+        "src/core/browser-targets",
         "src/core/diff-summary"
       ],
       "dynamicLocalImports": [],
@@ -2481,7 +2482,7 @@
         "node:path"
       ],
       "fanIn": 1,
-      "fanOut": 5,
+      "fanOut": 6,
       "brandingSymbols": [
         "buildBrandingShowcaseHtml",
         "checkBrandingShowcaseDrift"
@@ -4319,7 +4320,7 @@
       "fanIn": 5,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 2127,
+      "bundledBytes": 2172,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -4839,7 +4840,7 @@
       "path": "src/audit/brand-candidates.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 419,
+      "lineCount": 418,
       "isTest": false,
       "exportNames": [
         "BRAND_CANDIDATE_COLUMNS",
@@ -5911,7 +5912,7 @@
       "path": "src/audit/customer-audit.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1028,
+      "lineCount": 1027,
       "isTest": false,
       "exportNames": [
         "CUSTOMER_AUDIT_COLUMNS",
@@ -7067,7 +7068,7 @@
       "path": "src/audit/fantasy402.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1315,
+      "lineCount": 1314,
       "isTest": false,
       "exportNames": [
         "CROSS_DOMAIN_CONNECTION_COLUMNS",
@@ -8878,7 +8879,7 @@
       "path": "src/audit/profiling-data.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 663,
+      "lineCount": 662,
       "isTest": false,
       "exportNames": [
         "CachedLegsEnvelope",
@@ -10112,7 +10113,7 @@
       "path": "src/audit/slice-analytics.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 1025,
+      "lineCount": 1024,
       "isTest": false,
       "exportNames": [
         "AggregateSlicesArgs",
@@ -10574,7 +10575,7 @@
       "path": "src/audit/winner-breakdowns.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1179,
+      "lineCount": 1178,
       "isTest": false,
       "exportNames": [
         "WINNER_BREAKDOWN_COLUMNS",
@@ -11741,7 +11742,7 @@
       "path": "src/bot/browser-compat.test.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 194,
+      "lineCount": 226,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -13480,7 +13481,7 @@
       "path": "src/bot/status-page.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 54,
+      "lineCount": 86,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
@@ -13491,7 +13492,7 @@
       "fanIn": 0,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 1225,
+      "bundledBytes": 1792,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -14580,7 +14581,7 @@
       "externalImports": [
         "node:path"
       ],
-      "fanIn": 3,
+      "fanIn": 4,
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 0,
@@ -14863,7 +14864,7 @@
       "path": "src/core/crash-guard.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 112,
+      "lineCount": 111,
       "isTest": false,
       "exportNames": [
         "getCrashLogPath",

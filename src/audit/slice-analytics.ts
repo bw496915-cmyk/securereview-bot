@@ -149,7 +149,6 @@ function isSettledPnl(l: ProfileLeg): boolean {
   return SETTLED_PNL_OUTCOMES.has(l.outcome);
 }
 
-
 function round4(n: number): number {
   return Math.round(n * 10000) / 10000;
 }

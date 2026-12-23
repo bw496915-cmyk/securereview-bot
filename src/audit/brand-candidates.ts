@@ -124,7 +124,6 @@ const SEVERITY_ORDER: Record<string, number> = {
   none: 4,
 };
 
-
 function normalizeSeverity(value: string | undefined | null): CandidateSeverity {
   const s = (value ?? 'none').toLowerCase();
   if (s === 'high' || s === 'medium' || s === 'low' || s === 'watch') return s;

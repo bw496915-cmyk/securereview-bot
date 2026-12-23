@@ -290,7 +290,6 @@ function str(v: unknown, fallback = ''): string {
   return fallback;
 }
 
-
 function isSevFlagged(sev: string): boolean {
   const s = sev.trim().toLowerCase();
   return s === 'low' || s === 'medium' || s === 'high';

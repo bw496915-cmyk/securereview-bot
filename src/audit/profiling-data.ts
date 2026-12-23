@@ -175,7 +175,6 @@ function round3(n: number): number {
   return Math.round(n * 1000) / 1000;
 }
 
-
 function gsOutcome(isWin: string, state: string, settlement: string): LegOutcome {
   if (isWin === '1') return 'win';
   if (isWin === '0') return 'loss';

@@ -20,8 +20,7 @@ function formatError(err: unknown): string {
 
 export function logCrash(kind: string, err: unknown, logPath = getCrashLogPath()): void {
   const line =
-    `[${new Date().toISOString()}] [PID:${process.pid}] [${kind}]\n` +
-    `${formatError(err)}\n---\n`;
+    `[${new Date().toISOString()}] [PID:${process.pid}] [${kind}]\n` + `${formatError(err)}\n---\n`;
   try {
     process.stderr.write(line);
   } catch {
