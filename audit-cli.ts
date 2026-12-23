@@ -390,6 +390,7 @@ export async function runCodehealthCli(argv: readonly string[]): Promise<number>
 
 export async function runRunDiffCli(argv: readonly string[]): Promise<number> {
   let applyPatchPath: string | undefined;
+  let wantJson = false;
   const filteredArgs: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
@@ -408,6 +409,8 @@ export async function runRunDiffCli(argv: readonly string[]): Promise<number> {
         return 1;
       }
       applyPatchPath = resolve(val);
+    } else if (arg === '--json') {
+      wantJson = true;
     } else if (arg === '--patch') {
       // Handled locally below; skip passing into parseArgs.
     } else {
@@ -435,6 +438,20 @@ export async function runRunDiffCli(argv: readonly string[]): Promise<number> {
       loadRunSummaryJson(latestPath),
     ]);
     const res = diffRunSummaries(prev, next);
+    if (wantJson) {
+      console.log(
+        JSON.stringify(
+          {
+            ...res,
+            stableSummaryJson: stableSummaryJson(prev),
+            nextStableSummaryJson: stableSummaryJson(next),
+          },
+          null,
+          2,
+        ),
+      );
+      return 0;
+    }
     console.log(formatRunSummaryDiffText(res));
     if (argv.includes('--patch')) {
       console.log(`\n(${res.hunkCount} hunks)\n` + res.patch);

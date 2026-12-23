@@ -120,6 +120,57 @@ describe('audit-cli rundiff subcommand', () => {
     expect(await runRunDiffCli(['--out-dir', outDir, '--apply-patch'])).toBe(1);
     expect(await runRunDiffCli(['--out-dir', join(root, 'nonexistent-dir')])).toBe(1);
   });
+
+  test('rundiff --json emits stableSummaryJson that round-trips cleanly through --apply-patch', async () => {
+    const outDir = join(root, 'json-roundtrip-latest');
+    await Bun.write(join(outDir, 'run_summary.json'), JSON.stringify({ tickets: 100, extra: 1 }));
+    await snapshotPreviousRunSummary(outDir);
+    await Bun.write(join(outDir, 'run_summary.json'), JSON.stringify({ extra: 2, tickets: 125 }));
+
+    const captured: string[] = [];
+    const origLog = console.log;
+    console.log = (...args: unknown[]) => {
+      captured.push(args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' '));
+    };
+    let exitCode: number;
+    try {
+      exitCode = await runRunDiffCli(['--out-dir', outDir, '--json']);
+    } finally {
+      console.log = origLog;
+    }
+    expect(exitCode).toBe(0);
+    const payload = JSON.parse(captured.join('\n')) as {
+      hunkCount: number;
+      patch: string;
+      stableSummaryJson: string;
+      nextStableSummaryJson: string;
+    };
+    expect(payload.hunkCount).toBe(1);
+    expect(applyRunSummaryPatch(payload.stableSummaryJson, payload.patch)).toBe(
+      payload.nextStableSummaryJson,
+    );
+
+    // Full CLI round-trip: --json patch fed into --apply-patch
+    const jsonPatchPath = join(root, 'from-json.patch');
+    await Bun.write(jsonPatchPath, payload.patch);
+    const applyOut: string[] = [];
+    console.log = (...args: unknown[]) => {
+      applyOut.push(args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' '));
+    };
+    let applyExit: number;
+    try {
+      applyExit = await runRunDiffCli(['--out-dir', outDir, '--apply-patch', jsonPatchPath]);
+    } finally {
+      console.log = origLog;
+    }
+    expect(applyExit).toBe(0);
+    expect(applyOut.join('\n').trim()).toBe(payload.nextStableSummaryJson.trim());
+
+    // Negative: tampered base summary rejects with ERR_PATCH_DOES_NOT_APPLY
+    expect(() =>
+      applyRunSummaryPatch(payload.stableSummaryJson.replace('100', '999'), payload.patch),
+    ).toThrow(/Hunk 1 does not apply/);
+  });
 });
 
 describe('formatRunSummaryDiffText negative-zero guard', () => {

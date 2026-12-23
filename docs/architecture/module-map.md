@@ -257,7 +257,7 @@ _None._
 | `src/audit/regression.test.ts` | 379 | — (total 0) | 0 / 3 | — |
 | `src/audit/replay.ts` | 359 | f:1 · I:6 (total 7) | 2 / 3 | — |
 | `src/audit/report.ts` | 2189 | f:1 · I:1 (total 2) | 2 / 11 | — |
-| `src/audit/run-summary-diff.test.ts` | 131 | — (total 0) | 0 / 2 | — |
+| `src/audit/run-summary-diff.test.ts` | 182 | — (total 0) | 0 / 2 | — |
 | `src/audit/run-summary-diff.ts` | 162 | f:7 · I:2 (total 9) | 2 / 1 | — |
 | `src/audit/run.ts` | 446 | f:1 (total 1) | 7 / 28 | — |
 | `src/audit/scoring.ts` | 404 | f:4 (total 4) | 14 / 1 | — |
@@ -457,7 +457,7 @@ _None._
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
-| `audit-cli.ts` | 552 | f:4 (total 4) | 3 / 12 | — |
+| `audit-cli.ts` | 569 | f:4 (total 4) | 3 / 12 | — |
 | `audit-mcp-server.ts` | 16 | — (total 0) | 0 / 2 | — |
 | `audit-tools-cli.ts` | 121 | f:2 · I:1 (total 3) | 1 / 3 | — |
 | `bot-cli.ts` | 1173 | — (total 0) | 0 / 20 | — |
