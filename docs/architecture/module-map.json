@@ -5063,7 +5063,7 @@
       "path": "src/audit/brand-logo-cache.test.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 157,
+      "lineCount": 227,
       "isTest": true,
       "exportNames": [],
       "symbols": [],

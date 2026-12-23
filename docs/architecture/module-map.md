@@ -307,7 +307,7 @@ _None._
 | `src/audit/brand-candidates.ts` | 419 | f:3 · I:5 · T:1 · K:1 (total 10) | 3 / 4 | `BRAND_CANDIDATE_COLUMNS`, `BrandCandidateReport`, `BrandCandidateRow` … (+6) |
 | `src/audit/brand-coverage.test.ts` | 241 | — (total 0) | 0 / 4 | — |
 | `src/audit/brand-etag-domain-skew.test.ts` | 101 | — (total 0) | 0 / 4 | — |
-| `src/audit/brand-logo-cache.test.ts` | 157 | — (total 0) | 0 / 2 | — |
+| `src/audit/brand-logo-cache.test.ts` | 227 | — (total 0) | 0 / 2 | — |
 | `src/audit/brand-logo-cache.ts` | 90 | f:3 · I:2 · T:1 · K:2 (total 8) | 1 / 1 | `BRAND_LOGO_REDIS_FIELD`, `BRAND_LOGO_REDIS_KEY`, `BrandLogoRedisClient` … (+5) |
 | `src/audit/brand-sql.test.ts` | 67 | — (total 0) | 0 / 1 | — |
 | `src/audit/brand-sql.ts` | 196 | f:3 · I:4 (total 7) | 1 / 2 | `BrandAuditChangeEvent`, `BrandAuditDbHandle`, `BrandAuditSqlRow` … (+4) |

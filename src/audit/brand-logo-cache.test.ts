@@ -153,4 +153,74 @@ describe('Bun.redis binary brand logo hash cache', () => {
       else process.env.REDIS_URL = prevUrl;
     }
   });
+
+  test('applies default/clamped INCREX TTL, custom key/field, and explicit client: null bypass', async () => {
+    const { client, calls } = createMemoryRedis();
+    const bytes = new Uint8Array([0x00, 0x80, 0xfe, 0xff]);
+
+    // Custom key/field write + read with default hitCounterTtlSec (3600)
+    await cacheBrandLogoInRedis(bytes, { client, key: 'brand:v2', field: 'gslive.png' });
+    const hit1 = await getCachedBrandLogoFromRedis({
+      client,
+      key: 'brand:v2',
+      field: 'gslive.png',
+      hitCounterKey: 'brand:v2:hits',
+    });
+    expect([...hit1!]).toEqual([0x00, 0x80, 0xfe, 0xff]);
+    expect(calls.at(-1)).toEqual({
+      method: 'increx',
+      key: 'brand:v2:hits',
+      options: ['EX', 3600, 'ENX'],
+    });
+
+    // Sub-1 TTL clamps to 1 second
+    await getCachedBrandLogoFromRedis({
+      client,
+      key: 'brand:v2',
+      field: 'gslive.png',
+      hitCounterKey: 'brand:v2:hits',
+      hitCounterTtlSec: 0,
+    });
+    expect(calls.at(-1)).toEqual({
+      method: 'increx',
+      key: 'brand:v2:hits',
+      options: ['EX', 1, 'ENX'],
+    });
+
+    // Overwrite updates stored bytes cleanly
+    const replacement = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    await cacheBrandLogoInRedis(replacement, { client, key: 'brand:v2', field: 'gslive.png' });
+    const hit2 = await getCachedBrandLogoFromRedis({
+      client,
+      key: 'brand:v2',
+      field: 'gslive.png',
+    });
+    expect([...hit2!]).toEqual([0x89, 0x50, 0x4e, 0x47]);
+
+    // Explicit client: null bypasses REDIS_URL so no socket is opened
+    const prevUrl = process.env.REDIS_URL;
+    try {
+      process.env.REDIS_URL = 'rediss://127.0.0.1:6399';
+      expect(await cacheBrandLogoInRedis(bytes, { client: null })).toBe(false);
+      expect(await getCachedBrandLogoFromRedis({ client: null })).toBeNull();
+    } finally {
+      if (prevUrl === undefined) delete process.env.REDIS_URL;
+      else process.env.REDIS_URL = prevUrl;
+    }
+  });
+
+  test('propagates Bun.redis connection/auth errors (WRONGPASS / ECONNREFUSED) unchanged', async () => {
+    const failingClient: BrandLogoRedisClient = {
+      hset: () => Promise.reject(new Error('WRONGPASS invalid username-password pair')),
+      hget: () => Promise.reject(new Error('connect ECONNREFUSED 127.0.0.1:6379')),
+      increx: () => Promise.resolve([1, 1]),
+    };
+
+    await expect(
+      cacheBrandLogoInRedis(new Uint8Array([0xff, 0xd8]), { client: failingClient }),
+    ).rejects.toThrow('WRONGPASS');
+    await expect(getCachedBrandLogoFromRedis({ client: failingClient })).rejects.toThrow(
+      'ECONNREFUSED',
+    );
+  });
 });
