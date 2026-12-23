@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "runtime": {
+    "bun": "1.5.0",
+    "revision": "9749a871ac9f4fec0bc51eea60116890314e5e37"
+  },
+  "bunLockSha256": "62e5e8104c44c381b01ef59bd6fd52dda646ddc3e22d3e829fad96595082e73b",
+  "artifacts": {
+    "module-map.html": "570be3e48401c7562ac7cf9ae9b31de81b4f5358f87dd8458055a5c1e91c9e22",
+    "module-map.json": "b544eef6b132010d56103a0720564bd01b94db36555d9052e58f39e87ccaf440",
+    "module-map.md": "c348880f125852cad85a32b9f9337d96c34a71e5c99ad077ef396950ab355212"
+  }
+}

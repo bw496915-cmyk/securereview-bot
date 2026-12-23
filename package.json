@@ -20,7 +20,7 @@
     "build": "bun build bot-cli.ts audit-cli.ts audit-tools-cli.ts --outdir dist --target bun --minify && bun build index.ts --outdir dist/lib --target bun --library",
     "compile": "bun compile --trim bot-cli.ts --outfile dist/securereview-bot.exe",
     "compile:shared": "bun compile --no-compile-runtime bot-cli.ts --outfile dist/securereview-bot.aot",
-    "verify": "bun run --sequential fmt:check lint typecheck check:aot test:coverage bench:check build",
+    "verify": "bun run --sequential fmt:check map:check lint typecheck check:aot test:coverage bench:check build",
     "audit": "bun audit-cli.ts",
     "audit:watch": "bun audit-cli.ts --watch",
     "slices": "bun audit-cli.ts slices",
@@ -38,7 +38,10 @@
     "bot:avatar": "bun scripts/publish-brand-avatar.ts",
     "bench": "bun scripts/benchmark.ts",
     "bench:check": "bun scripts/benchmark.ts --check",
-    "map:modules": "bun scripts/build-module-map.ts"
+    "map:modules": "bun scripts/build-module-map.ts",
+    "map:check": "bun scripts/build-module-map.ts --check",
+    "map:pack": "bun scripts/pack-module-map.ts",
+    "map:publish-r2": "bun scripts/publish-module-map-r2.ts"
   },
   "devDependencies": {
     "@types/bun": "1.5.0"
