@@ -8,10 +8,10 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 173 (127 source, 46 test) |
-| Exported symbols (incl. re-exports) | 1016 |
-| Local exported functions / classes | 486 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 287 · 87 · 66 |
+| Modules scanned | 175 (128 source, 47 test) |
+| Exported symbols (incl. re-exports) | 1020 |
+| Local exported functions / classes | 488 functions · 10 classes |
+| Exported interfaces / type aliases / consts | 289 · 87 · 66 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **3** |
@@ -216,7 +216,7 @@ _None._
 | `src/audit/customer-audit.ts` | 990 | f:7 · I:9 · T:2 · K:3 (total 21) | 10 / 4 | — |
 | `src/audit/domain-adapters.test.ts` | 147 | — (total 0) | 0 / 3 | — |
 | `src/audit/domain-art.test.ts` | 209 | — (total 0) | 0 / 4 | — |
-| `src/audit/domain-art.ts` | 458 | f:8 · I:1 · T:1 · K:2 (total 12) | 9 / 1 | `APP_ICON_SIZES`, `BRAND_BADGE_SIZES`, `clampBrandImageSize` … (+1) |
+| `src/audit/domain-art.ts` | 458 | f:8 · I:1 · T:1 · K:2 (total 12) | 10 / 1 | `APP_ICON_SIZES`, `BRAND_BADGE_SIZES`, `clampBrandImageSize` … (+1) |
 | `src/audit/domain-branding.test.ts` | 91 | — (total 0) | 0 / 4 | — |
 | `src/audit/domains.ts` | 221 | f:12 · T:2 · K:6 · R:15 (total 35) | 23 / 4 | `AUDIT_DOMAIN_BRANDING`, `DomainBranding`, `HexColor` … (+4) |
 | `src/audit/evidence.ts` | 242 | f:2 · I:2 (total 4) | 2 / 2 | — |
@@ -386,7 +386,7 @@ _None._
 | `src/audit/domain-adapters/gslive.ts` | 143 | K:1 (total 1) | 1 / 2 | — |
 | `src/audit/domain-adapters/types.ts` | 147 | f:3 · I:10 · T:3 · K:1 (total 17) | 6 / 0 | `DomainBranding`, `HexColor`, `ResolvedDomainBranding` … (+2) |
 
-### `entrypoints` (21 modules)
+### `entrypoints` (23 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -406,6 +406,8 @@ _None._
 | `src/core/artifact-provenance.ts` | 66 | f:6 · I:3 (total 9) | 6 / 0 | `ArtifactProvenanceInfo`, `buildArtifactTarGz` |
 | `src/core/coerce.test.ts` | 31 | — (total 0) | 0 / 1 | — |
 | `src/core/coerce.ts` | 25 | f:3 (total 3) | 24 / 0 | — |
+| `src/core/image-webp.test.ts` | 115 | — (total 0) | 0 / 2 | — |
+| `src/core/image-webp.ts` | 165 | f:2 · I:2 (total 4) | 1 / 0 | — |
 | `src/core/r2-cas-publish.ts` | 92 | f:3 · I:2 (total 5) | 2 / 0 | — |
 | `src/core/static-glob.test.ts` | 199 | — (total 0) | 0 / 1 | — |
 | `src/core/static-glob.ts` | 83 | f:4 · T:2 (total 6) | 1 / 0 | — |

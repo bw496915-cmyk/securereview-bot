@@ -26,13 +26,13 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 173,
-    "sourceModules": 127,
-    "testModules": 46,
-    "totalExportedSymbols": 1016,
-    "localFunctions": 486,
+    "modules": 175,
+    "sourceModules": 128,
+    "testModules": 47,
+    "totalExportedSymbols": 1020,
+    "localFunctions": 488,
     "classes": 10,
-    "interfaces": 287,
+    "interfaces": 289,
     "typeAliases": 87,
     "constExports": 66,
     "brandedTypes": 16,
@@ -3984,7 +3984,7 @@
       "externalImports": [
         "node:zlib"
       ],
-      "fanIn": 9,
+      "fanIn": 10,
       "fanOut": 1,
       "brandingSymbols": [
         "APP_ICON_SIZES",
@@ -11031,6 +11031,77 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/core/image-webp.test",
+      "path": "src/core/image-webp.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 115,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/domain-art",
+        "src/core/image-webp"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 2,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/image-webp",
+      "path": "src/core/image-webp.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 165,
+      "isTest": false,
+      "exportNames": [
+        "FetchWebpOptions",
+        "FetchWebpResult",
+        "fetchImageAsWebp",
+        "validateRemoteImageUrl"
+      ],
+      "symbols": [
+        {
+          "name": "FetchWebpOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "FetchWebpResult",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "fetchImageAsWebp",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "validateRemoteImageUrl",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 1,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/core/r2-cas-publish",
       "path": "src/core/r2-cas-publish.ts",
       "area": "root",
@@ -12686,6 +12757,10 @@
     {
       "from": "src/core/coerce.ts",
       "to": "src/core/coerce.ts"
+    },
+    {
+      "from": "src/core/image-webp.ts",
+      "to": "src/core/image-webp.ts"
     },
     {
       "from": "src/core/r2-cas-publish.ts",
