@@ -26,11 +26,11 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 202,
-    "sourceModules": 142,
+    "modules": 203,
+    "sourceModules": 143,
     "testModules": 60,
-    "totalExportedSymbols": 1104,
-    "localFunctions": 531,
+    "totalExportedSymbols": 1105,
+    "localFunctions": 532,
     "classes": 10,
     "interfaces": 316,
     "typeAliases": 95,
@@ -2307,6 +2307,29 @@
         "exportBrandAssets",
         "parseBrandExportArgs"
       ],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/micro-bench-json-map",
+      "path": "scripts/micro-bench-json-map.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 250,
+      "isTest": false,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/profiling-cli",
+        "src/audit/slice-analytics"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 0,
+      "fanOut": 2,
+      "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
@@ -6425,12 +6448,18 @@
       "lineCount": 511,
       "isTest": false,
       "exportNames": [
+        "profileRowToJson",
         "profilingCliHelpText",
         "runLookalikesCli",
         "runProfileCli",
         "runSlicesCli"
       ],
       "symbols": [
+        {
+          "name": "profileRowToJson",
+          "kind": "function",
+          "isTypeOnly": false
+        },
         {
           "name": "profilingCliHelpText",
           "kind": "function",
@@ -6463,7 +6492,7 @@
       "externalImports": [
         "node:path"
       ],
-      "fanIn": 2,
+      "fanIn": 3,
       "fanOut": 4,
       "brandingSymbols": [],
       "bundledBytes": 16113,
@@ -7655,7 +7684,7 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 8,
+      "fanIn": 9,
       "fanOut": 1,
       "brandingSymbols": [],
       "bundledBytes": 69420,
@@ -13614,6 +13643,10 @@
     {
       "from": "scripts/export-brand-assets.ts",
       "to": "scripts/export-brand-assets.ts"
+    },
+    {
+      "from": "scripts/micro-bench-json-map.ts",
+      "to": "scripts/micro-bench-json-map.ts"
     },
     {
       "from": "scripts/new-domain.ts",

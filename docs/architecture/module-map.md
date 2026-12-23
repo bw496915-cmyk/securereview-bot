@@ -8,9 +8,9 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 202 (142 source, 60 test) |
-| Exported symbols (incl. re-exports) | 1104 |
-| Local exported functions / classes | 531 functions · 10 classes |
+| Modules scanned | 203 (143 source, 60 test) |
+| Exported symbols (incl. re-exports) | 1105 |
+| Local exported functions / classes | 532 functions · 10 classes |
 | Exported interfaces / type aliases / consts | 316 · 95 · 71 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
@@ -277,12 +277,12 @@ _None._
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
-| `src/audit/profiling-cli.ts` | 511 | f:4 (total 4) | 2 / 4 | — |
+| `src/audit/profiling-cli.ts` | 511 | f:5 (total 5) | 3 / 4 | — |
 | `src/audit/profiling-data.ts` | 661 | f:17 · I:7 · T:2 · R:1 (total 27) | 9 / 3 | — |
 | `src/audit/profiling-engine.ts` | 1363 | f:14 · I:9 · T:1 · K:1 (total 25) | 6 / 10 | — |
 | `src/audit/profiling-output.ts` | 414 | f:3 · I:2 · K:2 (total 7) | 2 / 2 | — |
 | `src/audit/profiling.test.ts` | 651 | — (total 0) | 0 / 11 | — |
-| `src/audit/slice-analytics.ts` | 1024 | f:7 · I:8 · T:3 · K:2 (total 20) | 8 / 1 | — |
+| `src/audit/slice-analytics.ts` | 1024 | f:7 · I:8 · T:3 · K:2 (total 20) | 9 / 1 | — |
 
 ### `audit-tools-and-brands` (5 modules)
 
@@ -294,7 +294,7 @@ _None._
 | `src/audit/brand-etag-domain-skew.test.ts` | 100 | — (total 0) | 0 / 4 | — |
 | `src/audit/branded.ts` | 124 | f:19 · T:17 (total 36) | 6 / 0 | `Brand` |
 
-### `automation-scripts` (20 modules)
+### `automation-scripts` (21 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -313,6 +313,7 @@ _None._
 | `scripts/configure-telegram-bot.ts` | 98 | — (total 0) | 0 / 3 | — |
 | `scripts/export-brand-assets.test.ts` | 73 | — (total 0) | 0 / 4 | — |
 | `scripts/export-brand-assets.ts` | 153 | f:2 · I:2 (total 4) | 2 / 2 | `ExportBrandAssetsOptions`, `ExportedBrandAsset`, `exportBrandAssets` … (+1) |
+| `scripts/micro-bench-json-map.ts` | 250 | — (total 0) | 0 / 2 | — |
 | `scripts/new-domain.ts` | 409 | f:5 · I:3 · R:1 (total 9) | 4 / 1 | `buildScaffoldBranding`, `normalizeAccentHexInput` |
 | `scripts/pack-module-map.ts` | 53 | f:2 (total 2) | 1 / 1 | — |
 | `scripts/publish-brand-avatar.test.ts` | 25 | — (total 0) | 0 / 1 | — |
