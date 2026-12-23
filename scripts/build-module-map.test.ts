@@ -4,6 +4,8 @@ import {
   extractTypeOnlyExportNames,
   classifyImports,
   scanImportsFast,
+  summarizeArtifactKinds,
+  isExecutableJsArtifact,
   findCaseInsensitiveCollisions,
   findCycles,
   findExactDefinitionCollisions,
@@ -181,5 +183,28 @@ describe('Bun.Transpiler kind classification and scanImports fast path', () => {
     expect(paths).toContain('./loader');
     expect(res.some((r) => r.kind === 'require-call' && r.path === './cjs.js')).toBe(true);
     expect(res.some((r) => r.kind === 'dynamic-import' && r.path === './loader')).toBe(true);
+  });
+});
+
+describe('BuildArtifact.kind filtering and kind summary', () => {
+  test('isExecutableJsArtifact only allows entry-point and chunk per BuildArtifact.kind reference', () => {
+    expect(isExecutableJsArtifact('entry-point')).toBe(true);
+    expect(isExecutableJsArtifact('chunk')).toBe(true);
+    expect(isExecutableJsArtifact('asset')).toBe(false);
+    expect(isExecutableJsArtifact('sourcemap')).toBe(false);
+    expect(isExecutableJsArtifact('bytecode')).toBe(false);
+    expect(isExecutableJsArtifact('declaration')).toBe(false);
+    expect(isExecutableJsArtifact('aot-source')).toBe(false);
+  });
+
+  test('summarizeArtifactKinds aggregates counts and bytes per kind', () => {
+    const out = summarizeArtifactKinds([
+      { kind: 'entry-point', bytes: 1000 },
+      { kind: 'chunk', bytes: 400 },
+      { kind: 'asset', bytes: 250 },
+    ]);
+    expect(out['entry-point']).toEqual({ count: 1, bytes: 1000 });
+    expect(out.chunk).toEqual({ count: 1, bytes: 400 });
+    expect(out.asset).toEqual({ count: 1, bytes: 250 });
   });
 });

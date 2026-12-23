@@ -762,7 +762,8 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
 });
 const bw = DATA.modules.filter(m => (m.bundledBytes || 0) > 0).sort((a,b) => b.bundledBytes - a.bundledBytes).slice(0, 20);
 const maxB = bw.length ? bw[0].bundledBytes : 1;
-document.getElementById('bundleOverlay').innerHTML = '<h3>Bundle byte-weight overlay (in-memory Bun.build metafile)</h3><p class="sub">Sum of bytesInOutput across bot-cli, audit-cli, audit-tools-cli — highlights heavy modules</p>' + bw.map(m => { const w = Math.max(1, Math.round(m.bundledBytes / maxB * 100)); return '<div style="margin:6px 0"><code>'+esc(m.path)+'</code> <b>'+m.bundledBytes.toLocaleString()+' B</b><div style="height:5px;background:#22c55e;width:'+w+'%;max-width:100%;border-radius:4px"></div></div>'; }).join('');
+document.getElementById('bundleOverlay').innerHTML = '<h3>Bundle byte-weight overlay (executable JS: entry-point / chunk)</h3><p class="sub">Sum of bytesInOutput across bot-cli, audit-cli, audit-tools-cli — highlights heavy modules</p>' + bw.map(m => { const w = Math.max(1, Math.round(m.bundledBytes / maxB * 100)); return '<div style="margin:6px 0"><code>'+esc(m.path)+'</code> <b>'+m.bundledBytes.toLocaleString()+' B</b><div style="height:5px;background:#22c55e;width:'+w+'%;max-width:100%;border-radius:4px"></div></div>'; }).join('');
+document.getElementById('bundleOverlay').innerHTML += '<div>' + Object.entries(DATA.bundleOverlay.kindSummary || {}).map(function(e){ return '<span class="pill">'+e[0]+': '+e[1].count+' files</span>'; }).join('') + '</div>';
 const layers = {};
 for (const m of DATA.modules) { (layers[m.layer] = layers[m.layer] || []).push(m); }
 document.getElementById('layerCards').innerHTML = Object.entries(layers).sort().map(([l, list]) =>
@@ -816,6 +817,26 @@ export type ModuleMapFiles = Record<
   'module-map.json' | 'module-map.md' | 'module-map.html' | 'manifest.json',
   Uint8Array
 >;
+
+export type ArtifactKind = Bun.BuildArtifact['kind'];
+export type ArtifactKindSummary = Partial<Record<ArtifactKind, { count: number; bytes: number }>>;
+
+export function isExecutableJsArtifact(kind: ArtifactKind): boolean {
+  return kind === 'entry-point' || kind === 'chunk';
+}
+
+export function summarizeArtifactKinds(
+  items: ReadonlyArray<{ kind: ArtifactKind; bytes: number }>,
+): ArtifactKindSummary {
+  const out: ArtifactKindSummary = {};
+  for (const item of items) {
+    const entry = out[item.kind] ?? { count: 0, bytes: 0 };
+    entry.count += 1;
+    entry.bytes += item.bytes;
+    out[item.kind] = entry;
+  }
+  return out;
+}
 
 export async function generateModuleMap(
   rootDir: string,
@@ -913,8 +934,18 @@ export async function generateModuleMap(
   const byteMap = new Map<string, number>();
   const rootPosix = toPosix(rootDir).replace(/\/$/, '');
   const mf = buildRes.metafile;
+  const kindSummary: ArtifactKindSummary = {};
+  const jsOutputs = buildRes.outputs.filter((a) => isExecutableJsArtifact(a.kind));
   if (mf) {
-    for (const out of Object.values(mf.outputs)) {
+    for (const a of buildRes.outputs) {
+      const mOut = mf.outputs[a.path];
+      const b = mOut ? Number(mOut.bytes) : 0;
+      const prev = kindSummary[a.kind] ?? { count: 0, bytes: 0 };
+      prev.count += 1;
+      prev.bytes += b;
+      kindSummary[a.kind] = prev;
+    }
+    for (const out of jsOutputs.map((a) => mf.outputs[a.path]).filter((x) => x !== undefined)) {
       for (const [inp, info] of Object.entries(out.inputs)) {
         let ip = toPosix(inp);
         if (ip.startsWith(rootPosix + '/')) ip = ip.slice(rootPosix.length + 1);
@@ -1024,6 +1055,7 @@ export async function generateModuleMap(
   const bunLockSha256 = sha256Hex(await Bun.file(join(rootDir, 'bun.lock')).bytes());
   const data: Record<string, unknown> = {
     provenance: { runtime: { bun: Bun.version, revision: Bun.revision }, bunLockSha256 },
+    bundleOverlay: { executableKinds: ['entry-point', 'chunk'], kindSummary },
     bunVersion: Bun.version,
     summary,
     branding: {

@@ -6,16 +6,28 @@
     },
     "bunLockSha256": "62e5e8104c44c381b01ef59bd6fd52dda646ddc3e22d3e829fad96595082e73b"
   },
+  "bundleOverlay": {
+    "executableKinds": [
+      "entry-point",
+      "chunk"
+    ],
+    "kindSummary": {
+      "entry-point": {
+        "count": 3,
+        "bytes": 4004171
+      }
+    }
+  },
   "bunVersion": "1.5.0",
   "summary": {
     "modules": 159,
     "sourceModules": 117,
     "testModules": 42,
-    "totalExportedSymbols": 961,
-    "localFunctions": 463,
+    "totalExportedSymbols": 965,
+    "localFunctions": 465,
     "classes": 10,
     "interfaces": 283,
-    "typeAliases": 80,
+    "typeAliases": 82,
     "constExports": 61,
     "brandedTypes": 16,
     "visualBrandingSymbols": 21,
@@ -1511,7 +1523,7 @@
       "path": "scripts/build-module-map.test.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 186,
+      "lineCount": 211,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -1533,9 +1545,11 @@
       "path": "scripts/build-module-map.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 1116,
+      "lineCount": 1148,
       "isTest": false,
       "exportNames": [
+        "ArtifactKind",
+        "ArtifactKindSummary",
         "ClassifiedImports",
         "CollisionGroup",
         "CycleGroup",
@@ -1554,13 +1568,25 @@
         "findExactDefinitionCollisions",
         "findNearNamePairs",
         "generateModuleMap",
+        "isExecutableJsArtifact",
         "layerForPath",
         "levenshtein",
         "proposedTargetFor",
         "resolveLocalImport",
-        "scanImportsFast"
+        "scanImportsFast",
+        "summarizeArtifactKinds"
       ],
       "symbols": [
+        {
+          "name": "ArtifactKind",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ArtifactKindSummary",
+          "kind": "type",
+          "isTypeOnly": true
+        },
         {
           "name": "ClassifiedImports",
           "kind": "interface",
@@ -1652,6 +1678,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "isExecutableJsArtifact",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "layerForPath",
           "kind": "function",
           "isTypeOnly": false
@@ -1675,6 +1706,11 @@
           "name": "scanImportsFast",
           "kind": "function",
           "isTypeOnly": false
+        },
+        {
+          "name": "summarizeArtifactKinds",
+          "kind": "function",
+          "isTypeOnly": false
         }
       ],
       "starReExports": [],
@@ -1690,7 +1726,12 @@
       ],
       "fanIn": 1,
       "fanOut": 3,
-      "brandingSymbols": [],
+      "brandingSymbols": [
+        "ArtifactKind",
+        "ArtifactKindSummary",
+        "isExecutableJsArtifact",
+        "summarizeArtifactKinds"
+      ],
       "bundledBytes": 0
     },
     {
