@@ -8,10 +8,10 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 266 (176 source, 90 test) |
-| Exported symbols (incl. re-exports) | 1345 |
-| Local exported functions / classes | 627 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 361 · 101 · 99 |
+| Modules scanned | 268 (177 source, 91 test) |
+| Exported symbols (incl. re-exports) | 1347 |
+| Local exported functions / classes | 628 functions · 10 classes |
+| Exported interfaces / type aliases / consts | 362 · 101 · 99 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **3** |
@@ -452,7 +452,7 @@ _None._
 | `src/audit/domain-adapters/gslive.ts` | 146 | K:1 (total 1) | 1 / 2 | — |
 | `src/audit/domain-adapters/types.ts` | 234 | f:6 · I:12 · T:4 · K:3 (total 25) | 8 / 0 | `BrandingContrastReport`, `BrandingContrastViolation`, `DEFAULT_DOMAIN_ICON_SVG` … (+8) |
 
-### `entrypoints` (48 modules)
+### `entrypoints` (50 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -498,6 +498,8 @@ _None._
 | `src/core/sh-loader.test.ts` | 49 | — (total 0) | 0 / 0 | — |
 | `src/core/static-glob.test.ts` | 200 | — (total 0) | 0 / 1 | — |
 | `src/core/static-glob.ts` | 83 | f:4 · T:2 (total 6) | 1 / 0 | — |
+| `src/core/stream-response.test.ts` | 47 | — (total 0) | 0 / 1 | — |
+| `src/core/stream-response.ts` | 29 | f:1 · I:1 (total 2) | 1 / 0 | — |
 | `src/core/telemetry.test.ts` | 63 | — (total 0) | 0 / 1 | — |
 | `src/core/telemetry.ts` | 122 | f:1 · I:2 (total 3) | 1 / 0 | `startTelemetry` |
 | `src/core/transpile.test.ts` | 34 | — (total 0) | 0 / 1 | — |
@@ -527,7 +529,7 @@ _None._
 | --- | --- | --- | --- | --- |
 | `src/bot/export-bundle.ts` | 63 | f:2 · I:1 · K:1 (total 4) | 4 / 0 | — |
 | `src/bot/miniapp-enhancements.test.ts` | 234 | — (total 0) | 0 / 2 | — |
-| `src/bot/miniapp-html.ts` | 1558 | f:1 (total 1) | 3 / 1 | — |
+| `src/bot/miniapp-html.ts` | 1568 | f:1 (total 1) | 3 / 1 | — |
 | `src/bot/miniapp-http2.test.ts` | 71 | — (total 0) | 0 / 2 | — |
 | `src/bot/webapp.ts` | 2512 | f:5 · I:1 · T:1 (total 7) | 22 / 21 | `startMiniAppServer` |
 

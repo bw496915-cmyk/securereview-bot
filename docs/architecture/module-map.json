@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 4322200
+        "bytes": 4323293
       }
     },
     "metafileEdgeSummary": {
@@ -26,13 +26,13 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 266,
-    "sourceModules": 176,
-    "testModules": 90,
-    "totalExportedSymbols": 1345,
-    "localFunctions": 627,
+    "modules": 268,
+    "sourceModules": 177,
+    "testModules": 91,
+    "totalExportedSymbols": 1347,
+    "localFunctions": 628,
     "classes": 10,
-    "interfaces": 361,
+    "interfaces": 362,
     "typeAliases": 101,
     "constExports": 99,
     "brandedTypes": 16,
@@ -13571,7 +13571,7 @@
       "path": "src/bot/miniapp-html.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 1558,
+      "lineCount": 1568,
       "isTest": false,
       "exportNames": [
         "buildMiniAppHtml"
@@ -13592,7 +13592,7 @@
       "fanIn": 3,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 111171,
+      "bundledBytes": 112264,
       "metafileStaticDeps": [
         "src/core/compiled-css.generated"
       ],
@@ -16048,6 +16048,64 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/core/stream-response.test",
+      "path": "src/core/stream-response.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 47,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/core/stream-response"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/stream-response",
+      "path": "src/core/stream-response.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 29,
+      "isTest": false,
+      "exportNames": [
+        "ChunkWritable",
+        "streamResponseToWritable"
+      ],
+      "symbols": [
+        {
+          "name": "ChunkWritable",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "streamResponseToWritable",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 1,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/core/telemetry.test",
       "path": "src/core/telemetry.test.ts",
       "area": "root",
@@ -17877,6 +17935,10 @@
     {
       "from": "src/core/static-glob.ts",
       "to": "src/core/static-glob.ts"
+    },
+    {
+      "from": "src/core/stream-response.ts",
+      "to": "src/core/stream-response.ts"
     },
     {
       "from": "src/core/telemetry.ts",
