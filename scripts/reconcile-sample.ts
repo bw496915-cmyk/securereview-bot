@@ -25,7 +25,10 @@ import { parseSupplementalConfirmation } from '../src/audit/upstream-row-normali
 export type ReconcileDomain = 'gslive' | 'gsbuilder';
 
 export const EXPECTED_BUNDLE_KEYS = [
+  'generatedAt',
+  'domain',
   'flavor',
+  'source',
   'metadata',
   'events',
   'users',
@@ -112,22 +115,44 @@ export function detectBundleDomain(
   payload: Record<string, unknown>,
   filename: string,
 ): ReconcileDomain | 'unknown' {
-  const flavor = typeof payload.flavor === 'string' ? payload.flavor.toLowerCase() : '';
-  const source = typeof payload.source === 'string' ? payload.source.toLowerCase() : '';
+  const sourceRec =
+    payload.source && typeof payload.source === 'object' && !Array.isArray(payload.source)
+      ? (payload.source as Record<string, unknown>)
+      : null;
+  const domainField =
+    typeof payload.domain === 'string'
+      ? payload.domain.toLowerCase()
+      : typeof sourceRec?.domain === 'string'
+        ? sourceRec.domain.toLowerCase()
+        : '';
+  const flavor =
+    typeof payload.flavor === 'string'
+      ? payload.flavor.toLowerCase()
+      : typeof sourceRec?.flavor === 'string'
+        ? sourceRec.flavor.toLowerCase()
+        : '';
+  const origin =
+    typeof payload.source === 'string'
+      ? payload.source.toLowerCase()
+      : typeof sourceRec?.origin === 'string'
+        ? sourceRec.origin.toLowerCase()
+        : '';
   const lowerFile = filename.toLowerCase();
 
   if (
+    domainField === 'gsbuilder' ||
     flavor.includes('gsbuilder') ||
     flavor.includes('ppm') ||
-    source.includes('ppm.sportswidgets.pro') ||
+    origin.includes('ppm.sportswidgets.pro') ||
     lowerFile.startsWith('gsbuilder-audit-bundle-') ||
     lowerFile.startsWith('ppm-audit-bundle-')
   ) {
     return 'gsbuilder';
   }
   if (
+    domainField === 'gslive' ||
     flavor.includes('gslive') ||
-    source.includes('plive.sportswidgets.pro') ||
+    origin.includes('plive.sportswidgets.pro') ||
     lowerFile.startsWith('gslive-audit-bundle-')
   ) {
     return 'gslive';
@@ -185,7 +210,7 @@ export function reconcileSamplePayload(
   const expectedSet = new Set<string>(EXPECTED_BUNDLE_KEYS);
   const actualKeys = Object.keys(payload);
   const missingTopLevelKeys = EXPECTED_BUNDLE_KEYS.filter((k) => !(k in payload));
-  const extraTopLevelKeys = actualKeys.filter((k) => !expectedSet.has(k) && k !== 'source');
+  const extraTopLevelKeys = actualKeys.filter((k) => !expectedSet.has(k));
 
   const rawErrors = payload.reportErrors;
   const reportErrorCount = Array.isArray(rawErrors)
@@ -325,6 +350,50 @@ export function stageBundleSafely(sourcePath: string, intakeDir: string): string
   return dest;
 }
 
+export interface BaselineDiff {
+  readonly warehouseSnapshotsDelta: number;
+  readonly reportErrorDelta: number;
+  readonly newlyObservedKeys: readonly string[];
+  readonly resolvedMissingKeys: readonly string[];
+}
+
+export function computeBaselineDiff(
+  previous: SampleReconciliationReport,
+  current: SampleReconciliationReport,
+): BaselineDiff {
+  const newlyObservedKeys = Object.keys(current.keyPresence).filter(
+    (k) => (current.keyPresence[k] ?? 0) > 0 && (previous.keyPresence[k] ?? 0) === 0,
+  );
+  const prevMissing = new Set(previous.missingTopLevelKeys);
+  const currMissing = new Set(current.missingTopLevelKeys);
+  const resolvedMissingKeys = [...prevMissing].filter((k) => !currMissing.has(k));
+  return {
+    warehouseSnapshotsDelta:
+      current.supplementSummary.warehouseSnapshots - previous.supplementSummary.warehouseSnapshots,
+    reportErrorDelta: current.reportErrorCount - previous.reportErrorCount,
+    newlyObservedKeys,
+    resolvedMissingKeys,
+  };
+}
+
+export async function readJsonWithRetry(
+  filePath: string,
+  delaysMs: readonly number[] = [150, 300, 600, 1200],
+): Promise<Record<string, unknown>> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt <= delaysMs.length; attempt += 1) {
+    try {
+      return (await Bun.file(filePath).json()) as Record<string, unknown>;
+    } catch (err) {
+      lastErr = err;
+      const delay = delaysMs[attempt];
+      if (delay === undefined) break;
+      await Bun.sleep(delay);
+    }
+  }
+  throw lastErr;
+}
+
 async function processFile(
   filePath: string,
   domain: ReconcileDomain,
@@ -332,8 +401,9 @@ async function processFile(
   shouldStage: boolean,
   jsonMode: boolean,
   refreshScript?: string,
+  outPath?: string,
 ): Promise<number> {
-  const payload = (await Bun.file(filePath).json()) as Record<string, unknown>;
+  const payload = await readJsonWithRetry(filePath);
   const preliminary = reconcileSamplePayload(payload, filePath, domain, null);
   if (preliminary.domainMismatch) {
     console.error(
@@ -346,6 +416,19 @@ async function processFile(
   const activePath = stagedPath ?? filePath;
   const report = stagedPath ? { ...preliminary, samplePath: filePath, stagedPath } : preliminary;
 
+  let baselineDiff: BaselineDiff | null = null;
+  if (outPath) {
+    if (existsSync(outPath)) {
+      try {
+        const previous = (await Bun.file(outPath).json()) as SampleReconciliationReport;
+        baselineDiff = computeBaselineDiff(previous, report);
+      } catch {
+        // ignore corrupt prior report when computing optional delta
+      }
+    }
+    await Bun.write(outPath, JSON.stringify(report, null, 2));
+  }
+
   if (refreshScript && existsSync(refreshScript) && domain === 'gslive') {
     const proc = Bun.spawnSync([process.execPath, refreshScript, `--sample=${activePath}`], {
       stdout: jsonMode ? 'ignore' : 'inherit',
@@ -355,7 +438,7 @@ async function processFile(
   }
 
   if (jsonMode) {
-    console.log(JSON.stringify(report, null, 2));
+    console.log(JSON.stringify(baselineDiff ? { ...report, baselineDiff } : report, null, 2));
   } else {
     console.log(`Sample [${report.domain}] (${report.detectedDomain}): ${activePath}`);
     console.log(
@@ -366,6 +449,9 @@ async function processFile(
     }
     if (report.extraTopLevelKeys.length > 0) {
       console.log(`  extra:   ${report.extraTopLevelKeys.join(', ')}`);
+    }
+    if (baselineDiff) {
+      console.log('Baseline diff:', JSON.stringify(baselineDiff));
     }
     console.log('\nSupplement summary:', JSON.stringify(report.supplementSummary, null, 2));
     console.log('\nRuntime unknowns:', JSON.stringify(report.runtimeUnknowns, null, 2));
@@ -384,24 +470,34 @@ if (import.meta.main) {
   const refreshArg = process.argv
     .find((a) => a.startsWith('--refresh='))
     ?.slice('--refresh='.length);
+  const outArg = process.argv.find((a) => a.startsWith('--out='))?.slice('--out='.length);
 
   const cfg = getDomainConfig(domain);
+  const outPath = outArg ? resolve(outArg) : undefined;
 
   if (watchMode) {
     const watchDirs = cfg.defaultSearchDirs.filter((d) => existsSync(d));
     console.log(
       `Watching [${domain}] for ${cfg.prefixes.join(' / ')}*.json in:\n  ${watchDirs.join('\n  ')}`,
     );
-    const seen = new Set<string>();
+    const done = new Set<string>();
+    const inFlight = new Set<string>();
     const watchers = watchDirs.map((dir) =>
       watch(dir, (_event, filename) => {
         if (!filename || !matchesDomainBundleFilename(filename, cfg.prefixes)) return;
         const full = join(dir, filename);
-        if (seen.has(full) || !existsSync(full)) return;
-        seen.add(full);
-        setTimeout(() => {
-          void processFile(full, domain, cfg.intakeDir, shouldStage, jsonMode, refreshArg);
-        }, 250);
+        if (done.has(full) || inFlight.has(full) || !existsSync(full)) return;
+        inFlight.add(full);
+        void processFile(full, domain, cfg.intakeDir, shouldStage, jsonMode, refreshArg, outPath)
+          .then((code) => {
+            if (code === 0 || code === 3) done.add(full);
+          })
+          .catch((err) => {
+            console.error(`Transient read error for ${full} (will retry on next event):`, err);
+          })
+          .finally(() => {
+            inFlight.delete(full);
+          });
       }),
     );
     process.on('SIGINT', () => {
@@ -421,7 +517,15 @@ if (import.meta.main) {
       console.log(`4. Re-run with --stage to copy safely into ${cfg.intakeDir}.`);
       process.exit(2);
     }
-    const code = await processFile(found, domain, cfg.intakeDir, shouldStage, jsonMode, refreshArg);
+    const code = await processFile(
+      found,
+      domain,
+      cfg.intakeDir,
+      shouldStage,
+      jsonMode,
+      refreshArg,
+      outPath,
+    );
     process.exit(code);
   }
 }
