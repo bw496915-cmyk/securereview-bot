@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 4318655
+        "bytes": 4319765
       }
     },
     "metafileEdgeSummary": {
@@ -1527,7 +1527,7 @@
       "path": "audit-cli.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 514,
+      "lineCount": 552,
       "isTest": false,
       "exportNames": [
         "helpText",
@@ -1579,7 +1579,7 @@
       "fanIn": 3,
       "fanOut": 12,
       "brandingSymbols": [],
-      "bundledBytes": 15690,
+      "bundledBytes": 16706,
       "metafileStaticDeps": [
         "scripts/new-domain",
         "src/audit/codebase-insights",
@@ -10001,7 +10001,7 @@
       "path": "src/audit/run-summary-diff.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 120,
+      "lineCount": 131,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -10103,7 +10103,7 @@
       "fanIn": 2,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 4244,
+      "bundledBytes": 4338,
       "metafileStaticDeps": [
         "src/core/coerce"
       ],

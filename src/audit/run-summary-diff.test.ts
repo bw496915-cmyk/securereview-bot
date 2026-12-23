@@ -107,6 +107,17 @@ describe('audit-cli rundiff subcommand', () => {
     await snapshotPreviousRunSummary(outDir);
     await Bun.write(join(outDir, 'run_summary.json'), JSON.stringify({ tickets: 125 }));
     expect(await runRunDiffCli(['--out-dir', outDir])).toBe(0);
+    expect(await runRunDiffCli(['--out-dir', outDir, '--patch'])).toBe(0);
+    const patchPath = join(root, 'roundtrip.patch');
+    const diffRes = diffRunSummaries({ tickets: 100 }, { tickets: 125 });
+    await Bun.write(patchPath, diffRes.patch);
+    expect(await runRunDiffCli(['--out-dir', outDir, '--apply-patch', patchPath])).toBe(0);
+    // Mismatched patch exits 1 via ERR_PATCH_DOES_NOT_APPLY
+    const badPatchPath = join(root, 'bad.patch');
+    const badPatch = diffRunSummaries({ tickets: 999 }, { tickets: 125 }).patch;
+    await Bun.write(badPatchPath, badPatch);
+    expect(await runRunDiffCli(['--out-dir', outDir, '--apply-patch=' + badPatchPath])).toBe(1);
+    expect(await runRunDiffCli(['--out-dir', outDir, '--apply-patch'])).toBe(1);
     expect(await runRunDiffCli(['--out-dir', join(root, 'nonexistent-dir')])).toBe(1);
   });
 });

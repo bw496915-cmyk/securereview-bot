@@ -12,11 +12,13 @@ import { AUDIT_DOMAIN_BRANDING, AUDIT_DOMAIN_LIST } from './src/audit/domains.ts
 import { fingerprintInputFiles } from './src/audit/load.ts';
 import { runLookalikesCli, runProfileCli, runSlicesCli } from './src/audit/profiling-cli.ts';
 import {
+  applyRunSummaryPatch,
   diffRunSummaries,
   formatRunSummaryDiffText,
   loadRunSummaryJson,
   previousRunSummaryDir,
   snapshotPreviousRunSummary,
+  stableSummaryJson,
 } from './src/audit/run-summary-diff.ts';
 import { runAudit } from './src/audit/run.ts';
 import type { AuditOptions } from './src/audit/types.ts';
@@ -387,20 +389,56 @@ export async function runCodehealthCli(argv: readonly string[]): Promise<number>
 }
 
 export async function runRunDiffCli(argv: readonly string[]): Promise<number> {
-  const parsed = parseArgs(argv);
+  let applyPatchPath: string | undefined;
+  const filteredArgs: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!;
+    if (arg === '--apply-patch') {
+      const next = argv[i + 1];
+      if (!next) {
+        console.error('Missing file path for --apply-patch');
+        return 1;
+      }
+      applyPatchPath = resolve(next);
+      i++;
+    } else if (arg.startsWith('--apply-patch=')) {
+      const val = arg.slice('--apply-patch='.length).trim();
+      if (!val) {
+        console.error('Missing file path for --apply-patch');
+        return 1;
+      }
+      applyPatchPath = resolve(val);
+    } else if (arg === '--patch') {
+      // Handled locally below; skip passing into parseArgs.
+    } else {
+      filteredArgs.push(arg);
+    }
+  }
+  const parsed = parseArgs(filteredArgs);
   const outDir = resolve(
     parsed.options.outDir ?? resolve(WORKSPACE_ROOT, 'reports', 'audit', 'latest'),
   );
   const prevPath = join(previousRunSummaryDir(outDir), 'run_summary.json');
   const latestPath = join(outDir, 'run_summary.json');
   try {
+    if (applyPatchPath) {
+      const [prev, patchText] = await Promise.all([
+        loadRunSummaryJson(prevPath),
+        Bun.file(applyPatchPath).text(),
+      ]);
+      const patched = applyRunSummaryPatch(stableSummaryJson(prev), patchText);
+      console.log(patched);
+      return 0;
+    }
     const [prev, next] = await Promise.all([
       loadRunSummaryJson(prevPath),
       loadRunSummaryJson(latestPath),
     ]);
     const res = diffRunSummaries(prev, next);
     console.log(formatRunSummaryDiffText(res));
-    if (argv.includes('--patch')) console.log('\n' + res.patch);
+    if (argv.includes('--patch')) {
+      console.log(`\n(${res.hunkCount} hunks)\n` + res.patch);
+    }
     return 0;
   } catch (err) {
     console.error(err instanceof Error ? err.message : 'run-summary diff failed');
