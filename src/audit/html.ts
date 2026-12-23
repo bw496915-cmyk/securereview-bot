@@ -1727,6 +1727,34 @@ const SHARED_JS = `
     }, { rootMargin: '-20% 0px -60% 0px', threshold: [0, 0.05, 0.25, 0.5] });
     targets.forEach((t) => io.observe(t));
   }
+
+  const THEME_KEY = 'audit-theme';
+  const DARK_THEME_COLOR = '${APP_BRAND_VIEW.theme.surface}';
+  const LIGHT_THEME_COLOR = '#ffffff';
+  const applyTheme = (mode) => {
+    const theme = mode === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = theme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme === 'light' ? LIGHT_THEME_COLOR : DARK_THEME_COLOR);
+    document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+      const isLight = theme === 'light';
+      btn.setAttribute('aria-pressed', isLight ? 'true' : 'false');
+      btn.textContent = isLight ? 'Dark' : 'Light';
+    });
+  };
+  applyTheme(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+  document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+      applyTheme(next);
+      try { localStorage.setItem(THEME_KEY, next); } catch { /* ignore storage restrictions */ }
+    });
+  });
+  window.addEventListener('storage', (ev) => {
+    if (ev.key === THEME_KEY && (ev.newValue === 'light' || ev.newValue === 'dark')) {
+      applyTheme(ev.newValue);
+    }
+  });
 })();
 `;
 
@@ -1780,15 +1808,22 @@ export function sanitizeDisplaySourcePath(raw: string): string {
   return normalized;
 }
 
+export function renderThemeToggle(): string {
+  return '<button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Toggle color theme" title="Toggle dark/light theme">Light</button>';
+}
+
 function pageShell(title: string, topbarHtml: string, body: string[]): string {
+  const themeBoot =
+    "<script>(()=>{try{const t=localStorage.getItem('audit-theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;const m=document.querySelector('meta[name=\"theme-color\"]');if(m&&t==='light')m.setAttribute('content','#ffffff');}}catch{}})();</script>";
   return [
     '<!doctype html>',
     '<html lang="en"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     '<meta name="theme-color" content="' + APP_BRAND_VIEW.theme.surface + '">',
-    '<meta name="color-scheme" content="dark">',
+    '<meta name="color-scheme" content="dark light">',
     '<link rel="icon" type="image/svg+xml" href="' + BRAND_FAVICON_URI + '">',
     '<title>' + htmlEscape(title) + '</title>',
+    themeBoot,
     '<style>' + SHARED_CSS + '</style></head><body>',
     topbarHtml,
     '<main>',
@@ -1872,7 +1907,9 @@ export function buildDossierHtml(
         htmlEscape(next.playerId) +
         ' →</a>'
       : '') +
-    '</div></div></header>';
+    '</div>' +
+    renderThemeToggle() +
+    '</div></header>';
 
   const profitCardCls = player.profit >= 0 ? 'card card-pos' : 'card card-neg';
   const exTop = forensic?.profitExcludingTopWin ?? 0;
@@ -2848,6 +2885,7 @@ export function buildDossierIndexHtml(
       : '') +
     '<a href="../index.html">← Dashboard</a>' +
     '</nav>' +
+    renderThemeToggle() +
     '</div></header>';
 
   const highCount = dossierPlayers.filter((p) => p.severity === 'high').length;
@@ -3262,7 +3300,9 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
         ppmReport.sharpPlayers.length +
         ')</a>'
       : '') +
-    '</nav></div></header>';
+    '</nav>' +
+    renderThemeToggle() +
+    '</div></header>';
 
   const reconSummary = summary.reportReconciliation;
   const reconMatchPct =
@@ -3440,9 +3480,9 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
       cell(s.role, {
         rawHtml:
           s.role === 'profitable_shadow'
-            ? '<span class="badge badge-med">profitable shadow</span>'
+            ? '<span class="badge state-pill" data-state="warn">profitable shadow</span>'
             : s.role === 'suspected_bot'
-              ? '<span class="badge badge-high">suspected bot</span>'
+              ? '<span class="badge state-pill" data-state="danger">suspected bot</span>'
               : '<span class="badge badge-watch">bridge peer</span>',
       }),
       cell(s.linkedFlaggedPlayers || '—', { rawHtml: formatInlinePeers(s.linkedFlaggedPlayers) }),
@@ -5538,17 +5578,26 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
             )
             .slice(0, 60);
           const collarBadge = (st: string): string => {
-            const cls =
+            if (st === 'already_cut') {
+              return (
+                '<span class="badge badge-watch">' + htmlEscape(st.replaceAll('_', ' ')) + '</span>'
+              );
+            }
+            const state =
               st === 'uncollared_sharp'
-                ? 'badge badge-high'
+                ? 'danger'
                 : st === 'collar_evasion_ring'
-                  ? 'badge badge-med'
+                  ? 'warn'
                   : st === 'collared_maxing'
-                    ? 'badge badge-low'
-                    : st === 'already_cut'
-                      ? 'badge badge-watch'
-                      : 'badge badge-none';
-            return '<span class="' + cls + '">' + htmlEscape(st.replaceAll('_', ' ')) + '</span>';
+                    ? 'info'
+                    : 'muted';
+            return (
+              '<span class="badge state-pill" data-state="' +
+              state +
+              '">' +
+              htmlEscape(st.replaceAll('_', ' ')) +
+              '</span>'
+            );
           };
 
           const collarGroupRows: TableRow[] = microstructureReport.collarGroups.map((g) => ({
@@ -6767,7 +6816,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
             (ppmReport.sharpPlayers.length > 0
               ? ' <a class="badge badge-watch" href="gsbuilder-dossiers/index.html" style="margin-left:auto;padding:4px 10px;font-size:12px">Open gsBuilder Sharp Dossiers Showcase (' +
                 ppmReport.sharpPlayers.length +
-                ') →</a> <a class="badge badge-med" href="gsbuilder-dossiers/index.html#linkage" style="padding:4px 10px;font-size:12px">Co-Bet &amp; IP #linkage →</a>'
+                ') →</a> <a class="badge state-pill" data-state="warn" href="gsbuilder-dossiers/index.html#linkage" style="padding:4px 10px;font-size:12px">Co-Bet &amp; IP #linkage →</a>'
               : '') +
             '</h2>',
           '<p class="section-desc">gsBuilder Manager Tools (<code>' +

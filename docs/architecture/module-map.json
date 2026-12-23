@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 4379002
+        "bytes": 4388443
       }
     },
     "metafileEdgeSummary": {
@@ -29,8 +29,8 @@
     "modules": 272,
     "sourceModules": 178,
     "testModules": 94,
-    "totalExportedSymbols": 1390,
-    "localFunctions": 645,
+    "totalExportedSymbols": 1391,
+    "localFunctions": 646,
     "classes": 10,
     "interfaces": 373,
     "typeAliases": 104,
@@ -2462,7 +2462,7 @@
       "path": "scripts/build-branding-showcase.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 445,
+      "lineCount": 934,
       "isTest": false,
       "exportNames": [
         "buildBrandingShowcaseHtml",
@@ -8018,7 +8018,7 @@
       "path": "src/audit/html.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 7427,
+      "lineCount": 7476,
       "isTest": false,
       "exportNames": [
         "HtmlReportData",
@@ -8030,6 +8030,7 @@
         "buildImmediateQueuePullSnippet",
         "htmlEscape",
         "renderPullInManifestBox",
+        "renderThemeToggle",
         "safeFileName",
         "sanitizeDisplaySourcePath"
       ],
@@ -8080,6 +8081,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "renderThemeToggle",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "safeFileName",
           "kind": "function",
           "isTypeOnly": false
@@ -8106,7 +8112,7 @@
       "fanIn": 10,
       "fanOut": 8,
       "brandingSymbols": [],
-      "bundledBytes": 740393,
+      "bundledBytes": 746513,
       "metafileStaticDeps": [
         "src/audit/brand-candidates",
         "src/audit/branded",
@@ -10728,7 +10734,7 @@
       "path": "src/audit/semantic-tokens.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 135,
+      "lineCount": 257,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -10736,7 +10742,9 @@
       "localImports": [
         "src/audit/branding-audit",
         "src/audit/html",
-        "src/core/compiled-css.generated"
+        "src/core/browser-targets",
+        "src/core/compiled-css.generated",
+        "src/core/diff-summary"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -10744,7 +10752,7 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 3,
+      "fanOut": 5,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -15322,7 +15330,7 @@
       "externalImports": [
         "node:path"
       ],
-      "fanIn": 4,
+      "fanIn": 5,
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 0,
@@ -15520,7 +15528,7 @@
       "fanIn": 6,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 115398,
+      "bundledBytes": 118719,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -15862,7 +15870,7 @@
       "externalImports": [
         "bun"
       ],
-      "fanIn": 4,
+      "fanIn": 5,
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 0,
