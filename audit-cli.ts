@@ -1,5 +1,6 @@
+import { ansiPaint } from './src/audit/domain-art.ts';
 import { resolve } from 'node:path';
-import { AUDIT_DOMAIN_LIST } from './src/audit/domains.ts';
+import { AUDIT_DOMAIN_BRANDING, AUDIT_DOMAIN_LIST } from './src/audit/domains.ts';
 import { createAuditOptions, AUDIT_DEFAULTS } from './src/audit/config.ts';
 import { fingerprintInputFiles } from './src/audit/load.ts';
 import { runAudit } from './src/audit/run.ts';
@@ -112,7 +113,12 @@ export function helpText(): string {
     '',
     'Domain adapters:',
     '  Registered domains: ' +
-      AUDIT_DOMAIN_LIST.map((spec) => `${spec.id} (/${spec.id})`).join(', '),
+      AUDIT_DOMAIN_LIST.map((spec) => {
+        const plain = spec.id + ' (/' + spec.id + ')';
+        if (!process.stdout.isTTY) return plain;
+        const accent = AUDIT_DOMAIN_BRANDING[spec.id]?.accent ?? '#ffffff';
+        return ansiPaint(spec.emoji + ' ' + plain, accent);
+      }).join(', '),
     '  new-domain <id>      Scaffold an adapter + test and register it in src/audit/domains.ts',
     '                       (same as "bun scripts/new-domain.ts <id>")',
     '  new-domain --help    Show scaffold options (--label, --host, --origin, --emoji, --accent, --aliases, --dry-run, ...)',

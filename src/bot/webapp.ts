@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { extname, normalize, resolve } from 'node:path';
 import { safeFileName } from '../audit/html.ts';
+import { renderDomainBadgeImage } from '../audit/domain-art.ts';
 import {
   AUDIT_DOMAIN_BRANDING,
   AUDIT_DOMAIN_LIST,
@@ -177,6 +178,35 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
     if (pathname === '/' || pathname === '/app' || pathname === '/index.html') {
       return new Response(appHtml, {
         headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
+      });
+    }
+
+    const brandMatch = /^\/brand\/domains\/([a-zA-Z0-9_-]+)(?:\.(png|webp|jpe?g))?$/i.exec(
+      pathname,
+    );
+    if (brandMatch) {
+      const rawDomain = brandMatch[1]!;
+      const ext = (brandMatch[2] ?? '').toLowerCase();
+      const queryFmt = (url.searchParams.get('format') ?? '').toLowerCase();
+      const rawFormat = ext || queryFmt || 'png';
+      const format =
+        rawFormat === 'jpg' || rawFormat === 'jpeg'
+          ? 'jpeg'
+          : rawFormat === 'webp'
+            ? 'webp'
+            : 'png';
+      const size = Number(url.searchParams.get('size') ?? 256);
+      const rendered = await renderDomainBadgeImage(rawDomain, { format, size });
+      if (!rendered) return json({ error: 'Unknown brand domain' }, 404);
+      const cacheHeaders = {
+        'cache-control': 'public, max-age=3600',
+        etag: rendered.etag,
+      };
+      if (req.headers.get('if-none-match') === rendered.etag) {
+        return new Response(null, { status: 304, headers: cacheHeaders });
+      }
+      return new Response(new Uint8Array(rendered.bytes), {
+        headers: { ...cacheHeaders, 'content-type': rendered.contentType },
       });
     }
 

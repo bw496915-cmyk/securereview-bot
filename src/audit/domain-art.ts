@@ -1,0 +1,269 @@
+import { deflateSync } from 'node:zlib';
+import { getDomainBranding } from './domains.ts';
+import type { ResolvedDomainBranding } from './domain-adapters/types.ts';
+
+export type BadgeImageFormat = 'png' | 'webp' | 'jpeg';
+
+export interface DomainBadgeImage {
+  readonly domain: string;
+  readonly format: BadgeImageFormat;
+  readonly size: number;
+  readonly contentType: string;
+  readonly etag: string;
+  readonly bytes: Uint8Array;
+}
+
+const BASE_SIZE = 384;
+const basePngCache = new Map<string, Uint8Array>();
+const encodedCache = new Map<string, Promise<Uint8Array>>();
+
+export function rgbChannels(color: string): { r: number; g: number; b: number } {
+  const rgb = Bun.color(color, '{rgb}');
+  if (rgb) return { r: rgb.r, g: rgb.g, b: rgb.b };
+  return { r: 128, g: 128, b: 128 };
+}
+
+function mixRgb(a: string, b: string, t: number): [number, number, number] {
+  const ca = rgbChannels(a);
+  const cb = rgbChannels(b);
+  const f = Math.max(0, Math.min(1, t));
+  return [ca.r + (cb.r - ca.r) * f, ca.g + (cb.g - ca.g) * f, ca.b + (cb.b - ca.b) * f];
+}
+
+/** Wraps text in Bun native 24-bit ANSI foreground color (for TTY output). */
+export function ansiPaint(text: string, color: string): string {
+  const seq = Bun.color(color, 'ansi-16m');
+  return seq ? `${seq}${text}[39m` : text;
+}
+
+function sdRoundBox(px: number, py: number, bx: number, by: number, r: number): number {
+  const qx = Math.abs(px) - bx + r;
+  const qy = Math.abs(py) - by + r;
+  return Math.min(Math.max(qx, qy), 0) + Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - r;
+}
+
+type Point = readonly [number, number];
+
+function sdPolygon(px: number, py: number, pts: readonly Point[]): number {
+  let d = (px - pts[0]![0]) ** 2 + (py - pts[0]![1]) ** 2;
+  let s = 1;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i, i++) {
+    const vi = pts[i]!;
+    const vj = pts[j]!;
+    const ex = vj[0] - vi[0];
+    const ey = vj[1] - vi[1];
+    const wx = px - vi[0];
+    const wy = py - vi[1];
+    const denom = ex * ex + ey * ey || 1;
+    const t = Math.max(0, Math.min(1, (wx * ex + wy * ey) / denom));
+    const bx = wx - ex * t;
+    const by = wy - ey * t;
+    const dd = bx * bx + by * by;
+    if (dd < d) d = dd;
+    const c1 = py >= vi[1];
+    const c2 = py < vj[1];
+    const c3 = ex * wy > ey * wx;
+    if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) s *= -1;
+  }
+  return s * Math.sqrt(d);
+}
+
+const BOLT: readonly Point[] = [
+  [-0.18, -0.85],
+  [0.38, -0.85],
+  [0.12, -0.12],
+  [0.55, -0.12],
+  [-0.15, 0.85],
+  [0.02, 0.1],
+  [-0.48, 0.1],
+];
+
+const GEM_OUTER: readonly Point[] = [
+  [-0.38, -0.62],
+  [0.38, -0.62],
+  [0.78, -0.14],
+  [0, 0.78],
+  [-0.78, -0.14],
+];
+const GEM_INNER: readonly Point[] = [
+  [-0.22, -0.42],
+  [0.22, -0.42],
+  [0.48, -0.1],
+  [0, 0.48],
+  [-0.48, -0.1],
+];
+
+function diamond(cx: number, cy: number, rx: number, ry: number): Point[] {
+  return [
+    [cx, cy - ry],
+    [cx + rx, cy],
+    [cx, cy + ry],
+    [cx - rx, cy],
+  ];
+}
+
+function glyphCoverage(domainId: string, u: number, v: number): number {
+  const pxPerUnit = BASE_SIZE / 2;
+  if (domainId === 'gslive') {
+    const d = sdPolygon(u / 0.78, v / 0.78, BOLT) * 0.78;
+    return Math.max(0, Math.min(1, 0.5 - d * pxPerUnit));
+  }
+  if (domainId === 'gsbuilder') {
+    const d1 = sdPolygon(u / 0.85, v / 0.85, diamond(0, -0.5, 0.62, 0.2)) * 0.85;
+    const d2 = sdPolygon(u / 0.85, v / 0.85, diamond(0, 0, 0.62, 0.2)) * 0.85;
+    const d3 = sdPolygon(u / 0.85, v / 0.85, diamond(0, 0.5, 0.62, 0.2)) * 0.85;
+    const d = Math.min(d1, d2, d3);
+    return Math.max(0, Math.min(1, 0.5 - d * pxPerUnit));
+  }
+  // fantasy402 and any other domain: faceted gem badge
+  const outer = sdPolygon(u / 0.8, v / 0.8, GEM_OUTER) * 0.8;
+  const inner = sdPolygon(u / 0.8, v / 0.8, GEM_INNER) * 0.8;
+  const oc = Math.max(0, Math.min(1, 0.5 - outer * pxPerUnit));
+  const ic = Math.max(0, Math.min(1, 0.5 - inner * pxPerUnit));
+  return oc * (1 - ic);
+}
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(data: Uint8Array): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < data.length; i++) {
+    c = CRC_TABLE[(c ^ data[i]!) & 0xff]! ^ (c >>> 8);
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type: string, data: Uint8Array): Uint8Array {
+  const out = new Uint8Array(12 + data.length);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, data.length);
+  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+  out.set(data, 8);
+  view.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
+  return out;
+}
+
+/** Minimal lossless RGBA PNG encoder producing a zlib-wrapped IDAT stream. */
+export function encodeRgbaPng(width: number, height: number, rgba: Uint8Array): Uint8Array {
+  const ihdr = new Uint8Array(13);
+  const iv = new DataView(ihdr.buffer);
+  iv.setUint32(0, width);
+  iv.setUint32(4, height);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+  const stride = width * 4;
+  const raw = new Uint8Array((stride + 1) * height);
+  for (let y = 0; y < height; y++) {
+    const rowStart = y * (stride + 1);
+    raw[rowStart] = 0;
+    raw.set(rgba.subarray(y * stride, (y + 1) * stride), rowStart + 1);
+  }
+  const compressed = new Uint8Array(deflateSync(raw));
+  const sig = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  const chunks = [
+    sig,
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', compressed),
+    pngChunk('IEND', new Uint8Array(0)),
+  ];
+  const total = chunks.reduce((s, c) => s + c.length, 0);
+  const out = new Uint8Array(total);
+  let pos = 0;
+  for (const c of chunks) {
+    out.set(c, pos);
+    pos += c.length;
+  }
+  return out;
+}
+
+function renderBasePng(brand: ResolvedDomainBranding): Uint8Array {
+  const key = brand.domain;
+  const cached = basePngCache.get(key);
+  if (cached) return cached;
+
+  const rgba = new Uint8Array(BASE_SIZE * BASE_SIZE * 4);
+  // Rich accent-tinted gradient background so the pale badgeText glyph has high contrast.
+  const topColor = `rgb(${rgbChannels(brand.accent).r}, ${rgbChannels(brand.accent).g}, ${rgbChannels(brand.accent).b})`;
+  const pxPerUnit = BASE_SIZE / 2;
+  for (let y = 0; y < BASE_SIZE; y++) {
+    for (let x = 0; x < BASE_SIZE; x++) {
+      const u = (x + 0.5) / pxPerUnit - 1;
+      const v = (y + 0.5) / pxPerUnit - 1;
+      const bgDist = sdRoundBox(u, v, 0.9, 0.9, 0.24);
+      const bgCov = Math.max(0, Math.min(1, 0.5 - bgDist * pxPerUnit));
+      const off = (y * BASE_SIZE + x) * 4;
+      if (bgCov <= 0) {
+        rgba[off + 3] = 0;
+        continue;
+      }
+      const gradT = Math.max(0, Math.min(1, u * 0.5 + v * 0.5 + 0.5));
+      let [r, g, b] = mixRgb(topColor, brand.badgeBg, gradT);
+      // Subtle radial highlight from upper-left.
+      const glow = Math.max(0, 1 - Math.hypot(u + 0.35, v + 0.35) * 0.95) * 0.18;
+      r += (255 - r) * glow;
+      g += (255 - g) * glow;
+      b += (255 - b) * glow;
+
+      const gc = glyphCoverage(brand.domain, u, v);
+      if (gc > 0) {
+        const [gr, gg, gb] = mixRgb(brand.badgeText, '#ffffff', 0.15);
+        r += (gr - r) * gc;
+        g += (gg - g) * gc;
+        b += (gb - b) * gc;
+      }
+      rgba[off] = Math.round(r);
+      rgba[off + 1] = Math.round(g);
+      rgba[off + 2] = Math.round(b);
+      rgba[off + 3] = Math.round(bgCov * 255);
+    }
+  }
+  const png = encodeRgbaPng(BASE_SIZE, BASE_SIZE, rgba);
+  basePngCache.set(key, png);
+  return png;
+}
+
+/**
+ * Renders a domain brand badge via procedural pixels -> Bun.deflateSync PNG ->
+ * native Bun.Image resize & PNG/WebP/JPEG encoder. Memoized per (domain, size, format).
+ */
+export function renderDomainBadgeImage(
+  domainInput: string,
+  options: { format?: BadgeImageFormat; size?: number; quality?: number } = {},
+): Promise<DomainBadgeImage | null> {
+  const brand = getDomainBranding(domainInput);
+  if (!brand) return Promise.resolve(null);
+  const format: BadgeImageFormat = options.format ?? 'png';
+  const size = Math.max(32, Math.min(1024, Math.floor(options.size ?? 256)));
+  const quality = Math.max(40, Math.min(100, Math.floor(options.quality ?? 90)));
+  const etag = `"brand-${brand.domain}-${format}-${size}-${quality}-v1"`;
+  const cacheKey = `${brand.domain}:${format}:${size}:${quality}`;
+  let pending = encodedCache.get(cacheKey);
+  if (!pending) {
+    const base = renderBasePng(brand);
+    pending = (async () => {
+      const img = new Bun.Image(base).resize(size);
+      if (format === 'webp') return img.webp({ quality }).bytes();
+      if (format === 'jpeg') return img.jpeg({ quality }).bytes();
+      return img.png().bytes();
+    })();
+    encodedCache.set(cacheKey, pending);
+  }
+  const contentType =
+    format === 'webp' ? 'image/webp' : format === 'jpeg' ? 'image/jpeg' : 'image/png';
+  return pending.then((bytes) => ({
+    domain: brand.domain,
+    format,
+    size,
+    contentType,
+    etag,
+    bytes,
+  }));
+}

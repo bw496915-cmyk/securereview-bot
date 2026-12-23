@@ -792,7 +792,7 @@ export function buildMiniAppHtml(): string {
         const cardStyle = acc ? 'border-top:2px solid ' + acc + (surf ? ';background:linear-gradient(180deg,' + surf + '55,transparent 150px)' : '') : '';
         const tagHtml = (bBg && bTxt && br.shortTag) ? ' <span style="background:' + bBg + ';color:' + bTxt + ';padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700">' + esc(br.shortTag) + '</span>' : '';
         return '<div class="card"' + (cardStyle ? ' style="' + cardStyle + '"' : '') + '>' +
-          '<div class="domain-head"><div><b>' + esc(emoji + ' ' + d.label) + '</b>' + tagHtml + ' <span class="muted" style="font-size:11px">' + esc(d.id) + '</span>' + (br.tagline ? '<div class="muted" style="font-size:11px;margin-top:2px">' + esc(br.tagline) + '</div>' : '') + '</div>' +
+          '<div class="domain-head"><div style="display:flex;align-items:center;gap:10px"><img src="/brand/domains/' + esc(d.id) + '.png?size=96" width="42" height="42" style="border-radius:10px;flex-shrink:0" alt="" loading="lazy" /><div><b>' + esc(emoji + ' ' + d.label) + '</b>' + tagHtml + ' <span class="muted" style="font-size:11px">' + esc(d.id) + '</span>' + (br.tagline ? '<div class="muted" style="font-size:11px;margin-top:2px">' + esc(br.tagline) + '</div>' : '') + '</div></div>' +
           '<a class="btn" href="' + esc(d.managerToolsUrl) + '" target="_blank" rel="noopener">' + esc(d.managerToolsHost) + ' ↗</a></div>' +
           '<div class="domain-desc">' + esc(d.description) + '</div>' +
           '<div class="chips" style="margin:0 0 8px">' + pills.map((p) => '<span class="pill">' + esc(p) + '</span>').join('') + '</div>' +
