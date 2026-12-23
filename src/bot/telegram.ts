@@ -1,28 +1,21 @@
-export interface InlineButton {
-  text: string;
-  callback_data?: string;
-  url?: string;
-}
+import type {
+  BotDocument,
+  InlineKeyboardMarkup,
+  TelegramChat,
+  TelegramUser,
+} from './telegram-types.ts';
 
-export interface InlineKeyboardMarkup {
-  inline_keyboard: InlineButton[][];
-}
+export type {
+  BotDocument,
+  InlineButton,
+  InlineKeyboardMarkup,
+  TelegramChat,
+  TelegramUser,
+} from './telegram-types.ts';
 
 export interface TelegramBotCommand {
   command: string;
   description: string;
-}
-
-export interface TelegramUser {
-  id: number;
-  username?: string;
-  first_name?: string;
-}
-
-export interface TelegramChat {
-  id: number;
-  type: string;
-  username?: string;
 }
 
 export interface TelegramMessage {
@@ -45,12 +38,6 @@ export interface TelegramUpdate {
   message?: TelegramMessage;
   edited_message?: TelegramMessage;
   callback_query?: TelegramCallbackQuery;
-}
-
-export interface BotDocument {
-  path: string;
-  filename?: string;
-  caption?: string;
 }
 
 export function tgHtml(value: unknown): string {

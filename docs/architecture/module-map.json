@@ -14,11 +14,11 @@
     "kindSummary": {
       "entry-point": {
         "count": 3,
-        "bytes": 4004171
+        "bytes": 4064059
       }
     },
     "metafileEdgeSummary": {
-      "staticCount": 251,
+      "staticCount": 258,
       "dynamicCount": 0,
       "bundlerOnlyCount": 0,
       "bundlerOnlySample": []
@@ -26,26 +26,26 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 165,
-    "sourceModules": 122,
-    "testModules": 43,
-    "totalExportedSymbols": 982,
-    "localFunctions": 470,
+    "modules": 169,
+    "sourceModules": 125,
+    "testModules": 44,
+    "totalExportedSymbols": 1004,
+    "localFunctions": 477,
     "classes": 10,
-    "interfaces": 284,
-    "typeAliases": 84,
-    "constExports": 67,
+    "interfaces": 285,
+    "typeAliases": 87,
+    "constExports": 66,
     "brandedTypes": 16,
     "visualBrandingSymbols": 21,
-    "exactDefinitionCollisions": 12,
+    "exactDefinitionCollisions": 3,
     "caseInsensitiveCollisions": 0,
-    "exportedInMultiple": 64,
+    "exportedInMultiple": 61,
     "brandTagCollisions": 0,
     "nearNamePairs": 3,
     "duplicatedHelpers": 17,
     "dependencyCycles": 0,
     "dynamicBackEdgeCycles": 0,
-    "proposedMoves": 85
+    "proposedMoves": 88
   },
   "branding": {
     "visual": [
@@ -237,64 +237,7 @@
   "collisions": {
     "exactDefinitions": [
       {
-        "name": "BOT_DESCRIPTION",
-        "kind": "exact-definition",
-        "locations": [
-          "src/bot/audit-handlers (const)",
-          "src/bot/handlers (const)"
-        ]
-      },
-      {
-        "name": "BOT_SHORT_DESCRIPTION",
-        "kind": "exact-definition",
-        "locations": [
-          "src/bot/audit-handlers (const)",
-          "src/bot/handlers (const)"
-        ]
-      },
-      {
-        "name": "BotDocument",
-        "kind": "exact-definition",
-        "locations": [
-          "src/bot/bot-types (interface)",
-          "src/bot/telegram (interface)"
-        ]
-      },
-      {
-        "name": "FIXTURE_LABEL",
-        "kind": "exact-definition",
-        "locations": [
-          "src/core/__glob_fixtures__/alpha (const)",
-          "src/core/__glob_fixtures__/beta (const)"
-        ]
-      },
-      {
-        "name": "InlineButton",
-        "kind": "exact-definition",
-        "locations": [
-          "src/bot/bot-types (interface)",
-          "src/bot/telegram (interface)"
-        ]
-      },
-      {
-        "name": "InlineKeyboardMarkup",
-        "kind": "exact-definition",
-        "locations": [
-          "src/bot/bot-types (interface)",
-          "src/bot/telegram (interface)",
-          "src/bot/telegram-client (type)"
-        ]
-      },
-      {
         "name": "TelegramCallbackQuery",
-        "kind": "exact-definition",
-        "locations": [
-          "src/bot/telegram (interface)",
-          "src/bot/telegram-client (interface)"
-        ]
-      },
-      {
-        "name": "TelegramChat",
         "kind": "exact-definition",
         "locations": [
           "src/bot/telegram (interface)",
@@ -316,22 +259,6 @@
           "src/bot/telegram (interface)",
           "src/bot/telegram-client (interface)",
           "src/bot/telegram-transport (interface)"
-        ]
-      },
-      {
-        "name": "TelegramUser",
-        "kind": "exact-definition",
-        "locations": [
-          "src/bot/telegram (interface)",
-          "src/bot/telegram-client (interface)"
-        ]
-      },
-      {
-        "name": "helpText",
-        "kind": "exact-definition",
-        "locations": [
-          "audit-cli (function)",
-          "scripts/new-domain (function)"
         ]
       }
     ],
@@ -466,28 +393,13 @@
         ]
       },
       {
-        "name": "BOT_DESCRIPTION",
-        "kind": "exported-in-multiple",
-        "locations": [
-          "src/bot/audit-handlers",
-          "src/bot/handlers"
-        ]
-      },
-      {
-        "name": "BOT_SHORT_DESCRIPTION",
-        "kind": "exported-in-multiple",
-        "locations": [
-          "src/bot/audit-handlers",
-          "src/bot/handlers"
-        ]
-      },
-      {
         "name": "BotDocument",
         "kind": "exported-in-multiple",
         "locations": [
           "src/bot/audit-handlers",
           "src/bot/bot-types",
-          "src/bot/telegram"
+          "src/bot/telegram",
+          "src/bot/telegram-types"
         ]
       },
       {
@@ -623,27 +535,11 @@
         ]
       },
       {
-        "name": "FIXTURE_LABEL",
-        "kind": "exported-in-multiple",
-        "locations": [
-          "src/core/__glob_fixtures__/alpha",
-          "src/core/__glob_fixtures__/beta"
-        ]
-      },
-      {
         "name": "getDomainBranding",
         "kind": "exported-in-multiple",
         "locations": [
           "index",
           "src/audit/domains"
-        ]
-      },
-      {
-        "name": "helpText",
-        "kind": "exported-in-multiple",
-        "locations": [
-          "audit-cli",
-          "scripts/new-domain"
         ]
       },
       {
@@ -677,7 +573,16 @@
         "locations": [
           "src/bot/audit-handlers",
           "src/bot/bot-types",
-          "src/bot/telegram"
+          "src/bot/telegram",
+          "src/bot/telegram-types"
+        ]
+      },
+      {
+        "name": "InlineKeyboardButton",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "src/bot/telegram-client",
+          "src/bot/telegram-types"
         ]
       },
       {
@@ -687,7 +592,8 @@
           "src/bot/audit-handlers",
           "src/bot/bot-types",
           "src/bot/telegram",
-          "src/bot/telegram-client"
+          "src/bot/telegram-client",
+          "src/bot/telegram-types"
         ]
       },
       {
@@ -825,7 +731,8 @@
         "kind": "exported-in-multiple",
         "locations": [
           "src/bot/telegram",
-          "src/bot/telegram-client"
+          "src/bot/telegram-client",
+          "src/bot/telegram-types"
         ]
       },
       {
@@ -861,7 +768,8 @@
         "kind": "exported-in-multiple",
         "locations": [
           "src/bot/telegram",
-          "src/bot/telegram-client"
+          "src/bot/telegram-client",
+          "src/bot/telegram-types"
         ]
       }
     ],
@@ -949,9 +857,10 @@
       },
       {
         "helper": "str",
-        "count": 6,
+        "count": 7,
         "modules": [
           "src/audit/audit-tools",
+          "src/audit/codebase-insights",
           "src/audit/customer-audit",
           "src/audit/fantasy402",
           "src/audit/lookalikes-tool",
@@ -1083,11 +992,12 @@
       "path": "audit-cli.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 428,
+      "lineCount": 466,
       "isTest": false,
       "exportNames": [
         "helpText",
-        "runCli"
+        "runCli",
+        "runCodehealthCli"
       ],
       "symbols": [
         {
@@ -1099,11 +1009,17 @@
           "name": "runCli",
           "kind": "function",
           "isTypeOnly": false
+        },
+        {
+          "name": "runCodehealthCli",
+          "kind": "function",
+          "isTypeOnly": false
         }
       ],
       "starReExports": [],
       "localImports": [
         "scripts/new-domain",
+        "src/audit/codebase-insights",
         "src/audit/config",
         "src/audit/domain-art",
         "src/audit/domains",
@@ -1117,11 +1033,12 @@
         "node:path"
       ],
       "fanIn": 2,
-      "fanOut": 8,
+      "fanOut": 9,
       "brandingSymbols": [],
-      "bundledBytes": 13311,
+      "bundledBytes": 14402,
       "metafileStaticDeps": [
         "scripts/new-domain",
+        "src/audit/codebase-insights",
         "src/audit/config",
         "src/audit/domain-art",
         "src/audit/domains",
@@ -1966,7 +1883,7 @@
         "ScaffoldDomainOptions",
         "ScaffoldDomainResult",
         "buildScaffoldBranding",
-        "helpText",
+        "newDomainHelpText",
         "parseArgs",
         "runNewDomainCli",
         "scaffoldDomain"
@@ -1993,7 +1910,7 @@
           "isTypeOnly": false
         },
         {
-          "name": "helpText",
+          "name": "newDomainHelpText",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -2027,7 +1944,7 @@
       "brandingSymbols": [
         "buildScaffoldBranding"
       ],
-      "bundledBytes": 12331,
+      "bundledBytes": 12349,
       "metafileStaticDeps": [
         "src/audit/domain-adapters/types"
       ],
@@ -2168,7 +2085,7 @@
       "path": "src/audit/audit-tool-definitions.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 1020,
+      "lineCount": 1047,
       "isTest": false,
       "exportNames": [
         "AUDIT_TOOL_DEFINITIONS",
@@ -2229,7 +2146,7 @@
       "fanIn": 6,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 126408,
+      "bundledBytes": 130566,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -2238,7 +2155,7 @@
       "path": "src/audit/audit-tools.test.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 1594,
+      "lineCount": 1616,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -2272,7 +2189,7 @@
       "path": "src/audit/audit-tools.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 2631,
+      "lineCount": 2637,
       "isTest": false,
       "exportNames": [
         "AuditToolContext",
@@ -2401,6 +2318,7 @@
       "starReExports": [],
       "localImports": [
         "src/audit/audit-tool-definitions",
+        "src/audit/codebase-insights",
         "src/audit/customer-audit",
         "src/audit/domains",
         "src/audit/linkage",
@@ -2417,11 +2335,12 @@
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 14,
-      "fanOut": 13,
+      "fanOut": 14,
       "brandingSymbols": [],
-      "bundledBytes": 254187,
+      "bundledBytes": 254856,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
+        "src/audit/codebase-insights",
         "src/audit/customer-audit",
         "src/audit/domains",
         "src/audit/linkage",
@@ -3083,6 +3002,165 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/audit/codebase-insights.test",
+      "path": "src/audit/codebase-insights.test.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 116,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/codebase-insights",
+        "src/bot/audit-handlers",
+        "src/bot/format-codehealth",
+        "src/bot/store"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 4,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/codebase-insights",
+      "path": "src/audit/codebase-insights.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 530,
+      "isTest": false,
+      "exportNames": [
+        "BrandingConstantConflict",
+        "CodebaseInsightsInputParse",
+        "CodebaseInsightsOptions",
+        "CodebaseInsightsResult",
+        "HelperDupEntry",
+        "INSIGHTS_SECTIONS",
+        "InsightsSection",
+        "NameConflictEntry",
+        "NearNameEntry",
+        "SlowPatternFinding",
+        "SlowRule",
+        "formatCodebaseInsightsText",
+        "parseCodebaseInsightsOptions",
+        "queryCodebaseInsights",
+        "queryCodebaseInsightsSync",
+        "scanSlowPatternsInText"
+      ],
+      "symbols": [
+        {
+          "name": "BrandingConstantConflict",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "CodebaseInsightsInputParse",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "CodebaseInsightsOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "CodebaseInsightsResult",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "HelperDupEntry",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "INSIGHTS_SECTIONS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "InsightsSection",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "NameConflictEntry",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "NearNameEntry",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "SlowPatternFinding",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "SlowRule",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "formatCodebaseInsightsText",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseCodebaseInsightsOptions",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "queryCodebaseInsights",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "queryCodebaseInsightsSync",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "scanSlowPatternsInText",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/core/artifact-provenance",
+        "src/core/coerce"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:fs",
+        "node:path"
+      ],
+      "fanIn": 4,
+      "fanOut": 2,
+      "brandingSymbols": [
+        "BrandingConstantConflict"
+      ],
+      "bundledBytes": 48598,
+      "metafileStaticDeps": [
+        "src/core/artifact-provenance",
+        "src/core/coerce"
+      ],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/audit/config",
       "path": "src/audit/config.ts",
       "area": "src/audit",
@@ -3340,7 +3418,7 @@
       "path": "src/audit/domain-adapters.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 151,
+      "lineCount": 147,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -4571,7 +4649,7 @@
       "path": "src/audit/load.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 643,
+      "lineCount": 644,
       "isTest": false,
       "exportNames": [
         "LoadedInput",
@@ -4608,7 +4686,7 @@
       "fanIn": 6,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 58263,
+      "bundledBytes": 58293,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/core/coerce"
@@ -5447,7 +5525,7 @@
       "path": "src/audit/ppm.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 2516,
+      "lineCount": 2520,
       "isTest": false,
       "exportNames": [
         "PpmCoBetChainRow",
@@ -5582,7 +5660,7 @@
       "fanIn": 6,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 201507,
+      "bundledBytes": 201870,
       "metafileStaticDeps": [
         "src/audit/cluster-id",
         "src/audit/linkage",
@@ -5782,7 +5860,7 @@
       "path": "src/audit/profiling-data.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 660,
+      "lineCount": 661,
       "isTest": false,
       "exportNames": [
         "CachedLegsEnvelope",
@@ -5966,7 +6044,7 @@
       "fanIn": 8,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 48969,
+      "bundledBytes": 49071,
       "metafileStaticDeps": [
         "src/audit/market-registry",
         "src/audit/ppm",
@@ -7454,7 +7532,7 @@
       "path": "src/bot/audit-handlers.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 3366,
+      "lineCount": 3373,
       "isTest": false,
       "exportNames": [
         "BOT_COMMANDS",
@@ -7532,6 +7610,7 @@
         "src/audit/domains",
         "src/bot/commands",
         "src/bot/format-anomalies",
+        "src/bot/format-codehealth",
         "src/bot/format-customer-audit",
         "src/bot/format-fantasy402",
         "src/bot/format-policy",
@@ -7547,15 +7626,16 @@
         "node:fs",
         "node:path"
       ],
-      "fanIn": 17,
-      "fanOut": 13,
+      "fanIn": 18,
+      "fanOut": 14,
       "brandingSymbols": [],
-      "bundledBytes": 144902,
+      "bundledBytes": 145080,
       "metafileStaticDeps": [
         "src/audit/cluster-id",
         "src/audit/domains",
         "src/bot/commands",
         "src/bot/format-anomalies",
+        "src/bot/format-codehealth",
         "src/bot/format-customer-audit",
         "src/bot/format-fantasy402",
         "src/bot/format-policy",
@@ -7772,7 +7852,7 @@
       "path": "src/bot/automation.ts",
       "area": "src/bot",
       "layer": "bot-runtime-store",
-      "lineCount": 467,
+      "lineCount": 468,
       "isTest": false,
       "exportNames": [
         "AutomationDiff",
@@ -7882,7 +7962,7 @@
       "fanIn": 4,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 966,
+      "bundledBytes": 968,
       "metafileStaticDeps": [
         "src/audit/load",
         "src/bot/branding"
@@ -7894,7 +7974,7 @@
       "path": "src/bot/bot-types.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 58,
+      "lineCount": 44,
       "isTest": false,
       "exportNames": [
         "BotDocument",
@@ -7906,8 +7986,8 @@
       "symbols": [
         {
           "name": "BotDocument",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "BotResponse",
@@ -7921,13 +8001,13 @@
         },
         {
           "name": "InlineButton",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "InlineKeyboardMarkup",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         }
       ],
       "starReExports": [],
@@ -8167,7 +8247,7 @@
       "path": "src/bot/commands.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 98,
+      "lineCount": 102,
       "isTest": false,
       "exportNames": [
         "BOT_COMMANDS"
@@ -8188,7 +8268,7 @@
       "fanIn": 2,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 5424,
+      "bundledBytes": 5559,
       "metafileStaticDeps": [
         "src/audit/domains"
       ],
@@ -8493,6 +8573,40 @@
       "bundledBytes": 9698,
       "metafileStaticDeps": [
         "src/audit/audit-tools",
+        "src/core/coerce"
+      ],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/bot/format-codehealth",
+      "path": "src/bot/format-codehealth.ts",
+      "area": "src/bot",
+      "layer": "bot-formatters",
+      "lineCount": 91,
+      "isTest": false,
+      "exportNames": [
+        "handleCodehealthCommand"
+      ],
+      "symbols": [
+        {
+          "name": "handleCodehealthCommand",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/codebase-insights",
+        "src/core/coerce"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 2,
+      "fanOut": 2,
+      "brandingSymbols": [],
+      "bundledBytes": 3690,
+      "metafileStaticDeps": [
+        "src/audit/codebase-insights",
         "src/core/coerce"
       ],
       "metafileDynamicDeps": []
@@ -9158,8 +9272,8 @@
       "isTest": false,
       "exportNames": [
         "AUTOMATION_BOT_COMMANDS",
-        "BOT_DESCRIPTION",
-        "BOT_SHORT_DESCRIPTION",
+        "AUTOMATION_BOT_DESCRIPTION",
+        "AUTOMATION_BOT_SHORT_DESCRIPTION",
         "BotRuntimeConfig",
         "EXPORT_FILES",
         "SecurityAuditBot",
@@ -9172,12 +9286,12 @@
           "isTypeOnly": false
         },
         {
-          "name": "BOT_DESCRIPTION",
+          "name": "AUTOMATION_BOT_DESCRIPTION",
           "kind": "const",
           "isTypeOnly": false
         },
         {
-          "name": "BOT_SHORT_DESCRIPTION",
+          "name": "AUTOMATION_BOT_SHORT_DESCRIPTION",
           "kind": "const",
           "isTypeOnly": false
         },
@@ -9354,7 +9468,7 @@
       "fanIn": 3,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 11108,
+      "bundledBytes": 11126,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -9874,10 +9988,10 @@
         "node:fs/promises",
         "node:path"
       ],
-      "fanIn": 29,
+      "fanIn": 30,
       "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 67121,
+      "bundledBytes": 67189,
       "metafileStaticDeps": [
         "src/audit/customer-audit",
         "src/audit/domains",
@@ -9937,7 +10051,7 @@
       "path": "src/bot/telegram-client.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 242,
+      "lineCount": 228,
       "isTest": false,
       "exportNames": [
         "InlineKeyboardButton",
@@ -9956,13 +10070,13 @@
       "symbols": [
         {
           "name": "InlineKeyboardButton",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "InlineKeyboardMarkup",
-          "kind": "type",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "SendMessageOptions",
@@ -9986,8 +10100,8 @@
         },
         {
           "name": "TelegramChat",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "TelegramClient",
@@ -10006,8 +10120,8 @@
         },
         {
           "name": "TelegramUser",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "chunkMessage",
@@ -10110,11 +10224,69 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/bot/telegram-types",
+      "path": "src/bot/telegram-types.ts",
+      "area": "src/bot",
+      "layer": "bot-handlers-core",
+      "lineCount": 45,
+      "isTest": false,
+      "exportNames": [
+        "BotDocument",
+        "InlineButton",
+        "InlineKeyboardButton",
+        "InlineKeyboardMarkup",
+        "TelegramChat",
+        "TelegramUser"
+      ],
+      "symbols": [
+        {
+          "name": "BotDocument",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "InlineButton",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "InlineKeyboardButton",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "InlineKeyboardMarkup",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "TelegramChat",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "TelegramUser",
+          "kind": "interface",
+          "isTypeOnly": true
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 0,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/bot/telegram",
       "path": "src/bot/telegram.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 106,
+      "lineCount": 93,
       "isTest": false,
       "exportNames": [
         "BotDocument",
@@ -10133,18 +10305,18 @@
       "symbols": [
         {
           "name": "BotDocument",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "InlineButton",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "InlineKeyboardMarkup",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "TelegramAdminClient",
@@ -10163,8 +10335,8 @@
         },
         {
           "name": "TelegramChat",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "TelegramMessage",
@@ -10178,8 +10350,8 @@
         },
         {
           "name": "TelegramUser",
-          "kind": "interface",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "chunkMessage",
@@ -10284,7 +10456,7 @@
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 62691,
+      "bundledBytes": 62694,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
@@ -10344,19 +10516,13 @@
       "path": "src/core/__glob_fixtures__/alpha.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 4,
+      "lineCount": 3,
       "isTest": false,
       "exportNames": [
-        "FIXTURE_LABEL",
         "FIXTURE_TAG_ALPHA",
         "default"
       ],
       "symbols": [
-        {
-          "name": "FIXTURE_LABEL",
-          "kind": "const",
-          "isTypeOnly": false
-        },
         {
           "name": "FIXTURE_TAG_ALPHA",
           "kind": "const",
@@ -10384,19 +10550,13 @@
       "path": "src/core/__glob_fixtures__/beta.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 4,
+      "lineCount": 3,
       "isTest": false,
       "exportNames": [
-        "FIXTURE_LABEL",
         "FIXTURE_TAG_BETA",
         "default"
       ],
       "symbols": [
-        {
-          "name": "FIXTURE_LABEL",
-          "kind": "const",
-          "isTypeOnly": false
-        },
         {
           "name": "FIXTURE_TAG_BETA",
           "kind": "const",
@@ -10580,13 +10740,13 @@
       "externalImports": [
         "bun"
       ],
-      "fanIn": 3,
+      "fanIn": 4,
       "fanOut": 0,
       "brandingSymbols": [
         "ArtifactProvenanceInfo",
         "buildArtifactTarGz"
       ],
-      "bundledBytes": 0,
+      "bundledBytes": 393,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -10647,7 +10807,7 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 22,
+      "fanIn": 24,
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 1392,
@@ -11502,7 +11662,7 @@
       "fanIn": 7,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 94469,
+      "bundledBytes": 94483,
       "metafileStaticDeps": [
         "src/core/coerce",
         "src/mcp/client",
@@ -11936,6 +12096,10 @@
       "to": "src/engine/clv.ts"
     },
     {
+      "from": "src/audit/codebase-insights.ts",
+      "to": "src/engine/codebase-insights.ts"
+    },
+    {
       "from": "src/audit/config.ts",
       "to": "src/engine/config.ts"
     },
@@ -12172,6 +12336,10 @@
       "to": "src/bot/commands/view-anomalies.ts"
     },
     {
+      "from": "src/bot/format-codehealth.ts",
+      "to": "src/bot/commands/view-codehealth.ts"
+    },
+    {
       "from": "src/bot/format-customer-audit.ts",
       "to": "src/bot/commands/view-customer-audit.ts"
     },
@@ -12258,6 +12426,10 @@
     {
       "from": "src/bot/telegram-transport.ts",
       "to": "src/telegram/telegram-transport.ts"
+    },
+    {
+      "from": "src/bot/telegram-types.ts",
+      "to": "src/telegram/telegram-types.ts"
     },
     {
       "from": "src/bot/telegram.ts",

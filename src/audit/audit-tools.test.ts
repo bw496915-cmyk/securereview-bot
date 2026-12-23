@@ -814,8 +814,8 @@ function richStore(): AuditBotStore {
 }
 
 describe('Audit tool definitions and executors', () => {
-  test('declares 13 unique read-only tools with JSON object schemas', () => {
-    expect(AUDIT_TOOL_DEFINITIONS).toHaveLength(13);
+  test('declares 14 unique read-only tools with JSON object schemas', () => {
+    expect(AUDIT_TOOL_DEFINITIONS).toHaveLength(14);
     const names = new Set(AUDIT_TOOL_DEFINITIONS.map((t) => t.name));
     expect(names.size).toBe(AUDIT_TOOL_DEFINITIONS.length);
     for (const t of AUDIT_TOOL_DEFINITIONS) {
@@ -1451,7 +1451,7 @@ describe('HTTP /api/tools endpoints and audit-tools CLI', () => {
     );
     expect(list.status).toBe(200);
     const body = (await list.json()) as { tools: unknown[] };
-    expect(body.tools).toHaveLength(13);
+    expect(body.tools).toHaveLength(14);
 
     const call = await handler(
       new Request('http://localhost/api/tools/call', {
@@ -1589,5 +1589,27 @@ describe('HTTP /api/tools endpoints and audit-tools CLI', () => {
         store: undefined,
       }),
     ).toBe(0);
+  });
+});
+
+describe('codebase_insights audit tool', () => {
+  test('executes read-only diagnostics and validates section via AuditToolInputError', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'ci-tool-store-'));
+    const store = await loadAuditBotStore(dir);
+    const res = (await callAuditTool(
+      'codebase_insights',
+      { section: 'slow', maxFindings: 4 },
+      { store },
+    )) as {
+      section: string;
+      summary: { totalSlowFindings: number };
+      slowPatterns: { findings: unknown[] };
+    };
+    expect(res.section).toBe('slow');
+    expect(res.slowPatterns.findings.length).toBeLessThanOrEqual(4);
+    expect(res.summary.totalSlowFindings).toBeGreaterThan(0);
+    await expect(
+      callAuditTool('codebase_insights', { section: 'invalid' }, { store }),
+    ).rejects.toThrow(AuditToolInputError);
   });
 });

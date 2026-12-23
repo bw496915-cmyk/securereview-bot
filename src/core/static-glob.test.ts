@@ -20,9 +20,9 @@ const lazyFixtures = import.meta.glob<typeof import('./__glob_fixtures__/alpha.t
   './__glob_fixtures__/*.ts',
 );
 
-const eagerLabels = import.meta.glob<string>('./__glob_fixtures__/*.ts', {
+const eagerDefaults = import.meta.glob<string>('./__glob_fixtures__/*.ts', {
   eager: true,
-  import: 'FIXTURE_LABEL',
+  import: 'default',
 });
 
 const eagerAlphaDefault = import.meta.glob<string>('./__glob_fixtures__/alpha.ts', {
@@ -95,9 +95,9 @@ describe('import.meta.glob (Bun.ImportMetaGlobOptions) helpers and semantics', (
   });
 
   test('eager:true + import selects named/default exports from every matched module', () => {
-    expect(eagerLabels).toEqual({
-      './__glob_fixtures__/alpha.ts': 'alpha-label',
-      './__glob_fixtures__/beta.ts': 'beta-label',
+    expect(eagerDefaults).toEqual({
+      './__glob_fixtures__/alpha.ts': 'default-alpha',
+      './__glob_fixtures__/beta.ts': 'default-beta',
     });
     expect(eagerAlphaDefault).toEqual({ './__glob_fixtures__/alpha.ts': 'default-alpha' });
   });
@@ -166,7 +166,7 @@ describe('import.meta.glob (Bun.ImportMetaGlobOptions) helpers and semantics', (
 
   test('query "?raw" imports file text and "?url" imports its path via default export', () => {
     const rawText = rawQueryGlob['./__glob_fixtures__/alpha.ts'] ?? '';
-    expect(rawText).toContain('export const FIXTURE_LABEL');
+    expect(rawText).toContain('export const FIXTURE_TAG_ALPHA');
     expect(rawText).not.toBe('default-alpha');
     expect(urlQueryGlob['./__glob_fixtures__/alpha.ts']?.replace(/\\/g, '/')).toMatch(
       /\/__glob_fixtures__\/alpha\.ts$/,

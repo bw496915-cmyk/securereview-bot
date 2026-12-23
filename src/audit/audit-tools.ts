@@ -6,6 +6,7 @@ export type BotRouterFn = (
 ) => BotResponse;
 import { toFiniteNumber as num } from '../core/coerce.ts';
 import { queryLookalikesTool } from './lookalikes-tool.ts';
+import { parseCodebaseInsightsOptions, queryCodebaseInsights } from './codebase-insights.ts';
 import type { IncludeLookalikesOptions } from './lookalikes-tool.ts';
 import {
   AUDIT_POLICIES,
@@ -2624,6 +2625,11 @@ export async function callAuditTool(
         mcpEnv: ctx.mcpEnv,
         fetch: ctx.fetch,
       });
+    case 'codebase_insights': {
+      const parsed = parseCodebaseInsightsOptions(input);
+      if (!parsed.ok) throw new AuditToolInputError(parsed.error);
+      return queryCodebaseInsights(parsed.options);
+    }
     default:
       throw new AuditToolInputError(`Unsupported audit tool "${name}"`);
   }

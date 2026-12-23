@@ -13,20 +13,14 @@ export interface TelegramUpdate {
 export { TelegramApiError } from './telegram-transport.ts';
 export { chunkMessage } from './telegram-transport.ts';
 
-export interface TelegramUser {
-  id: number;
-  is_bot?: boolean;
-  first_name?: string;
-  last_name?: string;
-  username?: string;
-}
+import type { InlineKeyboardMarkup, TelegramChat, TelegramUser } from './telegram-types.ts';
 
-export interface TelegramChat {
-  id: number;
-  type: string;
-  title?: string;
-  username?: string;
-}
+export type {
+  InlineKeyboardButton,
+  InlineKeyboardMarkup,
+  TelegramChat,
+  TelegramUser,
+} from './telegram-types.ts';
 
 export interface TelegramMessage {
   message_id: number;
@@ -43,14 +37,6 @@ export interface TelegramCallbackQuery {
   message?: TelegramMessage;
   data?: string;
 }
-
-export interface InlineKeyboardButton {
-  text: string;
-  callback_data?: string;
-  url?: string;
-}
-
-export type InlineKeyboardMarkup = { inline_keyboard: InlineKeyboardButton[][] };
 
 export interface SendMessageOptions {
   parse_mode?: 'HTML' | 'MarkdownV2';

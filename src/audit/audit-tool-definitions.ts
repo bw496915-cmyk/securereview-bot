@@ -1012,6 +1012,33 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
       openWorldHint: true,
     },
   },
+  {
+    name: 'codebase_insights',
+    description:
+      'Read-only codebase hygiene, branding drift, function collision, and slow-pattern diagnostics. Combines docs/architecture/module-map.json (exact-name definition collisions, near-name confusable pairs, helper duplications, brand-tag collisions) with a live source scan over src/bot and src/audit for duplicate exported BOT_* branding constants and serial-await loops, O(n*m) Array.includes predicates, and blocking sync-fs calls on bot paths. Separates intentional sequential loops (Telegram sendMessage ordering, poller update offsets, lock backoff) from parallelizable I/O candidates and includes native Bun enhancement recommendations plus SHA-256 module-map provenance.',
+    inputSchema: objSchema({
+      section: {
+        type: 'string',
+        enum: ['all', 'branding', 'collisions', 'slow'],
+        default: 'all',
+        description: 'Diagnostic section to focus on (default all).',
+      },
+      maxFindings: {
+        type: 'integer',
+        minimum: 1,
+        maximum: 100,
+        default: 20,
+        description: 'Maximum findings listed per category (default 20, range 1-100).',
+      },
+    }),
+    annotations: {
+      title: 'Codebase Branding, Function Conflict & Slow-Pattern Insights',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
 ];
 
 export function getAuditToolDefinition(name: string): AuditToolDefinition | undefined {

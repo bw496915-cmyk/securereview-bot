@@ -15,12 +15,12 @@ import {
   type TelegramUpdate,
 } from './telegram.ts';
 
-export const BOT_SHORT_DESCRIPTION =
+export const AUTOMATION_BOT_SHORT_DESCRIPTION =
   'Sportsbook Betting Integrity, Syndicate Ring, Microstructure & Pricing Audit Bot';
 
-export const BOT_DESCRIPTION = [
+export const AUTOMATION_BOT_DESCRIPTION = [
   'Security & Betting Integrity Audit Bot (@securereview_bot).',
-  ' connected to the gsLive + PPM cross-platform forensic engine:',
+  'Connected to the gsLive + PPM cross-platform forensic engine:',
   '• Winning-player Z-score, BH FDR & CUSUM alerts',
   '• Syndicate rings, dedicated IPs & shadow accounts',
   '• Wager collars, max-limit sizing & live bot-delays (5-60s)',
@@ -200,8 +200,8 @@ export async function syncBotProfile(client: TelegramAdminClient): Promise<{
   }
   await Promise.all([
     client.setMyCommands(AUTOMATION_BOT_COMMANDS),
-    client.setMyShortDescription(BOT_SHORT_DESCRIPTION),
-    client.setMyDescription(BOT_DESCRIPTION),
+    client.setMyShortDescription(AUTOMATION_BOT_SHORT_DESCRIPTION),
+    client.setMyDescription(AUTOMATION_BOT_DESCRIPTION),
   ]);
   return {
     bot,

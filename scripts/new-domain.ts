@@ -335,7 +335,7 @@ export function parseArgs(argv: readonly string[]): ParsedScaffoldArgs {
   return { id, ...options, help };
 }
 
-export function helpText(command = 'bun scripts/new-domain.ts'): string {
+export function newDomainHelpText(command = 'bun scripts/new-domain.ts'): string {
   return [
     `Usage: ${command} <id> [options]`,
     '',
@@ -369,7 +369,7 @@ export function runNewDomainCli(
 ): number {
   const options = parseArgs(argv);
   if (options.help) {
-    console.log(helpText(command));
+    console.log(newDomainHelpText(command));
     return 0;
   }
   const result = scaffoldDomain(options);

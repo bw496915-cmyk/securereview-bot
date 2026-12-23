@@ -554,12 +554,13 @@ async function fingerprintFiles(
 ): Promise<string[]> {
   try {
     const names = (await readdir(dir)).filter((n) => matcher(n)).sort((a, b) => a.localeCompare(b));
-    const parts: string[] = [];
-    for (const name of names) {
-      const info = await stat(join(dir, name));
-      if (info.isFile()) parts.push(`${name}:${info.size}:${Math.round(info.mtimeMs)}`);
-    }
-    return parts;
+    const rows = await Promise.all(
+      names.map(async (name) => {
+        const info = await stat(join(dir, name));
+        return info.isFile() ? `${name}:${info.size}:${Math.round(info.mtimeMs)}` : null;
+      }),
+    );
+    return rows.filter((part): part is string => part !== null);
   } catch {
     return [];
   }

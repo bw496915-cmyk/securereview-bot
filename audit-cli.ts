@@ -6,6 +6,11 @@ import { fingerprintInputFiles } from './src/audit/load.ts';
 import { runAudit } from './src/audit/run.ts';
 import type { AuditOptions } from './src/audit/types.ts';
 import { runNewDomainCli } from './scripts/new-domain.ts';
+import {
+  formatCodebaseInsightsText,
+  parseCodebaseInsightsOptions,
+  queryCodebaseInsights,
+} from './src/audit/codebase-insights.ts';
 import { runMcpCli } from './src/mcp/cli.ts';
 import { runLookalikesCli, runProfileCli, runSlicesCli } from './src/audit/profiling-cli.ts';
 
@@ -90,6 +95,7 @@ export function helpText(): string {
     'Usage: bun audit-cli.ts [options]',
     '       bun audit-cli.ts new-domain <id> [domain options]',
     '       bun audit-cli.ts mcp <status|tools|call|ask|wiki|docs|audit> [options]',
+    '       bun audit-cli.ts codehealth [all|branding|collisions|slow] [--json]',
     '',
     'Options:',
     '  --data-dir <path>       Directory containing gsLive bets-*.json, mt-meta.json, events-*.json',
@@ -330,6 +336,35 @@ function logSummary(outputs: Awaited<ReturnType<typeof runAudit>>): void {
   console.log('  output: ' + summary.outDir);
 }
 
+export async function runCodehealthCli(argv: readonly string[]): Promise<number> {
+  const json = argv.includes('--json') || (argv[0] === '--format' && argv[1] === 'json');
+  const positional: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i] ?? '';
+    if (a === '--format') {
+      i++;
+      continue;
+    }
+    if (!a.startsWith('--')) positional.push(a);
+  }
+  const section = (positional[0] ?? 'all').toLowerCase();
+  const parsed = parseCodebaseInsightsOptions({ section, maxFindings: 30 });
+  if (!parsed.ok) {
+    console.error('codehealth: ' + parsed.error);
+    return 2;
+  }
+  try {
+    const r = await queryCodebaseInsights(parsed.options);
+    console.log(json ? JSON.stringify(r, null, 2) : formatCodebaseInsightsText(r));
+    return 0;
+  } catch (err) {
+    console.error(
+      err instanceof Error ? err.message : 'codehealth failed with a non-Error rejection',
+    );
+    return 1;
+  }
+}
+
 export async function runCli(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
   const command = argv[0]?.toLowerCase();
   if (command === 'new-domain' || command === 'newdomain') {
@@ -346,6 +381,9 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
   }
   if (command === 'lookalikes' || command === 'hidden') {
     return runLookalikesCli(argv.slice(1));
+  }
+  if (command === 'codehealth' || command === 'code-insights' || command === 'insights') {
+    return runCodehealthCli(argv.slice(1));
   }
   if (command === 'help') {
     console.log(helpText());

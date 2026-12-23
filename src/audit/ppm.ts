@@ -752,9 +752,13 @@ export async function loadPpmLegs(ppmDir: string | undefined): Promise<{
   const allBetCsvs = [...baseBetCsvs, ...extendedBetCsvs];
 
   const byId = new Map<string, PpmLeg>();
-  for (const file of allBetCsvs) {
+  const betCsvTexts = await Promise.all(
+    allBetCsvs.map((file) => Bun.file(join(ppmDir, file)).text()),
+  );
+  for (let i = 0; i < allBetCsvs.length; i++) {
+    const file = allBetCsvs[i]!;
     const isReversedSlice = /reversed-credit/i.test(file);
-    const text = await Bun.file(join(ppmDir, file)).text();
+    const text = betCsvTexts[i]!;
     for (const leg of parsePpmCsvText(text)) {
       if (isReversedSlice) leg.isReversedCredit = true;
       const existing = byId.get(leg.id);

@@ -432,11 +432,12 @@ export async function fingerprintWorkspaceInputs(
         .filter((entry) => entry.isFile() && /\.(csv|json)$/i.test(entry.name))
         .map((entry) => entry.name)
         .sort((a, b) => a.localeCompare(b));
-      const fileParts: string[] = [];
-      for (const file of files) {
-        const info = await stat(join(ppmDir, file));
-        fileParts.push(file + ':' + info.size + ':' + info.mtimeMs);
-      }
+      const fileParts = await Promise.all(
+        files.map(async (file) => {
+          const info = await stat(join(ppmDir, file));
+          return file + ':' + info.size + ':' + info.mtimeMs;
+        }),
+      );
       parts.push('ppm:' + fileParts.join('|'));
     } catch {
       parts.push('ppm:unreadable');

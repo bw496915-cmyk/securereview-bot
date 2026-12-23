@@ -1,21 +1,7 @@
 import type { ConnectedGroup, GroupDefaultDomain, GroupQaMode } from './group-qa.ts';
+import type { BotDocument, InlineKeyboardMarkup } from './telegram-types.ts';
 
-export interface InlineButton {
-  text: string;
-  callback_data?: string;
-  url?: string;
-  web_app?: { url: string };
-}
-
-export interface InlineKeyboardMarkup {
-  inline_keyboard: InlineButton[][];
-}
-
-export interface BotDocument {
-  path: string;
-  filename?: string;
-  caption?: string;
-}
+export type { BotDocument, InlineButton, InlineKeyboardMarkup } from './telegram-types.ts';
 
 export interface BotRouteContext {
   miniAppUrl?: string;

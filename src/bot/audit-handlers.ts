@@ -26,6 +26,7 @@ import {
 } from './format-fantasy402.ts';
 import { handleCustomersCommand } from './format-customer-audit.ts';
 import { handlePolicyCommand } from './format-policy.ts';
+import { handleCodehealthCommand } from './format-codehealth.ts';
 import { handleWinnersCommand } from './format-winners.ts';
 import { handleAnomaliesCommand } from './format-anomalies.ts';
 import {
@@ -3135,6 +3136,10 @@ export function routeBotMessage(
       return handleCustomersCommand(store, arg, ctx);
     case 'policy':
       return handlePolicyCommand(store, arg, ctx);
+    case 'codehealth':
+    case 'codeinsights':
+    case 'insights':
+      return handleCodehealthCommand(arg);
     case 'winners':
     case 'breakdown':
     case 'breakdowns':
@@ -3307,6 +3312,8 @@ export function routeBotCallback(
       return handleCustomersCommand(store, val, ctx);
     case 'policy':
       return handlePolicyCommand(store, val, ctx);
+    case 'codehealth':
+      return handleCodehealthCommand(val);
     case 'winners':
       return handleWinnersCommand(store, val, ctx);
     case 'player':

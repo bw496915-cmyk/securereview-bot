@@ -1,0 +1,90 @@
+import { escapeHtmlBasic as esc } from '../core/coerce.ts';
+import {
+  INSIGHTS_SECTIONS,
+  queryCodebaseInsightsSync,
+  type CodebaseInsightsResult,
+  type InsightsSection,
+} from '../audit/codebase-insights.ts';
+import type { BotResponse } from './bot-types.ts';
+
+export function handleCodehealthCommand(rawArg: string): BotResponse {
+  const head = rawArg.trim().toLowerCase().split(/\s+/)[0] ?? '';
+  const matched = INSIGHTS_SECTIONS.find((s) => s === head);
+  const badArg = Boolean(head) && !matched;
+  const section: InsightsSection = matched ?? 'all';
+
+  if (badArg) {
+    return {
+      parseMode: 'HTML',
+      text:
+        '⚙️ <b>Codebase Insights</b>\n' +
+        'Usage: <code>/codehealth</code> [<code>branding</code>|<code>collisions</code>|<code>slow</code>]\n' +
+        'MCP/HTTP/CLI tool: <code>codebase_insights</code> · CLI: <code>bun run codehealth</code>',
+    };
+  }
+
+  const r = queryCodebaseInsightsSync({ section, maxFindings: 6 });
+  return { parseMode: 'HTML', text: renderCodehealthHtml(r) };
+}
+
+function renderCodehealthHtml(r: CodebaseInsightsResult): string {
+  const s = r.summary;
+  const lines: string[] = [
+    `🧭 <b>Codebase Insights</b> (<code>${esc(r.section)}</code>)`,
+    `🗺 Map sha256 <code>${esc(r.provenance.moduleMapSha256.slice(0, 12))}</code> · Bun <code>${esc(r.provenance.bunVersion)}</code>`,
+    '',
+    `🧬 <b>Conflicts</b>: exact-def <b>${s.exactDefinitionCollisions}</b> · multi-export <b>${s.multiExportedSymbols}</b> · near-name <b>${s.nearNamePairs}</b> · dup-helpers <b>${s.duplicatedHelperNames}</b>`,
+    `🎨 <b>Branding</b>: BOT_* constant conflicts <b>${s.brandingConstantConflicts}</b> · brand-tag collisions <b>${s.brandTagCollisions}</b>`,
+  ];
+
+  if (r.section === 'all' || r.section === 'branding') {
+    lines.push('', '🎨 <b>Branding &amp; format drift</b>');
+    if (r.branding.constantConflicts.length === 0) {
+      lines.push('• No duplicate <code>BOT_*</code> profile constants across modules');
+    }
+    for (const c of r.branding.constantConflicts.slice(0, 4)) {
+      lines.push(`• <b>${esc(c.name)}</b>: ${esc(c.files.join(', '))}`);
+    }
+    for (const h of r.branding.duplicatedFormatHelpers.slice(0, 4)) {
+      lines.push(
+        `• Formatter <code>${esc(h.helper)}</code> in <b>${h.count}</b> modules (audit rounding before merging)`,
+      );
+    }
+  }
+
+  if (r.section === 'all' || r.section === 'collisions') {
+    lines.push('', '🧩 <b>Exact-name collisions (sample)</b>');
+    if (r.collisions.exactDefinitions.length === 0) lines.push('• None');
+    for (const c of r.collisions.exactDefinitions.slice(0, 6)) {
+      lines.push(`• <code>${esc(c.name)}</code> — ${esc(c.locations.slice(0, 3).join(' | '))}`);
+    }
+    if (r.collisions.nearNames.length) {
+      lines.push('Near-name pairs (singular/plural check):');
+      for (const n of r.collisions.nearNames.slice(0, 3)) {
+        lines.push(`• <code>${esc(n.a)}</code> ↔ <code>${esc(n.b)}</code>`);
+      }
+    }
+  }
+
+  if (r.section === 'all' || r.section === 'slow') {
+    lines.push(
+      '',
+      `🐢 <b>Slow patterns</b>: serial-await candidates <b>${s.serialAwaitCandidates}</b> (intentional sequential <b>${s.intentionalSequentialLoops}</b>) · O(n²) includes <b>${s.linearIncludesFindings}</b> · sync-fs-in-bot <b>${s.blockingSyncFsFindings}</b>`,
+    );
+    const nonIntentional = r.slowPatterns.findings.filter(
+      (f) => f.rule !== 'intentional-sequential-await',
+    );
+    for (const f of nonIntentional.slice(0, 6)) {
+      lines.push(`• [${esc(f.rule)}] <code>${esc(f.file)}:${f.line}</code>`);
+    }
+    lines.push(
+      '<i>Send/update loops are intentionally sequential to preserve Telegram ordering.</i>',
+    );
+  }
+
+  lines.push(
+    '',
+    'Filter: <code>/codehealth branding</code> · <code>collisions</code> · <code>slow</code>',
+  );
+  return lines.join('\n');
+}

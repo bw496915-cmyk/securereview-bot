@@ -83,6 +83,10 @@ export const BOT_COMMANDS: readonly { command: string; description: string }[] =
     command: 'policy',
     description: 'Audit policy presets & tier simulation (/policy [profile])',
   },
+  {
+    command: 'codehealth',
+    description: 'Branding, function collision & slow-pattern diagnostics (/codehealth [section])',
+  },
   { command: 'replay', description: 'Chronological walk-forward replay & alert lift' },
   { command: 'predictions', description: 'Pattern & snapshot next-window model backtests' },
   { command: 'patterns', description: 'Behavioral archetypes & alert-lift catalog' },

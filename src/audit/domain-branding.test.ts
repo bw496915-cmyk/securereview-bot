@@ -9,7 +9,7 @@ import { loadTestStore } from '../test-support/test-store.ts';
 import { createMiniAppFetchHandler } from '../bot/webapp.ts';
 import {
   buildScaffoldBranding,
-  helpText,
+  newDomainHelpText,
   parseArgs,
   scaffoldDomain,
 } from '../../scripts/new-domain.ts';
@@ -51,7 +51,7 @@ describe('typed domain branding', () => {
     expect(buildScaffoldBranding('gsPoker', '#1e3a8a').textOnAccent).toBe('#ffffff');
     expect(() => buildScaffoldBranding('gsPoker', 'purple')).toThrow('--accent');
     expect(parseArgs(['gspoker', '--accent', '#112233']).accent).toBe('#112233');
-    expect(helpText()).toContain('--accent');
+    expect(newDomainHelpText()).toContain('--accent');
 
     const res = scaffoldDomain({ id: 'gspoker', accent: '#112233', dryRun: true });
     const adapterFile = res.files.find((f) => f.path.endsWith('gspoker.ts'));

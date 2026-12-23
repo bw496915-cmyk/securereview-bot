@@ -633,10 +633,11 @@ export async function fingerprintInputFiles(dataDir: string): Promise<string> {
         file === 'events-all-118.json',
     )
     .sort((a, b) => a.localeCompare(b));
-  const parts: string[] = [];
-  for (const file of relevant) {
-    const info = await stat(join(dataDir, file));
-    parts.push(file + ':' + info.size + ':' + info.mtimeMs);
-  }
+  const parts = await Promise.all(
+    relevant.map(async (file) => {
+      const info = await stat(join(dataDir, file));
+      return file + ':' + info.size + ':' + info.mtimeMs;
+    }),
+  );
   return parts.join('|');
 }

@@ -12,11 +12,7 @@ import {
   normalizeAuditDomain,
 } from './domains.ts';
 import { helpText as auditCliHelpText, runCli as runAuditCli } from '../../audit-cli.ts';
-import {
-  helpText as newDomainHelpText,
-  parseArgs,
-  scaffoldDomain,
-} from '../../scripts/new-domain.ts';
+import { newDomainHelpText, parseArgs, scaffoldDomain } from '../../scripts/new-domain.ts';
 
 describe('domain adapter registry', () => {
   test('exposes adapter metadata, views, metrics and bot configuration', () => {
