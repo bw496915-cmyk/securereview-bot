@@ -352,13 +352,13 @@ function renderTable(
       return (
         '<th class="' +
         cls +
-        '" data-col="' +
+        '" role="button" tabindex="0" aria-sort="none" data-col="' +
         i +
         '" data-type="' +
         (h.sortType ?? (h.numeric ? 'num' : 'text')) +
         '">' +
         htmlEscape(h.label) +
-        '<span class="sort-ind"></span></th>'
+        '<span class="sort-ind" aria-hidden="true"></span></th>'
       );
     })
     .join('');
@@ -432,6 +432,8 @@ function tableToolbar(
     '<div class="toolbar">' +
     '<input type="search" class="search-input" data-search-for="' +
     htmlEscape(tableId) +
+    '" aria-label="' +
+    htmlEscape(options.placeholder ?? 'Filter rows') +
     '" placeholder="' +
     htmlEscape(options.placeholder ?? 'Filter rows…') +
     '">' +
@@ -443,7 +445,7 @@ function tableToolbar(
         htmlEscape(options.exportName) +
         '">Export visible CSV</button>'
       : '') +
-    '<span class="row-count muted" data-count-for="' +
+    '<span class="row-count muted" aria-live="polite" data-count-for="' +
     htmlEscape(tableId) +
     '">Showing ' +
     options.total +
@@ -1095,7 +1097,7 @@ function renderLinkageNetworkSvg(
     if (e.sameAgent && e.handleStem) return { stroke: 'var(--info-border)', width: 2.2, dash: '' };
     if (e.primarySignal === 'flagged_user_group')
       return { stroke: 'var(--watch)', width: 1.7, dash: '5 3' };
-    if (e.syncCoBets >= 2) return { stroke: '#22d3ee', width: 1.6, dash: '2 3' };
+    if (e.syncCoBets >= 2) return { stroke: 'var(--accent)', width: 1.6, dash: '2 3' };
     return { stroke: 'var(--muted-border)', width: 1.2, dash: '3 3' };
   };
 
@@ -1358,7 +1360,134 @@ const SHARED_JS = `
     return raw.toLowerCase();
   };
 
+  const PAGE_SIZE = 25;
+  const pageState = new Map();
+  const isDataRow = (row) => !row.hasAttribute('data-empty-row');
+  const getDataRows = (tbody) => Array.from(tbody.rows).filter(isDataRow);
+
+  const ensureEmptyRow = (table, show) => {
+    const tbody = table.tBodies[0];
+    if (!tbody) return;
+    let emptyRow = tbody.querySelector('tr[data-empty-row]');
+    if (!show) {
+      if (emptyRow) emptyRow.remove();
+      return;
+    }
+    if (!emptyRow) {
+      const cols = table.tHead && table.tHead.rows[0] ? table.tHead.rows[0].cells.length : 1;
+      emptyRow = document.createElement('tr');
+      emptyRow.setAttribute('data-empty-row', '1');
+      emptyRow.className = 'empty-row';
+      const td = document.createElement('td');
+      td.colSpan = Math.max(1, cols);
+      td.textContent = 'No matching rows.';
+      emptyRow.appendChild(td);
+      tbody.appendChild(emptyRow);
+    }
+  };
+
+  const renderTablePage = (tableId) => {
+    const table = document.getElementById(tableId);
+    if (!table || !table.tBodies[0]) return;
+    const rows = getDataRows(table.tBodies[0]);
+    const matching = rows.filter((r) => r.dataset.filteredOut !== '1');
+    const st = pageState.get(tableId) || { page: 1, showAll: false };
+    const totalMatches = matching.length;
+    const totalPages = Math.max(1, Math.ceil(totalMatches / PAGE_SIZE));
+    if (st.page > totalPages) st.page = totalPages;
+    if (st.page < 1) st.page = 1;
+    pageState.set(tableId, st);
+
+    const shouldPaginate = !st.showAll && totalMatches > PAGE_SIZE;
+    const startIdx = shouldPaginate ? (st.page - 1) * PAGE_SIZE : 0;
+    const endIdx = shouldPaginate ? Math.min(totalMatches, startIdx + PAGE_SIZE) : totalMatches;
+
+    for (const r of rows) {
+      if (r.dataset.filteredOut === '1') r.style.display = 'none';
+    }
+    for (let i = 0; i < matching.length; i += 1) {
+      matching[i].style.display = !shouldPaginate || (i >= startIdx && i < endIdx) ? '' : 'none';
+    }
+
+    ensureEmptyRow(table, totalMatches === 0);
+
+    const counter = document.querySelector('[data-count-for="' + tableId + '"]');
+    if (counter) {
+      counter.textContent = shouldPaginate
+        ? 'Showing ' + (startIdx + 1) + '–' + endIdx + ' of ' + totalMatches + (totalMatches < rows.length ? ' (' + rows.length + ' total)' : '')
+        : 'Showing ' + totalMatches + ' of ' + rows.length;
+    }
+
+    const wrap = table.closest('.table-wrap');
+    if (!wrap || !wrap.parentNode) return;
+    let pager = wrap.nextElementSibling && wrap.nextElementSibling.getAttribute('data-pager-for') === tableId
+      ? wrap.nextElementSibling
+      : null;
+
+    if (totalMatches <= PAGE_SIZE && !st.showAll) {
+      if (pager) pager.remove();
+      return;
+    }
+
+    if (!pager) {
+      pager = document.createElement('div');
+      pager.className = 'tbl-pager';
+      pager.setAttribute('data-pager-for', tableId);
+      wrap.parentNode.insertBefore(pager, wrap.nextSibling);
+    }
+
+    pager.textContent = '';
+    const mkBtn = (label, disabled, onClick) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pager-btn';
+      b.textContent = label;
+      b.disabled = disabled;
+      b.addEventListener('click', onClick);
+      return b;
+    };
+
+    if (!st.showAll && totalPages > 1) {
+      pager.appendChild(mkBtn('← Prev', st.page <= 1, () => {
+        st.page -= 1;
+        renderTablePage(tableId);
+      }));
+      const info = document.createElement('span');
+      info.className = 'pager-info muted';
+      info.textContent = 'Page ' + st.page + ' / ' + totalPages;
+      pager.appendChild(info);
+      pager.appendChild(mkBtn('Next →', st.page >= totalPages, () => {
+        st.page += 1;
+        renderTablePage(tableId);
+      }));
+    }
+    pager.appendChild(mkBtn(st.showAll ? 'Show ' + PAGE_SIZE + '/page' : 'Show all (' + totalMatches + ')', false, () => {
+      st.showAll = !st.showAll;
+      st.page = 1;
+      renderTablePage(tableId);
+    }));
+  };
+
+  document.querySelectorAll('.search-input').forEach((input) => {
+    if (!input.getAttribute('aria-label') && !input.getAttribute('aria-labelledby')) {
+      const ph = (input.getAttribute('placeholder') || 'Filter rows').replace(/…$/, '').trim();
+      input.setAttribute('aria-label', ph || 'Filter rows');
+    }
+  });
+  document.querySelectorAll('.row-count').forEach((el) => {
+    if (!el.getAttribute('aria-live')) el.setAttribute('aria-live', 'polite');
+  });
+
   document.querySelectorAll('table[data-table] th.sortable').forEach((th) => {
+    if (!th.hasAttribute('tabindex')) th.setAttribute('tabindex', '0');
+    if (!th.hasAttribute('role')) th.setAttribute('role', 'button');
+    if (!th.hasAttribute('aria-sort')) th.setAttribute('aria-sort', 'none');
+    th.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        th.click();
+      }
+    });
     th.addEventListener('click', () => {
       const table = th.closest('table');
       if (!table || !table.tBodies[0]) return;
@@ -1368,17 +1497,15 @@ const SHARED_JS = `
       const dir = current === 'desc' ? 'asc' : 'desc';
       table.querySelectorAll('th.sortable').forEach((other) => {
         other.removeAttribute('data-dir');
+        other.setAttribute('aria-sort', 'none');
         const ind = other.querySelector('.sort-ind');
         if (ind) ind.textContent = '';
       });
       th.setAttribute('data-dir', dir);
       th.setAttribute('aria-sort', dir === 'asc' ? 'ascending' : 'descending');
-      table.querySelectorAll('th.sortable').forEach((other) => {
-        if (other !== th) other.removeAttribute('aria-sort');
-      });
       const ind = th.querySelector('.sort-ind');
       if (ind) ind.textContent = dir === 'asc' ? '▲' : '▼';
-      const rows = Array.from(table.tBodies[0].rows);
+      const rows = getDataRows(table.tBodies[0]);
       rows.sort((a, b) => {
         const va = getVal(a, idx, type);
         const vb = getVal(b, idx, type);
@@ -1387,6 +1514,13 @@ const SHARED_JS = `
         return 0;
       });
       rows.forEach((r) => table.tBodies[0].appendChild(r));
+      const tid = table.id;
+      if (tid) {
+        const st = pageState.get(tid) || { page: 1, showAll: false };
+        st.page = 1;
+        pageState.set(tid, st);
+        renderTablePage(tid);
+      }
     });
   });
 
@@ -1398,8 +1532,8 @@ const SHARED_JS = `
     let wins = 0;
     let risk = 0;
     let profit = 0;
-    for (const row of table.tBodies[0].rows) {
-      if (row.style.display === 'none') continue;
+    for (const row of getDataRows(table.tBodies[0])) {
+      if (row.dataset.filteredOut === '1') continue;
       count += 1;
       if (row.getAttribute('data-outcome') === 'win') wins += 1;
       risk += Number(row.getAttribute('data-bet') || 0);
@@ -1430,8 +1564,8 @@ const SHARED_JS = `
     const seenTicketStake = new Set();
     let stake = 0;
     let reversed = 0;
-    for (const row of table.tBodies[0].rows) {
-      if (row.style.display === 'none') continue;
+    for (const row of getDataRows(table.tBodies[0])) {
+      if (row.dataset.filteredOut === '1') continue;
       count += 1;
       const tid = row.getAttribute('data-ticket') || '';
       const pid = row.getAttribute('data-player') || '';
@@ -1508,8 +1642,7 @@ const SHARED_JS = `
       };
     });
     const drill = quickDrill.get(tableId) || [];
-    const rows = Array.from(table.tBodies[0].rows);
-    let shown = 0;
+    const rows = getDataRows(table.tBodies[0]);
     for (const row of rows) {
       const textMatch = !query || row.textContent.toLowerCase().includes(query);
       const filterMatch = activeFilters.every((f) => {
@@ -1521,11 +1654,12 @@ const SHARED_JS = `
           (row.getAttribute(item.attr) || '').toLowerCase() === item.val.toLowerCase(),
       );
       const visible = textMatch && filterMatch && drillMatch;
-      row.style.display = visible ? '' : 'none';
-      if (visible) shown += 1;
+      row.dataset.filteredOut = visible ? '' : '1';
     }
-    const counter = document.querySelector('[data-count-for="' + tableId + '"]');
-    if (counter) counter.textContent = 'Showing ' + shown + ' of ' + rows.length;
+    const st = pageState.get(tableId) || { page: 1, showAll: false };
+    st.page = 1;
+    pageState.set(tableId, st);
+    renderTablePage(tableId);
     updateEvidenceSummary(tableId);
     updateIssueSummary(tableId);
   };
@@ -1617,8 +1751,8 @@ const SHARED_JS = `
       const lines = [];
       const headers = Array.from(table.tHead.rows[0].cells).map((c) => esc(c.textContent.replace(/[▲▼]/g, '')));
       lines.push(headers.join(','));
-      for (const row of table.tBodies[0].rows) {
-        if (row.style.display === 'none') continue;
+      for (const row of getDataRows(table.tBodies[0])) {
+        if (row.dataset.filteredOut === '1') continue;
         lines.push(
           Array.from(row.cells)
             .map((c) => {
@@ -1682,6 +1816,10 @@ const SHARED_JS = `
       btn.setAttribute('aria-pressed', 'true');
       applyFilter(group.getAttribute('data-filter-for'));
     });
+  });
+
+  document.querySelectorAll('table[data-table]').forEach((table) => {
+    if (table.id) renderTablePage(table.id);
   });
 
   // Deep-link anchor offset + active nav highlighting (topbar wraps on narrower viewports).
@@ -2853,6 +2991,7 @@ export function buildDossierIndexHtml(
       : '') +
     '<a href="../index.html">← Dashboard</a>' +
     '</nav>' +
+    '<div class="pager"><a href="/">← Mini App</a></div>' +
     renderThemeToggle() +
     '</div></header>';
 
@@ -3269,6 +3408,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
         ')</a>'
       : '') +
     '</nav>' +
+    '<div class="pager"><a href="/">← Mini App</a></div>' +
     renderThemeToggle() +
     '</div></header>';
 
