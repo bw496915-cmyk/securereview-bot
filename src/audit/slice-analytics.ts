@@ -160,6 +160,33 @@ function round3(n: number): number {
   return Math.round(n * 1000) / 1000;
 }
 
+function sortValOf(r: SliceBreakdownRow, sortBy: string): number | null {
+  switch (sortBy) {
+    case 'netUsd':
+      return r.playerNetUsd;
+    case 'winRate':
+      return r.winRate;
+    case 'riskUsd':
+      return r.settledRiskUsd;
+    case 'legs':
+      return r.legs;
+    case 'latencyP90':
+      return r.p90AcceptSec;
+    case 'latencyMedian':
+      return r.medianAcceptSec;
+    case 'slippageBps':
+      return r.slippageAvgBps;
+    case 'evBps':
+      return r.evEdgeBps;
+    case 'clvBps':
+      return r.clvBpsAvg ?? r.customerClvBpsAvg;
+    case 'holdPct':
+      return r.bookHoldPct;
+    default:
+      return r.legs;
+  }
+}
+
 export function medianOf(values: readonly number[]): number | null {
   if (values.length === 0) return null;
   const s = [...values].sort((a, b) => a - b);
@@ -515,9 +542,7 @@ export function aggregateSlices(
     if (leg.betToGradeSec !== null) acc.betToGrade.push(leg.betToGradeSec / 3600);
   }
 
-  const rows: SliceBreakdownRow[] = [];
-  for (const acc of map.values()) {
-    if (acc.legs < minCount) continue;
+  const materializeRow = (acc: SliceAcc): SliceBreakdownRow => {
     let clvCount = 0;
     let clvSum = 0;
     const seenStems = new Set<string>();
@@ -547,14 +572,32 @@ export function aggregateSlices(
     const slipMean = acc.slippages.length
       ? acc.slippages.reduce((a, b) => a + b, 0) / acc.slippages.length
       : null;
+    const slipMed = medianOf(acc.slippages);
+    const b2gMed = medianOf(acc.betToGrade);
     const slipPos = acc.slippages.length
       ? acc.slippages.filter((v) => v > 0).length / acc.slippages.length
       : null;
     const uncorrMean = acc.uncorrVals.length
       ? acc.uncorrVals.reduce((a, b) => a + b, 0) / acc.uncorrVals.length
       : null;
+    // One sort for latency quantiles + max instead of three separate sorts/spreads.
+    const latSorted = [...acc.latVals].sort((a, b) => a - b);
+    const latLen = latSorted.length;
+    const latMedian =
+      latLen === 0
+        ? null
+        : round3(
+            latLen % 2 === 0
+              ? (latSorted[latLen / 2 - 1]! + latSorted[latLen / 2]!) / 2
+              : latSorted[Math.floor(latLen / 2)]!,
+          );
+    const latP90 =
+      latLen === 0
+        ? null
+        : round3(latSorted[Math.min(latLen - 1, Math.max(0, Math.ceil(0.9 * latLen) - 1))]!);
+    const latMax = latLen ? round3(latSorted[latLen - 1]!) : null;
 
-    rows.push({
+    return {
       dimension: args.dimension,
       scopeDomain,
       sliceKey: acc.parts.key,
@@ -597,7 +640,7 @@ export function aggregateSlices(
       },
       slippageLegs: acc.slippages.length,
       slippageAvgBps: slipMean !== null ? round2(slipMean) : null,
-      slippageMedianBps: medianOf(acc.slippages) !== null ? round2(medianOf(acc.slippages)!) : null,
+      slippageMedianBps: slipMed !== null ? round2(slipMed) : null,
       slippagePositiveShare: slipPos !== null ? round4(slipPos) : null,
       evLegs: acc.evLegs,
       evSumUsd: acc.evLegs > 0 ? round2(acc.evSum) : null,
@@ -613,9 +656,9 @@ export function aggregateSlices(
       customerClvCount: clvCount,
       customerClvBpsAvg: clvCount > 0 ? round2(clvSum / clvCount) : null,
       latencyLegs: acc.latVals.length,
-      medianAcceptSec: medianOf(acc.latVals),
-      p90AcceptSec: percentileOf(acc.latVals, 90),
-      maxAcceptSec: acc.latVals.length ? round3(Math.max(...acc.latVals)) : null,
+      medianAcceptSec: latMedian,
+      p90AcceptSec: latP90,
+      maxAcceptSec: latMax,
       medianDelaySec: medianOf(acc.delayVals),
       medianAcceptMinusDelaySec: medianOf(acc.deltaVals),
       overrun5sCount: acc.over5,
@@ -628,57 +671,69 @@ export function aggregateSlices(
       nonOmegaCount: acc.nonOmega,
       medianGradeAfterResultSec: medianOf(acc.gradeVals),
       negativeGradeLagCount: acc.negGrade,
-      betToGradeMedianHours:
-        medianOf(acc.betToGrade) !== null ? round3(medianOf(acc.betToGrade)!) : null,
+      betToGradeMedianHours: b2gMed !== null ? round3(b2gMed) : null,
       topPlayers,
-    });
-  }
-
-  const sortVal = (r: SliceBreakdownRow): number | null => {
-    switch (sortBy) {
-      case 'netUsd':
-        return r.playerNetUsd;
-      case 'winRate':
-        return r.winRate;
-      case 'riskUsd':
-        return r.settledRiskUsd;
-      case 'legs':
-        return r.legs;
-      case 'latencyP90':
-        return r.p90AcceptSec;
-      case 'latencyMedian':
-        return r.medianAcceptSec;
-      case 'slippageBps':
-        return r.slippageAvgBps;
-      case 'evBps':
-        return r.evEdgeBps;
-      case 'clvBps':
-        return r.clvBpsAvg ?? r.customerClvBpsAvg;
-      case 'holdPct':
-        return r.bookHoldPct;
-      default:
-        return r.legs;
-    }
+    };
   };
 
-  const sign = sortOrder === 'desc' ? -1 : 1;
-  rows.sort((a, b) => {
-    const va = sortVal(a);
-    const vb = sortVal(b);
-    if (va === null && vb === null) return a.sliceKey.localeCompare(b.sliceKey);
+  const compareVals = (
+    va: number | null,
+    vb: number | null,
+    legsA: number,
+    legsB: number,
+    keyA: string,
+    keyB: string,
+  ): number => {
+    if (va === null && vb === null) return keyA.localeCompare(keyB);
     if (va === null) return 1;
     if (vb === null) return -1;
     const diff = (va - vb) * sign;
-    return diff !== 0 ? diff : b.legs - a.legs || a.sliceKey.localeCompare(b.sliceKey);
-  });
+    return diff !== 0 ? diff : legsB - legsA || keyA.localeCompare(keyB);
+  };
+
+  const sign = sortOrder === 'desc' ? -1 : 1;
+  const eligibleAccs: SliceAcc[] = [];
+  for (const acc of map.values()) {
+    if (acc.legs >= minCount) eligibleAccs.push(acc);
+  }
+
+  const cheapSort =
+    sortBy === 'netUsd' || sortBy === 'winRate' || sortBy === 'riskUsd' || sortBy === 'legs';
+  let pageRows: SliceBreakdownRow[];
+  if (cheapSort) {
+    // Select top-N buckets on cheap accumulators first, then materialize only the page.
+    const accSortVal = (acc: SliceAcc): number | null => {
+      if (sortBy === 'winRate') return safeDiv(acc.wins, acc.wins + acc.losses);
+      if (sortBy === 'riskUsd') return round2(acc.risk);
+      if (sortBy === 'legs') return acc.legs;
+      return round2(acc.net);
+    };
+    eligibleAccs.sort((a, b) =>
+      compareVals(accSortVal(a), accSortVal(b), a.legs, b.legs, a.parts.key, b.parts.key),
+    );
+    pageRows = eligibleAccs.slice(offset, offset + limit).map(materializeRow);
+  } else {
+    const allRows = eligibleAccs.map(materializeRow);
+    allRows.sort((a, b) =>
+      compareVals(
+        sortValOf(a, sortBy),
+        sortValOf(b, sortBy),
+        a.legs,
+        b.legs,
+        a.sliceKey,
+        b.sliceKey,
+      ),
+    );
+    pageRows = allRows.slice(offset, offset + limit);
+  }
 
   return {
-    totalMatched: rows.length,
-    totalSlices: rows.length,
+    totalMatched: eligibleAccs.length,
+    totalSlices: eligibleAccs.length,
     matchedLegs,
     matchedPlayers: matchedPlayers.size,
-    returned: Math.max(0, Math.min(limit, rows.length - offset)),
-    rows: rows.slice(offset, offset + limit),
+    returned: pageRows.length,
+    rows: pageRows,
   };
 }
 

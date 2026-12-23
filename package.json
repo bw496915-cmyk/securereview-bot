@@ -10,7 +10,7 @@
     "dev": "bun --watch bot-cli.ts",
     "start": "bun bot-cli.ts",
     "test": "bun test",
-    "test:coverage": "bun test --coverage",
+    "test:coverage": "bun test --coverage --coverage-reporter=text --coverage-reporter=lcov && bun scripts/check-coverage.ts",
     "typecheck": "bun check --no-script",
     "check:aot": "bun check --aot bot-cli.ts",
     "lint": "bun lint --no-script --max-warnings=0",
@@ -20,7 +20,7 @@
     "build": "bun build bot-cli.ts audit-cli.ts audit-tools-cli.ts --outdir dist --target bun --minify && bun build index.ts --outdir dist/lib --target bun --library",
     "compile": "bun compile --trim bot-cli.ts --outfile dist/securereview-bot.exe",
     "compile:shared": "bun compile --no-compile-runtime bot-cli.ts --outfile dist/securereview-bot.aot",
-    "verify": "bun run --sequential fmt:check lint typecheck check:aot test:coverage build",
+    "verify": "bun run --sequential fmt:check lint typecheck check:aot test:coverage bench:check build",
     "audit": "bun audit-cli.ts",
     "audit:watch": "bun audit-cli.ts --watch",
     "slices": "bun audit-cli.ts slices",
@@ -35,7 +35,9 @@
     "bot": "bun bot-cli.ts",
     "bot:configure": "bun run scripts/configure-telegram-bot.ts",
     "bot:automation": "bun run bot.ts",
-    "bot:avatar": "bun scripts/publish-brand-avatar.ts"
+    "bot:avatar": "bun scripts/publish-brand-avatar.ts",
+    "bench": "bun scripts/benchmark.ts",
+    "bench:check": "bun scripts/benchmark.ts --check"
   },
   "devDependencies": {
     "@types/bun": "1.5.0"

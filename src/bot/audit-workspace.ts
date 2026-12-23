@@ -36,10 +36,9 @@ function parseOptionalUnix(value: string | undefined): number | undefined {
 }
 
 function defaultDataDir(): string {
-  const fromEnv = process.env.AUDIT_DATA_DIR;
-  if (fromEnv && existsSync(fromEnv)) return resolve(fromEnv);
-  if (existsSync('C:/Users/bobby/Downloads')) return 'C:/Users/bobby/Downloads';
-  return resolve(import.meta.dirname, '..', '..', 'data');
+  const fromEnv = process.env.AUDIT_DATA_DIR?.trim();
+  if (fromEnv) return resolve(fromEnv);
+  return resolve(import.meta.dirname, '..', '..', 'data', 'raw');
 }
 
 function parseNonNegative(value: string | undefined, fallback: number): number {
@@ -61,8 +60,8 @@ function parseChatIds(...values: Array<string | undefined>): string[] {
 }
 
 function defaultGsBuilderDir(): string | undefined {
-  const fromEnv = process.env.AUDIT_GSBUILDER_DIR || process.env.AUDIT_PPM_DIR;
-  if (fromEnv && existsSync(fromEnv)) return resolve(fromEnv);
+  const fromEnv = process.env.AUDIT_GSBUILDER_DIR?.trim() || process.env.AUDIT_PPM_DIR?.trim();
+  if (fromEnv) return resolve(fromEnv);
   const builderDefault = join(import.meta.dirname, '..', '..', 'data', 'gsbuilder');
   if (existsSync(builderDefault)) return resolve(builderDefault);
   const ppmDefault = join(import.meta.dirname, '..', '..', 'data', 'ppm');

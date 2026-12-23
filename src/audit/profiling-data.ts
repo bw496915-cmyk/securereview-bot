@@ -536,7 +536,7 @@ export function resolveProfilingPaths(options: ProfilingPathOptions = {}): {
   const env = options.env ?? process.env;
   const root = join(import.meta.dir, '..', '..');
   return {
-    dataDir: options.dataDir ?? env.AUDIT_DATA_DIR?.trim() ?? 'C:\\Users\\bobby\\Downloads',
+    dataDir: options.dataDir ?? env.AUDIT_DATA_DIR?.trim() ?? join(root, 'data', 'raw'),
     ppmDir:
       options.ppmDir ??
       env.AUDIT_GSBUILDER_DIR?.trim() ??

@@ -89,8 +89,11 @@ async function readJsonIfExists<T>(path: string, fallback: T): Promise<T> {
   if (!existsSync(path)) return fallback;
   try {
     return JSON.parse(await Bun.file(path).text()) as T;
-  } catch {
-    return fallback;
+  } catch (err) {
+    throw new Error(
+      'Corrupt JSON report ' + path + ': ' + (err instanceof Error ? err.message : String(err)),
+      { cause: err },
+    );
   }
 }
 

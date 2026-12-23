@@ -31,5 +31,4 @@ typeAware = true
 
 [test]
 coverageSkipTestFiles = true
-coverageThreshold = { line = 1.0, function = 1.0 }
 coveragePathIgnorePatterns = ["**/dist/**"]

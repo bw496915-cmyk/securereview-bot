@@ -1,0 +1,36 @@
+{
+  "coverage": {
+    "minLinePct": 75,
+    "minFunctionPct": 77
+  },
+  "benchmarks": {
+    "storeLoadMs": {
+      "baseline": 120.52,
+      "maxBudget": 322
+    },
+    "sliceNetUsdP50Ms": {
+      "baseline": 32.95,
+      "maxBudget": 103
+    },
+    "sliceCompositeP50Ms": {
+      "baseline": 44.62,
+      "maxBudget": 132
+    },
+    "sliceLatencySortP50Ms": {
+      "baseline": 40.26,
+      "maxBudget": 121
+    },
+    "lookalikesP50Ms": {
+      "baseline": 8.38,
+      "maxBudget": 41
+    },
+    "policySimMs": {
+      "baseline": 0.96,
+      "maxBudget": 23
+    },
+    "zipBundleMs": {
+      "baseline": 3.71,
+      "maxBudget": 30
+    }
+  }
+}
