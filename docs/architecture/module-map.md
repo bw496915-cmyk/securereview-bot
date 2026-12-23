@@ -8,7 +8,7 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 177 (129 source, 48 test) |
+| Modules scanned | 179 (130 source, 49 test) |
 | Exported symbols (incl. re-exports) | 1038 |
 | Local exported functions / classes | 497 functions · 10 classes |
 | Exported interfaces / type aliases / consts | 295 · 88 · 68 |
@@ -388,7 +388,7 @@ _None._
 | `src/audit/domain-adapters/gslive.ts` | 143 | K:1 (total 1) | 1 / 2 | — |
 | `src/audit/domain-adapters/types.ts` | 147 | f:3 · I:10 · T:3 · K:1 (total 17) | 6 / 0 | `DomainBranding`, `HexColor`, `ResolvedDomainBranding` … (+2) |
 
-### `entrypoints` (23 modules)
+### `entrypoints` (25 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -408,6 +408,7 @@ _None._
 | `src/core/artifact-provenance.ts` | 66 | f:6 · I:3 (total 9) | 8 / 0 | `ArtifactProvenanceInfo`, `buildArtifactTarGz` |
 | `src/core/coerce.test.ts` | 31 | — (total 0) | 0 / 1 | — |
 | `src/core/coerce.ts` | 25 | f:3 (total 3) | 24 / 0 | — |
+| `src/core/file-loader-attr.test.ts` | 68 | — (total 0) | 0 / 0 | — |
 | `src/core/image-webp.test.ts` | 353 | — (total 0) | 0 / 2 | — |
 | `src/core/image-webp.ts` | 505 | f:7 · I:6 · T:1 · K:2 (total 16) | 1 / 0 | — |
 | `src/core/r2-cas-publish.ts` | 92 | f:3 · I:2 (total 5) | 2 / 0 | — |
@@ -415,6 +416,7 @@ _None._
 | `src/core/static-glob.ts` | 83 | f:4 · T:2 (total 6) | 1 / 0 | — |
 | `src/core/transpile.test.ts` | 33 | — (total 0) | 0 / 1 | — |
 | `src/core/transpile.ts` | 29 | f:2 · T:1 (total 3) | 2 / 0 | — |
+| `src/types/assets.d.ts` | 52 | — (total 0) | 0 / 0 | — |
 
 ### `mcp-integration` (11 modules)
 

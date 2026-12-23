@@ -26,9 +26,9 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 177,
-    "sourceModules": 129,
-    "testModules": 48,
+    "modules": 179,
+    "sourceModules": 130,
+    "testModules": 49,
     "totalExportedSymbols": 1038,
     "localFunctions": 497,
     "classes": 10,
@@ -11130,6 +11130,31 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/core/file-loader-attr.test",
+      "path": "src/core/file-loader-attr.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 68,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:fs",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/core/image-webp.test",
       "path": "src/core/image-webp.test.ts",
       "area": "root",
@@ -12465,6 +12490,26 @@
       "bundledBytes": 0,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/types/assets.d",
+      "path": "src/types/assets.d.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 52,
+      "isTest": false,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 0,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     }
   ],
   "proposedMoves": [
@@ -12983,6 +13028,10 @@
     {
       "from": "src/mcp/types.ts",
       "to": "src/mcp/types.ts"
+    },
+    {
+      "from": "src/types/assets.d.ts",
+      "to": "src/types/assets.d.ts"
     }
   ]
 }
