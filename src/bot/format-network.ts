@@ -1,9 +1,9 @@
 import type { AuditOutputs } from '../audit/report.ts';
+import { type BotTextResponse, respond, summaryKeyboard } from './bot-ui.ts';
 import { escapeHtml, money, num, pct, severityBadge, signedPct } from './branding.ts';
-import { respond, summaryKeyboard, type BotTextResponse } from './bot-ui.ts';
-import { severityRank } from './format-summary.ts';
-import { resolvePlayerId } from './format-player.ts';
 import { groupedClusters } from './format-markets.ts';
+import { resolvePlayerId } from './format-player.ts';
+import { severityRank } from './format-summary.ts';
 
 export function formatForensics(outputs: AuditOutputs, args: readonly string[]): BotTextResponse {
   const needle = (args[0] ?? '').trim();

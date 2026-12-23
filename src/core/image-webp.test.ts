@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test';
+
+import { renderAppIconImage } from '../audit/domain-art.ts';
 import {
   DEFAULT_MAX_IMAGE_PIXELS,
   DEFAULT_PROXY_MAX_PIXELS,
@@ -7,7 +9,6 @@ import {
   isPrivateOrSpecialAddress,
   validateRemoteImageUrl,
 } from './image-webp.ts';
-import { renderAppIconImage } from '../audit/domain-art.ts';
 
 function mockFetchReturning(body: Uint8Array, status = 200, headers: Record<string, string> = {}) {
   const calls: Array<{ url: unknown; init?: RequestInit }> = [];

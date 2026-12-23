@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+
 import type { AuditRunSummary } from '../audit/types.ts';
 
 export type CsvRow = Record<string, string>;

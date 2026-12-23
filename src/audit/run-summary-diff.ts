@@ -1,6 +1,8 @@
-import { diff } from 'bun';
 import { copyFile, mkdir } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
+
+import { diff } from 'bun';
+
 import { isPlainRecord } from '../core/coerce.ts';
 
 /**

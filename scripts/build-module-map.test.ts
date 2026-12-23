@@ -2,23 +2,24 @@ import { describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
 import {
-  getScriptLoader,
-  scanModuleGraph,
-  classifyModuleSymbols,
-  extractTypeOnlyExportNames,
   classifyImports,
-  scanImportsFast,
-  summarizeArtifactKinds,
-  isExecutableJsArtifact,
+  classifyModuleSymbols,
   collectMetafileLocalEdges,
+  extractTypeOnlyExportNames,
   findCaseInsensitiveCollisions,
   findCycles,
   findExactDefinitionCollisions,
+  getScriptLoader,
+  isExecutableJsArtifact,
   levenshtein,
+  type ModuleRecord,
   proposedTargetFor,
   resolveLocalImport,
-  type ModuleRecord,
+  scanImportsFast,
+  scanModuleGraph,
+  summarizeArtifactKinds,
 } from './build-module-map.ts';
 
 function rec(id: string, names: string[], syms = classifyModuleSymbols('', names)): ModuleRecord {

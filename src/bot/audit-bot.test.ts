@@ -1,5 +1,7 @@
-import { createHmac } from 'node:crypto';
 import { describe, expect, test } from 'bun:test';
+import { createHmac } from 'node:crypto';
+
+import { HAS_AUDIT_SNAPSHOT, loadTestStore } from '../test-support/test-store.ts';
 import {
   BOT_COMMANDS,
   BOT_DESCRIPTION,
@@ -7,8 +9,6 @@ import {
   routeBotCallback,
   routeBotMessage,
 } from './audit-handlers.ts';
-import { normalizeDomainsRollup, parseCsvRecords } from './store.ts';
-import { HAS_AUDIT_SNAPSHOT, loadTestStore } from '../test-support/test-store.ts';
 import { chunkMessage } from './audit-telegram.ts';
 import {
   classifyAuditQuestion,
@@ -20,6 +20,7 @@ import {
   shouldHandleGroupMessage,
   upsertConnectedGroup,
 } from './group-qa.ts';
+import { normalizeDomainsRollup, parseCsvRecords } from './store.ts';
 import { createMiniAppFetchHandler, verifyTelegramInitData } from './webapp.ts';
 
 describe('Telegram audit bot & Mini App', () => {

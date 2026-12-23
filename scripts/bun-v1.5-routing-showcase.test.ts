@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+
 import { runRoutingShowcase } from './bun-v1.5-routing-showcase.ts';
 
 describe('Bun v1.5 Bun.serve routing showcase', () => {

@@ -3,13 +3,14 @@ import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { handleMcpCommandAsync, mcpStatusResponse } from './mcp-commands.ts';
-import { analyzeR2OpsFreshness, runCloudflareConnectionAudit } from '../mcp/cloudflare-audit.ts';
-import { formatInfraConnectionAudit } from './format-fantasy402.ts';
-import { routeBotMessage } from './audit-handlers.ts';
-import { applyFantasy402Report } from './store.ts';
-import { loadTestStore } from '../test-support/test-store.ts';
+
 import { buildFantasy402Report } from '../audit/fantasy402.ts';
+import { analyzeR2OpsFreshness, runCloudflareConnectionAudit } from '../mcp/cloudflare-audit.ts';
+import { loadTestStore } from '../test-support/test-store.ts';
+import { routeBotMessage } from './audit-handlers.ts';
+import { formatInfraConnectionAudit } from './format-fantasy402.ts';
+import { handleMcpCommandAsync, mcpStatusResponse } from './mcp-commands.ts';
+import { applyFantasy402Report } from './store.ts';
 import { createMiniAppFetchHandler } from './webapp.ts';
 
 function mcpToolFetch(resultPayload: unknown): typeof fetch {

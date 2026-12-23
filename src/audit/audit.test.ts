@@ -1,3 +1,7 @@
+import { describe, expect, test } from 'bun:test';
+
+import { buildBetlogMetaReport } from './betlog-meta.ts';
+import { auditTicket, runDeterministicAudits } from './checks.ts';
 import {
   assignPpmChainIds,
   assignRingClusterIds,
@@ -10,6 +14,8 @@ import {
   isRingClusterId,
   isRingOrChainId,
 } from './cluster-id.ts';
+import { buildClvReport, buildPriceMovementProxy } from './clv.ts';
+import { toCsv } from './csv.ts';
 import {
   AUDIT_DOMAINS,
   detectDomainFromHostOrFlavor,
@@ -17,8 +23,7 @@ import {
   normalizeAuditDomain,
   normalizeAuditDomainFilter,
 } from './domains.ts';
-import { describe, expect, test } from 'bun:test';
-import { auditTicket, runDeterministicAudits } from './checks.ts';
+import { buildAgentSummary, buildPlayerEvidence } from './evidence.ts';
 import {
   checkAcceptLatencyAnomalies,
   checkCashoutBounds,
@@ -32,42 +37,38 @@ import {
   checkTimestampOrderAnomalies,
   checkWinToLossRegrade,
 } from './extra-checks.ts';
-import { buildAgentSummary, buildPlayerEvidence } from './evidence.ts';
-import { reconcilePlayerReport } from './reconcile.ts';
-import { diagnoseReconciliation } from './reconciliation-diagnostics.ts';
 import {
   buildAccountLinkage,
   buildOddsBucketBreakdown,
   buildPlayerForensics,
 } from './forensics.ts';
+import { buildDashboardHtml, buildDossierHtml } from './html.ts';
 import { buildLinkageReport, classifySharedIp, extractHandleStem } from './linkage.ts';
-import {
-  bootstrapRoiCi,
-  buildPlayerStatistics,
-  exactPoissonBinomialUpperTail,
-} from './statistics.ts';
-import { reconcileSummaryReport } from './summary-reconciliation.ts';
+import { loadInput } from './load.ts';
+import { buildMarketRegistry, resolveMarketRule } from './market-registry.ts';
+import { benjaminiHochberg, normalCdf, upperTailP } from './math.ts';
+import { buildMicrostructureReport } from './microstructure.ts';
+import { buildMarketContext, normalizeTickets } from './normalize.ts';
 import {
   buildPatternArchetypes,
   buildPatternCatalog,
   buildPatternCooccurrence,
   buildPlayerPatterns,
 } from './patterns.ts';
-import { runReplay } from './replay.ts';
-import { runSnapshotPredictions } from './predictor.ts';
-import { runSettlementOracle } from './settlement-oracle.ts';
-import { buildMarketRegistry, resolveMarketRule } from './market-registry.ts';
-import { buildClvReport, buildPriceMovementProxy } from './clv.ts';
-import { buildBetlogMetaReport } from './betlog-meta.ts';
-import { buildDashboardHtml, buildDossierHtml } from './html.ts';
-import { loadInput } from './load.ts';
-import { buildMicrostructureReport } from './microstructure.ts';
-import { americanToDecimal, buildPpmReport, parsePpmCsvText } from './ppm.ts';
 import { buildPpmDossierHtml, buildPpmDossierIndexHtml } from './ppm-html.ts';
-import { benjaminiHochberg, normalCdf, upperTailP } from './math.ts';
-import { buildMarketContext, normalizeTickets } from './normalize.ts';
+import { americanToDecimal, buildPpmReport, parsePpmCsvText } from './ppm.ts';
+import { runSnapshotPredictions } from './predictor.ts';
+import { reconcilePlayerReport } from './reconcile.ts';
+import { diagnoseReconciliation } from './reconciliation-diagnostics.ts';
+import { runReplay } from './replay.ts';
 import { scoreMarketSegments, scorePlayers } from './scoring.ts';
-import { toCsv } from './csv.ts';
+import { runSettlementOracle } from './settlement-oracle.ts';
+import {
+  bootstrapRoiCi,
+  buildPlayerStatistics,
+  exactPoissonBinomialUpperTail,
+} from './statistics.ts';
+import { reconcileSummaryReport } from './summary-reconciliation.ts';
 import type { AuditOptions, EventRecord, RawBet, ReportingMetadata } from './types.ts';
 
 const metadata: ReportingMetadata = {

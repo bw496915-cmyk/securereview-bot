@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+
 import {
   BOT_COMMANDS,
   BOT_DESCRIPTION,

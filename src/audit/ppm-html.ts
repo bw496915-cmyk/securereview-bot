@@ -1,5 +1,6 @@
 import { PPM_DOSSIER_COMPILED_CSS } from '../core/compiled-css.generated.ts';
 import { AUDIT_DOMAINS, managerToolsBetHistoryUrl } from './domains.ts';
+import { htmlEscape, safeFileName } from './html.ts';
 import { round } from './math.ts';
 import type {
   PpmCoBetChainRow,
@@ -10,7 +11,6 @@ import type {
   PpmPlayerScoreRow,
   PpmReport,
 } from './ppm.ts';
-import { htmlEscape, safeFileName } from './html.ts';
 
 const USD_INT_FMT = new Intl.NumberFormat('en-US', {
   style: 'currency',

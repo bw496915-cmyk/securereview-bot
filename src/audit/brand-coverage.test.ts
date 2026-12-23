@@ -2,19 +2,20 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { buildBrandCandidateReport, writeBrandCoverageOutputs } from './brand-candidates.ts';
 import type { CustomerAuditReport, CustomerAuditRow } from './customer-audit.ts';
-import type { Fantasy402PlayerRow, Fantasy402Report } from './fantasy402.ts';
-import { AUDIT_DOMAIN_BRANDING } from './domains.ts';
-import { sanitizeDisplaySourcePath } from './html.ts';
 import {
   allBrandMapFields,
   brandMapFields,
   buildCustomerDomainRatings,
   customerDomainTier,
 } from './domain-ratings.ts';
+import { AUDIT_DOMAIN_BRANDING } from './domains.ts';
+import type { Fantasy402PlayerRow, Fantasy402Report } from './fantasy402.ts';
+import { sanitizeDisplaySourcePath } from './html.ts';
 import type { PpmPlayerScoreRow, PpmReport } from './ppm.ts';
 import type { PlayerScore } from './types.ts';
-import { buildBrandCandidateReport, writeBrandCoverageOutputs } from './brand-candidates.ts';
 
 const dirs: string[] = [];
 afterAll(async () => {

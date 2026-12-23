@@ -2,22 +2,23 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  buildFantasy402Report,
-  cloudflareAccessHeadersFromEnv,
-  emptyFantasy402PeerContext,
-  fetchFantasy402Bundle,
-  loadFantasy402Bundle,
-  saveFantasy402Bundle,
-  type Fantasy402Bundle,
-  type Fantasy402PeerContext,
-} from './fantasy402.ts';
+
+import { createAuditOptions } from './config.ts';
 import {
   buildDomainRollups,
   buildSnapshotDomainRollups,
   managerToolsBetHistoryUrl,
 } from './domains.ts';
-import { createAuditOptions } from './config.ts';
+import {
+  buildFantasy402Report,
+  cloudflareAccessHeadersFromEnv,
+  emptyFantasy402PeerContext,
+  type Fantasy402Bundle,
+  type Fantasy402PeerContext,
+  fetchFantasy402Bundle,
+  loadFantasy402Bundle,
+  saveFantasy402Bundle,
+} from './fantasy402.ts';
 
 const tempDirs: string[] = [];
 

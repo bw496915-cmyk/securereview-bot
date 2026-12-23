@@ -1,44 +1,45 @@
-import { isPlainRecord as isRecord } from '../core/coerce.ts';
-import { round2 } from './math.ts';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import type { McpEnv } from '../mcp/types.ts';
-import { loadInput } from './load.ts';
-import { buildMarketContext, normalizeTickets } from './normalize.ts';
-import { buildClvReport, type ClvRow } from './clv.ts';
-import { loadPpmLegs, type PpmLeg } from './ppm.ts';
-import { loadFantasy402Bundle, type Fantasy402Bundle } from './fantasy402.ts';
-import { loadCustomerAuditCaches, type CustomerPatternsCache } from './customer-audit.ts';
+
+import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import { callBookdeskOpsTool } from '../mcp/client.ts';
+import type { McpEnv } from '../mcp/types.ts';
+import { buildClvReport, type ClvRow } from './clv.ts';
+import { type CustomerPatternsCache, loadCustomerAuditCaches } from './customer-audit.ts';
+import { type Fantasy402Bundle, loadFantasy402Bundle } from './fantasy402.ts';
+import { loadInput } from './load.ts';
+import { round2 } from './math.ts';
+import { buildMarketContext, normalizeTickets } from './normalize.ts';
+import { loadPpmLegs, type PpmLeg } from './ppm.ts';
 import {
   baseStemOf,
+  type CachedLegsEnvelope,
   extractCustomerProfilesHarvest,
   f402BundleToProfileLegs,
   fingerprintProfilingSources,
   gsLiveTicketsToProfileLegs,
   harvestCachePath,
+  type HarvestProfile,
   legsCachePath,
+  type PipelineClvLeg,
   ppmLegsToProfileLegs,
+  type ProfileDomain,
+  type ProfileLeg,
   readCachedHarvest,
   resolveProfilingPaths,
   writeCachedHarvest,
   writeCachedProfileLegs,
-  type CachedLegsEnvelope,
-  type HarvestProfile,
-  type PipelineClvLeg,
-  type ProfileDomain,
-  type ProfileLeg,
 } from './profiling-data.ts';
 import {
   aggregateSlices,
-  customerClvMaps,
-  summarizeLatency,
-  summarizePriceValue,
   type AggregateSlicesArgs,
+  customerClvMaps,
   type LatencySummary,
   type PriceValueSummary,
   type SliceBreakdownRow,
   type SliceDimension,
+  summarizeLatency,
+  summarizePriceValue,
 } from './slice-analytics.ts';
 import type { MarketTemplate, NormalizedTicket } from './types.ts';
 

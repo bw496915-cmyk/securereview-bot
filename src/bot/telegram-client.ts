@@ -1,4 +1,5 @@
 import { basename } from 'node:path';
+
 import type { BotDocument, InlineKeyboardMarkup as BotInlineKeyboardMarkup } from './bot-types.ts';
 import { chunkMessage, TelegramTransport } from './telegram-transport.ts';
 import type { TelegramUpdate as RichTelegramUpdate } from './telegram-transport.ts';

@@ -1,20 +1,18 @@
-import type { AuditOutputs } from '../audit/report.ts';
 import { safeFileName } from '../audit/html.ts';
+import type { AuditOutputs } from '../audit/report.ts';
 import type { AuditWorkspace } from './audit-workspace.ts';
-import { BOT_BRAND, escapeHtml, money, num, pct, signedPct } from './branding.ts';
+import { describeAutomationStatus, loadAutomationState } from './automation.ts';
 import {
+  type AutomationBotResponse,
+  type BotContext,
+  type BotTextResponse,
   helpKeyboard,
   miniappKeyboard,
   respond,
   startKeyboard,
   summaryKeyboard,
-  type BotContext,
-  type AutomationBotResponse,
-  type BotTextResponse,
 } from './bot-ui.ts';
-import { describeAutomationStatus, loadAutomationState } from './automation.ts';
-import { formatPlayerDetail, resolvePlayerId } from './format-player.ts';
-import { formatPlayers, formatSummary } from './format-summary.ts';
+import { BOT_BRAND, escapeHtml, money, num, pct, signedPct } from './branding.ts';
 import { formatClusters, formatIssues, formatMarkets, formatSettlement } from './format-markets.ts';
 import { formatClv, formatPredictions, formatReconcile, formatReplay } from './format-models.ts';
 import { formatForensics, formatPatterns, formatSearch } from './format-network.ts';
@@ -24,6 +22,8 @@ import {
   formatMicrostructure,
   formatPpm,
 } from './format-platforms.ts';
+import { formatPlayerDetail, resolvePlayerId } from './format-player.ts';
+import { formatPlayers, formatSummary } from './format-summary.ts';
 
 export function parseCallbackData(
   data: string | undefined,

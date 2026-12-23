@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+
 import { buildBrandAvatarForm, publishBrandAvatar } from './publish-brand-avatar.ts';
 
 describe('publishBrandAvatar multipart form & dry-run', () => {

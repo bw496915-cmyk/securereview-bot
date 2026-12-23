@@ -1,20 +1,21 @@
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
+
 import { helpText as auditCliHelpText, runCli as runAuditCli } from '../../audit-cli.ts';
+import { mcpHelpText, runMcpCli } from './cli.ts';
 import {
-  McpError,
   askDeepWiki,
   callMcpTool,
   createMcpClient,
   extractMcpText,
   isValidRepoName,
   listMcpTools,
+  McpError,
   parseSseJsonRpc,
   probeMcpServer,
   readDeepWikiContents,
   readDeepWikiStructure,
 } from './client.ts';
-import { mcpHelpText, runMcpCli } from './cli.ts';
 import {
   BUILTIN_MCP_DEFINITIONS,
   endpointOf,

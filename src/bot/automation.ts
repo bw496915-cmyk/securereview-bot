@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+
 import { fingerprintInputFiles } from '../audit/load.ts';
 import type { AuditOutputs } from '../audit/report.ts';
 import type { AuditIssue } from '../audit/types.ts';

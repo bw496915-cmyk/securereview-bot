@@ -1,6 +1,10 @@
-import type { TelegramMessage, TelegramUser, SendMessageOptions } from './telegram-client.ts';
+import type {
+  SendMessageOptions,
+  TelegramMessage,
+  TelegramUpdate,
+  TelegramUser,
+} from './telegram-client.ts';
 import { TelegramTransport } from './telegram-transport.ts';
-import type { TelegramUpdate } from './telegram-client.ts';
 
 export { TelegramApiError } from './telegram-transport.ts';
 export type { TelegramMessage, TelegramUpdate };

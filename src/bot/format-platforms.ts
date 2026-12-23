@@ -1,6 +1,6 @@
 import type { AuditOutputs } from '../audit/report.ts';
+import { type BotTextResponse, respond, summaryKeyboard } from './bot-ui.ts';
 import { escapeHtml, money, num, pct, severityBadge, signedPct } from './branding.ts';
-import { respond, summaryKeyboard, type BotTextResponse } from './bot-ui.ts';
 
 export function formatLinkage(outputs: AuditOutputs, args: readonly string[]): BotTextResponse {
   const report = outputs.linkageReport;

@@ -1,6 +1,6 @@
-import { AUDIT_DOMAIN_ADAPTER_LIST, AUDIT_DOMAIN_BRANDING } from './domains.ts';
 import type { DomainAdapter } from './domain-adapters/types.ts';
 import { rgbChannels } from './domain-art.ts';
+import { AUDIT_DOMAIN_ADAPTER_LIST, AUDIT_DOMAIN_BRANDING } from './domains.ts';
 
 export interface AccentPairDistance {
   readonly domainA: string;

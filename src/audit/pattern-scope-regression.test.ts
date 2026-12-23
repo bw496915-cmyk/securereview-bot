@@ -2,14 +2,18 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildMarketContext, normalizeTickets } from './normalize.ts';
-import { scorePlayers } from './scoring.ts';
-import { buildPlayerPatterns } from './patterns.ts';
-import { buildMicrostructureReport } from './microstructure.ts';
+
+import { buildCustomerFlagBreakdown } from '../bot/player-explainer.ts';
+import { loadAuditBotStore } from '../bot/store.ts';
 import { buildBetlogMetaReport } from './betlog-meta.ts';
-import { buildPpmReport, parsePpmCsvText, type PpmLeg } from './ppm.ts';
 import { buildFantasy402Report, getF402FlagCounts } from './fantasy402.ts';
+import type { LinkageReport } from './linkage.ts';
 import type { LoadedInput } from './load.ts';
+import { buildMicrostructureReport } from './microstructure.ts';
+import { buildMarketContext, normalizeTickets } from './normalize.ts';
+import { buildPlayerPatterns } from './patterns.ts';
+import { buildPpmReport, parsePpmCsvText, type PpmLeg } from './ppm.ts';
+import { scorePlayers } from './scoring.ts';
 import type {
   EventRecord,
   NormalizedTicket,
@@ -17,9 +21,6 @@ import type {
   RawBet,
   ReportingMetadata,
 } from './types.ts';
-import type { LinkageReport } from './linkage.ts';
-import { loadAuditBotStore } from '../bot/store.ts';
-import { buildCustomerFlagBreakdown } from '../bot/player-explainer.ts';
 
 const tempDirs: string[] = [];
 

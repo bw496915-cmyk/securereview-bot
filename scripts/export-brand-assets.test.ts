@@ -2,10 +2,11 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { exportBrandAssets, parseBrandExportArgs } from './export-brand-assets.ts';
-import { convertBadgeImageFile, rgbChannels } from '../src/audit/domain-art.ts';
-import { buildScaffoldBranding, normalizeAccentHexInput } from './new-domain.ts';
+
 import { normalizeAccentHexInput as normalizeHex } from '../src/audit/domain-adapters/types.ts';
+import { convertBadgeImageFile, rgbChannels } from '../src/audit/domain-art.ts';
+import { exportBrandAssets, parseBrandExportArgs } from './export-brand-assets.ts';
+import { buildScaffoldBranding, normalizeAccentHexInput } from './new-domain.ts';
 
 const dirs: string[] = [];
 afterAll(async () => {

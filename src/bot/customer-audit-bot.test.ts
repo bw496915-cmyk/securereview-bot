@@ -3,21 +3,22 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildFantasy402Report } from '../audit/fantasy402.ts';
+
 import { buildCustomerAuditReport, writeCustomerAuditOutputs } from '../audit/customer-audit.ts';
+import type { CustomerAuditSummary } from '../audit/customer-audit.ts';
+import { buildFantasy402Report } from '../audit/fantasy402.ts';
 import { BOT_COMMANDS, routeBotCallback, routeBotMessage } from './audit-handlers.ts';
+import { refreshCustomerAuditFromMcp } from './customer-audit-service.ts';
+import { handleCustomersCommand } from './format-customer-audit.ts';
+import { classifyAuditQuestion, shouldHandleGroupMessage } from './group-qa.ts';
+import { handleMcpCommandAsync } from './mcp-commands.ts';
 import {
   applyCustomerAuditReport,
   applyFantasy402Report,
-  loadAuditBotStore,
   type AuditBotStore,
+  loadAuditBotStore,
 } from './store.ts';
-import { classifyAuditQuestion, shouldHandleGroupMessage } from './group-qa.ts';
 import { createMiniAppFetchHandler } from './webapp.ts';
-import { handleMcpCommandAsync } from './mcp-commands.ts';
-import { handleCustomersCommand } from './format-customer-audit.ts';
-import { refreshCustomerAuditFromMcp } from './customer-audit-service.ts';
-import type { CustomerAuditSummary } from '../audit/customer-audit.ts';
 
 const tempDirs: string[] = [];
 

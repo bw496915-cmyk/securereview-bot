@@ -2,7 +2,13 @@ import { beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadAuditBotStore, type AuditBotStore, type CsvRecord } from '../bot/store.ts';
+
+import { runAuditToolsCli } from '../../audit-tools-cli.ts';
+import { routeBotCallback, routeBotMessage } from '../bot/audit-handlers.ts';
+import { handleAnomaliesCommand, parseAnomalyCommandArgs } from '../bot/format-anomalies.ts';
+import { classifyAuditQuestion } from '../bot/group-qa.ts';
+import { type AuditBotStore, type CsvRecord, loadAuditBotStore } from '../bot/store.ts';
+import { createMiniAppFetchHandler } from '../bot/webapp.ts';
 import { AUDIT_TOOL_DEFINITIONS, getAuditToolDefinition } from './audit-tool-definitions.ts';
 import {
   AuditToolInputError,
@@ -16,11 +22,6 @@ import {
   queryWinners,
   runTelegramCommand,
 } from './audit-tools.ts';
-import { handleAnomaliesCommand, parseAnomalyCommandArgs } from '../bot/format-anomalies.ts';
-import { routeBotCallback, routeBotMessage } from '../bot/audit-handlers.ts';
-import { classifyAuditQuestion } from '../bot/group-qa.ts';
-import { createMiniAppFetchHandler } from '../bot/webapp.ts';
-import { runAuditToolsCli } from '../../audit-tools-cli.ts';
 
 let template: AuditBotStore;
 let fixtureOutDir = '';

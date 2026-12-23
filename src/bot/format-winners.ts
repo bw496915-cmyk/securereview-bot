@@ -1,6 +1,5 @@
-import { escapeHtmlBasic as esc } from '../core/coerce.ts';
-import { toFiniteNumber as num } from '../core/coerce.ts';
 import { WINNER_DIMENSION_LABELS } from '../audit/winner-breakdowns.ts';
+import { escapeHtmlBasic as esc, toFiniteNumber as num } from '../core/coerce.ts';
 import type { BotResponse, BotRouteContext, InlineButton } from './bot-types.ts';
 import type { AuditBotStore, CsvRecord } from './store.ts';
 

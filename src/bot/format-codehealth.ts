@@ -1,10 +1,10 @@
-import { escapeHtmlBasic as esc } from '../core/coerce.ts';
 import {
-  INSIGHTS_SECTIONS,
-  queryCodebaseInsightsSync,
   type CodebaseInsightsResult,
+  INSIGHTS_SECTIONS,
   type InsightsSection,
+  queryCodebaseInsightsSync,
 } from '../audit/codebase-insights.ts';
+import { escapeHtmlBasic as esc } from '../core/coerce.ts';
 import { formatTelegramLatencyBlock } from '../core/diagnostics-telemetry-format.ts';
 import type { TelemetrySnapshot } from '../core/diagnostics-telemetry.ts';
 import {

@@ -2,10 +2,16 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { routeBotCallback, routeBotMessage } from '../bot/audit-handlers.ts';
+import { classifyAuditQuestion } from '../bot/group-qa.ts';
+import { getOrBuildStoreProfilingDataset, loadAuditBotStore } from '../bot/store.ts';
+import { createMiniAppFetchHandler } from '../bot/webapp.ts';
 import { callAuditTool } from './audit-tools.ts';
 import { asPlayerId, asScore0To100, deriveAuditWindowSec, toCanonicalStem } from './branded.ts';
 import type { ClvRow } from './clv.ts';
 import type { PpmLeg } from './ppm.ts';
+import { runProfileCli, runSlicesCli } from './profiling-cli.ts';
 import {
   baseStemOf,
   canonicalMarketOf,
@@ -22,13 +28,8 @@ import {
   buildProfilingReport,
 } from './profiling-engine.ts';
 import { writeProfilingOutputs } from './profiling-output.ts';
-import { runProfileCli, runSlicesCli } from './profiling-cli.ts';
-import { SLICE_DIMENSIONS, aggregateSlices } from './slice-analytics.ts';
+import { aggregateSlices, SLICE_DIMENSIONS } from './slice-analytics.ts';
 import type { NormalizedLeg, NormalizedTicket } from './types.ts';
-import { routeBotCallback, routeBotMessage } from '../bot/audit-handlers.ts';
-import { classifyAuditQuestion } from '../bot/group-qa.ts';
-import { getOrBuildStoreProfilingDataset, loadAuditBotStore } from '../bot/store.ts';
-import { createMiniAppFetchHandler } from '../bot/webapp.ts';
 
 function makeGsLeg(overrides: Partial<NormalizedLeg> = {}): NormalizedLeg {
   return {

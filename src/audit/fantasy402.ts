@@ -1,11 +1,11 @@
-import { isPlainRecord as isRecord } from '../core/coerce.ts';
-import { round2 } from './math.ts';
-import { toFiniteNumber as num } from '../core/coerce.ts';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { writeTextAtomic } from './atomic-write.ts';
 import { join } from 'node:path';
+
+import { isPlainRecord as isRecord, toFiniteNumber as num } from '../core/coerce.ts';
+import { writeTextAtomic } from './atomic-write.ts';
 import { toCsv } from './csv.ts';
+import { round2 } from './math.ts';
 
 type EnvLike = Record<string, string | undefined>;
 

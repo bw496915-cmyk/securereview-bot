@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { createMiniAppFetchHandler, startMiniAppServer } from './webapp.ts';
+
 import { loadTestStore } from '../test-support/test-store.ts';
+import { createMiniAppFetchHandler, startMiniAppServer } from './webapp.ts';
 
 const callbacks = {
   getWatchlist: () => [],

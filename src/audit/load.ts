@@ -1,8 +1,9 @@
-import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import { readdir, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { detectDomainFromHostOrFlavor } from './domains.ts';
+
+import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import type { PriceSnapshotRow } from './clv.ts';
+import { detectDomainFromHostOrFlavor } from './domains.ts';
 import type {
   ActivityLogEntry,
   BetLogEntry,

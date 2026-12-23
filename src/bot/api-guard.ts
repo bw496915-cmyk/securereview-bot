@@ -1,5 +1,6 @@
-import type { BunRequest, Server } from 'bun';
 import { timingSafeEqual } from 'node:crypto';
+
+import type { BunRequest, Server } from 'bun';
 
 export interface RateLimitBucket {
   count: number;

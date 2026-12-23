@@ -1,6 +1,6 @@
-import { toFiniteNumber as num } from '../core/coerce.ts';
 import type { AuditDomainId } from '../audit/domains.ts';
 import { getF402FlagCounts } from '../audit/fantasy402.ts';
+import { toFiniteNumber as num } from '../core/coerce.ts';
 import type { AuditBotStore, CsvRecord } from './store.ts';
 
 export interface FlagReasonItem {

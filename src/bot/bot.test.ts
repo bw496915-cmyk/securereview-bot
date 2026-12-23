@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import type { AuditWorkspace } from './audit-workspace.ts';
+
 import { executeBotCommand, parseCallbackData } from './audit-commands.ts';
+import type { AuditWorkspace } from './audit-workspace.ts';
 import { escapeHtml, parseBotCommand, splitMessage } from './branding.ts';
 import { stripBotMention } from './group-qa.ts';
 import { TelegramApiError, TelegramClient } from './telegram-client.ts';

@@ -1,7 +1,7 @@
 import type { AuditOutputs } from '../audit/report.ts';
 import type { AuditIssue } from '../audit/types.ts';
+import { type BotTextResponse, respond, summaryKeyboard } from './bot-ui.ts';
 import { escapeHtml, money, num, pct, severityBadge, signedPct } from './branding.ts';
-import { respond, summaryKeyboard, type BotTextResponse } from './bot-ui.ts';
 
 export const SEVERITY_RANK: Record<string, number> = {
   critical: 0,

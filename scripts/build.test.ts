@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
 import { parseBuildArgs, runProductionBuild } from './build.ts';
 
 describe('Bun 1.5 production build pipeline (scripts/build.ts)', () => {

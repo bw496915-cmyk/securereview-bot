@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+
 import type { AuditBotStore } from './store.ts';
 
 export const BUNDLE_CANDIDATE_FILES: readonly string[] = [

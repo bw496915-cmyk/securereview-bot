@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'bun:test';
+
 import type { AuditOutputs } from '../audit/report.ts';
-import type { AuditWorkspace } from './audit-workspace.ts';
 import { executeBotCommand } from './audit-commands.ts';
-import { resolvePlayerId } from './format-player.ts';
+import type { AuditWorkspace } from './audit-workspace.ts';
 import { groupedClusters } from './format-markets.ts';
+import { resolvePlayerId } from './format-player.ts';
 
 const baseNums = {
   winZ: 2.4,

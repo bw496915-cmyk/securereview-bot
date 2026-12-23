@@ -1,45 +1,45 @@
-import { buildDomainRollups } from './domains.ts';
-import { buildMarketContext, normalizeTickets } from './normalize.ts';
-import { loadInput } from './load.ts';
+import { buildBetlogMetaReport } from './betlog-meta.ts';
 import { runDeterministicAudits } from './checks.ts';
-import { runExtendedAudits } from './extra-checks.ts';
+import { buildClvReport, buildPriceMovementProxy } from './clv.ts';
+import { buildCustomerAuditReport, loadCustomerAuditCaches } from './customer-audit.ts';
+import { buildDomainRollups } from './domains.ts';
 import { buildAgentSummary, buildPlayerEvidence } from './evidence.ts';
+import { runExtendedAudits } from './extra-checks.ts';
+import { buildFantasy402Report, loadFantasy402Bundle } from './fantasy402.ts';
 import {
   buildAccountLinkage,
   buildOddsBucketBreakdown,
   buildPlayerForensics,
 } from './forensics.ts';
 import { buildLinkageReport } from './linkage.ts';
-import { reconcilePlayerReport } from './reconcile.ts';
-import { diagnoseReconciliation } from './reconciliation-diagnostics.ts';
-import { buildPlayerStatistics } from './statistics.ts';
-import { reconcileSummaryReport } from './summary-reconciliation.ts';
+import { loadInput } from './load.ts';
+import { buildMarketRegistry } from './market-registry.ts';
+import { buildMicrostructureReport } from './microstructure.ts';
+import { buildMarketContext, normalizeTickets } from './normalize.ts';
 import {
   buildPatternArchetypes,
   buildPatternCatalog,
   buildPatternCooccurrence,
   buildPlayerPatterns,
 } from './patterns.ts';
-import { runReplay } from './replay.ts';
-import { runPatternPredictions, runSnapshotPredictions } from './predictor.ts';
-import { runSettlementOracle } from './settlement-oracle.ts';
-import { buildMarketRegistry } from './market-registry.ts';
-import { buildClvReport, buildPriceMovementProxy } from './clv.ts';
-import { buildBetlogMetaReport } from './betlog-meta.ts';
-import { buildMicrostructureReport } from './microstructure.ts';
 import { buildPpmReport, loadPpmLegs } from './ppm.ts';
-import { buildFantasy402Report, loadFantasy402Bundle } from './fantasy402.ts';
-import { buildCustomerAuditReport, loadCustomerAuditCaches } from './customer-audit.ts';
-import { buildWinnerBreakdowns } from './winner-breakdowns.ts';
+import { runPatternPredictions, runSnapshotPredictions } from './predictor.ts';
 import {
   fingerprintProfilingSources,
   readCachedHarvest,
   resolveProfilingPaths,
 } from './profiling-data.ts';
 import { buildProfilingDataset, buildProfilingReport } from './profiling-engine.ts';
+import { reconcilePlayerReport } from './reconcile.ts';
+import { diagnoseReconciliation } from './reconciliation-diagnostics.ts';
+import { runReplay } from './replay.ts';
+import { type AuditOutputs, writeAuditOutputs } from './report.ts';
 import { isScorableTicket, scoreMarketSegments, scorePlayers } from './scoring.ts';
+import { runSettlementOracle } from './settlement-oracle.ts';
+import { buildPlayerStatistics } from './statistics.ts';
+import { reconcileSummaryReport } from './summary-reconciliation.ts';
 import type { AuditOptions, AuditRunSummary, NormalizedTicket } from './types.ts';
-import { writeAuditOutputs, type AuditOutputs } from './report.ts';
+import { buildWinnerBreakdowns } from './winner-breakdowns.ts';
 
 function within(value: number | null, from?: number, to?: number): boolean {
   if (value === null) return false;

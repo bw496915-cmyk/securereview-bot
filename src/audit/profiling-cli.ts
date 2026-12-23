@@ -1,16 +1,17 @@
 import { resolve } from 'node:path';
+
 import { loadAuditBotStore } from '../bot/store.ts';
 import { queryPlayerProfile, querySliceAnalytics } from './audit-tools.ts';
 import { explainWhySharp, findSharpLookalikes } from './lookalikes.ts';
 import type { CrossDomainPlayerProfile } from './profiling-engine.ts';
-import { SLICE_DIMENSIONS, SLICE_SORT_FIELDS, type SliceBreakdownRow } from './slice-analytics.ts';
 import {
-  PROFILE_STRING_FIELDS,
   fmtBps,
   fmtPct,
   fmtSec,
   parseProfileNumber,
+  PROFILE_STRING_FIELDS,
 } from './profiling-format.ts';
+import { SLICE_DIMENSIONS, SLICE_SORT_FIELDS, type SliceBreakdownRow } from './slice-analytics.ts';
 
 function requireVal(argv: readonly string[], idx: number, flag: string): string {
   const v = argv[idx + 1];

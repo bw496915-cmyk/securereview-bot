@@ -1,4 +1,5 @@
 import { describe, expect, test as baseTest } from 'bun:test';
+
 import { loadTestStore } from '../test-support/test-store.ts';
 import { createApiGuard } from './api-guard.ts';
 import { buildMiniAppHtml } from './miniapp-html.ts';

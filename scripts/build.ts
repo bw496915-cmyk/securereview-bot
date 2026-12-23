@@ -11,8 +11,9 @@
 import { mkdir, mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
-import { BROWSER_CSS_TARGETS } from '../src/core/browser-targets.ts';
+
 import { sha256FileBytes } from '../src/core/artifact-provenance.ts';
+import { BROWSER_CSS_TARGETS } from '../src/core/browser-targets.ts';
 
 export const BUILD_FEATURE_FLAGS = [
   'GSLIVE',

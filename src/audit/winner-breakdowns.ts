@@ -1,14 +1,14 @@
-import { isPlainRecord as isRecord } from '../core/coerce.ts';
-import { round2 } from './math.ts';
-import { toFiniteNumber as num } from '../core/coerce.ts';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { MarketTemplate, NormalizedTicket } from './types.ts';
-import { isScorableTicket } from './scoring.ts';
-import { resolveMarketKind } from './market-registry.ts';
-import type { PpmLeg, PpmPlayerScoreRow } from './ppm.ts';
-import type { Fantasy402Bundle, Fantasy402Report } from './fantasy402.ts';
+
+import { isPlainRecord as isRecord, toFiniteNumber as num } from '../core/coerce.ts';
 import { toCsv } from './csv.ts';
+import type { Fantasy402Bundle, Fantasy402Report } from './fantasy402.ts';
+import { resolveMarketKind } from './market-registry.ts';
+import { round2 } from './math.ts';
+import type { PpmLeg, PpmPlayerScoreRow } from './ppm.ts';
+import { isScorableTicket } from './scoring.ts';
+import type { MarketTemplate, NormalizedTicket } from './types.ts';
 
 export type WinnerBreakdownDimension =
   | 'domain'

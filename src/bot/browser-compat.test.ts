@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { resolve } from 'node:path';
-import { renderCompiledCssModule, GENERATED_CSS_REL_PATH } from '../../scripts/build-css.ts';
+
+import { GENERATED_CSS_REL_PATH, renderCompiledCssModule } from '../../scripts/build-css.ts';
 import {
-  BROWSER_CSS_TARGETS,
-  BROWSER_CSS_TARGET_CLI,
-  BROWSERSLIST_QUERIES,
   applySafariWebkitPrefixes,
+  BROWSER_CSS_TARGET_CLI,
+  BROWSER_CSS_TARGETS,
+  BROWSERSLIST_QUERIES,
   compileCssForTargets,
   findUnpolyfillableCss,
 } from '../core/browser-targets.ts';

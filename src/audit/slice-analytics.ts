@@ -1,5 +1,5 @@
-import type { ProfileDomain, ProfileLeg } from './profiling-data.ts';
 import { round2 } from './math.ts';
+import type { ProfileDomain, ProfileLeg } from './profiling-data.ts';
 import { baseStemOf } from './profiling-data.ts';
 
 export const SLICE_DIMENSIONS = [

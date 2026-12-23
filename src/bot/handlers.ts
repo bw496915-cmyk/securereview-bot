@@ -1,18 +1,19 @@
 import { join } from 'node:path';
+
 import { isRingClusterId } from '../audit/cluster-id.ts';
-import { safeFileName } from '../audit/html.ts';
 import { createAuditOptions } from '../audit/config.ts';
+import { safeFileName } from '../audit/html.ts';
 import { runAudit } from '../audit/run.ts';
 import type { AuditReportStore, AuditSnapshot } from './store.ts';
 import {
-  tgHtml,
   type InlineButton,
   type InlineKeyboardMarkup,
+  type TelegramAdminClient,
   type TelegramBotCommand,
   type TelegramCallbackQuery,
-  type TelegramAdminClient,
   type TelegramMessage,
   type TelegramUpdate,
+  tgHtml,
 } from './telegram.ts';
 
 export const AUTOMATION_BOT_SHORT_DESCRIPTION =

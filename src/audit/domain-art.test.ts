@@ -1,4 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+
+import { createMiniAppFetchHandler } from '../bot/webapp.ts';
+import { loadTestStore } from '../test-support/test-store.ts';
 import {
   ansiPaint,
   clampBrandImageSize,
@@ -8,8 +11,6 @@ import {
   rgbChannels,
 } from './domain-art.ts';
 import { AUDIT_DOMAIN_BRANDING, isHexColor } from './domains.ts';
-import { loadTestStore } from '../test-support/test-store.ts';
-import { createMiniAppFetchHandler } from '../bot/webapp.ts';
 
 describe('Bun native color & Bun.Image domain art', () => {
   test('Bun.color parses CSS channels and produces 24-bit ANSI sequences', () => {

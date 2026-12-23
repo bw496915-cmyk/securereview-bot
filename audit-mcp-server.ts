@@ -1,5 +1,5 @@
-import { startAuditMcpStdioServer } from './src/mcp/audit-server.ts';
 import { ensureRuntimeTelemetry } from './src/core/runtime-telemetry.ts';
+import { startAuditMcpStdioServer } from './src/mcp/audit-server.ts';
 
 ensureRuntimeTelemetry();
 const server = startAuditMcpStdioServer();

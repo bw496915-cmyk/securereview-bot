@@ -1,7 +1,7 @@
-import type { AuditBotStore } from '../bot/store.ts';
 import { AUDIT_DOMAINS, type AuditDomainId } from '../audit/domains.ts';
 import { findSharpLookalikes } from '../audit/lookalikes.ts';
 import { aggregateSlices } from '../audit/slice-analytics.ts';
+import type { AuditBotStore } from '../bot/store.ts';
 import { getOrBuildStoreProfilingDataset } from '../bot/store.ts';
 import type { McpEnv } from './types.ts';
 

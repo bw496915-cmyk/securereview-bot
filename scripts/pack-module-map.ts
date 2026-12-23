@@ -1,6 +1,7 @@
-import type { DeterministicManifest } from '../src/core/artifact-provenance.ts';
 import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+
+import type { DeterministicManifest } from '../src/core/artifact-provenance.ts';
 import {
   buildArtifactTarGz,
   buildDeterministicManifest,

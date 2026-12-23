@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+
 import { AUDIT_TOOL_DEFINITIONS, callAuditTool, loadAuditBotStore, runAudit } from './index.ts';
 
 describe('package entry barrel', () => {

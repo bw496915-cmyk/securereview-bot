@@ -1,10 +1,10 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { PassThrough } from 'node:stream';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadAuditBotStore, type AuditBotStore } from '../bot/store.ts';
-import { createMcpClient } from './client.ts';
+import { PassThrough } from 'node:stream';
+
+import { type AuditBotStore, loadAuditBotStore } from '../bot/store.ts';
 import {
   AUDIT_MCP_SERVER_INFO,
   AUDIT_MCP_SERVER_INSTRUCTIONS,
@@ -12,6 +12,7 @@ import {
   defaultAuditOutDir,
   startAuditMcpStdioServer,
 } from './audit-server.ts';
+import { createMcpClient } from './client.ts';
 
 let baseStore: AuditBotStore;
 let tempOutDir = '';

@@ -1,33 +1,41 @@
-import { writeAuditExportBundleZip } from './src/bot/export-bundle.ts';
-import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { installCrashGuard, safeHandler } from './src/core/crash-guard.ts';
 import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
 import { createAuditOptions } from './src/audit/config.ts';
-import { runAudit } from './src/audit/run.ts';
+import {
+  type CustomerPatternsCache,
+  loadCustomerAuditCaches,
+  writeCustomerAuditOutputs,
+} from './src/audit/customer-audit.ts';
 import {
   buildFantasy402Report,
+  type Fantasy402PeerContext,
   fetchFantasy402Bundle,
   saveFantasy402Bundle,
   writeFantasy402Outputs,
-  type Fantasy402PeerContext,
 } from './src/audit/fantasy402.ts';
-import {
-  defaultConnectionAuditReportPath,
-  runCloudflareConnectionAudit,
-} from './src/mcp/cloudflare-audit.ts';
+import { runAudit } from './src/audit/run.ts';
 import {
   BOT_COMMANDS,
   BOT_DESCRIPTION,
   BOT_SHORT_DESCRIPTION,
-  routeBotCallback,
-  routeBotMessage,
   type BotResponse,
   type BotRouteContext,
+  routeBotCallback,
+  routeBotMessage,
 } from './src/bot/audit-handlers.ts';
+import { TelegramClient } from './src/bot/audit-telegram.ts';
 import { fingerprintWorkspaceInputs } from './src/bot/automation.ts';
-import { ensureRuntimeTelemetry } from './src/core/runtime-telemetry.ts';
+import { withApiKeyQuery } from './src/bot/bot-config-url.ts';
 import {
+  rebuildCustomerAuditSyncFromCache,
+  refreshCustomerAuditFromMcp,
+} from './src/bot/customer-audit-service.ts';
+import { writeAuditExportBundleZip } from './src/bot/export-bundle.ts';
+import { formatInfraConnectionAudit } from './src/bot/format-fantasy402.ts';
+import {
+  type ConnectedGroup,
   groupCommandRequiresAdmin,
   isGroupChatType,
   isGroupQaQuestion,
@@ -37,32 +45,25 @@ import {
   saveConnectedGroups,
   shouldHandleGroupMessage,
   upsertConnectedGroup,
-  type ConnectedGroup,
 } from './src/bot/group-qa.ts';
+import { acquireTelegramPollerLock } from './src/bot/instance-lock.ts';
+import { handleMcpCommandAsync, isMcpBotMessage, parseMcpBotArg } from './src/bot/mcp-commands.ts';
 import {
   applyConnectionAuditReport,
   applyFantasy402Report,
+  type AuditBotStore,
   loadAuditBotStore,
   loadWatchlist,
   saveWatchlist,
-  type AuditBotStore,
 } from './src/bot/store.ts';
-import { formatInfraConnectionAudit } from './src/bot/format-fantasy402.ts';
-import {
-  loadCustomerAuditCaches,
-  writeCustomerAuditOutputs,
-  type CustomerPatternsCache,
-} from './src/audit/customer-audit.ts';
-import {
-  rebuildCustomerAuditSyncFromCache,
-  refreshCustomerAuditFromMcp,
-} from './src/bot/customer-audit-service.ts';
-import { acquireTelegramPollerLock } from './src/bot/instance-lock.ts';
-import { TelegramClient } from './src/bot/audit-telegram.ts';
-import { broadcastMiniAppEvent, startMiniAppServer } from './src/bot/webapp.ts';
-import { handleMcpCommandAsync, isMcpBotMessage, parseMcpBotArg } from './src/bot/mcp-commands.ts';
-import { withApiKeyQuery } from './src/bot/bot-config-url.ts';
 import { createTunnelSupervisor, shouldAcceptChat } from './src/bot/tunnel-supervisor.ts';
+import { broadcastMiniAppEvent, startMiniAppServer } from './src/bot/webapp.ts';
+import { installCrashGuard, safeHandler } from './src/core/crash-guard.ts';
+import { ensureRuntimeTelemetry } from './src/core/runtime-telemetry.ts';
+import {
+  defaultConnectionAuditReportPath,
+  runCloudflareConnectionAudit,
+} from './src/mcp/cloudflare-audit.ts';
 
 function parseUnix(raw?: string): number | undefined {
   if (!raw) return undefined;

@@ -1,9 +1,10 @@
 import { mkdir } from 'node:fs/promises';
 import { dirname, extname, join, resolve } from 'node:path';
+
 import { AUDIT_DOMAIN_BRANDING } from '../src/audit/domains.ts';
-import { createTranspiler } from '../src/core/transpile.ts';
 import { buildDeterministicManifest, sha256Hex } from '../src/core/artifact-provenance.ts';
 import { summarizeTextDrift } from '../src/core/diff-summary.ts';
+import { createTranspiler } from '../src/core/transpile.ts';
 
 export type SymbolKind = 'function' | 'class' | 'interface' | 'type' | 'const' | 'reexport';
 

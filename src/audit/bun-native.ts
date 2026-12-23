@@ -1,7 +1,8 @@
-import { diff } from 'bun';
 import { existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { normalize, resolve, sep } from 'node:path';
+
+import { diff } from 'bun';
 
 export const DEFAULT_BUNDLE_FILES: readonly string[] = [
   'index.html',

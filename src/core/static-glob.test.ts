@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'bun:test';
+
 import {
-  loadLazyGlobModules,
-  sortGlobRecord,
-  sortedGlobKeys,
-  validateGlobBase,
   type EagerGlobOptions,
   type LazyGlobOptions,
+  loadLazyGlobModules,
+  sortedGlobKeys,
+  sortGlobRecord,
+  validateGlobBase,
 } from './static-glob.ts';
 
 interface TagModule {

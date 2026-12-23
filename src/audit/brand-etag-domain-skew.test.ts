@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test';
-import { computeAssetEtag, matchesIfNoneMatch, renderDomainBadgeImage } from './domain-art.ts';
-import { detectPerDomainSnapshotSkew } from './freshness.ts';
+
 import { createMiniAppFetchHandler } from '../bot/webapp.ts';
 import { loadTestStore } from '../test-support/test-store.ts';
+import { computeAssetEtag, matchesIfNoneMatch, renderDomainBadgeImage } from './domain-art.ts';
+import { detectPerDomainSnapshotSkew } from './freshness.ts';
 
 describe('brand ETags & per-domain snapshot skew', () => {
   test('content-hashed brand ETag tracks bytes and revalidates weak/list If-None-Match with 304', async () => {

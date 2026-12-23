@@ -1,11 +1,12 @@
-import { routeBotMessage } from '../bot/audit-handlers.ts';
-import { isPlainRecord as isRecord } from '../core/coerce.ts';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
-import { join } from 'node:path';
-import { loadAuditBotStore, type AuditBotStore } from '../bot/store.ts';
+
 import { AUDIT_TOOL_DEFINITIONS } from '../audit/audit-tool-definitions.ts';
 import { callAuditTool } from '../audit/audit-tools.ts';
+import { routeBotMessage } from '../bot/audit-handlers.ts';
+import { type AuditBotStore, loadAuditBotStore } from '../bot/store.ts';
+import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import type { McpEnv } from './types.ts';
 
 export const AUDIT_MCP_SERVER_INFO = {

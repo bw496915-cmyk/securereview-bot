@@ -2,13 +2,14 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { classifyPatternVariants, jaccardBps, type PatternMetrics } from './pattern-variants.ts';
-import { buildLookalikeExplanation, queryLookalikesTool } from './lookalikes-tool.ts';
-import { asExactPValue, asTopWinShareBps, asUserGroupId, shareToTopWinBps } from './branded.ts';
-import { compatibleTopLeague, isLeagueSportCompatible } from './sport-league.ts';
-import { callAuditTool, queryPlayerProfile } from './audit-tools.ts';
-import { loadAuditBotStore, type AuditBotStore } from '../bot/store.ts';
+
+import { type AuditBotStore, loadAuditBotStore } from '../bot/store.ts';
 import { createMiniAppFetchHandler } from '../bot/webapp.ts';
+import { callAuditTool, queryPlayerProfile } from './audit-tools.ts';
+import { asExactPValue, asTopWinShareBps, asUserGroupId, shareToTopWinBps } from './branded.ts';
+import { buildLookalikeExplanation, queryLookalikesTool } from './lookalikes-tool.ts';
+import { classifyPatternVariants, jaccardBps, type PatternMetrics } from './pattern-variants.ts';
+import { compatibleTopLeague, isLeagueSportCompatible } from './sport-league.ts';
 
 const tempDirs: string[] = [];
 

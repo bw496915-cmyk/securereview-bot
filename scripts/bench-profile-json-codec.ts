@@ -1,12 +1,13 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { medianOf } from '../src/audit/slice-analytics.ts';
+
 import {
-  profileRowsToJsonArrayFast,
   createProfileNdjsonStream,
+  profileRowsToJsonArrayFast,
   profileRowToJsonFast,
 } from '../src/audit/profile-json-codec.ts';
+import { medianOf } from '../src/audit/slice-analytics.ts';
 
 /**
  * Benchmarks legacy Object.entries profileRowToJson vs profileRowToJsonFast (homogeneous/sparse)

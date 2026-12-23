@@ -1,4 +1,4 @@
-import { writeFile, rename, unlink } from 'node:fs/promises';
+import { rename, unlink, writeFile } from 'node:fs/promises';
 
 let sequence = 0;
 

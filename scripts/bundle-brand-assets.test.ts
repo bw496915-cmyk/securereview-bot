@@ -2,14 +2,15 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { sha256Hex } from '../src/core/artifact-provenance.ts';
+import { isLocalAssetSpecifier } from './build-module-map.ts';
 import {
   buildInlineBrandAssetMap,
   bundleBrandAssets,
   extractFileLoaderExport,
   parseBrandBundleArgs,
 } from './bundle-brand-assets.ts';
-import { isLocalAssetSpecifier } from './build-module-map.ts';
-import { sha256Hex } from '../src/core/artifact-provenance.ts';
 
 const dirs: string[] = [];
 afterAll(async () => {

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+
 import { runCompatShowcase } from './bun-v1.5-compat-showcase.ts';
 
 describe('Bun 1.5 breaking-change compatibility showcase', () => {

@@ -1,11 +1,16 @@
-import { ansiPaint } from './src/audit/domain-art.ts';
 import { join, resolve } from 'node:path';
-import { AUDIT_DOMAIN_BRANDING, AUDIT_DOMAIN_LIST } from './src/audit/domains.ts';
-import { createAuditOptions, AUDIT_DEFAULTS } from './src/audit/config.ts';
-import { fingerprintInputFiles } from './src/audit/load.ts';
-import { runAudit } from './src/audit/run.ts';
-import type { AuditOptions } from './src/audit/types.ts';
+
 import { runNewDomainCli } from './scripts/new-domain.ts';
+import {
+  formatCodebaseInsightsText,
+  parseCodebaseInsightsOptions,
+  queryCodebaseInsights,
+} from './src/audit/codebase-insights.ts';
+import { AUDIT_DEFAULTS, createAuditOptions } from './src/audit/config.ts';
+import { ansiPaint } from './src/audit/domain-art.ts';
+import { AUDIT_DOMAIN_BRANDING, AUDIT_DOMAIN_LIST } from './src/audit/domains.ts';
+import { fingerprintInputFiles } from './src/audit/load.ts';
+import { runLookalikesCli, runProfileCli, runSlicesCli } from './src/audit/profiling-cli.ts';
 import {
   diffRunSummaries,
   formatRunSummaryDiffText,
@@ -13,15 +18,11 @@ import {
   previousRunSummaryDir,
   snapshotPreviousRunSummary,
 } from './src/audit/run-summary-diff.ts';
-import {
-  formatCodebaseInsightsText,
-  parseCodebaseInsightsOptions,
-  queryCodebaseInsights,
-} from './src/audit/codebase-insights.ts';
-import { runMcpCli } from './src/mcp/cli.ts';
-import { runLookalikesCli, runProfileCli, runSlicesCli } from './src/audit/profiling-cli.ts';
+import { runAudit } from './src/audit/run.ts';
+import type { AuditOptions } from './src/audit/types.ts';
 import { formatCliLatencyBlock } from './src/core/diagnostics-telemetry-format.ts';
 import { getRuntimeTelemetrySnapshot } from './src/core/runtime-telemetry.ts';
+import { runMcpCli } from './src/mcp/cli.ts';
 
 const WORKSPACE_ROOT =
   /^B:\\~BUN/i.test(import.meta.dir) || import.meta.dir.startsWith('/$bunfs')

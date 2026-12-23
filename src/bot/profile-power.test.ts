@@ -2,14 +2,15 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ProfileLeg } from '../audit/profiling-data.ts';
+
 import {
   queryPlayerProfile,
   querySliceAnalytics,
   runTelegramCommand,
 } from '../audit/audit-tools.ts';
+import type { ProfileLeg } from '../audit/profiling-data.ts';
 import { routeBotCallback, routeBotMessage } from './audit-handlers.ts';
-import { loadAuditBotStore, type AuditBotStore } from './store.ts';
+import { type AuditBotStore, loadAuditBotStore } from './store.ts';
 import { createMiniAppFetchHandler } from './webapp.ts';
 
 const tempDirs: string[] = [];

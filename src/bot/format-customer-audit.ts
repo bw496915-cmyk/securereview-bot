@@ -1,7 +1,6 @@
-import { escapeHtmlBasic as esc } from '../core/coerce.ts';
-import { toFiniteNumber as num } from '../core/coerce.ts';
-import { resolveAuditPolicy, tierForScore } from '../audit/policy.ts';
 import { CUSTOMER_RULE_INFO } from '../audit/customer-audit.ts';
+import { resolveAuditPolicy, tierForScore } from '../audit/policy.ts';
+import { escapeHtmlBasic as esc, toFiniteNumber as num } from '../core/coerce.ts';
 import type { BotResponse, BotRouteContext, InlineButton } from './bot-types.ts';
 import type { AuditBotStore, CsvRecord } from './store.ts';
 

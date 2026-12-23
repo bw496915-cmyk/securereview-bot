@@ -1,6 +1,6 @@
-import { escapeHtmlBasic as esc } from '../core/coerce.ts';
-import { AUDIT_POLICIES, type AuditPolicyOverrides } from '../audit/policy.ts';
 import { queryAuditPolicy } from '../audit/audit-tools.ts';
+import { AUDIT_POLICIES, type AuditPolicyOverrides } from '../audit/policy.ts';
+import { escapeHtmlBasic as esc } from '../core/coerce.ts';
 import type { BotResponse, BotRouteContext } from './bot-types.ts';
 import { handleCustomersCommand } from './format-customer-audit.ts';
 import type { AuditBotStore } from './store.ts';

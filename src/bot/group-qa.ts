@@ -1,14 +1,15 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+
 import { extractPpmChainId, extractRingClusterId, isRingOrChainId } from '../audit/cluster-id.ts';
 import {
   AUDIT_DOMAIN_LIST,
+  type AuditDomainFilter,
+  type AuditDomainId,
   detectDomainInText,
   normalizeAuditDomain,
   normalizeAuditDomainFilter,
-  type AuditDomainFilter,
-  type AuditDomainId,
 } from '../audit/domains.ts';
 import type { AuditBotStore } from './store.ts';
 

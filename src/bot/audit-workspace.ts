@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+
 import { createAuditOptions } from '../audit/config.ts';
 import type { AuditOutputs } from '../audit/report.ts';
 import { writeAuditOutputs } from '../audit/report.ts';

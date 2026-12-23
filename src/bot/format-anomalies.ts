@@ -1,6 +1,6 @@
-import { escapeHtmlBasic as esc } from '../core/coerce.ts';
-import { queryWagerIssues, type WagerIssueFinding } from '../audit/audit-tools.ts';
 import type { WagerIssueCategory } from '../audit/audit-tool-definitions.ts';
+import { queryWagerIssues, type WagerIssueFinding } from '../audit/audit-tools.ts';
+import { escapeHtmlBasic as esc } from '../core/coerce.ts';
 import type { BotResponse } from './bot-types.ts';
 import type { AuditBotStore } from './store.ts';
 

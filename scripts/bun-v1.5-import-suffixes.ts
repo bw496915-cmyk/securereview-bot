@@ -11,6 +11,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+
 import { renderDomainBadgeImage } from '../src/audit/domain-art.ts';
 
 const ADD_WASM = new Uint8Array([

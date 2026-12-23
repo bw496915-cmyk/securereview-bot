@@ -1,6 +1,7 @@
 import { deflateSync } from 'node:zlib';
-import { AUDIT_DOMAIN_BRANDING, getDomainBranding } from './domains.ts';
+
 import type { ResolvedDomainBranding } from './domain-adapters/types.ts';
+import { AUDIT_DOMAIN_BRANDING, getDomainBranding } from './domains.ts';
 
 export type BadgeImageFormat = 'png' | 'webp' | 'jpeg';
 

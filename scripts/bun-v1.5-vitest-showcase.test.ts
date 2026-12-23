@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+
 import { runVitestShowcase } from './bun-v1.5-vitest-showcase.ts';
 
 describe('Bun 1.5 Vitest compatibility showcase', () => {

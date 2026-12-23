@@ -2,9 +2,10 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadImageInlineDataUri } from './asset-inline.ts';
+
 import { renderDomainBadgeImage, rgbChannels } from '../audit/domain-art.ts';
 import { sha256Hex } from './artifact-provenance.ts';
+import { loadImageInlineDataUri } from './asset-inline.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'asset-inline-test-'));
 afterAll(() => {

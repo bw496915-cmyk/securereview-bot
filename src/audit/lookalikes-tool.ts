@@ -1,9 +1,9 @@
-import { toFiniteNumber as num } from '../core/coerce.ts';
-import { round2 } from './math.ts';
 import type { AuditBotStore } from '../bot/store.ts';
-import { findSharpLookalikes, explainWhySharp } from './lookalikes.ts';
-import { classifyPatternVariants, jaccardBps, type PatternVariant } from './pattern-variants.ts';
+import { toFiniteNumber as num } from '../core/coerce.ts';
 import { asExactPValue, asTopWinShareBps, asUserGroupId, type TopWinShareBps } from './branded.ts';
+import { explainWhySharp, findSharpLookalikes } from './lookalikes.ts';
+import { round2 } from './math.ts';
+import { classifyPatternVariants, jaccardBps, type PatternVariant } from './pattern-variants.ts';
 
 export type LookalikeDomain = 'gslive' | 'gsbuilder';
 export type LookalikeSortField = 'lookalikeScore' | 'exTopWin' | 'nextPosProb' | 'exactP';

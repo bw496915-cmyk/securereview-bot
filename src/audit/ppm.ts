@@ -1,9 +1,10 @@
 import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+
 import { assignPpmChainIds } from './cluster-id.ts';
-import { benjaminiHochberg, round, safeDivide, upperTailP } from './math.ts';
-import { resolveMarketKind } from './market-registry.ts';
 import { classifySharedIp, extractHandleStem } from './linkage.ts';
+import { resolveMarketKind } from './market-registry.ts';
+import { benjaminiHochberg, round, safeDivide, upperTailP } from './math.ts';
 import type { MarketTemplate, NormalizedTicket, PlayerScore } from './types.ts';
 
 export interface PpmLeg {

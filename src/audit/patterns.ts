@@ -1,7 +1,7 @@
+import type { AccountLinkageRow } from './forensics.ts';
 import { classifySharedIp, type LinkageReport } from './linkage.ts';
 import { round, safeDivide } from './math.ts';
 import { isScorableTicket } from './scoring.ts';
-import type { AccountLinkageRow } from './forensics.ts';
 import type { NormalizedTicket, PlayerScore } from './types.ts';
 
 export type PatternCategory =

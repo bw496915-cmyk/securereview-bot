@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
+
 import { asToml, installConsoleToml, logToml } from './console-toml.ts';
 
 describe('console-toml', () => {

@@ -1,14 +1,6 @@
-import { BOT_COMMANDS } from './commands.ts';
-import { escapeHtmlBasic as esc } from '../core/coerce.ts';
-import type {
-  BotDocument,
-  BotResponse,
-  BotRouteContext,
-  InlineButton,
-  InlineKeyboardMarkup,
-} from './bot-types.ts';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+
 import { isRingOrChainId } from '../audit/cluster-id.ts';
 import {
   AUDIT_DOMAIN_ADAPTER_LIST,
@@ -19,34 +11,43 @@ import {
   managerToolsBetHistoryUrl,
   normalizeAuditDomain,
 } from '../audit/domains.ts';
+import { escapeHtmlBasic as esc } from '../core/coerce.ts';
+import type {
+  BotDocument,
+  BotResponse,
+  BotRouteContext,
+  InlineButton,
+  InlineKeyboardMarkup,
+} from './bot-types.ts';
+import { BOT_COMMANDS } from './commands.ts';
+import { handleAnomaliesCommand } from './format-anomalies.ts';
+import { handleCodehealthCommand } from './format-codehealth.ts';
+import { handleCustomersCommand } from './format-customer-audit.ts';
 import {
   formatCrossDomainOverview,
   formatInfraConnectionAudit,
   handleFantasy402Command,
 } from './format-fantasy402.ts';
-import { handleCustomersCommand } from './format-customer-audit.ts';
 import { handlePolicyCommand } from './format-policy.ts';
-import { handleCodehealthCommand } from './format-codehealth.ts';
-import { handleWinnersCommand } from './format-winners.ts';
-import { handleAnomaliesCommand } from './format-anomalies.ts';
 import {
   handleLookalikesCommand,
   handleProfileCommand,
   handleSlicesCommand,
 } from './format-profiling.ts';
+import { handleWinnersCommand } from './format-winners.ts';
 import {
   buildGroupConnectGuide,
   classifyAuditQuestion,
+  type ConnectedGroup,
+  type GroupDefaultDomain,
+  type GroupQaMode,
   isGroupChatType,
   parseGroupDomain,
   resolveDomainHint,
   stripBotMention,
-  type ConnectedGroup,
-  type GroupDefaultDomain,
-  type GroupQaMode,
 } from './group-qa.ts';
-import { buildCustomerFlagBreakdown, describeGsSignal } from './player-explainer.ts';
 import { mcpStatusResponse } from './mcp-commands.ts';
+import { buildCustomerFlagBreakdown, describeGsSignal } from './player-explainer.ts';
 import type { AuditBotStore, CsvRecord } from './store.ts';
 
 export type {

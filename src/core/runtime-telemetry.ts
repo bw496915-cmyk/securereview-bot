@@ -1,7 +1,7 @@
 import {
-  installDiagnosticsTelemetry,
   type DiagnosticsTelemetry,
   type DiagnosticsTelemetryOptions,
+  installDiagnosticsTelemetry,
   type TelemetrySnapshot,
 } from './diagnostics-telemetry.ts';
 

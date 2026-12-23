@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { TelemetrySnapshot } from './diagnostics-telemetry.ts';
+
 import {
   buildCodebaseInsightsRuntimeBlock,
   evaluateRuntimeHealth,
@@ -7,6 +7,7 @@ import {
   formatDurationUs,
   formatTelegramLatencyBlock,
 } from './diagnostics-telemetry-format.ts';
+import type { TelemetrySnapshot } from './diagnostics-telemetry.ts';
 
 function metric(count: number, p50Us: number, p95Us: number, p99Us: number, maxUs: number) {
   return { count, window: count, maxUs, slowCount: 0, p50Us, p95Us, p99Us };

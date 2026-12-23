@@ -1,13 +1,14 @@
-import { isPlainRecord as isRecord } from '../core/coerce.ts';
-import { round2 } from './math.ts';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { americanToDecimal, type PpmLeg } from './ppm.ts';
-import { resolveMarketKind } from './market-registry.ts';
+
+import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import type { CustomerPatternsCache } from './customer-audit.ts';
+import { resolveMarketKind } from './market-registry.ts';
+import { round2 } from './math.ts';
+import { americanToDecimal, type PpmLeg } from './ppm.ts';
 import type { MarketTemplate, NormalizedTicket } from './types.ts';
 
 export type ProfileDomain = 'gslive' | 'gsbuilder' | 'fantasy402';

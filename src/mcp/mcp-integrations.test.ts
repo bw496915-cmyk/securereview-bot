@@ -2,6 +2,8 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { runMcpCli } from './cli.ts';
 import {
   callBookdeskOpsTool,
   callSportsDeskTool,
@@ -19,20 +21,19 @@ import {
   searchPortalTools,
   togglePortalServer,
 } from './client.ts';
-import { runMcpCli } from './cli.ts';
-import { mcpStatusView, resolveMcpServers, findMcpServer } from './registry.ts';
 import {
   analyzeCloudflareConnections,
+  type CloudflareInventory,
   fetchCloudflareInventoryViaMcp,
   fetchCloudflareInventoryViaRest,
   loadCachedCloudflareInventory,
   probeConnectionHost,
+  type ProbeTarget,
   runCloudflareConnectionAudit,
   saveCachedCloudflareInventory,
   summarizeConnectionAudit,
-  type CloudflareInventory,
-  type ProbeTarget,
 } from './cloudflare-audit.ts';
+import { findMcpServer, mcpStatusView, resolveMcpServers } from './registry.ts';
 
 type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 

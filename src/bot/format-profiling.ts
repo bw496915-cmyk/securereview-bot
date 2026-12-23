@@ -1,20 +1,20 @@
-import { escapeHtmlBasic as esc } from '../core/coerce.ts';
+import { explainWhySharp, findSharpLookalikes } from '../audit/lookalikes.ts';
 import {
   buildCrossDomainPlayerProfile,
   resolveProfileIdentity,
 } from '../audit/profiling-engine.ts';
-import { explainWhySharp, findSharpLookalikes } from '../audit/lookalikes.ts';
 import {
+  aggregateSlices,
   SLICE_DIMENSIONS,
   SLICE_SORT_FIELDS,
-  aggregateSlices,
   type SliceBreakdownRow,
   type SliceDimension,
   type SliceDomainScope,
   type SliceSortField,
 } from '../audit/slice-analytics.ts';
+import { escapeHtmlBasic as esc } from '../core/coerce.ts';
 import type { BotResponse, BotRouteContext, InlineButton } from './bot-types.ts';
-import { getOrBuildStoreProfilingDataset, type AuditBotStore, type CsvRecord } from './store.ts';
+import { type AuditBotStore, type CsvRecord, getOrBuildStoreProfilingDataset } from './store.ts';
 
 function numVal(v: unknown): number {
   const n = Number(v ?? 0);

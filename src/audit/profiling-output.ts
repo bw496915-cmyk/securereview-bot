@@ -1,9 +1,10 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+
 import { toCsv } from './csv.ts';
+import { type CachedLegsEnvelope, writeCachedProfileLegs } from './profiling-data.ts';
 import type { PlayerProfileRow, ProfilingReport } from './profiling-engine.ts';
 import type { SliceBreakdownRow } from './slice-analytics.ts';
-import { writeCachedProfileLegs, type CachedLegsEnvelope } from './profiling-data.ts';
 
 function numOrEmpty(v: number | null): number | '' {
   return v === null ? '' : v;

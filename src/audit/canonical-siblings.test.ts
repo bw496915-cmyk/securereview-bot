@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'bun:test';
+
+import type { ProfileLeg } from './profiling-data.ts';
 import {
   buildCrossDomainPlayerProfile,
   buildPlayerProfileRows,
   datasetFromProfileLegs,
 } from './profiling-engine.ts';
-import type { ProfileLeg } from './profiling-data.ts';
 
 function leg(overrides: Partial<ProfileLeg> & Pick<ProfileLeg, 'legId' | 'playerId'>): ProfileLeg {
   return {

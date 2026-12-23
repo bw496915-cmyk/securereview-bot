@@ -1,9 +1,10 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import dc from 'node:diagnostics_channel';
 import { DatabaseSync } from 'node:sqlite';
+
 import {
-  installDiagnosticsTelemetry,
   type DiagnosticsTelemetry,
+  installDiagnosticsTelemetry,
 } from '../../src/core/diagnostics-telemetry.ts';
 
 const SUBSCRIBED_CHANNELS = [

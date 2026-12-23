@@ -2,6 +2,12 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { BOT_COMMANDS, routeBotMessage } from '../bot/audit-handlers.ts';
+import { handleCodehealthCommand, renderCodehealthHtml } from '../bot/format-codehealth.ts';
+import { describeGsSignal } from '../bot/player-explainer.ts';
+import { loadAuditBotStore } from '../bot/store.ts';
+import { callAuditTool } from './audit-tools.ts';
 import {
   formatCodebaseInsightsText,
   parseCodebaseInsightsOptions,
@@ -9,11 +15,6 @@ import {
   queryCodebaseInsightsSync,
   scanSlowPatternsInText,
 } from './codebase-insights.ts';
-import { handleCodehealthCommand, renderCodehealthHtml } from '../bot/format-codehealth.ts';
-import { describeGsSignal } from '../bot/player-explainer.ts';
-import { routeBotMessage, BOT_COMMANDS } from '../bot/audit-handlers.ts';
-import { loadAuditBotStore } from '../bot/store.ts';
-import { callAuditTool } from './audit-tools.ts';
 
 const tempDirs: string[] = [];
 afterAll(async () => {

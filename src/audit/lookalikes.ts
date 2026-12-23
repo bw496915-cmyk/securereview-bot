@@ -1,15 +1,15 @@
-import { toFiniteNumber as num } from '../core/coerce.ts';
 import type { AuditBotStore } from '../bot/store.ts';
+import { toFiniteNumber as num } from '../core/coerce.ts';
 import {
+  type AgentId,
   asAgentId,
   asPlayerId,
   asScore0To100,
   asUsd,
-  toCanonicalStem,
-  type AgentId,
   type CanonicalStem,
   type PlayerId,
   type Score0To100,
+  toCanonicalStem,
   type UsdAmount,
 } from './branded.ts';
 

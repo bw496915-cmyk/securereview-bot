@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+
 import { runUrlPatternShowcase } from './bun-v1.5-urlpattern-showcase.ts';
 
 describe('Bun URLPattern showcase', () => {

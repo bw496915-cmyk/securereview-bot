@@ -1,5 +1,5 @@
-import { medianOf } from '../src/audit/slice-analytics.ts';
 import { profileRowToJson } from '../src/audit/profiling-cli.ts';
+import { medianOf } from '../src/audit/slice-analytics.ts';
 
 /**
  * Compact Bun 1.5 microbenchmark:

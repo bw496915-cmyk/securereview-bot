@@ -2,9 +2,10 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadAuditBotStore } from './store.ts';
-import { loadBotConfig } from './audit-workspace.ts';
+
 import { resolveProfilingPaths } from '../audit/profiling-data.ts';
+import { loadBotConfig } from './audit-workspace.ts';
+import { loadAuditBotStore } from './store.ts';
 
 const tempDirs: string[] = [];
 

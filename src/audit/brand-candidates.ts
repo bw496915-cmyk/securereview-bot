@@ -1,18 +1,19 @@
 import { join } from 'node:path';
-import { round2 } from './math.ts';
+
 import { writeTextAtomic } from './atomic-write.ts';
 import { toCsv } from './csv.ts';
+import type { CustomerAuditReport } from './customer-audit.ts';
 import {
   allBrandMapFields,
+  type BrandMapFields,
   buildCustomerAuditByDomain,
   buildCustomerDomainRatings,
   CUSTOMER_DOMAIN_RATING_COLUMNS,
-  domainChannelLabel,
-  type BrandMapFields,
   type CustomerAuditDomainCoverage,
+  domainChannelLabel,
 } from './domain-ratings.ts';
-import type { CustomerAuditReport } from './customer-audit.ts';
 import type { Fantasy402PlayerRow, Fantasy402Report } from './fantasy402.ts';
+import { round2 } from './math.ts';
 import type { PpmPlayerScoreRow, PpmReport } from './ppm.ts';
 import type { PlayerScore } from './types.ts';
 

@@ -1,7 +1,7 @@
 import type { AuditOutputs } from '../audit/report.ts';
 import type { AuditIssue } from '../audit/types.ts';
+import { type BotTextResponse, respond, summaryKeyboard } from './bot-ui.ts';
 import { escapeHtml, num, pct, severityBadge } from './branding.ts';
-import { respond, summaryKeyboard, type BotTextResponse } from './bot-ui.ts';
 import { issueCounts, severityRank } from './format-summary.ts';
 
 export interface IncidentCluster {

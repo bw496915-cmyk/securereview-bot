@@ -1,20 +1,20 @@
-import { isPlainRecord as isRecord } from '../core/coerce.ts';
-import { round2 } from './math.ts';
-import { toFiniteNumber as num } from '../core/coerce.ts';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { writeTextAtomic } from './atomic-write.ts';
 import { join } from 'node:path';
+
+import { isPlainRecord as isRecord, toFiniteNumber as num } from '../core/coerce.ts';
 import { callBookdeskOpsTool } from '../mcp/client.ts';
 import type { McpEnv } from '../mcp/types.ts';
+import { writeTextAtomic } from './atomic-write.ts';
 import { toCsv } from './csv.ts';
-import { getF402FlagCounts } from './fantasy402.ts';
 import {
   buildCustomerAuditByDomain,
   buildCustomerDomainRatings,
   CUSTOMER_DOMAIN_RATING_COLUMNS,
   type CustomerAuditDomainCoverage,
 } from './domain-ratings.ts';
+import { getF402FlagCounts } from './fantasy402.ts';
+import { round2 } from './math.ts';
 
 export interface Fantasy402CustomerAuditSlice {
   summary: { asOf: string };

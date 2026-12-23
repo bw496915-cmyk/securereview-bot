@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+
 import { runBuildOptionsShowcase } from './bun-v1.5-build-options-showcase.ts';
 
 describe('Bun v1.5 build options showcase', () => {

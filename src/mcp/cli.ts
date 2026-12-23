@@ -6,6 +6,9 @@ import {
   extractMcpText,
   listMcpTools,
   listPortalServers,
+  type McpClientOptions,
+  type McpProbeResult,
+  type McpToolOptions,
   probeMcpServer,
   readDeepWikiContents,
   readDeepWikiStructure,
@@ -13,15 +16,12 @@ import {
   searchCloudflareDocs,
   searchPortalTools,
   togglePortalServer,
-  type McpClientOptions,
-  type McpProbeResult,
-  type McpToolOptions,
 } from './client.ts';
 import {
-  runCloudflareConnectionAudit,
   type CloudflareInventory,
   type DnsLookup,
   type ProbeTarget,
+  runCloudflareConnectionAudit,
 } from './cloudflare-audit.ts';
 import { findMcpServer, mcpStatusView, resolveMcpServers } from './registry.ts';
 import type { McpEnv, McpServerStatusView } from './types.ts';

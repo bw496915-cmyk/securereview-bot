@@ -1,9 +1,11 @@
-import { runRunDiffCli } from '../../audit-cli.ts';
 import { afterAll, describe, expect, test } from 'bun:test';
-import { diff } from 'bun';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+
+import { diff } from 'bun';
+
+import { runRunDiffCli } from '../../audit-cli.ts';
 import {
   diffRunSummaries,
   formatRunSummaryDiffText,

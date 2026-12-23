@@ -1,23 +1,23 @@
-import { BOT_BRAND, escapeHtml, parseBotCommand, splitMessage } from './branding.ts';
-import { acquireTelegramPollerLock } from './instance-lock.ts';
-import { AuditWorkspace } from './audit-workspace.ts';
 import { executeBotCommand, parseCallbackData } from './audit-commands.ts';
-import { summaryKeyboard, type AutomationBotResponse } from './bot-ui.ts';
-import {
-  buildAutomationSnapshot,
-  diffAutomationSnapshots,
-  fingerprintWorkspaceInputs,
-  formatAutomationAlert,
-  loadAutomationState,
-  saveAutomationState,
-  type AutomationSnapshot,
-} from './automation.ts';
+import { AuditWorkspace } from './audit-workspace.ts';
 import {
   AutomationTelegramClient,
   TelegramApiError,
   type TelegramMessage,
   type TelegramUpdate,
 } from './automation-telegram-client.ts';
+import {
+  type AutomationSnapshot,
+  buildAutomationSnapshot,
+  diffAutomationSnapshots,
+  fingerprintWorkspaceInputs,
+  formatAutomationAlert,
+  loadAutomationState,
+  saveAutomationState,
+} from './automation.ts';
+import { type AutomationBotResponse, summaryKeyboard } from './bot-ui.ts';
+import { BOT_BRAND, escapeHtml, parseBotCommand, splitMessage } from './branding.ts';
+import { acquireTelegramPollerLock } from './instance-lock.ts';
 
 function parseAllowedChatIds(): Set<string> | null {
   const raw = process.env.TELEGRAM_ALLOWED_CHAT_IDS ?? '';

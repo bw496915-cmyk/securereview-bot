@@ -2,14 +2,15 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BOT_COMMANDS, routeBotCallback, routeBotMessage } from './audit-handlers.ts';
-import { applyFantasy402Report, type AuditBotStore } from './store.ts';
-import { HAS_AUDIT_SNAPSHOT, loadTestStore } from '../test-support/test-store.ts';
+
 import { buildFantasy402Report, emptyFantasy402PeerContext } from '../audit/fantasy402.ts';
-import { classifyAuditQuestion, shouldHandleGroupMessage } from './group-qa.ts';
-import { createMiniAppFetchHandler } from './webapp.ts';
-import { handleMcpCommandAsync } from './mcp-commands.ts';
 import type { ConnectionAuditReport } from '../mcp/cloudflare-audit.ts';
+import { HAS_AUDIT_SNAPSHOT, loadTestStore } from '../test-support/test-store.ts';
+import { BOT_COMMANDS, routeBotCallback, routeBotMessage } from './audit-handlers.ts';
+import { classifyAuditQuestion, shouldHandleGroupMessage } from './group-qa.ts';
+import { handleMcpCommandAsync } from './mcp-commands.ts';
+import { applyFantasy402Report, type AuditBotStore } from './store.ts';
+import { createMiniAppFetchHandler } from './webapp.ts';
 
 const tempDirs: string[] = [];
 

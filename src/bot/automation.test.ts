@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+
 import type { AuditOutputs } from '../audit/report.ts';
 import type { AuditIssue } from '../audit/types.ts';
 import {

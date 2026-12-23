@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { TelegramApiError, TelegramTransport, chunkMessage } from './telegram-transport.ts';
-import { TelegramClient } from './telegram-client.ts';
+
+import { runTelegramCommand } from '../audit/audit-tools.ts';
+import { loadTestStore } from '../test-support/test-store.ts';
+import { BOT_COMMANDS as reExportedCmds } from './audit-handlers.ts';
 import { TelegramClient as ReExportedClient } from './audit-telegram.ts';
 import { AutomationTelegramClient } from './automation-telegram-client.ts';
 import { BOT_COMMANDS as canonicalCmds } from './commands.ts';
-import { BOT_COMMANDS as reExportedCmds } from './audit-handlers.ts';
-import { runTelegramCommand } from '../audit/audit-tools.ts';
-import { loadTestStore } from '../test-support/test-store.ts';
+import { TelegramClient } from './telegram-client.ts';
+import { chunkMessage, TelegramApiError, TelegramTransport } from './telegram-transport.ts';
 
 const origFetch = globalThis.fetch;
 

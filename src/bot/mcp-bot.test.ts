@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test';
+
+import { loadTestStore } from '../test-support/test-store.ts';
 import { routeBotCallback, routeBotMessage } from './audit-handlers.ts';
 import {
   handleMcpCommandAsync,
@@ -8,7 +10,6 @@ import {
   parseMcpBotArg,
   truncateMcpText,
 } from './mcp-commands.ts';
-import { loadTestStore } from '../test-support/test-store.ts';
 import { createMiniAppFetchHandler } from './webapp.ts';
 
 type JsonRpcRequest = {

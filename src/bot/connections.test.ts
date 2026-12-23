@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+
 import { loadTestStore } from '../test-support/test-store.ts';
 import { startMiniAppServer } from './webapp.ts';
 

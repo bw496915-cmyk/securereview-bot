@@ -1,4 +1,5 @@
 import { writeFile } from 'node:fs/promises';
+
 import {
   askDeepWiki,
   callBookdeskOpsTool,
@@ -6,6 +7,7 @@ import {
   extractMcpText,
   listMcpTools,
   listPortalServers,
+  type McpToolOptions,
   probeMcpServer,
   probeMcpServers,
   readDeepWikiContents,
@@ -13,14 +15,13 @@ import {
   searchCloudflareDocs,
   searchPortalTools,
   togglePortalServer,
-  type McpToolOptions,
 } from '../mcp/client.ts';
 import {
-  defaultConnectionAuditReportPath,
-  runCloudflareConnectionAudit,
   type CloudflareInventory,
+  defaultConnectionAuditReportPath,
   type DnsLookup,
   type ProbeTarget,
+  runCloudflareConnectionAudit,
 } from '../mcp/cloudflare-audit.ts';
 import { findMcpServer, mcpCatalog } from '../mcp/registry.ts';
 import type { McpEnv } from '../mcp/types.ts';

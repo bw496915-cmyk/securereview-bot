@@ -1,6 +1,7 @@
-import { describe, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
+import { describe, expect, test } from 'bun:test';
 import { DatabaseSync } from 'node:sqlite';
+
 import { startTelemetry } from './telemetry.ts';
 
 describe('startTelemetry', () => {

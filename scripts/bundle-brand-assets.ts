@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
+
 import type { BadgeImageFormat } from '../src/audit/domain-art.ts';
 import { sha256Hex } from '../src/core/artifact-provenance.ts';
 import { exportBrandAssets } from './export-brand-assets.ts';

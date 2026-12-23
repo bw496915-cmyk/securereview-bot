@@ -4,9 +4,38 @@ export type BotRouterFn = (
   store: AuditBotStore,
   ctx?: BotRouteContext,
 ) => BotResponse;
+import { buildCustomerFlagBreakdown } from '../bot/player-explainer.ts';
+import {
+  type AuditBotStore,
+  type CsvRecord,
+  getOrBuildStoreProfilingDataset,
+} from '../bot/store.ts';
 import { toFiniteNumber as num } from '../core/coerce.ts';
-import { queryLookalikesTool } from './lookalikes-tool.ts';
+import { runCloudflareConnectionAudit } from '../mcp/cloudflare-audit.ts';
+import {
+  buildManagerToolsApplyPlan,
+  getManagerToolsAuthStatus,
+  type ManagerToolsDomain,
+  probeManagerToolsSession,
+} from '../mcp/manager-tools-session.ts';
+import type { McpEnv } from '../mcp/types.ts';
+import {
+  AUDIT_TOOL_DEFINITIONS,
+  getAuditToolDefinition,
+  WAGER_ISSUE_CATEGORIES,
+  WAGER_SIGNAL_CATALOG,
+  type WagerIssueCategory,
+  type WagerSignalInfo,
+} from './audit-tool-definitions.ts';
 import { parseCodebaseInsightsOptions, queryCodebaseInsights } from './codebase-insights.ts';
+import { CUSTOMER_RULE_INFO } from './customer-audit.ts';
+import {
+  AUDIT_DOMAIN_ADAPTER_LIST,
+  getDomainAdapterByCommand,
+  normalizeAuditDomain,
+} from './domains.ts';
+import { classifySharedIp, isKnownRelayOrCgnatIp } from './linkage.ts';
+import { queryLookalikesTool } from './lookalikes-tool.ts';
 import type { IncludeLookalikesOptions } from './lookalikes-tool.ts';
 import {
   AUDIT_POLICIES,
@@ -14,44 +43,15 @@ import {
   simulatePolicyOnCustomers,
   tierForScore,
 } from './policy.ts';
-import {
-  buildManagerToolsApplyPlan,
-  getManagerToolsAuthStatus,
-  probeManagerToolsSession,
-  type ManagerToolsDomain,
-} from '../mcp/manager-tools-session.ts';
-import type { McpEnv } from '../mcp/types.ts';
-import { runCloudflareConnectionAudit } from '../mcp/cloudflare-audit.ts';
-import {
-  AUDIT_DOMAIN_ADAPTER_LIST,
-  getDomainAdapterByCommand,
-  normalizeAuditDomain,
-} from './domains.ts';
-import { CUSTOMER_RULE_INFO } from './customer-audit.ts';
-import { classifySharedIp, isKnownRelayOrCgnatIp } from './linkage.ts';
 import { buildCrossDomainPlayerProfile, resolveProfileIdentity } from './profiling-engine.ts';
 import {
+  aggregateSlices,
   SLICE_DIMENSIONS,
   SLICE_SORT_FIELDS,
-  aggregateSlices,
   type SliceDimension,
   type SliceDomainScope,
   type SliceSortField,
 } from './slice-analytics.ts';
-import { buildCustomerFlagBreakdown } from '../bot/player-explainer.ts';
-import {
-  getOrBuildStoreProfilingDataset,
-  type AuditBotStore,
-  type CsvRecord,
-} from '../bot/store.ts';
-import {
-  AUDIT_TOOL_DEFINITIONS,
-  WAGER_ISSUE_CATEGORIES,
-  WAGER_SIGNAL_CATALOG,
-  getAuditToolDefinition,
-  type WagerIssueCategory,
-  type WagerSignalInfo,
-} from './audit-tool-definitions.ts';
 
 export class AuditToolInputError extends Error {
   constructor(message: string) {

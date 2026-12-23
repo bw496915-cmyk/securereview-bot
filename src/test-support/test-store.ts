@@ -2,7 +2,8 @@ import { existsSync } from 'node:fs';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadAuditBotStore, type AuditBotStore } from '../bot/store.ts';
+
+import { type AuditBotStore, loadAuditBotStore } from '../bot/store.ts';
 
 export const LATEST_DIR = join(process.cwd(), 'reports', 'audit', 'latest');
 export const HAS_AUDIT_SNAPSHOT = existsSync(join(LATEST_DIR, 'run_summary.json'));

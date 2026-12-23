@@ -1,6 +1,6 @@
-import type { InlineKeyboardButton, InlineKeyboardMarkup } from './telegram-client.ts';
-import { brandMessage } from './branding.ts';
 import { resolveMiniappBaseUrl } from './bot-config-url.ts';
+import { brandMessage } from './branding.ts';
+import type { InlineKeyboardButton, InlineKeyboardMarkup } from './telegram-client.ts';
 
 export interface BotTextResponse {
   kind: 'text';

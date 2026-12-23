@@ -1,3 +1,4 @@
+import { Database } from 'bun:sqlite';
 /**
  * Bun v1.5.0 feature showcase.
  *
@@ -5,7 +6,6 @@
  * Exercises the release-note APIs end-to-end with in-memory fixtures.
  */
 import dc from 'node:diagnostics_channel';
-import { Database } from 'bun:sqlite';
 
 export interface ShowcaseResult {
   allKeyed: { user: { id: number; name: string }; roles: string[] };

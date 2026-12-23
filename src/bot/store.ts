@@ -1,21 +1,16 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { AUDIT_DOMAIN_ADAPTER_LIST, buildSnapshotDomainRollups } from '../audit/domains.ts';
-import { type CrossDomainSummary, type Fantasy402Report } from '../audit/fantasy402.ts';
+
 import {
   buildCustomerAuditReport,
   type CustomerAuditReport,
   type CustomerAuditSummary,
   type CustomerPatternsCache,
 } from '../audit/customer-audit.ts';
+import { AUDIT_DOMAIN_ADAPTER_LIST, buildSnapshotDomainRollups } from '../audit/domains.ts';
+import { type CrossDomainSummary, type Fantasy402Report } from '../audit/fantasy402.ts';
 import { safeFileName } from '../audit/html.ts';
-import {
-  refreshF402OpenWinnerSlicesInStore,
-  type WinnerBreakdownSummary,
-} from '../audit/winner-breakdowns.ts';
-import type { AuditDomainRollup } from '../audit/types.ts';
-import type { ConnectionAuditReport } from '../mcp/cloudflare-audit.ts';
 import type {
   CachedLegsEnvelope,
   CustomerProfilesHarvestCacheFile,
@@ -23,6 +18,12 @@ import type {
   ProfileLeg,
 } from '../audit/profiling-data.ts';
 import { datasetFromProfileLegs, type ProfilingDataset } from '../audit/profiling-engine.ts';
+import type { AuditDomainRollup } from '../audit/types.ts';
+import {
+  refreshF402OpenWinnerSlicesInStore,
+  type WinnerBreakdownSummary,
+} from '../audit/winner-breakdowns.ts';
+import type { ConnectionAuditReport } from '../mcp/cloudflare-audit.ts';
 
 export type CsvRecord = Record<string, string>;
 

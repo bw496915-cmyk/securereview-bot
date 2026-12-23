@@ -1,9 +1,14 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { convertBadgeImageFile, type BadgeImageFormat } from '../src/audit/domain-art.ts';
+
+import {
+  type BadgeImageFormat,
+  convertBadgeImageFile,
+  renderAppIconImage,
+  renderDomainBadgeImage,
+} from '../src/audit/domain-art.ts';
 import { AUDIT_DOMAIN_BRANDING } from '../src/audit/domains.ts';
-import { renderAppIconImage, renderDomainBadgeImage } from '../src/audit/domain-art.ts';
 
 export interface ExportBrandAssetsOptions {
   outDir: string;

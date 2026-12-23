@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+
 import { runReplShowcase } from './bun-v1.5-repl-showcase.ts';
 
 describe('native bun repl non-interactive mode', () => {

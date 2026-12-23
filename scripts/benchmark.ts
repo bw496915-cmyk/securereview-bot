@@ -1,13 +1,14 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { aggregateSlices, medianOf } from '../src/audit/slice-analytics.ts';
+
+import { AUDIT_POLICIES, simulatePolicyOnCustomers } from '../src/audit/policy.ts';
 import type { ProfileLeg } from '../src/audit/profiling-data.ts';
+import { aggregateSlices, medianOf } from '../src/audit/slice-analytics.ts';
 import { loadAuditBotStore } from '../src/bot/store.ts';
-import { simulatePolicyOnCustomers, AUDIT_POLICIES } from '../src/audit/policy.ts';
 const AUDIT_CONS = AUDIT_POLICIES.conservative;
-import { buildAuditExportBundle } from '../src/bot/export-bundle.ts';
 import { queryLookalikesTool } from '../src/audit/lookalikes-tool.ts';
+import { buildAuditExportBundle } from '../src/bot/export-bundle.ts';
 
 export interface BenchResults {
   storeLoadMs: number;

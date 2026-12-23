@@ -1,5 +1,5 @@
-import { AUDIT_DOMAIN_LIST, getDomainBranding, type AuditDomainId } from './domains.ts';
 import type { CustomerAuditReport, CustomerAuditRow } from './customer-audit.ts';
+import { AUDIT_DOMAIN_LIST, type AuditDomainId, getDomainBranding } from './domains.ts';
 
 export type DomainRatingTier = 'high' | 'medium' | 'watch' | 'none' | 'not_present';
 

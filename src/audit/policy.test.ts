@@ -2,7 +2,9 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AUDIT_POLICIES, resolveAuditPolicy, tierForScore } from './policy.ts';
+
+import { type AuditBotStore, loadAuditBotStore } from '../bot/store.ts';
+import { createMiniAppFetchHandler } from '../bot/webapp.ts';
 import {
   callAuditTool,
   queryAuditPolicy,
@@ -10,9 +12,8 @@ import {
   querySliceAnalytics,
   queryWagerIssues,
 } from './audit-tools.ts';
-import { loadAuditBotStore, type AuditBotStore } from '../bot/store.ts';
-import { createMiniAppFetchHandler } from '../bot/webapp.ts';
 import { renderAppIconImage } from './domain-art.ts';
+import { AUDIT_POLICIES, resolveAuditPolicy, tierForScore } from './policy.ts';
 
 const tempDirs: string[] = [];
 const filtersOf = (r: Record<string, unknown>) => r.filters as Record<string, unknown>;

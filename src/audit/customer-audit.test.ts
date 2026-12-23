@@ -3,15 +3,16 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
 import {
   analyzeCustomerPatternsQuality,
   buildCustomerAuditReport,
+  type CustomerAuditBuildInput,
+  type CustomerPatternsCache,
   fetchCustomerAuditCachesFromMcp,
   loadCustomerAuditCaches,
   saveCustomerAuditCaches,
   writeCustomerAuditOutputs,
-  type CustomerAuditBuildInput,
-  type CustomerPatternsCache,
 } from './customer-audit.ts';
 import { buildFantasy402Report, emptyFantasy402PeerContext } from './fantasy402.ts';
 

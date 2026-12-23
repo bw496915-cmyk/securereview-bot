@@ -1,34 +1,27 @@
-import { routeBotMessage } from './audit-handlers.ts';
-import {
-  createApiGuard,
-  encodeApiKeyBytes,
-  extractHeaderApiKey,
-  hasInvalidRouteParamChars,
-  isLoopbackIp,
-  parseTrustedProxyHeader,
-  verifyApiKey,
-  type TrustedProxyHeader,
-} from './api-guard.ts';
-import { buildAuditExportBundle } from './export-bundle.ts';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { sha256Hex } from '../core/artifact-provenance.ts';
 import { stat, writeFile } from 'node:fs/promises';
-import { computeSnapshotFreshness, detectPerDomainSnapshotSkew } from '../audit/freshness.ts';
-import { allBrandMapFields } from '../audit/domain-ratings.ts';
 import { networkInterfaces } from 'node:os';
 import { extname, normalize, resolve } from 'node:path';
 import { brotliCompressSync } from 'node:zlib';
-import { safeFileName } from '../audit/html.ts';
-import { createCachedAuditZipResponder } from '../audit/bun-native.ts';
-import { resolveAuditPolicy, tierForScore } from '../audit/policy.ts';
+
+import { AUDIT_TOOL_DEFINITIONS } from '../audit/audit-tool-definitions.ts';
 import {
+  AuditToolInputError,
+  callAuditTool,
+  queryAuditPolicy,
+  queryPlayerProfile,
+  querySliceAnalytics,
+} from '../audit/audit-tools.ts';
+import { createCachedAuditZipResponder } from '../audit/bun-native.ts';
+import {
+  type BadgeImageFormat,
   getStaticAppLogoPng,
   getStaticFaviconIco,
   matchesIfNoneMatch,
   renderAppIconImage,
   renderDomainBadgeImage,
-  type BadgeImageFormat,
 } from '../audit/domain-art.ts';
+import { allBrandMapFields } from '../audit/domain-ratings.ts';
 import {
   AUDIT_DOMAIN_BRANDING,
   AUDIT_DOMAIN_LIST,
@@ -38,6 +31,12 @@ import {
   managerToolsBetHistoryUrl,
   normalizeAuditDomain,
 } from '../audit/domains.ts';
+import { computeSnapshotFreshness, detectPerDomainSnapshotSkew } from '../audit/freshness.ts';
+import { safeFileName } from '../audit/html.ts';
+import { explainWhySharp, findSharpLookalikes } from '../audit/lookalikes.ts';
+import { resolveAuditPolicy, tierForScore } from '../audit/policy.ts';
+import { baseStemOf } from '../audit/profiling-data.ts';
+import { sha256Hex } from '../core/artifact-provenance.ts';
 import {
   askDeepWiki,
   callBookdeskOpsTool,
@@ -55,21 +54,23 @@ import {
   defaultConnectionAuditReportPath,
   runCloudflareConnectionAudit,
 } from '../mcp/cloudflare-audit.ts';
-import { AUDIT_TOOL_DEFINITIONS } from '../audit/audit-tool-definitions.ts';
-import {
-  AuditToolInputError,
-  callAuditTool,
-  queryAuditPolicy,
-  queryPlayerProfile,
-  querySliceAnalytics,
-} from '../audit/audit-tools.ts';
-import { baseStemOf } from '../audit/profiling-data.ts';
-import { explainWhySharp, findSharpLookalikes } from '../audit/lookalikes.ts';
 import { findMcpServer, mcpCatalog, mcpStatusView, resolveMcpServers } from '../mcp/registry.ts';
 import type { McpEnv } from '../mcp/types.ts';
+import {
+  createApiGuard,
+  encodeApiKeyBytes,
+  extractHeaderApiKey,
+  hasInvalidRouteParamChars,
+  isLoopbackIp,
+  parseTrustedProxyHeader,
+  type TrustedProxyHeader,
+  verifyApiKey,
+} from './api-guard.ts';
+import { routeBotMessage } from './audit-handlers.ts';
+import { buildAuditExportBundle } from './export-bundle.ts';
 import { buildMiniAppHtml } from './miniapp-html.ts';
-import statusPage from './status-page.html';
 import { buildCustomerFlagBreakdown } from './player-explainer.ts';
+import statusPage from './status-page.html';
 import { applyConnectionAuditReport, type AuditBotStore, type CsvRecord } from './store.ts';
 
 interface ReportAssetCacheEntry {

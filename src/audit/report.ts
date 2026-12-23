@@ -1,30 +1,7 @@
 import { mkdir, readdir, unlink } from 'node:fs/promises';
-import { writeTextAtomic } from './atomic-write.ts';
 import { join } from 'node:path';
-import { toCsv } from './csv.ts';
-import {
-  buildDashboardHtml,
-  buildDossierHtml,
-  buildDossierIndexHtml,
-  safeFileName,
-} from './html.ts';
-import { buildPpmDossierHtml, buildPpmDossierIndexHtml } from './ppm-html.ts';
-import { round } from './math.ts';
-import type { AgentSummaryRow, PlayerEvidenceRow } from './evidence.ts';
-import type { AccountLinkageRow, OddsBucketRow, PlayerForensicRow } from './forensics.ts';
-import type { LinkageClusterRow, LinkageEdgeRow, LinkageReport, ShadowPeerRow } from './linkage.ts';
-import type { ReportReconciliationRow, ReportReconciliationSummary } from './reconcile.ts';
-import type { ReconciliationDiagnosticRow } from './reconciliation-diagnostics.ts';
-import type { PlayerStatisticalRow } from './statistics.ts';
-import type {
-  SummaryReconciliationRow,
-  SummaryReconciliationSummary,
-} from './summary-reconciliation.ts';
-import type {
-  CollarEvasionGroupRow,
-  MicrostructureReport,
-  PlayerMicrostructureRow,
-} from './microstructure.ts';
+
+import { writeTextAtomic } from './atomic-write.ts';
 import type {
   BetlogMetaReport,
   BetlogSpecialSliceRow,
@@ -34,20 +11,34 @@ import type {
   ProfileTemplateAuditRow,
   TraderActionRow,
 } from './betlog-meta.ts';
+import { buildBrandCandidateReport, writeBrandCoverageOutputs } from './brand-candidates.ts';
+import type { ClvReport, ClvRow, PriceMovementRow } from './clv.ts';
+import { toCsv } from './csv.ts';
+import { type CustomerAuditReport, writeCustomerAuditOutputs } from './customer-audit.ts';
+import type { AgentSummaryRow, PlayerEvidenceRow } from './evidence.ts';
+import { type Fantasy402Report, writeFantasy402Outputs } from './fantasy402.ts';
+import type { AccountLinkageRow, OddsBucketRow, PlayerForensicRow } from './forensics.ts';
+import {
+  buildDashboardHtml,
+  buildDossierHtml,
+  buildDossierIndexHtml,
+  safeFileName,
+} from './html.ts';
+import type { LinkageClusterRow, LinkageEdgeRow, LinkageReport, ShadowPeerRow } from './linkage.ts';
+import type { MarketRegistryRow, MarketRegistrySummary } from './market-registry.ts';
+import { round } from './math.ts';
+import type {
+  CollarEvasionGroupRow,
+  MicrostructureReport,
+  PlayerMicrostructureRow,
+} from './microstructure.ts';
 import type {
   PatternArchetypeRow,
   PatternCatalogRow,
   PatternCooccurrenceRow,
   PlayerPatternRow,
 } from './patterns.ts';
-import type { ReplayAlertRow, ReplayEventRow, ReplaySnapshotRow, ReplaySummary } from './replay.ts';
-import type { ClvReport, ClvRow, PriceMovementRow } from './clv.ts';
-import { writeFantasy402Outputs, type Fantasy402Report } from './fantasy402.ts';
-import { writeCustomerAuditOutputs, type CustomerAuditReport } from './customer-audit.ts';
-import { buildBrandCandidateReport, writeBrandCoverageOutputs } from './brand-candidates.ts';
-import { writeWinnerBreakdownOutputs, type WinnerBreakdownReport } from './winner-breakdowns.ts';
-import type { ProfilingReport } from './profiling-engine.ts';
-import { writeProfilingOutputs } from './profiling-output.ts';
+import { buildPpmDossierHtml, buildPpmDossierIndexHtml } from './ppm-html.ts';
 import type {
   PpmCoBetChainRow,
   PpmCoBetLinkRow,
@@ -60,8 +51,6 @@ import type {
   PpmPlayerScoreRow,
   PpmReport,
 } from './ppm.ts';
-import type { SettlementOracleResult, SettlementOracleRow } from './settlement-oracle.ts';
-import type { MarketRegistryRow, MarketRegistrySummary } from './market-registry.ts';
 import type {
   LogisticModel,
   PatternModel,
@@ -72,7 +61,19 @@ import type {
   SnapshotPredictionBacktestRow,
   SnapshotPredictionBacktestSummary,
 } from './predictor.ts';
+import type { ProfilingReport } from './profiling-engine.ts';
+import { writeProfilingOutputs } from './profiling-output.ts';
+import type { ReportReconciliationRow, ReportReconciliationSummary } from './reconcile.ts';
+import type { ReconciliationDiagnosticRow } from './reconciliation-diagnostics.ts';
+import type { ReplayAlertRow, ReplayEventRow, ReplaySnapshotRow, ReplaySummary } from './replay.ts';
+import type { SettlementOracleResult, SettlementOracleRow } from './settlement-oracle.ts';
+import type { PlayerStatisticalRow } from './statistics.ts';
+import type {
+  SummaryReconciliationRow,
+  SummaryReconciliationSummary,
+} from './summary-reconciliation.ts';
 import type { AuditIssue, AuditRunSummary, MarketScore, PlayerScore } from './types.ts';
+import { type WinnerBreakdownReport, writeWinnerBreakdownOutputs } from './winner-breakdowns.ts';
 
 export interface AuditOutputs {
   summary: AuditRunSummary;

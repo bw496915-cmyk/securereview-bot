@@ -1,8 +1,9 @@
-import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import { callBookdeskOpsTool, callMcpTool, extractMcpText } from './client.ts';
 import { findMcpServer } from './registry.ts';
 import type { McpEnv } from './types.ts';

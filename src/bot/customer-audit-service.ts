@@ -1,19 +1,19 @@
 import {
   buildCustomerAuditReport,
+  type CustomerAuditReport,
   fetchCustomerAuditCachesFromMcp,
   loadCustomerAuditCaches,
   saveCustomerAuditCaches,
   writeCustomerAuditOutputs,
-  type CustomerAuditReport,
 } from '../audit/customer-audit.ts';
-import { fetchCustomerProfilesHarvest } from '../audit/profiling-engine.ts';
 import { writeCachedHarvest } from '../audit/profiling-data.ts';
+import { fetchCustomerProfilesHarvest } from '../audit/profiling-engine.ts';
 import type { McpEnv } from '../mcp/types.ts';
 import {
   applyCustomerAuditReport,
   applyProfilingHarvestCache,
-  buildCustomerAuditFromStore,
   type AuditBotStore,
+  buildCustomerAuditFromStore,
 } from './store.ts';
 
 export async function refreshCustomerAuditFromMcp(

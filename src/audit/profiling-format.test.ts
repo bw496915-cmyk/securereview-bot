@@ -1,12 +1,13 @@
 import { describe, expect, test } from 'bun:test';
+
+import { profileRowToJson } from './profiling-cli.ts';
 import {
-  PROFILE_STRING_FIELDS,
   fmtBps,
   fmtPct,
   fmtSec,
   parseProfileNumber,
+  PROFILE_STRING_FIELDS,
 } from './profiling-format.ts';
-import { profileRowToJson } from './profiling-cli.ts';
 
 describe('profiling formatting and parsing helpers', () => {
   test('formats percentages, bps and seconds with tenths rounding and -0 normalization', () => {

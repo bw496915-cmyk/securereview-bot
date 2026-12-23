@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+
 import { runOptimizeImportsShowcase } from './bun-v1.5-optimize-imports-showcase.ts';
 
 describe('Bun v1.5 optimizeImports and namespace bundling showcase', () => {

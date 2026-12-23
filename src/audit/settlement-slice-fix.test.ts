@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { ppmLegsToProfileLegs, type LegOutcome, type ProfileLeg } from './profiling-data.ts';
-import type { PpmLeg } from './ppm.ts';
-import { aggregateSlices } from './slice-analytics.ts';
-import { runSettlementOracle } from './settlement-oracle.ts';
+
 import { buildMarketContext, normalizeTickets } from './normalize.ts';
+import type { PpmLeg } from './ppm.ts';
+import { type LegOutcome, ppmLegsToProfileLegs, type ProfileLeg } from './profiling-data.ts';
+import { runSettlementOracle } from './settlement-oracle.ts';
+import { aggregateSlices } from './slice-analytics.ts';
 import type { RawBet, ReportingMetadata } from './types.ts';
 
 function profileLeg(outcome: LegOutcome, riskUsd: number, netUsd: number): ProfileLeg {

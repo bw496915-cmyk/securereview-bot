@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+
 import { runImportSuffixShowcase } from './bun-v1.5-import-suffixes.ts';
 
 describe('Bun v1.5 runtime import suffixes', () => {

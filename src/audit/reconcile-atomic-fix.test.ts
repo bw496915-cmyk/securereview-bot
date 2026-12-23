@@ -1,13 +1,14 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { utimesSync } from 'node:fs';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { writeTextAtomic } from './atomic-write.ts';
+import { createAuditOptions } from './config.ts';
+import { computeSnapshotFreshness } from './freshness.ts';
 import { loadInput } from './load.ts';
 import { runAudit } from './run.ts';
-import { createAuditOptions } from './config.ts';
-import { writeTextAtomic } from './atomic-write.ts';
-import { computeSnapshotFreshness } from './freshness.ts';
 
 const roots: string[] = [];
 async function tempDir(label: string): Promise<string> {

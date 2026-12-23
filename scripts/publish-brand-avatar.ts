@@ -1,5 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+
 import { renderAppIconImage } from '../src/audit/domain-art.ts';
 
 export function buildBrandAvatarForm(bytes: Uint8Array): FormData {

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+
 import { summarizeTextDrift } from './diff-summary.ts';
 
 describe('summarizeTextDrift (native Bun.diff)', () => {
