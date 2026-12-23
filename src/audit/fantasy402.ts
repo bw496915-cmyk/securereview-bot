@@ -2,7 +2,11 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { isPlainRecord as isRecord, toFiniteNumber as num } from '../core/coerce.ts';
+import {
+  escapeHtmlBasic,
+  isPlainRecord as isRecord,
+  toFiniteNumber as num,
+} from '../core/coerce.ts';
 import { writeTextAtomic } from './atomic-write.ts';
 import { toCsv } from './csv.ts';
 import { round2 } from './math.ts';
@@ -1208,7 +1212,7 @@ export async function saveFantasy402Bundle(dir: string, bundle: Fantasy402Bundle
 }
 
 function escHtml(value: unknown): string {
-  return str(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  return escapeHtmlBasic(str(value));
 }
 
 function moneyText(v: number): string {

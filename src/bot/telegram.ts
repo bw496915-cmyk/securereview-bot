@@ -1,3 +1,4 @@
+import { escapeHtmlBasic } from '../core/coerce.ts';
 import type {
   BotDocument,
   InlineKeyboardMarkup,
@@ -23,13 +24,7 @@ export interface TelegramBotCommand {
 }
 
 export function tgHtml(value: unknown): string {
-  const text =
-    typeof value === 'string'
-      ? value
-      : typeof value === 'number' || typeof value === 'boolean'
-        ? String(value)
-        : '';
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return escapeHtmlBasic(value);
 }
 
 export { chunkMessage } from './telegram-transport.ts';

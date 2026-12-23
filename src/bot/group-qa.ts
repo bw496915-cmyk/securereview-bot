@@ -11,6 +11,7 @@ import {
   normalizeAuditDomain,
   normalizeAuditDomainFilter,
 } from '../audit/domains.ts';
+import { escapeHtmlBasic } from '../core/coerce.ts';
 import type { AuditBotStore } from './store.ts';
 
 export type GroupQaMode = 'open' | 'mentions';
@@ -732,7 +733,7 @@ export function buildGroupConnectGuide(params: {
     for (const g of groups) {
       const marker = params.currentChatId === g.chatId ? ' (this chat)' : '';
       lines.push(
-        `• <b>${g.title.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</b>${marker} — mode <code>${g.qaMode}</code> · domain <code>${g.defaultDomain}</code> · alerts ${g.alertsEnabled ? '🔔 on' : '🔕 off'} · Q&amp;A <code>${g.questionCount}</code> · ID <code>${g.chatId}</code>`,
+        `• <b>${escapeHtmlBasic(g.title)}</b>${marker} — mode <code>${g.qaMode}</code> · domain <code>${g.defaultDomain}</code> · alerts ${g.alertsEnabled ? '🔔 on' : '🔕 off'} · Q&amp;A <code>${g.questionCount}</code> · ID <code>${g.chatId}</code>`,
       );
     }
   } else {

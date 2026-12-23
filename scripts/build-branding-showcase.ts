@@ -23,11 +23,7 @@ import { BROWSER_CSS_TARGET_CLI, compileCssForTargets } from '../src/core/browse
 import { summarizeTextDrift } from '../src/core/diff-summary.ts';
 
 function esc(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  return Bun.escapeHTML(s);
 }
 
 interface EncodedBadgeSet {

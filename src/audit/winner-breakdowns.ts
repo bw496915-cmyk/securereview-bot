@@ -1,7 +1,11 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { isPlainRecord as isRecord, toFiniteNumber as num } from '../core/coerce.ts';
+import {
+  escapeHtmlBasic,
+  isPlainRecord as isRecord,
+  toFiniteNumber as num,
+} from '../core/coerce.ts';
 import { toCsv } from './csv.ts';
 import type { Fantasy402Bundle, Fantasy402Report } from './fantasy402.ts';
 import { resolveMarketKind } from './market-registry.ts';
@@ -1025,7 +1029,7 @@ export function refreshF402OpenWinnerSlicesInStore(store: {
 }
 
 function esc(v: unknown): string {
-  return str(v).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  return escapeHtmlBasic(str(v));
 }
 
 function fmtMoney(n: number | '' | null | undefined): string {
