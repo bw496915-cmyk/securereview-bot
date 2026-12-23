@@ -9,9 +9,9 @@
 | Metric | Value |
 | --- | --- |
 | Modules scanned | 266 (176 source, 90 test) |
-| Exported symbols (incl. re-exports) | 1341 |
-| Local exported functions / classes | 626 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 359 · 100 · 99 |
+| Exported symbols (incl. re-exports) | 1344 |
+| Local exported functions / classes | 627 functions · 10 classes |
+| Exported interfaces / type aliases / consts | 361 · 100 · 99 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **3** |
@@ -309,8 +309,8 @@ _None._
 | `src/audit/brand-etag-domain-skew.test.ts` | 101 | — (total 0) | 0 / 4 | — |
 | `src/audit/brand-logo-cache.test.ts` | 87 | — (total 0) | 0 / 2 | — |
 | `src/audit/brand-logo-cache.ts` | 58 | f:3 · I:2 · K:2 (total 7) | 1 / 1 | `BRAND_LOGO_REDIS_FIELD`, `BRAND_LOGO_REDIS_KEY`, `BrandLogoRedisClient` … (+4) |
-| `src/audit/brand-sql.test.ts` | 41 | — (total 0) | 0 / 1 | — |
-| `src/audit/brand-sql.ts` | 127 | f:2 · I:2 (total 4) | 1 / 2 | `BrandAuditDbHandle`, `BrandAuditSqlRow`, `openBrandAuditDb` … (+1) |
+| `src/audit/brand-sql.test.ts` | 67 | — (total 0) | 0 / 1 | — |
+| `src/audit/brand-sql.ts` | 196 | f:3 · I:4 (total 7) | 1 / 2 | `BrandAuditChangeEvent`, `BrandAuditDbHandle`, `BrandAuditSqlRow` … (+4) |
 | `src/audit/branded.ts` | 124 | f:19 · T:17 (total 36) | 6 / 0 | `Brand` |
 | `src/audit/branding-audit.ts` | 136 | f:1 · I:2 · K:1 · R:6 (total 10) | 2 / 3 | `AccentPairDistance`, `BrandingCollisionReport`, `BrandingContrastReport` … (+5) |
 
