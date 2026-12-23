@@ -16,6 +16,12 @@
         "count": 3,
         "bytes": 4004171
       }
+    },
+    "metafileEdgeSummary": {
+      "staticCount": 251,
+      "dynamicCount": 0,
+      "bundlerOnlyCount": 0,
+      "bundlerOnlySample": []
     }
   },
   "bunVersion": "1.5.0",
@@ -23,10 +29,10 @@
     "modules": 165,
     "sourceModules": 122,
     "testModules": 43,
-    "totalExportedSymbols": 980,
-    "localFunctions": 469,
+    "totalExportedSymbols": 982,
+    "localFunctions": 470,
     "classes": 10,
-    "interfaces": 283,
+    "interfaces": 284,
     "typeAliases": 84,
     "constExports": 67,
     "brandedTypes": 16,
@@ -1113,7 +1119,18 @@
       "fanIn": 2,
       "fanOut": 8,
       "brandingSymbols": [],
-      "bundledBytes": 13311
+      "bundledBytes": 13311,
+      "metafileStaticDeps": [
+        "scripts/new-domain",
+        "src/audit/config",
+        "src/audit/domain-art",
+        "src/audit/domains",
+        "src/audit/load",
+        "src/audit/profiling-cli",
+        "src/audit/run",
+        "src/mcp/cli"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "audit-mcp-server",
@@ -1133,7 +1150,9 @@
       "fanIn": 0,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "audit-tools-cli",
@@ -1177,7 +1196,13 @@
       "fanIn": 1,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 3346
+      "bundledBytes": 3346,
+      "metafileStaticDeps": [
+        "src/audit/audit-tool-definitions",
+        "src/audit/audit-tools",
+        "src/bot/store"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "bot-cli",
@@ -1216,7 +1241,26 @@
       "fanIn": 0,
       "fanOut": 16,
       "brandingSymbols": [],
-      "bundledBytes": 34070
+      "bundledBytes": 34070,
+      "metafileStaticDeps": [
+        "src/audit/config",
+        "src/audit/customer-audit",
+        "src/audit/fantasy402",
+        "src/audit/run",
+        "src/bot/audit-handlers",
+        "src/bot/audit-telegram",
+        "src/bot/automation",
+        "src/bot/customer-audit-service",
+        "src/bot/export-bundle",
+        "src/bot/format-fantasy402",
+        "src/bot/group-qa",
+        "src/bot/instance-lock",
+        "src/bot/mcp-commands",
+        "src/bot/store",
+        "src/bot/webapp",
+        "src/mcp/cloudflare-audit"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "bot",
@@ -1237,7 +1281,9 @@
       "fanIn": 0,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "index.test",
@@ -1259,7 +1305,9 @@
       "fanIn": 0,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "index",
@@ -1455,7 +1503,9 @@
         "ResolvedDomainBranding",
         "getDomainBranding"
       ],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "mcp-cli",
@@ -1475,7 +1525,9 @@
       "fanIn": 0,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "scripts/benchmark",
@@ -1541,14 +1593,16 @@
       "fanIn": 0,
       "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "scripts/build-module-map.test",
       "path": "scripts/build-module-map.test.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 211,
+      "lineCount": 241,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -1563,14 +1617,16 @@
       "fanIn": 0,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "scripts/build-module-map",
       "path": "scripts/build-module-map.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 1148,
+      "lineCount": 1235,
       "isTest": false,
       "exportNames": [
         "ArtifactKind",
@@ -1580,6 +1636,7 @@
         "CycleGroup",
         "HelperDuplication",
         "MapSummary",
+        "MetafileLocalEdge",
         "ModuleMapFiles",
         "ModuleRecord",
         "ModuleSymbol",
@@ -1587,6 +1644,7 @@
         "checkModuleMapDrift",
         "classifyImports",
         "classifyModuleSymbols",
+        "collectMetafileLocalEdges",
         "extractTypeOnlyExportNames",
         "findCaseInsensitiveCollisions",
         "findCycles",
@@ -1638,6 +1696,11 @@
           "isTypeOnly": true
         },
         {
+          "name": "MetafileLocalEdge",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
           "name": "ModuleMapFiles",
           "kind": "type",
           "isTypeOnly": true
@@ -1669,6 +1732,11 @@
         },
         {
           "name": "classifyModuleSymbols",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "collectMetafileLocalEdges",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -1757,7 +1825,9 @@
         "isExecutableJsArtifact",
         "summarizeArtifactKinds"
       ],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "scripts/check-coverage.test",
@@ -1779,7 +1849,9 @@
       "fanIn": 0,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "scripts/check-coverage",
@@ -1831,7 +1903,9 @@
       "fanIn": 1,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "scripts/cloudflare/bookdeskops-mcp.worker.test",
@@ -1852,7 +1926,9 @@
       "fanIn": 0,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "scripts/configure-telegram-bot",
@@ -1874,7 +1950,9 @@
       "fanIn": 0,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "scripts/new-domain",
@@ -1949,7 +2027,11 @@
       "brandingSymbols": [
         "buildScaffoldBranding"
       ],
-      "bundledBytes": 12331
+      "bundledBytes": 12331,
+      "metafileStaticDeps": [
+        "src/audit/domain-adapters/types"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "scripts/pack-module-map",
@@ -1986,7 +2068,9 @@
       "fanIn": 1,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "scripts/publish-brand-avatar.test",
@@ -2008,7 +2092,9 @@
       "fanIn": 0,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "scripts/publish-brand-avatar",
@@ -2048,7 +2134,9 @@
         "buildBrandAvatarForm",
         "publishBrandAvatar"
       ],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "scripts/publish-module-map-r2",
@@ -2071,7 +2159,9 @@
       "fanIn": 0,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/audit-tool-definitions",
@@ -2139,7 +2229,9 @@
       "fanIn": 6,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 126408
+      "bundledBytes": 126408,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/audit-tools.test",
@@ -2171,7 +2263,9 @@
       "fanIn": 0,
       "fanOut": 8,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/audit-tools",
@@ -2325,7 +2419,23 @@
       "fanIn": 14,
       "fanOut": 13,
       "brandingSymbols": [],
-      "bundledBytes": 254187
+      "bundledBytes": 254187,
+      "metafileStaticDeps": [
+        "src/audit/audit-tool-definitions",
+        "src/audit/customer-audit",
+        "src/audit/domains",
+        "src/audit/linkage",
+        "src/audit/lookalikes-tool",
+        "src/audit/policy",
+        "src/audit/profiling-engine",
+        "src/audit/slice-analytics",
+        "src/bot/player-explainer",
+        "src/bot/store",
+        "src/core/coerce",
+        "src/mcp/cloudflare-audit",
+        "src/mcp/manager-tools-session"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/audit.test",
@@ -2376,7 +2486,9 @@
       "fanIn": 0,
       "fanOut": 27,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/betlog-meta",
@@ -2471,7 +2583,12 @@
       "fanIn": 3,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 79542
+      "bundledBytes": 79542,
+      "metafileStaticDeps": [
+        "src/audit/math",
+        "src/audit/scoring"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/branded",
@@ -2725,7 +2842,9 @@
       "brandingSymbols": [
         "Brand"
       ],
-      "bundledBytes": 3528
+      "bundledBytes": 3528,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/checks",
@@ -2757,7 +2876,9 @@
       "fanIn": 2,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 15624
+      "bundledBytes": 15624,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/cluster-id",
@@ -2887,7 +3008,9 @@
       "fanIn": 7,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 15696
+      "bundledBytes": 15696,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/clv",
@@ -2952,7 +3075,12 @@
       "fanIn": 3,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 15269
+      "bundledBytes": 15269,
+      "metafileStaticDeps": [
+        "src/audit/math",
+        "src/audit/scoring"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/config",
@@ -2984,7 +3112,9 @@
       "fanIn": 6,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 654
+      "bundledBytes": 654,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/csv",
@@ -3010,7 +3140,9 @@
       "fanIn": 6,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 2223
+      "bundledBytes": 2223,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/customer-audit.test",
@@ -3037,7 +3169,9 @@
       "fanIn": 0,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/customer-audit",
@@ -3192,7 +3326,14 @@
       "fanIn": 10,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 89670
+      "bundledBytes": 89670,
+      "metafileStaticDeps": [
+        "src/audit/csv",
+        "src/audit/fantasy402",
+        "src/core/coerce",
+        "src/mcp/client"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/domain-adapters.test",
@@ -3220,7 +3361,9 @@
       "fanIn": 0,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/domain-adapters/fantasy402",
@@ -3248,7 +3391,11 @@
       "fanIn": 1,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 18039
+      "bundledBytes": 18039,
+      "metafileStaticDeps": [
+        "src/audit/domain-adapters/types"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/domain-adapters/gsbuilder",
@@ -3276,7 +3423,11 @@
       "fanIn": 1,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 13146
+      "bundledBytes": 13146,
+      "metafileStaticDeps": [
+        "src/audit/domain-adapters/types"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/domain-adapters/gslive",
@@ -3305,7 +3456,12 @@
       "fanIn": 1,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 14844
+      "bundledBytes": 14844,
+      "metafileStaticDeps": [
+        "src/audit/domain-adapters/types",
+        "src/audit/scoring"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/domain-adapters/types",
@@ -3426,7 +3582,9 @@
         "ResolvedDomainBranding",
         "isHexColor"
       ],
-      "bundledBytes": 912
+      "bundledBytes": 912,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/domain-art.test",
@@ -3451,7 +3609,9 @@
       "fanIn": 0,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/domain-art",
@@ -3546,7 +3706,11 @@
         "clampBrandImageSize",
         "renderAppIconImage"
       ],
-      "bundledBytes": 24962
+      "bundledBytes": 24962,
+      "metafileStaticDeps": [
+        "src/audit/domains"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/domain-branding.test",
@@ -3571,7 +3735,9 @@
       "fanIn": 0,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/domains",
@@ -3814,7 +3980,14 @@
         "isHexColor",
         "resolveDomainBranding"
       ],
-      "bundledBytes": 13695
+      "bundledBytes": 13695,
+      "metafileStaticDeps": [
+        "src/audit/domain-adapters/fantasy402",
+        "src/audit/domain-adapters/gsbuilder",
+        "src/audit/domain-adapters/gslive",
+        "src/audit/domain-adapters/types"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/evidence",
@@ -3861,7 +4034,12 @@
       "fanIn": 2,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 10766
+      "bundledBytes": 10766,
+      "metafileStaticDeps": [
+        "src/audit/math",
+        "src/audit/scoring"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/extra-checks",
@@ -3953,7 +4131,9 @@
       "fanIn": 2,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 26982
+      "bundledBytes": 26982,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/fantasy402.test",
@@ -3980,7 +4160,9 @@
       "fanIn": 0,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/fantasy402",
@@ -4151,7 +4333,12 @@
       "fanIn": 13,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 108915
+      "bundledBytes": 108915,
+      "metafileStaticDeps": [
+        "src/audit/csv",
+        "src/core/coerce"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/forensics",
@@ -4211,7 +4398,13 @@
       "fanIn": 2,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 25462
+      "bundledBytes": 25462,
+      "metafileStaticDeps": [
+        "src/audit/linkage",
+        "src/audit/math",
+        "src/audit/scoring"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/html",
@@ -4273,7 +4466,15 @@
       "fanIn": 7,
       "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 731412
+      "bundledBytes": 731412,
+      "metafileStaticDeps": [
+        "src/audit/branded",
+        "src/audit/domains",
+        "src/audit/math",
+        "src/audit/patterns",
+        "src/audit/sport-league"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/linkage",
@@ -4357,7 +4558,13 @@
       "fanIn": 6,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 55422
+      "bundledBytes": 55422,
+      "metafileStaticDeps": [
+        "src/audit/cluster-id",
+        "src/audit/math",
+        "src/audit/scoring"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/load",
@@ -4401,7 +4608,12 @@
       "fanIn": 6,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 58263
+      "bundledBytes": 58263,
+      "metafileStaticDeps": [
+        "src/audit/domains",
+        "src/core/coerce"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/lookalikes-mcp.test",
@@ -4432,7 +4644,9 @@
       "fanIn": 0,
       "fanOut": 7,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/lookalikes-tool",
@@ -4537,7 +4751,14 @@
       "brandingSymbols": [
         "RoiConfidenceInterval"
       ],
-      "bundledBytes": 46641
+      "bundledBytes": 46641,
+      "metafileStaticDeps": [
+        "src/audit/branded",
+        "src/audit/lookalikes",
+        "src/audit/pattern-variants",
+        "src/core/coerce"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/lookalikes",
@@ -4596,7 +4817,12 @@
       "fanIn": 5,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 26517
+      "bundledBytes": 26517,
+      "metafileStaticDeps": [
+        "src/audit/branded",
+        "src/core/coerce"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/market-registry",
@@ -4652,7 +4878,9 @@
       "fanIn": 6,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 46704
+      "bundledBytes": 46704,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/math",
@@ -4708,7 +4936,9 @@
       "fanIn": 16,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 4098
+      "bundledBytes": 4098,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/microstructure",
@@ -4768,7 +4998,13 @@
       "fanIn": 3,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 26140
+      "bundledBytes": 26140,
+      "metafileStaticDeps": [
+        "src/audit/cluster-id",
+        "src/audit/math",
+        "src/audit/scoring"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/normalize",
@@ -4838,7 +5074,11 @@
       "fanIn": 5,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 64638
+      "bundledBytes": 64638,
+      "metafileStaticDeps": [
+        "src/audit/market-registry"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/pattern-scope-regression.test",
@@ -4871,7 +5111,9 @@
       "fanIn": 0,
       "fanOut": 9,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/pattern-variants",
@@ -4939,7 +5181,9 @@
       "fanIn": 3,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 14337
+      "bundledBytes": 14337,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/patterns",
@@ -5023,7 +5267,13 @@
       "fanIn": 5,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 75667
+      "bundledBytes": 75667,
+      "metafileStaticDeps": [
+        "src/audit/linkage",
+        "src/audit/math",
+        "src/audit/scoring"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/policy.test",
@@ -5052,7 +5302,9 @@
       "fanIn": 0,
       "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/policy",
@@ -5144,7 +5396,9 @@
       "fanIn": 7,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 18393
+      "bundledBytes": 18393,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/ppm-html",
@@ -5180,7 +5434,13 @@
       "fanIn": 2,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 182772
+      "bundledBytes": 182772,
+      "metafileStaticDeps": [
+        "src/audit/domains",
+        "src/audit/html",
+        "src/audit/math"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/ppm",
@@ -5322,7 +5582,14 @@
       "fanIn": 6,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 201507
+      "bundledBytes": 201507,
+      "metafileStaticDeps": [
+        "src/audit/cluster-id",
+        "src/audit/linkage",
+        "src/audit/market-registry",
+        "src/audit/math"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/predictor",
@@ -5446,7 +5713,11 @@
       "fanIn": 2,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 35782
+      "bundledBytes": 35782,
+      "metafileStaticDeps": [
+        "src/audit/math"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/profiling-cli",
@@ -5497,7 +5768,14 @@
       "fanIn": 2,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 15435
+      "bundledBytes": 15435,
+      "metafileStaticDeps": [
+        "src/audit/audit-tools",
+        "src/audit/lookalikes",
+        "src/audit/slice-analytics",
+        "src/bot/store"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/profiling-data",
@@ -5688,7 +5966,13 @@
       "fanIn": 8,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 48969
+      "bundledBytes": 48969,
+      "metafileStaticDeps": [
+        "src/audit/market-registry",
+        "src/audit/ppm",
+        "src/core/coerce"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/profiling-engine",
@@ -5872,7 +6156,20 @@
       "fanIn": 6,
       "fanOut": 10,
       "brandingSymbols": [],
-      "bundledBytes": 78735
+      "bundledBytes": 78735,
+      "metafileStaticDeps": [
+        "src/audit/clv",
+        "src/audit/customer-audit",
+        "src/audit/fantasy402",
+        "src/audit/load",
+        "src/audit/normalize",
+        "src/audit/ppm",
+        "src/audit/profiling-data",
+        "src/audit/slice-analytics",
+        "src/core/coerce",
+        "src/mcp/client"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/profiling-output",
@@ -5940,7 +6237,12 @@
       "fanIn": 2,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 16392
+      "bundledBytes": 16392,
+      "metafileStaticDeps": [
+        "src/audit/csv",
+        "src/audit/profiling-data"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/profiling.test",
@@ -5975,7 +6277,9 @@
       "fanIn": 0,
       "fanOut": 11,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/reconcile",
@@ -6015,7 +6319,11 @@
       "fanIn": 2,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 15274
+      "bundledBytes": 15274,
+      "metafileStaticDeps": [
+        "src/audit/reconciliation-basis"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/reconciliation-basis",
@@ -6059,7 +6367,9 @@
       "fanIn": 3,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 1098
+      "bundledBytes": 1098,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/reconciliation-diagnostics",
@@ -6099,7 +6409,11 @@
       "fanIn": 2,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 12066
+      "bundledBytes": 12066,
+      "metafileStaticDeps": [
+        "src/audit/reconciliation-basis"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/regression.test",
@@ -6126,7 +6440,9 @@
       "fanIn": 0,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/replay",
@@ -6192,7 +6508,13 @@
       "fanIn": 2,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 16082
+      "bundledBytes": 16082,
+      "metafileStaticDeps": [
+        "src/audit/math",
+        "src/audit/patterns",
+        "src/audit/scoring"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/report",
@@ -6236,7 +6558,18 @@
       "fanIn": 2,
       "fanOut": 8,
       "brandingSymbols": [],
-      "bundledBytes": 81222
+      "bundledBytes": 81222,
+      "metafileStaticDeps": [
+        "src/audit/csv",
+        "src/audit/customer-audit",
+        "src/audit/fantasy402",
+        "src/audit/html",
+        "src/audit/math",
+        "src/audit/ppm-html",
+        "src/audit/profiling-output",
+        "src/audit/winner-breakdowns"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/run",
@@ -6291,7 +6624,38 @@
       "fanIn": 6,
       "fanOut": 28,
       "brandingSymbols": [],
-      "bundledBytes": 31130
+      "bundledBytes": 31130,
+      "metafileStaticDeps": [
+        "src/audit/betlog-meta",
+        "src/audit/checks",
+        "src/audit/clv",
+        "src/audit/customer-audit",
+        "src/audit/domains",
+        "src/audit/evidence",
+        "src/audit/extra-checks",
+        "src/audit/fantasy402",
+        "src/audit/forensics",
+        "src/audit/linkage",
+        "src/audit/load",
+        "src/audit/market-registry",
+        "src/audit/microstructure",
+        "src/audit/normalize",
+        "src/audit/patterns",
+        "src/audit/ppm",
+        "src/audit/predictor",
+        "src/audit/profiling-data",
+        "src/audit/profiling-engine",
+        "src/audit/reconcile",
+        "src/audit/reconciliation-diagnostics",
+        "src/audit/replay",
+        "src/audit/report",
+        "src/audit/scoring",
+        "src/audit/settlement-oracle",
+        "src/audit/statistics",
+        "src/audit/summary-reconciliation",
+        "src/audit/winner-breakdowns"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/scoring",
@@ -6337,7 +6701,11 @@
       "fanIn": 14,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 35145
+      "bundledBytes": 35145,
+      "metafileStaticDeps": [
+        "src/audit/math"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/settlement-oracle",
@@ -6387,7 +6755,9 @@
       "fanIn": 2,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 41780
+      "bundledBytes": 41780,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/slice-analytics",
@@ -6529,7 +6899,11 @@
       "fanIn": 7,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 69282
+      "bundledBytes": 69282,
+      "metafileStaticDeps": [
+        "src/audit/profiling-data"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/sport-league",
@@ -6567,7 +6941,9 @@
       "fanIn": 2,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 4404
+      "bundledBytes": 4404,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/statistics",
@@ -6614,7 +6990,12 @@
       "fanIn": 2,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 8226
+      "bundledBytes": 8226,
+      "metafileStaticDeps": [
+        "src/audit/math",
+        "src/audit/scoring"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/summary-reconciliation",
@@ -6654,7 +7035,11 @@
       "fanIn": 2,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 13846
+      "bundledBytes": 13846,
+      "metafileStaticDeps": [
+        "src/audit/reconciliation-basis"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/types",
@@ -6830,7 +7215,9 @@
       "fanIn": 0,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/audit/winner-breakdowns",
@@ -6978,7 +7365,14 @@
       "fanIn": 5,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 106974
+      "bundledBytes": 106974,
+      "metafileStaticDeps": [
+        "src/audit/csv",
+        "src/audit/market-registry",
+        "src/audit/scoring",
+        "src/core/coerce"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/audit-bot.test",
@@ -7006,7 +7400,9 @@
       "fanIn": 0,
       "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/audit-commands",
@@ -7049,7 +7445,9 @@
       "fanIn": 3,
       "fanOut": 10,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/audit-handlers",
@@ -7152,7 +7550,23 @@
       "fanIn": 17,
       "fanOut": 13,
       "brandingSymbols": [],
-      "bundledBytes": 144902
+      "bundledBytes": 144902,
+      "metafileStaticDeps": [
+        "src/audit/cluster-id",
+        "src/audit/domains",
+        "src/bot/commands",
+        "src/bot/format-anomalies",
+        "src/bot/format-customer-audit",
+        "src/bot/format-fantasy402",
+        "src/bot/format-policy",
+        "src/bot/format-profiling",
+        "src/bot/format-winners",
+        "src/bot/group-qa",
+        "src/bot/mcp-commands",
+        "src/bot/player-explainer",
+        "src/core/coerce"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/audit-telegram",
@@ -7193,7 +7607,12 @@
       "fanIn": 4,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [
+        "src/bot/telegram-client",
+        "src/bot/telegram-transport"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/audit-workspace",
@@ -7245,7 +7664,9 @@
       "fanIn": 2,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/automation-formats.test",
@@ -7269,7 +7690,9 @@
       "fanIn": 0,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/automation-telegram-client",
@@ -7315,7 +7738,9 @@
       "fanIn": 2,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/automation.test",
@@ -7338,7 +7763,9 @@
       "fanIn": 0,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/automation",
@@ -7455,7 +7882,12 @@
       "fanIn": 4,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 966
+      "bundledBytes": 966,
+      "metafileStaticDeps": [
+        "src/audit/load",
+        "src/bot/branding"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/bot-types",
@@ -7505,7 +7937,9 @@
       "fanIn": 0,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/bot-ui",
@@ -7601,7 +8035,9 @@
       "brandingSymbols": [
         "startKeyboard"
       ],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/bot.test",
@@ -7624,7 +8060,9 @@
       "fanIn": 0,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/branding",
@@ -7720,7 +8158,9 @@
         "brandFooter",
         "brandMessage"
       ],
-      "bundledBytes": 1131
+      "bundledBytes": 1131,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/commands",
@@ -7748,7 +8188,11 @@
       "fanIn": 2,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 5424
+      "bundledBytes": 5424,
+      "metafileStaticDeps": [
+        "src/audit/domains"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/connections.test",
@@ -7771,7 +8215,9 @@
       "fanIn": 0,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/customer-audit-bot.test",
@@ -7805,7 +8251,9 @@
       "fanIn": 0,
       "fanOut": 9,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/customer-audit-service",
@@ -7848,7 +8296,14 @@
       "fanIn": 2,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 1159
+      "bundledBytes": 1159,
+      "metafileStaticDeps": [
+        "src/audit/customer-audit",
+        "src/audit/profiling-data",
+        "src/audit/profiling-engine",
+        "src/bot/store"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/enhancements.test",
@@ -7881,7 +8336,9 @@
       "fanIn": 0,
       "fanOut": 8,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/export-bundle",
@@ -7928,7 +8385,9 @@
       "fanIn": 4,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 1278
+      "bundledBytes": 1278,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/fail-fast.test",
@@ -7955,7 +8414,9 @@
       "fanIn": 0,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/fantasy402-bot.test",
@@ -7986,7 +8447,9 @@
       "fanIn": 0,
       "fanOut": 7,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/format-anomalies",
@@ -8027,7 +8490,12 @@
       "fanIn": 2,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 9698
+      "bundledBytes": 9698,
+      "metafileStaticDeps": [
+        "src/audit/audit-tools",
+        "src/core/coerce"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/format-customer-audit",
@@ -8057,7 +8525,13 @@
       "fanIn": 3,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 25099
+      "bundledBytes": 25099,
+      "metafileStaticDeps": [
+        "src/audit/customer-audit",
+        "src/audit/policy",
+        "src/core/coerce"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/format-fantasy402",
@@ -8105,7 +8579,13 @@
       "fanIn": 3,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 27225
+      "bundledBytes": 27225,
+      "metafileStaticDeps": [
+        "src/audit/domains",
+        "src/core/coerce",
+        "src/mcp/registry"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/format-markets",
@@ -8165,7 +8645,9 @@
       "fanIn": 3,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/format-models",
@@ -8212,7 +8694,9 @@
       "fanIn": 1,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/format-network",
@@ -8256,7 +8740,9 @@
       "fanIn": 1,
       "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/format-platforms",
@@ -8303,7 +8789,9 @@
       "fanIn": 1,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/format-player",
@@ -8338,7 +8826,9 @@
       "fanIn": 3,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/format-policy",
@@ -8369,7 +8859,14 @@
       "fanIn": 1,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 4833
+      "bundledBytes": 4833,
+      "metafileStaticDeps": [
+        "src/audit/audit-tools",
+        "src/audit/policy",
+        "src/bot/format-customer-audit",
+        "src/core/coerce"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/format-profiling",
@@ -8413,7 +8910,15 @@
       "fanIn": 1,
       "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 35527
+      "bundledBytes": 35527,
+      "metafileStaticDeps": [
+        "src/audit/lookalikes",
+        "src/audit/profiling-engine",
+        "src/audit/slice-analytics",
+        "src/bot/store",
+        "src/core/coerce"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/format-summary",
@@ -8466,7 +8971,9 @@
       "fanIn": 3,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/format-winners",
@@ -8495,7 +9002,12 @@
       "fanIn": 1,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 14783
+      "bundledBytes": 14783,
+      "metafileStaticDeps": [
+        "src/audit/winner-breakdowns",
+        "src/core/coerce"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/group-qa",
@@ -8630,7 +9142,12 @@
       "fanIn": 7,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 22023
+      "bundledBytes": 22023,
+      "metafileStaticDeps": [
+        "src/audit/cluster-id",
+        "src/audit/domains"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/handlers",
@@ -8700,7 +9217,9 @@
       "fanIn": 0,
       "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/instance-lock.test",
@@ -8725,7 +9244,9 @@
       "fanIn": 0,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/instance-lock",
@@ -8833,7 +9354,9 @@
       "fanIn": 3,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 11108
+      "bundledBytes": 11108,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/mcp-bot.test",
@@ -8858,7 +9381,9 @@
       "fanIn": 0,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/mcp-commands",
@@ -8934,7 +9459,15 @@
       "fanIn": 6,
       "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 34548
+      "bundledBytes": 34548,
+      "metafileStaticDeps": [
+        "src/bot/branding",
+        "src/bot/store",
+        "src/mcp/client",
+        "src/mcp/cloudflare-audit",
+        "src/mcp/registry"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/miniapp-html",
@@ -8960,7 +9493,9 @@
       "fanIn": 1,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 108201
+      "bundledBytes": 108201,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/player-explainer",
@@ -9007,7 +9542,12 @@
       "fanIn": 4,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 61702
+      "bundledBytes": 61702,
+      "metafileStaticDeps": [
+        "src/audit/fantasy402",
+        "src/core/coerce"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/policy-bot.test",
@@ -9035,7 +9575,9 @@
       "fanIn": 0,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/profile-power.test",
@@ -9063,7 +9605,9 @@
       "fanIn": 0,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/profiling-bot.test",
@@ -9089,7 +9633,9 @@
       "fanIn": 0,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/quick-batch.test",
@@ -9119,7 +9665,9 @@
       "fanIn": 0,
       "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/snapshot-store.test",
@@ -9144,7 +9692,9 @@
       "fanIn": 0,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/snapshot-store",
@@ -9192,7 +9742,9 @@
       "fanIn": 2,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/store",
@@ -9325,7 +9877,16 @@
       "fanIn": 29,
       "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 67121
+      "bundledBytes": 67121,
+      "metafileStaticDeps": [
+        "src/audit/customer-audit",
+        "src/audit/domains",
+        "src/audit/html",
+        "src/audit/profiling-engine",
+        "src/audit/winner-breakdowns",
+        "src/bot/snapshot-store"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/telegram-bot",
@@ -9367,7 +9928,9 @@
       "brandingSymbols": [
         "startTelegramBot"
       ],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/telegram-client",
@@ -9463,7 +10026,11 @@
       "fanIn": 2,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 4045
+      "bundledBytes": 4045,
+      "metafileStaticDeps": [
+        "src/bot/telegram-transport"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/telegram-transport.test",
@@ -9492,7 +10059,9 @@
       "fanIn": 0,
       "fanOut": 8,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/telegram-transport",
@@ -9536,7 +10105,9 @@
       "fanIn": 5,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 2365
+      "bundledBytes": 2365,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/telegram",
@@ -9630,7 +10201,9 @@
       "fanIn": 1,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/webapp",
@@ -9711,7 +10284,26 @@
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 62691
+      "bundledBytes": 62691,
+      "metafileStaticDeps": [
+        "src/audit/audit-tool-definitions",
+        "src/audit/audit-tools",
+        "src/audit/domain-art",
+        "src/audit/domains",
+        "src/audit/html",
+        "src/audit/lookalikes",
+        "src/audit/policy",
+        "src/audit/profiling-data",
+        "src/bot/audit-handlers",
+        "src/bot/export-bundle",
+        "src/bot/miniapp-html",
+        "src/bot/player-explainer",
+        "src/bot/store",
+        "src/mcp/client",
+        "src/mcp/cloudflare-audit",
+        "src/mcp/registry"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/bot/winner-breakdowns.test",
@@ -9743,7 +10335,9 @@
       "fanIn": 0,
       "fanOut": 7,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/core/__glob_fixtures__/alpha",
@@ -9781,7 +10375,9 @@
       "fanIn": 0,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/core/__glob_fixtures__/beta",
@@ -9819,7 +10415,9 @@
       "fanIn": 0,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/core/__glob_fixtures__/sidefx/probe",
@@ -9845,7 +10443,9 @@
       "fanIn": 0,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/core/__glob_fixtures__/sub/gamma",
@@ -9877,7 +10477,9 @@
       "fanIn": 0,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/core/artifact-provenance.test",
@@ -9903,7 +10505,9 @@
       "fanIn": 0,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/core/artifact-provenance",
@@ -9982,7 +10586,9 @@
         "ArtifactProvenanceInfo",
         "buildArtifactTarGz"
       ],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/core/coerce.test",
@@ -10004,7 +10610,9 @@
       "fanIn": 0,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/core/coerce",
@@ -10042,7 +10650,9 @@
       "fanIn": 22,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 1392
+      "bundledBytes": 1392,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/core/r2-cas-publish",
@@ -10092,7 +10702,9 @@
       "fanIn": 2,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/core/static-glob.test",
@@ -10119,7 +10731,9 @@
       "fanIn": 0,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/core/static-glob",
@@ -10175,7 +10789,9 @@
       "fanIn": 1,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/core/transpile.test",
@@ -10197,7 +10813,9 @@
       "fanIn": 0,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/core/transpile",
@@ -10235,7 +10853,9 @@
       "fanIn": 2,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/mcp/__fixtures__/mcp-stdio-fixture",
@@ -10255,7 +10875,9 @@
       "fanIn": 0,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/mcp/audit-server.test",
@@ -10283,7 +10905,9 @@
       "fanIn": 0,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/mcp/audit-server",
@@ -10356,7 +10980,9 @@
       "brandingSymbols": [
         "startAuditMcpStdioServer"
       ],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/mcp/cli",
@@ -10398,7 +11024,13 @@
       "fanIn": 4,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 14182
+      "bundledBytes": 14182,
+      "metafileStaticDeps": [
+        "src/mcp/client",
+        "src/mcp/cloudflare-audit",
+        "src/mcp/registry"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/mcp/client",
@@ -10693,7 +11325,12 @@
       "brandingSymbols": [
         "readDeepWikiContents"
       ],
-      "bundledBytes": 66633
+      "bundledBytes": 66633,
+      "metafileStaticDeps": [
+        "src/core/coerce",
+        "src/mcp/registry"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/mcp/cloudflare-audit",
@@ -10865,7 +11502,13 @@
       "fanIn": 7,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 94469
+      "bundledBytes": 94469,
+      "metafileStaticDeps": [
+        "src/core/coerce",
+        "src/mcp/client",
+        "src/mcp/registry"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/mcp/manager-tools-session",
@@ -10938,7 +11581,14 @@
       "fanIn": 1,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 20229
+      "bundledBytes": 20229,
+      "metafileStaticDeps": [
+        "src/audit/domains",
+        "src/audit/lookalikes",
+        "src/audit/slice-analytics",
+        "src/bot/store"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/mcp/mcp-integrations.test",
@@ -10966,7 +11616,9 @@
       "fanIn": 0,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/mcp/mcp.test",
@@ -10992,7 +11644,9 @@
       "fanIn": 0,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/mcp/registry",
@@ -11056,7 +11710,11 @@
       "fanIn": 8,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 47700
+      "bundledBytes": 47700,
+      "metafileStaticDeps": [
+        "src/core/coerce"
+      ],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/mcp/types",
@@ -11136,7 +11794,9 @@
       "fanIn": 0,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     },
     {
       "id": "src/test-support/test-store",
@@ -11181,7 +11841,9 @@
       "fanIn": 9,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 0
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
     }
   ],
   "proposedMoves": [

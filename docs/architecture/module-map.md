@@ -9,9 +9,9 @@
 | Metric | Value |
 | --- | --- |
 | Modules scanned | 165 (122 source, 43 test) |
-| Exported symbols (incl. re-exports) | 980 |
-| Local exported functions / classes | 469 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 283 · 84 · 67 |
+| Exported symbols (incl. re-exports) | 982 |
+| Local exported functions / classes | 470 functions · 10 classes |
+| Exported interfaces / type aliases / consts | 284 · 84 · 67 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **12** |
@@ -298,8 +298,8 @@ _None._
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
 | `scripts/benchmark.ts` | 327 | f:3 · I:1 · T:1 · K:1 (total 6) | 0 / 5 | — |
-| `scripts/build-module-map.test.ts` | 211 | — (total 0) | 0 / 1 | — |
-| `scripts/build-module-map.ts` | 1148 | f:16 · I:7 · T:4 (total 27) | 1 / 3 | `ArtifactKind`, `ArtifactKindSummary`, `isExecutableJsArtifact` … (+1) |
+| `scripts/build-module-map.test.ts` | 241 | — (total 0) | 0 / 1 | — |
+| `scripts/build-module-map.ts` | 1235 | f:17 · I:8 · T:4 (total 29) | 1 / 3 | `ArtifactKind`, `ArtifactKindSummary`, `isExecutableJsArtifact` … (+1) |
 | `scripts/check-coverage.test.ts` | 37 | — (total 0) | 0 / 1 | — |
 | `scripts/check-coverage.ts` | 96 | f:3 · I:2 (total 5) | 1 / 0 | — |
 | `scripts/cloudflare/bookdeskops-mcp.worker.test.ts` | 273 | — (total 0) | 0 / 0 | — |

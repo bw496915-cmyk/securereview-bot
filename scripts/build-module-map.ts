@@ -29,6 +29,8 @@ export interface ModuleRecord {
   fanIn: number;
   fanOut: number;
   bundledBytes?: number;
+  metafileStaticDeps?: string[];
+  metafileDynamicDeps?: string[];
   brandingSymbols: string[];
 }
 
@@ -764,6 +766,7 @@ const bw = DATA.modules.filter(m => (m.bundledBytes || 0) > 0).sort((a,b) => b.b
 const maxB = bw.length ? bw[0].bundledBytes : 1;
 document.getElementById('bundleOverlay').innerHTML = '<h3>Bundle byte-weight overlay (executable JS: entry-point / chunk)</h3><p class="sub">Sum of bytesInOutput across bot-cli, audit-cli, audit-tools-cli — highlights heavy modules</p>' + bw.map(m => { const w = Math.max(1, Math.round(m.bundledBytes / maxB * 100)); return '<div style="margin:6px 0"><code>'+esc(m.path)+'</code> <b>'+m.bundledBytes.toLocaleString()+' B</b><div style="height:5px;background:#22c55e;width:'+w+'%;max-width:100%;border-radius:4px"></div></div>'; }).join('');
 document.getElementById('bundleOverlay').innerHTML += '<div>' + Object.entries(DATA.bundleOverlay.kindSummary || {}).map(function(e){ return '<span class="pill">'+e[0]+': '+e[1].count+' files</span>'; }).join('') + '</div>';
+if (DATA.bundleOverlay.metafileEdgeSummary) { const ms = DATA.bundleOverlay.metafileEdgeSummary; document.getElementById('bundleOverlay').innerHTML += '<p class="sub">Bundler metafile local edges (resolves import.meta.glob expansions): <b>'+ms.staticCount+'</b> static import / <b>'+ms.dynamicCount+'</b> dynamic-import · edges beyond source Transpiler.scan: <b>'+ms.bundlerOnlyCount+'</b></p>' + ms.bundlerOnlySample.map(function(e){ return '<div><code>'+esc(e.fromId)+'</code> → <code>'+esc(e.toId)+'</code> <span class="pill">'+e.kind+'</span></div>'; }).join(''); }
 const layers = {};
 for (const m of DATA.modules) { (layers[m.layer] = layers[m.layer] || []).push(m); }
 document.getElementById('layerCards').innerHTML = Object.entries(layers).sort().map(([l, list]) =>
@@ -817,6 +820,62 @@ export type ModuleMapFiles = Record<
   'module-map.json' | 'module-map.md' | 'module-map.html' | 'manifest.json',
   Uint8Array
 >;
+
+export interface MetafileLocalEdge {
+  fromId: string;
+  toId: string;
+  kind: 'static' | 'dynamic';
+}
+
+/**
+ * Extracts bundler-resolved local dependency edges from `Bun.build({ metafile: true })` inputs.
+ * Unlike source-only `Transpiler.scan()`, these include edges expanded from `import.meta.glob(...)`:
+ * `eager: true` expansions appear as `import-statement` and `eager: false` as `dynamic-import` edges.
+ */
+export function collectMetafileLocalEdges(
+  inputs: Bun.BuildMetafile['inputs'],
+  rootDir: string,
+  knownIds: ReadonlySet<string>,
+  cwd: string = process.cwd(),
+): MetafileLocalEdge[] {
+  const rootAbs = resolve(rootDir);
+  const idByAbsTs = new Map<string, string>();
+  for (const id of knownIds) {
+    idByAbsTs.set(toPosix(resolve(rootAbs, id + '.ts')), id);
+  }
+  const toLocalId = (p: string): string | null => idByAbsTs.get(toPosix(resolve(cwd, p))) ?? null;
+
+  const seen = new Set<string>();
+  const out: MetafileLocalEdge[] = [];
+  for (const [fromPath, entry] of Object.entries(inputs)) {
+    const fromId = toLocalId(fromPath);
+    if (!fromId) continue;
+    for (const imp of entry.imports) {
+      if (imp.external) continue;
+      const edgeKind: 'static' | 'dynamic' | null =
+        imp.kind === 'dynamic-import'
+          ? 'dynamic'
+          : imp.kind === 'import-statement' ||
+              imp.kind === 'require-call' ||
+              imp.kind === 'require-resolve'
+            ? 'static'
+            : null;
+      if (!edgeKind) continue;
+      const toId = toLocalId(imp.path);
+      if (!toId || toId === fromId) continue;
+      const dedupeKey = `${fromId} ${edgeKind} ${toId}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      out.push({ fromId, toId, kind: edgeKind });
+    }
+  }
+  return out.sort(
+    (a, b) =>
+      a.fromId.localeCompare(b.fromId) ||
+      a.kind.localeCompare(b.kind) ||
+      a.toId.localeCompare(b.toId),
+  );
+}
 
 export type ArtifactKind = Bun.BuildArtifact['kind'];
 export type ArtifactKindSummary = Partial<Record<ArtifactKind, { count: number; bytes: number }>>;
@@ -956,6 +1015,34 @@ export async function generateModuleMap(
     }
   }
   for (const r of rawRecords) r.bundledBytes = byteMap.get(r.id) ?? 0;
+
+  // Metafile-resolved local edges (captures bundler-expanded import.meta.glob edges Transpiler.scan misses).
+  const metafileEdges = mf ? collectMetafileLocalEdges(mf.inputs, rootDir, knownIds) : [];
+  const mfStaticByFrom = new Map<string, Set<string>>();
+  const mfDynamicByFrom = new Map<string, Set<string>>();
+  for (const e of metafileEdges) {
+    const map = e.kind === 'static' ? mfStaticByFrom : mfDynamicByFrom;
+    const set = map.get(e.fromId) ?? new Set<string>();
+    set.add(e.toId);
+    map.set(e.fromId, set);
+  }
+  const recById = new Map(rawRecords.map((r) => [r.id, r]));
+  for (const r of rawRecords) {
+    r.metafileStaticDeps = [...(mfStaticByFrom.get(r.id) ?? [])].sort();
+    r.metafileDynamicDeps = [...(mfDynamicByFrom.get(r.id) ?? [])].sort();
+  }
+  const bundlerOnlyEdges = metafileEdges.filter((e) => {
+    const r = recById.get(e.fromId);
+    if (!r) return false;
+    if (e.kind === 'static') return !r.localImports.includes(e.toId);
+    return !r.localImports.includes(e.toId) && !(r.dynamicLocalImports ?? []).includes(e.toId);
+  });
+  const metafileEdgeSummary = {
+    staticCount: metafileEdges.filter((e) => e.kind === 'static').length,
+    dynamicCount: metafileEdges.filter((e) => e.kind === 'dynamic').length,
+    bundlerOnlyCount: bundlerOnlyEdges.length,
+    bundlerOnlySample: bundlerOnlyEdges.slice(0, 30),
+  };
   const nonTest = rawRecords.filter((r) => !r.isTest);
 
   const exactDefinitions = findExactDefinitionCollisions(rawRecords);
@@ -1055,7 +1142,7 @@ export async function generateModuleMap(
   const bunLockSha256 = sha256Hex(await Bun.file(join(rootDir, 'bun.lock')).bytes());
   const data: Record<string, unknown> = {
     provenance: { runtime: { bun: Bun.version, revision: Bun.revision }, bunLockSha256 },
-    bundleOverlay: { executableKinds: ['entry-point', 'chunk'], kindSummary },
+    bundleOverlay: { executableKinds: ['entry-point', 'chunk'], kindSummary, metafileEdgeSummary },
     bunVersion: Bun.version,
     summary,
     branding: {

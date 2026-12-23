@@ -6,6 +6,7 @@ import {
   scanImportsFast,
   summarizeArtifactKinds,
   isExecutableJsArtifact,
+  collectMetafileLocalEdges,
   findCaseInsensitiveCollisions,
   findCycles,
   findExactDefinitionCollisions,
@@ -206,5 +207,34 @@ describe('BuildArtifact.kind filtering and kind summary', () => {
     expect(out['entry-point']).toEqual({ count: 1, bytes: 1000 });
     expect(out.chunk).toEqual({ count: 1, bytes: 400 });
     expect(out.asset).toEqual({ count: 1, bytes: 250 });
+  });
+});
+
+describe('collectMetafileLocalEdges (Bun.BuildMetafile)', () => {
+  test('classifies metafile import kinds into static/dynamic local edges, skipping external/assets/unknown', () => {
+    const rootDir = process.cwd();
+    const inputs: Bun.BuildMetafile['inputs'] = {
+      'src/core/a.ts': {
+        bytes: 100,
+        imports: [
+          { path: 'src/core/b.ts', kind: 'import-statement', original: './b' },
+          { path: 'src/core/b.ts', kind: 'dynamic-import', original: './b' },
+          { path: 'src/core/b.ts', kind: 'import-statement', original: './b' }, // duplicate deduped
+          { path: 'assets/style.css', kind: 'url-token' }, // asset kind ignored
+          { path: 'pkg', kind: 'import-statement', external: true }, // external ignored
+          { path: 'src/core/unmapped.ts', kind: 'import-statement' }, // not in knownIds ignored
+          { path: 'src/core/a.ts', kind: 'import-statement' }, // self edge skipped
+        ],
+      },
+      'node_modules/dep/index.ts': {
+        bytes: 50,
+        imports: [{ path: 'src/core/b.ts', kind: 'import-statement' }], // outside knownIds -> ignored
+      },
+    };
+    const edges = collectMetafileLocalEdges(inputs, rootDir, new Set(['src/core/a', 'src/core/b']));
+    expect(edges).toEqual([
+      { fromId: 'src/core/a', toId: 'src/core/b', kind: 'dynamic' },
+      { fromId: 'src/core/a', toId: 'src/core/b', kind: 'static' },
+    ]);
   });
 });
