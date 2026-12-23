@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
+import { isBrandIconPath, parseDomainBadgePath, parseReportPath } from '../core/route-contracts.ts';
 import { buildBrandCandidateReport } from './brand-candidates.ts';
 import type { CustomerAuditRow } from './customer-audit.ts';
 import { validateBrandingContrast } from './domain-adapters/types.ts';
@@ -170,5 +171,30 @@ describe('domain adapter pipeline conformance', () => {
       expect(brand.assets.iconSvg).toBe(adapter.branding.iconSvg);
     }
     expect(hashes.size).toBe(AUDIT_DOMAIN_ADAPTER_LIST.length);
+  });
+});
+
+describe('URLPattern route-contract conformance', () => {
+  for (const [domainId, brand] of Object.entries(AUDIT_DOMAIN_BRANDING)) {
+    test(`${domainId}: assets.badgePath matches /brand/domains/:domain.:ext`, () => {
+      const parsed = parseDomainBadgePath(brand.assets.badgePath);
+      expect(parsed).not.toBeNull();
+      expect(parsed?.domain).toBe(domainId);
+      expect(parsed?.ext).toBe('png');
+    });
+
+    if (brand.dossierIndexPath) {
+      test(`${domainId}: dossierIndexPath matches /reports/:slug/*`, () => {
+        const parsed = parseReportPath(brand.dossierIndexPath);
+        expect(parsed).not.toBeNull();
+        expect(parsed?.rest.length).toBeGreaterThan(0);
+      });
+    }
+  }
+
+  test('app icon paths match /brand/icon.:ext', () => {
+    expect(isBrandIconPath('/brand/icon.png')).toBe(true);
+    expect(isBrandIconPath('/brand/icon.webp')).toBe(true);
+    expect(isBrandIconPath('/brand/icon.svg')).toBe(false);
   });
 });

@@ -37,6 +37,7 @@ import { explainWhySharp, findSharpLookalikes } from '../audit/lookalikes.ts';
 import { resolveAuditPolicy, tierForScore } from '../audit/policy.ts';
 import { baseStemOf } from '../audit/profiling-data.ts';
 import { sha256Hex } from '../core/artifact-provenance.ts';
+import { parseDomainBadgePath } from '../core/route-contracts.ts';
 import {
   askDeepWiki,
   callBookdeskOpsTool,
@@ -181,7 +182,6 @@ const LOCAL_SESSION_COOKIE = 'miniapp_session';
 
 interface MiniAppRouteParams {
   id?: string;
-  domain?: string;
 }
 
 export function buildMiniAppManifest(): Record<string, unknown> {
@@ -564,27 +564,26 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       });
     }
 
-    const brandMatch = routeParams?.domain
-      ? /^([a-zA-Z0-9_-]+)(?:\.(png|webp|jpe?g))?$/i.exec(routeParams.domain)
-      : /^\/brand\/domains\/([a-zA-Z0-9_-]+)(?:\.(png|webp|jpe?g))?$/i.exec(pathname);
-    if (routeParams?.domain && hasInvalidRouteParamChars(routeParams.domain)) {
-      return json({ error: 'Invalid brand domain parameter' }, 400);
-    }
-    if (brandMatch) {
+    if (pathname.startsWith('/brand/domains/')) {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
       }
-      const rawDomain = brandMatch[1]!;
-      const ext = (brandMatch[2] ?? '').toLowerCase();
-      const format = resolveBrandFormat(ext, (url.searchParams.get('format') ?? '').toLowerCase());
-      const rendered = await renderDomainBadgeImage(rawDomain, {
+      const parsed = parseDomainBadgePath(req.url);
+      if (!parsed) {
+        return new Response('Invalid domain badge path', { status: 400 });
+      }
+      const canonicalId = normalizeAuditDomain(parsed.domain) ?? parsed.domain;
+      const format = resolveBrandFormat(
+        parsed.ext ?? '',
+        (url.searchParams.get('format') ?? '').toLowerCase(),
+      );
+      const rendered = await renderDomainBadgeImage(canonicalId, {
         format,
         size: parseOptionalQueryNumber(url.searchParams.get('size')),
       });
       if (!rendered) return json({ error: 'Unknown brand domain' }, 404);
       return brandImageResponse(req, rendered);
     }
-
     if (pathname === '/api/connections') {
       const port = options.port ?? Number(process.env.MINIAPP_PORT ?? 8787);
       const hostname = options.hostname ?? process.env.MINIAPP_HOST?.trim() ?? '0.0.0.0';
@@ -2328,10 +2327,8 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
     '/brand/icon.jpeg': publicGetHead,
     '/brand/showcase': publicGetHead,
     '/brand/domains/:domain': {
-      GET: (req: Bun.BunRequest<'/brand/domains/:domain'>) =>
-        dispatch(req, { domain: req.params.domain }),
-      HEAD: (req: Bun.BunRequest<'/brand/domains/:domain'>) =>
-        dispatch(req, { domain: req.params.domain }),
+      GET: (req: Bun.BunRequest<'/brand/domains/:domain'>) => dispatch(req),
+      HEAD: (req: Bun.BunRequest<'/brand/domains/:domain'>) => dispatch(req),
       OPTIONS: preflight,
       POST: methodNotAllowed('GET, HEAD, OPTIONS'),
       PUT: methodNotAllowed('GET, HEAD, OPTIONS'),
