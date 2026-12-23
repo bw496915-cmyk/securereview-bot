@@ -1,0 +1,44 @@
+import { describe, expect, test } from 'bun:test';
+
+import {
+  buildGanchrowCircleRoom,
+  GANCHROW_DOMAINS,
+  resolveGanchrowDomainByHostOrFlavor,
+} from './ganchrow-flavors.ts';
+
+describe('Ganchrow domain split (gsLive vs gsBuilder)', () => {
+  test('maps hosts, flavors, intake dirs, and systemPlayers gating distinctly', () => {
+    expect(GANCHROW_DOMAINS.gslive.host).toBe('plive.sportswidgets.pro');
+    expect(GANCHROW_DOMAINS.gslive.flavor).toBe('live');
+    expect(GANCHROW_DOMAINS.gslive.intakeDir).toBe('data/gslive');
+    expect(GANCHROW_DOMAINS.gslive.supportsSystemPlayers).toBe(true);
+    expect(GANCHROW_DOMAINS.gslive.bundlePrefix).toBe('gslive-audit-bundle-');
+
+    expect(GANCHROW_DOMAINS.gsbuilder.host).toBe('ppm.sportswidgets.pro');
+    expect(GANCHROW_DOMAINS.gsbuilder.flavor).toBe('prematch');
+    expect(GANCHROW_DOMAINS.gsbuilder.intakeDir).toBe('data/ppm');
+    expect(GANCHROW_DOMAINS.gsbuilder.supportsSystemPlayers).toBe(false);
+    expect(GANCHROW_DOMAINS.gsbuilder.bundlePrefix).toBe('gsbuilder-audit-bundle-');
+  });
+
+  test('resolves domains by host, origin URL, alias, or flavor', () => {
+    expect(
+      resolveGanchrowDomainByHostOrFlavor('https://plive.sportswidgets.pro/manager-tools/')?.domain,
+    ).toBe('gslive');
+    expect(resolveGanchrowDomainByHostOrFlavor('live')?.domain).toBe('gslive');
+    expect(
+      resolveGanchrowDomainByHostOrFlavor('https://ppm.sportswidgets.pro/manager-tools/')?.domain,
+    ).toBe('gsbuilder');
+    expect(resolveGanchrowDomainByHostOrFlavor('prematch')?.domain).toBe('gsbuilder');
+    expect(resolveGanchrowDomainByHostOrFlavor('ppm')?.domain).toBe('gsbuilder');
+    expect(resolveGanchrowDomainByHostOrFlavor('fantasy402')).toBeNull();
+    expect(resolveGanchrowDomainByHostOrFlavor('')).toBeNull();
+  });
+
+  test('builds {flavor}.circle.{partnerId} rooms and rejects non-numeric partnerId', () => {
+    expect(buildGanchrowCircleRoom('gslive', 118)).toBe('live.circle.118');
+    expect(buildGanchrowCircleRoom('gsbuilder', '118')).toBe('prematch.circle.118');
+    expect(() => buildGanchrowCircleRoom('gslive', 'bad')).toThrow(TypeError);
+    expect(() => buildGanchrowCircleRoom('gsbuilder', '')).toThrow(TypeError);
+  });
+});
