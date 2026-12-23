@@ -185,6 +185,15 @@ function assertNeverImportKind(_kind: never): never {
   throw new Error('Unhandled Bun.ImportKind in classifier');
 }
 
+const LOCAL_ASSET_EXT_RE = /\.(?:svg|png|webp|jpg|jpeg|gif|ico|woff2?|ttf)$/i;
+
+/** Relative media/font specifiers (including ?raw/?url suffix imports) are file-loader assets, not npm packages. */
+export function isLocalAssetSpecifier(spec: string): boolean {
+  if (!spec.startsWith('./') && !spec.startsWith('../')) return false;
+  const bare = spec.split(/[?#]/, 1)[0] ?? spec;
+  return LOCAL_ASSET_EXT_RE.test(bare);
+}
+
 const STATIC_MODULE_KINDS: ReadonlySet<Bun.ImportKind> = new Set([
   'import-statement',
   'require-call',
@@ -220,6 +229,7 @@ export function classifyImports(
         if (!STATIC_MODULE_KINDS.has(imp.kind)) break;
         const local = resolveLocalImport(fromFile, imp.path, knownIds);
         if (local) localImports.add(local);
+        else if (isLocalAssetSpecifier(imp.path)) assetRefs.add(imp.path);
         else externalImports.add(imp.path);
         break;
       }

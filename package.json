@@ -45,7 +45,8 @@
     "codehealth": "bun audit-cli.ts codehealth",
     "brand:export": "bun scripts/export-brand-assets.ts",
     "brand:map": "bun scripts/build-branding-showcase.ts",
-    "brand:map:check": "bun scripts/build-branding-showcase.ts --check"
+    "brand:map:check": "bun scripts/build-branding-showcase.ts --check",
+    "brand:bundle": "bun scripts/bundle-brand-assets.ts"
   },
   "devDependencies": {
     "@types/bun": "1.5.0"

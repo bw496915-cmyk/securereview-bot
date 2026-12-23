@@ -26,13 +26,13 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 175,
-    "sourceModules": 128,
-    "testModules": 47,
-    "totalExportedSymbols": 1032,
-    "localFunctions": 493,
+    "modules": 177,
+    "sourceModules": 129,
+    "testModules": 48,
+    "totalExportedSymbols": 1038,
+    "localFunctions": 497,
     "classes": 10,
-    "interfaces": 293,
+    "interfaces": 295,
     "typeAliases": 88,
     "constExports": 68,
     "brandedTypes": 16,
@@ -1641,7 +1641,7 @@
       "path": "scripts/build-module-map.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 1235,
+      "lineCount": 1245,
       "isTest": false,
       "exportNames": [
         "ArtifactKind",
@@ -1667,6 +1667,7 @@
         "findNearNamePairs",
         "generateModuleMap",
         "isExecutableJsArtifact",
+        "isLocalAssetSpecifier",
         "layerForPath",
         "levenshtein",
         "proposedTargetFor",
@@ -1791,6 +1792,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "isLocalAssetSpecifier",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "layerForPath",
           "kind": "function",
           "isTypeOnly": false
@@ -1832,13 +1838,106 @@
         "node:fs/promises",
         "node:path"
       ],
-      "fanIn": 1,
+      "fanIn": 2,
       "fanOut": 3,
       "brandingSymbols": [
         "ArtifactKind",
         "ArtifactKindSummary",
         "isExecutableJsArtifact",
         "summarizeArtifactKinds"
+      ],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bundle-brand-assets.test",
+      "path": "scripts/bundle-brand-assets.test.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 79,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "scripts/build-module-map",
+        "scripts/bundle-brand-assets",
+        "src/core/artifact-provenance"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 3,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bundle-brand-assets",
+      "path": "scripts/bundle-brand-assets.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 165,
+      "isTest": false,
+      "exportNames": [
+        "BrandAssetBundleManifest",
+        "BundleBrandAssetsOptions",
+        "bundleBrandAssets",
+        "extractFileLoaderExport",
+        "parseBrandBundleArgs"
+      ],
+      "symbols": [
+        {
+          "name": "BrandAssetBundleManifest",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "BundleBrandAssetsOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "bundleBrandAssets",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "extractFileLoaderExport",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseBrandBundleArgs",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "scripts/export-brand-assets",
+        "src/core/artifact-provenance"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 1,
+      "fanOut": 2,
+      "brandingSymbols": [
+        "BrandAssetBundleManifest",
+        "BundleBrandAssetsOptions",
+        "bundleBrandAssets",
+        "parseBrandBundleArgs"
       ],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -2045,7 +2144,7 @@
         "node:os",
         "node:path"
       ],
-      "fanIn": 1,
+      "fanIn": 2,
       "fanOut": 2,
       "brandingSymbols": [
         "ExportBrandAssetsOptions",
@@ -10956,7 +11055,7 @@
       "externalImports": [
         "bun"
       ],
-      "fanIn": 6,
+      "fanIn": 8,
       "fanOut": 0,
       "brandingSymbols": [
         "ArtifactProvenanceInfo",
@@ -12408,6 +12507,10 @@
     {
       "from": "scripts/build-module-map.ts",
       "to": "scripts/build-module-map.ts"
+    },
+    {
+      "from": "scripts/bundle-brand-assets.ts",
+      "to": "scripts/bundle-brand-assets.ts"
     },
     {
       "from": "scripts/check-coverage.ts",

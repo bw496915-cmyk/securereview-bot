@@ -8,10 +8,10 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 175 (128 source, 47 test) |
-| Exported symbols (incl. re-exports) | 1032 |
-| Local exported functions / classes | 493 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 293 · 88 · 68 |
+| Modules scanned | 177 (129 source, 48 test) |
+| Exported symbols (incl. re-exports) | 1038 |
+| Local exported functions / classes | 497 functions · 10 classes |
+| Exported interfaces / type aliases / consts | 295 · 88 · 68 |
 | Nominal branded types (Brand<T, Tag>) | 16 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **3** |
@@ -287,7 +287,7 @@ _None._
 | `src/audit/audit-tools.ts` | 2640 | f:14 · C:1 · I:3 · T:2 (total 20) | 15 / 14 | — |
 | `src/audit/branded.ts` | 124 | f:19 · T:17 (total 36) | 6 / 0 | `Brand` |
 
-### `automation-scripts` (16 modules)
+### `automation-scripts` (18 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -295,13 +295,15 @@ _None._
 | `scripts/build-branding-showcase.test.ts` | 37 | — (total 0) | 0 / 1 | — |
 | `scripts/build-branding-showcase.ts` | 316 | f:4 (total 4) | 1 / 3 | `buildBrandingShowcaseHtml`, `checkBrandingShowcaseDrift` |
 | `scripts/build-module-map.test.ts` | 241 | — (total 0) | 0 / 1 | — |
-| `scripts/build-module-map.ts` | 1235 | f:17 · I:8 · T:4 (total 29) | 1 / 3 | `ArtifactKind`, `ArtifactKindSummary`, `isExecutableJsArtifact` … (+1) |
+| `scripts/build-module-map.ts` | 1245 | f:18 · I:8 · T:4 (total 30) | 2 / 3 | `ArtifactKind`, `ArtifactKindSummary`, `isExecutableJsArtifact` … (+1) |
+| `scripts/bundle-brand-assets.test.ts` | 79 | — (total 0) | 0 / 3 | — |
+| `scripts/bundle-brand-assets.ts` | 165 | f:3 · I:2 (total 5) | 1 / 2 | `BrandAssetBundleManifest`, `BundleBrandAssetsOptions`, `bundleBrandAssets` … (+1) |
 | `scripts/check-coverage.test.ts` | 37 | — (total 0) | 0 / 1 | — |
 | `scripts/check-coverage.ts` | 96 | f:3 · I:2 (total 5) | 1 / 0 | — |
 | `scripts/cloudflare/bookdeskops-mcp.worker.test.ts` | 273 | — (total 0) | 0 / 0 | — |
 | `scripts/configure-telegram-bot.ts` | 77 | — (total 0) | 0 / 3 | — |
 | `scripts/export-brand-assets.test.ts` | 73 | — (total 0) | 0 / 4 | — |
-| `scripts/export-brand-assets.ts` | 153 | f:2 · I:2 (total 4) | 1 / 2 | `ExportBrandAssetsOptions`, `ExportedBrandAsset`, `exportBrandAssets` … (+1) |
+| `scripts/export-brand-assets.ts` | 153 | f:2 · I:2 (total 4) | 2 / 2 | `ExportBrandAssetsOptions`, `ExportedBrandAsset`, `exportBrandAssets` … (+1) |
 | `scripts/new-domain.ts` | 409 | f:5 · I:3 · R:1 (total 9) | 4 / 1 | `buildScaffoldBranding`, `normalizeAccentHexInput` |
 | `scripts/pack-module-map.ts` | 53 | f:2 (total 2) | 1 / 1 | — |
 | `scripts/publish-brand-avatar.test.ts` | 25 | — (total 0) | 0 / 1 | — |
@@ -403,7 +405,7 @@ _None._
 | `src/core/__glob_fixtures__/sidefx/probe.ts` | 4 | K:1 (total 1) | 0 / 0 | — |
 | `src/core/__glob_fixtures__/sub/gamma.ts` | 3 | K:1 · R:1 (total 2) | 0 / 0 | — |
 | `src/core/artifact-provenance.test.ts` | 86 | — (total 0) | 0 / 2 | — |
-| `src/core/artifact-provenance.ts` | 66 | f:6 · I:3 (total 9) | 6 / 0 | `ArtifactProvenanceInfo`, `buildArtifactTarGz` |
+| `src/core/artifact-provenance.ts` | 66 | f:6 · I:3 (total 9) | 8 / 0 | `ArtifactProvenanceInfo`, `buildArtifactTarGz` |
 | `src/core/coerce.test.ts` | 31 | — (total 0) | 0 / 1 | — |
 | `src/core/coerce.ts` | 25 | f:3 (total 3) | 24 / 0 | — |
 | `src/core/image-webp.test.ts` | 353 | — (total 0) | 0 / 2 | — |
