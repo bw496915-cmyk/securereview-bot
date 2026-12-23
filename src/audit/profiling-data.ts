@@ -1,0 +1,621 @@
+import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { americanToDecimal, type PpmLeg } from './ppm.ts';
+import { resolveMarketKind } from './market-registry.ts';
+import type { CustomerPatternsCache } from './customer-audit.ts';
+import type { MarketTemplate, NormalizedTicket } from './types.ts';
+
+export type ProfileDomain = 'gslive' | 'gsbuilder' | 'fantasy402';
+export type LegOutcome = 'win' | 'loss' | 'push' | 'void' | 'cashout' | 'pending' | 'other';
+
+/**
+ * Unified leg record across gsLive, gsBuilder/PPM and Fantasy402 for profiling & slice analysis.
+ *
+ * Risk/P&L basis is explicit per leg:
+ * - gsLive: ticket bet and groupResult pro-rated per leg (`ticket_pro_rata`), so summing slice
+ *   totals across any partition reconciles to ticket P&L without over-counting parlay stakes.
+ * - gsBuilder/PPM: leg-scoped `risk` and `result` from PPM export (`leg`).
+ * - Fantasy402: OPEN ticker legs only (`open_alloc`, risk = amountWagered/100/legs, net = 0, outcome = pending).
+ *   F402 settled W/L is never fabricated.
+ */
+export interface ProfileLeg {
+  domain: ProfileDomain;
+  playerId: string;
+  agent: string;
+  profile: string;
+  betType: string;
+  ticketId: string;
+  legId: string;
+  eventId: string;
+  sport: string;
+  subSport: string;
+  marketId: string;
+  marketKind: string;
+  marketLabel: string;
+  canonicalMarket: string;
+  period: string;
+  canonicalPeriod: string;
+  periodGroup: string;
+  odds: number;
+  openingOdds: number;
+  outcome: LegOutcome;
+  riskUsd: number;
+  netUsd: number;
+  riskBasis: 'leg' | 'ticket_pro_rata' | 'open_alloc';
+  evUsd: number | null;
+  uncorrelatedOdds: number;
+  acceptLatencySec: number | null;
+  configuredDelaySec: number | null;
+  acceptCode: string;
+  acceptAnyMove: boolean;
+  supplementalState: string;
+  feedSource: string;
+  gradeAfterResultSec: number | null;
+  betToGradeSec: number | null;
+  live: boolean;
+  ipAddress: string;
+  timestamp: number | null;
+}
+
+export interface PipelineClvLeg {
+  betId: string;
+  playerId: string;
+  eventId: string;
+  marketId: string;
+  period: string;
+  offeredOdds: number;
+  closingOdds: number;
+  clvBps: number;
+}
+
+export interface HarvestBreakdownItem {
+  key: string;
+  n: number;
+  riskUsd: number;
+  netUsd: number;
+}
+
+export interface HarvestProfile {
+  customerId: string;
+  agentId: string;
+  masterAgent: string;
+  contextType: string;
+  status: string;
+  /** Non-zero clvBps from customer-profiles book; 0 is treated as unmeasured in harvest. */
+  measuredClvBps: number | null;
+  rawClvBps: number | null;
+  sharpScore: number | null;
+  /** Non-zero delaySeconds from customer-profiles book; 0 is an unmeasured placeholder in harvest. */
+  measuredDelaySec: number | null;
+  wagerLimitUsd: number | null;
+  lifetimeVolumeUsd: number | null;
+  lifetimeNetUsd: number | null;
+  holdPct: number | null;
+  churnHazard: number | null;
+  ipSubnet: string;
+  sampleTickets: number;
+  sampleRiskUsd: number;
+  sampleNetUsd: number;
+  openPositions: number;
+  openRiskUsd: number;
+  byLeague: HarvestBreakdownItem[];
+  byMarket: Array<{ key: string; n: number; riskUsd: number; netUsd: number }>;
+  byChannel: HarvestBreakdownItem[];
+  flags: string[];
+}
+
+export function baseStemOf(id: string): string {
+  const u = id.trim().toUpperCase();
+  const s = u.replace(/_\d+$/, '');
+  return s || u;
+}
+
+export function canonicalSportOf(raw: string): string {
+  const u = raw.trim().toUpperCase();
+  if (!u) return 'UNKNOWN';
+  if (u === 'TOP SOCCER') return 'SOCCER';
+  if (u === 'ICE HOCKEY') return 'HOCKEY';
+  return u;
+}
+
+export function canonicalPeriodOf(raw: string, periodGroup = ''): string {
+  const p = raw.trim().toUpperCase();
+  const pg = periodGroup.trim().toUpperCase();
+  if (p === 'M' || p === 'GAME' || p === 'FULL GAME' || p === 'MATCH' || p.startsWith('MATCH (')) {
+    return 'FULL_GAME';
+  }
+  if (p === 'H1' || p === '1ST HALF') return '1H';
+  if (p === 'H2' || p === '2ND HALF') return '2H';
+  if (p === 'Q1' || p === '1ST QUARTER') return 'Q1';
+  if (p === 'Q2' || p === '2ND QUARTER') return 'Q2';
+  if (p === 'Q3' || p === '3RD QUARTER') return 'Q3';
+  if (p === 'Q4' || p === '4TH QUARTER') return 'Q4';
+  if (p === 'OT' || p === 'OVERTIME') return 'OT';
+  if (/^S\d+$/.test(p)) return 'PERIOD_' + p.slice(1);
+  if (pg === 'GAME') return 'FULL_GAME';
+  if (pg === 'HALF') return 'HALF_OTHER';
+  if (pg === 'PERIOD') return 'PERIOD_OTHER';
+  return p || 'UNKNOWN';
+}
+
+export function canonicalMarketOf(marketKind: string): string {
+  const mk = marketKind.trim().toLowerCase();
+  if (mk === 'spread') return 'SPREAD';
+  if (mk === 'total') return 'TOTAL';
+  if (mk === 'moneyline') return 'MONEYLINE';
+  if (mk === 'team_total') return 'TEAM_TOTAL';
+  if (mk === 'player_prop') return 'PLAYER_PROP';
+  if (mk === 'game_prop' || mk === 'event_prop' || mk === 'period_market') return 'GAME_PROP';
+  if (mk === 'outright') return 'OUTRIGHT';
+  return mk ? 'OTHER' : 'UNKNOWN';
+}
+
+function str(v: unknown): string {
+  if (typeof v === 'string') return v;
+  if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+  return '';
+}
+
+function fin(v: unknown): number | null {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+function fin0(v: unknown): number {
+  return fin(v) ?? 0;
+}
+
+function round3(n: number): number {
+  return Math.round(n * 1000) / 1000;
+}
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function gsOutcome(isWin: string, state: string, settlement: string): LegOutcome {
+  if (isWin === '1') return 'win';
+  if (isWin === '0') return 'loss';
+  if (isWin === '-1') return 'push';
+  if (isWin === '-2') return 'void';
+  if (state === '2' || settlement !== 'pending') return 'other';
+  return 'pending';
+}
+
+function gsBetType(t: NormalizedTicket): string {
+  if (t.legCount <= 1 && t.type === '0') return 'straight';
+  if (t.hasTeaser) return 'teaser';
+  if (t.hasIfBet) return 'if_bet';
+  if (t.legCount <= 1) return 'straight';
+  return 'parlay';
+}
+
+export function gsLiveTicketsToProfileLegs(tickets: readonly NormalizedTicket[]): ProfileLeg[] {
+  const out: ProfileLeg[] = [];
+  for (const t of tickets) {
+    const legCount = Math.max(1, t.legCount || t.legs.length || 1);
+    const bet = Number.isFinite(t.bet) && t.bet > 0 ? t.bet : 0;
+    const net = Number.isFinite(t.groupResult) ? t.groupResult : 0;
+    const betType = gsBetType(t);
+    for (const leg of t.legs) {
+      const odds = Number.isFinite(leg.odds) && leg.odds > 0 ? leg.odds : 0;
+      const openingOdds = Number.isFinite(leg.openingOdds) && leg.openingOdds > 0 ? leg.openingOdds : 0;
+      out.push({
+        domain: 'gslive',
+        playerId: t.playerId,
+        agent: t.agent,
+        profile: t.profile,
+        betType,
+        ticketId: t.ticketId,
+        legId: leg.betId,
+        eventId: leg.eventId || t.ticketId,
+        sport: canonicalSportOf(leg.sportName || leg.sportGroup),
+        subSport: (leg.leagueName || '').trim().toUpperCase() || leg.sportGroup,
+        marketId: leg.marketId,
+        marketKind: leg.marketKind,
+        marketLabel: leg.marketName || leg.marketKind,
+        canonicalMarket: canonicalMarketOf(leg.marketKind),
+        period: leg.period,
+        canonicalPeriod: canonicalPeriodOf(leg.period, leg.periodGroup),
+        periodGroup: leg.periodGroup || 'UNKNOWN',
+        odds: round3(odds),
+        openingOdds: round3(openingOdds),
+        outcome: gsOutcome(leg.isWin, leg.state, t.settlement),
+        riskUsd: round2(bet / legCount),
+        netUsd: round3(net / legCount),
+        riskBasis: 'ticket_pro_rata',
+        evUsd: null,
+        uncorrelatedOdds: 0,
+        acceptLatencySec: leg.acceptLatencySeconds !== null && Number.isFinite(leg.acceptLatencySeconds) ? round3(leg.acceptLatencySeconds) : null,
+        configuredDelaySec: Number.isFinite(leg.delay) ? round3(leg.delay) : null,
+        acceptCode: leg.accept,
+        acceptAnyMove: leg.accept === '2',
+        supplementalState: leg.supplementalConfirmationState,
+        feedSource: leg.feedSource,
+        gradeAfterResultSec: leg.gradeLatencySeconds !== null && Number.isFinite(leg.gradeLatencySeconds) ? round3(leg.gradeLatencySeconds) : null,
+        betToGradeSec: null,
+        live: leg.live,
+        ipAddress: leg.ipAddress,
+        timestamp: leg.logTime ?? t.logTime,
+      });
+    }
+  }
+  return out;
+}
+
+function ppmOutcome(state: string): LegOutcome {
+  const s = state.trim().toLowerCase();
+  if (s === 'win') return 'win';
+  if (s === 'loss' || s === 'lose') return 'loss';
+  if (s === 'push') return 'push';
+  if (s === 'cancel' || s === 'canceled' || s === 'void') return 'void';
+  if (s === 'cashout') return 'cashout';
+  if (s === 'pending' || s === '') return 'pending';
+  return 'other';
+}
+
+function ppmBetType(type: string): string {
+  const t = type.trim().toLowerCase();
+  if (t === 'straight') return 'straight';
+  if (t === 'parlay') return 'parlay';
+  return t || 'unknown';
+}
+
+export function ppmLegsToProfileLegs(
+  legs: readonly PpmLeg[],
+  templates: Record<string, MarketTemplate> = {},
+): ProfileLeg[] {
+  const out: ProfileLeg[] = [];
+  for (const leg of legs) {
+    const marketKind = resolveMarketKind(leg.marketId, templates[leg.marketId], leg.market);
+    const outcome = ppmOutcome(leg.state);
+    const odds = Number.isFinite(leg.decimalOdds) && leg.decimalOdds > 0 ? leg.decimalOdds : 0;
+    const uncorr = leg.uncorrelatedOdds && Number.isFinite(leg.uncorrelatedOdds) && leg.uncorrelatedOdds > 1 ? leg.uncorrelatedOdds : 0;
+    const delay = leg.delay !== undefined && Number.isFinite(leg.delay) ? leg.delay : null;
+    const betToGrade =
+      leg.gradeTime !== null && leg.betTime !== null && leg.gradeTime >= leg.betTime
+        ? leg.gradeTime - leg.betTime
+        : null;
+    out.push({
+      domain: 'gsbuilder',
+      playerId: leg.playerId,
+      agent: leg.agent,
+      profile: leg.profile,
+      betType: ppmBetType(leg.type),
+      ticketId: leg.betGroup || leg.ticket || leg.id,
+      legId: leg.id,
+      eventId: leg.eventId,
+      sport: canonicalSportOf(leg.sport),
+      subSport: (leg.league || '').trim().toUpperCase() || canonicalSportOf(leg.sport),
+      marketId: leg.marketId,
+      marketKind,
+      marketLabel: leg.market || marketKind,
+      canonicalMarket: canonicalMarketOf(marketKind),
+      period: leg.period,
+      canonicalPeriod: canonicalPeriodOf(leg.period, leg.period === 'Game' ? 'GAME' : ''),
+      periodGroup: leg.period === 'Game' || leg.period.startsWith('Match') ? 'GAME' : leg.period.toLowerCase().includes('half') ? 'HALF' : 'PERIOD',
+      odds: round3(odds),
+      openingOdds: 0,
+      outcome,
+      riskUsd: round2(fin0(leg.risk)),
+      netUsd: round3(fin0(leg.result)),
+      riskBasis: 'leg',
+      evUsd: Number.isFinite(leg.ev) ? round3(leg.ev) : null,
+      uncorrelatedOdds: round3(uncorr),
+      acceptLatencySec: null,
+      configuredDelaySec: delay !== null ? round3(delay) : null,
+      acceptCode: leg.acceptType,
+      acceptAnyMove: false,
+      supplementalState: '',
+      feedSource: '',
+      gradeAfterResultSec: null,
+      betToGradeSec: betToGrade !== null ? round3(betToGrade) : null,
+      live: false,
+      ipAddress: leg.ipAddress ?? '',
+      timestamp: leg.betTime,
+    });
+  }
+  return out;
+}
+
+function f402OddsFromText(text: string): number {
+  const m = text.match(/([+-]\d{3,4})(?:\s|$)/g);
+  if (!m || m.length === 0) return 0;
+  const last = (m[m.length - 1] ?? '').trim();
+  const dec = americanToDecimal(last);
+  return Number.isFinite(dec) && dec > 1 ? dec : 0;
+}
+
+export function f402BundleToProfileLegs(bundle: unknown): ProfileLeg[] {
+  if (!isRecord(bundle) || !isRecord(bundle.liveWagers) || !Array.isArray(bundle.liveWagers.wagers)) {
+    return [];
+  }
+  const out: ProfileLeg[] = [];
+  for (const rawW of bundle.liveWagers.wagers) {
+    if (!isRecord(rawW)) continue;
+    const w = rawW;
+    const betType = str(w.wagerType).trim() || 'UNK';
+    const legsArr = Array.isArray(w.legs) ? w.legs.filter(isRecord) : [];
+    const count = Math.max(1, legsArr.length);
+    const wagerRiskUsd = fin0(w.amountWagered) / 100;
+    const tsRaw = str(w.insertedAt).replace(' ', 'T');
+    const tsMs = tsRaw ? Date.parse(tsRaw.endsWith('Z') ? tsRaw : tsRaw + 'Z') : Number.NaN;
+    const timestamp = Number.isFinite(tsMs) ? Math.floor(tsMs / 1000) : null;
+    const playerId = str(w.customerId).trim();
+    const agent = str(w.agentId || w.agentLogin).trim();
+    const writer = str(w.writer || w.ticketWriter).trim();
+    for (let i = 0; i < legsArr.length; i += 1) {
+      const l = legsArr[i]!;
+      const period = str(l.period).trim();
+      const pickText = str(l.pick) || str(l.raw);
+      out.push({
+        domain: 'fantasy402',
+        playerId,
+        agent,
+        profile: writer,
+        betType: betType.toUpperCase(),
+        ticketId: str(w.wagerNumber),
+        legId: `${str(w.wagerNumber)}:${i + 1}`,
+        eventId: str(l.gameNumber) || str(w.wagerNumber),
+        sport: canonicalSportOf(str(l.sport)),
+        subSport: '',
+        marketId: betType,
+        marketKind: 'f402_' + betType.toLowerCase(),
+        marketLabel: `F402 wagerType ${betType}`,
+        canonicalMarket: 'F402_' + betType.toUpperCase(),
+        period,
+        canonicalPeriod: canonicalPeriodOf(period, period === 'Game' ? 'GAME' : ''),
+        periodGroup: period === 'Game' || period.startsWith('Match') ? 'GAME' : period.toLowerCase().includes('half') ? 'HALF' : 'PERIOD',
+        odds: round3(f402OddsFromText(str(l.pick) || pickText)),
+        openingOdds: 0,
+        outcome: 'pending',
+        riskUsd: round2(wagerRiskUsd / count),
+        netUsd: 0,
+        riskBasis: 'open_alloc',
+        evUsd: null,
+        uncorrelatedOdds: 0,
+        acceptLatencySec: null,
+        configuredDelaySec: null,
+        acceptCode: '',
+        acceptAnyMove: false,
+        supplementalState: '',
+        feedSource: '',
+        gradeAfterResultSec: null,
+        betToGradeSec: null,
+        live: l.live === true || w.live === true,
+        ipAddress: '',
+        timestamp,
+      });
+    }
+  }
+  return out;
+}
+
+export function parsePipelineClvRows(rows: readonly Record<string, string>[]): PipelineClvLeg[] {
+  const out: PipelineClvLeg[] = [];
+  for (const r of rows) {
+    const clvRatio = fin(r.clv);
+    if (clvRatio === null) continue;
+    out.push({
+      betId: str(r.betId).trim(),
+      playerId: str(r.playerId).trim(),
+      eventId: str(r.eventId).trim(),
+      marketId: str(r.marketId).trim(),
+      period: str(r.period).trim(),
+      offeredOdds: fin0(r.offeredOdds),
+      closingOdds: fin0(r.closingOdds),
+      clvBps: Math.round(clvRatio * 10_000 * 100) / 100,
+    });
+  }
+  return out;
+}
+
+function harvestBreakdown(obj: unknown): HarvestBreakdownItem[] {
+  if (!isRecord(obj)) return [];
+  const items: HarvestBreakdownItem[] = [];
+  for (const [key, raw] of Object.entries(obj)) {
+    if (!isRecord(raw)) continue;
+    items.push({
+      key,
+      n: fin0(raw.n),
+      riskUsd: round2(fin0(raw.riskUsd)),
+      netUsd: round2(fin0(raw.netUsd)),
+    });
+  }
+  return items.sort((a, b) => b.riskUsd - a.riskUsd || b.n - a.n).slice(0, 10);
+}
+
+export function extractCustomerProfilesHarvest(payload: unknown): {
+  generatedAt: string | null;
+  rows: HarvestProfile[];
+} {
+  const root = isRecord(payload) && isRecord(payload.data) ? payload.data : payload;
+  if (!isRecord(root) || !Array.isArray(root.profiles)) return { generatedAt: null, rows: [] };
+  const generatedAt = typeof root.generatedAt === 'string' ? root.generatedAt : null;
+  const rows: HarvestProfile[] = [];
+  for (const p of root.profiles) {
+    if (!isRecord(p)) continue;
+    const customerId = str(p.customerId).trim();
+    const agentId = str(p.agentId).trim();
+    const masterAgent = str(p.masterAgent).trim();
+    if (!customerId) continue;
+    if (customerId.toUpperCase().startsWith('SYNTH_') || agentId.toUpperCase().startsWith('SYNTH_')) {
+      continue;
+    }
+    const book = isRecord(p.book) ? p.book : {};
+    const tickets = isRecord(p.tickets) ? p.tickets : {};
+    const positions = Array.isArray(p.positions) ? p.positions.filter(isRecord) : [];
+    const rawClv = fin(book.clvBps);
+    const rawDelay = fin(book.delaySeconds);
+    const downline = isRecord(p.downline) ? p.downline : {};
+    if (str(downline.agentType).toUpperCase().includes('SYNTH')) continue;
+    rows.push({
+      customerId,
+      agentId,
+      masterAgent,
+      contextType: str(p.contextType).trim(),
+      status: str(p.status).trim(),
+      // Harvest uses exact 0 as an unmeasured placeholder for clvBps and delaySeconds (99%+ zeros).
+      measuredClvBps: rawClv !== null && rawClv !== 0 ? rawClv : null,
+      rawClvBps: rawClv,
+      sharpScore: fin(book.sharpScore),
+      measuredDelaySec: rawDelay !== null && rawDelay > 0 ? rawDelay : null,
+      wagerLimitUsd: fin(book.wagerLimitUsd),
+      lifetimeVolumeUsd: fin(book.lifetimeVolumeUsd),
+      lifetimeNetUsd: fin(book.lifetimeNetUsd),
+      holdPct: fin(book.holdPct),
+      churnHazard: fin(book.churnHazard),
+      ipSubnet: str(book.ipSubnet).trim(),
+      sampleTickets: fin0(tickets.n),
+      sampleRiskUsd: round2(fin0(tickets.riskUsd)),
+      sampleNetUsd: round2(fin0(tickets.netUsd)),
+      openPositions: positions.length,
+      openRiskUsd: round2(positions.reduce((sum, pos) => sum + fin0(pos.risk_usd), 0)),
+      byLeague: harvestBreakdown(tickets.byLeague),
+      byMarket: harvestBreakdown(tickets.byMarket),
+      byChannel: harvestBreakdown(tickets.byChannel),
+      flags: Array.isArray(p.flags) ? p.flags.map((f) => str(f)).filter(Boolean).slice(0, 8) : [],
+    });
+  }
+  return { generatedAt, rows };
+}
+
+export interface ProfilingPathOptions {
+  dataDir?: string;
+  ppmDir?: string;
+  fantasy402Dir?: string;
+  outDir?: string;
+  env?: Record<string, string | undefined>;
+}
+
+export function resolveProfilingPaths(options: ProfilingPathOptions = {}): {
+  dataDir: string;
+  ppmDir: string;
+  fantasy402Dir: string;
+  outDir: string;
+} {
+  const env = options.env ?? process.env;
+  const root = join(import.meta.dir, '..', '..');
+  return {
+    dataDir: options.dataDir ?? env.AUDIT_DATA_DIR?.trim() ?? 'C:\\Users\\bobby\\Downloads',
+    ppmDir: options.ppmDir ?? env.AUDIT_GSBUILDER_DIR?.trim() ?? env.AUDIT_PPM_DIR?.trim() ?? join(root, 'data', 'ppm'),
+    fantasy402Dir:
+      options.fantasy402Dir ??
+      env.AUDIT_FANTASY402_DIR?.trim() ??
+      env.FANTASY402_DIR?.trim() ??
+      join(root, 'data', 'fantasy402'),
+    outDir:
+      options.outDir ?? env.AUDIT_OUT_DIR?.trim() ?? join(root, 'reports', 'audit', 'latest'),
+  };
+}
+
+async function fingerprintFiles(dir: string, matcher: (name: string) => boolean): Promise<string[]> {
+  try {
+    const names = (await readdir(dir)).filter((n) => matcher(n)).sort((a, b) => a.localeCompare(b));
+    const parts: string[] = [];
+    for (const name of names) {
+      const info = await stat(join(dir, name));
+      if (info.isFile()) parts.push(`${name}:${info.size}:${Math.round(info.mtimeMs)}`);
+    }
+    return parts;
+  } catch {
+    return [];
+  }
+}
+
+export async function fingerprintProfilingSources(
+  paths: { dataDir: string; ppmDir: string; fantasy402Dir: string },
+  fromSec: number | null,
+  toSec: number | null,
+): Promise<string> {
+  const [gsFiles, ppmFiles, f402Files] = await Promise.all([
+    fingerprintFiles(
+      paths.dataDir,
+      (n) => /^(bets-.*\.json|gslive-audit-bundle-.*\.json|events.*\.json|mt-meta\.json|metadata\.json|price-snapshots.*\.json)$/i.test(n),
+    ),
+    fingerprintFiles(paths.ppmDir, (n) => /^.*\.csv$/i.test(n)),
+    fingerprintFiles(paths.fantasy402Dir, (n) => /^live-bundle\.json$/i.test(n)),
+  ]);
+  const hash = createHash('sha256');
+  hash.update(JSON.stringify({ fromSec, toSec, gsFiles, ppmFiles, f402Files }));
+  return hash.digest('hex');
+}
+
+export interface CachedLegsEnvelope {
+  version: 1;
+  fingerprint: string;
+  builtAt: string;
+  legs: ProfileLeg[];
+  pipelineClvEntries?: [string, number][];
+}
+
+export function legsCachePath(outDir: string): string {
+  return join(outDir, 'profiling_legs.json');
+}
+
+export async function readCachedProfileLegs(
+  outDir: string,
+  expectedFingerprint: string,
+): Promise<ProfileLeg[] | null> {
+  const path = legsCachePath(outDir);
+  if (!existsSync(path)) return null;
+  try {
+    const parsed = JSON.parse(await readFile(path, 'utf8')) as CachedLegsEnvelope;
+    if (!isRecord(parsed) || parsed.version !== 1 || parsed.fingerprint !== expectedFingerprint) {
+      return null;
+    }
+    return Array.isArray(parsed.legs) ? parsed.legs : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function writeCachedProfileLegs(
+  outDir: string,
+  envelope: CachedLegsEnvelope,
+): Promise<void> {
+  const path = legsCachePath(outDir);
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, JSON.stringify(envelope), 'utf8');
+}
+
+export interface CustomerProfilesHarvestCacheFile {
+  fetchedAt: string;
+  generatedAt: string | null;
+  sourceKey: string;
+  rows: HarvestProfile[];
+}
+
+export function harvestCachePath(outDir: string): string {
+  return join(outDir, 'customer_profiles_harvest.json');
+}
+
+export async function readCachedHarvest(outDir: string): Promise<CustomerProfilesHarvestCacheFile | null> {
+  const path = harvestCachePath(outDir);
+  if (!existsSync(path)) return null;
+  try {
+    const parsed = JSON.parse(await readFile(path, 'utf8')) as CustomerProfilesHarvestCacheFile;
+    if (!isRecord(parsed) || !Array.isArray(parsed.rows)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export async function writeCachedHarvest(
+  outDir: string,
+  cache: CustomerProfilesHarvestCacheFile,
+): Promise<void> {
+  const path = harvestCachePath(outDir);
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, JSON.stringify(cache, null, 2) + '\n', 'utf8');
+}
+
+export type { CustomerPatternsCache };

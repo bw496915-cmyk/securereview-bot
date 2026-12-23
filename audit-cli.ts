@@ -1,0 +1,291 @@
+import { resolve } from 'node:path';
+import { AUDIT_DOMAIN_LIST } from './src/audit/domains.ts';
+import { createAuditOptions, AUDIT_DEFAULTS } from './src/audit/config.ts';
+import { fingerprintInputFiles } from './src/audit/load.ts';
+import { runAudit } from './src/audit/run.ts';
+import type { AuditOptions } from './src/audit/types.ts';
+import { runNewDomainCli } from './scripts/new-domain.ts';
+import { runMcpCli } from './src/mcp/cli.ts';
+
+interface ParsedArgs {
+  options: Partial<AuditOptions> & { dataDir?: string; outDir?: string };
+  watch: boolean;
+  help: boolean;
+  failOnReconciliation: boolean;
+}
+
+function parseTime(value: string): number {
+  if (/^\d+(\.\d+)?$/.test(value)) {
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric) || numeric <= 0) throw new Error('Invalid timestamp: ' + value);
+    return numeric > 10_000_000_000 ? Math.floor(numeric / 1000) : Math.floor(numeric);
+  }
+  const millis = Date.parse(value);
+  if (!Number.isFinite(millis)) throw new Error('Invalid ISO timestamp: ' + value);
+  return Math.floor(millis / 1000);
+}
+
+function requireValue(argv: readonly string[], index: number, flag: string): string {
+  const value = argv[index + 1];
+  if (value === undefined) throw new Error('Missing value for ' + flag);
+  return value;
+}
+
+function parseArgs(argv: readonly string[]): ParsedArgs {
+  const options: ParsedArgs['options'] = {};
+  let watch = false;
+  let help = false;
+  let failOnReconciliation = false;
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === '--help' || arg === '-h') {
+      help = true;
+    } else if (arg === '--watch') {
+      watch = true;
+    } else if (arg === '--fail-on-reconciliation') {
+      failOnReconciliation = true;
+    } else if (arg === '--data-dir') {
+      options.dataDir = requireValue(argv, index, arg);
+      index += 1;
+    } else if (arg === '--out-dir') {
+      options.outDir = requireValue(argv, index, arg);
+      index += 1;
+    } else if (arg === '--gsbuilder-dir' || arg === '--ppm-dir') {
+      const dir = requireValue(argv, index, arg);
+      options.gsBuilderDir = dir;
+      options.ppmDir = dir;
+      index += 1;
+    } else if (arg === '--fantasy402-dir' || arg === '--f402-dir') {
+      options.fantasy402Dir = requireValue(argv, index, arg);
+      index += 1;
+    } else if (arg === '--from') {
+      options.from = parseTime(requireValue(argv, index, arg));
+      index += 1;
+    } else if (arg === '--to') {
+      options.to = parseTime(requireValue(argv, index, arg));
+      index += 1;
+    } else if (arg === '--report-from') {
+      options.reportFrom = parseTime(requireValue(argv, index, arg));
+      index += 1;
+    } else if (arg === '--report-to') {
+      options.reportTo = parseTime(requireValue(argv, index, arg));
+      index += 1;
+    } else if (arg === '--min-player') {
+      options.minTicketsForPlayer = Number(requireValue(argv, index, arg));
+      index += 1;
+    } else if (arg === '--min-market') {
+      options.minTicketsForMarket = Number(requireValue(argv, index, arg));
+      index += 1;
+    } else {
+      throw new Error('Unknown argument: ' + arg);
+    }
+  }
+  return { options, watch, help, failOnReconciliation };
+}
+
+export function helpText(): string {
+  return [
+    'Usage: bun audit-cli.ts [options]',
+    '       bun audit-cli.ts new-domain <id> [domain options]',
+    '       bun audit-cli.ts mcp <status|tools|call|ask|wiki|docs|audit> [options]',
+    '',
+    'Options:',
+    '  --data-dir <path>       Directory containing gsLive bets-*.json, mt-meta.json, events-*.json',
+    '  --out-dir <path>        Output directory (default: reports/audit)',
+    '  --gsbuilder-dir <path>  Optional directory containing gsBuilder (PPM) bet-report*.csv exports (default: data/ppm if present)',
+    '  --ppm-dir <path>        Backward-compatible alias for --gsbuilder-dir',
+    '  --fantasy402-dir <path> Directory with fantasy402 live-bundle.json or live-wagers/kpis JSON (default: data/fantasy402)',
+    '  --f402-dir <path>       Backward-compatible alias for --fantasy402-dir',
+    '  --from <iso|unix>    Optional analysis-window start',
+    '  --to <iso|unix>      Optional analysis-window end',
+    '  --report-from <iso|unix>  Report snapshot window start for reconciliation',
+    '  --report-to <iso|unix>    Report snapshot window end for reconciliation',
+    '  --min-player <n>     Minimum tickets for player FDR testing (default: ' + AUDIT_DEFAULTS.minTicketsForPlayer + ')',
+    '  --min-market <n>     Minimum tickets for market tests (default: ' + AUDIT_DEFAULTS.minTicketsForMarket + ')',
+    '  --watch              Re-run when input files change',
+    '  --fail-on-reconciliation  Exit with code 2 when player or summary reconciliation has mismatches',
+    '  --help, -h           Show this help',
+    '',
+    'Domain adapters:',
+    '  Registered domains: ' + AUDIT_DOMAIN_LIST.map((spec) => `${spec.id} (/${spec.id})`).join(', '),
+    '  new-domain <id>      Scaffold an adapter + test and register it in src/audit/domains.ts',
+    '                       (same as "bun scripts/new-domain.ts <id>")',
+    '  new-domain --help    Show scaffold options (--label, --host, --origin, --aliases, --dry-run, ...)',
+    '',
+    'MCP integrations:',
+    '  mcp status [--probe] [--json]  Show DeepWiki, GitHub, Cloudflare and custom MCP servers',
+    '  mcp tools <server>             List tools exposed by an MCP server',
+    '  mcp call <server> <tool> [json]  Call an MCP tool',
+    '  mcp ask <owner/repo> <question>  Ask DeepWiki about a GitHub repository',
+    '  mcp wiki <owner/repo> [mode]   Read DeepWiki structure or contents',
+    '  mcp --help                     Show MCP CLI help and env configuration',
+    '',
+    'Examples:',
+    '  bun audit-cli.ts --data-dir "C:\\Users\\bobby\\Downloads" --out-dir "reports/audit/latest"',
+    '  bun audit-cli.ts new-domain gspoker --label "gsPoker" --host poker.sportswidgets.pro',
+    '',
+  ].join('\n');
+}
+
+function logSummary(outputs: Awaited<ReturnType<typeof runAudit>>): void {
+  const { summary } = outputs;
+  console.log('Audit complete');
+  console.log('  tickets: ' + summary.tickets + ' | settled: ' + summary.settledTickets + ' | scored: ' + summary.scoredTickets);
+  console.log('  players scored: ' + summary.scoredPlayers + ' | player alerts: ' + summary.playerAlerts + ' | agents: ' + summary.agentCount);
+  console.log('  evidence rows: ' + summary.playerEvidenceRows + ' | dossiers: ' + summary.dossierCount + ' | pricing exceptions: ' + summary.pricingExceptions + ' | deterministic issues: ' + summary.deterministicIssues);
+  console.log('  forensic rows: ' + summary.forensicRows + ' | linkage rows: ' + summary.accountLinkageRows + ' | reconciliation diagnostics: ' + summary.reconciliationDiagnosticRows);
+  console.log('  statistics rows: ' + summary.statisticsRows + ' | summary recon segments: ' + summary.summaryReconciliationSegments + ' | summary recon mismatches: ' + summary.summaryReconciliationMismatches);
+  console.log('  pattern rows: ' + summary.patternRows + ' | replay cutoffs: ' + summary.replayCutoffs + ' | replay alerts: ' + summary.replayAlertInstances + ' | replay snapshots: ' + summary.replaySnapshotRows);
+  console.log('  pattern model backtest AUC: ' + summary.predictionBacktestAuc.toFixed(3) + ' | snapshot model backtest AUC: ' + summary.snapshotPredictionBacktestAuc.toFixed(3));
+  console.log('  settlement coverage: ' + summary.settlementCovered + '/' + summary.settlementLegs + ' (' + (summary.settlementCoverageRate * 100).toFixed(1) + '%) | settlement mismatches: ' + summary.settlementMismatches);
+  console.log('  CLV snapshots: ' + summary.clvSnapshots + ' | CLV matched legs: ' + summary.clvMatchedLegs + ' | CLV coverage: ' + (summary.clvCoverageRate * 100).toFixed(1) + '% | avg CLV: ' + (summary.clvAverage * 100).toFixed(2) + '%');
+  console.log('  market registry: ' + summary.registryTemplates + ' templates | observed markets: ' + summary.registryObservedMarkets + ' | supported: ' + summary.registrySupportedObservedMarkets + ' | unsupported: ' + summary.registryUnsupportedObservedMarkets);
+  if ((summary.ppmLegs ?? 0) > 0) {
+    console.log(
+      '  gsBuilder (PPM) domain: ' +
+        summary.ppmLegs +
+        ' legs | ' +
+        summary.ppmTickets +
+        ' tickets | ' +
+        summary.ppmPlayers +
+        ' players (' +
+        summary.ppmOverlapPlayers +
+        ' overlap) | +EV legs: ' +
+        summary.ppmPositiveEvLegs +
+        ' | sharp: ' +
+        summary.ppmSharpCandidates +
+        ' | co-bet/IP links: ' +
+        (summary.ppmCoBetLinks ?? 0) +
+        ' (ded-IP: ' +
+        (summary.ppmDedicatedIpLinks ?? 0) +
+        ') | issues: ' +
+        summary.ppmIssues,
+    );
+  }
+  if ((summary.fantasy402Wagers ?? 0) > 0 || (summary.fantasy402Customers ?? 0) > 0) {
+    const f = summary.domains?.fantasy402;
+    console.log(
+      '  fantasy402 domain: ' +
+        summary.fantasy402Wagers +
+        ' wagers | ' +
+        summary.fantasy402Customers +
+        ' customers (' +
+        (f?.overlapPlayers ?? 0) +
+        ' 3-way overlap) | flags: ' +
+        summary.fantasy402Flags +
+        ' | cross-domain flagged: ' +
+        (f?.crossDomainFlaggedPlayers ?? 0) +
+        ' | cross-writer wagers: ' +
+        (f?.crossWriterWagers ?? 0) +
+        ' | multi-domain players: ' +
+        (summary.crossDomainMultiDomainPlayers ?? 0),
+    );
+  }
+  console.log(
+    '  betlog meta & pull-in: custom PLAYER_* profiles: ' +
+      (summary.customPlayerProfiles ?? 0) +
+      ' (switched: ' +
+      (summary.profileSwitchPlayers ?? 0) +
+      ') | elevated bot-delay (>=10s): ' +
+      (summary.elevatedBotDelayPlayers ?? 0) +
+      ' | cross-platform asymmetries: ' +
+      (summary.crossPlatformAsymmetries ?? 0) +
+      ' | trader action queue: ' +
+      (summary.traderActionCount ?? 0) +
+      ' (immediate: ' +
+      (summary.immediateActionCount ?? 0) +
+      ') | supp confirm: ' +
+      (summary.supplementalConfirmLegs ?? 0) +
+      ' (rejected: ' +
+      (summary.supplementalRejectedLegs ?? 0) +
+      ')',
+  );
+  console.log('  output: ' + summary.outDir);
+}
+
+export async function runCli(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
+  const command = argv[0]?.toLowerCase();
+  if (command === 'new-domain' || command === 'newdomain') {
+    return runNewDomainCli(argv.slice(1), 'bun audit-cli.ts new-domain');
+  }
+  if (command === 'mcp') {
+    return runMcpCli(argv.slice(1));
+  }
+  if (command === 'help') {
+    console.log(helpText());
+    return 0;
+  }
+  const parsed = parseArgs(argv);
+  if (parsed.help) {
+    console.log(helpText());
+    return 0;
+  }
+
+  const dataDir = resolve(parsed.options.dataDir ?? resolve(import.meta.dir, 'data', 'raw'));
+  const requestedBuilderDir = parsed.options.gsBuilderDir ?? parsed.options.ppmDir;
+  const defaultPpmDir =
+    requestedBuilderDir !== undefined
+      ? resolve(requestedBuilderDir)
+      : dataDir.includes('betting-audit-test-')
+        ? undefined
+        : resolve(import.meta.dir, 'data', 'ppm');
+
+  const requestedF402Dir = parsed.options.fantasy402Dir;
+  const defaultF402Dir =
+    requestedF402Dir !== undefined
+      ? resolve(requestedF402Dir)
+      : dataDir.includes('betting-audit-test-')
+        ? undefined
+        : resolve(import.meta.dir, 'data', 'fantasy402');
+
+  const options = createAuditOptions({
+    dataDir,
+    outDir: resolve(parsed.options.outDir ?? resolve(import.meta.dir, 'reports', 'audit')),
+    gsBuilderDir: defaultPpmDir,
+    ppmDir: defaultPpmDir,
+    fantasy402Dir: defaultF402Dir,
+    from: parsed.options.from,
+    to: parsed.options.to,
+    reportFrom: parsed.options.reportFrom,
+    reportTo: parsed.options.reportTo,
+    minTicketsForPlayer: parsed.options.minTicketsForPlayer,
+    minTicketsForMarket: parsed.options.minTicketsForMarket,
+  });
+
+  if (!parsed.watch) {
+    const outputs = await runAudit(options);
+    logSummary(outputs);
+    if (parsed.failOnReconciliation && !outputs.summary.reconciliationGatePassed) {
+      console.error('Reconciliation gate failed: report mismatches remain.');
+      return 2;
+    }
+    return 0;
+  }
+
+  console.log('Watching ' + options.dataDir + ' for bet exports. Press Ctrl+C to stop.');
+  let lastFingerprint = '';
+  for (;;) {
+    let fingerprint = '';
+    try {
+      fingerprint = await fingerprintInputFiles(options.dataDir);
+    } catch (error) {
+      console.error('Watcher could not read data directory: ' + String(error));
+    }
+    if (fingerprint && fingerprint !== lastFingerprint) {
+      lastFingerprint = fingerprint;
+      try {
+        logSummary(await runAudit(options));
+      } catch (error) {
+        console.error('Audit failed: ' + String(error));
+      }
+    }
+    await Bun.sleep(15_000);
+  }
+}
+
+if (import.meta.main) {
+  runCli().catch((error: unknown) => {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  });
+}

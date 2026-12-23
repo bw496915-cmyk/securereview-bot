@@ -1,0 +1,418 @@
+import { buildDomainRollups } from './domains.ts';
+import { buildMarketContext, normalizeTickets } from './normalize.ts';
+import { loadInput } from './load.ts';
+import { runDeterministicAudits } from './checks.ts';
+import { runExtendedAudits } from './extra-checks.ts';
+import { buildAgentSummary, buildPlayerEvidence } from './evidence.ts';
+import {
+  buildAccountLinkage,
+  buildOddsBucketBreakdown,
+  buildPlayerForensics,
+} from './forensics.ts';
+import { buildLinkageReport } from './linkage.ts';
+import { reconcilePlayerReport } from './reconcile.ts';
+import { diagnoseReconciliation } from './reconciliation-diagnostics.ts';
+import { buildPlayerStatistics } from './statistics.ts';
+import { reconcileSummaryReport } from './summary-reconciliation.ts';
+import {
+  buildPatternArchetypes,
+  buildPatternCatalog,
+  buildPatternCooccurrence,
+  buildPlayerPatterns,
+} from './patterns.ts';
+import { runReplay } from './replay.ts';
+import { runPatternPredictions, runSnapshotPredictions } from './predictor.ts';
+import { runSettlementOracle } from './settlement-oracle.ts';
+import { buildMarketRegistry } from './market-registry.ts';
+import { buildClvReport, buildPriceMovementProxy } from './clv.ts';
+import { buildBetlogMetaReport } from './betlog-meta.ts';
+import { buildMicrostructureReport } from './microstructure.ts';
+import { buildPpmReport, loadPpmLegs } from './ppm.ts';
+import { buildFantasy402Report, loadFantasy402Bundle } from './fantasy402.ts';
+import { buildCustomerAuditReport, loadCustomerAuditCaches } from './customer-audit.ts';
+import { buildWinnerBreakdowns } from './winner-breakdowns.ts';
+import {
+  fingerprintProfilingSources,
+  readCachedHarvest,
+  resolveProfilingPaths,
+} from './profiling-data.ts';
+import { buildProfilingDataset, buildProfilingReport } from './profiling-engine.ts';
+import { isScorableTicket, scoreMarketSegments, scorePlayers } from './scoring.ts';
+import type { AuditOptions, AuditRunSummary, NormalizedTicket } from './types.ts';
+import { writeAuditOutputs, type AuditOutputs } from './report.ts';
+
+function within(value: number | null, from?: number, to?: number): boolean {
+  if (value === null) return false;
+  if (from !== undefined && value < from) return false;
+  if (to !== undefined && value > to) return false;
+  return true;
+}
+
+function ticketInWindow(ticket: NormalizedTicket, from?: number, to?: number): boolean {
+  if (from === undefined && to === undefined) return true;
+  return ticket.legs.some(
+    (leg) => within(leg.eventStartTime, from, to) || within(leg.calcTime, from, to),
+  );
+}
+
+function minMaxTime(tickets: readonly NormalizedTicket[]): { from: string | null; to: string | null } {
+  let min = Number.POSITIVE_INFINITY;
+  let max = Number.NEGATIVE_INFINITY;
+  for (const ticket of tickets) {
+    for (const leg of ticket.legs) {
+      const value = leg.eventStartTime ?? leg.logTime ?? leg.calcTime;
+      if (value === null) continue;
+      min = Math.min(min, value);
+      max = Math.max(max, value);
+    }
+  }
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return { from: null, to: null };
+  return {
+    from: new Date(min * 1000).toISOString(),
+    to: new Date(max * 1000).toISOString(),
+  };
+}
+
+export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
+  const loaded = await loadInput(options.dataDir);
+  const context = buildMarketContext(loaded.metadata, loaded.eventMap);
+  const allTickets = normalizeTickets(loaded.rawBets, context);
+  const tickets = allTickets.filter((ticket) => ticketInWindow(ticket, options.from, options.to));
+
+  const issues = [
+    ...runDeterministicAudits(tickets, loaded.eventMap),
+    ...runExtendedAudits(tickets, loaded.eventMap),
+  ];
+  const playerScores = scorePlayers(tickets, options);
+  const marketScores = scoreMarketSegments(tickets, options);
+  const playerEvidence = buildPlayerEvidence(tickets, playerScores);
+  const agentSummary = buildAgentSummary(tickets, playerScores);
+  const reportFrom = options.reportFrom ?? loaded.source?.fromUnix;
+  const reportTo = options.reportTo ?? loaded.source?.toUnix;
+  const reconciliation =
+    reportFrom !== undefined && reportTo !== undefined && loaded.usersReport.length > 0
+      ? reconcilePlayerReport(tickets, loaded.usersReport, reportFrom, reportTo)
+      : null;
+  const playerForensics = buildPlayerForensics(tickets, playerScores);
+  const oddsBuckets = buildOddsBucketBreakdown(tickets, playerScores);
+  const accountLinkage = buildAccountLinkage(tickets, playerScores);
+  const linkageReport = buildLinkageReport(tickets, playerScores, options.minTicketsForPlayer);
+  const reconciliationDiagnostics =
+    reportFrom !== undefined && reportTo !== undefined && loaded.usersReport.length > 0
+      ? diagnoseReconciliation(tickets, loaded.usersReport, reportFrom, reportTo)
+      : [];
+  const summaryReconciliation =
+    reportFrom !== undefined && reportTo !== undefined && loaded.summaryReport.length > 0
+      ? reconcileSummaryReport(tickets, loaded.summaryReport, reportFrom, reportTo)
+      : null;
+  const playerStatistics = buildPlayerStatistics(tickets, playerScores, options.minTicketsForPlayer);
+  const playerPatterns = buildPlayerPatterns(tickets, playerScores, accountLinkage, linkageReport);
+  const patternCatalog = buildPatternCatalog(playerPatterns);
+  const patternArchetypes = buildPatternArchetypes(playerPatterns);
+  const patternCooccurrence = buildPatternCooccurrence(playerPatterns);
+  const replay = runReplay(tickets);
+  const prediction = runPatternPredictions(playerPatterns, replay.alerts);
+  const snapshotPrediction = runSnapshotPredictions(replay.snapshots, playerPatterns, playerScores);
+  const settlementOracle = runSettlementOracle(tickets);
+  const marketRegistry = buildMarketRegistry(
+    loaded.metadata.marketTemplatesById ?? {},
+    settlementOracle.summary.byMarket,
+  );
+  const clvReport = buildClvReport(tickets, loaded.priceSnapshots);
+  const priceMovement = buildPriceMovementProxy(tickets, playerScores);
+  const gsBuilderDir = options.gsBuilderDir ?? options.ppmDir;
+  const ppmLoaded = await loadPpmLegs(gsBuilderDir);
+  const ppmReport =
+    ppmLoaded.legs.length > 0
+      ? buildPpmReport(
+          ppmLoaded.legs,
+          ppmLoaded.files,
+          playerScores,
+          loaded.metadata.marketTemplatesById ?? {},
+          ppmLoaded.officialReport,
+          allTickets,
+        )
+      : null;
+  const microstructureReport = buildMicrostructureReport(
+    tickets,
+    playerScores,
+    linkageReport,
+    ppmReport,
+  );
+  const betlogMetaReport = buildBetlogMetaReport(
+    tickets,
+    playerScores,
+    loaded,
+    linkageReport,
+    ppmReport,
+    microstructureReport,
+  );
+  const fantasy402Bundle = options.fantasy402Dir
+    ? await loadFantasy402Bundle(options.fantasy402Dir)
+    : null;
+  const fantasy402Report = buildFantasy402Report(fantasy402Bundle, {
+    gslivePlayers: new Map(playerScores.map((p) => [p.playerId.toUpperCase(), { severity: p.severity }])),
+    gsbuilderPlayers: new Map(
+      (ppmReport?.players ?? []).map((p) => [p.playerId.toUpperCase(), { severity: p.severity }]),
+    ),
+    gsliveAgents: new Set(agentSummary.map((a) => (a.agent ?? '').toUpperCase()).filter(Boolean)),
+    gsbuilderAgents: new Set(
+      (ppmReport?.players ?? []).map((p) => (p.agent ?? '').toUpperCase()).filter(Boolean),
+    ),
+  });
+  const customerAuditCaches = options.fantasy402Dir
+    ? await loadCustomerAuditCaches(options.fantasy402Dir)
+    : { customerPatterns: null, wagersByState: null };
+  const customerAuditReport = buildCustomerAuditReport({
+    customerPatterns: customerAuditCaches.customerPatterns,
+    wagersByState: customerAuditCaches.wagersByState,
+    fantasy402Report,
+    gsLivePlayers: new Map(
+      playerScores.map((p) => [p.playerId.toUpperCase(), p as unknown as Record<string, unknown>]),
+    ),
+    gsBetlog: new Map(
+      betlogMetaReport.players.map(
+        (p) => [p.playerId.toUpperCase(), p as unknown as Record<string, unknown>],
+      ),
+    ),
+    gsPatterns: new Map(
+      playerPatterns.map(
+        (p) => [p.playerId.toUpperCase(), p as unknown as Record<string, unknown>],
+      ),
+    ),
+    gsBuilderPlayers: new Map(
+      (ppmReport?.players ?? []).map(
+        (p) => [p.playerId.toUpperCase(), p as unknown as Record<string, unknown>],
+      ),
+    ),
+  });
+  const fromLabel = options.from ? new Date(options.from * 1000).toISOString().slice(0, 16) : 'start';
+  const toLabel = options.to ? new Date(options.to * 1000).toISOString().slice(0, 16) : 'latest';
+  const winnerBreakdownReport = buildWinnerBreakdowns({
+    gsLiveTickets: tickets,
+    ppmLegs: ppmLoaded.legs,
+    ppmPlayers: ppmReport?.players ?? [],
+    marketTemplates: loaded.metadata.marketTemplatesById ?? {},
+    fantasy402Report,
+    fantasy402Bundle,
+    wagersByState: customerAuditCaches.wagersByState,
+    windowText: `${fromLabel} → ${toLabel} UTC · F402 live ticker asOf ${fantasy402Report.summary.asOf || 'n/a'}`,
+  });
+  const profilingPaths = resolveProfilingPaths({
+    dataDir: options.dataDir,
+    ppmDir: gsBuilderDir,
+    fantasy402Dir: options.fantasy402Dir,
+    outDir: options.outDir,
+  });
+  const profilingFingerprint = await fingerprintProfilingSources(
+    profilingPaths,
+    options.from ?? null,
+    options.to ?? null,
+  ).catch(() => '');
+  const cachedHarvest = await readCachedHarvest(options.outDir).catch(() => null);
+  const profilingDataset = buildProfilingDataset({
+    gsTickets: tickets,
+    ppmLegs: ppmLoaded.legs,
+    fantasyBundle: fantasy402Bundle,
+    templates: loaded.metadata.marketTemplatesById ?? {},
+    clvRows: clvReport.rows,
+    customerPatterns: customerAuditCaches.customerPatterns,
+    harvestRows: cachedHarvest?.rows ?? [],
+    harvestMeta: cachedHarvest
+      ? {
+          fetchedAt: cachedHarvest.fetchedAt,
+          generatedAt: cachedHarvest.generatedAt,
+          sourceKey: cachedHarvest.sourceKey,
+        }
+      : null,
+    fingerprint: profilingFingerprint,
+    window: {
+      fromSec: options.from ?? null,
+      toSec: options.to ?? null,
+      fromIso: options.from ? new Date(options.from * 1000).toISOString() : null,
+      toIso: options.to ? new Date(options.to * 1000).toISOString() : null,
+    },
+  });
+  const profilingReport = buildProfilingReport(profilingDataset);
+  const dossierCount = playerScores.filter((score) => score.severity !== 'none').length;
+  const windowTimes = minMaxTime(tickets);
+
+  const issueCounts: Record<string, number> = {};
+  for (const item of issues) issueCounts[item.code] = (issueCounts[item.code] ?? 0) + 1;
+
+  const summary: AuditRunSummary = {
+    generatedAt: new Date().toISOString(),
+    dataDir: options.dataDir,
+    outDir: options.outDir,
+    inputFiles: {
+      bets: loaded.files.bets,
+      events: loaded.files.events,
+      metadata: loaded.files.metadata,
+      bundles: loaded.files.bundles,
+      users: loaded.files.users,
+      summary: loaded.files.summary,
+    },
+    rawLegs: loaded.rawBets.length,
+    duplicateLegsSkipped: loaded.duplicateLegsSkipped,
+    tickets: tickets.length,
+    freeTickets: tickets.filter((ticket) => ticket.isFree).length,
+    settledTickets: tickets.filter(
+      (ticket) =>
+        ticket.settlement === 'win' ||
+        ticket.settlement === 'loss' ||
+        ticket.settlement === 'push' ||
+        ticket.settlement === 'partial' ||
+        ticket.settlement === 'cashout',
+    ).length,
+    scoredTickets: tickets.filter(isScorableTicket).length,
+    scoredPlayers: playerScores.length,
+    playerEvidenceRows: playerEvidence.length,
+    forensicRows: playerForensics.length,
+    oddsBucketRows: oddsBuckets.length,
+    accountLinkageRows: accountLinkage.length,
+    linkageClusters: linkageReport.summary.clusters,
+    linkageEdges: linkageReport.summary.edges,
+    linkageHighConfidenceEdges: linkageReport.summary.highConfidenceEdges,
+    linkageShadowPeers: linkageReport.summary.shadowPeers,
+    linkageProfitableShadowPeers: linkageReport.summary.profitableShadowPeers,
+    reconciliationDiagnosticRows: reconciliationDiagnostics.length,
+    statisticsRows: playerStatistics.length,
+    summaryReconciliationSegments: summaryReconciliation?.summary.segments ?? 0,
+    summaryReconciliationMismatches: summaryReconciliation?.summary.mismatches ?? 0,
+    summaryReconciliationProfitDiff: summaryReconciliation?.summary.profitDiff ?? 0,
+    summaryReconciliationLegDiff: summaryReconciliation?.summary.legCountDiff ?? 0,
+    patternRows: playerPatterns.length,
+    patternCatalogRows: patternCatalog.length,
+    replayCutoffs: replay.events.length,
+    replayAlertInstances: replay.alerts.length,
+    replayObservableAlertInstances: replay.summary.observableAlertInstances,
+    replaySnapshotRows: replay.snapshots.length,
+    predictionRows: prediction.predictions.length,
+    predictionBacktestInstances: prediction.backtest.length,
+    predictionBacktestAuc: prediction.backtestSummary.auc,
+    snapshotPredictionRows: snapshotPrediction.predictions.length,
+    snapshotPredictionBacktestInstances: snapshotPrediction.backtest.length,
+    snapshotPredictionBacktestAuc: snapshotPrediction.backtestSummary.auc,
+    dossierCount,
+    agentCount: agentSummary.length,
+    deterministicIssues: issues.length,
+    playerAlerts: playerScores.filter(
+      (score) => score.severity === 'high' || score.severity === 'medium' || score.severity === 'low',
+    ).length,
+    pricingExceptions: marketScores.filter((score) => score.severity !== 'none').length,
+    analysisFrom: windowTimes.from,
+    analysisTo: windowTimes.to,
+    reportReconciliation: reconciliation?.summary ?? null,
+    reconciliationGatePassed:
+      (reconciliation?.summary.mismatches ?? 0) === 0 &&
+      (summaryReconciliation?.summary.mismatches ?? 0) === 0,
+    settlementLegs: settlementOracle.summary.legs,
+    settlementCovered: settlementOracle.summary.covered,
+    settlementMismatches: settlementOracle.summary.mismatches,
+    settlementCoverageRate: settlementOracle.summary.coverageRate,
+    clvSnapshots: clvReport.summary.snapshots,
+    clvMatchedLegs: clvReport.summary.matchedLegs,
+    clvCoverageRate: clvReport.summary.coverageRate,
+    clvAverage: clvReport.summary.averageClv,
+    priceMovementRows: priceMovement.length,
+    registryTemplates: marketRegistry.summary.totalTemplates,
+    registryObservedMarkets: marketRegistry.summary.observedMarkets,
+    registrySupportedObservedMarkets: marketRegistry.summary.supportedObservedMarkets,
+    registryUnsupportedObservedMarkets: marketRegistry.summary.unsupportedObservedMarkets,
+    ppmLegs: ppmReport?.summary.legs ?? 0,
+    ppmTickets: ppmReport?.summary.tickets ?? 0,
+    ppmPlayers: ppmReport?.summary.players ?? 0,
+    ppmOverlapPlayers: ppmReport?.summary.gsliveOverlapPlayers ?? 0,
+    ppmPositiveEvLegs: ppmReport?.summary.positiveEvLegs ?? 0,
+    ppmSharpCandidates: ppmReport?.summary.sharpCandidates ?? 0,
+    ppmIssues: ppmReport?.summary.issues ?? 0,
+    betLogTicketsLoaded: betlogMetaReport.summary.betLogTicketsLoaded,
+    eventLogTicketsLoaded: betlogMetaReport.summary.eventLogTicketsLoaded,
+    activityLogRowsLoaded: betlogMetaReport.summary.activityLogRowsLoaded,
+    systemPlayersLoaded: betlogMetaReport.summary.systemPlayersLoaded,
+    elevatedBotDelayPlayers: betlogMetaReport.summary.elevatedBotDelayPlayers,
+    customPlayerProfiles: betlogMetaReport.summary.customPlayerProfiles,
+    profileSwitchPlayers: betlogMetaReport.summary.profileSwitchPlayers,
+    supplementalConfirmLegs: betlogMetaReport.summary.supplementalConfirmLegs,
+    supplementalRejectedLegs: betlogMetaReport.summary.supplementalRejectedLegs,
+    correlatedSgpLegs: betlogMetaReport.summary.correlatedSgpLegs,
+    nonOmegaFeedLegs: betlogMetaReport.summary.nonOmegaFeedLegs,
+    ppmCoBetLinks: ppmReport?.summary.coBetLinks ?? 0,
+    ppmDedicatedIpLinks: ppmReport?.summary.dedicatedIpLinks ?? 0,
+    crossPlatformAsymmetries: betlogMetaReport.summary.crossPlatformAsymmetries,
+    traderActionCount: betlogMetaReport.summary.traderActionCount,
+    immediateActionCount: betlogMetaReport.summary.immediateActionCount,
+    fantasy402Wagers: fantasy402Report.summary.wagers,
+    fantasy402Customers: fantasy402Report.summary.customers,
+    fantasy402Flags: fantasy402Report.summary.flagsCount,
+    crossDomainMultiDomainPlayers: fantasy402Report.crossDomain.overlap.multiDomainPlayers,
+    customerAuditCustomers: customerAuditReport.summary.totalCustomers,
+    customerAuditHighCount: customerAuditReport.summary.byTier.high,
+    profilingLegs: profilingReport.summary.legs,
+    profilingPlayers: profilingReport.summary.canonicalPlayers,
+    profilingSliceRows: profilingReport.sliceRows.length,
+    profilingFingerprint: profilingReport.summary.fingerprint,
+    profilingClvMatchedLegs: profilingReport.summary.clvCoverage.pipelineMatchedLegs,
+    profilingHarvestProfiles: profilingReport.summary.clvCoverage.harvestProfiles,
+    domains: buildDomainRollups({
+      tickets,
+      allTickets,
+      playerScores,
+      issues,
+      marketScores,
+      linkageReport,
+      settlementSummary: settlementOracle.summary,
+      ppmReport,
+      fantasy402Report,
+      dossierCount,
+      options,
+    }),
+    issueCounts,
+  };
+
+  const outputs: AuditOutputs = {
+    summary,
+    issues,
+    playerScores,
+    marketScores,
+    playerEvidence,
+    agentSummary,
+    reconciliation,
+    reconciliationDiagnostics,
+    playerForensics,
+    oddsBuckets,
+    accountLinkage,
+    linkageReport,
+    playerStatistics,
+    summaryReconciliation,
+    playerPatterns,
+    patternCatalog,
+    patternArchetypes,
+    patternCooccurrence,
+    replayEvents: replay.events,
+    replayAlerts: replay.alerts,
+    replaySnapshots: replay.snapshots,
+    replaySummary: replay.summary,
+    predictionModel: prediction.model,
+    predictionBacktest: prediction.backtest,
+    predictionBacktestSummary: prediction.backtestSummary,
+    playerPredictions: prediction.predictions,
+    snapshotPredictionModel: snapshotPrediction.model,
+    snapshotPredictionBacktest: snapshotPrediction.backtest,
+    snapshotPredictionBacktestSummary: snapshotPrediction.backtestSummary,
+    snapshotPlayerPredictions: snapshotPrediction.predictions,
+    settlementOracle,
+    marketRegistry,
+    clvReport,
+    priceMovement,
+    ppmReport,
+    fantasy402Report,
+    customerAuditReport,
+    winnerBreakdownReport,
+    profilingReport,
+    microstructureReport,
+    betlogMetaReport,
+  };
+  await writeAuditOutputs(outputs);
+  return outputs;
+}

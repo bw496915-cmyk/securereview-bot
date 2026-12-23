@@ -1,0 +1,17 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "audit-bot": {
+        "type": "local",
+        "command": ["bun", "audit-mcp-server.ts"],
+        "cwd": ".",
+        "protocol": "legacy",
+        "timeout": {
+          "catalog": 30000,
+          "execution": 120000
+        }
+      }
+    }
+  }
+}

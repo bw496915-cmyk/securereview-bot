@@ -1,0 +1,316 @@
+import { afterAll, describe, expect, test } from 'bun:test';
+import { PassThrough } from 'node:stream';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { loadAuditBotStore, type AuditBotStore } from '../bot/store.ts';
+import { createMcpClient } from './client.ts';
+import {
+  AUDIT_MCP_SERVER_INFO,
+  AUDIT_MCP_SERVER_INSTRUCTIONS,
+  createAuditMcpRequestHandler,
+  defaultAuditOutDir,
+  startAuditMcpStdioServer,
+} from './audit-server.ts';
+
+let baseStore: AuditBotStore;
+let tempOutDir = '';
+const tempDirs: string[] = [];
+
+const handlerInit = async () => {
+  if (!baseStore) {
+    tempOutDir = await mkdtemp(join(tmpdir(), 'audit-mcp-store-'));
+    tempDirs.push(tempOutDir);
+    baseStore = await loadAuditBotStore(tempOutDir);
+  }
+  return baseStore;
+};
+
+afterAll(async () => {
+  for (const dir of tempDirs) {
+    await rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+});
+
+function rpc(id: number | string | null | undefined, method: string, params?: unknown): Record<string, unknown> {
+  const msg: Record<string, unknown> = { jsonrpc: '2.0', method };
+  if (id !== undefined) msg.id = id;
+  if (params !== undefined) msg.params = params;
+  return msg;
+}
+
+describe('Audit MCP JSON-RPC request handler', () => {
+  test('defaultAuditOutDir honors AUDIT_OUT_DIR or falls back to project reports directory', () => {
+    expect(defaultAuditOutDir({ AUDIT_OUT_DIR: '  C:/tmp/custom  ' })).toBe('C:/tmp/custom');
+    expect(defaultAuditOutDir({ AUDIT_OUT_DIR: '   ' })).toContain('reports');
+    expect(defaultAuditOutDir({})).toContain('audit');
+  });
+
+  test('handles initialize, ping, notifications and protocol errors', async () => {
+    const store = await handlerInit();
+    const h = createAuditMcpRequestHandler({ getStore: () => store, env: {} });
+
+    const init = await h.handleMessage(rpc(1, 'initialize', { protocolVersion: '2025-11-25' }));
+    expect(init).not.toBeNull();
+    const initRes = init!.result as Record<string, unknown>;
+    expect(initRes.protocolVersion).toBe('2025-11-25');
+    expect(initRes.instructions).toBe(AUDIT_MCP_SERVER_INSTRUCTIONS);
+    expect((initRes.serverInfo as Record<string, unknown>).name).toBe(AUDIT_MCP_SERVER_INFO.name);
+
+    const initDefault = await h.handleMessage(rpc('abc', 'initialize'));
+    expect((initDefault!.result as Record<string, unknown>).protocolVersion).toBe('2025-03-26');
+    expect(initDefault!.id).toBe('abc');
+
+    expect(await h.handleMessage(rpc(2, 'ping'))).toMatchObject({ id: 2, result: {} });
+    expect(await h.handleMessage(rpc(undefined, 'notifications/initialized'))).toBeNull();
+    expect(await h.handleMessage(rpc(3, 'notifications/custom'))).toBeNull();
+    expect(await h.handleMessage(rpc(undefined, 'ping'))).toBeNull();
+
+    expect(await h.handleMessage(null)).toMatchObject({ error: { code: -32600 } });
+    expect(await h.handleMessage('nope')).toMatchObject({ error: { code: -32600 } });
+    expect(await h.handleMessage({ jsonrpc: '2.0', id: 4 })).toMatchObject({
+      id: 4,
+      error: { code: -32600, message: 'Missing method' },
+    });
+    expect(await h.handleMessage({ jsonrpc: '2.0', method: 123 })).toBeNull();
+    expect(await h.handleMessage(rpc(5, 'server/discover'))).toMatchObject({ error: { code: -32601 } });
+    expect(await h.handleMessage(rpc(null, 'unknown/method'))).toBeNull(); // null id treated as notification-less
+    const nullIdInit = await h.handleMessage({ jsonrpc: '2.0', id: null, method: 'ping' });
+    expect(nullIdInit).toBeNull();
+    expect(await h.handleMessage(rpc(6, 'unknown/method'))).toMatchObject({ id: 6, error: { code: -32601 } });
+  });
+
+  test('lists and calls tools via MCP envelopes, returning structuredContent and isError on failures', async () => {
+    const store = await handlerInit();
+    const h = createAuditMcpRequestHandler({ getStore: () => store, env: {} });
+
+    const listed = await h.handleMessage(rpc(10, 'tools/list', {}));
+    const tools = (listed!.result as { tools: unknown[] }).tools;
+    expect(tools).toHaveLength(10);
+
+    const called = await h.handleMessage(
+      rpc(11, 'tools/call', { name: 'wager_issues', arguments: { category: 'past_posting', limit: 1 } }),
+    );
+    const res = called!.result as { content: Array<{ text: string }>; structuredContent: { totalMatched: number }; isError?: boolean };
+    expect(res.isError).toBeUndefined();
+    expect(res.structuredContent.totalMatched).toBeGreaterThanOrEqual(0);
+    const parsedText = JSON.parse(res.content[0]!.text) as { filters: { category: string } };
+    expect(parsedText.filters.category).toBe('past_posting');
+
+    const noArgs = await h.handleMessage(rpc(12, 'tools/call', { name: 'overview' }));
+    expect(noArgs!.result).toHaveProperty('structuredContent');
+
+    const badArgsType = await h.handleMessage(rpc(13, 'tools/call', { name: 'overview', arguments: [1, 2] }));
+    expect(badArgsType!.result).toMatchObject({ isError: true });
+
+    const unknownTool = await h.handleMessage(rpc(14, 'tools/call', { name: 'nope' }));
+    expect(unknownTool!.result).toMatchObject({ isError: true });
+
+    const badInput = await h.handleMessage(
+      rpc(15, 'tools/call', { name: 'winners', arguments: { limit: -5 } }),
+    );
+    expect(badInput!.result).toMatchObject({ isError: true });
+
+    expect(await h.handleMessage(rpc(16, 'tools/call', {}))).toMatchObject({ error: { code: -32602 } });
+    expect(await h.handleMessage(rpc(17, 'tools/call', 'bad-params'))).toMatchObject({ error: { code: -32602 } });
+  });
+
+  test('store cache TTL, in-flight dedupe, failure retry and getStore override', async () => {
+    const store = await handlerInit();
+    let clock = 1000;
+    let calls = 0;
+    const h = createAuditMcpRequestHandler({
+      outDir: 'custom-out-dir',
+      storeTtlMs: 100,
+      now: () => clock,
+      loadStore: async (dir) => {
+        expect(dir).toBe('custom-out-dir');
+        calls += 1;
+        if (calls === 1) throw new Error('transient load failure');
+        await Bun.sleep(10);
+        return store;
+      },
+    });
+
+    // Two concurrent tool calls after a failed load — first fails, second succeeds.
+    const [fail, ok] = await Promise.all([
+      h.handleMessage(rpc(20, 'tools/call', { name: 'overview' })),
+      h.handleMessage(rpc(21, 'tools/call', { name: 'overview' })),
+    ]);
+    // Both share one in-flight promise, so both see the rejection result or one reloads depending on timing.
+    expect([fail, ok].some((r) => (r?.result as { isError?: boolean } | undefined)?.isError)).toBe(true);
+
+    // Sequential retry succeeds and caches.
+    const r1 = await h.handleMessage(rpc(22, 'tools/call', { name: 'overview' }));
+    expect((r1!.result as { isError?: boolean }).isError).toBeUndefined();
+    const callsAfterFirstSuccess = calls;
+    await h.handleMessage(rpc(23, 'tools/call', { name: 'overview' }));
+    expect(calls).toBe(callsAfterFirstSuccess); // served from cache
+
+    clock += 200; // expire TTL
+    await h.handleMessage(rpc(24, 'tools/call', { name: 'overview' }));
+    expect(calls).toBe(callsAfterFirstSuccess + 1);
+
+    // In-flight dedupe on cache miss: fire two concurrent calls after expiry.
+    clock += 200;
+    const concurrent = await Promise.all([
+      h.resolveStore(),
+      h.resolveStore(),
+    ]);
+    expect(concurrent[0]).toBe(concurrent[1]);
+
+    // Explicit getStore takes precedence and never invokes loadStore.
+    let customLoads = 0;
+    const h2 = createAuditMcpRequestHandler({
+      getStore: () => store,
+      loadStore: () => {
+        customLoads += 1;
+        return Promise.resolve(store);
+      },
+    });
+    await h2.handleMessage(rpc(25, 'tools/call', { name: 'overview' }));
+    expect(customLoads).toBe(0);
+  });
+
+  test('handleLine parses single, batch, empty and invalid JSON lines', async () => {
+    const store = await handlerInit();
+    const h = createAuditMcpRequestHandler({ getStore: () => store });
+    expect(await h.handleLine('   ')).toBeNull();
+    expect(await h.handleLine('{not json')).toMatchObject({ error: { code: -32700 } });
+    expect(await h.handleLine(JSON.stringify([rpc(30, 'ping'), rpc(undefined, 'notifications/initialized')]))).toHaveLength(1);
+    expect(await h.handleLine(JSON.stringify([rpc(undefined, 'notifications/initialized'), null]))).toHaveLength(1);
+    expect(await h.handleLine(JSON.stringify([]))).toBeNull();
+    expect(await h.handleLine(JSON.stringify(rpc(31, 'ping')))).toMatchObject({ id: 31 });
+  });
+});
+
+describe('MCP stdio transport and real child process', () => {
+  test('startAuditMcpStdioServer serializes newline-delimited JSON-RPC over streams and cleans up', async () => {
+    const store = await handlerInit();
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const chunks: string[] = [];
+    output.on('data', (chunk: unknown) => {
+      if (typeof chunk === 'string') chunks.push(chunk);
+      else if (chunk instanceof Uint8Array) chunks.push(new TextDecoder().decode(chunk));
+    });
+
+    const running = startAuditMcpStdioServer({
+      getStore: () => store,
+      input,
+      output,
+    });
+
+    input.write('\n');
+    input.write('   \n');
+    input.write('{invalid json\n');
+    input.write(JSON.stringify(rpc(1, 'initialize')) + '\n');
+    input.write(JSON.stringify(rpc(undefined, 'notifications/initialized')) + '\n');
+    input.write(JSON.stringify([rpc(2, 'ping'), rpc(3, 'tools/list')]) + '\n');
+    input.write(JSON.stringify(rpc(4, 'tools/call', { name: 'overview', arguments: {} })) + '\n');
+
+    // Separately verify catch-recovery when output.write throws synchronously on one frame.
+    const recoverInput = new PassThrough();
+    const recoverOutput = new PassThrough();
+    const recoverChunks: string[] = [];
+    let writeAttempts = 0;
+    recoverOutput.on('data', (c: unknown) => {
+      if (c instanceof Uint8Array) recoverChunks.push(new TextDecoder().decode(c));
+    });
+    const origWrite = recoverOutput.write.bind(recoverOutput);
+    const customOutput = {
+      write(line: string): boolean {
+        writeAttempts += 1;
+        if (writeAttempts === 1) throw new Error('broken pipe once');
+        return origWrite(line);
+      },
+    };
+    const recoverRun = startAuditMcpStdioServer({
+      getStore: () => store,
+      input: recoverInput,
+      output: customOutput as unknown as PassThrough,
+    });
+    recoverInput.write(JSON.stringify(rpc(100, 'ping')) + '\n');
+    recoverInput.write(JSON.stringify(rpc(101, 'ping')) + '\n');
+    await Bun.sleep(50);
+    recoverRun.close();
+    await recoverRun.done;
+    expect(writeAttempts).toBe(2);
+    expect(recoverChunks.join('')).toContain('"id":101');
+
+    await Bun.sleep(80);
+    input.end();
+    const donePromise = running.done;
+    running.close();
+    await donePromise;
+
+    const lines = chunks.join('').trim().split('\n').filter(Boolean);
+    const parsed = lines.map((l) => JSON.parse(l) as unknown);
+    const messages: Record<string, unknown>[] = [];
+    for (const item of parsed) {
+      if (Array.isArray(item)) {
+        for (const sub of item) {
+          if (sub && typeof sub === 'object') messages.push(sub as Record<string, unknown>);
+        }
+      } else if (item && typeof item === 'object') {
+        messages.push(item as Record<string, unknown>);
+      }
+    }
+    expect(messages.some((m) => (m.error as { code?: number } | undefined)?.code === -32700)).toBe(true);
+    expect(messages.some((m) => m.id === 1)).toBe(true);
+    expect(messages.some((m) => m.id === 2)).toBe(true);
+    expect(messages.some((m) => m.id === 3)).toBe(true);
+    expect(messages.some((m) => m.id === 4)).toBe(true);
+    expect(messages.some((m) => m.method === 'notifications/initialized')).toBe(false);
+  });
+
+  test('real spawned audit-mcp-server.ts works end-to-end with StdioMcpClient', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'audit-mcp-sub-'));
+    tempDirs.push(dir);
+    await writeFile(
+      join(dir, 'run_summary.json'),
+      JSON.stringify({ generatedAt: '2026-12-22T00:00:00Z', tickets: 12 }),
+      'utf8',
+    );
+    await writeFile(
+      join(dir, 'data_quality_issues.csv'),
+      'ticketId,betId,playerId,eventId,sport,marketId,marketKind,market,severity,code,message,evidence\nT1,B1,PL1,E1,NBA,5,total,OU,high,LOW_TIME_UNTIL_SCORE,within 15s,"{""timeUntilScoreSec"":8}"\n',
+      'utf8',
+    );
+
+    const server = {
+      id: 'local-audit-server',
+      label: 'Local Audit MCP',
+      description: '',
+      transport: 'stdio' as const,
+      command: process.execPath,
+      args: [join(import.meta.dir, '..', '..', 'audit-mcp-server.ts')],
+      env: { AUDIT_OUT_DIR: dir },
+      headers: {},
+      status: 'ready' as const,
+      requiresToken: false,
+      tokenEnvs: [],
+      capabilities: ['tools'],
+      source: 'custom' as const,
+    };
+
+    const client = createMcpClient(server, { timeoutMs: 20_000 });
+    try {
+      const init = await client.initialize();
+      expect(init.serverInfo?.name).toBe('securereview-audit');
+      const tools = await client.listTools();
+      expect(tools.map((t) => t.name)).toContain('wager_issues');
+
+      const res = await client.callTool('wager_issues', { category: 'past_posting', limit: 5 });
+      expect(res.isError).toBeFalsy();
+      const structured = res.structuredContent as { totalMatched: number; findings: Array<{ playerIds: string[] }> };
+      expect(structured.totalMatched).toBe(1);
+      expect(structured.findings[0]?.playerIds).toEqual(['PL1']);
+
+      const err = await client.callTool('telegram_command', { command: '/runaudit' });
+      expect(err.isError).toBe(true);
+    } finally {
+      client.close();
+    }
+  }, 30_000);
+});

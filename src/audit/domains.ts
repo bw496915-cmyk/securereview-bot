@@ -1,0 +1,187 @@
+// @domain-adapter-imports:start
+import { gsliveAdapter } from './domain-adapters/gslive.ts';
+import { gsbuilderAdapter } from './domain-adapters/gsbuilder.ts';
+import { fantasy402Adapter } from './domain-adapters/fantasy402.ts';
+// @domain-adapter-imports:end
+import {
+  AUDIT_DOMAIN_TABS,
+  type AuditDomainMetricSpec,
+  type AuditDomainSpec,
+  type AuditDomainTab,
+  type AuditDomainViewSpec,
+  type DomainAdapter,
+  type DomainBotSpec,
+  type DomainMiniAppSpec,
+  type DomainRollupContext,
+  type DomainSnapshotContext,
+} from './domain-adapters/types.ts';
+import type { AuditDomainRollup } from './types.ts';
+
+export { AUDIT_DOMAIN_TABS };
+export type {
+  AuditDomainMetricSpec,
+  AuditDomainSpec,
+  AuditDomainTab,
+  AuditDomainViewSpec,
+  DomainAdapter,
+  DomainBotSpec,
+  DomainMiniAppSpec,
+  DomainRollupContext,
+  DomainSnapshotContext,
+};
+
+export const AUDIT_DOMAIN_ADAPTERS = {
+  // @domain-adapters:start
+  gslive: gsliveAdapter,
+  gsbuilder: gsbuilderAdapter,
+  fantasy402: fantasy402Adapter,
+  // @domain-adapters:end
+} as const satisfies Record<string, DomainAdapter>;
+
+export type AuditDomainId = keyof typeof AUDIT_DOMAIN_ADAPTERS;
+export type AuditDomainFilter = AuditDomainId | 'all';
+
+export const AUDIT_DOMAIN_ADAPTER_LIST = Object.values(
+  AUDIT_DOMAIN_ADAPTERS,
+) as readonly DomainAdapter<AuditDomainId>[];
+
+export const AUDIT_DOMAINS = Object.fromEntries(
+  AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => [adapter.spec.id, adapter.spec]),
+) as Readonly<Record<AuditDomainId, AuditDomainSpec<AuditDomainId>>>;
+
+export const AUDIT_DOMAIN_LIST: readonly AuditDomainSpec<AuditDomainId>[] =
+  AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => adapter.spec);
+
+export const AUDIT_DOMAIN_VIEWS = Object.fromEntries(
+  AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => [adapter.spec.id, adapter.views]),
+) as Readonly<Record<AuditDomainId, readonly AuditDomainViewSpec[]>>;
+
+export function isAuditDomainId(value: unknown): value is AuditDomainId {
+  return (
+    typeof value === 'string' && Object.prototype.hasOwnProperty.call(AUDIT_DOMAIN_ADAPTERS, value)
+  );
+}
+
+export function getDomainAdapter(id: string): DomainAdapter<AuditDomainId> | undefined {
+  return AUDIT_DOMAIN_ADAPTER_LIST.find((adapter) => adapter.spec.id === id);
+}
+
+export function getDomainAdapterByCommand(
+  command: string,
+): DomainAdapter<AuditDomainId> | undefined {
+  const clean = command.trim().toLowerCase();
+  if (!clean) return undefined;
+  return AUDIT_DOMAIN_ADAPTER_LIST.find(
+    (adapter) =>
+      adapter.spec.id === clean || adapter.bot.commandAliases.includes(clean),
+  );
+}
+
+export function normalizeAuditDomain(input: string | null | undefined): AuditDomainId | null {
+  const clean = (input ?? '').trim().toLowerCase();
+  if (!clean) return null;
+  for (const adapter of AUDIT_DOMAIN_ADAPTER_LIST) {
+    if (adapter.spec.id === clean || adapter.spec.aliases.includes(clean)) {
+      return adapter.spec.id;
+    }
+  }
+  return null;
+}
+
+export function normalizeAuditDomainFilter(
+  input: string | null | undefined,
+  fallback: AuditDomainFilter = 'all',
+): AuditDomainFilter {
+  const clean = (input ?? '').trim().toLowerCase();
+  if (
+    !clean ||
+    clean === 'all' ||
+    clean === 'both' ||
+    clean === 'combined' ||
+    clean === 'unified'
+  ) {
+    return 'all';
+  }
+  return normalizeAuditDomain(clean) ?? fallback;
+}
+
+export function detectDomainInText(text: string): AuditDomainId | undefined {
+  for (const adapter of AUDIT_DOMAIN_ADAPTER_LIST) {
+    if (adapter.bot.questionHintPattern?.test(text)) return adapter.spec.id;
+  }
+  return undefined;
+}
+
+export function detectDomainFromHostOrFlavor(
+  value: string | null | undefined,
+  fallback: AuditDomainId = AUDIT_DOMAIN_LIST[0]!.id,
+): AuditDomainId {
+  const text = (value ?? '').trim().toLowerCase();
+  if (!text) return fallback;
+  for (const adapter of AUDIT_DOMAIN_ADAPTER_LIST) {
+    const spec = adapter.spec;
+    const candidates = [spec.id, spec.managerToolsHost.toLowerCase(), ...spec.aliases];
+    if (candidates.some((candidate) => candidate && text.includes(candidate))) {
+      return spec.id;
+    }
+  }
+  return fallback;
+}
+
+export function buildDomainRollups(context: DomainRollupContext): AuditDomainRollup {
+  const rollups: Record<string, AuditDomainRollup[string]> = {};
+  for (const adapter of AUDIT_DOMAIN_ADAPTER_LIST) {
+    rollups[adapter.spec.id] = {
+      id: adapter.spec.id,
+      label: adapter.spec.label,
+      managerToolsOrigin: adapter.spec.managerToolsOrigin,
+      ...adapter.rollup(context),
+    };
+  }
+  return rollups as AuditDomainRollup;
+}
+
+export function buildSnapshotDomainRollups(context: DomainSnapshotContext): AuditDomainRollup {
+  const rollups: Record<string, AuditDomainRollup[string]> = {};
+  for (const adapter of AUDIT_DOMAIN_ADAPTER_LIST) {
+    rollups[adapter.spec.id] = {
+      id: adapter.spec.id,
+      label: adapter.spec.label,
+      managerToolsOrigin: adapter.spec.managerToolsOrigin,
+      ...adapter.snapshotRollup(context),
+    };
+  }
+  return rollups as AuditDomainRollup;
+}
+
+export function managerToolsBetHistoryUrl(
+  domain: AuditDomainId,
+  params: {
+    from?: number;
+    to?: number;
+    toTime?: number;
+    dateFilterBy?: string;
+    eventId?: string;
+    betGroupId?: string;
+    partnerUserId?: string;
+  } = {},
+): string {
+  const adapter = getDomainAdapter(domain);
+  if (adapter?.playerUrl) {
+    return adapter.playerUrl(params.partnerUserId ?? '');
+  }
+  const base = AUDIT_DOMAINS[domain].managerToolsUrl + '#/events/bet-history';
+  const qs = new URLSearchParams();
+  qs.set('minVolume', '0');
+  qs.set('maxTimeUntilScore', '0');
+  if (params.from !== undefined) qs.set('from', String(Math.floor(params.from)));
+  if (params.to !== undefined) qs.set('to', String(Math.floor(params.to)));
+  qs.set('toTime', String(params.toTime ?? 86399));
+  qs.set('dateFilterBy', params.dateFilterBy ?? 'calcTime');
+  if (params.eventId) qs.set('eventId', params.eventId);
+  if (params.betGroupId) qs.set('betGroupId', params.betGroupId);
+  if (params.partnerUserId) qs.set('partnerUserId', params.partnerUserId);
+  return base + '?' + qs.toString();
+}
+
+export { AUDIT_DOMAIN_TABS as AUDIT_DOMAIN_TABS_LIST };

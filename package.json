@@ -1,0 +1,35 @@
+{
+  "name": "my-app",
+  "version": "0.1.0",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "bun --watch index.ts",
+    "start": "bun index.ts",
+    "test": "bun test",
+    "test:coverage": "bun test --coverage",
+    "typecheck": "bun check --no-script",
+    "check:aot": "bun check --aot index.ts",
+    "lint": "bun lint --no-script --max-warnings=0",
+    "lint:fix": "bun lint --no-script --fix",
+    "fmt": "bun fmt --no-script",
+    "fmt:check": "bun fmt --no-script --check",
+    "build": "bun build index.ts --outdir dist --target bun --minify",
+    "compile": "bun compile --trim index.ts --outfile dist/my-app.exe",
+    "compile:shared": "bun compile --no-compile-runtime index.ts --outfile dist/my-app.aot",
+    "verify": "bun run --sequential fmt:check lint typecheck check:aot test:coverage build",
+    "audit": "bun audit-cli.ts",
+    "audit:watch": "bun audit-cli.ts --watch",
+    "new-domain": "bun scripts/new-domain.ts",
+    "mcp": "bun mcp-cli.ts",
+    "mcp:audit": "bun audit-mcp-server.ts",
+    "audit-tools": "bun audit-tools-cli.ts",
+    "bot": "bun bot-cli.ts",
+    "bot:configure": "bun run scripts/configure-telegram-bot.ts",
+    "bot:automation": "bun run bot.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "1.5.0"
+  }
+}

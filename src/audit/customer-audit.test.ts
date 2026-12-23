@@ -1,0 +1,383 @@
+import { afterEach, describe, expect, test } from 'bun:test';
+import { existsSync } from 'node:fs';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  analyzeCustomerPatternsQuality,
+  buildCustomerAuditReport,
+  fetchCustomerAuditCachesFromMcp,
+  loadCustomerAuditCaches,
+  saveCustomerAuditCaches,
+  writeCustomerAuditOutputs,
+  type CustomerAuditBuildInput,
+  type CustomerPatternsCache,
+} from './customer-audit.ts';
+import { buildFantasy402Report, emptyFantasy402PeerContext } from './fantasy402.ts';
+
+const tempDirs: string[] = [];
+
+afterEach(async () => {
+  for (const d of tempDirs.splice(0)) {
+    await rm(d, { recursive: true, force: true }).catch(() => {});
+  }
+});
+
+function f402SliceFromWagers(
+  rows: Array<Record<string, unknown>>,
+  flags: Array<Record<string, unknown>> = [],
+) {
+  const report = buildFantasy402Report(
+    {
+      version: 1,
+      fetchedAt: '2026-12-22T20:00:00Z',
+      sourceUrl: 'https://dashboard.bookdeskops.com/api/test',
+      liveWagers: { wagers: rows, flags },
+      liveBets: {},
+      kpis: {},
+    },
+    emptyFantasy402PeerContext(),
+  );
+  return {
+    summary: { asOf: '2026-12-22T20:00:00.000Z' },
+    players: report.players,
+    flags: report.flags,
+  };
+}
+
+function baseInput(overrides: Partial<CustomerAuditBuildInput> = {}): CustomerAuditBuildInput {
+  return {
+    customerPatterns: {
+      generatedAt: new Date().toISOString(),
+      uploadedAt: new Date().toISOString(),
+      windowDays: 30,
+      rowCount: 0,
+      rows: [],
+    },
+    wagersByState: null,
+    fantasy402Report: f402SliceFromWagers([]),
+    gsLivePlayers: new Map(),
+    gsBetlog: new Map(),
+    gsPatterns: new Map(),
+    gsBuilderPlayers: new Map(),
+    ...overrides,
+  };
+}
+
+describe('customer-audit rule engine', () => {
+  test('book_alert_clean_elsewhere requires presence on another book; F402-only ALERT is separated', () => {
+    const f402 = f402SliceFromWagers([
+      { wagerNumber: '1', customerId: 'ALONE1', agentId: 'AG1', amountWagered: 50000, writer: 'alert' },
+      { wagerNumber: '2', customerId: 'ALONE1', agentId: 'AG1', amountWagered: 40000, writer: 'ALERT' },
+      { wagerNumber: '3', customerId: 'BOTHFLG', agentId: 'AG2', amountWagered: 30000, writer: 'alert' },
+      { wagerNumber: '4', customerId: 'CLEAN1', agentId: 'AG3', amountWagered: 10000, writer: 'internet' },
+      { wagerNumber: '5', customerId: 'VOLONLY', agentId: 'AG4', amountWagered: 100000, volumeAmount: 32000, writer: 'internet' },
+      { wagerNumber: '6', customerId: 'F402ONLY', agentId: 'AG5', amountWagered: 25000, writer: 'alert' },
+    ]);
+    const input = baseInput({
+      fantasy402Report: f402,
+      gsLivePlayers: new Map([
+        ['ALONE1', { playerId: 'ALONE1', severity: 'none', tickets: 12, profit: -100 }],
+        ['BOTHFLG', { playerId: 'BOTHFLG', severity: 'high', winZ: 3.5, profitZ: 3.1, tickets: 30, profit: 5000 }],
+        // 'watch' on gsBuilder must NOT disqualify cross-book clean (watch != flagged) and presence counts
+        ['BOTHFLG_W', { playerId: 'BOTHFLG_W', severity: 'watch' }],
+      ]),
+      gsBuilderPlayers: new Map([
+        ['ALONE1P', { playerId: 'ALONE1P', severity: 'watch', qualificationChannels: '' }],
+      ]),
+    });
+    const report = buildCustomerAuditReport(input);
+    const byId = new Map(report.rows.map((r) => [r.customerId, r]));
+
+    const alone = byId.get('ALONE1')!;
+    expect(alone.rules.split(';')).toContain('book_alert_clean_elsewhere');
+    expect(alone.rules.split(';')).not.toContain('f402_alert_only_unlinked');
+    expect(alone.f402AlertWagers).toBe(2);
+    expect(alone.f402BlockedWagers).toBe(0);
+    expect(alone.tier).toBe('watch');
+
+    // F402-only ALERT account (absent from gsLive & gsBuilder) is NOT "clean elsewhere"
+    const only = byId.get('F402ONLY')!;
+    expect(only.rules.split(';')).not.toContain('book_alert_clean_elsewhere');
+    expect(only.rules.split(';')).toContain('f402_alert_only_unlinked');
+    expect(only.auditScore).toBe(8);
+    expect(only.tier).toBe('none');
+    expect(report.summary.f402AlertOnlyUnlinkedCount).toBe(1);
+    expect(report.summary.bookAlertCleanElsewhereCount).toBe(1);
+
+    // Flagged on gsLive (high) -> NOT "clean elsewhere"
+    const both = byId.get('BOTHFLG')!;
+    expect(both.rules.split(';')).not.toContain('book_alert_clean_elsewhere');
+    expect(both.rules.split(';')).toContain('statistical_edge_gslive');
+
+    // Clean internet-only player -> score 0, tier none
+    const clean = byId.get('CLEAN1')!;
+    expect(clean.auditScore).toBe(0);
+    expect(clean.tier).toBe('none');
+    expect(clean.rules).toBe('');
+
+    // volumeDiffers (risk-weighted volume != stake) is normal math and must NEVER trigger an audit rule
+    const volOnly = byId.get('VOLONLY')!;
+    expect(volOnly.auditScore).toBe(0);
+    expect(volOnly.tier).toBe('none');
+  });
+
+  test('blocked writer counts score 30 when active & clean elsewhere, 8 when F402-only', () => {
+    const f402 = f402SliceFromWagers([
+      { wagerNumber: '10', customerId: 'BLK1', amountWagered: 20000, writer: 'blocked' },
+      { wagerNumber: '11', customerId: 'BLK_F402', amountWagered: 20000, writer: 'blocked' },
+    ]);
+    const report = buildCustomerAuditReport(
+      baseInput({
+        fantasy402Report: f402,
+        gsLivePlayers: new Map([['BLK1', { playerId: 'BLK1', severity: 'none' }]]),
+      }),
+    );
+    const row = report.rows.find((r) => r.customerId === 'BLK1')!;
+    expect(row.f402BlockedWagers).toBe(1);
+    expect(row.rules).toContain('book_alert_clean_elsewhere');
+    expect(row.auditScore).toBe(30);
+
+    const fOnly = report.rows.find((r) => r.customerId === 'BLK_F402')!;
+    expect(fOnly.rules).toContain('f402_alert_only_unlinked');
+    expect(fOnly.auditScore).toBe(8);
+  });
+
+  test('sharp CLV, ring cluster, unthrottled flow, opposite-side, clone/replay and profile rules work together', () => {
+    const oldGen = new Date(Date.now() - 8 * 24 * 3600 * 1000).toISOString();
+    const cp: CustomerPatternsCache = {
+      generatedAt: oldGen,
+      uploadedAt: oldGen,
+      windowDays: 30,
+      rowCount: 3,
+      rows: [
+        {
+          customerId: 'SHARP1',
+          agentId: 'MA1',
+          masterAgentId: 'MM1',
+          styles: ['closing_line_sharp'],
+          sharpAxisScore: 88,
+          clvBps: 450,
+          ringClusterId: 'ring-MM1',
+          betCount: 20,
+          handleUsd: 10000,
+        },
+        {
+          customerId: 'CLV_ONLY',
+          agentId: 'MA2',
+          styles: ['recreational'],
+          sharpAxisScore: 65,
+          clvBps: 350,
+        },
+        {
+          customerId: 'CLV_NOISY_LOWAXIS',
+          agentId: 'MA2',
+          styles: ['recreational'],
+          sharpAxisScore: 40,
+          clvBps: 3500,
+        },
+      ],
+    };
+    const f402 = f402SliceFromWagers(
+      [
+        { wagerNumber: '101', customerId: 'SHARP1', amountWagered: 10000, writer: 'gslive' },
+        { wagerNumber: '102', customerId: 'SHARP1', amountWagered: 10000, writer: 'gsbuilder' },
+        { wagerNumber: '103', customerId: 'OPP_A', amountWagered: 5000, writer: 'internet' },
+        { wagerNumber: '104', customerId: 'CLONE1', amountWagered: 8000, writer: 'internet' },
+      ],
+      [
+        {
+          rule: 'opposite_sides_across_customers',
+          severity: 'high',
+          wagerNumbers: ['101', '103'],
+        },
+        {
+          rule: 'clone_bet',
+          severity: 'medium',
+          wagerNumbers: ['104'],
+        },
+      ],
+    );
+    const report = buildCustomerAuditReport(
+      baseInput({
+        customerPatterns: cp,
+        fantasy402Report: f402,
+        gsBetlog: new Map([
+          ['SHARP1', { throttleStatus: 'unthrottled_sharp', profileSwitched: true, suppRejectedLegs: 1, regradeClawbackLegs: 0 }],
+          ['OPP_A', { throttleStatus: 'standard_5s', profileSwitched: false, suppRejectedLegs: 9, regradeClawbackLegs: 1 }],
+        ]),
+      }),
+    );
+    const byId = new Map(report.rows.map((r) => [r.customerId, r]));
+
+    const sharp = byId.get('SHARP1')!;
+    for (const code of [
+      'closing_line_sharp',
+      'ring_cluster_member',
+      'cross_domain_unthrottled',
+      'f402_opposite_side_flags',
+      'settlement_or_profile_anomaly',
+    ]) {
+      expect(sharp.rules.split(';')).toContain(code);
+    }
+    expect(sharp.tier).toBe('high');
+    expect(sharp.masterAgent).toBe('MM1');
+    expect(sharp.cpClvBps).toBe(450);
+
+    const clvOnly = byId.get('CLV_ONLY')!;
+    expect(clvOnly.rules.split(';')).toContain('closing_line_sharp');
+    // High CLV without corroborating sharpAxis (likely tiny CLV sample) does not fire sharp rule alone
+    const noisy = byId.get('CLV_NOISY_LOWAXIS')!;
+    expect(noisy.rules.split(';')).not.toContain('closing_line_sharp');
+
+    const clone = byId.get('CLONE1')!;
+    expect(clone.rules.split(';')).toContain('f402_clone_or_replay');
+
+    // Stale customer-patterns source is explicitly flagged with warning and generation timestamp
+    expect(report.summary.customerPatternsStale).toBe(true);
+    expect(report.summary.customerPatternsGeneratedAt).toBe(oldGen);
+    expect(report.summary.sourceWarnings.join(' ')).toContain('NOT live today');
+  });
+
+  test('wagers-by-state quality notes are surfaced as review context, not proven misgrades', () => {
+    const report = buildCustomerAuditReport(
+      baseInput({
+        wagersByState: {
+          capturedAt: '2026-12-22T12:00:00Z',
+          window: { observedStart: '2026-12-15T10:00:00Z', observedEnd: '2026-12-22T10:00:00Z' },
+          totals: { wagers: 21164, wagerRisk: 5000000, legRisk: 6000000, legResult: -120000 },
+          quality: {
+            coherenceViolations: { winResultNonPositive: 55, loseResultNonNegative: 1278 },
+            gradeLagMinutes: { p50: -63, p90: 48 },
+          },
+        },
+      }),
+    );
+    expect(report.summary.wagersByState?.wagers).toBe(21164);
+    expect(report.summary.wagersByState?.winResultNonPositive).toBe(55);
+    expect(report.summary.sourceWarnings.join(' ')).toContain('basis before treating as misgrades');
+  });
+
+  test('writeCustomerAuditOutputs and cache roundtrip write only to the target temp directories', async () => {
+    const outDir = await mkdtemp(join(tmpdir(), 'cust-audit-out-'));
+    const cacheDir = await mkdtemp(join(tmpdir(), 'cust-audit-cache-'));
+    tempDirs.push(outDir, cacheDir);
+
+    const report = buildCustomerAuditReport(
+      baseInput({
+        customerPatterns: {
+          generatedAt: new Date().toISOString(),
+          uploadedAt: new Date().toISOString(),
+          windowDays: 30,
+          rowCount: 1,
+          rows: [{ customerId: 'CACHE1', styles: ['recreational'] }],
+        },
+      }),
+    );
+    await writeCustomerAuditOutputs(outDir, report);
+    expect(existsSync(join(outDir, 'customer_audit_summary.json'))).toBe(true);
+    expect(existsSync(join(outDir, 'customer_audit.csv'))).toBe(true);
+    expect(existsSync(join(outDir, 'customer_audit', 'index.html'))).toBe(true);
+
+    const csv = await readFile(join(outDir, 'customer_audit.csv'), 'utf8');
+    expect(csv.split('\n')[0]).toContain('f402BlockedWagers');
+    const html = await readFile(join(outDir, 'customer_audit', 'index.html'), 'utf8');
+    expect(html).toContain('Cross-Domain Customer Audit');
+    expect(html).toContain('f402_clone_or_replay');
+
+    await saveCustomerAuditCaches(
+      cacheDir,
+      {
+        generatedAt: '2026-12-22T00:00:00Z',
+        uploadedAt: '2026-12-22T00:01:00Z',
+        windowDays: 30,
+        rowCount: 1,
+        rows: [{ customerId: 'CACHED99', styles: ['closing_line_sharp'] }],
+      },
+      { totals: { wagers: 42 } },
+    );
+    const loaded = await loadCustomerAuditCaches(cacheDir);
+    expect(loaded.customerPatterns?.rows[0]?.customerId).toBe('CACHED99');
+    expect(loaded.wagersByState?.totals).toEqual({ wagers: 42 });
+  });
+
+  test('analyzeCustomerPatternsQuality flags betCount cap and non-reconciling P&L fields', () => {
+    const rows = Array.from({ length: 7 }, (_, i) => ({
+      customerId: 'CAP' + i,
+      betCount: i < 6 ? 16 : 9,
+      handleUsd: 500,
+      netUsd: i === 6 ? 50 : 15000, // CAP0..5 wildly off; CAP6 net=50 (+10% or -10% vs holdPct 10)
+      holdPct: i === 6 ? 10 : 25,
+    }));
+    const cp: CustomerPatternsCache = {
+      generatedAt: new Date().toISOString(),
+      uploadedAt: new Date().toISOString(),
+      windowDays: 30,
+      rowCount: rows.length,
+      rows,
+    };
+    const { quality, byId } = analyzeCustomerPatternsQuality(cp);
+    expect(quality.betCountCap).toBe(16);
+    expect(quality.cappedBetCountRows).toBe(6);
+    expect(quality.pnlCheckedRows).toBe(7);
+    expect(quality.pnlInconsistentRows).toBe(6);
+    expect(quality.warnings.join(' ')).toContain('hard ceiling at 16');
+    expect(quality.warnings.join(' ')).toContain('do not reconcile');
+    expect(byId.get('CAP0')).toEqual({ pnlConsistent: 'false', betCountCapped: 'true' });
+    expect(byId.get('CAP6')).toEqual({ pnlConsistent: 'true', betCountCapped: 'false' });
+
+    const report = buildCustomerAuditReport(baseInput({ customerPatterns: cp }));
+    expect(report.summary.sourceWarnings.some((w) => w.includes('hard ceiling'))).toBe(true);
+    const r0 = report.rows.find((r) => r.customerId === 'CAP0')!;
+    expect(r0.cpBetCountCapped).toBe('true');
+    expect(r0.cpPnlConsistent).toBe('false');
+  });
+
+  test('fetchCustomerAuditCachesFromMcp parses r2_get_json_report payloads via mocked fetch', async () => {
+    const mockFetch = ((_input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+      const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
+        id?: number;
+        method?: string;
+        params?: { name?: string; arguments?: { key?: string } };
+      };
+      if (body.method === 'notifications/initialized') {
+        return Promise.resolve(new Response('', { status: 202 }));
+      }
+      const key = body.params?.arguments?.key ?? '';
+      let result: unknown = {};
+      if (body.method === 'initialize') {
+        result = { protocolVersion: '2025-03-26', capabilities: { tools: {} } };
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ jsonrpc: '2.0', id: body.id ?? 1, result }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          ),
+        );
+      } else if (key === 'customer-patterns/latest.json') {
+        result = {
+          found: true,
+          uploaded: '2026-12-15T22:16:00Z',
+          data: { generatedAt: '2026-12-15T22:15:00Z', windowDays: 30, rowCount: 1, rows: [{ customerId: 'MCP1', styles: ['closing_line_sharp'] }] },
+        };
+      } else if (key === 'wagers-by-state/latest.json') {
+        result = { found: true, uploaded: '2026-12-22T20:00:00Z', data: { totals: { wagers: 100 } } };
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: body.id ?? 1,
+            result: { content: [{ type: 'text', text: JSON.stringify(result) }] },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+      );
+    }) as typeof fetch;
+
+    const env = { MCP_BOOKDESKOPS_URL: 'https://mock-mcp.local/mcp', MCP_BOOKDESKOPS_TOKEN: 'tok' };
+    const res = await fetchCustomerAuditCachesFromMcp({ env, fetch: mockFetch, timeoutMs: 5000 });
+    expect(res.customerPatterns?.rows).toHaveLength(1);
+    expect(res.customerPatterns?.uploadedAt).toBe('2026-12-15T22:16:00Z');
+    expect(res.wagersByState).toEqual({ totals: { wagers: 100 } });
+  });
+});

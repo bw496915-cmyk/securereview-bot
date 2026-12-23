@@ -1,0 +1,792 @@
+import { existsSync } from 'node:fs';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import {
+  AUDIT_DOMAIN_ADAPTER_LIST,
+  buildSnapshotDomainRollups,
+} from '../audit/domains.ts';
+import {
+  type CrossDomainSummary,
+  type Fantasy402Report,
+} from '../audit/fantasy402.ts';
+import {
+  buildCustomerAuditReport,
+  type CustomerAuditReport,
+  type CustomerAuditSummary,
+  type CustomerPatternsCache,
+} from '../audit/customer-audit.ts';
+import { safeFileName } from '../audit/html.ts';
+import {
+  refreshF402OpenWinnerSlicesInStore,
+  type WinnerBreakdownSummary,
+} from '../audit/winner-breakdowns.ts';
+import type { AuditDomainRollup } from '../audit/types.ts';
+import type { ConnectionAuditReport } from '../mcp/cloudflare-audit.ts';
+import type {
+  CachedLegsEnvelope,
+  CustomerProfilesHarvestCacheFile,
+  HarvestProfile,
+  ProfileLeg,
+} from '../audit/profiling-data.ts';
+import {
+  datasetFromProfileLegs,
+  type ProfilingDataset,
+} from '../audit/profiling-engine.ts';
+
+export type CsvRecord = Record<string, string>;
+
+export function parseCsvRecords(text: string): CsvRecord[] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]!;
+    if (inQuotes) {
+      if (ch === '"' && text[i + 1] === '"') {
+        field += '"';
+        i += 1;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        field += ch;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field);
+      field = '';
+    } else if (ch === '\r') {
+      continue;
+    } else if (ch === '\n') {
+      row.push(field);
+      field = '';
+      if (row.some((cell) => cell !== '')) rows.push(row);
+      row = [];
+    } else {
+      field += ch;
+    }
+  }
+  if (field !== '' || row.length > 0) {
+    row.push(field);
+    if (row.some((cell) => cell !== '')) rows.push(row);
+  }
+  if (rows.length < 2) return [];
+  const header = rows[0]!.map((h) => h.replace(/^\uFEFF/, '').trim());
+  const out: CsvRecord[] = [];
+  for (let r = 1; r < rows.length; r += 1) {
+    const cols = rows[r]!;
+    const obj: CsvRecord = {};
+    for (let c = 0; c < header.length; c += 1) {
+      obj[header[c]!] = cols[c] ?? '';
+    }
+    out.push(obj);
+  }
+  return out;
+}
+
+async function readCsvIfExists(path: string): Promise<CsvRecord[]> {
+  if (!existsSync(path)) return [];
+  const txt = await readFile(path, 'utf8');
+  return parseCsvRecords(txt);
+}
+
+async function readJsonIfExists<T>(path: string, fallback: T): Promise<T> {
+  if (!existsSync(path)) return fallback;
+  try {
+    return JSON.parse(await readFile(path, 'utf8')) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function numField(rec: Record<string, unknown>, key: string): number {
+  const n = Number(rec[key] ?? 0);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function toCsvRows(rows: readonly object[]): CsvRecord[] {
+  return rows.map((row) => {
+    const out: CsvRecord = {};
+    for (const [k, v] of Object.entries(row)) {
+      out[k] =
+        typeof v === 'string'
+          ? v
+          : typeof v === 'number' || typeof v === 'boolean'
+            ? String(v)
+            : '';
+    }
+    return out;
+  });
+}
+
+function groupByUpperMap(rows: readonly CsvRecord[], field: string): Map<string, CsvRecord[]> {
+  const map = new Map<string, CsvRecord[]>();
+  for (const r of rows) {
+    const k = (r[field] ?? '').trim().toUpperCase();
+    if (!k) continue;
+    const arr = map.get(k) ?? [];
+    arr.push(r);
+    map.set(k, arr);
+  }
+  return map;
+}
+
+function indexByUpperMap(rows: readonly CsvRecord[], field: string): Map<string, CsvRecord> {
+  const map = new Map<string, CsvRecord>();
+  for (const r of rows) {
+    const k = (r[field] ?? '').trim().toUpperCase();
+    if (k) map.set(k, r);
+  }
+  return map;
+}
+
+export function applyFantasy402Report(store: AuditBotStore, report: Fantasy402Report): void {
+  store.fantasy402Summary = { ...report.summary };
+  store.crossDomainSummary = report.crossDomain;
+  store.fantasy402Wagers = toCsvRows(report.wagers);
+  store.fantasy402WagersByPlayer = groupByUpperMap(store.fantasy402Wagers, 'playerId');
+  store.fantasy402Players = toCsvRows(report.players);
+  store.fantasy402PlayerById = indexByUpperMap(store.fantasy402Players, 'playerId');
+  store.fantasy402Flags = toCsvRows(report.flags);
+  store.crossDomainConnections = toCsvRows(report.connections);
+
+  const rollups = buildSnapshotDomainRollups({
+    runSummary: store.runSummary,
+    ppmSummary: store.ppmSummary,
+    fantasy402Summary: store.fantasy402Summary,
+    settlementSummary: store.settlementSummary,
+    linkageClusterCount: store.linkageClusters.length,
+    ppmSharpCount: store.ppmSharps.length,
+    ppmCoBetLinkCount: store.ppmCoBetLinks.length,
+    ppmDedicatedIpLinkCount: store.ppmCoBetLinks.filter(
+      (r) => r.ipCrossRefStatus === 'dedicated_ip_match',
+    ).length,
+  });
+  if (rollups.fantasy402) {
+    store.domainsSummary.fantasy402 = rollups.fantasy402;
+  }
+  if (Array.isArray(store.winnerBreakdownRows) && store.winnerBreakdownRows.length > 0) {
+    refreshF402OpenWinnerSlicesInStore(store);
+  }
+}
+
+export function applyConnectionAuditReport(
+  store: AuditBotStore,
+  audit: ConnectionAuditReport,
+): void {
+  store.connectionAudit = audit;
+}
+
+export function applyCustomerAuditReport(
+  store: AuditBotStore,
+  report: CustomerAuditReport,
+): void {
+  store.customerAuditSummary = report.summary;
+  store.customerAuditRows = toCsvRows(report.rows);
+  store.customerAuditById = indexByUpperMap(store.customerAuditRows, 'customerId');
+  store.profilingDataset = undefined;
+}
+
+export function applyProfilingHarvestCache(
+  store: AuditBotStore,
+  harvestFile: CustomerProfilesHarvestCacheFile,
+): void {
+  store.customerProfilesHarvest = [...harvestFile.rows];
+  store.profilingDataset = undefined;
+}
+
+export function getOrBuildStoreProfilingDataset(store: AuditBotStore): ProfilingDataset | null {
+  if (store.profilingDataset) return store.profilingDataset;
+  const legs = store.profileLegs ?? [];
+  if (legs.length === 0) return null;
+  const patternRows: Array<Record<string, unknown>> = [];
+  for (const r of store.customerAuditRows) {
+    if (r.inCustomerPatterns !== 'true') continue;
+    const rawClv = r.cpClvBps ?? '';
+    if (rawClv === '') continue;
+    const clvNum = Number(rawClv);
+    if (!Number.isFinite(clvNum)) continue;
+    patternRows.push({
+      customerId: r.customerId ?? '',
+      agentId: r.agent ?? '',
+      masterAgentId: r.masterAgent ?? '',
+      styles: r.cpStyles ?? '',
+      sharpAxisScore: Number(r.cpSharpAxis ?? 0),
+      clvBps: clvNum,
+      betCount: Number(r.cpBetCount ?? 0),
+    });
+  }
+  const summaryRec = store.profilingSummary ?? {};
+  const harvestMetaRec = asRecord(summaryRec.harvestMeta);
+  const cpMetaRec = asRecord(summaryRec.customerPatternsMeta);
+  const ds = datasetFromProfileLegs({
+    legs,
+    pipelineClvByBetId: store.profilingPipelineClvByBetId,
+    customerPatternRows: patternRows,
+    customerPatternsMeta: {
+      generatedAt:
+        typeof cpMetaRec?.generatedAt === 'string'
+          ? cpMetaRec.generatedAt
+          : store.customerAuditSummary?.customerPatternsGeneratedAt ?? null,
+      uploadedAt: typeof cpMetaRec?.uploadedAt === 'string' ? cpMetaRec.uploadedAt : null,
+      rowCount: patternRows.length,
+    },
+    harvestRows: store.customerProfilesHarvest ?? [],
+    harvestMeta: harvestMetaRec
+      ? {
+          fetchedAt: typeof harvestMetaRec.fetchedAt === 'string' ? harvestMetaRec.fetchedAt : null,
+          generatedAt:
+            typeof harvestMetaRec.generatedAt === 'string' ? harvestMetaRec.generatedAt : null,
+          sourceKey: typeof harvestMetaRec.sourceKey === 'string' ? harvestMetaRec.sourceKey : null,
+        }
+      : null,
+    fingerprint: typeof summaryRec.fingerprint === 'string' ? summaryRec.fingerprint : '',
+    builtAt:
+      typeof summaryRec.generatedAt === 'string' ? summaryRec.generatedAt : store.loadedAt,
+  });
+  store.profilingDataset = ds;
+  return ds;
+}
+
+export function buildCustomerAuditFromStore(
+  store: AuditBotStore,
+  customerPatterns: CustomerPatternsCache | null,
+  wagersByState: Record<string, unknown> | null,
+): CustomerAuditReport {
+  const toMap = (rows: readonly CsvRecord[]): Map<string, Record<string, unknown>> => {
+    const m = new Map<string, Record<string, unknown>>();
+    for (const r of rows) {
+      const k = (r.playerId ?? '').trim().toUpperCase();
+      if (k) m.set(k, r);
+    }
+    return m;
+  };
+  const n = (v: unknown): number => {
+    const x = Number(v ?? 0);
+    return Number.isFinite(x) ? x : 0;
+  };
+  const asOfRaw = store.fantasy402Summary.asOf;
+  return buildCustomerAuditReport({
+    customerPatterns,
+    wagersByState,
+    fantasy402Report: {
+      summary: { asOf: typeof asOfRaw === 'string' ? asOfRaw : '' },
+      players: store.fantasy402Players.map((p) => ({
+        playerId: p.playerId ?? '',
+        agent: p.agent ?? '—',
+        wagers: n(p.wagers),
+        openRisk: n(p.openRisk),
+        flagsCount: n(p.flagsCount),
+        ...(p.customerFlagsCount !== undefined && p.customerFlagsCount !== ''
+          ? { customerFlagsCount: n(p.customerFlagsCount) }
+          : {}),
+        ...(p.contextFlagsCount !== undefined && p.contextFlagsCount !== ''
+          ? { contextFlagsCount: n(p.contextFlagsCount) }
+          : {}),
+        alertWriterWagers: n(p.alertWriterWagers),
+        blockedWriterWagers: n(p.blockedWriterWagers),
+        crossWriterWagers: n(p.crossWriterWagers),
+        flagRules: p.flagRules ?? '',
+      })),
+      flags: store.fantasy402Flags.map((f) => ({
+        rule: f.rule ?? f.code ?? '',
+        playerIds: f.playerIds ?? '',
+      })),
+    },
+    gsLivePlayers: toMap(store.playerScores),
+    gsBetlog: toMap(store.playerBetlogMeta),
+    gsPatterns: toMap(store.playerPatterns),
+    gsBuilderPlayers: toMap(store.ppmPlayers),
+  });
+}
+
+export function normalizeDomainsRollup(raw: unknown): AuditDomainRollup | null {
+  const root = asRecord(raw);
+  if (!root) return null;
+  // Require the original core domains; newer domains default cleanly on pre-upgrade snapshots.
+  if (!asRecord(root.gslive) || !asRecord(root.gsbuilder)) return null;
+  const entries: Record<string, AuditDomainRollup[string]> = {};
+  for (const adapter of AUDIT_DOMAIN_ADAPTER_LIST) {
+    const spec = adapter.spec;
+    const source = asRecord(root[spec.id]) ?? {};
+    const entry: AuditDomainRollup[string] = {
+      id: spec.id,
+      label: typeof source.label === 'string' && source.label ? source.label : spec.label,
+      managerToolsOrigin:
+        typeof source.managerToolsOrigin === 'string' && source.managerToolsOrigin
+          ? source.managerToolsOrigin
+          : spec.managerToolsOrigin,
+    };
+    for (const key of adapter.rollupKeys) {
+      entry[key] = numField(source, key);
+    }
+    entries[spec.id] = entry;
+  }
+  return entries as AuditDomainRollup;
+}
+
+export interface AuditBotStore {
+  outDir: string;
+  loadedAt: string;
+  snapshotUpdatedAt: string | null;
+  runSummary: Record<string, unknown>;
+  domainsSummary: AuditDomainRollup;
+  ppmSummary: Record<string, unknown>;
+  fantasy402Summary: Record<string, unknown>;
+  crossDomainSummary: CrossDomainSummary | null;
+  fantasy402Wagers: CsvRecord[];
+  fantasy402WagersByPlayer: Map<string, CsvRecord[]>;
+  fantasy402Players: CsvRecord[];
+  fantasy402PlayerById: Map<string, CsvRecord>;
+  fantasy402Flags: CsvRecord[];
+  crossDomainConnections: CsvRecord[];
+  connectionAudit: ConnectionAuditReport | null;
+  customerAuditSummary: CustomerAuditSummary | null;
+  customerAuditRows: CsvRecord[];
+  customerAuditById: Map<string, CsvRecord>;
+  winnerBreakdownSummary: WinnerBreakdownSummary | null;
+  winnerBreakdownRows: CsvRecord[];
+  profilingSummary?: Record<string, unknown> | null;
+  playerProfiles?: CsvRecord[];
+  playerProfileById?: Map<string, CsvRecord>;
+  sliceBreakdownRows?: CsvRecord[];
+  profileLegs?: ProfileLeg[];
+  profilingPipelineClvByBetId?: Map<string, number>;
+  customerProfilesHarvest?: HarvestProfile[];
+  profilingDataset?: ProfilingDataset;
+  linkageSummary: Record<string, unknown>;
+  settlementSummary: Record<string, unknown>;
+  marketRegistrySummary: Record<string, unknown>;
+  betlogSummary: Record<string, unknown>;
+  replaySummary: Record<string, unknown>;
+  predictionBacktestSummary: Record<string, unknown>;
+  snapshotBacktestSummary: Record<string, unknown>;
+  clvSummary: Record<string, unknown>;
+  playerScores: CsvRecord[];
+  playerAlerts: CsvRecord[];
+  playerForensics: CsvRecord[];
+  playerStatistics: CsvRecord[];
+  playerPatterns: CsvRecord[];
+  playerPredictions: CsvRecord[];
+  patternPredictions: CsvRecord[];
+  playerMicrostructure: CsvRecord[];
+  collarGroups: CsvRecord[];
+  playerBetlogMeta: CsvRecord[];
+  profileTemplates: CsvRecord[];
+  betlogSlices: CsvRecord[];
+  betlogDeepEvents: CsvRecord[];
+  traderActions: CsvRecord[];
+  asymmetries: CsvRecord[];
+  agentSummary: CsvRecord[];
+  issues: CsvRecord[];
+  pricingExceptions: CsvRecord[];
+  marketRegistry: CsvRecord[];
+  priceMovement: CsvRecord[];
+  replayAlerts: CsvRecord[];
+  reconDiagnostics: CsvRecord[];
+  linkageClusters: CsvRecord[];
+  linkageEdges: CsvRecord[];
+  linkageShadowPeers: CsvRecord[];
+  patternCatalog: CsvRecord[];
+  patternArchetypes: CsvRecord[];
+  ppmPlayers: CsvRecord[];
+  ppmSharps: CsvRecord[];
+  ppmMarkets: CsvRecord[];
+  ppmEvents: CsvRecord[];
+  ppmIssues: CsvRecord[];
+  ppmCoBetLinks: CsvRecord[];
+  ppmCoBetEvidence: CsvRecord[];
+  ppmCoBetChains: CsvRecord[];
+  ppmDossierLegs: CsvRecord[];
+  ppmOddsBuckets: CsvRecord[];
+  gsEvidence: CsvRecord[];
+  gsPlayerById: Map<string, CsvRecord>;
+  gsForensicById: Map<string, CsvRecord>;
+  gsStatById: Map<string, CsvRecord>;
+  gsPatternById: Map<string, CsvRecord>;
+  gsPredById: Map<string, CsvRecord>;
+  gsDiagById: Map<string, CsvRecord>;
+  gsMicroById: Map<string, CsvRecord>;
+  gsBetlogById: Map<string, CsvRecord>;
+  gsLinkageById: Map<string, CsvRecord>;
+  linkageClusterById: Map<string, CsvRecord>;
+  collarGroupById: Map<string, CsvRecord>;
+  traderActionByPlayer: Map<string, CsvRecord>;
+  asymmetryByPlayer: Map<string, CsvRecord>;
+  ppmPlayerById: Map<string, CsvRecord>;
+  ppmLegsByPlayer: Map<string, CsvRecord[]>;
+  ppmBucketsByPlayer: Map<string, CsvRecord[]>;
+  gsEvidenceByPlayer: Map<string, CsvRecord[]>;
+  hasGsDossier: (playerId: string) => boolean;
+  hasPpmDossier: (playerId: string) => boolean;
+  hasGsBuilderDossier: (playerId: string) => boolean;
+  gsDossierPath: (playerId: string) => string;
+  ppmDossierPath: (playerId: string) => string;
+  gsBuilderDossierPath: (playerId: string) => string;
+}
+
+export async function loadAuditBotStore(outDir: string): Promise<AuditBotStore> {
+  const [
+    runSummary,
+    domainsSummaryRaw,
+    ppmSummary,
+    fantasy402Summary,
+    crossDomainSummary,
+    connectionAudit,
+    linkageSummary,
+    settlementSummary,
+    marketRegistrySummary,
+    betlogSummary,
+    replaySummary,
+    predictionBacktestSummary,
+    snapshotBacktestSummary,
+    clvSummary,
+    playerScores,
+    playerAlerts,
+    playerForensics,
+    playerStatistics,
+    playerPatterns,
+    playerPredictions,
+    patternPredictions,
+    playerMicrostructure,
+    collarGroups,
+    playerBetlogMeta,
+    profileTemplates,
+    betlogSlices,
+    betlogDeepEvents,
+    traderActions,
+    asymmetries,
+    agentSummary,
+    issues,
+    pricingExceptions,
+    marketRegistry,
+    priceMovement,
+    replayAlerts,
+    reconDiagnostics,
+    linkageClusters,
+    linkageEdges,
+    linkageShadowPeers,
+    patternCatalog,
+    patternArchetypes,
+    ppmPlayers,
+    ppmMarkets,
+    ppmEvents,
+    ppmIssues,
+    ppmCoBetLinks,
+    ppmCoBetEvidence,
+    ppmCoBetChains,
+    ppmDossierLegs,
+    ppmOddsBuckets,
+    gsEvidence,
+    fantasy402Wagers,
+    fantasy402Players,
+    fantasy402Flags,
+    crossDomainConnections,
+    customerAuditSummaryRaw,
+    customerAuditRows,
+    winnerBreakdownSummary,
+    winnerBreakdownRows,
+    profilingSummary,
+    playerProfiles,
+    sliceBreakdownRows,
+    profilingLegsRaw,
+    customerProfilesHarvestRaw,
+  ] = await Promise.all([
+    readJsonIfExists<Record<string, unknown>>(join(outDir, 'run_summary.json'), {}),
+    readJsonIfExists<unknown>(join(outDir, 'domains_summary.json'), null),
+    readJsonIfExists<Record<string, unknown>>(join(outDir, 'ppm_summary.json'), {}),
+    readJsonIfExists<Record<string, unknown>>(join(outDir, 'fantasy402_summary.json'), {}),
+    readJsonIfExists<CrossDomainSummary | null>(join(outDir, 'cross_domain_audit.json'), null),
+    readJsonIfExists<ConnectionAuditReport | null>(
+      join(outDir, 'cloudflare_connection_audit.json'),
+      null,
+    ),
+    readJsonIfExists<Record<string, unknown>>(join(outDir, 'linkage_summary.json'), {}),
+    readJsonIfExists<Record<string, unknown>>(join(outDir, 'settlement_oracle_summary.json'), {}),
+    readJsonIfExists<Record<string, unknown>>(join(outDir, 'market_registry_summary.json'), {}),
+    readJsonIfExists<Record<string, unknown>>(join(outDir, 'betlog_meta_summary.json'), {}),
+    readJsonIfExists<Record<string, unknown>>(join(outDir, 'replay_summary.json'), {}),
+    readJsonIfExists<Record<string, unknown>>(join(outDir, 'prediction_backtest_summary.json'), {}),
+    readJsonIfExists<Record<string, unknown>>(
+      join(outDir, 'snapshot_prediction_backtest_summary.json'),
+      {},
+    ),
+    readJsonIfExists<Record<string, unknown>>(join(outDir, 'clv_summary.json'), {}),
+    readCsvIfExists(join(outDir, 'player_scores.csv')),
+    readCsvIfExists(join(outDir, 'winning_player_anomalies.csv')),
+    readCsvIfExists(join(outDir, 'player_forensics.csv')),
+    readCsvIfExists(join(outDir, 'player_statistics.csv')),
+    readCsvIfExists(join(outDir, 'player_patterns.csv')),
+    readCsvIfExists(join(outDir, 'snapshot_player_predictions.csv')),
+    readCsvIfExists(join(outDir, 'player_predictions.csv')),
+    readCsvIfExists(join(outDir, 'player_microstructure.csv')),
+    readCsvIfExists(join(outDir, 'collar_evasion_diagnostics.csv')),
+    readCsvIfExists(join(outDir, 'player_betlog_meta.csv')),
+    readCsvIfExists(join(outDir, 'profile_template_audit.csv')),
+    readCsvIfExists(join(outDir, 'betlog_special_slices.csv')),
+    readCsvIfExists(join(outDir, 'betlog_deep_events.csv')),
+    readCsvIfExists(join(outDir, 'trader_action_queue.csv')),
+    readCsvIfExists(join(outDir, 'cross_platform_profile_asymmetry.csv')),
+    readCsvIfExists(join(outDir, 'agent_summary.csv')),
+    readCsvIfExists(join(outDir, 'data_quality_issues.csv')),
+    readCsvIfExists(join(outDir, 'pricing_exceptions.csv')),
+    readCsvIfExists(join(outDir, 'market_registry.csv')),
+    readCsvIfExists(join(outDir, 'price_movement_proxy.csv')),
+    readCsvIfExists(join(outDir, 'replay_alerts.csv')),
+    readCsvIfExists(join(outDir, 'reconciliation_diagnostics.csv')),
+    readCsvIfExists(join(outDir, 'linkage_clusters.csv')),
+    readCsvIfExists(join(outDir, 'linkage_edges.csv')),
+    readCsvIfExists(join(outDir, 'linkage_shadow_peers.csv')),
+    readCsvIfExists(join(outDir, 'pattern_catalog.csv')),
+    readCsvIfExists(join(outDir, 'pattern_archetypes.csv')),
+    readCsvIfExists(join(outDir, 'ppm_player_scores.csv')),
+    readCsvIfExists(join(outDir, 'ppm_market_ev.csv')),
+    readCsvIfExists(join(outDir, 'ppm_event_ev.csv')),
+    readCsvIfExists(join(outDir, 'ppm_issues.csv')),
+    readCsvIfExists(join(outDir, 'ppm_cobet_linkage.csv')),
+    readCsvIfExists(join(outDir, 'ppm_cobet_evidence.csv')),
+    readCsvIfExists(join(outDir, 'ppm_cobet_chains.csv')),
+    readCsvIfExists(join(outDir, 'ppm_dossier_legs.csv')),
+    readCsvIfExists(join(outDir, 'ppm_odds_buckets.csv')),
+    readCsvIfExists(join(outDir, 'player_anomaly_evidence.csv')),
+    readCsvIfExists(join(outDir, 'fantasy402_wagers.csv')),
+    readCsvIfExists(join(outDir, 'fantasy402_players.csv')),
+    readCsvIfExists(join(outDir, 'fantasy402_flags.csv')),
+    readCsvIfExists(join(outDir, 'cross_domain_connections.csv')),
+    readJsonIfExists<CustomerAuditSummary | null>(join(outDir, 'customer_audit_summary.json'), null),
+    readCsvIfExists(join(outDir, 'customer_audit.csv')),
+    readJsonIfExists<WinnerBreakdownSummary | null>(join(outDir, 'winner_breakdowns_summary.json'), null),
+    readCsvIfExists(join(outDir, 'winner_breakdowns.csv')),
+    readJsonIfExists<Record<string, unknown> | null>(join(outDir, 'profiling_summary.json'), null),
+    readCsvIfExists(join(outDir, 'player_profiles.csv')),
+    readCsvIfExists(join(outDir, 'slice_breakdowns.csv')),
+    readJsonIfExists<CachedLegsEnvelope | null>(join(outDir, 'profiling_legs.json'), null),
+    readJsonIfExists<CustomerProfilesHarvestCacheFile | null>(
+      join(outDir, 'customer_profiles_harvest.json'),
+      null,
+    ),
+  ]);
+  const customerAuditSummary = customerAuditSummaryRaw;
+
+  const gsLinkage = await readCsvIfExists(join(outDir, 'account_linkage.csv'));
+  const profileLegs: ProfileLeg[] = Array.isArray(profilingLegsRaw?.legs) ? profilingLegsRaw.legs : [];
+  const profilingPipelineClvByBetId = new Map<string, number>(
+    Array.isArray(profilingLegsRaw?.pipelineClvEntries) ? profilingLegsRaw.pipelineClvEntries : [],
+  );
+  const customerProfilesHarvest: HarvestProfile[] = Array.isArray(customerProfilesHarvestRaw?.rows)
+    ? customerProfilesHarvestRaw.rows
+    : [];
+  const toUpperMap = (rows: readonly CsvRecord[], key: string): Map<string, CsvRecord> => {
+    const map = new Map<string, CsvRecord>();
+    for (const r of rows) {
+      const k = (r[key] ?? '').trim().toUpperCase();
+      if (k) map.set(k, r);
+    }
+    return map;
+  };
+  const groupByUpper = (rows: readonly CsvRecord[], key: string): Map<string, CsvRecord[]> => {
+    const map = new Map<string, CsvRecord[]>();
+    for (const r of rows) {
+      const k = (r[key] ?? '').trim().toUpperCase();
+      if (!k) continue;
+      const arr = map.get(k) ?? [];
+      arr.push(r);
+      map.set(k, arr);
+    }
+    return map;
+  };
+
+  const traderActionByPlayer = new Map<string, CsvRecord>();
+  for (const act of traderActions) {
+    const tid = (act.targetId ?? '').trim().toUpperCase();
+    if (tid && (act.targetType ?? '').toLowerCase() === 'player') {
+      traderActionByPlayer.set(tid, act);
+    }
+    for (const member of (act.linkedAccounts ?? '').split(';')) {
+      const m = member.trim().toUpperCase();
+      if (m && !traderActionByPlayer.has(m)) {
+        traderActionByPlayer.set(m, act);
+      }
+    }
+  }
+
+  const byKey = (rows: readonly CsvRecord[], key: string): Map<string, CsvRecord> => {
+    const map = new Map<string, CsvRecord>();
+    for (const row of rows) {
+      const value = (row[key] ?? '').trim().toUpperCase();
+      if (value) map.set(value, row);
+    }
+    return map;
+  };
+  const linkageClusterById = byKey(linkageClusters, 'clusterId');
+  const collarGroupById = byKey(collarGroups, 'groupId');
+  const playerProfileById = toUpperMap(playerProfiles, 'playerId');
+  for (const row of playerProfiles) {
+    for (const alias of [row.canonicalKey, ...(row.playerIds ?? '').split(';')]) {
+      const key = (alias ?? '').trim().toUpperCase();
+      if (key && !playerProfileById.has(key)) playerProfileById.set(key, row);
+    }
+  }
+
+  const ppmSharps = ppmPlayers.filter((p) => (p.severity ?? 'none') !== 'none');
+  const gsDossierPath = (playerId: string): string =>
+    join(outDir, 'dossiers', safeFileName(playerId) + '.html');
+  const ppmDossierPath = (playerId: string): string =>
+    join(outDir, 'ppm-dossiers', safeFileName(playerId) + '.html');
+
+  const computedDomains = buildSnapshotDomainRollups({
+    runSummary,
+    ppmSummary,
+    fantasy402Summary,
+    settlementSummary,
+    linkageClusterCount: linkageClusters.length,
+    ppmSharpCount: ppmSharps.length,
+    ppmCoBetLinkCount: ppmCoBetLinks.length,
+    ppmDedicatedIpLinkCount: ppmCoBetLinks.filter(
+      (r) => r.ipCrossRefStatus === 'dedicated_ip_match',
+    ).length,
+  });
+  const domainsSummary =
+    normalizeDomainsRollup(domainsSummaryRaw) ??
+    normalizeDomainsRollup(runSummary.domains) ??
+    computedDomains;
+  const snapshotUpdatedAt =
+    typeof runSummary.generatedAt === 'string' && runSummary.generatedAt
+      ? runSummary.generatedAt
+      : null;
+
+  return {
+    outDir,
+    loadedAt: new Date().toISOString(),
+    snapshotUpdatedAt,
+    runSummary,
+    domainsSummary,
+    ppmSummary,
+    fantasy402Summary,
+    crossDomainSummary,
+    fantasy402Wagers,
+    fantasy402WagersByPlayer: groupByUpperMap(fantasy402Wagers, 'playerId'),
+    fantasy402Players,
+    fantasy402PlayerById: toUpperMap(fantasy402Players, 'playerId'),
+    fantasy402Flags,
+    crossDomainConnections,
+    connectionAudit,
+    customerAuditSummary,
+    customerAuditRows,
+    customerAuditById: toUpperMap(customerAuditRows, 'customerId'),
+    winnerBreakdownSummary,
+    winnerBreakdownRows,
+    profilingSummary,
+    playerProfiles,
+    playerProfileById,
+    sliceBreakdownRows,
+    profileLegs,
+    profilingPipelineClvByBetId,
+    customerProfilesHarvest,
+    linkageSummary,
+    settlementSummary,
+    marketRegistrySummary,
+    betlogSummary,
+    replaySummary,
+    predictionBacktestSummary,
+    snapshotBacktestSummary,
+    clvSummary,
+    playerScores,
+    playerAlerts,
+    playerForensics,
+    playerStatistics,
+    playerPatterns,
+    playerPredictions,
+    patternPredictions,
+    playerMicrostructure,
+    collarGroups,
+    playerBetlogMeta,
+    profileTemplates,
+    betlogSlices,
+    betlogDeepEvents,
+    traderActions,
+    asymmetries,
+    agentSummary,
+    issues,
+    pricingExceptions,
+    marketRegistry,
+    priceMovement,
+    replayAlerts,
+    reconDiagnostics,
+    linkageClusters,
+    linkageEdges,
+    linkageShadowPeers,
+    patternCatalog,
+    patternArchetypes,
+    ppmPlayers,
+    ppmSharps,
+    ppmMarkets,
+    ppmEvents,
+    ppmIssues,
+    ppmCoBetLinks,
+    ppmCoBetEvidence,
+    ppmCoBetChains,
+    ppmDossierLegs,
+    ppmOddsBuckets,
+    gsEvidence,
+    gsPlayerById: toUpperMap(playerScores, 'playerId'),
+    gsForensicById: toUpperMap(playerForensics, 'playerId'),
+    gsStatById: toUpperMap(playerStatistics, 'playerId'),
+    gsPatternById: toUpperMap(playerPatterns, 'playerId'),
+    gsPredById: toUpperMap(playerPredictions, 'playerId'),
+    gsDiagById: toUpperMap(reconDiagnostics, 'playerId'),
+    gsMicroById: toUpperMap(playerMicrostructure, 'playerId'),
+    gsBetlogById: toUpperMap(playerBetlogMeta, 'playerId'),
+    gsLinkageById: toUpperMap(gsLinkage, 'playerId'),
+    linkageClusterById,
+    collarGroupById,
+    traderActionByPlayer,
+    asymmetryByPlayer: toUpperMap(asymmetries, 'playerId'),
+    ppmPlayerById: toUpperMap(ppmPlayers, 'playerId'),
+    ppmLegsByPlayer: groupByUpper(ppmDossierLegs, 'playerId'),
+    ppmBucketsByPlayer: groupByUpper(ppmOddsBuckets, 'playerId'),
+    gsEvidenceByPlayer: groupByUpper(gsEvidence, 'playerId'),
+    hasGsDossier: (playerId: string) => existsSync(gsDossierPath(playerId)),
+    hasPpmDossier: (playerId: string) => existsSync(ppmDossierPath(playerId)),
+    hasGsBuilderDossier: (playerId: string) => existsSync(ppmDossierPath(playerId)),
+    gsDossierPath,
+    ppmDossierPath,
+    gsBuilderDossierPath: ppmDossierPath,
+  };
+}
+
+export async function loadWatchlist(path: string): Promise<string[]> {
+  if (!existsSync(path)) return [];
+  try {
+    const parsed = JSON.parse(await readFile(path, 'utf8')) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return [
+      ...new Set(
+        parsed
+          .map((x) => (typeof x === 'string' ? x.trim().toUpperCase() : ''))
+          .filter(Boolean),
+      ),
+    ];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveWatchlist(path: string, items: readonly string[]): Promise<string[]> {
+  const clean = [...new Set(items.map((x) => x.trim().toUpperCase()).filter(Boolean))].sort();
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, JSON.stringify(clean, null, 2) + '\n', 'utf8');
+  return clean;
+}
+
+export type { CsvRow, AuditSnapshot, PlayerSnapshotBundle } from './snapshot-store.ts';
+export { AuditReportStore } from './snapshot-store.ts';

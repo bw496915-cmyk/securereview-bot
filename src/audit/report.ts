@@ -1,0 +1,2010 @@
+import { writeFile, mkdir, readdir, unlink } from 'node:fs/promises';
+import { join } from 'node:path';
+import { toCsv } from './csv.ts';
+import {
+  buildDashboardHtml,
+  buildDossierHtml,
+  buildDossierIndexHtml,
+  safeFileName,
+} from './html.ts';
+import { buildPpmDossierHtml, buildPpmDossierIndexHtml } from './ppm-html.ts';
+import { round } from './math.ts';
+import type { AgentSummaryRow, PlayerEvidenceRow } from './evidence.ts';
+import type { AccountLinkageRow, OddsBucketRow, PlayerForensicRow } from './forensics.ts';
+import type {
+  LinkageClusterRow,
+  LinkageEdgeRow,
+  LinkageReport,
+  ShadowPeerRow,
+} from './linkage.ts';
+import type { ReportReconciliationRow, ReportReconciliationSummary } from './reconcile.ts';
+import type { ReconciliationDiagnosticRow } from './reconciliation-diagnostics.ts';
+import type { PlayerStatisticalRow } from './statistics.ts';
+import type {
+  SummaryReconciliationRow,
+  SummaryReconciliationSummary,
+} from './summary-reconciliation.ts';
+import type {
+  CollarEvasionGroupRow,
+  MicrostructureReport,
+  PlayerMicrostructureRow,
+} from './microstructure.ts';
+import type {
+  BetlogMetaReport,
+  BetlogSpecialSliceRow,
+  CrossPlatformProfileAsymmetryRow,
+  DeepAuditLogEventRow,
+  PlayerBetlogMetaRow,
+  ProfileTemplateAuditRow,
+  TraderActionRow,
+} from './betlog-meta.ts';
+import type {
+  PatternArchetypeRow,
+  PatternCatalogRow,
+  PatternCooccurrenceRow,
+  PlayerPatternRow,
+} from './patterns.ts';
+import type {
+  ReplayAlertRow,
+  ReplayEventRow,
+  ReplaySnapshotRow,
+  ReplaySummary,
+} from './replay.ts';
+import type { ClvReport, ClvRow, PriceMovementRow } from './clv.ts';
+import { writeFantasy402Outputs, type Fantasy402Report } from './fantasy402.ts';
+import { writeCustomerAuditOutputs, type CustomerAuditReport } from './customer-audit.ts';
+import {
+  writeWinnerBreakdownOutputs,
+  type WinnerBreakdownReport,
+} from './winner-breakdowns.ts';
+import type { ProfilingReport } from './profiling-engine.ts';
+import { writeProfilingOutputs } from './profiling-output.ts';
+import type {
+  PpmCoBetChainRow,
+  PpmCoBetLinkRow,
+  PpmCoBetPlayRow,
+  PpmEventEvRow,
+  PpmIssueRow,
+  PpmLegEvidenceRow,
+  PpmMarketEvRow,
+  PpmOddsBucketRow,
+  PpmPlayerScoreRow,
+  PpmReport,
+} from './ppm.ts';
+import type {
+  SettlementOracleResult,
+  SettlementOracleRow,
+} from './settlement-oracle.ts';
+import type { MarketRegistryRow, MarketRegistrySummary } from './market-registry.ts';
+import type {
+  LogisticModel,
+  PatternModel,
+  PlayerPredictionRow,
+  PredictionBacktestRow,
+  PredictionBacktestSummary,
+  SnapshotPlayerPredictionRow,
+  SnapshotPredictionBacktestRow,
+  SnapshotPredictionBacktestSummary,
+} from './predictor.ts';
+import type {
+  AuditIssue,
+  AuditRunSummary,
+  MarketScore,
+  PlayerScore,
+} from './types.ts';
+
+export interface AuditOutputs {
+  summary: AuditRunSummary;
+  issues: AuditIssue[];
+  playerScores: PlayerScore[];
+  marketScores: MarketScore[];
+  playerEvidence: PlayerEvidenceRow[];
+  agentSummary: AgentSummaryRow[];
+  reconciliation: { rows: ReportReconciliationRow[]; summary: ReportReconciliationSummary } | null;
+  reconciliationDiagnostics: ReconciliationDiagnosticRow[];
+  playerForensics: PlayerForensicRow[];
+  oddsBuckets: OddsBucketRow[];
+  accountLinkage: AccountLinkageRow[];
+  linkageReport?: LinkageReport;
+  playerStatistics: PlayerStatisticalRow[];
+  summaryReconciliation: {
+    rows: SummaryReconciliationRow[];
+    summary: SummaryReconciliationSummary;
+  } | null;
+  playerPatterns: PlayerPatternRow[];
+  patternCatalog: PatternCatalogRow[];
+  patternArchetypes?: PatternArchetypeRow[];
+  patternCooccurrence?: PatternCooccurrenceRow[];
+  replayEvents: ReplayEventRow[];
+  replayAlerts: ReplayAlertRow[];
+  replaySnapshots: ReplaySnapshotRow[];
+  replaySummary: ReplaySummary;
+  predictionModel: PatternModel;
+  predictionBacktest: PredictionBacktestRow[];
+  predictionBacktestSummary: PredictionBacktestSummary;
+  playerPredictions: PlayerPredictionRow[];
+  snapshotPredictionModel: LogisticModel;
+  snapshotPredictionBacktest: SnapshotPredictionBacktestRow[];
+  snapshotPredictionBacktestSummary: SnapshotPredictionBacktestSummary;
+  snapshotPlayerPredictions: SnapshotPlayerPredictionRow[];
+  settlementOracle: SettlementOracleResult;
+  marketRegistry: { rows: MarketRegistryRow[]; summary: MarketRegistrySummary };
+  clvReport: ClvReport;
+  priceMovement: PriceMovementRow[];
+  ppmReport?: PpmReport | null;
+  fantasy402Report?: Fantasy402Report;
+  customerAuditReport?: CustomerAuditReport;
+  winnerBreakdownReport?: WinnerBreakdownReport;
+  profilingReport?: ProfilingReport;
+  microstructureReport?: MicrostructureReport;
+  betlogMetaReport?: BetlogMetaReport;
+}
+
+const ISSUE_COLUMNS: readonly (keyof AuditIssue)[] = [
+  'ticketId',
+  'betId',
+  'playerId',
+  'eventId',
+  'sport',
+  'marketId',
+  'marketKind',
+  'market',
+  'severity',
+  'code',
+  'message',
+  'evidence',
+];
+
+const PLAYER_COLUMNS: readonly (keyof PlayerScore)[] = [
+  'playerId',
+  'userId',
+  'agent',
+  'tickets',
+  'wins',
+  'losses',
+  'risk',
+  'profit',
+  'roi',
+  'expectedWins',
+  'winZ',
+  'winP',
+  'winQ',
+  'profitZ',
+  'profitP',
+  'profitQ',
+  'cusumWinPeak',
+  'cusumWinRatio',
+  'cusumProfitPeak',
+  'cusumProfitRatio',
+  'avgOdds',
+  'maxWin',
+  'topSport',
+  'topLeague',
+  'topMarketId',
+  'topMarket',
+  'flags',
+  'severity',
+  'score',
+];
+
+const MARKET_COLUMNS: readonly (keyof MarketScore)[] = [
+  'sport',
+  'marketTypeCategory',
+  'market',
+  'periodGroup',
+  'tickets',
+  'wins',
+  'losses',
+  'risk',
+  'playerProfit',
+  'houseProfit',
+  'roi',
+  'hold',
+  'expectedWins',
+  'winZ',
+  'winP',
+  'winQ',
+  'profitZ',
+  'profitP',
+  'profitQ',
+  'avgOdds',
+  'flags',
+  'severity',
+  'score',
+];
+
+const EVIDENCE_COLUMNS: readonly (keyof PlayerEvidenceRow)[] = [
+  'playerId',
+  'userId',
+  'agent',
+  'ticketId',
+  'ticketNumber',
+  'eventStartTimeIso',
+  'calcTimeIso',
+  'bet',
+  'finalOdds',
+  'toWin',
+  'groupResult',
+  'won',
+  'expectedWinProb',
+  'winZContribution',
+  'profitZContribution',
+  'topSport',
+  'topMarket',
+  'ticketEventId',
+  'ticketSport',
+  'ticketLeague',
+  'ticketMarketId',
+  'ticketMarketKind',
+  'ticketMarket',
+  'offeredLimit',
+  'isMaxLimit',
+  'isToWinSized',
+  'hasAltLine',
+  'profile',
+  'configuredDelay',
+  'acceptLatencySec',
+  'acceptMode',
+  'supplementalState',
+  'feedSource',
+  'hasCorrelatedSgp',
+  'hasMarketSet',
+  'settlement',
+];
+
+const AGENT_COLUMNS: readonly (keyof AgentSummaryRow)[] = [
+  'agent',
+  'players',
+  'tickets',
+  'wins',
+  'losses',
+  'risk',
+  'profit',
+  'roi',
+  'expectedWins',
+  'winZ',
+  'profitZ',
+  'flaggedPlayers',
+  'topFlaggedPlayer',
+];
+
+const RECONCILIATION_COLUMNS: readonly (keyof ReportReconciliationRow)[] = [
+  'playerId',
+  'userId',
+  'agent',
+  'rawRisk',
+  'rawBet',
+  'rawToWin',
+  'rawProfit',
+  'rawWagerCount',
+  'rawLegCount',
+  'reportRisk',
+  'reportBet',
+  'reportToWin',
+  'reportProfit',
+  'reportWagerCount',
+  'reportLegCount',
+  'riskDiff',
+  'betDiff',
+  'toWinDiff',
+  'profitDiff',
+  'wagerCountDiff',
+  'legCountDiff',
+  'match',
+  'note',
+];
+
+const FORENSIC_COLUMNS: readonly (keyof PlayerForensicRow)[] = [
+  'playerId',
+  'userId',
+  'agent',
+  'severity',
+  'tickets',
+  'legs',
+  'liveTickets',
+  'liveShare',
+  'straightTickets',
+  'parlayTickets',
+  'parlayShare',
+  'firstTicketAt',
+  'lastTicketAt',
+  'risk',
+  'profit',
+  'roi',
+  'profitExcludingTopWin',
+  'maxWin',
+  'topWinShare',
+  'longestWinStreak',
+  'currentWinStreak',
+  'avgStake',
+  'stakeHhi',
+  'avgOdds',
+  'medianOdds',
+  'ipCount',
+  'userGroupIds',
+  'sameGroupFlaggedPeers',
+  'sameIpFlaggedPeers',
+  'suspectedBot',
+];
+
+const ODDS_BUCKET_COLUMNS: readonly (keyof OddsBucketRow)[] = [
+  'playerId',
+  'userId',
+  'agent',
+  'severity',
+  'bucket',
+  'tickets',
+  'wins',
+  'risk',
+  'profit',
+  'roi',
+  'expectedWins',
+  'winZ',
+];
+
+const ACCOUNT_LINKAGE_COLUMNS: readonly (keyof AccountLinkageRow)[] = [
+  'playerId',
+  'userId',
+  'agent',
+  'severity',
+  'ipCount',
+  'sharedIpPeerCount',
+  'sharedIpFlaggedPeerCount',
+  'sharedIpFlaggedPeers',
+  'dedicatedIpPeerCount',
+  'dedicatedIpPeers',
+  'relayIpPeerCount',
+  'sameGroupIds',
+  'sameGroupPeerCount',
+  'sameGroupFlaggedPeerCount',
+  'sameGroupFlaggedPeers',
+  'syncCoBetPeerCount',
+  'syncCoBetPeers',
+  'linkageScore',
+  'suspectedBot',
+  'flags',
+];
+
+const LINKAGE_EDGE_COLUMNS: readonly (keyof LinkageEdgeRow)[] = [
+  'playerA',
+  'severityA',
+  'agentA',
+  'profitA',
+  'playerB',
+  'severityB',
+  'agentB',
+  'profitB',
+  'combinedProfit',
+  'confidenceScore',
+  'confidenceTier',
+  'primarySignal',
+  'signals',
+  'dedicatedIps',
+  'relayIps',
+  'sharedGroups',
+  'sameAgent',
+  'handleStem',
+  'syncCoBets',
+  'minCoBetDeltaSec',
+];
+
+const LINKAGE_CLUSTER_COLUMNS: readonly (keyof LinkageClusterRow)[] = [
+  'clusterId',
+  'label',
+  'memberCount',
+  'flaggedCount',
+  'shadowCount',
+  'shadowProfitableCount',
+  'totalTickets',
+  'totalRisk',
+  'flaggedProfit',
+  'shadowProfit',
+  'combinedProfit',
+  'combinedRoi',
+  'agents',
+  'userGroups',
+  'dedicatedIps',
+  'signals',
+  'members',
+];
+
+const SHADOW_PEER_COLUMNS: readonly (keyof ShadowPeerRow)[] = [
+  'playerId',
+  'userId',
+  'agent',
+  'userGroupIds',
+  'tickets',
+  'wins',
+  'risk',
+  'profit',
+  'roi',
+  'winZ',
+  'suspectedBot',
+  'role',
+  'whyUnflagged',
+  'linkedFlaggedPlayers',
+  'maxConfidence',
+  'signals',
+  'sharedDedicatedIps',
+  'syncCoBets',
+];
+
+const DIAGNOSTIC_COLUMNS: readonly (keyof ReconciliationDiagnosticRow)[] = [
+  'playerId',
+  'userId',
+  'agent',
+  'reportLegs',
+  'eventLegs',
+  'calcLegs',
+  'logLegs',
+  'resultLegs',
+  'reportProfit',
+  'eventProfit',
+  'calcProfit',
+  'logProfit',
+  'resultProfit',
+  'profitDiff',
+  'legDiff',
+  'bestMatchingBasis',
+  'causeHint',
+];
+
+const STATISTICS_COLUMNS: readonly (keyof PlayerStatisticalRow)[] = [
+  'playerId',
+  'userId',
+  'agent',
+  'tickets',
+  'wins',
+  'expectedWins',
+  'exactWinP',
+  'exactWinQ',
+  'roiCiLow',
+  'roiCiHigh',
+  'bootstrapIterations',
+];
+
+const SUMMARY_RECON_COLUMNS: readonly (keyof SummaryReconciliationRow)[] = [
+  'sport',
+  'marketTypeCategory',
+  'market',
+  'rawRisk',
+  'rawBet',
+  'rawToWin',
+  'rawProfit',
+  'rawWagerCount',
+  'rawLegCount',
+  'reportRisk',
+  'reportBet',
+  'reportToWin',
+  'reportProfit',
+  'reportWagerCount',
+  'reportLegCount',
+  'profitDiff',
+  'legDiff',
+  'match',
+  'note',
+];
+
+const PLAYER_PATTERN_COLUMNS: readonly (keyof PlayerPatternRow)[] = [
+  'playerId',
+  'userId',
+  'agent',
+  'severity',
+  'archetype',
+  'ringClusterId',
+  'tickets',
+  'activeDays',
+  'ticketsPerActiveDay',
+  'liveShare',
+  'parlayShare',
+  'straightShare',
+  'favoriteShare',
+  'midOddsShare',
+  'longshotShare',
+  'avgOdds',
+  'medianOdds',
+  'topSport',
+  'topSportShare',
+  'topLeague',
+  'topLeagueShare',
+  'topMarketId',
+  'topMarket',
+  'topMarketShare',
+  'longestWinStreak',
+  'maxEventStack',
+  'positiveOddsMoveShare',
+  'maxLimitShare',
+  'toWinSizingShare',
+  'altLineShare',
+  'stakeHhi',
+  'stakeEscalation',
+  'maxTicketsInHour',
+  'singleWinShare',
+  'roi',
+  'profit',
+  'sameGroupFlaggedPeers',
+  'sameIpFlaggedPeers',
+  'dedicatedIpPeers',
+  'syncCoBetPeers',
+  'ipCount',
+  'suspectedBot',
+  'patternCount',
+  'patterns',
+];
+
+const PATTERN_CATALOG_COLUMNS: readonly (keyof PatternCatalogRow)[] = [
+  'pattern',
+  'category',
+  'playerCount',
+  'flaggedCount',
+  'shadowRingCount',
+  'profitableCount',
+  'profitableRate',
+  'populationShare',
+  'alertShare',
+  'alertLift',
+  'flaggedProfit',
+  'flaggedAvgRoi',
+  'totalProfit',
+  'avgRoi',
+  'avgProfit',
+];
+
+const PATTERN_ARCHETYPE_COLUMNS: readonly (keyof PatternArchetypeRow)[] = [
+  'archetype',
+  'description',
+  'playerCount',
+  'flaggedCount',
+  'shadowRingCount',
+  'profitableCount',
+  'alertLift',
+  'flaggedProfit',
+  'totalProfit',
+  'avgRoi',
+  'topPlayers',
+];
+
+const PATTERN_COOCCURRENCE_COLUMNS: readonly (keyof PatternCooccurrenceRow)[] = [
+  'patternA',
+  'patternB',
+  'coPlayerCount',
+  'coFlaggedCount',
+  'coRingCount',
+  'sharpShare',
+  'alertLift',
+  'flaggedOrRingProfit',
+  'examplePlayers',
+];
+
+const MICROSTRUCTURE_PLAYER_COLUMNS: readonly (keyof PlayerMicrostructureRow)[] = [
+  'playerId',
+  'userId',
+  'agent',
+  'severity',
+  'ringClusterId',
+  'collarStatus',
+  'recommendedAction',
+  'sharpExecutionScore',
+  'tickets',
+  'gsliveProfit',
+  'gsliveRoi',
+  'avgOfferedLimit',
+  'firstOfferedLimit',
+  'lastOfferedLimit',
+  'limitChangeRatio',
+  'maxLimitTickets',
+  'maxLimitShare',
+  'toWinSizedTickets',
+  'toWinSizingShare',
+  'altLineTickets',
+  'altLineShare',
+  'favorableSlippageShare',
+  'medianLiveElapsedMin',
+  'lateGameLiveShare',
+  'ppmLegs',
+  'ppmProfit',
+  'ppmEvSum',
+  'ppmPositiveEvLegs',
+  'ppmPositiveEvShare',
+  'combinedPlatformProfit',
+];
+
+const COLLAR_EVASION_COLUMNS: readonly (keyof CollarEvasionGroupRow)[] = [
+  'groupId',
+  'platform',
+  'mechanism',
+  'agentSummary',
+  'accountCount',
+  'flaggedCount',
+  'perAccountAvgLimit',
+  'syntheticEffectiveLimit',
+  'avgMaxLimitShare',
+  'totalTicketsOrLegs',
+  'gsliveProfit',
+  'ppmProfit',
+  'ppmEvSum',
+  'combinedProfit',
+  'targetFocus',
+  'members',
+];
+
+const PLAYER_BETLOG_META_COLUMNS: readonly (keyof PlayerBetlogMetaRow)[] = [
+  'playerId',
+  'userId',
+  'agent',
+  'severity',
+  'ringClusterId',
+  'primaryProfile',
+  'profileKind',
+  'profileCount',
+  'profileSwitched',
+  'allProfiles',
+  'minDelaySec',
+  'maxDelaySec',
+  'avgDelaySec',
+  'delayIncreased',
+  'throttleStatus',
+  'medianAcceptLatencySec',
+  'maxAcceptLatencySec',
+  'acceptOverrunLegs',
+  'acceptAnyMovementShare',
+  'suppTriggeredLegs',
+  'suppTriggerShare',
+  'suppRejectedLegs',
+  'nonOmegaFeedLegs',
+  'correlatedSgpLegs',
+  'marketSetLegs',
+  'manualInterventionLegs',
+  'regradeClawbackLegs',
+  'freeBetLegs',
+  'betLogEventsCount',
+  'activityLogEventsCount',
+  'systemPlayerStatus',
+  'tickets',
+  'legs',
+  'profit',
+  'roi',
+  'ppmProfile',
+  'ppmSeverity',
+  'ppmProfit',
+  'ppmEvSum',
+  'combinedProfit',
+];
+
+const PROFILE_TEMPLATE_COLUMNS: readonly (keyof ProfileTemplateAuditRow)[] = [
+  'profile',
+  'profileKind',
+  'players',
+  'flaggedPlayers',
+  'ringPlayers',
+  'tickets',
+  'legs',
+  'avgOfferedLimit',
+  'maxOfferedLimit',
+  'avgDelaySec',
+  'maxDelaySec',
+  'maxLimitShare',
+  'suppTriggerShare',
+  'risk',
+  'playerProfit',
+  'houseHold',
+  'topWinningPlayer',
+  'topWinningProfit',
+];
+
+const BETLOG_SPECIAL_SLICE_COLUMNS: readonly (keyof BetlogSpecialSliceRow)[] = [
+  'sliceKey',
+  'category',
+  'legs',
+  'tickets',
+  'players',
+  'flaggedPlayers',
+  'risk',
+  'playerProfit',
+  'roi',
+  'winShare',
+  'avgDelaySec',
+  'avgOfferedLimit',
+  'notes',
+];
+
+const DEEP_AUDIT_EVENT_COLUMNS: readonly (keyof DeepAuditLogEventRow)[] = [
+  'source',
+  'timestampIso',
+  'eventKind',
+  'playerId',
+  'agent',
+  'ticketId',
+  'betId',
+  'eventId',
+  'actor',
+  'detail',
+];
+
+const CROSS_PLATFORM_ASYMMETRY_COLUMNS: readonly (keyof CrossPlatformProfileAsymmetryRow)[] = [
+  'playerId',
+  'agent',
+  'asymmetryKind',
+  'ringClusterId',
+  'gsliveSeverity',
+  'gsliveProfile',
+  'gsliveMaxDelaySec',
+  'gsliveAvgCollar',
+  'gsliveTickets',
+  'gsliveProfit',
+  'ppmSeverity',
+  'ppmProfile',
+  'ppmLegs',
+  'ppmPositiveEvLegs',
+  'ppmEvSum',
+  'ppmProfit',
+  'combinedProfit',
+  'remediationNote',
+];
+
+const TRADER_ACTION_COLUMNS: readonly (keyof TraderActionRow)[] = [
+  'priorityRank',
+  'urgency',
+  'targetType',
+  'targetId',
+  'agent',
+  'linkedAccounts',
+  'vulnerability',
+  'gsliveProfile',
+  'ppmProfile',
+  'currentCollar',
+  'currentDelaySec',
+  'maxLimitShare',
+  'gsliveProfit',
+  'ppmProfit',
+  'ppmEvSum',
+  'combinedProfit',
+  'recommendedCollar',
+  'recommendedDelaySec',
+  'recommendedActionSpec',
+];
+
+const REPLAY_EVENT_COLUMNS: readonly (keyof ReplayEventRow)[] = [
+  'cutoffIso',
+  'horizonEndIso',
+  'lookbackTickets',
+  'eligiblePlayers',
+  'alerts',
+  'observableAlerts',
+  'futureTickets',
+  'futureRisk',
+  'futureProfit',
+  'futureRoi',
+  'baselineFutureRoi',
+  'lift',
+  'precisionPositive',
+  'avgFutureProfit',
+];
+
+const REPLAY_ALERT_COLUMNS: readonly (keyof ReplayAlertRow)[] = [
+  'cutoffIso',
+  'playerId',
+  'userId',
+  'agent',
+  'severity',
+  'lookbackTickets',
+  'lookbackRisk',
+  'lookbackProfit',
+  'winZ',
+  'profitZ',
+  'cusumWinRatio',
+  'futureTickets',
+  'futureRisk',
+  'futureProfit',
+  'futureRoi',
+  'futureWins',
+  'futurePositive',
+  'observable',
+  'patterns',
+];
+
+const PLAYER_PREDICTION_COLUMNS: readonly (keyof PlayerPredictionRow)[] = [
+  'playerId',
+  'userId',
+  'agent',
+  'severity',
+  'patterns',
+  'predictedPositiveProb',
+  'expectedLift',
+  'topDrivers',
+  'tickets',
+  'profit',
+  'roi',
+];
+
+const PREDICTION_BACKTEST_COLUMNS: readonly (keyof PredictionBacktestRow)[] = [
+  'cutoffIso',
+  'playerId',
+  'severity',
+  'actualFuturePositive',
+  'actualFutureRoi',
+  'predictedPositiveProb',
+  'patterns',
+];
+
+const REPLAY_SNAPSHOT_COLUMNS: readonly (keyof ReplaySnapshotRow)[] = [
+  'cutoffIso',
+  'playerId',
+  'userId',
+  'agent',
+  'severity',
+  'tickets',
+  'risk',
+  'profit',
+  'roi',
+  'winZ',
+  'profitZ',
+  'cusumWinRatio',
+  'cusumProfitRatio',
+  'avgOdds',
+  'liveShare',
+  'parlayShare',
+  'topMarketShare',
+  'stakeHhi',
+  'longestWinStreak',
+  'patterns',
+  'futureTickets',
+  'futureRisk',
+  'futureProfit',
+  'futureRoi',
+  'futurePositive',
+  'observable',
+];
+
+const SNAPSHOT_PLAYER_PREDICTION_COLUMNS: readonly (keyof SnapshotPlayerPredictionRow)[] = [
+  'playerId',
+  'userId',
+  'agent',
+  'severity',
+  'patterns',
+  'predictedPositiveProb',
+  'expectedLift',
+  'topDrivers',
+  'tickets',
+  'profit',
+  'roi',
+];
+
+const SNAPSHOT_BACKTEST_COLUMNS: readonly (keyof SnapshotPredictionBacktestRow)[] = [
+  'cutoffIso',
+  'playerId',
+  'severity',
+  'actualFuturePositive',
+  'actualFutureRoi',
+  'predictedPositiveProb',
+  'patterns',
+];
+
+interface SettlementMarketRow {
+  marketId: string;
+  legs: number;
+  covered: number;
+  coverageRate: number;
+  matched: number;
+  mismatches: number;
+  pushes: number;
+  skipped: number;
+  skipReasons: Record<string, number>;
+}
+
+const SETTLEMENT_ORACLE_COLUMNS: readonly (keyof SettlementOracleRow)[] = [
+  'ticketId',
+  'betId',
+  'playerId',
+  'eventId',
+  'sport',
+  'market',
+  'marketId',
+  'period',
+  'selection',
+  'line',
+  'eventResult',
+  'expected',
+  'actual',
+  'status',
+];
+
+const SETTLEMENT_MARKET_COLUMNS: readonly (keyof SettlementMarketRow)[] = [
+  'marketId',
+  'legs',
+  'covered',
+  'coverageRate',
+  'matched',
+  'mismatches',
+  'pushes',
+  'skipped',
+  'skipReasons',
+];
+
+const CLV_COLUMNS: readonly (keyof ClvRow)[] = [
+  'ticketId',
+  'betId',
+  'playerId',
+  'eventId',
+  'marketId',
+  'period',
+  'selection',
+  'offeredOdds',
+  'closingOdds',
+  'fairProb',
+  'fairProbSource',
+  'clv',
+  'expectedValue',
+  'snapshotSource',
+];
+
+const PRICE_MOVEMENT_COLUMNS: readonly (keyof PriceMovementRow)[] = [
+  'playerId',
+  'userId',
+  'agent',
+  'legs',
+  'avgMovement',
+  'medianMovement',
+  'positiveMovementShare',
+  'avgImpliedProbMove',
+  'liveShare',
+];
+
+const PPM_PLAYER_COLUMNS: readonly (keyof PpmPlayerScoreRow)[] = [
+  'playerId',
+  'agent',
+  'severity',
+  'qualificationChannels',
+  'legs',
+  'tickets',
+  'distinctEvents',
+  'activeDays',
+  'wins',
+  'losses',
+  'risk',
+  'profit',
+  'profitExTopLeg',
+  'maxWin',
+  'topWinShare',
+  'roi',
+  'expectedWins',
+  'winZ',
+  'winQ',
+  'profitZ',
+  'evAlphaZ',
+  'cusumWinRatio',
+  'evSum',
+  'alphaOverEv',
+  'positiveEvLegs',
+  'positiveEvShare',
+  'avgStake',
+  'avgOdds',
+  'medianOdds',
+  'parlayShare',
+  'longestWinStreak',
+  'currentWinStreak',
+  'firstBetAt',
+  'lastBetAt',
+  'topEventId',
+  'topSport',
+  'topLeague',
+  'topMarketId',
+  'topMarketKind',
+  'topMarket',
+  'gsliveSeverity',
+  'gsliveProfit',
+  'combinedProfit',
+  'primaryProfile',
+  'allProfiles',
+  'profileSwitched',
+  'maxDelaySec',
+  'ipCount',
+  'userGroups',
+  'sameAgentPeers',
+  'flags',
+];
+
+const PPM_DOSSIER_LEG_COLUMNS: readonly (keyof PpmLegEvidenceRow)[] = [
+  'playerId',
+  'agent',
+  'legId',
+  'betGroup',
+  'ticket',
+  'eventId',
+  'sport',
+  'league',
+  'matchup',
+  'eventDetails',
+  'type',
+  'marketId',
+  'marketKind',
+  'market',
+  'period',
+  'side',
+  'figure',
+  'risk',
+  'decimalOdds',
+  'toWin',
+  'result',
+  'ev',
+  'won',
+  'expectedWinProb',
+  'winZContribution',
+  'betTimeIso',
+  'gradeTimeIso',
+  'state',
+  'acceptType',
+];
+
+const PPM_ODDS_BUCKET_COLUMNS: readonly (keyof PpmOddsBucketRow)[] = [
+  'playerId',
+  'bucket',
+  'legs',
+  'wins',
+  'risk',
+  'profit',
+  'roi',
+  'expectedWins',
+  'winZ',
+  'evSum',
+];
+
+const PPM_COBET_LINKAGE_COLUMNS: readonly (keyof PpmCoBetLinkRow)[] = [
+  'sharpPlayerId',
+  'sharpSeverity',
+  'sharpAgent',
+  'peerPlayerId',
+  'peerIsSharp',
+  'peerSeverity',
+  'peerAgent',
+  'peerLegs',
+  'peerProfit',
+  'peerEvSum',
+  'matchingPlays',
+  'distinctEvents',
+  'syncWithin60s',
+  'syncWithin300s',
+  'peerBeforeCount',
+  'peerAfterCount',
+  'sameSecondCount',
+  'medianDeltaSec',
+  'minAbsDeltaSec',
+  'timingRole',
+  'sameAgent',
+  'sameHandleStem',
+  'sharedUserGroups',
+  'dedicatedSharedIps',
+  'relaySharedIps',
+  'sharpIpCount',
+  'peerIpCount',
+  'ipCrossRefStatus',
+  'confidenceScore',
+  'samePriceCount',
+  'worseForFollowerCount',
+  'betterForFollowerCount',
+  'sharedWinRate',
+  'sharedCombinedRisk',
+  'sharedCombinedProfit',
+  'bothPositiveEvCount',
+  'mechanism',
+  'signals',
+  'sampleMatches',
+];
+
+const PPM_COBET_EVIDENCE_COLUMNS: readonly (keyof PpmCoBetPlayRow)[] = [
+  'pairKey',
+  'sharpPlayerId',
+  'peerPlayerId',
+  'eventId',
+  'sport',
+  'league',
+  'marketId',
+  'marketKind',
+  'market',
+  'eventDetails',
+  'leaderId',
+  'leaderAgent',
+  'leaderBetTimeIso',
+  'leaderOdds',
+  'leaderRisk',
+  'leaderResult',
+  'leaderEv',
+  'leaderState',
+  'followerId',
+  'followerAgent',
+  'followerBetTimeIso',
+  'followerOdds',
+  'followerRisk',
+  'followerResult',
+  'followerEv',
+  'followerState',
+  'deltaSec',
+  'oddsMove',
+  'priceImpact',
+  'sameAgent',
+  'sharedIp',
+];
+
+const PPM_COBET_CHAIN_COLUMNS: readonly (keyof PpmCoBetChainRow)[] = [
+  'chainId',
+  'label',
+  'firingSummary',
+  'memberCount',
+  'sharpCount',
+  'shadowCount',
+  'agents',
+  'dedicatedIps',
+  'relayIps',
+  'sharedGroups',
+  'totalEdgeMatches',
+  'tightSync60s',
+  'samePriceShare',
+  'combinedRisk',
+  'combinedProfit',
+  'membersOrdered',
+];
+
+const PPM_MARKET_COLUMNS: readonly (keyof PpmMarketEvRow)[] = [
+  'sport',
+  'league',
+  'marketId',
+  'marketKind',
+  'market',
+  'legs',
+  'wins',
+  'losses',
+  'risk',
+  'playerProfit',
+  'roi',
+  'evSum',
+  'positiveEvLegs',
+  'positiveEvShare',
+  'avgOdds',
+];
+
+const PPM_EVENT_COLUMNS: readonly (keyof PpmEventEvRow)[] = [
+  'eventId',
+  'sport',
+  'league',
+  'matchup',
+  'topMarketId',
+  'topMarketKind',
+  'topMarket',
+  'legs',
+  'players',
+  'wins',
+  'losses',
+  'risk',
+  'playerProfit',
+  'roi',
+  'evSum',
+  'positiveEvLegs',
+  'positiveEvShare',
+];
+
+const PPM_ISSUE_COLUMNS: readonly (keyof PpmIssueRow)[] = [
+  'severity',
+  'code',
+  'legId',
+  'betGroup',
+  'ticket',
+  'playerId',
+  'eventId',
+  'sport',
+  'league',
+  'marketId',
+  'marketKind',
+  'market',
+  'risk',
+  'toWin',
+  'result',
+  'ev',
+  'message',
+];
+
+interface RegistryFamilyRow {
+  ruleFamily: string;
+  markets: number;
+  supportedMarkets: number;
+  observedMarkets: number;
+  observedLegs: number;
+  coveredLegs: number;
+}
+
+const MARKET_REGISTRY_COLUMNS: readonly (keyof MarketRegistryRow)[] = [
+  'marketId',
+  'description',
+  'category',
+  'behavior',
+  'flags',
+  'ruleKey',
+  'ruleFamily',
+  'supported',
+  'requires',
+  'notes',
+  'observedLegs',
+  'coveredLegs',
+  'coverageRate',
+  'mismatches',
+  'pushes',
+  'skipped',
+  'skipReasons',
+];
+
+const MARKET_AUDIT_COLUMNS: readonly (keyof MarketRegistryRow)[] = [
+  'marketId',
+  'description',
+  'category',
+  'behavior',
+  'ruleKey',
+  'ruleFamily',
+  'supported',
+  'requires',
+  'observedLegs',
+  'coveredLegs',
+  'coverageRate',
+  'mismatches',
+  'pushes',
+  'skipped',
+  'skipReasons',
+];
+
+const MARKET_REGISTRY_FAMILY_COLUMNS: readonly (keyof RegistryFamilyRow)[] = [
+  'ruleFamily',
+  'markets',
+  'supportedMarkets',
+  'observedMarkets',
+  'observedLegs',
+  'coveredLegs',
+];
+
+function roundedPlayer(score: PlayerScore): PlayerScore {
+  return {
+    ...score,
+    risk: round(score.risk, 2),
+    profit: round(score.profit, 3),
+    roi: round(score.roi, 6),
+    expectedWins: round(score.expectedWins, 4),
+    winZ: round(score.winZ, 4),
+    winP: round(score.winP, 8),
+    winQ: round(score.winQ, 8),
+    profitZ: round(score.profitZ, 4),
+    profitP: round(score.profitP, 8),
+    profitQ: round(score.profitQ, 8),
+    cusumWinPeak: round(score.cusumWinPeak, 4),
+    cusumWinRatio: round(score.cusumWinRatio, 4),
+    cusumProfitPeak: round(score.cusumProfitPeak, 4),
+    cusumProfitRatio: round(score.cusumProfitRatio, 4),
+    avgOdds: round(score.avgOdds, 4),
+    maxWin: round(score.maxWin, 2),
+    score: round(score.score, 4),
+  };
+}
+
+function roundedMarket(score: MarketScore): MarketScore {
+  return {
+    ...score,
+    risk: round(score.risk, 2),
+    playerProfit: round(score.playerProfit, 3),
+    houseProfit: round(score.houseProfit, 3),
+    roi: round(score.roi, 6),
+    hold: round(score.hold, 6),
+    expectedWins: round(score.expectedWins, 4),
+    winZ: round(score.winZ, 4),
+    winP: round(score.winP, 8),
+    winQ: round(score.winQ, 8),
+    profitZ: round(score.profitZ, 4),
+    profitP: round(score.profitP, 8),
+    profitQ: round(score.profitQ, 8),
+    avgOdds: round(score.avgOdds, 4),
+    score: round(score.score, 4),
+  };
+}
+
+function roundedEvidence(row: PlayerEvidenceRow): PlayerEvidenceRow {
+  return {
+    ...row,
+    bet: round(row.bet, 2),
+    finalOdds: round(row.finalOdds, 4),
+    toWin: round(row.toWin, 2),
+    groupResult: round(row.groupResult, 3),
+    expectedWinProb: round(row.expectedWinProb, 6),
+    winZContribution: round(row.winZContribution, 4),
+    profitZContribution: round(row.profitZContribution, 4),
+    acceptLatencySec: row.acceptLatencySec !== null ? round(row.acceptLatencySec, 3) : null,
+  };
+}
+
+function roundedAgent(row: AgentSummaryRow): AgentSummaryRow {
+  return {
+    ...row,
+    risk: round(row.risk, 2),
+    profit: round(row.profit, 3),
+    roi: round(row.roi, 6),
+    expectedWins: round(row.expectedWins, 4),
+    winZ: round(row.winZ, 4),
+    profitZ: round(row.profitZ, 4),
+  };
+}
+
+function roundedReconciliation(row: ReportReconciliationRow): ReportReconciliationRow {
+  return {
+    ...row,
+    rawRisk: round(row.rawRisk, 3),
+    rawBet: round(row.rawBet, 3),
+    rawToWin: round(row.rawToWin, 3),
+    rawProfit: round(row.rawProfit, 3),
+    rawWagerCount: round(row.rawWagerCount, 6),
+    rawLegCount: round(row.rawLegCount, 3),
+    reportRisk: round(row.reportRisk, 3),
+    reportBet: round(row.reportBet, 3),
+    reportToWin: round(row.reportToWin, 3),
+    reportProfit: round(row.reportProfit, 3),
+    reportWagerCount: round(row.reportWagerCount, 6),
+    reportLegCount: round(row.reportLegCount, 3),
+    riskDiff: round(row.riskDiff, 3),
+    betDiff: round(row.betDiff, 3),
+    toWinDiff: round(row.toWinDiff, 3),
+    profitDiff: round(row.profitDiff, 3),
+    wagerCountDiff: round(row.wagerCountDiff, 6),
+    legCountDiff: round(row.legCountDiff, 3),
+  };
+}
+
+function roundedForensic(row: PlayerForensicRow): PlayerForensicRow {
+  return {
+    ...row,
+    liveShare: round(row.liveShare, 6),
+    parlayShare: round(row.parlayShare, 6),
+    risk: round(row.risk, 2),
+    profit: round(row.profit, 3),
+    roi: round(row.roi, 6),
+    profitExcludingTopWin: round(row.profitExcludingTopWin, 3),
+    maxWin: round(row.maxWin, 2),
+    topWinShare: round(row.topWinShare, 6),
+    avgStake: round(row.avgStake, 2),
+    stakeHhi: round(row.stakeHhi, 6),
+    avgOdds: round(row.avgOdds, 4),
+    medianOdds: round(row.medianOdds, 4),
+  };
+}
+
+function roundedOddsBucket(row: OddsBucketRow): OddsBucketRow {
+  return {
+    ...row,
+    risk: round(row.risk, 2),
+    profit: round(row.profit, 3),
+    roi: round(row.roi, 6),
+    expectedWins: round(row.expectedWins, 4),
+    winZ: round(row.winZ, 4),
+  };
+}
+
+function roundedDiagnostic(row: ReconciliationDiagnosticRow): ReconciliationDiagnosticRow {
+  return {
+    ...row,
+    reportProfit: round(row.reportProfit, 3),
+    eventProfit: round(row.eventProfit, 3),
+    calcProfit: round(row.calcProfit, 3),
+    logProfit: round(row.logProfit, 3),
+    resultProfit: round(row.resultProfit, 3),
+    profitDiff: round(row.profitDiff, 3),
+    legDiff: round(row.legDiff, 3),
+  };
+}
+
+function roundedStatistic(row: PlayerStatisticalRow): PlayerStatisticalRow {
+  return {
+    ...row,
+    expectedWins: round(row.expectedWins, 4),
+    exactWinP: round(row.exactWinP, 8),
+    exactWinQ: round(row.exactWinQ, 8),
+    roiCiLow: round(row.roiCiLow, 6),
+    roiCiHigh: round(row.roiCiHigh, 6),
+  };
+}
+
+function roundedSummaryRecon(row: SummaryReconciliationRow): SummaryReconciliationRow {
+  return {
+    ...row,
+    rawRisk: round(row.rawRisk, 3),
+    rawBet: round(row.rawBet, 3),
+    rawToWin: round(row.rawToWin, 3),
+    rawProfit: round(row.rawProfit, 3),
+    rawWagerCount: round(row.rawWagerCount, 6),
+    rawLegCount: round(row.rawLegCount, 3),
+    reportRisk: round(row.reportRisk, 3),
+    reportBet: round(row.reportBet, 3),
+    reportToWin: round(row.reportToWin, 3),
+    reportProfit: round(row.reportProfit, 3),
+    reportWagerCount: round(row.reportWagerCount, 6),
+    reportLegCount: round(row.reportLegCount, 3),
+    profitDiff: round(row.profitDiff, 3),
+    legDiff: round(row.legDiff, 3),
+  };
+}
+
+function roundedPlayerPattern(row: PlayerPatternRow): PlayerPatternRow {
+  return {
+    ...row,
+    ticketsPerActiveDay: round(row.ticketsPerActiveDay, 4),
+    liveShare: round(row.liveShare, 6),
+    parlayShare: round(row.parlayShare, 6),
+    straightShare: round(row.straightShare, 6),
+    favoriteShare: round(row.favoriteShare, 6),
+    midOddsShare: round(row.midOddsShare, 6),
+    longshotShare: round(row.longshotShare, 6),
+    avgOdds: round(row.avgOdds, 4),
+    medianOdds: round(row.medianOdds, 4),
+    topSportShare: round(row.topSportShare, 6),
+    topLeagueShare: round(row.topLeagueShare, 6),
+    topMarketShare: round(row.topMarketShare, 6),
+    positiveOddsMoveShare: round(row.positiveOddsMoveShare, 6),
+    maxLimitShare: round(row.maxLimitShare, 6),
+    toWinSizingShare: round(row.toWinSizingShare, 6),
+    altLineShare: round(row.altLineShare, 6),
+    stakeHhi: round(row.stakeHhi, 6),
+    stakeEscalation: round(row.stakeEscalation, 4),
+    singleWinShare: round(row.singleWinShare, 6),
+    roi: round(row.roi, 6),
+    profit: round(row.profit, 3),
+  };
+}
+
+function roundedPatternCatalog(row: PatternCatalogRow): PatternCatalogRow {
+  return {
+    ...row,
+    totalProfit: round(row.totalProfit, 3),
+    avgRoi: round(row.avgRoi, 6),
+    avgProfit: round(row.avgProfit, 3),
+  };
+}
+
+function roundedReplayEvent(row: ReplayEventRow): ReplayEventRow {
+  return {
+    ...row,
+    futureRisk: round(row.futureRisk, 2),
+    futureProfit: round(row.futureProfit, 3),
+    futureRoi: round(row.futureRoi, 6),
+    baselineFutureRoi: round(row.baselineFutureRoi, 6),
+    lift: round(row.lift, 6),
+    precisionPositive: round(row.precisionPositive, 6),
+    avgFutureProfit: round(row.avgFutureProfit, 3),
+  };
+}
+
+function roundedReplayAlert(row: ReplayAlertRow): ReplayAlertRow {
+  return {
+    ...row,
+    lookbackRisk: round(row.lookbackRisk, 2),
+    lookbackProfit: round(row.lookbackProfit, 3),
+    winZ: round(row.winZ, 4),
+    profitZ: round(row.profitZ, 4),
+    cusumWinRatio: round(row.cusumWinRatio, 4),
+    futureRisk: round(row.futureRisk, 2),
+    futureProfit: round(row.futureProfit, 3),
+    futureRoi: round(row.futureRoi, 6),
+  };
+}
+
+function roundedPlayerPrediction(row: PlayerPredictionRow): PlayerPredictionRow {
+  return {
+    ...row,
+    predictedPositiveProb: round(row.predictedPositiveProb, 8),
+    expectedLift: round(row.expectedLift, 8),
+    profit: round(row.profit, 3),
+    roi: round(row.roi, 6),
+  };
+}
+
+function roundedPredictionBacktest(row: PredictionBacktestRow): PredictionBacktestRow {
+  return {
+    ...row,
+    actualFutureRoi: round(row.actualFutureRoi, 6),
+    predictedPositiveProb: round(row.predictedPositiveProb, 8),
+  };
+}
+
+function roundedReplaySnapshot(row: ReplaySnapshotRow): ReplaySnapshotRow {
+  return {
+    ...row,
+    risk: round(row.risk, 2),
+    profit: round(row.profit, 3),
+    roi: round(row.roi, 6),
+    winZ: round(row.winZ, 4),
+    profitZ: round(row.profitZ, 4),
+    cusumWinRatio: round(row.cusumWinRatio, 4),
+    cusumProfitRatio: round(row.cusumProfitRatio, 4),
+    avgOdds: round(row.avgOdds, 4),
+    liveShare: round(row.liveShare, 6),
+    parlayShare: round(row.parlayShare, 6),
+    topMarketShare: round(row.topMarketShare, 6),
+    stakeHhi: round(row.stakeHhi, 6),
+    futureRisk: round(row.futureRisk, 2),
+    futureProfit: round(row.futureProfit, 3),
+    futureRoi: round(row.futureRoi, 6),
+  };
+}
+
+function roundedSnapshotPrediction(row: SnapshotPlayerPredictionRow): SnapshotPlayerPredictionRow {
+  return {
+    ...row,
+    predictedPositiveProb: round(row.predictedPositiveProb, 8),
+    expectedLift: round(row.expectedLift, 8),
+    profit: round(row.profit, 3),
+    roi: round(row.roi, 6),
+  };
+}
+
+function roundedSnapshotBacktest(row: SnapshotPredictionBacktestRow): SnapshotPredictionBacktestRow {
+  return {
+    ...row,
+    actualFutureRoi: round(row.actualFutureRoi, 6),
+    predictedPositiveProb: round(row.predictedPositiveProb, 8),
+  };
+}
+
+function roundedClv(row: ClvRow): ClvRow {
+  return {
+    ...row,
+    offeredOdds: round(row.offeredOdds, 4),
+    closingOdds: round(row.closingOdds, 4),
+    fairProb: round(row.fairProb, 6),
+    clv: round(row.clv, 6),
+    expectedValue: round(row.expectedValue, 6),
+  };
+}
+
+function roundedPriceMovement(row: PriceMovementRow): PriceMovementRow {
+  return {
+    ...row,
+    avgMovement: round(row.avgMovement, 6),
+    medianMovement: round(row.medianMovement, 6),
+    positiveMovementShare: round(row.positiveMovementShare, 6),
+    avgImpliedProbMove: round(row.avgImpliedProbMove, 6),
+    liveShare: round(row.liveShare, 6),
+  };
+}
+
+function roundedRegistry(row: MarketRegistryRow): MarketRegistryRow {
+  return { ...row, coverageRate: round(row.coverageRate, 6) };
+}
+
+export async function writeAuditOutputs(outputs: AuditOutputs): Promise<void> {
+  const {
+    summary,
+    issues,
+    playerScores,
+    marketScores,
+    playerEvidence,
+    agentSummary,
+    reconciliation,
+    reconciliationDiagnostics,
+    playerForensics,
+    oddsBuckets,
+    accountLinkage,
+    linkageReport,
+    playerStatistics = [],
+    summaryReconciliation = null,
+    playerPatterns = [],
+    patternCatalog = [],
+    patternArchetypes = [],
+    patternCooccurrence = [],
+    replayEvents = [],
+    replayAlerts = [],
+    replaySnapshots = [],
+    replaySummary,
+    predictionModel,
+    predictionBacktest = [],
+    predictionBacktestSummary,
+    playerPredictions = [],
+    snapshotPredictionModel,
+    snapshotPredictionBacktest = [],
+    snapshotPredictionBacktestSummary,
+    snapshotPlayerPredictions = [],
+    settlementOracle,
+    marketRegistry,
+    clvReport,
+    priceMovement = [],
+    ppmReport = null,
+    microstructureReport,
+    betlogMetaReport,
+  } = outputs;
+  await mkdir(summary.outDir, { recursive: true });
+  const dossiersDir = join(summary.outDir, 'dossiers');
+  await mkdir(dossiersDir, { recursive: true });
+
+  const playerRows = playerScores.map(roundedPlayer);
+  const marketRows = marketScores.map(roundedMarket);
+  const playerAlerts = playerRows.filter(
+    (score) => score.severity === 'high' || score.severity === 'medium' || score.severity === 'low',
+  );
+  const marketAlerts = marketRows.filter((score) => score.severity !== 'none');
+  const evidenceRows = playerEvidence.map(roundedEvidence);
+  const agentRows = agentSummary.map(roundedAgent);
+  const reconciliationRows = reconciliation ? reconciliation.rows.map(roundedReconciliation) : [];
+  const diagnosticRows = reconciliationDiagnostics.map(roundedDiagnostic);
+  const forensicRows = playerForensics.map(roundedForensic);
+  const oddsBucketRows = oddsBuckets.map(roundedOddsBucket);
+  const accountLinkageRows = accountLinkage;
+  const statisticRows = playerStatistics.map(roundedStatistic);
+  const summaryReconRows = summaryReconciliation
+    ? summaryReconciliation.rows.map(roundedSummaryRecon)
+    : [];
+  const playerPatternRows = playerPatterns.map(roundedPlayerPattern);
+  const patternCatalogRows = patternCatalog.map(roundedPatternCatalog);
+  const replayEventRows = replayEvents.map(roundedReplayEvent);
+  const replayAlertRows = replayAlerts.map(roundedReplayAlert);
+  const replaySnapshotRows = replaySnapshots.map(roundedReplaySnapshot);
+  const predictionRows = playerPredictions.map(roundedPlayerPrediction);
+  const predictionBacktestRows = predictionBacktest.map(roundedPredictionBacktest);
+  const snapshotPredictionRows = snapshotPlayerPredictions.map(roundedSnapshotPrediction);
+  const snapshotBacktestRows = snapshotPredictionBacktest.map(roundedSnapshotBacktest);
+  const settlementOracleRows = settlementOracle.rows;
+  const settlementMarketRows: SettlementMarketRow[] = Object.entries(
+    settlementOracle.summary.byMarket,
+  ).map(([marketId, value]) => ({
+    marketId,
+    ...value,
+    coverageRate: value.legs > 0 ? value.covered / value.legs : 0,
+  }));
+  const marketRegistryRows = marketRegistry.rows.map(roundedRegistry);
+  const marketAuditRows = marketRegistryRows.filter((row) => row.observedLegs > 0);
+  const marketRegistryFamilyRows: RegistryFamilyRow[] = Object.entries(
+    marketRegistry.summary.byRuleFamily,
+  ).map(([ruleFamily, value]) => ({ ruleFamily, ...value }));
+  const clvRows = clvReport.rows.map(roundedClv);
+  const priceMovementRows = priceMovement.map(roundedPriceMovement);
+
+  const dossierPlayers = playerScores.filter((score) => score.severity !== 'none');
+  const expectedDossierFiles = new Set([
+    ...dossierPlayers.map((player) => safeFileName(player.playerId) + '.html'),
+    'index.html',
+  ]);
+  const existingDossierFiles = await readdir(dossiersDir);
+  await Promise.all(
+    existingDossierFiles
+      .filter((name) => name.endsWith('.html') && !expectedDossierFiles.has(name))
+      .map((name) => unlink(join(dossiersDir, name))),
+  );
+  const dossierWrites = dossierPlayers.map((player) =>
+    writeFile(
+      join(dossiersDir, safeFileName(player.playerId) + '.html'),
+      buildDossierHtml(player, outputs, dossierPlayers),
+    ),
+  );
+  dossierWrites.push(
+    writeFile(
+      join(dossiersDir, 'index.html'),
+      buildDossierIndexHtml(dossierPlayers, outputs),
+    ),
+  );
+
+  const ppmDossierWrites: Promise<void>[] = [];
+  if (ppmReport && ppmReport.sharpPlayers.length > 0) {
+    const gsbuilderDossiersDir = join(summary.outDir, 'gsbuilder-dossiers');
+    const ppmDossiersDir = join(summary.outDir, 'ppm-dossiers');
+    await Promise.all([
+      mkdir(gsbuilderDossiersDir, { recursive: true }),
+      mkdir(ppmDossiersDir, { recursive: true }),
+    ]);
+    const expectedPpmFiles = new Set([
+      ...ppmReport.sharpPlayers.map((player) => safeFileName(player.playerId) + '.html'),
+      'index.html',
+    ]);
+    const [existingGsBuilderFiles, existingPpmFiles] = await Promise.all([
+      readdir(gsbuilderDossiersDir),
+      readdir(ppmDossiersDir),
+    ]);
+    await Promise.all([
+      ...existingGsBuilderFiles
+        .filter((name) => name.endsWith('.html') && !expectedPpmFiles.has(name))
+        .map((name) => unlink(join(gsbuilderDossiersDir, name))),
+      ...existingPpmFiles
+        .filter((name) => name.endsWith('.html') && !expectedPpmFiles.has(name))
+        .map((name) => unlink(join(ppmDossiersDir, name))),
+    ]);
+    const gsliveDossierSet = new Set(dossierPlayers.map((player) => player.playerId));
+    for (const sharpPlayer of ppmReport.sharpPlayers) {
+      const fileName = safeFileName(sharpPlayer.playerId) + '.html';
+      const html = buildPpmDossierHtml(sharpPlayer, ppmReport, gsliveDossierSet);
+      ppmDossierWrites.push(
+        writeFile(join(gsbuilderDossiersDir, fileName), html),
+        writeFile(join(ppmDossiersDir, fileName), html),
+      );
+    }
+    const indexHtml = buildPpmDossierIndexHtml(ppmReport, gsliveDossierSet);
+    ppmDossierWrites.push(
+      writeFile(join(gsbuilderDossiersDir, 'index.html'), indexHtml),
+      writeFile(join(ppmDossiersDir, 'index.html'), indexHtml),
+    );
+  }
+
+  await Promise.all([
+    writeFile(join(summary.outDir, 'data_quality_issues.csv'), toCsv(ISSUE_COLUMNS, issues)),
+    writeFile(join(summary.outDir, 'player_scores.csv'), toCsv(PLAYER_COLUMNS, playerRows)),
+    writeFile(
+      join(summary.outDir, 'winning_player_anomalies.csv'),
+      toCsv(PLAYER_COLUMNS, playerAlerts),
+    ),
+    writeFile(
+      join(summary.outDir, 'player_anomaly_evidence.csv'),
+      toCsv(EVIDENCE_COLUMNS, evidenceRows),
+    ),
+    writeFile(join(summary.outDir, 'agent_summary.csv'), toCsv(AGENT_COLUMNS, agentRows)),
+    writeFile(
+      join(summary.outDir, 'report_reconciliation.csv'),
+      toCsv(RECONCILIATION_COLUMNS, reconciliationRows),
+    ),
+    writeFile(
+      join(summary.outDir, 'reconciliation_diagnostics.csv'),
+      toCsv(DIAGNOSTIC_COLUMNS, diagnosticRows),
+    ),
+    writeFile(
+      join(summary.outDir, 'player_forensics.csv'),
+      toCsv(FORENSIC_COLUMNS, forensicRows),
+    ),
+    writeFile(
+      join(summary.outDir, 'player_odds_buckets.csv'),
+      toCsv(ODDS_BUCKET_COLUMNS, oddsBucketRows),
+    ),
+    writeFile(
+      join(summary.outDir, 'account_linkage.csv'),
+      toCsv(ACCOUNT_LINKAGE_COLUMNS, accountLinkageRows),
+    ),
+    ...(linkageReport
+      ? [
+          writeFile(
+            join(summary.outDir, 'linkage_edges.csv'),
+            toCsv(LINKAGE_EDGE_COLUMNS, linkageReport.edges),
+          ),
+          writeFile(
+            join(summary.outDir, 'linkage_clusters.csv'),
+            toCsv(LINKAGE_CLUSTER_COLUMNS, linkageReport.clusters),
+          ),
+          writeFile(
+            join(summary.outDir, 'linkage_shadow_peers.csv'),
+            toCsv(SHADOW_PEER_COLUMNS, linkageReport.shadowPeers),
+          ),
+          writeFile(
+            join(summary.outDir, 'linkage_summary.json'),
+            JSON.stringify(linkageReport.summary, null, 2) + '\n',
+          ),
+        ]
+      : []),
+    writeFile(
+      join(summary.outDir, 'player_statistics.csv'),
+      toCsv(STATISTICS_COLUMNS, statisticRows),
+    ),
+    writeFile(
+      join(summary.outDir, 'summary_reconciliation.csv'),
+      toCsv(SUMMARY_RECON_COLUMNS, summaryReconRows),
+    ),
+    writeFile(
+      join(summary.outDir, 'player_patterns.csv'),
+      toCsv(PLAYER_PATTERN_COLUMNS, playerPatternRows),
+    ),
+    writeFile(
+      join(summary.outDir, 'pattern_catalog.csv'),
+      toCsv(PATTERN_CATALOG_COLUMNS, patternCatalogRows),
+    ),
+    writeFile(
+      join(summary.outDir, 'pattern_archetypes.csv'),
+      toCsv(PATTERN_ARCHETYPE_COLUMNS, patternArchetypes),
+    ),
+    writeFile(
+      join(summary.outDir, 'pattern_cooccurrence.csv'),
+      toCsv(PATTERN_COOCCURRENCE_COLUMNS, patternCooccurrence),
+    ),
+    ...(microstructureReport
+      ? [
+          writeFile(
+            join(summary.outDir, 'player_microstructure.csv'),
+            toCsv(MICROSTRUCTURE_PLAYER_COLUMNS, microstructureReport.players),
+          ),
+          writeFile(
+            join(summary.outDir, 'collar_evasion_diagnostics.csv'),
+            toCsv(COLLAR_EVASION_COLUMNS, microstructureReport.collarGroups),
+          ),
+          writeFile(
+            join(summary.outDir, 'microstructure_summary.json'),
+            JSON.stringify(microstructureReport.summary, null, 2) + '\n',
+          ),
+        ]
+      : []),
+    ...(betlogMetaReport
+      ? [
+          writeFile(
+            join(summary.outDir, 'player_betlog_meta.csv'),
+            toCsv(PLAYER_BETLOG_META_COLUMNS, betlogMetaReport.players),
+          ),
+          writeFile(
+            join(summary.outDir, 'profile_template_audit.csv'),
+            toCsv(PROFILE_TEMPLATE_COLUMNS, betlogMetaReport.profiles),
+          ),
+          writeFile(
+            join(summary.outDir, 'betlog_special_slices.csv'),
+            toCsv(BETLOG_SPECIAL_SLICE_COLUMNS, betlogMetaReport.specialSlices),
+          ),
+          writeFile(
+            join(summary.outDir, 'betlog_deep_events.csv'),
+            toCsv(DEEP_AUDIT_EVENT_COLUMNS, betlogMetaReport.deepEvents),
+          ),
+          writeFile(
+            join(summary.outDir, 'cross_platform_profile_asymmetry.csv'),
+            toCsv(CROSS_PLATFORM_ASYMMETRY_COLUMNS, betlogMetaReport.asymmetries),
+          ),
+          writeFile(
+            join(summary.outDir, 'trader_action_queue.csv'),
+            toCsv(TRADER_ACTION_COLUMNS, betlogMetaReport.traderActions),
+          ),
+          writeFile(
+            join(summary.outDir, 'betlog_meta_summary.json'),
+            JSON.stringify(betlogMetaReport.summary, null, 2) + '\n',
+          ),
+        ]
+      : []),
+    writeFile(
+      join(summary.outDir, 'replay_events.csv'),
+      toCsv(REPLAY_EVENT_COLUMNS, replayEventRows),
+    ),
+    writeFile(
+      join(summary.outDir, 'replay_alerts.csv'),
+      toCsv(REPLAY_ALERT_COLUMNS, replayAlertRows),
+    ),
+    writeFile(
+      join(summary.outDir, 'replay_snapshots.csv'),
+      toCsv(REPLAY_SNAPSHOT_COLUMNS, replaySnapshotRows),
+    ),
+    writeFile(
+      join(summary.outDir, 'replay_summary.json'),
+      JSON.stringify(replaySummary ?? {}, null, 2) + '\n',
+    ),
+    writeFile(
+      join(summary.outDir, 'prediction_model.json'),
+      JSON.stringify(predictionModel ?? {}, null, 2) + '\n',
+    ),
+    writeFile(
+      join(summary.outDir, 'prediction_backtest.csv'),
+      toCsv(PREDICTION_BACKTEST_COLUMNS, predictionBacktestRows),
+    ),
+    writeFile(
+      join(summary.outDir, 'prediction_backtest_summary.json'),
+      JSON.stringify(predictionBacktestSummary ?? {}, null, 2) + '\n',
+    ),
+    writeFile(
+      join(summary.outDir, 'player_predictions.csv'),
+      toCsv(PLAYER_PREDICTION_COLUMNS, predictionRows),
+    ),
+    writeFile(
+      join(summary.outDir, 'snapshot_prediction_model.json'),
+      JSON.stringify(snapshotPredictionModel ?? {}, null, 2) + '\n',
+    ),
+    writeFile(
+      join(summary.outDir, 'snapshot_prediction_backtest.csv'),
+      toCsv(SNAPSHOT_BACKTEST_COLUMNS, snapshotBacktestRows),
+    ),
+    writeFile(
+      join(summary.outDir, 'snapshot_prediction_backtest_summary.json'),
+      JSON.stringify(snapshotPredictionBacktestSummary ?? {}, null, 2) + '\n',
+    ),
+    writeFile(
+      join(summary.outDir, 'snapshot_player_predictions.csv'),
+      toCsv(SNAPSHOT_PLAYER_PREDICTION_COLUMNS, snapshotPredictionRows),
+    ),
+    writeFile(
+      join(summary.outDir, 'settlement_oracle.csv'),
+      toCsv(SETTLEMENT_ORACLE_COLUMNS, settlementOracleRows),
+    ),
+    writeFile(
+      join(summary.outDir, 'settlement_oracle_market_summary.csv'),
+      toCsv(SETTLEMENT_MARKET_COLUMNS, settlementMarketRows),
+    ),
+    writeFile(
+      join(summary.outDir, 'settlement_oracle_summary.json'),
+      JSON.stringify(settlementOracle.summary, null, 2) + '\n',
+    ),
+    writeFile(
+      join(summary.outDir, 'market_registry.csv'),
+      toCsv(MARKET_REGISTRY_COLUMNS, marketRegistryRows),
+    ),
+    writeFile(
+      join(summary.outDir, 'market_registry_families.csv'),
+      toCsv(MARKET_REGISTRY_FAMILY_COLUMNS, marketRegistryFamilyRows),
+    ),
+    writeFile(
+      join(summary.outDir, 'market_audit.csv'),
+      toCsv(MARKET_AUDIT_COLUMNS, marketAuditRows),
+    ),
+    writeFile(
+      join(summary.outDir, 'market_registry_summary.json'),
+      JSON.stringify(marketRegistry.summary, null, 2) + '\n',
+    ),
+    writeFile(
+      join(summary.outDir, 'clv_report.csv'),
+      toCsv(CLV_COLUMNS, clvRows),
+    ),
+    writeFile(
+      join(summary.outDir, 'clv_summary.json'),
+      JSON.stringify(clvReport.summary, null, 2) + '\n',
+    ),
+    writeFile(
+      join(summary.outDir, 'price_movement_proxy.csv'),
+      toCsv(PRICE_MOVEMENT_COLUMNS, priceMovementRows),
+    ),
+    ...(ppmReport
+      ? [
+          writeFile(
+            join(summary.outDir, 'ppm_player_scores.csv'),
+            toCsv(PPM_PLAYER_COLUMNS, ppmReport.players),
+          ),
+          writeFile(
+            join(summary.outDir, 'ppm_market_ev.csv'),
+            toCsv(PPM_MARKET_COLUMNS, ppmReport.markets),
+          ),
+          writeFile(
+            join(summary.outDir, 'ppm_event_ev.csv'),
+            toCsv(PPM_EVENT_COLUMNS, ppmReport.events),
+          ),
+          writeFile(
+            join(summary.outDir, 'ppm_issues.csv'),
+            toCsv(PPM_ISSUE_COLUMNS, ppmReport.issues),
+          ),
+          writeFile(
+            join(summary.outDir, 'ppm_dossier_legs.csv'),
+            toCsv(PPM_DOSSIER_LEG_COLUMNS, ppmReport.dossierLegs),
+          ),
+          writeFile(
+            join(summary.outDir, 'ppm_odds_buckets.csv'),
+            toCsv(PPM_ODDS_BUCKET_COLUMNS, ppmReport.oddsBuckets),
+          ),
+          writeFile(
+            join(summary.outDir, 'ppm_cobet_linkage.csv'),
+            toCsv(PPM_COBET_LINKAGE_COLUMNS, ppmReport.coBetLinks ?? []),
+          ),
+          writeFile(
+            join(summary.outDir, 'ppm_cobet_evidence.csv'),
+            toCsv(PPM_COBET_EVIDENCE_COLUMNS, ppmReport.coBetEvidence ?? []),
+          ),
+          writeFile(
+            join(summary.outDir, 'ppm_cobet_chains.csv'),
+            toCsv(PPM_COBET_CHAIN_COLUMNS, ppmReport.coBetChains ?? []),
+          ),
+          writeFile(
+            join(summary.outDir, 'ppm_summary.json'),
+            JSON.stringify(ppmReport.summary, null, 2) + '\n',
+          ),
+        ]
+      : []),
+    writeFile(
+      join(summary.outDir, 'market_pricing_scores.csv'),
+      toCsv(MARKET_COLUMNS, marketRows),
+    ),
+    writeFile(
+      join(summary.outDir, 'pricing_exceptions.csv'),
+      toCsv(MARKET_COLUMNS, marketAlerts),
+    ),
+    writeFile(join(summary.outDir, 'run_summary.json'), JSON.stringify(summary, null, 2) + '\n'),
+    ...(summary.domains
+      ? [
+          writeFile(
+            join(summary.outDir, 'domains_summary.json'),
+            JSON.stringify(summary.domains, null, 2) + '\n',
+          ),
+        ]
+      : []),
+    writeFile(join(summary.outDir, 'index.html'), buildDashboardHtml(outputs)),
+    ...(outputs.fantasy402Report
+      ? [writeFantasy402Outputs(summary.outDir, outputs.fantasy402Report)]
+      : []),
+    ...(outputs.customerAuditReport
+      ? [writeCustomerAuditOutputs(summary.outDir, outputs.customerAuditReport)]
+      : []),
+    ...(outputs.winnerBreakdownReport
+      ? [writeWinnerBreakdownOutputs(summary.outDir, outputs.winnerBreakdownReport)]
+      : []),
+    ...(outputs.profilingReport ? [writeProfilingOutputs(summary.outDir, outputs.profilingReport)] : []),
+    ...dossierWrites,
+    ...ppmDossierWrites,
+  ]);
+}

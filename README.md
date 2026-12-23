@@ -1,0 +1,363 @@
+# my-app
+
+To install dependencies:
+
+```bash
+bun install
+```
+
+To run:
+
+```bash
+bun run index.ts
+```
+
+To type check:
+
+```bash
+bun check
+```
+
+Run `bun fmt` to format your code.
+
+This project was created using `bun init` in bun v1.4.4. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.
+
+## Automated Betting Audit Pipeline
+
+The betting-integrity and pricing-monitoring pipeline lives in `src/audit/` and is driven by `audit-cli.ts`.
+
+### Input contract
+
+Place exported reporting data in a data directory. The default is `data/raw/`; pass `--data-dir` to use another directory.
+
+Required or preferred files:
+
+- `bets-*.json` — ticket/leg history exports. Supported shapes are `{ "r": { "bets": [...] } }`, `{ "bets": [...] }`, a plain array, or an object whose values are those arrays. Files are merged and deduplicated by leg `id`.
+- `gslive-audit-bundle-*.json` — single-file collector bundle containing `metadata`, `events`, `users`, `summary`, and `bets`. Multiple bundles are merged and deduplicated by leg `id`.
+- `mt-meta.json` — reporting metadata used for market names and sport fallbacks. Optional if a collector bundle contains metadata.
+- `events-wide-118.json` — preferred event metadata (event ID, sport, league, major-league flag). Falls back to `events-all-118.json`. Optional if a collector bundle contains events.
+
+Useful optional exports:
+
+- `users-all-118.json` — player/group report snapshot.
+- `summary-all-118.json` — summary report snapshot.
+- `price-snapshots-*.json` — optional timestamped price snapshots keyed by bet/ticket or event/market/selection/line, used for CLV and fair-value estimates.
+
+To create a bundle from an authenticated GSLive Manager Tools tab, paste `scripts/gslive-collect.browser.js` into DevTools Console and run:
+
+```js
+await window.gsliveCollect({
+  from: '2026-12-13T05:00:00Z',
+  to: '2026-12-21T04:59:59Z',
+  partnerId: 118,
+  chunkDays: 7,
+  historyLookbackDays: 60,
+});
+```
+
+Save the downloaded `gslive-audit-bundle-*.json` into the audit data directory. The watcher/CLI can ingest it directly.
+
+The raw bet records should contain at least: `id`, `betGroupId`, `partnerUserID`, `sID`, `lID`, `eID`, `betDetails`, `bet`, `betGroupFinalOdds`, `betGroupToWin`, `betGroupResult`, `state`, `type`, `isWin`, `fVal_new`, and the log/event/calc timestamps.
+
+### Commands
+
+Run a one-off audit against the exported data:
+
+```bash
+bun run audit -- --data-dir "C:\Users\bobby\Downloads" --out-dir "reports/audit/latest"
+```
+
+Or invoke the CLI directly:
+
+```bash
+bun audit-cli.ts --data-dir "C:\Users\bobby\Downloads" --out-dir "reports/audit/latest"
+```
+
+Watch the export directory and rerun automatically when any `bets-*.json`, metadata, or events file changes:
+
+```bash
+bun run audit:watch -- --data-dir "C:\Users\bobby\Downloads" --out-dir "reports/audit/latest"
+```
+
+Optional flags:
+
+- `--from <iso|unix>` and `--to <iso|unix>` — restrict analysis to tickets with an event-start or grading time in the window. Omit both to analyze every loaded export.
+- `--report-from <iso|unix>` and `--report-to <iso|unix>` — window of the exported report snapshot to reconcile against users-report rows. When a collector bundle contains `source.fromUnix`/`source.toUnix`, those values are used automatically if the flags are omitted.
+- `--min-player <n>` — minimum settled tickets for player FDR testing (default: 10).
+- `--min-market <n>` — minimum straight tickets for market testing (default: 20).
+- `--fail-on-reconciliation` - return exit code 2 when player-level or summary-level reconciliation has mismatches.
+- `--help` - show all options, registered domain adapters, and the `new-domain` scaffold command.
+
+Scaffold a new audit domain adapter from the CLI:
+
+```bash
+bun run audit -- new-domain gspoker --label "gsPoker" --host poker.sportswidgets.pro --aliases "poker,gs-poker"
+# or directly
+bun scripts/new-domain.ts gspoker --label "gsPoker" --host poker.sportswidgets.pro --aliases "poker,gs-poker"
+bun run new-domain -- --help
+```
+
+### MCP integrations
+
+The app includes a reusable MCP subsystem in `src/mcp/` with Streamable HTTP and stdio JSON-RPC clients, an env-driven server registry, CLI tooling, Telegram bot commands, and a read-only Mini App panel.
+
+Built-in servers:
+
+- **DeepWiki** (`https://mcp.deepwiki.com/mcp`) - works without credentials for repository docs and grounded codebase Q&A.
+- **GitHub** (`https://api.githubcopilot.com/mcp/`) - set `GITHUB_TOKEN` (or `GH_TOKEN` / `MCP_GITHUB_TOKEN`); optional `MCP_GITHUB_URL`.
+- **Cloudflare** (`https://mcp.cloudflare.com/mcp`) - official Cloudflare API MCP (Code Mode `search` + `execute` tools for Workers, D1, R2, KV, DNS, Access, Tunnels). Set `CLOUDFLARE_API_TOKEN` (or `MCP_CLOUDFLARE_TOKEN`); optional `MCP_CLOUDFLARE_URL` and `CLOUDFLARE_ACCOUNT_ID`. OAuth user login is also supported by Cloudflare for interactive clients.
+- **Cloudflare Docs** (`https://docs.mcp.cloudflare.com/mcp`) - auth-free documentation search (`search_cloudflare_documentation`); works out of the box without any token.
+- **BookDeskOps Ops MCP** (`https://mcp.bookdeskops.com/mcp`) - custom R2 ops MCP over `sportsdesk-ops-reports` (`f402_pending_summary`, `ops_freshness_summary`, `agent_lookup`, `wager_query`, `wager_describe`, `r2_*`, etc.). Protected by Cloudflare Access: set `BOOKDESKOPS_CF_ACCESS_CLIENT_ID` + `BOOKDESKOPS_CF_ACCESS_CLIENT_SECRET` (or shared `CF_ACCESS_CLIENT_ID` + `CF_ACCESS_CLIENT_SECRET`) from an Access service token with a `non_identity` Service Auth policy on `mcp.bookdeskops.com`, or `MCP_BOOKDESKOPS_TOKEN` as a Bearer fallback.
+- **BookDeskOps MCP Portal** (`https://mcp-portal.bookdeskops.com/mcp`) - Cloudflare MCP Portal aggregating BookDeskOps Desk/MCP/search/graph servers. Authenticate with `MCP_BOOKDESKOPS_PORTAL_TOKEN` (OAuth bearer) or the CF Access service token env vars above (Service Auth policy on the portal Access app).
+- **Custom servers** - set `MCP_SERVERS` to a JSON array or object of `{ id, url, headers, headerEnvs, tokenEnv, capabilities }` for HTTP servers or `{ id, command, args, env }` for stdio servers. `headerEnvs` maps HTTP header names to env var names (e.g. `{"CF-Access-Client-Id":"MY_ID","CF-Access-Client-Secret":"MY_SECRET"}`) so credentials stay in env vars. Invalid, duplicate, or partially configured entries are surfaced in status output. If an MCP URL returns a Cloudflare Access HTML login page, the client reports `needs_token` with a specific CF Access hint instead of a generic JSON parse error.
+
+CLI:
+
+```bash
+bun run mcp -- status [--probe] [--json]
+bun run mcp -- audit [--json]     # live cross-domain infra/DNS/Access/tunnel audit (exit code 2 on critical findings)
+bun run mcp -- docs "Access service token CF-Access-Client-Id"
+bun run mcp -- tools deepwiki
+bun run mcp -- ask owner/repo "How does authentication work?"
+bun run mcp -- wiki owner/repo [structure|contents]
+bun run mcp -- call deepwiki read_wiki_structure '{"repoName":"owner/repo"}'
+# equivalent through the audit CLI
+bun run audit -- mcp status --probe
+```
+
+Telegram bot commands (group usage is restricted to Telegram group admins):
+
+- `/mcp` or `/mcp status` - show configured servers, auth method (CF Access / Bearer) and readiness with tappable action buttons; `/mcp help` shows command help.
+- `/mcp audit` - run the live cross-domain connection audit (DNS, HTTP, Cloudflare Access, tunnels, CNAME chains) **plus live R2 Ops SLA keys from `bookdeskops` MCP** (`ops_freshness_summary`) when configured, and save `cloudflare_connection_audit.json`.
+- `/mcp docs <query>` - search Cloudflare Docs MCP (no credentials required).
+- `/winners [domain|channel [domain]|type [domain]|sub [domain]|market [domain]|sub-type|channel-sub|channel-type|sub-market|net|book|winrate|pending|states|<query>]` - cross-domain winners & P&L breakdowns (settled win rates/house hold for gsLive & gsBuilder; explicit OPEN liability by writer channel/betType for fantasy402, which has no settled feed). HTML explorer at `/reports/winner_breakdowns/index.html` and Mini App `⚡` tab top section.
+- `/mcp f402 [freshness|pending [sport]|agents <query>|wagers [customer=ID]|patterns [style|query|customer=ID|ring=ID]|describe]` - query BookDeskOps R2 Ops MCP tools. `freshness` lists stale and missing R2 keys **first** (with ages in days/minutes) so stale snapshots never hide below fresh keys. `patterns` searches `customer-patterns/latest.json` (`customer_pattern_search`, requires `bookdeskops-mcp` v1.2.3+). Cards surface `warnings` (stale snapshots, historical row content windows) at the top and include tappable mode buttons.
+- `/mcp tools <server>` - list tools exposed by a server.
+- `/mcp ask <owner/repo> <question>` - ask DeepWiki about a repository.
+- `/mcp wiki <owner/repo> [structure|contents]` - read DeepWiki repository docs.
+- `/mcp call <server> <tool> [json-args]` - invoke any configured MCP tool from the private bot chat.
+
+Mini App API (remains behind the existing optional `MINIAPP_API_KEY` auth wrapper):
+
+- `GET /api/mcp` - return the MCP server catalog and statuses.
+- `POST /api/mcp/ask` with `{ "repo": "owner/repo", "question": "..." }` - safe read-only DeepWiki Q&A only; write-capable GitHub/Cloudflare tools are not exposed over the public tunnel.
+
+The Mini App adds an **MCP** tab showing server readiness and a DeepWiki Q&A form.
+
+For the full Cloudflare MCP endpoint review, Cloudflare Access requirements, and live cross-domain connection audit findings, see [docs/CLOUDFLARE_MCP_AND_CONNECTIONS.md](docs/CLOUDFLARE_MCP_AND_CONNECTIONS.md).
+
+### Audit skills & read-only audit tool server
+
+The project ships **OpenCode V2 skills** (`.opencode/skills/`) and a **read-only audit MCP server + HTTP/CLI tool surface** for customer-base audits, winners, channel/domain audits, past-posting, sharp wager copying, IP matching, slow feeds and backend errors:
+
+- **Skills**: `telegram-audit-bot`, `audit-customers-winners`, `audit-channels-domains`, `audit-wager-integrity` (each with `SKILL.md` + `references/` playbooks and signal caveats). Open `apps/my-app` in OpenCode to auto-load both skills and the `audit-bot` MCP server configured in `opencode.json`.
+- **MCP tools (8, read-only)**: `overview`, `customer_base`, `winners`, `channel_domain`, `wager_issues`, `ip_lookup`, `connection_health`, `telegram_command` (allowlisted read-only Telegram bot commands only). Served over stdio by `bun run mcp:audit` (`audit-mcp-server.ts`).
+- **CLI**: `bun run audit-tools list`, `bun audit-tools-cli.ts call wager_issues '{"category":"slow_feed","limit":10}'` (`audit-tools-cli.ts`).
+- **Mini App HTTP (API-key protected)**: `GET /api/tools` and `POST /api/tools/call` (`{"name":"...","arguments":{...}}`). No write-capable tools are exposed.
+- **Telegram bot**: `/anomalies [pastpost|copy|ip|slowfeed|errors|all] [player|IP|domain]` (aliases `/anomaly`, `/wagerissues`) with tappable category buttons, plus natural-language group Q&A intents ("past posting on ...", "slow feed spikes", "sharp copycats", "system errors").
+
+Full reference: [docs/AUDIT_SKILLS_AND_TOOLS.md](docs/AUDIT_SKILLS_AND_TOOLS.md).
+
+### Output files
+
+Each run writes to `--out-dir`, default `reports/audit/latest/`:
+
+- `index.html` — dashboard showing summary cards, player candidates, market pricing exceptions, and deterministic issues. Multi-issue event incident clusters list every event with ≥2 flags, expose the top player and rule-code mix, support search/filter/export, inline `Inspect` panels with participating players and sample issues, and exact drilldown controls (`Filter ↓` for event-only; rule-code chips for event + rule code; player filter for event + player) that reset competing filters and pin matching workbench rows.
+- `run_summary.json` — counts, input files, analysis window, and issue counts.
+- `data_quality_issues.csv` — deterministic payout, odds, settlement, duplicate, odds-movement, field-consistency, metadata, and timestamp issues.
+- `player_scores.csv` — every scored player with win/profit Z-scores, q-values, CUSUM persistence metrics, ROI, and flags.
+- `winning_player_anomalies.csv` — flagged player candidates only.
+- `player_anomaly_evidence.csv` — ticket-level evidence for flagged players, including odds, expected win probability, result, and per-ticket Z contributions.
+- `agent_summary.csv` — agent rollup with player/ticket counts, P&L, win/profit Z-scores, flagged-player counts, and top flagged player.
+- `report_reconciliation.csv` — player-by-player comparison of ticket-level rollups against `users-report` rows, including profit, risk, bet, toWin, wager-count and leg-count differences.
+- `reconciliation_diagnostics.csv` — for each reconciliation mismatch, compares event-start, calc-time, log-time, and result-time bases and suggests a cause hint.
+- `player_forensics.csv` — deep player profile metrics: live-bet share, straight/parlay mix, profit excluding largest win, top-win share, win streaks, stake concentration (HHI), median odds, IP count, user groups, and flagged-peer counts.
+- `player_odds_buckets.csv` — flagged-player performance split into `<=1.5`, `1.5-2`, `2-3`, `3-5`, and `>5` odds buckets.
+- `account_linkage.csv` — flagged-player linkage context from shared IPs and user-group memberships, plus suspected-bot flags.
+- `player_statistics.csv` — exact Poisson-binomial win-rate p-values/q-values against the break-even implied-probability null, plus deterministic bootstrap 95% ROI confidence intervals.
+- `summary_reconciliation.csv` — sport/market-segment comparison of allocated ticket rollups against `summary-report` rows, including profit and leg differences.
+- `replay_snapshots.csv` — chronological player-cutoff dataset with lookback features and realized future-window outcomes for model training and backtesting.
+- `replay_events.csv` — cutoff-by-cutoff replay performance: alerts, future profit/ROI, baseline ROI, lift, and precision.
+- `replay_alerts.csv` — per-alert replay detail with lookback metrics, pattern flags, and realized future outcomes.
+- `pattern_catalog.csv` — frequency, profit, and ROI statistics for every detected behavior pattern.
+- `player_patterns.csv` — per-player pattern features and flags.
+- `prediction_model.json` / `prediction_backtest.csv` / `prediction_backtest_summary.json` — pattern-lift prediction model and temporal holdout results.
+- `snapshot_prediction_model.json` / `snapshot_prediction_backtest.csv` / `snapshot_prediction_backtest_summary.json` — L2 logistic model trained on replay snapshots, with temporal backtest metrics.
+- `player_predictions.csv` / `snapshot_player_predictions.csv` — predicted probability of positive next-window ROI, expected lift, and top drivers.
+- `dossiers/index.html` and `dossiers/<player>.html` — per-candidate forensic dossiers with profile metrics, odds buckets, linkage context, and largest ticket evidence.
+- `market_pricing_scores.csv` — all tested sport/market/period segments.
+- `pricing_exceptions.csv` — market segments that pass the pricing-exception thresholds.
+
+### Scoring method
+
+The current scorer is deliberately conservative because historical closing-line snapshots are not yet included in the exports.
+
+- Tickets are grouped by `betGroupId`; each bet group is one ticket and its legs are retained individually for market/sport attribution.
+- Only settled binary tickets are scored: `state = 2`, not free, not reversed, and final result equal to either full loss or full win. Pending, partial, cashout, and half-win bets are excluded from Z-score screening.
+- The break-even null probability for a ticket is `p = 1 / finalDecimalOdds`. This already includes bookmaker margin, so beating it is stronger evidence than beating a true no-vig price.
+- Player metrics:
+  - expected wins: `sum(p)`
+  - win-rate Z-score: `(wins - expectedWins) / sqrt(sum(p * (1 - p)))`
+  - profit Z-score under the zero-EV break-even null: `actualProfit / sqrt(sum(bet^2 * odds^2 * p * (1 - p)))`
+  - CUSUM persistence: positive standardized win and profit residuals accumulated chronologically, with peak divided by `sqrt(tickets)` to produce `cusumWinRatio` and `cusumProfitRatio`.
+- Benjamini–Hochberg q-values control false discovery across tested players and market segments. Alerts are triage candidates, not proof of wrongdoing.
+- Market scoring uses only single-leg straight tickets so that parlay odds do not contaminate an individual market's price statistics. It groups by report sport group, market category, market, and period group, and reports realized hold, win-rate Z, profit Z, and house P&L.
+
+### Report reconciliation
+
+When a users-report snapshot and a report window are available, the pipeline independently rolls up ticket history using the report allocation rules:
+
+- include non-free tickets with any leg `eventStartTime` in the report window;
+- `risk = sum(group bet)`;
+- `bet = sum(min(group bet, group toWin))`;
+- `toWin = sum(group toWin)`;
+- `houseProfit = sum(-groupResult)`;
+- `wagerCount = sum(n * round(10000 / n) / 10000)`;
+- `legCount = sum(n)`.
+
+It compares those totals per `partnerUserId` against the sum of users-report rows. When event-start totals do not match, the reconciler re-rolls the player on calc-time, log-time, and result-time bases; an exact match on one of those bases is recorded as `timing_basis_matched:<basis>` rather than a hard mismatch. Remaining mismatches are written to `report_reconciliation.csv` and summarized in `run_summary.json` and the dashboard. `reconciliation_diagnostics.csv` then re-rolls ticket totals under event-start, calc-time, log-time, and result-time bases to classify likely causes such as settlement-time filtering, extra report legs, missing raw tickets, or mixed time bases.
+
+### Deep forensics and linkage
+
+For flagged candidates the pipeline additionally computes:
+
+- live vs pre-match ticket share;
+- straight vs parlay mix;
+- profit excluding the single largest win and top-win concentration;
+- longest/current win streaks;
+- stake concentration (Herfindahl index);
+- odds-bucket performance using the break-even implied-probability null;
+- account linkage via shared IPs and `userGroupId`, including other flagged players in the same cluster;
+- suspected-bot flags from the raw export.
+
+Per-candidate HTML dossiers are written under `reports/audit/latest/dossiers/` with the largest ticket evidence and linkage context.
+
+### Exact statistics
+
+For every scored player the pipeline also computes:
+
+- an exact one-sided Poisson-binomial p-value for observed wins against the break-even probabilities `p_i = 1 / finalOdds`;
+- Benjamini–Hochberg q-values over players meeting the minimum ticket threshold;
+- a deterministic 500-resample bootstrap 95% ROI confidence interval.
+
+The exact test is especially useful for small samples where normal approximations are weak.
+
+### Summary-level reconciliation
+
+When a summary-report snapshot and report window are available, the pipeline allocates every ticket across its legs using the report formulas and aggregates by sport, market category, and market. It then compares those segment totals with `summary-report` rows and writes differences to `summary_reconciliation.csv`. As with player reconciliation, segments that match on calc-time, log-time, or result-time are recorded as timing matches instead of hard mismatches. This catches market-mapping and segment-aggregation problems that player-level reconciliation can miss.
+
+### Independent settlement oracle
+
+The settlement oracle independently reconstructs expected outcomes from `eventResult`, line, selection key, and market metadata:
+
+- 3-WAY, DOUBLE CHANCE, 2-WAY, DRAW NO BET
+- TOTAL and SPREAD
+- TEAM 1 TOTAL and TEAM 2 TOTAL
+- ODD EVEN, EXACT TOTAL, EXACT TEAM 2 TOTAL
+- EXACT MARGIN, EXACT SCORE, WINNING MARGIN (decoded from `k` key encodings)
+- HALFTIME FULLTIME (`1/1`, `X/2`, etc.)
+- BOTH TO SCORE and WILL THERE BE A DRAW
+- SET SPREAD and SET TOTAL
+- HIGHEST SCORING PERIOD and TOTAL POINT BANDS
+
+Sport-aware handling includes regulation-time settlement for soccer, set/game or point/round totals for tennis/volleyball/e-sports, signed-score parsing for golf match markets, and final-score parsing for standard team sports. Quarter (`.25`/`.75`) totals and spreads are settled as split lines; half-win and half-loss results map to the exported binary win/loss flag. It compares expected win/loss/push with exported `isWin`, reports coverage by market, and skips unsupported formats (player props, corners/cards where the feed only says `settled directly`, outrights, and unparseable periods).
+
+A central registry (`src/audit/market-registry.ts`) classifies every `marketTemplatesById` entry using domain fields such as `behavior`, `isTotal`, `isSpread`, `isMoneyLine`, `isThreeWay`, `isPlayerProp`, and `hasFigure`. Specific settlement rules override generic behavior rules where needed. Markets that cannot be reconstructed from `eventResult` are explicitly marked with the external feed they require.
+
+Reference run: **46,160 of 48,968 settled legs covered (94.3%) with 0 mismatches across 21 directly reconstructed market kinds**, with **83 observed markets** tracked in the registry (**33** with registered rules; **50** require external stat/period/settlement feeds).
+
+Period-specific markets are resolved from event segment scores with sport-aware aggregation: soccer and college-basketball halves, basketball/football quarters, hockey regulation periods, baseball innings, plus overtime-aware second-half logic. Quarter/integer split lines and signed golf score formats are also reconstructed.
+
+### CLV and price movement
+
+If `price-snapshots-*.json` or bundle `priceSnapshots` are present, the pipeline computes offered-vs-closing CLV and expected value. Without a supplied no-vig probability it falls back to `1 / closingOdds` and labels those rows explicitly. For all legs it also computes an opening-to-accepted odds movement proxy from `fVal` and `fVal_new`; live-bet movement is not equivalent to closing-line value.
+
+### Replay and predictive artifacts
+
+The pipeline runs a chronological replay over daily cutoffs. At each cutoff only tickets settled by then are used for scoring; future tickets placed in the next horizon (default 2 days) are used solely for evaluation. It writes per-cutoff performance, per-alert outcomes, and all observable player-cutoff snapshots.
+
+Two predictive artifacts are produced:
+
+1. A pattern-lift model over binary behavior flags with a temporal 70/30 holdout.
+2. An L2-regularized logistic regression trained on replay snapshots using numeric features (ticket count, lookback ROI, win/profit Z, CUSUM ratios, avg odds, live/parlay share, market concentration, stake HHI, win streak) plus pattern flags.
+
+The temporal backtest reports AUC, precision/recall at 0.5, Brier score, and average predicted vs actual. Because the current history is short (roughly two weeks), these metrics are directional and should not be treated as a production-grade forecast; they improve as the observation period grows and closing-line features are added.
+
+### Deterministic checks
+
+The pipeline checks for:
+
+- invalid settled final odds, negative `toWin`, or non-positive stakes;
+- `toWin` not matching `stake * (finalDecimalOdds - 1)`;
+- ticket final odds not matching the product of leg odds;
+- settled profit outside the possible `[-stake, +toWin]` range;
+- straight-bet settlement contradictions against `isWin`, allowing full win/loss, half win/loss, and push;
+- straight-bet leg `result` differing from the ticket group result;
+- parlay settlement contradictions when all legs are binary;
+- inconsistent ticket-level fields across legs;
+- duplicate ticket numbers across ticket groups;
+- duplicate event/market/period legs inside one ticket;
+- opening-to-final odds movement greater than 100%;
+- missing event metadata and missing settled timestamps.
+
+### Current limitations and next data requirements
+
+- The break-even odds null is not a true no-vig fair-value model. To measure genuine closing-line value, add timestamped pre-bet and closing line snapshots from the pricing feed.
+- Settlement checks use the exported outcome flags. To catch grading mistakes independently, ingest official event scores/market definitions and reconstruct expected settlement from the line and market rules.
+- The watcher reacts to exported files. `scripts/gslive-collect.browser.js` provides the authenticated browser-side collector; scheduling it requires an authenticated browser session or a server-side credential/session bridge.
+
+### Telegram bot, Mini App & automation
+
+The primary Telegram command center is `bun run bot` (`bot-cli.ts`):
+
+- Interactive Telegram bot for the gsLive + PPM audit engine, with branded command menu and HTML cards.
+- Commands include `/start`, `/app`, `/digest`, `/summary`, `/crossdomain` (alias `/connections`), `/customers` (customer audit triage), `/winners` (winner/P&L breakdowns), `/gslive`, `/gsbuilder`, `/fantasy402` (alias `/f402`), `/player [id]`, `/compare A B`, `/dossier [id]`, `/alerts`, `/ppm`, `/chains`, `/cobet`, `/plays`, `/ip`, `/agent`, `/watch`, `/unwatch`, `/watchlist`, `/issues`, `/ev`, `/recon`, `/settlement`, `/patterns`, `/export`, `/runaudit`, `/mcp [status|tools|ask|wiki|call|docs|f402|audit]`, `/group`, `/domain`, and `/help`.
+- Starts the Telegram Mini App server on `MINIAPP_PORT` (default `8787`). Auto-tunnel provider is selectable via `MINIAPP_TUNNEL_PROVIDER`: `cloudflare` (native `cloudflared` Quick Tunnel `*.trycloudflare.com` first, SSH fallback; default in `.env.example` for up-to-date `cloudflared` binaries) or `ssh` (`localhost.run` `*.lhr.life` first, Quick Tunnel fallback — set in this machine's local `.env` because its installed `cloudflared` `2024.12.2` binary completes QUIC/HTTP2 connector registration but never creates `trycloudflare.com` DNS records, causing public DoH NXDOMAIN). Set `MINIAPP_PUBLIC_URL` / `MINIAPP_AUTO_TUNNEL=false` for a fixed URL or local-only mode.
+- Mini App authentication: `bot-cli.ts` always runs with an API key — `MINIAPP_API_KEY` if set, otherwise a persistent random key auto-generated in `data/miniapp-api-key.txt` (gitignored). It automatically appends `api_key=` to Telegram `web_app` deep links and the menu button while the Mini App JS sends `x-api-key` on API requests and appends keys to report links. `/api/*` and `/reports/*` return `401` without a valid key on both the public tunnel and LAN; the static HTML shell `/` loads so Telegram WebApp JS can run. Programmatic handler tests (`createMiniAppFetchHandler`) stay unauthenticated unless `apiKey` or `MINIAPP_API_KEY` is supplied.
+- `bun run bot:configure` syncs the bot name, short description, full description, command menu, and menu-button fallback on Telegram. `TELEGRAM_BOT_TOKEN` is read from `.env` (gitignored) or the process environment.
+- Optional access control: `TELEGRAM_ALLOWED_CHAT_IDS`. Watchlist is stored in `BOT_WATCHLIST_PATH` (default `data/bot-watchlist.json`).
+- Group Q&A: add the bot to a group with `https://t.me/securereview_bot?startgroup=audit_qa` (or `/group` for the setup guide). Connected groups are stored in `BOT_GROUPS_PATH` (default `data/bot-groups.json`). Group admins control settings: `/connect open|mentions` toggles response mode, `/domain all|gslive|gsbuilder|fantasy402` sets the default domain for natural-language questions and `/ask` when no domain is named, `/disconnect` removes group Q&A, and `/subscribe` / `/unsubscribe` toggle refresh alerts. `/group` shows the group's current settings and inline controls; Q&A question counts and last activity are tracked per group. In group chats, connect/disconnect/domain/`/mcp` usage is restricted to Telegram admins/creators via `getChatMember`.
+- Domain adapter registry: `src/audit/domains.ts` derives `AUDIT_DOMAINS`, `AUDIT_DOMAIN_LIST`, `AUDIT_DOMAIN_VIEWS`, aliases, host/question detection, host rollups, and bot/Mini App metadata from per-domain adapters in `src/audit/domain-adapters/` (`gslive.ts`, `gsbuilder.ts`, `fantasy402.ts`). Each adapter declares domain metadata, views, rollup keys, bot command hints, Mini App chips/metrics, optional `playerUrl` deep-link hook (for fantasy402 `https://fantasy402.com/manager.html?player=<id>` instead of Manager Tools hash routes), and rollup hooks (`rollup` / `snapshotRollup`). Bot domain commands, group `/domain` options and buttons, `/api/domains` (`emoji`, `chipLabel`, `dossierIndexPath`, `metrics`, `views`), Mini App domain chips/catalog cards, and dashboard domain cards are registry-driven. The Mini App renders a per-domain catalog with live stats and view deep links, and exposes it at `GET /api/domains`; `GET /api/summary` and `GET /api/health` include `updatedAt` from the snapshot `run_summary.json`.
+- **Fantasy402 domain & cross-domain connections**:
+  - Live bridge: `src/audit/fantasy402.ts` pulls `/api/live-wagers?source=auto`, `/api/live-bets?source=auto`, and `/api/kpis` from `FANTASY402_BRIDGE_URL` (default `https://dashboard.bookdeskops.com`), caches them atomically in `data/fantasy402/live-bundle.json` (`AUDIT_FANTASY402_DIR` / `FANTASY402_DIR` overrides), and normalizes Buckeye **cents to dollars**. If the bridge is placed behind Cloudflare Access later, `FANTASY402_CF_ACCESS_CLIENT_ID` / `_SECRET` (or `CF_ACCESS_CLIENT_ID` / `_SECRET`) are sent automatically.
+  - Counted book risk excludes `writer = 'alert'` and `writer = 'blocked'` ticker rows (matching the bridge's `summary.risk` accounting). Cross-domain writer tickets (`writer = 'gslive'` / `'gsbuilder'`) measure direct flow from gsLive/gsBuilder into fantasy402.
+  - Cross-domain analysis: computes fantasy402↔gsLive, fantasy402↔gsBuilder, gsLive↔gsBuilder and 3-way account overlaps, agent overlaps, and resolves fantasy402 rule flags (`clone_bet`, `batch_replay`, `opposite_sides_*`, `velocity_*`) back to `customerId` via `wagerNumbers` to find accounts flagged on multiple books. Also surfaces bridge job status, `GATE-*` / `GATE-WL-*` pass/fail/skip counts, R2 SLA feed freshness, and WebLog signals.
+  - Bot views: `/fantasy402 [wagers [gslive|gsbuilder|flagged|overlap]|flags [rule|player]|pending|links|bridge|refresh]`, `/crossdomain [infra]` (alias `/connections`), `/crossdomain infra` (with 🔄 Run Live Infra Audit button). In Telegram, `/fantasy402 refresh` and inline buttons refresh live data without re-running the heavy gsLive model pipeline.
+  - Outputs (`writeAuditOutputs`): `fantasy402_summary.json`, `fantasy402_wagers.csv`, `fantasy402_players.csv`, `fantasy402_flags.csv`, `cross_domain_audit.json`, `cross_domain_connections.csv`, `fantasy402/index.html`, and `cloudflare_connection_audit.json` (from `/mcp audit` or `bun run mcp -- audit`). Main dashboard `index.html` domain cards and description are registry-driven and include Fantasy402.
+  - Sibling sub-account context: fantasy402 customers sharing a base handle stem with differently suffixed IDs on gsLive/gsBuilder (e.g. `ST117_1` vs `ST117_0`) surface `siblingIds` in `/player` and `siblingLinkCustomers` in rollups **as context only** — `_0`/`_1` sub-accounts are never merged into exact overlap counts or P&L.
+  - Mini App: domain chips and catalog cards include Fantasy402, Overview shows a Cross-Domain Audit & Connections card, profiles/issues source chips include Fantasy402, player drawer shows Fantasy402 live open risk & tickets, and APIs expose `GET /api/fantasy402` (`view`, `writer`, `filter`, `q`), `GET /api/cross-domain`, and `POST /api/fantasy402/refresh` (protected by `MINIAPP_API_KEY` when set).
+- **Cross-domain customer audit (`/customers`, `src/audit/customer-audit.ts`).** Joins five customer-level sources into a single triage table: R2 `customer-patterns/latest.json` (styles, CLV bps, sharpAxis, rings, handle/net), R2 `wagers-by-state/latest.json` (settlement rollup diagnostics), live fantasy402 ticker (`playerId` open risk, ALERT/BLOCKED writer ticket counts, cross-writer tickets, resolved rule flags such as `clone_bet`, `batch_replay`, `opposite_sides_*`), gsLive statistical severity + `player_betlog_meta` (throttle template, `profileSwitched`, `suppRejectedLegs`, `regradeClawbackLegs`, ring cluster), and gsBuilder player severity + `qualificationChannels` (`ev_hunter`).
+  - Rules (`CUSTOMER_RULE_INFO`): `book_alert_clean_elsewhere` (F402 ALERT/BLOCKED tickets while **active on and unflagged at low/med/high on gsLive and/or gsBuilder** — cross-book blind spot), `f402_alert_only_unlinked` (F402 ALERT/BLOCKED on accounts **absent from both gsLive & gsBuilder** — 8 pts context weight, never claimed as "clean elsewhere"), `cross_domain_flagged` (2+ domains flagged at low/medium/high or carrying F402 **customer-targeted** rule flags), `closing_line_sharp` (sharp styles or CLV ≥ 300 bps corroborated by sharpAxis ≥ 50), `ring_cluster_member` (R2 `ringClusterId` or gsLive ring — namespaces shown separately), `cross_domain_unthrottled` (sharp/high/med signal with `unthrottled_sharp` gsLive template or ≥2 cross-writer F402 tickets), `f402_opposite_side_flags`, `f402_clone_or_replay`, `settlement_or_profile_anomaly` (`profileSwitched`, ≥8 supp rejections, or ≥12 regrades — top-tail outliers only), `statistical_edge_gslive`, and `ev_hunter_ppm`. Scores sum (cap 100) into tiers `high` (≥50), `medium` (25–49), `watch` (10–24), `none` (<10). **Tiers are triage priority for manual customer review, not proof of wrongdoing.** Risk-weighted volume (`volumeDiffers` / `volumeMismatches`, displayed as `Risk-weighted volume ≠ stake (normal math)`) is normal pricing math and never drives customer or cross-domain flags.
+  - Explicit source staleness & data-quality checks: customer-patterns age (`generatedAt` vs `uploaded`) is tracked in `summary.customerPatternsStale` and `sourceWarnings` (older than 60 min raises a stale notice on cards and HTML). `analyzeCustomerPatternsQuality` checks for hard `betCount` ceilings (detected cap 16) and `holdPct` vs `netUsd`/`handleUsd` reconciliation (44/50 non-null rows fail — see `cpPnlConsistent`/`cpBetCountCapped` CSV columns); non-reconciling `netUsd` is never rendered as dollar P&L. Settlement rollup coherence counters (`winResultNonPositive`, `loseResultNonNegative`, `gradeLagMinutes`) are labeled as rollup-basis diagnostics to inspect, not proven misgrades.
+  - Bot & Mini App: `/customers [high|medium|watch|all|alerts|f402-only|cross|sharp|rules|agents|agent <NAME>|pipeline|refresh|<customerId>]` with inline buttons (`cmd:customers ...`, `cust:` callbacks), `/player` customer-audit score line and button, group Q&A intents, `customer_audit_summary.json`, `customer_audit.csv`, `customer_audit/index.html` exports (`/export customer-audit`, `customer-audit-summary`, `customer-audit-html`). Mini App Profiles tab has a `🧾 Customer Audit` chip with tier/rule filter chips (incl. `Blind Spots` and `F402-Only`) and player drawer audit card; APIs: `GET /api/customers` (`tier` default `active` — defaults to `all` when `rule` or `agent` is given, plus `rule`, `agent`, `q`), `GET /api/profiles?source=customers&channel=...`, `GET /api/player/:id` (`customerAudit`), `POST /api/customers/refresh` (all protected by the Mini App API key).
+- **Pattern & audit scope conventions (corrected in pass 4).**
+  - "Flagged" in cross-book and player-flag summaries means gsLive/PPM `low`/`medium`/`high` severity (matching `player_alerts.csv`) plus F402 **customer-targeted** rule flags (`clone_bet`, `batch_replay`, `opposite_sides_*`, `velocity_customer`, `period_order_anomaly`, etc.). `velocity_market` is a market-level flow surge and is counted separately as `contextFlagsCount` / `contextOnlyFlagCustomers`; F402 `flagsCount` remains total linked flags.
+  - `watch` (low-sample hot start or soft channel watch) is **context**, never a cross-domain flag: it does not set `isFlagged` in `/player` or Mini App `🚨 Why Flagged`, does not create `gslive_flagged_overlap` in gsBuilder, and does not trigger `high` `crossDomainSeverity` on fantasy402.
+  - Behavioral share patterns (`parlay_heavy`, `favorite_bettor`, `longshot_hunter`, `market_concentrated`, `sport_concentrated`, `single_win_dependent`) require ≥5 tickets; `stake_concentrated` requires HHI ≥ 0.34 and ≥1.6× the uniform-stake baseline (`1/tickets`); `scoring.ts` `single_win_dependent` requires ≥5 tickets.
+  - gsBuilder `ev_hunter` channel and `positive_ev_hunter` flag require positive net book EV (`evSum > 0`); `low_leg_high_z` bursts (5–9 legs) are capped at `watch`; `stat_edge` maxZ branches require `topWinShare <= 0.75` so single big-odds hits don't create `stat_edge`.
+  - `betlog-meta.ts` `unthrottled_sharp` requires `low`/`medium`/`high` severity + profit + ≥5 live legs (no `watch` or ring-only `none` accounts); `microstructure.ts` `collar_evasion_ring` requires ring membership + ≥4 tickets + `maxLimitShare >= 0.4`, and `uncollared_sharp` / `crossPlatformSharpOverlap` exclude `watch`-only severity.
+  - Live & batch refresh: batch `runAudit` builds customer audit offline from cached `data/fantasy402/customer-patterns.json` and `wagers-by-state.json` in `fantasy402Dir`. Live `bot-cli.ts` pulls those R2 objects via `bookdeskops` MCP `r2_get_json_report` (`CUSTOMER_AUDIT_REFRESH_MS`, default 10 min) into `fantasy402Dir` and rebuilds customer audit in memory on every fantasy402 live bridge refresh (every `FANTASY402_REFRESH_MS`) so F402 ALERT writer counts stay current without re-downloading R2 snapshots every minute.
+- **Single-instance Telegram polling lock (`src/bot/instance-lock.ts`).** Prevents `409 Conflict: terminated by other getUpdates request` when both runners share `TELEGRAM_BOT_TOKEN`. Both write/read a heartbeat lock at `data/telegram-poller.lock.json` (gitignored) and verify PID liveness and process command lines:
+  - `bot-cli.ts` runs in **`takeover`** mode: if an older verified `bot-cli.ts`/`bot.ts` poller holds the lock, it stops that verified bot process tree (never touching protected system processes such as system `cloudflared ... tunnel run --token` services or unrelated binaries; stale PIDs reused by non-bot processes are never killed) and takes ownership.
+  - `bot.ts` / `src/bot/telegram-bot.ts` (`bot:automation`) runs in **`refuse`** mode: if another live poller holds the lock it logs the reason and exits without polling `getUpdates`. Lock files are removed on clean release/exit and only when still owned by that process instance.
+- **Winners & P&L breakdowns (`/winners`, `src/audit/winner-breakdowns.ts`).** Long-format `winner_breakdowns.csv` + `winner_breakdowns_summary.json` + interactive `winner_breakdowns/index.html` across 9 non-duplicative dimensions: `domain`, `channel`, `betType`, `subSport`, `marketId`, `subSport_betType`, `channel_betType`, `channel_subSport`, `subSport_marketId` (every row carries `domain` and coordinate columns so cross-domain merging of channels/marketIds never happens implicitly).
+  - **Basis discipline (`metricScope` / `unitBasis`):** `settled` rows have `winRate = wins/(wins+losses)` and `bookHoldPct = -playerNet/risk`. `gsLive` uses `isScorableTicket` (non-free settled win/loss tickets — `ticket` basis for channel/betType; `leg_allocated` even `1/legCount` share of ticket risk & net for marketId/subSport slices so parlay stakes never multiply); `gsBuilder` uses settled `win`/`lose` legs (`leg` basis — `push`/`cancel`/`reject`/`cashout`/`half` excluded from win rate). `sampleFlag = 'small_sample'` when settled `count < 20`.
+  - **Channel scoping per domain:** fantasy402 = ticket writer (`internet`, `alert`, `gslive`, `gsbuilder`, `blocked`); gsLive = `in_play` vs `pregame`; gsBuilder = **exclusive primary player qualification channel** (priority `stat_edge` > `ev_hunter` > `high_persistent_profit` > `low_leg_high_z` > `gslive_flagged_overlap` > `near_threshold_z`) so channel slices sum exactly to domain totals.
+  - **fantasy402 open liability vs missing settled feed:** no settled F402 win/loss feed is captured upstream (`getBetTicker` live wagers are open; `live-bets` is `/Report/Pending` open liability). F402 rows use `metricScope='open_liability'` with `winRate`/`riskUsd`/`playerNetUsd`/`bookHoldPct` blank (never fabricated) and separate `openTickets`/`openRiskUsd`/`openToWinUsd` columns. F402 open rows are also refreshed in memory on every live 60s bridge pull.
+  - **Sub-sport labels:** gsLive `leagueName` and gsBuilder `league` are both league-level (`NFL`, `COLLEGE FOOTBALL`, `NBA`), enabling `subSportComparison` side-by-side; F402 ticker legs only carry sport families (`FOOTBALL`), so F402 NFL/College-level liability comes from the separate `f402PendingBySubSport` table (`/Report/Pending` `bySubSport`, cents→dollars) and is not conflated with league labels. Also surfaces independent R2 `wagers-by-state` state totals (`win`/`lose`/`push`/`pending`/`other`) with its own window labeled.
+  - Surfaces: `/winners` subcommands + inline buttons, group Q&A intents, `/export winner-breakdowns|winner-breakdowns-summary|winner-breakdowns-html`, `GET /api/winners` (`dimension`, `domain`, `channel`, `betType`, `subSport`, `marketId`, `q`, `sort=risk|net|winrate|hold|count` with `n>=20` filter on `winrate`, `limit`), and a `🏆 Winners` breakdown explorer at the top of the Mini App `⚡` tab.
+- **Cross-domain player profiling & slice analytics (`/profile`, `/slices`).** Joins gsLive (pro-rata ticket stake/P&L), gsBuilder/PPM (leg stake/P&L, model EV, uncorrelated edge), and Fantasy402 (open ticker liability only — settled W/L never fabricated) into canonical handle identities (merging `_0`/`_1` sibling suffixes for context while `/profile exact <id>` keeps accounts separate). Separates gsLive opening-to-accepted slippage bps, PPM model EV bps, pipeline price-snapshot CLV, and R2 `customer-patterns` measured CLV bps.
+  - `/slices [dimension] [filter]` slices by 19 dimensions (`sport`, `subSport`, `period`, `periodGroup`, `market`, `marketKind`, `marketId`, `betType`, `profile`, `agent`, `sport_period`, `subSport_period`, `market_period`, `marketKind_period`, `market_subSport`, `player`, `player_sport`, `player_period`, `subSport_market_period`) with inline sort buttons and CLV/latency views.
+  - `/profile [ID|multi|clv|ev|latency|exact <id>]` renders canonical multi-book player profiles and leaderboards; group Q&A routes profiling/slice questions here.
+  - Outputs: `profiling_summary.json`, `player_profiles.csv`, `slice_breakdowns.csv`, `profiling_legs.json` (cached leg store); exports via `/export slice-breakdowns|player-profiles|profiling-summary`. Read-only MCP/CLI audit tools expose profiling and slice queries (`src/audit/audit-tool-definitions.ts`).
+- Adding a domain: run `bun run audit -- new-domain <id> --label "Label" --host host --origin https://host --aliases "alias1,alias2"` or `bun scripts/new-domain.ts <id> ...` (add `--dry-run` to preview; see `--help`). The scaffold creates `src/audit/domain-adapters/<id>.ts`, a matching adapter test, and registers the adapter between the marker blocks in `src/audit/domains.ts`. Implement domain-specific rollup/analysis hooks, wire any pipeline input loader/collector metadata, add custom bot sub-view routing if needed, then run `bun run verify`.
+- The Mini App server accepts network connections by default: `MINIAPP_HOST=0.0.0.0`, `MINIAPP_PORT=8787`. CORS is enabled via `MINIAPP_ALLOWED_ORIGIN` (default `*`). Key auth on `/api/*` and `/reports/*` is always enabled in `bot-cli` via `MINIAPP_API_KEY` or the auto-generated `data/miniapp-api-key.txt`.
+- Connection registry: `GET /api/connections` (API-key protected) reports `hostname`, `port`, `localUrl`, discovered `lanUrls`, `publicUrl`, `websocketPath`, active WebSocket client count, API-key requirement, and CORS origin.
+- Live event stream: `WS /ws?api_key=<key>` (also accepts `x-api-key`) provides a Bun-native pub/sub channel. On connect it emits `{type:"connected",channel:"audit",clients}`; clients can send `{"type":"ping"}`, `{"type":"status"}`, `{"type":"subscribe","channel":"audit"}`, or `{"type":"unsubscribe",...}`. Audit reloads broadcast `audit_reloaded`, F402 refreshes broadcast `fantasy402_refreshed`, and customer-audit refreshes broadcast `customer_audit_refreshed` with `{loadedAt,serverTime}`.
+- On Windows, allow the port through the firewall from an elevated shell if LAN access is needed: `netsh advfirewall firewall add rule name="Betting Audit MiniApp" dir=in action=allow protocol=TCP localport=8787 profile=any`.
+
+For unattended input monitoring and post-refresh alerting, run `bun run bot:automation` (`bot.ts`):
+
+- Every `AUDIT_AUTO_REFRESH_MS` (default `60000`), it fingerprints the audit data directory and PPM files and reruns the audit when inputs change.
+- It diffs persisted automation snapshots (`automation_state.json`) and sends HTML alerts to `TELEGRAM_ALERT_CHAT_IDS` (falling back to `TELEGRAM_ALLOWED_CHAT_IDS`) for new issues, alerts, settlement/reconciliation mismatches, pricing exceptions, PPM issues, or a blocked reconciliation gate.
+- `TELEGRAM_MINIAPP_URL` / `MINIAPP_URL` and `/miniapp` expose the Audit Mini App from this runner as well.

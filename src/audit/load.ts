@@ -1,0 +1,619 @@
+import { readdir, stat } from 'node:fs/promises';
+import { basename, join } from 'node:path';
+import { detectDomainFromHostOrFlavor } from './domains.ts';
+import type { PriceSnapshotRow } from './clv.ts';
+import type {
+  ActivityLogEntry,
+  BetLogEntry,
+  CollectorSource,
+  EventLogEntry,
+  EventRecord,
+  RawBet,
+  ReportingMetadata,
+  SummaryReportRow,
+  SystemPlayerRow,
+  UserReportRow,
+} from './types.ts';
+
+export interface LoadedInput {
+  rawBets: RawBet[];
+  duplicateLegsSkipped: number;
+  eventMap: Map<string, EventRecord>;
+  metadata: ReportingMetadata;
+  usersReport: UserReportRow[];
+  summaryReport: SummaryReportRow[];
+  priceSnapshots: PriceSnapshotRow[];
+  betLogs: Record<string, BetLogEntry[]>;
+  eventLogs: Record<string, EventLogEntry[]>;
+  activityLog: ActivityLogEntry[];
+  systemPlayers: SystemPlayerRow[];
+  openBets: Record<string, unknown>[];
+  bettorReport: Record<string, unknown>[];
+  usersEvReport: UserReportRow[];
+  eventsEvReport: Record<string, unknown>[];
+  summaryEvReport: SummaryReportRow[];
+  reportErrors: Record<string, string>;
+  source: CollectorSource | null;
+  files: {
+    bets: string[];
+    events: string;
+    metadata: string;
+    bundles: string[];
+    users: string;
+    summary: string;
+    priceSnapshots: string;
+    betLogs: string;
+    eventLogs: string;
+    activityLog: string;
+    systemPlayers: string;
+  };
+  betFileStats: Array<{ file: string; rows: number; bytes: number; modifiedAt: string }>;
+}
+
+interface BundleFile {
+  file: string;
+  bytes: number;
+  modifiedAt: string;
+  metadata: ReportingMetadata | null;
+  events: EventRecord[];
+  bets: RawBet[];
+  users: UserReportRow[];
+  summary: SummaryReportRow[];
+  priceSnapshots: PriceSnapshotRow[];
+  betLogs: Record<string, BetLogEntry[]>;
+  eventLogs: Record<string, EventLogEntry[]>;
+  activityLog: ActivityLogEntry[];
+  systemPlayers: SystemPlayerRow[];
+  openBets: Record<string, unknown>[];
+  bettorReport: Record<string, unknown>[];
+  usersEvReport: UserReportRow[];
+  eventsEvReport: Record<string, unknown>[];
+  summaryEvReport: SummaryReportRow[];
+  reportErrors: Record<string, string>;
+  source: CollectorSource | null;
+}
+
+const BUNDLE_FILE_RE =
+  /^(gslive-audit-bundle-|gsbuilder-audit-bundle-|ppm-audit-bundle-|gslive-player-deep-|gsbuilder-player-deep-).*\.json$/i;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function textOf(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
+    return String(value);
+  }
+  try {
+    return JSON.stringify(value) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function asRawBet(value: unknown): RawBet | null {
+  if (!isRecord(value)) return null;
+  if (typeof value.id !== 'string' || typeof value.betGroupId !== 'string') return null;
+  if (typeof value.partnerUserID !== 'string') return null;
+  return value as unknown as RawBet;
+}
+
+function extractBets(payload: unknown): RawBet[] {
+  if (Array.isArray(payload)) {
+    return payload.map(asRawBet).filter((item): item is RawBet => item !== null);
+  }
+  if (!isRecord(payload)) return [];
+  if ('r' in payload && isRecord(payload.r) && Array.isArray(payload.r.bets)) {
+    return payload.r.bets.map(asRawBet).filter((item): item is RawBet => item !== null);
+  }
+  if (Array.isArray(payload.bets)) {
+    return payload.bets.map(asRawBet).filter((item): item is RawBet => item !== null);
+  }
+  const flattened: RawBet[] = [];
+  for (const value of Object.values(payload)) {
+    if (Array.isArray(value)) flattened.push(...extractBets(value));
+  }
+  return flattened;
+}
+
+function extractEventArray(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value;
+  if (isRecord(value) && Array.isArray(value.r)) return value.r;
+  if (isRecord(value) && Array.isArray(value.events)) return value.events;
+  return [];
+}
+
+function extractEvents(payload: unknown): EventRecord[] {
+  const events: EventRecord[] = [];
+  for (const item of extractEventArray(payload)) {
+    if (!isRecord(item) || typeof item.eventId !== 'string') continue;
+    events.push({
+      eventId: item.eventId,
+      sport: typeof item.sport === 'string' ? item.sport : undefined,
+      league: typeof item.league === 'string' ? item.league : undefined,
+      isMajorLeague: item.isMajorLeague === true,
+      team1: typeof item.team1 === 'string' ? item.team1 : undefined,
+      team2: typeof item.team2 === 'string' ? item.team2 : undefined,
+    });
+  }
+  return events;
+}
+
+function extractUsers(payload: unknown): UserReportRow[] {
+  let rows: unknown[] = [];
+  if (Array.isArray(payload)) rows = payload;
+  else if (isRecord(payload) && Array.isArray(payload.r)) rows = payload.r;
+  else if (isRecord(payload) && Array.isArray(payload.users)) rows = payload.users;
+  const users: UserReportRow[] = [];
+  for (const row of rows) {
+    if (!isRecord(row)) continue;
+    if (row.partnerUserId === undefined && row.userId === undefined) continue;
+    users.push(row);
+  }
+  return users;
+}
+
+function extractSummary(payload: unknown): SummaryReportRow[] {
+  let rows: unknown[] = [];
+  if (Array.isArray(payload)) rows = payload;
+  else if (isRecord(payload) && Array.isArray(payload.r)) rows = payload.r;
+  else if (isRecord(payload) && Array.isArray(payload.summary)) rows = payload.summary;
+  const output: SummaryReportRow[] = [];
+  for (const row of rows) {
+    if (!isRecord(row)) continue;
+    if (row.sport === undefined && row.wagerType === undefined && row.groupName === undefined) continue;
+    output.push(row);
+  }
+  return output;
+}
+
+function extractRecordList(payload: unknown, nestedKey?: string): Record<string, unknown>[] {
+  let rows: unknown[] = [];
+  if (Array.isArray(payload)) rows = payload;
+  else if (isRecord(payload)) {
+    if (nestedKey && Array.isArray(payload[nestedKey])) rows = payload[nestedKey] as unknown[];
+    else if (Array.isArray(payload.rows)) rows = payload.rows;
+    else if (Array.isArray(payload.r)) rows = payload.r;
+    else if (Array.isArray(payload.pages)) {
+      for (const page of payload.pages) {
+        if (isRecord(page) && Array.isArray(page.rows)) {
+          const pageRows: unknown[] = page.rows;
+          rows.push(...pageRows);
+        }
+      }
+    }
+  }
+  return rows.filter(isRecord);
+}
+
+function extractLogMap<T extends Record<string, unknown>>(
+  payload: unknown,
+  nestedKey?: string,
+): Record<string, T[]> {
+  const target =
+    isRecord(payload) && nestedKey && isRecord(payload[nestedKey])
+      ? payload[nestedKey]
+      : isRecord(payload)
+        ? payload
+        : null;
+  if (!target) return {};
+  const result: Record<string, T[]> = {};
+  for (const [key, value] of Object.entries(target)) {
+    if (Array.isArray(value)) {
+      const entries = value.filter(isRecord) as T[];
+      if (entries.length > 0) result[key] = entries;
+    } else if (isRecord(value) && Array.isArray(value.r)) {
+      const entries = value.r.filter(isRecord) as T[];
+      if (entries.length > 0) result[key] = entries;
+    }
+  }
+  return result;
+}
+
+function extractActivityLog(payload: unknown): ActivityLogEntry[] {
+  return extractRecordList(payload, 'activityLog');
+}
+
+function extractSystemPlayers(payload: unknown): SystemPlayerRow[] {
+  return extractRecordList(payload, 'systemPlayers');
+}
+
+function extractReportErrors(payload: unknown): Record<string, string> {
+  if (!isRecord(payload)) return {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(payload)) {
+    if (typeof v === 'string' && v.trim() !== '') out[k] = v;
+  }
+  return out;
+}
+
+function extractPriceSnapshots(payload: unknown): PriceSnapshotRow[] {
+  let rows: unknown[] = [];
+  if (Array.isArray(payload)) rows = payload;
+  else if (isRecord(payload) && Array.isArray(payload.priceSnapshots)) rows = payload.priceSnapshots;
+  else if (isRecord(payload) && Array.isArray(payload.r)) rows = payload.r;
+  const output: PriceSnapshotRow[] = [];
+  for (const row of rows) {
+    if (!isRecord(row)) continue;
+    output.push(row);
+  }
+  return output;
+}
+
+function derivePriceSnapshotsFromEventLogs(
+  eventLogs: Record<string, EventLogEntry[]>,
+  rawBets: readonly RawBet[],
+): PriceSnapshotRow[] {
+  if (Object.keys(eventLogs).length === 0) return [];
+  const betsById = new Map<string, RawBet>();
+  for (const bet of rawBets) betsById.set(bet.id, bet);
+  const snapshots: PriceSnapshotRow[] = [];
+  for (const [betId, entries] of Object.entries(eventLogs)) {
+    const bet = betsById.get(betId);
+    let parsedBd: Record<string, unknown> | null = null;
+    if (bet && typeof bet.betDetails === 'string') {
+      try {
+        const obj: unknown = JSON.parse(bet.betDetails);
+        if (isRecord(obj)) parsedBd = obj;
+      } catch {
+        parsedBd = null;
+      }
+    }
+    for (const item of entries) {
+      const oddsRaw = item.odds ?? item.decimalOdds ?? item.price ?? item.fVal_new;
+      const odds = Number(oddsRaw);
+      if (!Number.isFinite(odds) || odds <= 1) continue;
+      const eventId = textOf(item.eventId ?? bet?.eID);
+      const marketId = textOf(item.marketId ?? parsedBd?.m);
+      if (!eventId || !marketId) continue;
+      const lineNum = Number(item.line ?? parsedBd?.k ?? Number.NaN);
+      snapshots.push({
+        eventId,
+        marketId,
+        period: textOf(item.period ?? bet?.period) || 'm',
+        selection: textOf(item.selection ?? parsedBd?.sk),
+        line: Number.isFinite(lineNum) ? lineNum : undefined,
+        odds,
+        capturedAt: (item.timestamp ?? item.time ?? item.logTime ?? bet?.eventStartTime) as
+          | string
+          | number
+          | undefined,
+        source: 'eventLog:' + betId,
+      });
+    }
+  }
+  return snapshots;
+}
+
+function extractMetadata(value: unknown): ReportingMetadata | null {
+  if (!isRecord(value)) return null;
+  return value;
+}
+
+function extractSource(value: unknown): CollectorSource | null {
+  if (!isRecord(value)) return null;
+  const source: CollectorSource = {};
+  if (typeof value.collectorVersion === 'string') source.collectorVersion = value.collectorVersion;
+  if (typeof value.flavor === 'string') source.flavor = value.flavor;
+  if (typeof value.origin === 'string') source.origin = value.origin;
+  if (typeof value.domain === 'string') {
+    source.domain = detectDomainFromHostOrFlavor(value.domain);
+  } else if (source.origin || source.flavor) {
+    source.domain = detectDomainFromHostOrFlavor(source.origin || source.flavor);
+  }
+  if (value.partnerId !== undefined && Number.isFinite(Number(value.partnerId))) {
+    source.partnerId = Number(value.partnerId);
+  }
+  if (value.fromUnix !== undefined && Number.isFinite(Number(value.fromUnix))) {
+    source.fromUnix = Number(value.fromUnix);
+  }
+  if (value.toUnix !== undefined && Number.isFinite(Number(value.toUnix))) {
+    source.toUnix = Number(value.toUnix);
+  }
+  if (typeof value.from === 'string') source.from = value.from;
+  if (typeof value.to === 'string') source.to = value.to;
+  if (typeof value.dateFilterBy === 'string') source.dateFilterBy = value.dateFilterBy;
+  if (isRecord(value.basisCounts)) {
+    const counts: Record<string, number> = {};
+    for (const [k, v] of Object.entries(value.basisCounts)) {
+      if (Number.isFinite(Number(v))) counts[k] = Number(v);
+    }
+    source.basisCounts = counts;
+  }
+  if (value.chunks !== undefined && Number.isFinite(Number(value.chunks))) {
+    source.chunks = Number(value.chunks);
+  }
+  if (value.activityPagesFetched !== undefined && Number.isFinite(Number(value.activityPagesFetched))) {
+    source.activityPagesFetched = Number(value.activityPagesFetched);
+  }
+  return Object.keys(source).length > 0 ? source : null;
+}
+
+function pickFirst(files: string[], candidates: readonly string[]): string | undefined {
+  for (const candidate of candidates) {
+    if (files.includes(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+export async function loadInput(dataDir: string): Promise<LoadedInput> {
+  const entries = await readdir(dataDir, { withFileTypes: true });
+  const files = entries.filter((entry) => entry.isFile()).map((entry) => entry.name);
+  const bundleFiles = files
+    .filter((file) => BUNDLE_FILE_RE.test(file))
+    .sort((a, b) => a.localeCompare(b));
+  const metadataFile = pickFirst(files, ['mt-meta.json', 'metadata.json']);
+  const eventsFile = pickFirst(files, [
+    'events-wide-118.json',
+    'events-all-118.json',
+    'events.json',
+  ]);
+  const userFile =
+    pickFirst(files, ['users-all-118.json', 'users-wide-118.json', 'users.json']) ??
+    files
+      .filter((file) => /^users-(?!ev).*\.json$/i.test(file))
+      .sort((a, b) => a.localeCompare(b))[0];
+  const summaryFile =
+    pickFirst(files, ['summary-all-118.json', 'summary-wide-118.json', 'summary.json']) ??
+    files
+      .filter((file) => /^summary-(?!ev).*\.json$/i.test(file))
+      .sort((a, b) => a.localeCompare(b))[0];
+  const priceSnapshotFile =
+    pickFirst(files, ['price-snapshots.json']) ??
+    files.filter((file) => /^price-snapshots-.*\.json$/i.test(file)).sort((a, b) => a.localeCompare(b))[0];
+  const betLogsFile =
+    pickFirst(files, ['bet-logs.json', 'betlogs.json']) ??
+    files.filter((file) => /^bet-?logs-.*\.json$/i.test(file)).sort((a, b) => a.localeCompare(b))[0];
+  const eventLogsFile =
+    pickFirst(files, ['event-logs.json', 'eventlogs.json']) ??
+    files.filter((file) => /^event-?logs-.*\.json$/i.test(file)).sort((a, b) => a.localeCompare(b))[0];
+  const activityLogFile =
+    pickFirst(files, ['activity-log.json', 'activitylog.json']) ??
+    files.filter((file) => /^activity-?log-.*\.json$/i.test(file)).sort((a, b) => a.localeCompare(b))[0];
+  const systemPlayersFile =
+    pickFirst(files, ['system-players.json', 'systemplayers.json']) ??
+    files.filter((file) => /^system-?players-.*\.json$/i.test(file)).sort((a, b) => a.localeCompare(b))[0];
+  const betFiles = files
+    .filter((file) => /^bets-.*\.json$/i.test(file))
+    .sort((a, b) => a.localeCompare(b));
+
+  if (bundleFiles.length === 0 && betFiles.length === 0) {
+    throw new Error('No bet-history files found (expected bets-*.json or gslive-audit-bundle-*.json).');
+  }
+  if (bundleFiles.length === 0 && !eventsFile) {
+    throw new Error('No events file found (expected events-wide-118.json or events-all-118.json).');
+  }
+
+  const bundles: BundleFile[] = [];
+  for (const file of bundleFiles) {
+    const path = join(dataDir, file);
+    const [info, payload] = await Promise.all([
+      stat(path),
+      Bun.file(path).json() as Promise<unknown>,
+    ]);
+    if (!isRecord(payload)) throw new Error('Invalid collector bundle: ' + file);
+    bundles.push({
+      file,
+      bytes: info.size,
+      modifiedAt: info.mtime.toISOString(),
+      metadata: extractMetadata(payload.metadata),
+      events: extractEvents(payload.events),
+      bets: extractBets(payload.bets),
+      users: extractUsers(payload.users),
+      summary: extractSummary(payload.summary),
+      priceSnapshots: extractPriceSnapshots(payload.priceSnapshots),
+      betLogs: extractLogMap<BetLogEntry>(payload.betLogs),
+      eventLogs: extractLogMap<EventLogEntry>(payload.eventLogs),
+      activityLog: extractActivityLog(payload.activityLog),
+      systemPlayers: extractSystemPlayers(payload.systemPlayers),
+      openBets: extractRecordList(payload.openBets),
+      bettorReport: extractRecordList(payload.bettorReport),
+      usersEvReport: extractUsers(payload.usersEv),
+      eventsEvReport: extractRecordList(payload.eventsEv),
+      summaryEvReport: extractSummary(payload.summaryEv),
+      reportErrors: extractReportErrors(payload.reportErrors),
+      source: extractSource(payload.source),
+    });
+  }
+
+  const separateMetadata = metadataFile
+    ? ((await Bun.file(join(dataDir, metadataFile)).json()) as ReportingMetadata)
+    : null;
+  const bundleMetadata = [...bundles].reverse().find((bundle) => bundle.metadata !== null)?.metadata ?? null;
+  const metadata: ReportingMetadata = bundleMetadata ?? separateMetadata ?? {};
+
+  const eventMap = new Map<string, EventRecord>();
+  if (eventsFile) {
+    const fileEvents = extractEvents(await Bun.file(join(dataDir, eventsFile)).json());
+    for (const event of fileEvents) eventMap.set(event.eventId, event);
+  }
+  for (const bundle of bundles) {
+    for (const event of bundle.events) eventMap.set(event.eventId, event);
+  }
+
+  const bundleUsers = [...bundles].reverse().find((bundle) => bundle.users.length > 0)?.users ?? [];
+  const separateUsers = userFile
+    ? extractUsers(await Bun.file(join(dataDir, userFile)).json())
+    : [];
+  const usersReport = bundleUsers.length > 0 ? bundleUsers : separateUsers;
+  const bundleSummary = [...bundles].reverse().find((bundle) => bundle.summary.length > 0)?.summary ?? [];
+  const separateSummary = summaryFile
+    ? extractSummary(await Bun.file(join(dataDir, summaryFile)).json())
+    : [];
+  const summaryReport = bundleSummary.length > 0 ? bundleSummary : separateSummary;
+
+  const betLogs: Record<string, BetLogEntry[]> = {};
+  if (betLogsFile) {
+    Object.assign(betLogs, extractLogMap<BetLogEntry>(await Bun.file(join(dataDir, betLogsFile)).json(), 'betLogs'));
+  }
+  for (const bundle of bundles) Object.assign(betLogs, bundle.betLogs);
+
+  const eventLogs: Record<string, EventLogEntry[]> = {};
+  if (eventLogsFile) {
+    Object.assign(
+      eventLogs,
+      extractLogMap<EventLogEntry>(await Bun.file(join(dataDir, eventLogsFile)).json(), 'eventLogs'),
+    );
+  }
+  for (const bundle of bundles) Object.assign(eventLogs, bundle.eventLogs);
+
+  const activityLog: ActivityLogEntry[] = [];
+  if (activityLogFile) {
+    activityLog.push(...extractActivityLog(await Bun.file(join(dataDir, activityLogFile)).json()));
+  }
+  for (const bundle of bundles) activityLog.push(...bundle.activityLog);
+
+  const systemPlayersFromBundle =
+    [...bundles].reverse().find((bundle) => bundle.systemPlayers.length > 0)?.systemPlayers ?? [];
+  const separateSystemPlayers = systemPlayersFile
+    ? extractSystemPlayers(await Bun.file(join(dataDir, systemPlayersFile)).json())
+    : [];
+  const systemPlayers =
+    systemPlayersFromBundle.length > 0 ? systemPlayersFromBundle : separateSystemPlayers;
+
+  const openBets = [...bundles].reverse().find((b) => b.openBets.length > 0)?.openBets ?? [];
+  const bettorReport = [...bundles].reverse().find((b) => b.bettorReport.length > 0)?.bettorReport ?? [];
+  const usersEvReport = [...bundles].reverse().find((b) => b.usersEvReport.length > 0)?.usersEvReport ?? [];
+  const eventsEvReport = [...bundles].reverse().find((b) => b.eventsEvReport.length > 0)?.eventsEvReport ?? [];
+  const summaryEvReport = [...bundles].reverse().find((b) => b.summaryEvReport.length > 0)?.summaryEvReport ?? [];
+  const reportErrors: Record<string, string> = {};
+  for (const bundle of bundles) Object.assign(reportErrors, bundle.reportErrors);
+
+  const source = [...bundles].reverse().find((bundle) => bundle.source !== null)?.source ?? null;
+
+  const seenIds = new Set<string>();
+  const rawBets: RawBet[] = [];
+  const betFileStats: LoadedInput['betFileStats'] = [];
+  let duplicateLegsSkipped = 0;
+
+  const acceptRows = (rows: RawBet[]): number => {
+    let accepted = 0;
+    for (const row of rows) {
+      if (seenIds.has(row.id)) {
+        duplicateLegsSkipped += 1;
+        continue;
+      }
+      seenIds.add(row.id);
+      rawBets.push(row);
+      accepted += 1;
+    }
+    return accepted;
+  };
+
+  for (const bundle of bundles) {
+    const accepted = acceptRows(bundle.bets);
+    betFileStats.push({
+      file: bundle.file,
+      rows: accepted,
+      bytes: bundle.bytes,
+      modifiedAt: bundle.modifiedAt,
+    });
+  }
+
+  for (const file of betFiles) {
+    const path = join(dataDir, file);
+    const [info, payload] = await Promise.all([
+      stat(path),
+      Bun.file(path).json() as Promise<unknown>,
+    ]);
+    const rows = extractBets(payload);
+    const accepted = acceptRows(rows);
+    betFileStats.push({
+      file: basename(path),
+      rows: accepted,
+      bytes: info.size,
+      modifiedAt: info.mtime.toISOString(),
+    });
+  }
+
+  const bundlePriceSnapshots =
+    [...bundles].reverse().find((bundle) => bundle.priceSnapshots.length > 0)?.priceSnapshots ?? [];
+  const separatePriceSnapshots = priceSnapshotFile
+    ? extractPriceSnapshots(await Bun.file(join(dataDir, priceSnapshotFile)).json())
+    : [];
+  const explicitSnapshots =
+    bundlePriceSnapshots.length > 0 ? bundlePriceSnapshots : separatePriceSnapshots;
+  const priceSnapshots =
+    explicitSnapshots.length > 0
+      ? explicitSnapshots
+      : derivePriceSnapshotsFromEventLogs(eventLogs, rawBets);
+
+  const latestBundleName = bundleFiles[bundleFiles.length - 1] ?? 'bundle';
+
+  return {
+    rawBets,
+    duplicateLegsSkipped,
+    eventMap,
+    metadata,
+    usersReport,
+    summaryReport,
+    priceSnapshots,
+    betLogs,
+    eventLogs,
+    activityLog,
+    systemPlayers,
+    openBets,
+    bettorReport,
+    usersEvReport,
+    eventsEvReport,
+    summaryEvReport,
+    reportErrors,
+    source,
+    files: {
+      bets: betFiles,
+      events: eventsFile ?? (bundleFiles[0] ?? 'bundle'),
+      metadata: metadataFile ?? latestBundleName,
+      bundles: bundleFiles,
+      users: bundleUsers.length > 0 ? latestBundleName : (userFile ?? 'none'),
+      summary: bundleSummary.length > 0 ? latestBundleName : (summaryFile ?? 'none'),
+      priceSnapshots:
+        bundlePriceSnapshots.length > 0
+          ? latestBundleName
+          : priceSnapshotFile ?? (priceSnapshots.length > 0 ? 'derived:eventLogs' : 'none'),
+      betLogs: bundles.some((b) => Object.keys(b.betLogs).length > 0)
+        ? latestBundleName
+        : (betLogsFile ?? 'none'),
+      eventLogs: bundles.some((b) => Object.keys(b.eventLogs).length > 0)
+        ? latestBundleName
+        : (eventLogsFile ?? 'none'),
+      activityLog: bundles.some((b) => b.activityLog.length > 0)
+        ? latestBundleName
+        : (activityLogFile ?? 'none'),
+      systemPlayers: systemPlayersFromBundle.length > 0
+        ? latestBundleName
+        : (systemPlayersFile ?? 'none'),
+    },
+    betFileStats,
+  };
+}
+
+export async function fingerprintInputFiles(dataDir: string): Promise<string> {
+  const entries = await readdir(dataDir, { withFileTypes: true });
+  const relevant = entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => entry.name)
+    .filter(
+      (file) =>
+        /^bets-.*\.json$/i.test(file) ||
+        BUNDLE_FILE_RE.test(file) ||
+        /^users-.*\.json$/i.test(file) ||
+        /^summary-.*\.json$/i.test(file) ||
+        /^price-snapshots-.*\.json$/i.test(file) ||
+        /^bet-?logs.*\.json$/i.test(file) ||
+        /^event-?logs.*\.json$/i.test(file) ||
+        /^activity-?log.*\.json$/i.test(file) ||
+        /^system-?players.*\.json$/i.test(file) ||
+        file === 'mt-meta.json' ||
+        file === 'events-wide-118.json' ||
+        file === 'events-all-118.json',
+    )
+    .sort((a, b) => a.localeCompare(b));
+  const parts: string[] = [];
+  for (const file of relevant) {
+    const info = await stat(join(dataDir, file));
+    parts.push(file + ':' + info.size + ':' + info.mtimeMs);
+  }
+  return parts.join('|');
+}

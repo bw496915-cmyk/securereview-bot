@@ -1,0 +1,722 @@
+/**
+ * Declarative tool definitions and signal catalog for sportsbook & Telegram audit.
+ *
+ * Shared by:
+ * - Local MCP stdio server (`audit-mcp-server.ts` / `src/mcp/audit-server.ts`)
+ * - Mini App / API HTTP tool endpoints (`GET /api/tools`, `POST /api/tools/call`)
+ * - Standalone CLI (`audit-tools-cli.ts`) and OpenCode skills under `.opencode/skills/`
+ *
+ * Every tool is strictly read-only. None of these tools trigger audits, place/modify bets,
+ * change bot configuration, send Telegram messages, or mutate watchlists.
+ */
+
+export type JsonSchemaObject = Record<string, unknown>;
+
+export interface AuditToolDefinition {
+  name: string;
+  description: string;
+  inputSchema: JsonSchemaObject;
+  annotations: {
+    title: string;
+    readOnlyHint: true;
+    destructiveHint: false;
+    idempotentHint: true;
+    openWorldHint: boolean;
+  };
+}
+
+export type WagerIssueCategory =
+  | 'past_posting'
+  | 'sharp_copy'
+  | 'ip_match'
+  | 'slow_feed'
+  | 'system_error'
+  | 'other_flags';
+
+export const WAGER_ISSUE_CATEGORIES: readonly WagerIssueCategory[] = [
+  'past_posting',
+  'sharp_copy',
+  'ip_match',
+  'slow_feed',
+  'system_error',
+  'other_flags',
+];
+
+export interface WagerSignalInfo {
+  label: string;
+  meaning: string;
+  recommendation: string;
+  caveat?: string;
+}
+
+export const WAGER_SIGNAL_CATALOG: Record<string, WagerSignalInfo> = {
+  LOW_TIME_UNTIL_SCORE: {
+    label: 'Bet near scoring play (past-posting / courtsiding)',
+    meaning: 'timeUntilScore is between 0 and 15 seconds on a live leg — placed right before a scoring event.',
+    recommendation:
+      'Review video/scoreboard timestamps vs book logTime and acceptTime; check delay profile, account peers and prior low-time legs.',
+    caveat:
+      'Scoreboard clocks can run ahead of official feeds; corroborate with the official feed timestamp before voiding.',
+  },
+  ACCEPT_DELAY_BYPASS: {
+    label: 'Acceptance delay bypass',
+    meaning: 'Configured live delay >= 3s, but acceptLatency was >2s faster than configured (and >= -1s).',
+    recommendation:
+      'Inspect account risk profile, supplemental confirmation config and backend accept queue; check sibling accounts on same profile.',
+    caveat: 'Client clock vs server clock skew or cached delay config can create apparent bypasses.',
+  },
+  ACCEPT_DELAY_BYPASS_EVIDENCE: {
+    label: 'Evidence-level acceptance faster than configured delay',
+    meaning: 'Player anomaly evidence row has acceptLatencySec at least 2s below configuredDelay (delay > 0).',
+    recommendation:
+      'Pull full ticket legs via /tickets and cross-check acceptMode, supplementalState and feedSource.',
+  },
+  PPM_COBET_FOLLOWER_LINK: {
+    label: 'PPM sharp co-bet link',
+    meaning:
+      'Repeated matching plays between a sharp account and a peer with measurable lead/lag timing (syncWithin60s/300s).',
+    recommendation:
+      'Check timingRole (peer_after_follower vs peer_before_leader), worseForFollowerCount and oddsMove; copy leaders first, then delay-cut followers.',
+    caveat:
+      'Public steam moves can synchronize unrelated bettors; confidence rises when dedicated IPs, handle stems, agents or same-price splits align.',
+  },
+  PPM_FIRING_CHAIN: {
+    label: 'Directed syndicate firing-order chain',
+    meaning: 'Multi-account chain ordered by who fires bets first (PPM-CHAIN-*).',
+    recommendation:
+      'Prioritize limiting/collaring chain leaders (early members in firingSummary) before downstream mirrors.',
+  },
+  GS_LINKAGE_RING: {
+    label: 'gsLive multi-account linkage ring',
+    meaning: 'Cluster of accounts linked by shared IPs, user groups, handle families, same agent and/or co-bets.',
+    recommendation:
+      'Compare combined cluster profit, shadow (unflagged) member profits and profile collars; set group-level limits.',
+  },
+  clone_bet: {
+    label: 'F402 clone bet flag',
+    meaning: 'Fantasy402 clone_bet rule matched near-duplicate wager structure/selections across accounts.',
+    recommendation: 'Cross-reference playerIds with gsLive/PPM co-bet and IP links before applying book-wide blocks.',
+  },
+  batch_replay: {
+    label: 'F402 batch replay flag',
+    meaning: 'Fantasy402 batch_replay rule matched repeated/replayed wager submissions.',
+    recommendation: 'Check agent routing, writer bridge logs and whether replays were client retries vs coordinated multi-account batches.',
+  },
+  IP_DEDICATED_MATCH: {
+    label: 'Dedicated IP match',
+    meaning: 'Two accounts share non-relay IP(s) with other corroborating signals.',
+    recommendation: 'Cross-check IP geolocation/ASN against customer location, userGroups and bet timing; verify household/shared office plausibility.',
+  },
+  IP_RELAY_MATCH: {
+    label: 'Relay / NAT IP match',
+    meaning: 'Accounts share an IP classified as relay, carrier NAT or high-account-degree shared egress.',
+    recommendation: 'Treat relay IP overlap alone as weak evidence; require co-bet timing, handle stem, group or device correlation.',
+  },
+  IP_CO_BET_EVIDENCE_PLAY: {
+    label: 'Co-bet matching play with shared IP',
+    meaning: 'A specific PPM matching play pair recorded sharedIp between leader and follower.',
+    recommendation: 'Compare leaderBetTimeIso, followerBetTimeIso, deltaSec and oddsMove on this event to separate origin from copy.',
+  },
+  ACCEPT_LATENCY_SPIKE: {
+    label: 'Acceptance latency spike (slow feed / engine stall)',
+    meaning: 'acceptLatencySeconds exceeded configured delay by more than 20 seconds.',
+    recommendation:
+      'Correlate by feedSource and time window; if many accounts spike together, suspect feed/provider lag or acceptance engine saturation.',
+    caveat: 'A cluster of simultaneous spikes across unrelated accounts points to infra/feed lag, not customer skill.',
+  },
+  SUPPLEMENTAL_CONFIRMATION_MISMATCH: {
+    label: 'Supplemental confirmation state mismatch',
+    meaning: 'Supplemental confirmation was REJECTED or PENDING, yet leg/ticket settled with non-zero result or complete state.',
+    recommendation:
+      'Escalate to backend settlement engineering with ticketId, betId, confirmationState and acceptTime; verify supplemental reject queue.',
+  },
+  FEED_PROFILE_LATENCY_PROFILE: {
+    label: 'Account/profile latency & feed profile outlier',
+    meaning:
+      'player_betlog_meta shows accept overruns (accept > delay + 5s), supplemental rejections, non-omega feed legs, or median accept latency well above configured minDelaySec.',
+    recommendation:
+      'Inspect throttleStatus, min/max/avgDelaySec, medianAcceptLatencySec, nonOmegaFeedLegs and suppRejectedLegs; compare with profile_template_audit peers.',
+  },
+  STRAIGHT_RESULT_MISMATCH: {
+    label: 'Straight result contradicts leg outcome',
+    meaning: 'Straight ticket groupResult does not match its single leg result.',
+    recommendation: 'Quarantine for manual settlement review and check settlement oracle row.',
+  },
+  DUPLICATE_TICKET_NUMBER: {
+    label: 'Duplicate ticket number',
+    meaning: 'Multiple rows share the same human ticket number.',
+    recommendation: 'Deduplicate by canonical ticketId/legId and verify backend ticket-number generator or export overlap.',
+  },
+  DUPLICATE_LEG_IN_TICKET: {
+    label: 'Duplicate leg inside ticket',
+    meaning: 'Ticket contains duplicate leg selections/markets.',
+    recommendation: 'Verify whether this is a correlated/SGP construct or a backend leg duplication bug.',
+  },
+  INCONSISTENT_TICKET_FIELDS: {
+    label: 'Inconsistent ticket-level fields',
+    meaning: 'Ticket fields (toWin, risk, odds, group size) disagree with leg-level values.',
+    recommendation: 'Check raw betGroup fields vs summed legs and normalization fallback paths.',
+  },
+  INVALID_PRICE_OR_PAYOUT: {
+    label: 'Invalid price or payout math',
+    meaning: 'Ticket price, odds or toWin payout fails expected numeric bounds.',
+    recommendation: 'Inspect raw fVal/fVal_new/betGroupToWin and void/free-bet flags.',
+  },
+  ODDS_PRODUCT_MISMATCH: {
+    label: 'Parlay odds product mismatch',
+    meaning: 'Parlay finalOdds differs materially from product of leg odds.',
+    recommendation: 'Check for partial cashout, leg voids, re-grades or stale odds-product caching.',
+  },
+  RESULT_OUT_OF_RANGE: {
+    label: 'Settlement result out of expected range',
+    meaning: 'groupResult falls outside plausible win/push/loss bounds for stake and odds.',
+    recommendation: 'Inspect raw result, reversedCredit and payout fields.',
+  },
+  SETTLEMENT_CONTRADICTION: {
+    label: 'Parlay settlement contradiction',
+    meaning: 'Parlay groupResult contradicts binary leg win/loss outcomes.',
+    recommendation: 'High-priority backend settlement investigation; check leg grading timestamps and manual overrides.',
+  },
+  WIN_TO_LOSS_REGRADE: {
+    label: 'Win-to-loss regrade / clawback',
+    meaning: 'Leg flipped from win to loss after initial grade (or reversed credit).',
+    recommendation: 'Review official stat correction vs feed/provider grade error and customer notification log.',
+  },
+  PARTIAL_WIN_TO_LOSS_REGRADE: {
+    label: 'Partial win-to-loss regrade',
+    meaning: 'Partial leg result flipped toward loss on regrade.',
+    recommendation: 'Confirm partial-grade rule basis and settlement oracle reconstruction.',
+  },
+  BET_LOGGED_AFTER_RESULT: {
+    label: 'Bet logged after result time (post-result / clock-skew check)',
+    meaning: 'logTime occurs after recorded resultTime/grade timestamp — flagged in past_posting review as a timing integrity signal.',
+    recommendation:
+      'Distinguish clock skew / late log ingestion from genuine post-result bet acceptance; check acceptTime and server ingestion logs.',
+    caveat: 'Grouped under past_posting for timing review, but often caused by ingestion lag or clock skew rather than bettor action.',
+  },
+  SETTLED_BEFORE_EVENT_START: {
+    label: 'Settled before scheduled event start',
+    meaning: 'calcTime occurs before eventStartTime on a binary leg.',
+    recommendation: 'Check eventStartTime metadata accuracy (live-start edits) and backend grading trigger.',
+  },
+  PENDING_WITH_SETTLEMENT_DATA: {
+    label: 'Pending ticket has settlement data',
+    meaning: 'Ticket state is pending but calcTime/result fields are populated.',
+    recommendation: 'Inspect backend state-machine transition log for stuck state=0 tickets.',
+  },
+  MANUALLY_GRADED_SETTLEMENT: {
+    label: 'Manually graded settlement',
+    meaning: 'Leg/ticket was graded by manual admin intervention.',
+    recommendation: 'Cross-check adminUser, official result and whether manual grade matches independent oracle.',
+  },
+  MANUAL_LOG_INTERVENTION: {
+    label: 'Manual log / balance intervention',
+    meaning: 'manualLogExists or manual balance log entry is present on ticket.',
+    recommendation: 'Review admin audit trail and balance ledger entries.',
+  },
+  ADMIN_MANUAL_INTERVENTION: {
+    label: 'Admin user recorded on leg',
+    meaning: 'Non-empty adminUser on leg indicates manual trader/admin action.',
+    recommendation: 'Confirm who edited the ticket and whether action matches trader policy.',
+  },
+  CONFIRMATION_FAILED_VOID: {
+    label: 'Confirmation-failed void',
+    meaning: 'Ticket was voided/canceled following confirmation failure.',
+    recommendation: 'Aggregate by time bucket and feedSource — bursts indicate feed/confirmation service outage.',
+  },
+  CASHOUT_RESULT_OUT_OF_RANGE: {
+    label: 'Cashout result out of range',
+    meaning: 'Cashout value exceeds allowed bounds.',
+    recommendation: 'Inspect cashout pricing snapshot and backend cashout bounds.',
+  },
+  MISSING_SETTLEMENT_TIMESTAMP: {
+    label: 'Missing settlement timestamp',
+    meaning: 'Settled ticket lacks logTime or calcTime.',
+    recommendation: 'Check ingestion pipeline completeness and export truncation.',
+  },
+  MISSING_EVENT_METADATA: {
+    label: 'Missing event metadata',
+    meaning: 'Ticket references an eventId absent from loaded event metadata.',
+    recommendation: 'Low severity: verify event-feed retention window before treating as backend fault.',
+  },
+  PPM_REVERSED_CREDIT_REGRADE: {
+    label: 'PPM reversed-credit / bad-credit regrade',
+    meaning: 'PPM leg flagged under reversed-credit (bad-credit) post-grading clawback state.',
+    recommendation: 'Review agent bad-credit ledger and reversedCreditTime timing.',
+  },
+  PPM_PAYOUT_EXCEEDS_TO_WIN: {
+    label: 'PPM payout exceeds to-win',
+    meaning: 'PPM leg result exceeds expected toWin payout bounds.',
+    recommendation: 'Escalate to payout math / odds format handling with legId and betGroup.',
+  },
+  SETTLEMENT_ORACLE_MISMATCH: {
+    label: 'Independent settlement oracle mismatch',
+    meaning: 'Independent score/settlement reconstruction disagrees with book-graded leg results.',
+    recommendation: 'Investigate market-scoped mismatch patterns in settlement_oracle_market_summary.csv.',
+  },
+  F402_BRIDGE_JOBS_FAILING: {
+    label: 'Fantasy402 bridge jobs failing',
+    meaning: 'bridgeJobsOk < bridgeJobsTotal in latest Fantasy402 summary.',
+    recommendation: 'Run /fantasy402 bridge and check writer bridge worker logs and R2 upload steps.',
+  },
+  F402_RECON_GATES_FAILING: {
+    label: 'Fantasy402 reconciliation gates failing',
+    meaning: 'gatesFail > 0 in latest Fantasy402 bridge summary.',
+    recommendation: 'Stop trusting stale F402 cross-book rollups until reconciliation gates pass.',
+  },
+  F402_R2_SNAPSHOTS_STALE: {
+    label: 'Fantasy402 R2 snapshots stale',
+    meaning: 'r2Fresh < r2Total — one or more R2 ops snapshots exceeded freshness SLA.',
+    recommendation: 'Run /mcp f402 freshness or bookdeskops ops_freshness_summary to identify missing/stale keys.',
+  },
+  INFRA_CONNECTION_AUDIT: {
+    label: 'Cloudflare / domain connection finding',
+    meaning: 'Cross-domain DNS, HTTP, tunnel, CNAME, Access or origin exposure finding.',
+    recommendation: 'Review recommendation text and run /crossdomain infra or bun mcp-cli.ts audit.',
+  },
+  EXTREME_ODDS_MOVEMENT: {
+    label: 'Extreme odds movement',
+    meaning: 'Large move between opening odds (fVal) and final odds (fVal_new).',
+    recommendation: 'Check market line-movement feed vs manual shade / feed provider switch.',
+  },
+  PPM_HIGH_POSITIVE_EV_LEG: {
+    label: 'PPM high positive-EV leg',
+    meaning: 'PPM leg priced with large book EV deficit (player advantage).',
+    recommendation: 'Combine with market +EV share and player +EV persistence before limiting.',
+  },
+  PPM_CANCELED_POSITIVE_EV: {
+    label: 'PPM canceled positive-EV leg',
+    meaning: 'Positive-EV PPM leg ended in canceled/void state.',
+    recommendation: 'Check cancellation reason distribution — venue postponements vs selective voids.',
+  },
+  PPM_REJECTED_HIGH_EV_OR_STAKE: {
+    label: 'PPM risk-engine rejected high-EV / large-stake bet',
+    meaning: 'Bet was rejected by book risk/stake limits on a high-EV or high-stake selection.',
+    recommendation: 'Review rejection timestamps and limits; high rejection rates confirm risk engine is intercepting flow.',
+  },
+  PPM_REJECTED_PLAYER_BURST: {
+    label: 'PPM player burst rejection',
+    meaning: 'Burst of rapid submissions from a player triggered rejection.',
+    recommendation: 'Cross-check F402 velocity flags and bot-delay profiles for automation.',
+  },
+  PPM_CORRELATED_ODDS_DIVERGENCE: {
+    label: 'Correlated odds divergence',
+    meaning: 'Correlated PPM legs priced inconsistently with each other.',
+    recommendation: 'Inspect parlay correlation pricing rules on the market pair.',
+  },
+  velocity_customer: {
+    label: 'F402 customer wager velocity spike',
+    meaning: 'Customer placed wagers at unusually high frequency in a short window.',
+    recommendation: 'Check timing against line moves / scoring windows to separate bot automation from steam chasing.',
+  },
+  velocity_market: {
+    label: 'F402 market wager velocity spike (context)',
+    meaning: 'Market-level burst of wagers across bettors.',
+    recommendation: 'Context-only signal — indicates market-wide steam, not necessarily an individual customer violation.',
+  },
+  opposite_sides_same_customer: {
+    label: 'Opposite sides within same customer',
+    meaning: 'Same customer holds opposing positions on the same market.',
+    recommendation: 'Check for middle hunting, cashout hedging or promo abuse.',
+  },
+  opposite_sides_across_customers: {
+    label: 'Opposite sides across linked customers',
+    meaning: 'Multiple customer IDs take opposing sides of the same market.',
+    recommendation: 'Cross-reference with IP/handle/co-bet linkage to detect arbitrage between house-favorable accounts.',
+  },
+};
+
+const TIER_ENUM = ['high', 'medium', 'watch', 'none', 'flagged'] as const;
+const SEVERITY_ENUM = ['all', 'critical', 'high', 'medium', 'low', 'info'] as const;
+
+function objSchema(
+  properties: Record<string, JsonSchemaObject>,
+  required: readonly string[] = [],
+): JsonSchemaObject {
+  return {
+    type: 'object',
+    properties,
+    required: [...required],
+    additionalProperties: false,
+  };
+}
+
+const LIMIT_PROP = (fallback: number, max = 200): JsonSchemaObject => ({
+  type: 'integer',
+  minimum: 1,
+  maximum: max,
+  default: fallback,
+  description: `Maximum rows/items to return (default ${fallback}, max ${max}).`,
+});
+
+export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
+  {
+    name: 'overview',
+    description:
+      'Summarize the loaded sportsbook audit snapshot: freshness timestamps, per-domain KPIs (gsLive, gsBuilder/PPM, Fantasy402), customer-audit tiers and top rules, winner-breakdown domain cards, signal counts by category, and backend bridge/oracle/R2 health flags. Start here to orient an investigation.',
+    inputSchema: objSchema({
+      includeRules: {
+        type: 'boolean',
+        description: 'Include full CUSTOMER_RULE_INFO rule explanations in the response (default false).',
+      },
+    }),
+    annotations: {
+      title: 'Audit Snapshot Overview',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'customer_base',
+    description:
+      'Audit our customer base across gsLive, gsBuilder (PPM), Fantasy402 and customer-patterns. Filter by tier (high|medium|watch|none|flagged), audit rule code (e.g. closing_line_sharp, cross_domain_flagged, book_alert_clean_elsewhere, f402_clone_or_replay, cross_domain_unthrottled, ring_cluster_member, settlement_or_profile_anomaly), agent, query text, minScore or minDomains. Returns prioritized customers plus tier/rule/agent summaries.',
+    inputSchema: objSchema({
+      tier: {
+        type: 'string',
+        enum: [...TIER_ENUM],
+        description: 'Filter by audit tier; flagged = high + medium + watch.',
+      },
+      rule: {
+        type: 'string',
+        description: 'Audit rule code to filter on (exact code from rules column or CUSTOMER_RULE_INFO).',
+      },
+      agent: { type: 'string', description: 'Agent name substring (case-insensitive).' },
+      query: {
+        type: 'string',
+        description: 'Free-text match across customerId, baseStem, agent, styles, rules and reasons.',
+      },
+      minScore: { type: 'number', minimum: 0, description: 'Minimum auditScore.' },
+      minDomains: {
+        type: 'integer',
+        minimum: 1,
+        maximum: 4,
+        description: 'Minimum number of books/sources the customer appears in.',
+      },
+      limit: LIMIT_PROP(25),
+    }),
+    annotations: {
+      title: 'Customer Base Audit',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'winners',
+    description:
+      'Audit winners, win rate, hold and player net P&L by dimension (domain, channel, betType, subSport, marketId and combined slices). channel means writer / stage / primary player qualification channel. Filter by domain, channel, betType, subSport, marketId and sort by playerNetUsd, winRate, bookHoldPct, count or riskUsd. Watch metricScope/unitBasis so open liability is not mixed with settled results.',
+    inputSchema: objSchema({
+      dimension: {
+        type: 'string',
+        enum: [
+          'domain',
+          'channel',
+          'betType',
+          'subSport',
+          'marketId',
+          'subSport_betType',
+          'channel_betType',
+          'channel_subSport',
+          'subSport_marketId',
+        ],
+        description: 'Slice dimension (default: all dimensions).',
+      },
+      domain: { type: 'string', description: 'Domain filter: gslive, gsbuilder or fantasy402.' },
+      channel: { type: 'string', description: 'Channel/writer/qualification-channel substring filter.' },
+      betType: { type: 'string', description: 'Bet type filter (straight, parlay, etc.).' },
+      subSport: { type: 'string', description: 'Sub-sport or league substring filter.' },
+      marketId: { type: 'string', description: 'Exact market ID filter.' },
+      sortBy: {
+        type: 'string',
+        enum: ['playerNetUsd', 'winRate', 'bookHoldPct', 'count', 'riskUsd', 'openRiskUsd'],
+        description: 'Sort metric (default playerNetUsd — largest customer wins first).',
+      },
+      sortOrder: {
+        type: 'string',
+        enum: ['desc', 'asc'],
+        description: 'Sort direction (default desc).',
+      },
+      minCount: { type: 'number', minimum: 0, description: 'Minimum sample count.' },
+      limit: LIMIT_PROP(25),
+    }),
+    annotations: {
+      title: 'Winners & Hold Breakdown',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'channel_domain',
+    description:
+      'Audit each sportsbook domain (gslive, gsbuilder, fantasy402 or all) and its channels together: domain rollup KPIs and bot subcommands, winner-breakdown channels, Fantasy402 writer channels (internet, gslive, gsbuilder, alert), PPM qualification channels (stat_edge, ev_hunter, near_threshold_z, etc.), gsLive risk-profile templates and betlog special slices.',
+    inputSchema: objSchema({
+      domain: {
+        type: 'string',
+        enum: ['all', 'gslive', 'gsbuilder', 'fantasy402'],
+        default: 'all',
+        description: 'Domain to inspect (default all).',
+      },
+      channel: {
+        type: 'string',
+        description: 'Optional channel, writer or profile substring filter (e.g. alert, gslive, internet, ev_hunter, AGENT_).',
+      },
+      limit: LIMIT_PROP(20),
+    }),
+    annotations: {
+      title: 'Channel & Domain Audit',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'wager_issues',
+    description:
+      'Find wager issues across all books by category: past_posting (LOW_TIME_UNTIL_SCORE, ACCEPT_DELAY_BYPASS, evidence-level delay bypass, BET_LOGGED_AFTER_RESULT post-result timing check), sharp_copy (PPM co-bet follower links, firing chains, linkage rings, F402 clone_bet/batch_replay), ip_match (dedicated vs relay shared IPs and co-bet shared IP plays), slow_feed (ACCEPT_LATENCY_SPIKE, supplemental mismatches, profile feed latency outliers + feed-source latency summary), system_error (settlement contradictions, regrades, payout bugs, oracle/bridge/gate failures), or other_flags (velocity, opposite-side, high-EV). Includes code explanations, counts before truncation and filters by playerId, ip, eventId, agent, query, code, domain and minSeverity.',
+    inputSchema: objSchema({
+      category: {
+        type: 'string',
+        enum: ['all', ...WAGER_ISSUE_CATEGORIES],
+        default: 'all',
+        description: 'Wager issue category to investigate (default all).',
+      },
+      playerId: { type: 'string', description: 'Exact customer/player ID (case-insensitive).' },
+      ip: { type: 'string', description: 'IPv4 address or prefix to match against finding IPs.' },
+      eventId: { type: 'string', description: 'Event ID filter.' },
+      agent: { type: 'string', description: 'Agent name (case-insensitive substring).' },
+      domain: {
+        type: 'string',
+        enum: ['all', 'gslive', 'gsbuilder', 'fantasy402', 'cross-domain'],
+        default: 'all',
+      },
+      minSeverity: {
+        type: 'string',
+        enum: [...SEVERITY_ENUM],
+        default: 'low',
+        description: 'Minimum severity rank (default low; use info or all to include info-level findings).',
+      },
+      minConfidence: {
+        type: 'number',
+        minimum: 0,
+        maximum: 100,
+        description: 'Minimum confidenceScore (0-100) for link/edge findings that carry a confidence score.',
+      },
+      code: { type: 'string', description: 'Rule/signal code filter (case-insensitive substring).' },
+      query: {
+        type: 'string',
+        description: 'General substring filter over codes, messages, playerIds, ticketIds, eventIds and agents.',
+      },
+      limit: LIMIT_PROP(25),
+    }),
+    annotations: {
+      title: 'Wager Issues, Past-Posting, Copy & Feed Audit',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'ip_lookup',
+    description:
+      'Cross-reference an IPv4 address or player ID across shared-IP co-bet links, gsLive IP edges, co-bet matching plays with a shared IP, dedicated/relay IP peer lists and ring clusters. Separates dedicated IP matches from relay/CGNAT matches and shows timing deltas and counterparty agents/profits. Call without ip/playerId for a top shared-IP summary.',
+    inputSchema: objSchema({
+      ip: { type: 'string', description: 'IPv4 address or prefix (e.g. 66.56.60.67).' },
+      playerId: { type: 'string', description: 'Player ID to look up IP relationships for.' },
+      limit: LIMIT_PROP(50),
+    }),
+    annotations: {
+      title: 'IP Cross-Reference Lookup',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'connection_health',
+    description:
+      'Audit backend infrastructure and feed/bridge health: Cloudflare cross-domain connection findings (cached by default, or live=true to probe DNS/HTTP/Access/tunnels), Fantasy402 bridge job, reconciliation gate and R2 freshness counters, independent settlement oracle coverage/mismatches, grading lag states, top reconciliation discrepancies and source freshness warnings. Returns an overall healthy/degraded/critical verdict.',
+    inputSchema: objSchema({
+      live: {
+        type: 'boolean',
+        default: false,
+        description: 'Run a fresh live Cloudflare connection probe/audit instead of cached report.',
+      },
+      severity: {
+        type: 'string',
+        enum: ['all', 'critical', 'high', 'medium', 'info'],
+        default: 'all',
+        description: 'Minimum connection finding severity.',
+      },
+      limit: LIMIT_PROP(25),
+    }),
+    annotations: {
+      title: 'Backend, Bridge & Cloudflare Health',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+  },
+  {
+    name: 'slice_analytics',
+    description:
+      'Multi-dimensional cross-domain leg/slice profiling across gsLive (pro-rata ticket stake/P&L), gsBuilder/PPM (leg stake/P&L + model EV + uncorrelated parlay edge), and Fantasy402 (OPEN ticker liability only — settled W/L never fabricated). Slice by 19 dimensions (sport, subSport, period [FULL_GAME, 1H, 2H, Q1..Q4, OT, PERIOD_n], periodGroup, market, marketKind, marketId, betType, profile, agent, sport_period, subSport_period, market_period, marketKind_period, market_subSport, player, player_sport, player_period, subSport_market_period) with arbitrary filters and sort by netUsd, winRate, riskUsd, legs, latencyP90, latencyMedian, slippageBps, evBps, clvBps, or holdPct. Explicitly separates gsLive opening→accepted slippage bps, PPM model EV bps, pipeline price-snapshot CLV bps, and R2 customer-patterns measured CLV bps.',
+    inputSchema: objSchema({
+      dimension: {
+        type: 'string',
+        enum: [
+          'sport',
+          'subSport',
+          'period',
+          'periodGroup',
+          'market',
+          'marketKind',
+          'marketId',
+          'betType',
+          'profile',
+          'agent',
+          'sport_period',
+          'subSport_period',
+          'market_period',
+          'marketKind_period',
+          'market_subSport',
+          'player',
+          'player_sport',
+          'player_period',
+          'subSport_market_period',
+        ],
+        default: 'sport_period',
+        description: 'Slice grouping dimension (default sport_period).',
+      },
+      scopeDomain: {
+        type: 'string',
+        enum: ['all', 'gslive', 'gsbuilder', 'fantasy402'],
+        default: 'all',
+        description: 'Domain scope filter (default all).',
+      },
+      playerIds: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Optional list of exact player IDs to restrict slice aggregation to.',
+      },
+      playerId: {
+        type: 'string',
+        description: 'Optional single player ID (or canonical stem when includeSiblings=true).',
+      },
+      includeSiblings: {
+        type: 'boolean',
+        default: true,
+        description: 'When playerId is set, include canonical _0/_1/_2 sibling handles (default true).',
+      },
+      agent: { type: 'string', description: 'Agent substring filter.' },
+      sport: { type: 'string', description: 'Sport filter (e.g. BASKETBALL, FOOTBALL, SOCCER).' },
+      subSport: { type: 'string', description: 'League / sub-sport filter (e.g. NBA, NFL, NCAAB).' },
+      period: { type: 'string', description: 'Canonical period filter (FULL_GAME, 1H, 2H, Q1, Q2, Q3, Q4, OT).' },
+      market: { type: 'string', description: 'Canonical market filter (SPREAD, TOTAL, MONEYLINE, PLAYER_PROP, TEAM_TOTAL, GAME_PROP).' },
+      marketKind: { type: 'string', description: 'Exact marketKind filter.' },
+      marketId: { type: 'string', description: 'Exact marketId filter.' },
+      betType: { type: 'string', description: 'Exact betType filter (straight, parlay, teaser, etc.).' },
+      profile: { type: 'string', description: 'Risk profile template substring filter (e.g. AGENT_UNITED, PLAYER_).' },
+      minCount: {
+        type: 'integer',
+        minimum: 1,
+        maximum: 10000,
+        default: 5,
+        description: 'Minimum settled legs (or total legs when sorting by legs/latency) per slice (default 5).',
+      },
+      sortBy: {
+        type: 'string',
+        enum: [
+          'netUsd',
+          'winRate',
+          'riskUsd',
+          'legs',
+          'latencyP90',
+          'latencyMedian',
+          'slippageBps',
+          'evBps',
+          'clvBps',
+          'holdPct',
+        ],
+        default: 'netUsd',
+        description: 'Sort metric (default netUsd).',
+      },
+      sortOrder: {
+        type: 'string',
+        enum: ['desc', 'asc'],
+        default: 'desc',
+      },
+      limit: LIMIT_PROP(25),
+    }),
+    annotations: {
+      title: 'Multi-Dimensional Slice, Latency & Value Analytics',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'player_profile',
+    description:
+      'Build a canonical cross-domain & sibling-stem (_0, _1, ...) 360° player profile across gsLive, gsBuilder/PPM, Fantasy402, R2 customer-patterns, and R2 customer-profiles harvest. Returns sibling identities, per-domain W-L / Net P&L / Open Risk, acceptance & grading latency distributions (p50/p90/max, overruns >5s/>20s, delay bypasses, accept-any-move), price/value separation (gsLive slippage bps vs PPM EV bps & uncorrelated edge bps vs pipeline & R2 measured CLV bps), multi-dimensional slice breakdowns (sport_period, subSport_market_period, etc.), plus Why-Flagged verdict and trader remediation action.',
+    inputSchema: objSchema(
+      {
+        playerId: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 80,
+          description: 'Player ID or canonical handle stem (e.g. "EMM102", "TOWN111", "DP12_1", "DR137").',
+        },
+        includeSiblings: {
+          type: 'boolean',
+          default: true,
+          description: 'Merge canonical _0/_1/_2 sibling handles into unified profile (default true).',
+        },
+      },
+      ['playerId'],
+    ),
+    annotations: {
+      title: 'Canonical Cross-Domain & Sibling Player Profile',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'telegram_command',
+    description:
+      'Execute a READ-ONLY @securereview_bot slash command through the real bot message router and return its Telegram HTML text, plain text, inline buttons and document metadata. Supports /customers, /winners, /anomalies, /issues, /clusters, /cobet, /chains, /ip, /plays, /ppm, /gslive, /gsbuilder, /fantasy402, /betlogs, /micro, /actions, /crossdomain, /agent, /player, /ask and more. State-changing commands (/runaudit, /watch, /subscribe, /export, /connect, /mcp, etc.) are rejected.',
+    inputSchema: objSchema(
+      {
+        command: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 500,
+          description: 'Bot command string, e.g. "/winners channel" or "anomalies pastpost" or "/ask past posting".',
+        },
+      },
+      ['command'],
+    ),
+    annotations: {
+      title: 'Run Read-Only Telegram Bot Command',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+];
+
+export function getAuditToolDefinition(name: string): AuditToolDefinition | undefined {
+  return AUDIT_TOOL_DEFINITIONS.find((tool) => tool.name === name);
+}

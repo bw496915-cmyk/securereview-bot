@@ -1,0 +1,35 @@
+# Bun 1.5+ native app configuration
+
+telemetry = false
+
+[install]
+auto = "disable"
+exact = true
+linker = "isolated"
+saveTextLockfile = true
+
+[run]
+bun = true
+
+[fmt]
+printWidth = 100
+tabWidth = 2
+semi = true
+singleQuote = true
+endOfLine = "lf"
+
+[lint]
+typeAware = true
+
+[lint.rules]
+"bun/no-console-window-flash" = "error"
+"bun/no-env-at-module-scope" = "error"
+"bun/no-cwd-dependent-path" = "error"
+"bun/no-unportable-commands" = "error"
+"bun/prefer-builtin-sleep" = "error"
+"bun/prefer-timeout-signal" = "error"
+
+[test]
+coverageSkipTestFiles = true
+coverageThreshold = { line = 1.0, function = 1.0 }
+coveragePathIgnorePatterns = ["**/dist/**"]

@@ -1,0 +1,758 @@
+import { clamp } from './math.ts';
+import type { PlayerPatternRow } from './patterns.ts';
+import type { ReplayAlertRow } from './replay.ts';
+import type { PlayerScore } from './types.ts';
+
+export interface PatternWeight {
+  pattern: string;
+  support: number;
+  positives: number;
+  positiveRate: number;
+  weight: number;
+  avgFutureRoi: number;
+}
+
+export interface PatternModel {
+  algorithm: string;
+  basePositiveRate: number;
+  trainingInstances: number;
+  patterns: PatternWeight[];
+}
+
+export interface PredictionBacktestRow {
+  cutoffIso: string;
+  playerId: string;
+  severity: string;
+  actualFuturePositive: number;
+  actualFutureRoi: number;
+  predictedPositiveProb: number;
+  patterns: string;
+}
+
+export interface PredictionBacktestSummary {
+  trainCutoffs: number;
+  testCutoffs: number;
+  trainInstances: number;
+  testInstances: number;
+  auc: number;
+  precisionAtHalf: number;
+  recallAtHalf: number;
+  brier: number;
+  avgPredicted: number;
+  avgActual: number;
+}
+
+export interface PlayerPredictionRow {
+  playerId: string;
+  userId: string;
+  agent: string;
+  severity: string;
+  patterns: string;
+  predictedPositiveProb: number;
+  expectedLift: number;
+  topDrivers: string;
+  tickets: number;
+  profit: number;
+  roi: number;
+}
+
+export interface PredictionResult {
+  model: PatternModel;
+  backtest: PredictionBacktestRow[];
+  backtestSummary: PredictionBacktestSummary;
+  predictions: PlayerPredictionRow[];
+}
+
+function sigmoid(value: number): number {
+  if (value >= 0) {
+    const exp = Math.exp(-value);
+    return 1 / (1 + exp);
+  }
+  const exp = Math.exp(value);
+  return exp / (1 + exp);
+}
+
+function logit(probability: number): number {
+  const p = clamp(probability, 0.0001, 0.9999);
+  return Math.log(p / (1 - p));
+}
+
+function splitPatterns(value: string): string[] {
+  return [...new Set(value.split(';').map((part) => part.trim()).filter(Boolean))];
+}
+
+export function fitPatternModel(alerts: readonly ReplayAlertRow[]): PatternModel {
+  const observable = alerts.filter((alert) => alert.observable);
+  const n = observable.length;
+  const positives = observable.reduce((sum, alert) => sum + alert.futurePositive, 0);
+  const basePositiveRate = n > 0 ? (positives + 1) / (n + 2) : 0.5;
+  const baseLogit = logit(basePositiveRate);
+
+  const counts = new Map<string, { support: number; positives: number; roiSum: number }>();
+  for (const alert of observable) {
+    for (const pattern of splitPatterns(alert.patterns)) {
+      const entry = counts.get(pattern) ?? { support: 0, positives: 0, roiSum: 0 };
+      counts.set(pattern, entry);
+      entry.support += 1;
+      entry.positives += alert.futurePositive;
+      entry.roiSum += alert.futureRoi;
+    }
+  }
+
+  const patterns: PatternWeight[] = [...counts.entries()]
+    .map(([pattern, entry]) => {
+      const priorStrength = 4;
+      const positiveRate =
+        (entry.positives + priorStrength * basePositiveRate) /
+        (entry.support + priorStrength);
+      const shrinkage = entry.support / (entry.support + 8);
+      const weight = shrinkage * (logit(positiveRate) - baseLogit);
+      return {
+        pattern,
+        support: entry.support,
+        positives: entry.positives,
+        positiveRate,
+        weight,
+        avgFutureRoi: entry.support > 0 ? entry.roiSum / entry.support : 0,
+      };
+    })
+    .sort((a, b) => b.weight - a.weight || b.support - a.support);
+
+  return {
+    algorithm: 'smoothed-pattern-logit',
+    basePositiveRate,
+    trainingInstances: n,
+    patterns,
+  };
+}
+
+export function predictFromModel(
+  patternString: string,
+  model: PatternModel,
+): { probability: number; expectedLift: number; topDrivers: string } {
+  const set = new Set(splitPatterns(patternString));
+  let rawDelta = 0;
+  const drivers: PatternWeight[] = [];
+  for (const weight of model.patterns) {
+    if (!set.has(weight.pattern)) continue;
+    rawDelta += weight.weight;
+    drivers.push(weight);
+  }
+  const damping = 1 / Math.sqrt(Math.max(1, drivers.length));
+  const score = logit(model.basePositiveRate) + rawDelta * damping;
+  const probability = sigmoid(score);
+  const topDrivers = drivers
+    .filter((driver) => driver.weight > 0)
+    .sort((a, b) => b.weight - a.weight)
+    .slice(0, 4)
+    .map((driver) => driver.pattern)
+    .join(';');
+  return {
+    probability,
+    expectedLift: probability - model.basePositiveRate,
+    topDrivers,
+  };
+}
+
+function computeAuc(rows: readonly PredictionBacktestRow[]): number {
+  let concordant = 0;
+  let pairs = 0;
+  for (let i = 0; i < rows.length; i += 1) {
+    const a = rows[i];
+    if (!a) continue;
+    for (let j = i + 1; j < rows.length; j += 1) {
+      const b = rows[j];
+      if (!b || a.actualFuturePositive === b.actualFuturePositive) continue;
+      pairs += 1;
+      if (a.actualFuturePositive > b.actualFuturePositive) {
+        if (a.predictedPositiveProb > b.predictedPositiveProb) concordant += 1;
+        else if (a.predictedPositiveProb === b.predictedPositiveProb) concordant += 0.5;
+      } else if (b.predictedPositiveProb > a.predictedPositiveProb) {
+        concordant += 1;
+      } else if (b.predictedPositiveProb === a.predictedPositiveProb) {
+        concordant += 0.5;
+      }
+    }
+  }
+  return pairs > 0 ? concordant / pairs : 0.5;
+}
+
+function summarizeBacktest(
+  rows: readonly PredictionBacktestRow[],
+  trainCutoffs: number,
+  testCutoffs: number,
+  trainInstances: number,
+): PredictionBacktestSummary {
+  if (rows.length === 0) {
+    return {
+      trainCutoffs,
+      testCutoffs,
+      trainInstances,
+      testInstances: 0,
+      auc: 0.5,
+      precisionAtHalf: 0,
+      recallAtHalf: 0,
+      brier: 0,
+      avgPredicted: 0,
+      avgActual: 0,
+    };
+  }
+  let truePositive = 0;
+  let predictedPositive = 0;
+  let actualPositive = 0;
+  let brier = 0;
+  let predictedSum = 0;
+  for (const row of rows) {
+    if (row.predictedPositiveProb >= 0.5) predictedPositive += 1;
+    if (row.actualFuturePositive === 1) actualPositive += 1;
+    if (row.predictedPositiveProb >= 0.5 && row.actualFuturePositive === 1) truePositive += 1;
+    brier += (row.predictedPositiveProb - row.actualFuturePositive) ** 2;
+    predictedSum += row.predictedPositiveProb;
+  }
+  return {
+    trainCutoffs,
+    testCutoffs,
+    trainInstances,
+    testInstances: rows.length,
+    auc: computeAuc(rows),
+    precisionAtHalf: predictedPositive > 0 ? truePositive / predictedPositive : 0,
+    recallAtHalf: actualPositive > 0 ? truePositive / actualPositive : 0,
+    brier: brier / rows.length,
+    avgPredicted: predictedSum / rows.length,
+    avgActual: actualPositive / rows.length,
+  };
+}
+
+export function runPatternPredictions(
+  patternRows: readonly PlayerPatternRow[],
+  replayAlerts: readonly ReplayAlertRow[],
+): PredictionResult {
+  const observable = replayAlerts.filter((alert) => alert.observable);
+  const cutoffList = [...new Set(observable.map((alert) => alert.cutoffIso))].sort();
+  let trainCutoffs = new Set<string>();
+  let testCutoffs = new Set<string>();
+  let trainModel = fitPatternModel([]);
+  if (cutoffList.length >= 2) {
+    const splitIndex = Math.max(1, Math.floor(cutoffList.length * 0.7));
+    trainCutoffs = new Set(cutoffList.slice(0, splitIndex));
+    testCutoffs = new Set(cutoffList.slice(splitIndex));
+    const trainRows = observable.filter((alert) => trainCutoffs.has(alert.cutoffIso));
+    trainModel = fitPatternModel(trainRows);
+  }
+
+  const backtest: PredictionBacktestRow[] = [];
+  for (const alert of observable) {
+    if (!testCutoffs.has(alert.cutoffIso)) continue;
+    const prediction = predictFromModel(alert.patterns, trainModel);
+    backtest.push({
+      cutoffIso: alert.cutoffIso,
+      playerId: alert.playerId,
+      severity: alert.severity,
+      actualFuturePositive: alert.futurePositive,
+      actualFutureRoi: alert.futureRoi,
+      predictedPositiveProb: prediction.probability,
+      patterns: alert.patterns,
+    });
+  }
+  backtest.sort(
+    (a, b) =>
+      a.cutoffIso.localeCompare(b.cutoffIso) || a.playerId.localeCompare(b.playerId),
+  );
+
+  const backtestSummary = summarizeBacktest(
+    backtest,
+    trainCutoffs.size,
+    testCutoffs.size,
+    observable.filter((alert) => trainCutoffs.has(alert.cutoffIso)).length,
+  );
+  const model = fitPatternModel(observable);
+  const predictions: PlayerPredictionRow[] = patternRows.map((row) => {
+    const prediction = predictFromModel(row.patterns, model);
+    return {
+      playerId: row.playerId,
+      userId: row.userId,
+      agent: row.agent,
+      severity: row.severity,
+      patterns: row.patterns,
+      predictedPositiveProb: prediction.probability,
+      expectedLift: prediction.expectedLift,
+      topDrivers: prediction.topDrivers,
+      tickets: row.tickets,
+      profit: row.profit,
+      roi: row.roi,
+    };
+  });
+  predictions.sort(
+    (a, b) =>
+      b.predictedPositiveProb - a.predictedPositiveProb ||
+      b.tickets - a.tickets ||
+      a.playerId.localeCompare(b.playerId),
+  );
+
+  return { model, backtest, backtestSummary, predictions };
+}
+
+export type SnapshotFeatureRow = import('./replay.ts').ReplaySnapshotRow;
+
+export interface LogisticFeatureWeight {
+  feature: string;
+  mean: number;
+  std: number;
+  weight: number;
+}
+
+export interface LogisticModel {
+  algorithm: string;
+  basePositiveRate: number;
+  trainingInstances: number;
+  intercept: number;
+  features: LogisticFeatureWeight[];
+}
+
+export interface SnapshotPredictionBacktestRow {
+  cutoffIso: string;
+  playerId: string;
+  severity: string;
+  actualFuturePositive: number;
+  actualFutureRoi: number;
+  predictedPositiveProb: number;
+  patterns: string;
+}
+
+export interface SnapshotPredictionBacktestSummary {
+  trainCutoffs: number;
+  testCutoffs: number;
+  trainInstances: number;
+  testInstances: number;
+  auc: number;
+  precisionAtHalf: number;
+  recallAtHalf: number;
+  brier: number;
+  avgPredicted: number;
+  avgActual: number;
+}
+
+export interface SnapshotPlayerPredictionRow {
+  playerId: string;
+  userId: string;
+  agent: string;
+  severity: string;
+  patterns: string;
+  predictedPositiveProb: number;
+  expectedLift: number;
+  topDrivers: string;
+  tickets: number;
+  profit: number;
+  roi: number;
+}
+
+export interface SnapshotPredictionsResult {
+  model: LogisticModel;
+  backtest: SnapshotPredictionBacktestRow[];
+  backtestSummary: SnapshotPredictionBacktestSummary;
+  predictions: SnapshotPlayerPredictionRow[];
+}
+
+interface InternalFeatureRow {
+  cutoffIso: string;
+  playerId: string;
+  userId: string;
+  agent: string;
+  severity: string;
+  tickets: number;
+  roi: number;
+  winZ: number;
+  profitZ: number;
+  cusumWinRatio: number;
+  cusumProfitRatio: number;
+  avgOdds: number;
+  liveShare: number;
+  parlayShare: number;
+  topMarketShare: number;
+  stakeHhi: number;
+  longestWinStreak: number;
+  maxLimitShare: number;
+  toWinSizingShare: number;
+  altLineShare: number;
+  positiveOddsMoveShare: number;
+  maxEventStack: number;
+  patterns: string;
+  actual: number;
+  futureRoi: number;
+  observable: boolean;
+}
+
+const NUMERIC_FEATURES = [
+  'log_tickets',
+  'roi',
+  'win_z',
+  'profit_z',
+  'cusum_win_ratio',
+  'cusum_profit_ratio',
+  'avg_odds',
+  'live_share',
+  'parlay_share',
+  'top_market_share',
+  'stake_hhi',
+  'longest_win_streak',
+  'max_limit_share',
+  'to_win_sizing_share',
+  'alt_line_share',
+  'positive_move_share',
+  'max_event_stack',
+] as const;
+
+function numericFeatureValue(row: InternalFeatureRow, name: string): number {
+  switch (name) {
+    case 'log_tickets':
+      return Math.log1p(Math.max(0, row.tickets));
+    case 'roi':
+      return row.roi;
+    case 'win_z':
+      return row.winZ;
+    case 'profit_z':
+      return row.profitZ;
+    case 'cusum_win_ratio':
+      return row.cusumWinRatio;
+    case 'cusum_profit_ratio':
+      return row.cusumProfitRatio;
+    case 'avg_odds':
+      return row.avgOdds;
+    case 'live_share':
+      return row.liveShare;
+    case 'parlay_share':
+      return row.parlayShare;
+    case 'top_market_share':
+      return row.topMarketShare;
+    case 'stake_hhi':
+      return row.stakeHhi;
+    case 'longest_win_streak':
+      return row.longestWinStreak;
+    case 'max_limit_share':
+      return row.maxLimitShare;
+    case 'to_win_sizing_share':
+      return row.toWinSizingShare;
+    case 'alt_line_share':
+      return row.altLineShare;
+    case 'positive_move_share':
+      return row.positiveOddsMoveShare;
+    case 'max_event_stack':
+      return Math.log1p(Math.max(0, row.maxEventStack));
+    default:
+      return 0;
+  }
+}
+
+function featureValue(row: InternalFeatureRow, feature: string, patternSet: Set<string>): number {
+  if (feature.startsWith('pattern:')) return patternSet.has(feature.slice(8)) ? 1 : 0;
+  return numericFeatureValue(row, feature);
+}
+
+function snapshotToInternal(row: SnapshotFeatureRow): InternalFeatureRow {
+  return {
+    cutoffIso: row.cutoffIso,
+    playerId: row.playerId,
+    userId: row.userId,
+    agent: row.agent,
+    severity: row.severity,
+    tickets: row.tickets,
+    roi: row.roi,
+    winZ: row.winZ,
+    profitZ: row.profitZ,
+    cusumWinRatio: row.cusumWinRatio,
+    cusumProfitRatio: row.cusumProfitRatio,
+    avgOdds: row.avgOdds,
+    liveShare: row.liveShare,
+    parlayShare: row.parlayShare,
+    topMarketShare: row.topMarketShare,
+    stakeHhi: row.stakeHhi,
+    longestWinStreak: row.longestWinStreak,
+    maxLimitShare: row.maxLimitShare ?? 0,
+    toWinSizingShare: row.toWinSizingShare ?? 0,
+    altLineShare: row.altLineShare ?? 0,
+    positiveOddsMoveShare: row.positiveOddsMoveShare ?? 0,
+    maxEventStack: row.maxEventStack ?? 0,
+    patterns: row.patterns,
+    actual: row.futurePositive,
+    futureRoi: row.futureRoi,
+    observable: row.observable,
+  };
+}
+
+function currentToInternal(row: PlayerPatternRow, score: PlayerScore): InternalFeatureRow {
+  return {
+    cutoffIso: '',
+    playerId: row.playerId,
+    userId: row.userId,
+    agent: row.agent,
+    severity: row.severity,
+    tickets: row.tickets,
+    roi: row.roi,
+    winZ: score.winZ,
+    profitZ: score.profitZ,
+    cusumWinRatio: score.cusumWinRatio,
+    cusumProfitRatio: score.cusumProfitRatio,
+    avgOdds: row.avgOdds,
+    liveShare: row.liveShare,
+    parlayShare: row.parlayShare,
+    topMarketShare: row.topMarketShare,
+    stakeHhi: row.stakeHhi,
+    longestWinStreak: row.longestWinStreak,
+    maxLimitShare: row.maxLimitShare,
+    toWinSizingShare: row.toWinSizingShare,
+    altLineShare: row.altLineShare,
+    positiveOddsMoveShare: row.positiveOddsMoveShare,
+    maxEventStack: row.maxEventStack,
+    patterns: row.patterns,
+    actual: 0,
+    futureRoi: 0,
+    observable: false,
+  };
+}
+
+function fitLogisticModel(
+  rows: readonly InternalFeatureRow[],
+  featureNames: readonly string[],
+): LogisticModel {
+  const n = rows.length;
+  const positives = rows.reduce((sum, row) => sum + row.actual, 0);
+  const basePositiveRate = n > 0 ? (positives + 1) / (n + 2) : 0.5;
+  const m = featureNames.length;
+  const means = new Array<number>(m).fill(0);
+  const stds = new Array<number>(m).fill(1);
+  const patternSets = rows.map((row) => new Set(splitPatterns(row.patterns)));
+
+  for (let j = 0; j < m; j += 1) {
+    const feature = featureNames[j];
+    if (!feature) continue;
+    let sum = 0;
+    for (let i = 0; i < n; i += 1) {
+      const row = rows[i];
+      if (!row) continue;
+      sum += featureValue(row, feature, patternSets[i] ?? new Set());
+    }
+    const mean = n > 0 ? sum / n : 0;
+    let variance = 0;
+    for (let i = 0; i < n; i += 1) {
+      const row = rows[i];
+      if (!row) continue;
+      const value = featureValue(row, feature, patternSets[i] ?? new Set());
+      variance += (value - mean) ** 2;
+    }
+    means[j] = mean;
+    stds[j] = Math.sqrt(variance / Math.max(1, n)) || 1;
+  }
+
+  let intercept = logit(basePositiveRate);
+  const weights = new Array<number>(m).fill(0);
+  const learningRate = 0.15;
+  const l2 = 0.05;
+  const iterations = 500;
+
+  for (let iteration = 0; iteration < iterations; iteration += 1) {
+    let gradIntercept = 0;
+    const grads = new Array<number>(m).fill(0);
+    for (let i = 0; i < n; i += 1) {
+      const row = rows[i];
+      if (!row) continue;
+      const patternSet = patternSets[i] ?? new Set<string>();
+      let z = intercept;
+      const xs = new Array<number>(m);
+      for (let j = 0; j < m; j += 1) {
+        const feature = featureNames[j];
+        if (!feature) {
+          xs[j] = 0;
+          continue;
+        }
+        const rawX = (featureValue(row, feature, patternSet) - (means[j] ?? 0)) / (stds[j] ?? 1);
+        const x = clamp(rawX, -6, 6);
+        xs[j] = x;
+        z += (weights[j] ?? 0) * x;
+      }
+      const predicted = sigmoid(z);
+      const error = predicted - row.actual;
+      gradIntercept += error;
+      for (let j = 0; j < m; j += 1) {
+        grads[j] = (grads[j] ?? 0) + error * (xs[j] ?? 0);
+      }
+    }
+    intercept -= (learningRate * gradIntercept) / Math.max(1, n);
+    for (let j = 0; j < m; j += 1) {
+      weights[j] =
+        (weights[j] ?? 0) -
+        learningRate * ((grads[j] ?? 0) / Math.max(1, n) + l2 * (weights[j] ?? 0));
+    }
+  }
+
+  return {
+    algorithm: 'l2-logistic-regression',
+    basePositiveRate,
+    trainingInstances: n,
+    intercept,
+    features: featureNames.map((feature, index) => ({
+      feature,
+      mean: means[index] ?? 0,
+      std: stds[index] ?? 1,
+      weight: weights[index] ?? 0,
+    })),
+  };
+}
+
+function predictLogistic(
+  row: InternalFeatureRow,
+  model: LogisticModel,
+): { probability: number; expectedLift: number; topDrivers: string } {
+  const patternSet = new Set(splitPatterns(row.patterns));
+  let z = model.intercept;
+  const contributions: Array<{ feature: string; value: number }> = [];
+  for (const feature of model.features) {
+    const raw = featureValue(row, feature.feature, patternSet);
+    const standardized = clamp((raw - feature.mean) / (feature.std || 1), -6, 6);
+    const contribution = standardized * feature.weight;
+    z += contribution;
+    contributions.push({ feature: feature.feature, value: contribution });
+  }
+  const probability = sigmoid(z);
+  const topDrivers = contributions
+    .filter((item) => {
+      if (item.feature.startsWith('pattern:')) return patternSet.has(item.feature.slice(8)) && item.value > 0;
+      return item.value > 0;
+    })
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 5)
+    .map((item) => item.feature.replace('pattern:', ''))
+    .join(';');
+  return {
+    probability,
+    expectedLift: probability - model.basePositiveRate,
+    topDrivers,
+  };
+}
+
+function summarizeSnapshotBacktest(
+  rows: readonly SnapshotPredictionBacktestRow[],
+  trainCutoffs: number,
+  testCutoffs: number,
+  trainInstances: number,
+): SnapshotPredictionBacktestSummary {
+  if (rows.length === 0) {
+    return {
+      trainCutoffs,
+      testCutoffs,
+      trainInstances,
+      testInstances: 0,
+      auc: 0.5,
+      precisionAtHalf: 0,
+      recallAtHalf: 0,
+      brier: 0,
+      avgPredicted: 0,
+      avgActual: 0,
+    };
+  }
+  let truePositive = 0;
+  let predictedPositive = 0;
+  let actualPositive = 0;
+  let brier = 0;
+  let predictedSum = 0;
+  for (const row of rows) {
+    if (row.predictedPositiveProb >= 0.5) predictedPositive += 1;
+    if (row.actualFuturePositive === 1) actualPositive += 1;
+    if (row.predictedPositiveProb >= 0.5 && row.actualFuturePositive === 1) truePositive += 1;
+    brier += (row.predictedPositiveProb - row.actualFuturePositive) ** 2;
+    predictedSum += row.predictedPositiveProb;
+  }
+  return {
+    trainCutoffs,
+    testCutoffs,
+    trainInstances,
+    testInstances: rows.length,
+    auc: computeAuc(rows),
+    precisionAtHalf: predictedPositive > 0 ? truePositive / predictedPositive : 0,
+    recallAtHalf: actualPositive > 0 ? truePositive / actualPositive : 0,
+    brier: brier / rows.length,
+    avgPredicted: predictedSum / rows.length,
+    avgActual: actualPositive / rows.length,
+  };
+}
+
+export function runSnapshotPredictions(
+  snapshots: readonly SnapshotFeatureRow[],
+  patternRows: readonly PlayerPatternRow[],
+  playerScores: readonly PlayerScore[],
+): SnapshotPredictionsResult {
+  const rows = snapshots.filter((row) => row.observable).map(snapshotToInternal);
+  const patternSet = new Set<string>();
+  for (const row of rows) for (const flag of splitPatterns(row.patterns)) patternSet.add(flag);
+  for (const row of patternRows) for (const flag of splitPatterns(row.patterns)) patternSet.add(flag);
+  const featureNames = [
+    ...NUMERIC_FEATURES,
+    ...[...patternSet].sort().map((flag) => 'pattern:' + flag),
+  ];
+
+  const cutoffList = [...new Set(rows.map((row) => row.cutoffIso))].sort();
+  let trainCutoffs = new Set<string>();
+  let testCutoffs = new Set<string>();
+  let trainModel = fitLogisticModel([], featureNames);
+  if (cutoffList.length >= 2) {
+    const splitIndex = Math.max(1, Math.floor(cutoffList.length * 0.7));
+    trainCutoffs = new Set(cutoffList.slice(0, splitIndex));
+    testCutoffs = new Set(cutoffList.slice(splitIndex));
+    trainModel = fitLogisticModel(
+      rows.filter((row) => trainCutoffs.has(row.cutoffIso)),
+      featureNames,
+    );
+  }
+
+  const backtest: SnapshotPredictionBacktestRow[] = [];
+  for (const row of rows) {
+    if (!testCutoffs.has(row.cutoffIso)) continue;
+    const prediction = predictLogistic(row, trainModel);
+    backtest.push({
+      cutoffIso: row.cutoffIso,
+      playerId: row.playerId,
+      severity: row.severity,
+      actualFuturePositive: row.actual,
+      actualFutureRoi: row.futureRoi,
+      predictedPositiveProb: prediction.probability,
+      patterns: row.patterns,
+    });
+  }
+  backtest.sort(
+    (a, b) =>
+      a.cutoffIso.localeCompare(b.cutoffIso) || a.playerId.localeCompare(b.playerId),
+  );
+  const backtestSummary = summarizeSnapshotBacktest(
+    backtest,
+    trainCutoffs.size,
+    testCutoffs.size,
+    rows.filter((row) => trainCutoffs.has(row.cutoffIso)).length,
+  );
+  const model = fitLogisticModel(rows, featureNames);
+  const scoreByPlayer = new Map(playerScores.map((score) => [score.playerId, score]));
+  const predictions: SnapshotPlayerPredictionRow[] = [];
+  for (const patternRow of patternRows) {
+    const score = scoreByPlayer.get(patternRow.playerId);
+    if (!score) continue;
+    const prediction = predictLogistic(currentToInternal(patternRow, score), model);
+    predictions.push({
+      playerId: patternRow.playerId,
+      userId: patternRow.userId,
+      agent: patternRow.agent,
+      severity: patternRow.severity,
+      patterns: patternRow.patterns,
+      predictedPositiveProb: prediction.probability,
+      expectedLift: prediction.expectedLift,
+      topDrivers: prediction.topDrivers,
+      tickets: patternRow.tickets,
+      profit: patternRow.profit,
+      roi: patternRow.roi,
+    });
+  }
+  predictions.sort(
+    (a, b) =>
+      b.predictedPositiveProb - a.predictedPositiveProb ||
+      b.tickets - a.tickets ||
+      a.playerId.localeCompare(b.playerId),
+  );
+  return { model, backtest, backtestSummary, predictions };
+}
