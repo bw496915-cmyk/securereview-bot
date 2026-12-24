@@ -171,6 +171,12 @@ auth is the path verified for this package.
 
 ## Bun install docs quirks that affect consumers / CI
 
+- Bun's `bun publish` docs explicitly support `NPM_CONFIG_TOKEN` for CI. Our mock verified
+  `NPM_CONFIG_TOKEN` + `--registry` with **no bunfig/.npmrc**, which is why
+  `.github/workflows/publish-cli.yml` uses that exact env-only form. NPM's newer `--provenance`
+  flags are documented on Bun's main branch but are **not present in Bun 1.5.0's `bun publish --help`**;
+  do not pass them while the workflow pins Bun 1.5.0.
+
 From Bun's `bun install` documentation (Bun 1.5.0 observations in parentheses):
 
 - `--registry` overrides `.npmrc`, `bunfig.toml`, **and environment variables**. Use it only
