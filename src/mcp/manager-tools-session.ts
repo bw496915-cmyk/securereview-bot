@@ -984,6 +984,23 @@ export async function fetchManagerToolsJson(
             `Forbidden (HTTP 403) on ${status.host}${cleanPath}: account lacks permission.`,
         };
       }
+      if (res.status === 429) {
+        const retryAfter = res.headers.get('retry-after')?.trim();
+        await res.text().catch(() => '');
+        return {
+          ok: false,
+          authExpired: false,
+          permissionDenied: false,
+          refreshed: alreadyRefreshed,
+          httpStatus: 429,
+          url,
+          data: null,
+          error:
+            `Rate limited (HTTP 429) on ${status.host}${cleanPath}` +
+            (retryAfter ? ` (Retry-After: ${retryAfter})` : '') +
+            '; stopping without retry or sign-in refresh.',
+        };
+      }
       if (res.status === 401 || (res.status >= 300 && res.status < 400)) {
         if (allowRetry && options.autoRefresh !== false && creds) {
           const signIn = await signInManagerTools(domain, {

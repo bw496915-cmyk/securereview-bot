@@ -220,6 +220,38 @@ describe('manager-tools automated sign-in & session management', () => {
     expect(signInCount).toBe(0);
   });
 
+  test('fetchManagerToolsJson fails closed on HTTP 429 HTML without retrying or refreshing sign-in', async () => {
+    const sessionFile = await makeTempSessionFile();
+    const env = {
+      MANAGER_TOOLS_SESSION_FILE: sessionFile,
+      GSLIVE_MT_USERNAME: 'agent-user',
+      GSLIVE_MT_PASSWORD: 'pw',
+      GSLIVE_MT_COOKIE: 'GSID=valid-agent-session',
+    };
+    let fetchCount = 0;
+    const fakeFetch = asFetch(() => {
+      fetchCount += 1;
+      return Promise.resolve(
+        new Response('<!DOCTYPE html><html><body>Too Many Requests</body></html>', {
+          status: 429,
+          headers: { 'content-type': 'text/html', 'retry-after': '120' },
+        }),
+      );
+    });
+
+    const res = await fetchManagerToolsJson('gslive', '/manager-tools/partnerConfig/', {
+      env,
+      fetch: fakeFetch,
+    });
+    expect(res.ok).toBe(false);
+    expect(res.authExpired).toBe(false);
+    expect(res.permissionDenied).toBe(false);
+    expect(res.httpStatus).toBe(429);
+    expect(res.error).toContain('Retry-After: 120');
+    expect(res.error).toContain('without retry or sign-in refresh');
+    expect(fetchCount).toBe(1);
+  });
+
   test('probeManagerToolsSession detects HTML login pages as unauthenticated', async () => {
     const sessionFile = await makeTempSessionFile();
     const env = {

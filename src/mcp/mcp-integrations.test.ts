@@ -13,6 +13,7 @@ import {
   listBookdeskOpsR2Reports,
   listMcpTools,
   listPortalServers,
+  McpError,
   parseCloudflareDocsXml,
   parsePortalServersText,
   probeMcpServer,
@@ -1312,5 +1313,47 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     expect(await runMcpCli(['cf', 'search', 'async () => []'], cliIo)).toBe(0);
     expect(outLines.join('\n')).toContain('gslive_tally_summary');
     expect(errLines).toEqual([]);
+  });
+
+  test('HttpMcpClient fails fast on HTTP 429 without retrying even when retries=3', async () => {
+    let fetchCount = 0;
+    const rateLimitedFetch = asFetch(() => {
+      fetchCount += 1;
+      return Promise.resolve(
+        new Response('Too Many Requests', {
+          status: 429,
+          headers: { 'retry-after': '60' },
+        }),
+      );
+    });
+
+    let caught: unknown;
+    try {
+      await listMcpTools(
+        {
+          id: 'rate-limited-test',
+          label: 'Rate Limited Test',
+          description: 'Offline 429 test server',
+          transport: 'http',
+          url: 'https://mcp.invalid/mcp',
+          headers: {},
+          requiresToken: false,
+          tokenEnvs: [],
+          capabilities: [],
+          status: 'ready',
+          statusDetail: 'test',
+          source: 'custom',
+        },
+        { fetch: rateLimitedFetch, retries: 3, retryDelayMs: 1 },
+      );
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(caught).toBeInstanceOf(McpError);
+    expect((caught as McpError).httpStatus).toBe(429);
+    expect((caught as McpError).message).toContain('Retry-After: 60');
+    expect((caught as McpError).message).toContain('not retrying');
+    expect(fetchCount).toBe(1);
   });
 });

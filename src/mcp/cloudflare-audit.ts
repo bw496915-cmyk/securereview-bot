@@ -976,15 +976,20 @@ export async function runCloudflareConnectionAudit(
     }
   }
 
-  const probes = await Promise.all(
-    targets.map((t) =>
-      probeConnectionHost(t, {
-        fetch: options.fetch,
-        timeoutMs: options.timeoutMs ?? 8000,
-        dnsLookup: options.dnsLookup,
-      }),
-    ),
-  );
+  const probes: HostProbeResult[] = [];
+  const PROBE_CONCURRENCY = 3;
+  for (let i = 0; i < targets.length; i += PROBE_CONCURRENCY) {
+    const batch = await Promise.all(
+      targets.slice(i, i + PROBE_CONCURRENCY).map((t) =>
+        probeConnectionHost(t, {
+          fetch: options.fetch,
+          timeoutMs: options.timeoutMs ?? 8000,
+          dnsLookup: options.dnsLookup,
+        }),
+      ),
+    );
+    probes.push(...batch);
+  }
   const baseFindings = analyzeCloudflareConnections({ inventory, probes });
 
   // Live R2 ops pipeline SLA audit via bookdeskops MCP (when ready or explicitly injected)

@@ -6,6 +6,9 @@
         "type": "local",
         "command": ["bun", "audit-mcp-server.ts"],
         "cwd": ".",
+        "environment": {
+          "AUDIT_TOOLS_LIVE_NETWORK": "off"
+        },
         "protocol": "legacy",
         "timeout": {
           "catalog": 30000,

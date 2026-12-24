@@ -20,7 +20,7 @@ export interface McpClientOptions {
   env?: McpEnv;
   /** Optional caller abort signal combined with the per-request timeout. */
   signal?: AbortSignal;
-  /** Retry count for transient HTTP 429/502/503/504 responses (default 1). */
+  /** Retry count for transient HTTP 502/503/504 responses (default 1; never retries 429). */
   retries?: number;
   /** Base backoff in ms between transient retries (default 150ms). */
   retryDelayMs?: number;
@@ -151,7 +151,7 @@ abstract class BaseMcpClient implements McpClient {
   }
 }
 
-const TRANSIENT_HTTP_STATUSES = new Set([429, 502, 503, 504]);
+const TRANSIENT_HTTP_STATUSES = new Set([502, 503, 504]);
 const NATIVE_MCP_FETCH = globalThis.fetch;
 
 class HttpMcpClient extends BaseMcpClient {
@@ -212,6 +212,19 @@ class HttpMcpClient extends BaseMcpClient {
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
         throw new McpError('MCP ' + method + ' request failed: ' + detail, 'transport_error');
+      }
+      if (res.status === 429) {
+        const retryAfter = res.headers.get('retry-after')?.trim();
+        await res.text().catch(() => '');
+        throw new McpError(
+          'MCP ' +
+            method +
+            ' rate limited (HTTP 429)' +
+            (retryAfter ? ' (Retry-After: ' + retryAfter + ')' : '') +
+            '; not retrying.',
+          'http_error',
+          429,
+        );
       }
       if (TRANSIENT_HTTP_STATUSES.has(res.status) && attempt < this.maxRetries) {
         await res.text().catch(() => '');
