@@ -604,13 +604,13 @@ export async function loadProfilingDataset(
   };
   const warnings: string[] = [];
 
-  const [customerCaches, cachedHarvest] = await Promise.all([
-    loadCustomerAuditCaches(paths.fantasy402Dir).catch(() => ({
+  const { customerCaches, cachedHarvest } = await Promise.allKeyed({
+    customerCaches: loadCustomerAuditCaches(paths.fantasy402Dir).catch(() => ({
       customerPatterns: null,
       wagersByState: null,
     })),
-    readCachedHarvest(paths.outDir).catch(() => null),
-  ]);
+    cachedHarvest: readCachedHarvest(paths.outDir).catch(() => null),
+  });
 
   let harvestRows: HarvestProfile[] = cachedHarvest?.rows ?? [];
   let harvestMeta: ProfilingDataset['harvestMeta'] = cachedHarvest
@@ -677,11 +677,11 @@ export async function loadProfilingDataset(
     });
   }
 
-  const [loaded, ppmLoaded, fantasyBundle] = await Promise.all([
-    loadInput(paths.dataDir),
-    loadPpmLegs(paths.ppmDir),
-    loadFantasy402Bundle(paths.fantasy402Dir),
-  ]);
+  const { loaded, ppmLoaded, fantasyBundle } = await Promise.allKeyed({
+    loaded: loadInput(paths.dataDir),
+    ppmLoaded: loadPpmLegs(paths.ppmDir),
+    fantasyBundle: loadFantasy402Bundle(paths.fantasy402Dir),
+  });
   const context = buildMarketContext(loaded.metadata, loaded.eventMap);
   const allTickets = normalizeTickets(loaded.rawBets, context);
   const tickets = filterTicketWindow(allTickets, fromSec, toSec);

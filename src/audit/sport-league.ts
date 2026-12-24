@@ -1,4 +1,4 @@
-const LEAGUE_TO_SPORT: Readonly<Record<string, string>> = {
+export const LEAGUE_TO_SPORT: Readonly<Record<string, string>> = {
   NFL: 'FOOTBALL',
   NCAAF: 'FOOTBALL',
   'COLLEGE FOOTBALL': 'FOOTBALL',

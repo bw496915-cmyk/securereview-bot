@@ -1,7 +1,7 @@
 import { readdir, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
-import { isPlainRecord as isRecord } from '../core/coerce.ts';
+import { coerceText as textOf, isPlainRecord as isRecord } from '../core/coerce.ts';
 import type { PriceSnapshotRow } from './clv.ts';
 import { buildAuditDomainBundleRegex, detectDomainFromHostOrFlavor } from './domains.ts';
 import type {
@@ -78,19 +78,6 @@ interface BundleFile {
 
 // Derived from every registered adapter's spec.bundlePrefix + spec.legacyBundlePrefixes.
 const BUNDLE_FILE_RE = buildAuditDomainBundleRegex();
-
-function textOf(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  if (typeof value === 'string') return value;
-  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
-    return String(value);
-  }
-  try {
-    return JSON.stringify(value) ?? '';
-  } catch {
-    return '';
-  }
-}
 
 function asRawBet(value: unknown): RawBet | null {
   if (!isRecord(value)) return null;
@@ -414,10 +401,10 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
   const bundles: BundleFile[] = [];
   for (const file of bundleFiles) {
     const path = join(dataDir, file);
-    const [info, payload] = await Promise.all([
-      stat(path),
-      Bun.file(path).json() as Promise<unknown>,
-    ]);
+    const { info, payload } = await Promise.allKeyed({
+      info: stat(path),
+      payload: Bun.file(path).json() as Promise<unknown>,
+    });
     if (!isRecord(payload)) throw new Error('Invalid collector bundle: ' + file);
     bundles.push({
       file,
@@ -551,10 +538,10 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
 
   for (const file of betFiles) {
     const path = join(dataDir, file);
-    const [info, payload] = await Promise.all([
-      stat(path),
-      Bun.file(path).json() as Promise<unknown>,
-    ]);
+    const { info, payload } = await Promise.allKeyed({
+      info: stat(path),
+      payload: Bun.file(path).json() as Promise<unknown>,
+    });
     const rows = extractBets(payload, betDropCounter);
     const accepted = acceptRows(rows);
     betFileStats.push({

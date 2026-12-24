@@ -1,10 +1,12 @@
+import { coerceText as textOf } from '../core/coerce.ts';
 import { DASHBOARD_COMPILED_CSS } from '../core/compiled-css.generated.ts';
-import { formatMoney as money } from '../core/format-math.ts';
+import { formatMoney as money, formatSignedMoney as moneySigned } from '../core/format-math.ts';
 import type { BetlogMetaReport, ThrottleStatus } from './betlog-meta.ts';
 import { buildBrandCandidateReport } from './brand-candidates.ts';
 import { deriveAuditWindowSec } from './branded.ts';
 import type { ClvReport, PriceMovementRow } from './clv.ts';
 import type { CustomerAuditReport } from './customer-audit.ts';
+import type { DictionaryAuditReport } from './dictionary-audit.ts';
 import {
   APP_BRAND_VIEW,
   AUDIT_DOMAIN_BRANDING,
@@ -171,6 +173,7 @@ export interface HtmlReportData {
   profilingReport?: ProfilingReport;
   microstructureReport?: MicrostructureReport;
   betlogMetaReport?: BetlogMetaReport;
+  dictionaryAudit?: DictionaryAuditReport;
 }
 
 interface Cell {
@@ -189,19 +192,6 @@ interface TableHeader {
   label: string;
   numeric?: boolean;
   sortType?: 'text' | 'num';
-}
-
-function textOf(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  if (typeof value === 'string') return value;
-  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
-    return String(value);
-  }
-  try {
-    return JSON.stringify(value) ?? '';
-  } catch {
-    return '';
-  }
 }
 
 export function htmlEscape(value: unknown): string {
@@ -230,11 +220,6 @@ function getNumFormatter(digits: number): Intl.NumberFormat {
     NUM_FMT_CACHE.set(digits, fmt);
   }
   return fmt;
-}
-
-function moneySigned(value: number): string {
-  if (value > 0) return '+' + money(value);
-  return money(value);
 }
 
 function percent(value: number): string {
@@ -3308,6 +3293,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     profilingReport,
     microstructureReport,
     betlogMetaReport,
+    dictionaryAudit,
   } = outputs;
 
   const playerAlerts = playerScores.filter(
@@ -3452,6 +3438,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     '<a href="#predictions">Predictions</a>' +
     '<a href="#settlement">Settlement</a>' +
     '<a href="#clv">CLV</a>' +
+    (dictionaryAudit ? '<a href="#dictionary-audit">Dictionary</a>' : '') +
     (ppmReport ? '<a href="#gsbuilder" style="color:var(--watch)">gsBuilder</a>' : '') +
     '<a href="#issues">Issues</a>' +
     '<a href="dossiers/index.html" style="color:var(--accent)">gsLive Dossiers (' +
@@ -4526,6 +4513,8 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
           'microstructure_summary.json',
         ]
       : []),
+    'dictionary_audit.csv',
+    'dictionary_audit.json',
     ...(betlogMetaReport
       ? [
           'player_betlog_meta.csv',
@@ -4690,6 +4679,134 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     ' → ' +
     (summary.analysisTo?.slice(0, 10) ?? 'n/a');
   const sourceLabel = sanitizeDisplaySourcePath(summary.dataDir);
+
+  const dictionaryRows: TableRow[] = (dictionaryAudit?.rows ?? []).map((row) => ({
+    attrs: { 'data-status': row.status, 'data-scope': row.scope },
+    cells: [
+      cell(row.term),
+      cell(row.kind),
+      cell(row.scope),
+      cell(row.domains.length ? row.domains.join(', ') : 'global'),
+      cell(row.canonical || '—'),
+      cell(row.variants.length ? row.variants.join(' | ') : '—'),
+      cell(row.definedIn),
+      cell(row.status),
+      cell(row.note),
+    ],
+  }));
+
+  const dictionaryFilterGroup = (
+    attr: string,
+    entries: readonly { value: string; label: string; count: number }[],
+  ): string =>
+    '<div class="filter-group" data-filter-for="tbl-dictionary-audit" data-filter-attr="' +
+    attr +
+    '">' +
+    entries
+      .map(
+        (entry, idx) =>
+          '<button type="button" class="filter-btn' +
+          (idx === 0 ? ' active' : '') +
+          '" data-filter-val="' +
+          htmlEscape(entry.value) +
+          '" aria-pressed="' +
+          (idx === 0 ? 'true' : 'false') +
+          '">' +
+          htmlEscape(entry.label) +
+          ' (' +
+          entry.count +
+          ')</button>',
+      )
+      .join('') +
+    '</div>';
+
+  const dictionaryStatusOrder = [
+    'misdefined',
+    'conflict',
+    'missing',
+    'unsupported',
+    'domain-specific',
+    'canonical',
+  ] as const;
+  const dictionaryToolbar = dictionaryAudit
+    ? '<div class="toolbar">' +
+      '<input type="search" class="search-input" data-search-for="tbl-dictionary-audit" aria-label="Search dictionary terms, definitions and misdefinitions" placeholder="Search sport, league, market, period, channel, domain, brand, defined-in, status…">' +
+      dictionaryFilterGroup('data-status', [
+        { value: 'all', label: 'All statuses', count: dictionaryAudit.summary.totalRows },
+        ...dictionaryStatusOrder.map((status) => ({
+          value: status,
+          label: status,
+          count: dictionaryAudit.summary.byStatus[status],
+        })),
+      ]) +
+      dictionaryFilterGroup('data-scope', [
+        { value: 'all', label: 'All scopes', count: dictionaryAudit.summary.totalRows },
+        { value: 'global', label: 'Global', count: dictionaryAudit.summary.byScope.global },
+        { value: 'domain', label: 'Domain', count: dictionaryAudit.summary.byScope.domain },
+        { value: 'brand', label: 'Brand', count: dictionaryAudit.summary.byScope.brand },
+      ]) +
+      '<button type="button" class="export-btn" data-export-for="tbl-dictionary-audit" data-export-name="dictionary-audit.csv">Export visible CSV</button>' +
+      '<span class="row-count muted" aria-live="polite" data-count-for="tbl-dictionary-audit">Showing ' +
+      dictionaryAudit.summary.totalRows +
+      ' of ' +
+      dictionaryAudit.summary.totalRows +
+      '</span></div>'
+    : '';
+
+  const dictionarySection = dictionaryAudit
+    ? [
+        '<section id="dictionary-audit"><h2>Dictionary audit — global vs domain vs brand</h2>',
+        '<p class="section-desc">Search where sports, leagues, numeric markets, market kinds, periods, channels, domains and brands are defined — and where report surfaces disagree. ' +
+          'Global: Manager Tools server metadata (/live/data sports/leagues + marketTemplatesById) plus sport families, league compatibility, numeric market rules and period mapping. ' +
+          'Context: sport/league market-label overrides (leagueMarkets/sportOverrideMarkets) are intentional and shown as overrides, not conflicts. ' +
+          'Domain: channels, F402 wagerType codes, F402 pseudo-kinds and marketId scope; leagueId identity is lost when only subSport names are retained. ' +
+          'Brand: presentation tokens only (wordmark, emoji, accent, surface); brand never defines sport or market semantics.</p>',
+        '<div class="cards">' +
+          '<div class="card"><span class="card-label">Dictionary rows</span><b>' +
+          dictionaryAudit.summary.totalRows.toLocaleString('en-US') +
+          '</b><span class="card-sub">' +
+          dictionaryAudit.summary.byScope.global +
+          ' global · ' +
+          dictionaryAudit.summary.byScope.domain +
+          ' domain · ' +
+          dictionaryAudit.summary.byScope.brand +
+          ' brand</span></div>' +
+          '<div class="card card-warn"><span class="card-label">Misdefined</span><b>' +
+          dictionaryAudit.summary.byStatus.misdefined +
+          '</b><span class="card-sub">' +
+          dictionaryAudit.summary.byStatus.conflict +
+          ' conflicts · ' +
+          dictionaryAudit.summary.byStatus.missing +
+          ' missing</span></div>' +
+          '<div class="card"><span class="card-label">Unsupported observed</span><b>' +
+          dictionaryAudit.summary.byStatus.unsupported +
+          '</b><span class="card-sub">No registered score-based rule in the global market registry</span></div>' +
+          '<div class="card card-accent"><span class="card-label">Canonical</span><b>' +
+          dictionaryAudit.summary.byStatus.canonical +
+          '</b><span class="card-sub">' +
+          dictionaryAudit.summary.byStatus['domain-specific'] +
+          ' explicitly domain-scoped</span></div>' +
+          '</div>',
+        dictionaryToolbar,
+        renderTable(
+          'tbl-dictionary-audit',
+          [
+            { label: 'Term' },
+            { label: 'Kind' },
+            { label: 'Scope' },
+            { label: 'Domains' },
+            { label: 'Canonical' },
+            { label: 'Variants' },
+            { label: 'Defined in' },
+            { label: 'Status' },
+            { label: 'Note' },
+          ],
+          dictionaryRows,
+          { emptyText: 'No dictionary audit rows.' },
+        ),
+        '</section>',
+      ].join('')
+    : '';
 
   return pageShell('Betting Integrity & Pricing Audit', topbar, [
     '<header class="hero">',
@@ -6995,6 +7112,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     ),
     '</section>',
 
+    dictionarySection,
     '<section id="market-registry"><h2>Market registry</h2>',
     '<p class="muted">' +
       (marketRegistry

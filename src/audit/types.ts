@@ -108,8 +108,18 @@ export interface ReportingMetadata {
   eventsMetadata?: {
     sports?: Record<string, { n?: string }>;
     syntheticSports?: Record<string, { n?: string }>;
-    leagues?: Record<string, { n?: string; s?: number | string; platformSport?: string }>;
+    leagues?: Record<
+      string,
+      { n?: string; sn?: string; s?: number | string; platformSport?: string }
+    >;
   };
+  sportPeriods?: {
+    periods?: Record<string, Record<string, string>>;
+    periodNames?: Record<string, string>;
+  };
+  sportOverridePeriods?: { periods?: Record<string, Record<string, string>> };
+  leaguePeriods?: { periods?: Record<string, Record<string, string>> };
+  marketIdsByCategory?: Record<string, Array<number | string>>;
 }
 
 export type TicketSettlement =

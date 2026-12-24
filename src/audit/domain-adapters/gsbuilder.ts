@@ -136,7 +136,7 @@ export const gsbuilderAdapter = {
     commandDescription: 'gsBuilder (props, parlays & PPM) domain rollup & links',
     rollupTitle: 'gsBuilder (Props, Parlays & PPM) Domain',
     questionHintPattern: /\b(gsbuilder|gs-builder|gs_builder|builder|ppm|prematch|props?)\b/i,
-    subviewsHint: '/gsbuilder ev|medium|low|linked|chains|cobet|issues (alias /ppm)',
+    subviewsHint: '/gsbuilder ev|medium|low|linked|chains|cobet|issues (alias /builder)',
   },
   miniApp: {
     dossierIndexPath: '/reports/gsbuilder-dossiers/index.html',

@@ -1,5 +1,5 @@
 import { PPM_DOSSIER_COMPILED_CSS } from '../core/compiled-css.generated.ts';
-import { formatMoney as money } from '../core/format-math.ts';
+import { formatMoney as money, formatSignedMoney as moneySigned } from '../core/format-math.ts';
 import { AUDIT_DOMAINS, managerToolsBetHistoryUrl } from './domains.ts';
 import { htmlEscape, safeFileName } from './html.ts';
 import { round } from './math.ts';
@@ -34,11 +34,6 @@ function getNumFormatter(digits: number): Intl.NumberFormat {
     NUM_FMT_CACHE.set(digits, fmt);
   }
   return fmt;
-}
-
-function moneySigned(value: number): string {
-  if (value > 0) return '+' + money(value);
-  return money(value);
 }
 
 function percent(value: number): string {

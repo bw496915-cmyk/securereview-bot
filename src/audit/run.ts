@@ -381,6 +381,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
   };
 
   const outputs: AuditOutputs = {
+    metadata: loaded.metadata,
     summary,
     issues,
     playerScores,

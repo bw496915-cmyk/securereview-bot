@@ -15,6 +15,7 @@ import { buildBrandCandidateReport, writeBrandCoverageOutputs } from './brand-ca
 import type { ClvReport, ClvRow, PriceMovementRow } from './clv.ts';
 import { toCsv } from './csv.ts';
 import { type CustomerAuditReport, writeCustomerAuditOutputs } from './customer-audit.ts';
+import { buildDictionaryAudit, type DictionaryAuditReport } from './dictionary-audit.ts';
 import { getDomainAdapter } from './domains.ts';
 import type { AgentSummaryRow, PlayerEvidenceRow } from './evidence.ts';
 import { type Fantasy402Report, writeFantasy402Outputs } from './fantasy402.ts';
@@ -73,7 +74,13 @@ import type {
   SummaryReconciliationRow,
   SummaryReconciliationSummary,
 } from './summary-reconciliation.ts';
-import type { AuditIssue, AuditRunSummary, MarketScore, PlayerScore } from './types.ts';
+import type {
+  AuditIssue,
+  AuditRunSummary,
+  MarketScore,
+  PlayerScore,
+  ReportingMetadata,
+} from './types.ts';
 import { type WinnerBreakdownReport, writeWinnerBreakdownOutputs } from './winner-breakdowns.ts';
 
 export interface AuditOutputs {
@@ -121,6 +128,8 @@ export interface AuditOutputs {
   profilingReport?: ProfilingReport;
   microstructureReport?: MicrostructureReport;
   betlogMetaReport?: BetlogMetaReport;
+  dictionaryAudit?: DictionaryAuditReport;
+  metadata?: ReportingMetadata;
 }
 
 const ISSUE_COLUMNS: readonly (keyof AuditIssue)[] = [
@@ -1746,6 +1755,18 @@ function roundedRegistry(row: MarketRegistryRow): MarketRegistryRow {
   };
 }
 
+const DICTIONARY_AUDIT_COLUMNS = [
+  'term',
+  'kind',
+  'scope',
+  'domains',
+  'canonical',
+  'variants',
+  'definedIn',
+  'status',
+  'note',
+] as const;
+
 export async function writeAuditOutputs(outputs: AuditOutputs): Promise<void> {
   const {
     summary,
@@ -1800,6 +1821,22 @@ export async function writeAuditOutputs(outputs: AuditOutputs): Promise<void> {
     customerAuditReport: outputs.customerAuditReport ?? null,
     generatedAt: summary.generatedAt,
   });
+  const dictionaryAudit = buildDictionaryAudit({
+    generatedAt: summary.generatedAt,
+    metadata: outputs.metadata,
+    marketRegistry,
+    ppmReport,
+    marketScores,
+    playerScores,
+    winnerBreakdownReport: outputs.winnerBreakdownReport,
+    fantasy402Report: outputs.fantasy402Report,
+    profilingReport: outputs.profilingReport,
+  });
+  const dictionaryAuditCsvRows = dictionaryAudit.rows.map((row) => ({
+    ...row,
+    domains: row.domains.join('; '),
+    variants: row.variants.join('; '),
+  }));
   const playerRows = playerScores.map(roundedPlayer);
   const marketRows = marketScores.map(roundedMarket);
   const playerAlerts = playerRows.filter(
@@ -2094,6 +2131,14 @@ export async function writeAuditOutputs(outputs: AuditOutputs): Promise<void> {
       join(summary.outDir, 'market_registry_summary.json'),
       JSON.stringify(marketRegistry.summary, null, 2) + '\n',
     ),
+    writeTextAtomic(
+      join(summary.outDir, 'dictionary_audit.json'),
+      JSON.stringify(dictionaryAudit, null, 2) + '\n',
+    ),
+    writeTextAtomic(
+      join(summary.outDir, 'dictionary_audit.csv'),
+      toCsv(DICTIONARY_AUDIT_COLUMNS, dictionaryAuditCsvRows),
+    ),
     writeTextAtomic(join(summary.outDir, 'clv_report.csv'), toCsv(CLV_COLUMNS, clvRows)),
     writeTextAtomic(
       join(summary.outDir, 'clv_summary.json'),
@@ -2163,7 +2208,10 @@ export async function writeAuditOutputs(outputs: AuditOutputs): Promise<void> {
           ),
         ]
       : []),
-    writeTextAtomic(join(summary.outDir, 'index.html'), buildDashboardHtml(outputs)),
+    writeTextAtomic(
+      join(summary.outDir, 'index.html'),
+      buildDashboardHtml({ ...outputs, dictionaryAudit }),
+    ),
     ...(outputs.fantasy402Report
       ? [writeFantasy402Outputs(summary.outDir, outputs.fantasy402Report)]
       : []),

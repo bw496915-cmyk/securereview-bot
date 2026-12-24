@@ -110,10 +110,10 @@ export async function writeAuditRunDiff(
   outDir: string,
   options: { oldFileName?: string; newFileName?: string; context?: number } = {},
 ): Promise<AuditRunDiff> {
-  const [previousJson, currentJson] = await Promise.all([
-    readFile(previousSummaryPath, 'utf8'),
-    readFile(currentSummaryPath, 'utf8'),
-  ]);
+  const { previousJson, currentJson } = await Promise.allKeyed({
+    previousJson: readFile(previousSummaryPath, 'utf8'),
+    currentJson: readFile(currentSummaryPath, 'utf8'),
+  });
   const diff = diffAuditRunSummaries(previousJson, currentJson, {
     oldFileName: options.oldFileName ?? 'previous/run_summary.json',
     newFileName: options.newFileName ?? 'latest/run_summary.json',

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import {
   escapeHtmlBasic,
+  escapeHtmlFull,
   isPlainRecord as isRecord,
   toFiniteNumber as num,
 } from '../core/coerce.ts';
@@ -1109,7 +1110,7 @@ export function buildWinnerBreakdownsHtml(report: WinnerBreakdownReport): string
     : '';
 
   const dimOptions = WINNER_BREAKDOWN_DIMENSIONS.map(
-    (d) => `<option value="${esc(d)}">${esc(WINNER_DIMENSION_LABELS[d] ?? d)}</option>`,
+    (d) => `<option value="${escapeHtmlFull(d)}">${esc(WINNER_DIMENSION_LABELS[d] ?? d)}</option>`,
   ).join('');
 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
