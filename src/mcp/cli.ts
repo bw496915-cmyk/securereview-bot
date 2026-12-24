@@ -23,6 +23,7 @@ import {
   type ProbeTarget,
   runCloudflareConnectionAudit,
 } from './cloudflare-audit.ts';
+import { type CodeModeTarget, listCodeModeRecipes, runCodeModeRecipe } from './codemode.ts';
 import { findMcpServer, mcpStatusView, resolveMcpServers } from './registry.ts';
 import type { McpEnv, McpServerStatusView } from './types.ts';
 
@@ -53,6 +54,7 @@ export function mcpHelpText(): string {
     '  docs <query>                   Search Cloudflare Docs MCP (no token needed)',
     '  cf <subcmd> [arg]              Cloudflare MCP hub (status|tools|docs <q>|search <js>|exec <js>|audit)',
     '  portal <subcmd> [arg]          Cloudflare MCP Portal (list|tools|toggle <id>|untoggle <id>)',
+    '  codemode <list|run> [id]       Run typed read-only Code Mode recipes (portal.* / cf.*)',
     '  sportsdesk <op> [arg]          SportsDesk / BookDeskOps R2 Ops MCP (freshness|gslive|pending|agents|wagers|search|patterns|describe|r2)',
     '  audit [--json]                 Run cross-domain infra, DNS, Access & tunnel connection audit',
     '  help, --help                   Show this help',
@@ -451,6 +453,66 @@ export async function runMcpCli(
       err(formatCliError(error));
       return 1;
     }
+  }
+
+  if (command === 'codemode') {
+    const sub = (argv[1] ?? 'list').toLowerCase();
+    const rest = argv.slice(2);
+    const asJson = rest.some((a) => a.toLowerCase() === '--json');
+    const flagValue = (prefix: string): string | undefined => {
+      const hit = rest.find((a) => a.startsWith(prefix));
+      return hit ? hit.slice(prefix.length) : undefined;
+    };
+    if (sub === 'list') {
+      const rawTarget = flagValue('--target=')?.toLowerCase();
+      const target: CodeModeTarget | undefined =
+        rawTarget === 'portal' || rawTarget === 'cloudflare' ? rawTarget : undefined;
+      const recipes = listCodeModeRecipes(target).map((r) => ({
+        id: r.id,
+        target: r.target,
+        mode: r.mode,
+        readOnly: r.readOnly,
+        description: r.description,
+      }));
+      if (asJson) {
+        out(JSON.stringify(recipes, null, 2));
+      } else {
+        for (const r of recipes) {
+          out(`  ${r.id.padEnd(22)} [${r.target}/${r.mode}] ${r.description}`);
+        }
+      }
+      return 0;
+    }
+    if (sub === 'run') {
+      const recipeId = rest.find((a) => !a.startsWith('--'));
+      if (!recipeId) {
+        err(
+          'Usage: bun mcp-cli.ts codemode run <recipeId> [--query=...] [--name=...] [--limit=N] [--account=...] [--json]',
+        );
+        return 1;
+      }
+      const limitRaw = flagValue('--limit=');
+      const limit = limitRaw !== undefined ? Number(limitRaw) : undefined;
+      const result = await runCodeModeRecipe(
+        recipeId,
+        {
+          query: flagValue('--query='),
+          name: flagValue('--name='),
+          accountId: flagValue('--account='),
+          limit: limit !== undefined && Number.isFinite(limit) ? limit : undefined,
+        },
+        toolOptions,
+      );
+      if (!result.ok) {
+        err(result.error ?? `Code Mode recipe ${recipeId} failed`);
+        if (asJson) out(JSON.stringify(result, null, 2));
+        return 1;
+      }
+      out(JSON.stringify(asJson ? result : result.data, null, 2));
+      return 0;
+    }
+    err('Unknown codemode subcommand: ' + sub + ' (expected list|run)');
+    return 1;
   }
 
   err('Unknown MCP command: ' + command + '. Run "bun mcp-cli.ts --help".');
