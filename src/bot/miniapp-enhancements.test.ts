@@ -4,7 +4,9 @@ import { loadTestStore } from '../test-support/test-store.ts';
 import {
   buildLocalSessionCookie,
   createMiniAppFetchHandler,
+  normalizeBunServeIdleTimeout,
   readRequestCookie,
+  resolveBunServePort,
   startMiniAppServer,
 } from './webapp.ts';
 
@@ -14,6 +16,46 @@ const callbacks = {
   removeWatch: () => Promise.resolve([]),
   runAuditAndReload: () => Promise.resolve(),
 };
+
+describe('Bun.serve option normalization', () => {
+  test('resolves port precedence, random port 0, and clamps idleTimeout', () => {
+    expect(resolveBunServePort(undefined, {})).toBe(3000);
+    expect(
+      resolveBunServePort(undefined, { BUN_PORT: '4001', PORT: '4002', NODE_PORT: '4003' }),
+    ).toBe(4001);
+    expect(resolveBunServePort(undefined, { PORT: '4002', NODE_PORT: '4003' })).toBe(4002);
+    expect(resolveBunServePort(undefined, { NODE_PORT: '4003' })).toBe(4003);
+    expect(resolveBunServePort(0, { BUN_PORT: '4001' })).toBe(0);
+    expect(resolveBunServePort(8080, { BUN_PORT: '4001' })).toBe(8080);
+    expect(resolveBunServePort(undefined, { BUN_PORT: 'nope', PORT: '-1' })).toBe(3000);
+    expect(normalizeBunServeIdleTimeout(undefined)).toBe(30);
+    expect(normalizeBunServeIdleTimeout(0)).toBe(0);
+    expect(normalizeBunServeIdleTimeout(30)).toBe(30);
+    expect(normalizeBunServeIdleTimeout(999)).toBe(255);
+    expect(normalizeBunServeIdleTimeout(-5)).toBe(0);
+  });
+
+  test('rejects incompatible Bun.serve unix/http2/http3 option combinations', async () => {
+    const store = await loadTestStore();
+    expect(() =>
+      startMiniAppServer({
+        getStore: () => store,
+        ...callbacks,
+        port: 0,
+        unix: '/tmp/miniapp-test.sock',
+        http2: true,
+      }),
+    ).toThrow('Unix domain sockets cannot be combined');
+    expect(() =>
+      startMiniAppServer({
+        getStore: () => store,
+        ...callbacks,
+        port: 0,
+        http3: true,
+      }),
+    ).toThrow('HTTP/3 requires tls options');
+  });
+});
 
 describe('Mini App auth bootstrap, live UI and domain skew', () => {
   test('HTML ships auth gate/live UI and API accepts valid session cookies securely', async () => {

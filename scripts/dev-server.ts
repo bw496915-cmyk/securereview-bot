@@ -1,6 +1,7 @@
 import { type FSWatcher, watch } from 'node:fs';
 import { join, resolve } from 'node:path';
 
+import { getStaticAppLogoPng, getStaticFaviconIco } from '../src/audit/domain-art.ts';
 import statusPage from '../src/bot/status-page.html';
 import {
   type AuditBotStore,
@@ -8,7 +9,14 @@ import {
   loadWatchlist,
   saveWatchlist,
 } from '../src/bot/store.ts';
-import { buildLocalSessionCookie, createMiniAppFetchHandler } from '../src/bot/webapp.ts';
+import {
+  buildAllowedWebSocketOrigins,
+  buildLocalSessionCookie,
+  buildMiniAppManifest,
+  createMiniAppFetchHandler,
+  isAllowedWebSocketOrigin,
+  type MiniAppWsClientData,
+} from '../src/bot/webapp.ts';
 import { DASHBOARD_COMPILED_CSS } from '../src/core/compiled-css.generated.ts';
 import { buildBrandingShowcaseHtml } from './build-branding-showcase.ts';
 import { GENERATED_CSS_REL_PATH, renderCompiledCssModule } from './build-css.ts';
@@ -47,7 +55,7 @@ const NO_WATCH = process.argv.includes('--no-watch');
 const NO_RELOAD = process.argv.includes('--no-reload');
 
 interface DevGlobals {
-  __srDevServer?: Bun.Server<undefined>;
+  __srDevServer?: Bun.Server<MiniAppWsClientData>;
   __srDevStore?: AuditBotStore;
   __srDevWatchlist?: string[];
   __srDevApiKey?: string;
@@ -55,7 +63,7 @@ interface DevGlobals {
   __srDevClients?: Set<ReadableStreamDefaultController<Uint8Array>>;
   __srDevVersion?: number;
   __srDevReloadTimer?: ReturnType<typeof setTimeout>;
-  __srDevHandler?: (req: Request, server: Bun.Server<undefined>) => Promise<Response>;
+  __srDevHandler?: (req: Request, server: Bun.Server<MiniAppWsClientData>) => Promise<Response>;
 }
 
 const g = globalThis as typeof globalThis & DevGlobals;
@@ -235,6 +243,12 @@ const appFetch = createMiniAppFetchHandler({
   apiKey,
   getStore: () => g.__srDevStore!,
   getWatchlist: () => g.__srDevWatchlist ?? [],
+  getWsClientCount: () => g.__srDevServer?.pendingWebSockets ?? 0,
+  getPendingRequests: () => g.__srDevServer?.pendingRequests ?? 0,
+  getPendingWebSockets: () => g.__srDevServer?.pendingWebSockets ?? 0,
+  getAuditSubscriberCount: () => g.__srDevServer?.subscriberCount('audit') ?? 0,
+  getServerDevelopment: () => g.__srDevServer?.development ?? true,
+  getServerUrl: () => g.__srDevServer?.url.origin ?? null,
   addWatch: async (id) => {
     g.__srDevWatchlist = await saveWatchlist(getWatchlistPath(), [
       ...(g.__srDevWatchlist ?? []),
@@ -276,34 +290,155 @@ function patchDevCsp(headers: Headers): void {
   headers.set('content-security-policy', directives.join('; '));
 }
 
-const devHandler = async (req: Request, server: Bun.Server<undefined>): Promise<Response> => {
-  const url = new URL(req.url);
-  if (url.pathname === '/ws') {
-    if (server.upgrade(req)) {
-      return new Response(null, { status: 101 });
-    }
-    return new Response('WebSocket upgrade failed', { status: 400 });
-  }
-  if (url.pathname === '/__dev/events') {
-    let ctrl: ReadableStreamDefaultController<Uint8Array> | null = null;
-    const stream = new ReadableStream<Uint8Array>({
-      start(controller) {
-        ctrl = controller;
-        g.__srDevClients!.add(controller);
-        controller.enqueue(encoder.encode(`: connected v=${g.__srDevVersion}\n\n`));
-      },
-      cancel() {
-        if (ctrl) g.__srDevClients!.delete(ctrl);
-      },
-    });
-    return new Response(stream, {
+const BRANDING_SHOWCASE_PATH = resolve(
+  PROJECT_ROOT,
+  'docs',
+  'architecture',
+  'branding-showcase.html',
+);
+const MODULE_MAP_PATH = resolve(PROJECT_ROOT, 'docs', 'architecture', 'module-map.html');
+const STATIC_HTML_DOC_CSP =
+  "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'";
+
+function makeStaticBrandResponse(asset: {
+  bytes: Uint8Array;
+  contentType: string;
+  etag: string;
+}): Response {
+  return new Response(new Uint8Array(asset.bytes), {
+    headers: {
+      'content-type': asset.contentType,
+      'cache-control': 'public, max-age=86400, stale-while-revalidate=604800',
+      etag: asset.etag,
+      'x-content-type-options': 'nosniff',
+    },
+  });
+}
+
+function makeStaticHtmlFileResponse(filePath: string): Response {
+  return new Response(Bun.file(filePath), {
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'public, max-age=300',
+      'x-content-type-options': 'nosniff',
+      'content-security-policy': STATIC_HTML_DOC_CSP,
+    },
+  });
+}
+
+function buildDevRoutes() {
+  const staticLogoPng = getStaticAppLogoPng();
+  const staticFaviconIco = getStaticFaviconIco();
+  const allowedWsOrigins = buildAllowedWebSocketOrigins();
+  return {
+    '/status': statusPage,
+    '/health': new Response('OK', {
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
+    }),
+    '/ready': new Response('Ready', {
+      headers: { 'content-type': 'text/plain; charset=utf-8', 'x-ready': '1' },
+    }),
+    '/manifest.webmanifest': new Response(JSON.stringify(buildMiniAppManifest()), {
       headers: {
-        'content-type': 'text/event-stream; charset=utf-8',
-        'cache-control': 'no-cache, no-transform',
-        connection: 'keep-alive',
+        'content-type': 'application/manifest+json; charset=utf-8',
+        'cache-control': 'public, max-age=300',
+        'x-content-type-options': 'nosniff',
       },
-    });
-  }
+    }),
+    '/logo.png': makeStaticBrandResponse(staticLogoPng),
+    '/brand/logo.png': makeStaticBrandResponse(staticLogoPng),
+    '/apple-touch-icon.png': makeStaticBrandResponse(staticLogoPng),
+    '/favicon.ico': makeStaticBrandResponse(staticFaviconIco),
+    '/brand/showcase': NO_RELOAD
+      ? makeStaticHtmlFileResponse(BRANDING_SHOWCASE_PATH)
+      : (req: Request, server: Bun.Server<MiniAppWsClientData>) => g.__srDevHandler!(req, server),
+    '/architecture/module-map': NO_RELOAD
+      ? makeStaticHtmlFileResponse(MODULE_MAP_PATH)
+      : (req: Request, server: Bun.Server<MiniAppWsClientData>) => g.__srDevHandler!(req, server),
+    '/ws': (req: Request, server: Bun.Server<MiniAppWsClientData>) => {
+      if (!isAllowedWebSocketOrigin(req, allowedWsOrigins)) {
+        return new Response('Forbidden origin', { status: 403 });
+      }
+      const remoteIp = server.requestIP(req)?.address ?? '127.0.0.1';
+      if (server.upgrade(req, { data: { connectedAt: Date.now(), remoteIp } })) {
+        return undefined as unknown as Response;
+      }
+      return new Response('WebSocket upgrade failed', { status: 400 });
+    },
+    '/__dev/events': (req: Request, server: Bun.Server<MiniAppWsClientData>) => {
+      server.timeout(req, 0);
+      let ctrl: ReadableStreamDefaultController<Uint8Array> | null = null;
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          ctrl = controller;
+          g.__srDevClients!.add(controller);
+          controller.enqueue(encoder.encode(`: connected v=${g.__srDevVersion}\n\n`));
+        },
+        cancel() {
+          if (ctrl) g.__srDevClients!.delete(ctrl);
+        },
+      });
+      return new Response(stream, {
+        headers: {
+          'content-type': 'text/event-stream; charset=utf-8',
+          'cache-control': 'no-cache, no-transform',
+          connection: 'keep-alive',
+        },
+      });
+    },
+  };
+}
+
+const devWebsocket: Bun.WebSocketHandler<MiniAppWsClientData> = {
+  data: {} as MiniAppWsClientData,
+  idleTimeout: 120,
+  perMessageDeflate: true,
+  sendPings: true,
+  open(ws) {
+    ws.subscribe('audit');
+    ws.send(
+      JSON.stringify({
+        type: 'connected',
+        channel: 'audit',
+        subscriptions: [...ws.subscriptions],
+        clients: g.__srDevServer?.pendingWebSockets ?? 1,
+        auditSubscribers: g.__srDevServer?.subscriberCount('audit') ?? 1,
+        connectedAt: ws.data?.connectedAt ?? null,
+        serverTime: new Date().toISOString(),
+      }),
+    );
+  },
+  message(ws, message) {
+    try {
+      const parsed = JSON.parse(String(message)) as { type?: string };
+      if (parsed.type === 'ping') {
+        ws.send(JSON.stringify({ type: 'pong', serverTime: new Date().toISOString() }));
+      } else if (parsed.type === 'status') {
+        ws.send(
+          JSON.stringify({
+            type: 'status',
+            clients: g.__srDevServer?.pendingWebSockets ?? 1,
+            auditSubscribers: g.__srDevServer?.subscriberCount('audit') ?? 1,
+            pendingRequests: g.__srDevServer?.pendingRequests ?? 0,
+            connectedAt: ws.data?.connectedAt ?? null,
+            development: g.__srDevServer?.development ?? true,
+            serverUrl: g.__srDevServer?.url.origin ?? null,
+            subscriptions: [...ws.subscriptions],
+            serverTime: new Date().toISOString(),
+          }),
+        );
+      }
+    } catch {
+      // Ignore malformed dev ping.
+    }
+  },
+};
+
+const devHandler = async (
+  req: Request,
+  _server: Bun.Server<MiniAppWsClientData>,
+): Promise<Response> => {
+  const url = new URL(req.url);
 
   const wantsHtml =
     req.method === 'GET' &&
@@ -366,6 +501,14 @@ const devHandler = async (req: Request, server: Bun.Server<undefined>): Promise<
   return new Response(html, { status: res.status, headers });
 };
 
+function devServerError(error: unknown): Response {
+  console.error('[dev-server] unhandled request error:', error);
+  return new Response('Internal Server Error', {
+    status: 500,
+    headers: { 'content-type': 'text/plain; charset=utf-8' },
+  });
+}
+
 g.__srDevHandler = (req, server) => devHandler(req, server);
 setupWatchers();
 
@@ -374,45 +517,29 @@ if (!g.__srDevServer) {
     port: devPort,
     hostname: '127.0.0.1',
     development: true,
-    idleTimeout: 120,
-    routes: {
-      '/status': statusPage,
-    },
+    idleTimeout: 30,
+    routes: buildDevRoutes(),
     fetch(req, server) {
       return g.__srDevHandler!(req, server);
     },
-    websocket: {
-      open(ws) {
-        ws.subscribe('audit');
-        ws.send(
-          JSON.stringify({
-            type: 'connected',
-            channel: 'audit',
-            subscriptions: [...ws.subscriptions],
-            clients: 1,
-            serverTime: new Date().toISOString(),
-          }),
-        );
-      },
-      message(ws, message) {
-        try {
-          const parsed = JSON.parse(String(message)) as { type?: string };
-          if (parsed.type === 'ping') {
-            ws.send(JSON.stringify({ type: 'pong', serverTime: new Date().toISOString() }));
-          }
-        } catch {
-          // Ignore malformed dev ping.
-        }
-      },
-    },
+    error: devServerError,
+    websocket: devWebsocket,
   });
   console.log(
     `[dev-server] Bun UI dev server ready at http://127.0.0.1:${g.__srDevServer.port} (no Telegram bot/tunnel/lock)`,
   );
   console.log(
-    `[dev-server] Surfaces: /  |  /reports/index.html (live dashboard.css)  |  /brand/showcase  |  /status`,
+    `[dev-server] Surfaces: /  |  /health  |  /ready  |  /status  |  /architecture/module-map  |  /brand/showcase  |  /reports/index.html (live dashboard.css)`,
   );
 } else {
-  console.log(`[dev-server] Hot-reloaded handlers (v${g.__srDevVersion})`);
+  g.__srDevServer.reload({
+    routes: buildDevRoutes(),
+    fetch(req, server) {
+      return g.__srDevHandler!(req, server);
+    },
+    error: devServerError,
+    websocket: devWebsocket,
+  });
+  console.log(`[dev-server] Hot-reloaded routes, handlers & ws (v${g.__srDevVersion})`);
   scheduleReload('hmr');
 }

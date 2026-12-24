@@ -127,6 +127,7 @@ const mtPills = document.getElementById('mt-pills');
 const mtBody = document.getElementById('mt-body');
 const mcpPills = document.getElementById('mcp-pills');
 const mcpBody = document.getElementById('mcp-body');
+const telemetryPills = document.getElementById('server-telemetry-pills');
 
 if (envBadge) {
   envBadge.textContent = `mode: ${process.env.NODE_ENV ?? 'production'}`;
@@ -637,18 +638,88 @@ function renderTools(res: FetchOutcome<ToolsResponse>): boolean {
   return false;
 }
 
+interface ConnectionsResponse {
+  pendingRequests?: number;
+  pendingWebSockets?: number;
+  auditSubscribers?: number;
+  development?: boolean;
+  serverUrl?: string | null;
+}
+
+interface TelemetrySnapshot {
+  pendingRequests: number | null;
+  pendingWebSockets: number | null;
+  auditSubscribers: number | null;
+  development: boolean | null;
+  serverUrl: string | null;
+}
+
+const liveTelemetry: TelemetrySnapshot = {
+  pendingRequests: null,
+  pendingWebSockets: null,
+  auditSubscribers: null,
+  development: null,
+  serverUrl: null,
+};
+
+function renderServerTelemetry(patch?: Partial<TelemetrySnapshot>): void {
+  if (patch) {
+    if (patch.pendingRequests !== undefined) liveTelemetry.pendingRequests = patch.pendingRequests;
+    if (patch.pendingWebSockets !== undefined) {
+      liveTelemetry.pendingWebSockets = patch.pendingWebSockets;
+    }
+    if (patch.auditSubscribers !== undefined) {
+      liveTelemetry.auditSubscribers = patch.auditSubscribers;
+    }
+    if (patch.development !== undefined) liveTelemetry.development = patch.development;
+    if (patch.serverUrl !== undefined) liveTelemetry.serverUrl = patch.serverUrl;
+  }
+  if (!telemetryPills) return;
+  const pills = [
+    makePill(`Pending HTTP: ${fmtInt(liveTelemetry.pendingRequests)}`, 'info'),
+    makePill(
+      `WS Clients: ${fmtInt(liveTelemetry.pendingWebSockets)}`,
+      (liveTelemetry.pendingWebSockets ?? 0) > 0 ? 'success' : 'muted',
+    ),
+    makePill(
+      `Audit Subs: ${fmtInt(liveTelemetry.auditSubscribers)}`,
+      (liveTelemetry.auditSubscribers ?? 0) > 0 ? 'success' : 'muted',
+    ),
+  ];
+  if (typeof liveTelemetry.development === 'boolean') {
+    pills.push(
+      makePill(
+        liveTelemetry.development ? 'mode: dev' : 'mode: prod',
+        liveTelemetry.development ? 'info' : 'muted',
+      ),
+    );
+  }
+  telemetryPills.replaceChildren(...pills);
+}
+
 async function refreshPanels(): Promise<void> {
   if (dataBadge) {
     dataBadge.textContent = 'Refreshing…';
     dataBadge.setAttribute('data-state', 'info');
   }
-  const [domainsRes, invRes, mtStatusRes, mtContractRes, toolsRes] = await Promise.all([
+  const [domainsRes, invRes, mtStatusRes, mtContractRes, toolsRes, connRes] = await Promise.all([
     fetchApiJson<DomainsResponse>('/api/domains'),
     fetchApiJson<InventoryResponse>('/api/data-inventory'),
     fetchApiJson<MtStatusResponse>('/api/manager-tools?action=status'),
     fetchApiJson<MtContractResponse>('/api/manager-tools/contract?topic=channels'),
     fetchApiJson<ToolsResponse>('/api/tools'),
+    fetchApiJson<ConnectionsResponse>('/api/connections'),
   ]);
+
+  if (connRes.ok) {
+    renderServerTelemetry({
+      pendingRequests: connRes.data.pendingRequests ?? null,
+      pendingWebSockets: connRes.data.pendingWebSockets ?? null,
+      auditSubscribers: connRes.data.auditSubscribers ?? null,
+      development: typeof connRes.data.development === 'boolean' ? connRes.data.development : null,
+      serverUrl: connRes.data.serverUrl ?? null,
+    });
+  }
 
   const unauthFlags = [
     renderRollup(domainsRes),
@@ -736,7 +807,33 @@ function connectWs(): void {
     ws.send(JSON.stringify({ type: 'status' }));
   });
   ws.addEventListener('message', (ev) => {
-    appendLog(`[msg] ${String(ev.data)}`);
+    const raw = String(ev.data);
+    appendLog(`[msg] ${raw}`);
+    try {
+      const msg = JSON.parse(raw) as {
+        type?: string;
+        clients?: number;
+        auditSubscribers?: number;
+        pendingRequests?: number;
+        development?: boolean;
+        serverUrl?: string | null;
+      };
+      if (msg.type === 'connected' || msg.type === 'status') {
+        renderServerTelemetry({
+          ...(typeof msg.clients === 'number' ? { pendingWebSockets: msg.clients } : {}),
+          ...(typeof msg.auditSubscribers === 'number'
+            ? { auditSubscribers: msg.auditSubscribers }
+            : {}),
+          ...(typeof msg.pendingRequests === 'number'
+            ? { pendingRequests: msg.pendingRequests }
+            : {}),
+          ...(typeof msg.development === 'boolean' ? { development: msg.development } : {}),
+          ...(msg.serverUrl !== undefined ? { serverUrl: msg.serverUrl } : {}),
+        });
+      }
+    } catch {
+      // Non-JSON WS frame; keep raw log only.
+    }
   });
   ws.addEventListener('close', () => {
     const waitSec = Math.round(retryDelayMs / 1000);

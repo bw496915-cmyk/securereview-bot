@@ -432,9 +432,16 @@
       </section>
 
       <div class="card">
-        <h2 style="margin: 0 0 8px; font-size: 16px">
-          Live WebSocket (<code>/ws</code> + <code>ws.subscriptions</code>)
-        </h2>
+        <div class="card-head">
+          <h2 class="card-title">
+            Live WebSocket (<code>/ws</code> + <code>ws.subscriptions</code>)
+          </h2>
+          <div class="row" id="server-telemetry-pills">
+            <span class="pill" data-state="muted">Pending HTTP: —</span>
+            <span class="pill" data-state="muted">WS Clients: —</span>
+            <span class="pill" data-state="muted">Audit Subs: —</span>
+          </div>
+        </div>
         <pre id="ws-log">Connecting to /ws…</pre>
       </div>
     </main>

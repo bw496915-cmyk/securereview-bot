@@ -4,6 +4,8 @@ import { networkInterfaces } from 'node:os';
 import { normalize, resolve } from 'node:path';
 import { brotliCompressSync } from 'node:zlib';
 
+import type { Serve } from 'bun';
+
 import { AUDIT_TOOL_DEFINITIONS } from '../audit/audit-tool-definitions.ts';
 import {
   AuditToolInputError,
@@ -284,6 +286,25 @@ let moduleMapHtmlCache: {
   etag: string;
 } | null = null;
 
+const BRANDING_SHOWCASE_PATH = resolve(
+  import.meta.dirname,
+  '..',
+  '..',
+  'docs',
+  'architecture',
+  'branding-showcase.html',
+);
+const MODULE_MAP_PATH = resolve(
+  import.meta.dirname,
+  '..',
+  '..',
+  'docs',
+  'architecture',
+  'module-map.html',
+);
+const STATIC_HTML_DOC_CSP =
+  "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'";
+
 /** Lenient percent-decoder matching Bun's uri_component.rs behavior without throwing URIError. */
 function safeDecodeUriComponent(raw: string): string {
   if (!raw.includes('%')) return raw;
@@ -322,6 +343,124 @@ export function isLoopbackAddress(address: string | undefined | null): boolean {
   return isLoopbackIp(address);
 }
 
+/** Resolves Bun.serve's port precedence: explicit -> BUN_PORT -> PORT -> NODE_PORT -> 3000. */
+export function resolveBunServePort(
+  explicit?: number,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): number {
+  const parse = (value: unknown): number | null => {
+    if (value === undefined || value === null || value === '') return null;
+    const numeric = Number(value);
+    if (!Number.isInteger(numeric) || numeric < 0 || numeric > 65_535) return null;
+    return numeric;
+  };
+  const direct = parse(explicit);
+  if (direct !== null) return direct;
+  for (const key of ['BUN_PORT', 'PORT', 'NODE_PORT'] as const) {
+    const parsed = parse(env[key]);
+    if (parsed !== null) return parsed;
+  }
+  return 3000;
+}
+
+/** Normalizes Bun.serve idleTimeout: 0 disables, maximum 255 seconds. */
+export function normalizeBunServeIdleTimeout(seconds?: number, fallback = 30): number {
+  if (seconds === undefined || !Number.isFinite(seconds)) return fallback;
+  return Math.min(255, Math.max(0, Math.trunc(seconds)));
+}
+
+export interface MiniAppWsClientData {
+  connectedAt: number;
+  remoteIp: string;
+}
+
+/**
+ * Contextually types Bun.serve options with the WebSocket data shape while preserving
+ * literal route paths for Bun's route inference. This mirrors Bun's current
+ * `Serve.Options<YourType>` export-default typing pattern without the removed
+ * `Bun.serve<YourType>` generic.
+ */
+export function defineMiniAppServeOptions<const RoutePath extends string>(
+  options: Serve.Options<MiniAppWsClientData, RoutePath>,
+): Serve.Options<MiniAppWsClientData, RoutePath> {
+  return options;
+}
+
+/**
+ * Precomputes the static set of allowed WebSocket origins from environment config once at startup
+ * (empty values, wildcard `*`, `'null'`, and malformed URLs are ignored).
+ */
+export function buildAllowedWebSocketOrigins(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): ReadonlySet<string> {
+  const allowed = new Set<string>();
+  for (const raw of [
+    env.MINIAPP_ALLOWED_ORIGIN,
+    env.MINIAPP_PUBLIC_URL,
+    env.TELEGRAM_MINIAPP_URL,
+  ]) {
+    const trimmed = raw?.trim();
+    if (!trimmed || trimmed === '*') continue;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.origin !== 'null') allowed.add(parsed.origin);
+    } catch {
+      // Ignore malformed env origin values.
+    }
+  }
+  return allowed;
+}
+
+/**
+ * Validates the WebSocket `Origin` header before `server.upgrade()` to block CSWSH.
+ * Pass a precomputed `allowedOrigins` set from `buildAllowedWebSocketOrigins()` for zero
+ * per-request `Set` allocation while still matching dynamic `new URL(req.url).origin`.
+ * Non-browser clients without an `Origin` header are allowed (still gated by auth guard).
+ */
+export function isAllowedWebSocketOrigin(
+  req: Request,
+  allowedOrEnv?: ReadonlySet<string> | Readonly<Record<string, string | undefined>>,
+): boolean {
+  const rawOrigin = req.headers.get('origin')?.trim();
+  if (!rawOrigin) return true;
+  if (rawOrigin.toLowerCase() === 'null') return false;
+  let normalizedOrigin: string;
+  try {
+    const parsed = new URL(rawOrigin);
+    if (parsed.origin === 'null') return false;
+    normalizedOrigin = parsed.origin;
+  } catch {
+    return false;
+  }
+  const allowed = isReadonlyOriginSet(allowedOrEnv)
+    ? allowedOrEnv
+    : buildAllowedWebSocketOrigins(allowedOrEnv);
+  return allowed.has(normalizedOrigin) || normalizedOrigin === new URL(req.url).origin;
+}
+
+function isReadonlyOriginSet(
+  value: ReadonlySet<string> | Readonly<Record<string, string | undefined>> | undefined,
+): value is ReadonlySet<string> {
+  return value instanceof Set;
+}
+
+/** Loads optional TLS credentials from MINIAPP_TLS_CERT / MINIAPP_TLS_KEY (+ optional CA / passphrase). */
+export function resolveMiniAppTlsFromEnv(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): Bun.TLSOptions | undefined {
+  const certPath = env.MINIAPP_TLS_CERT?.trim();
+  const keyPath = env.MINIAPP_TLS_KEY?.trim();
+  if (!certPath || !keyPath) return undefined;
+  const caPath = env.MINIAPP_TLS_CA?.trim();
+  const passphrase = env.MINIAPP_TLS_PASSPHRASE;
+  return {
+    cert: Bun.file(certPath),
+    key: Bun.file(keyPath),
+    ...(caPath ? { ca: Bun.file(caPath) } : {}),
+    ...(passphrase ? { passphrase } : {}),
+  };
+}
+
 export interface MiniAppServerOptions {
   getStore: () => AuditBotStore;
   getWatchlist: () => string[];
@@ -343,11 +482,24 @@ export interface MiniAppServerOptions {
   mcpEnv?: McpEnv;
   mcpFetch?: typeof fetch;
   mcpTimeoutMs?: number;
-  port: number;
+  port?: number;
   hostname?: string;
+  /** Bun.serve idle timeout in seconds (0 disables, maximum 255). */
+  idleTimeout?: number;
+  /** Unix domain socket path. Overrides port/hostname when set. */
+  unix?: string;
+  /** TLS certificate/key options; required for http3 and used with http2. */
+  tls?: Serve.Options<MiniAppWsClientData>['tls'];
   /** Opt into Bun.serve experimental HTTP/2 (HTTP/1.1 remains available for WebSockets). */
   http2?: boolean;
+  /** Opt into Bun.serve experimental HTTP/3 over QUIC (requires tls and a TCP/UDP port). */
+  http3?: boolean;
   getWsClientCount?: () => number;
+  getPendingRequests?: () => number;
+  getPendingWebSockets?: () => number;
+  getAuditSubscriberCount?: () => number;
+  getServerDevelopment?: () => boolean;
+  getServerUrl?: () => string | null;
 }
 
 export type MiniAppFetchHandlerOptions = Omit<MiniAppServerOptions, 'port' | 'hostname'> & {
@@ -390,192 +542,57 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     return cookieKey || null;
   };
 
-  const inner = async (req: Request, routeParams?: MiniAppRouteParams): Promise<Response> => {
-    const url = new URL(req.url);
-    const pathname = url.pathname;
-    const store = options.getStore();
+  type RouteHandler = (req: Request, url: URL) => Response | Promise<Response>;
 
-    if (pathname === '/' || pathname === '/app' || pathname === '/index.html') {
-      return new Response(appHtml, {
-        headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
-      });
-    }
-
-    if (
-      pathname === '/logo.png' ||
-      pathname === '/brand/logo.png' ||
-      pathname === '/apple-touch-icon.png'
-    ) {
-      if (req.method !== 'GET' && req.method !== 'HEAD') {
-        return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
-      }
-      return brandImageResponse(
-        req,
-        getStaticAppLogoPng(),
-        'public, max-age=86400, stale-while-revalidate=604800',
-      );
-    }
-
-    if (pathname === '/favicon.ico') {
-      if (req.method !== 'GET' && req.method !== 'HEAD') {
-        return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
-      }
-      return brandImageResponse(
-        req,
-        getStaticFaviconIco(),
-        'public, max-age=86400, stale-while-revalidate=604800',
-      );
-    }
-
-    const iconMatch = /^\/brand\/icon(?:\.(png|webp|jpe?g))?$/i.exec(pathname);
-    if (iconMatch) {
-      if (req.method !== 'GET' && req.method !== 'HEAD') {
-        return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
-      }
-      const ext = (iconMatch[1] ?? '').toLowerCase();
-      const format = resolveBrandRequestFormat(url, ext);
-      if (!format) return json({ error: 'Invalid brand format' }, 400);
-      const icon = await renderAppIconImage({
-        format,
-        size: parseOptionalQueryNumber(url.searchParams.get('size')),
-      });
-      return brandImageResponse(req, icon);
-    }
-
-    if (pathname === '/brand/showcase') {
-      if (req.method !== 'GET' && req.method !== 'HEAD') {
-        return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
-      }
-      const showcasePath = resolve(
-        import.meta.dirname,
-        '..',
-        '..',
-        'docs',
-        'architecture',
-        'branding-showcase.html',
-      );
-      const showcaseStat = await stat(showcasePath).catch(() => null);
-      if (!showcaseStat?.isFile()) {
-        return json(
-          { error: 'Branding showcase missing — run bun run brand:map to generate it' },
-          404,
-        );
-      }
-      if (
-        !showcaseHtmlCache ||
-        showcaseHtmlCache.size !== showcaseStat.size ||
-        showcaseHtmlCache.mtimeMs !== showcaseStat.mtimeMs
-      ) {
-        const showcaseFile = Bun.file(showcasePath);
-        const bytes = await showcaseFile.bytes();
-        showcaseHtmlCache = {
-          size: showcaseStat.size,
-          mtimeMs: showcaseStat.mtimeMs,
-          bytes,
-          contentType: 'text/html; charset=utf-8',
-          etag: `"brand-showcase-${sha256Hex(bytes).slice(0, 24)}"`,
-        };
-      }
-      const baseHeaders = {
-        'x-content-type-options': 'nosniff',
-        'cache-control': 'public, max-age=300',
-        etag: showcaseHtmlCache.etag,
-      };
-      if (matchesIfNoneMatch(req.headers.get('if-none-match'), showcaseHtmlCache.etag)) {
-        return new Response(null, { status: 304, headers: baseHeaders });
-      }
-      return new Response(req.method === 'HEAD' ? null : new Uint8Array(showcaseHtmlCache.bytes), {
-        status: 200,
-        headers: {
-          ...baseHeaders,
-          'content-type': showcaseHtmlCache.contentType,
-          'content-security-policy':
-            "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'",
+  const handleMcpBookdeskOps: RouteHandler = async (_req, url) => {
+    const op = (url.searchParams.get('op') ?? 'freshness').trim().toLowerCase();
+    const q = (url.searchParams.get('q') ?? '').trim();
+    const limit = Math.max(1, Math.min(100, Number(url.searchParams.get('limit') ?? 20) || 20));
+    const toolSpec: Record<string, { tool: string; args: Record<string, unknown> }> = {
+      freshness: { tool: 'ops_freshness_summary', args: {} },
+      gslive: { tool: 'gslive_tally_summary', args: { includeCells: true } },
+      pending: {
+        tool: 'f402_pending_summary',
+        args: { limit, ...(q ? { sport: q.toUpperCase() } : {}) },
+      },
+      agents: { tool: 'agent_lookup', args: { limit, ...(q ? { query: q } : {}) } },
+      wagers: { tool: 'wager_query', args: { limit, ...(q ? { customerId: q } : {}) } },
+      search: { tool: 'wager_search', args: { limit, ...(q ? { customerId: q } : {}) } },
+      patterns: {
+        tool: 'customer_pattern_search',
+        args: { limit, ...(q ? { query: q } : {}) },
+      },
+      describe: { tool: 'wager_describe', args: {} },
+      r2: { tool: 'r2_list_reports', args: { limit, ...(q ? { prefix: q } : {}) } },
+    };
+    const spec = toolSpec[op];
+    if (!spec) {
+      return json(
+        {
+          error:
+            'Unknown op "' +
+            op +
+            '". Expected freshness|gslive|pending|agents|wagers|search|patterns|describe|r2',
         },
-      });
-    }
-
-    if (pathname === '/architecture/module-map') {
-      if (req.method !== 'GET' && req.method !== 'HEAD') {
-        return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
-      }
-      const moduleMapPath = resolve(
-        import.meta.dirname,
-        '..',
-        '..',
-        'docs',
-        'architecture',
-        'module-map.html',
+        400,
       );
-      const moduleMapStat = await stat(moduleMapPath).catch(() => null);
-      if (!moduleMapStat?.isFile()) {
-        return json({ error: 'Module map missing — run bun run map:modules to generate it' }, 404);
-      }
-      if (
-        !moduleMapHtmlCache ||
-        moduleMapHtmlCache.size !== moduleMapStat.size ||
-        moduleMapHtmlCache.mtimeMs !== moduleMapStat.mtimeMs
-      ) {
-        const moduleMapFile = Bun.file(moduleMapPath);
-        const bytes = await moduleMapFile.bytes();
-        moduleMapHtmlCache = {
-          size: moduleMapStat.size,
-          mtimeMs: moduleMapStat.mtimeMs,
-          bytes,
-          contentType: 'text/html; charset=utf-8',
-          etag: `"module-map-${sha256Hex(bytes).slice(0, 24)}"`,
-        };
-      }
-      const baseHeaders = {
-        'x-content-type-options': 'nosniff',
-        'cache-control': 'public, max-age=300',
-        etag: moduleMapHtmlCache.etag,
-      };
-      if (matchesIfNoneMatch(req.headers.get('if-none-match'), moduleMapHtmlCache.etag)) {
-        return new Response(null, { status: 304, headers: baseHeaders });
-      }
-      return new Response(req.method === 'HEAD' ? null : new Uint8Array(moduleMapHtmlCache.bytes), {
-        status: 200,
-        headers: {
-          ...baseHeaders,
-          'content-type': moduleMapHtmlCache.contentType,
-          'content-security-policy':
-            "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'",
-        },
-      });
     }
+    try {
+      const data = await callBookdeskOpsTool(spec.tool, spec.args, {
+        env: options.mcpEnv,
+        fetch: options.mcpFetch,
+        timeoutMs: options.mcpTimeoutMs ?? 15_000,
+      });
+      return json({ ok: true, op, tool: spec.tool, data });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return json({ error: message }, 502);
+    }
+  };
 
-    if (pathname === '/manifest.webmanifest') {
-      return new Response(JSON.stringify(buildMiniAppManifest()), {
-        headers: {
-          'content-type': 'application/manifest+json; charset=utf-8',
-          'cache-control': 'public, max-age=300',
-          'x-content-type-options': 'nosniff',
-        },
-      });
-    }
-
-    if (pathname.startsWith('/brand/domains/')) {
-      if (req.method !== 'GET' && req.method !== 'HEAD') {
-        return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
-      }
-      const parsed = parseDomainBadgePath(req.url);
-      if (!parsed) {
-        return new Response('Invalid domain badge path', { status: 400 });
-      }
-      const canonicalId = normalizeAuditDomain(parsed.domain) ?? parsed.domain;
-      const format = resolveBrandRequestFormat(url, parsed.ext ?? '');
-      if (!format) return json({ error: 'Invalid brand format' }, 400);
-      // renderDomainBadgeImage memoizes encoded bytes per domain/format/size. HEAD
-      // reuses those bytes for validators; brandImageResponse suppresses the body.
-      const rendered = await renderDomainBadgeImage(canonicalId, {
-        format,
-        size: parseOptionalQueryNumber(url.searchParams.get('size')),
-      });
-      if (!rendered) return json({ error: 'Unknown brand domain' }, 404);
-      return brandImageResponse(req, rendered);
-    }
-    if (pathname === '/api/connections') {
+  const exactGetRoutes: Record<string, RouteHandler> = {
+    '/api/connections': (_req, _url) => {
+      const store = options.getStore();
       const port = options.port ?? Number(process.env.MINIAPP_PORT ?? 8787);
       const hostname = options.hostname ?? process.env.MINIAPP_HOST?.trim() ?? '0.0.0.0';
       const lanUrls: string[] = [];
@@ -597,24 +614,29 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
           process.env.MINIAPP_PUBLIC_URL?.trim() || process.env.TELEGRAM_MINIAPP_URL?.trim() || '',
         websocketPath: '/ws',
         websocketClients: options.getWsClientCount?.() ?? 0,
+        pendingRequests: options.getPendingRequests?.() ?? 0,
+        pendingWebSockets: options.getPendingWebSockets?.() ?? 0,
+        auditSubscribers: options.getAuditSubscriberCount?.() ?? 0,
+        development: options.getServerDevelopment?.() ?? false,
+        serverUrl: options.getServerUrl?.() ?? null,
         http2: http2Enabled,
         apiKeyRequired: Boolean(apiKey),
         corsOrigin: process.env.MINIAPP_ALLOWED_ORIGIN?.trim() || '*',
         loadedAt: store.loadedAt,
         serverTime: new Date().toISOString(),
       });
-    }
-
-    if (pathname === '/api/health') {
+    },
+    '/api/health': (_req, _url) => {
+      const store = options.getStore();
       return json({
         ok: true,
         loadedAt: store.loadedAt,
         updatedAt: store.snapshotUpdatedAt,
         ppmDossiers: store.ppmSharps.length,
       });
-    }
-
-    if (pathname === '/api/export-bundle' && req.method === 'GET') {
+    },
+    '/api/export-bundle': async (_req, _url) => {
+      const store = options.getStore();
       const bundle = await buildAuditExportBundle(store);
       return new Response(new Uint8Array(bundle.bytes), {
         headers: {
@@ -624,9 +646,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
           'x-export-files': String(bundle.included.length),
         },
       });
-    }
-
-    if (pathname === '/api/domains') {
+    },
+    '/api/domains': (_req, _url) => {
+      const store = options.getStore();
       return json({
         updatedAt: store.snapshotUpdatedAt,
         loadedAt: store.loadedAt,
@@ -669,9 +691,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
           };
         }),
       });
-    }
-
-    if (pathname === '/api/brand-coverage' && req.method === 'GET') {
+    },
+    '/api/brand-coverage': async (_req, _url) => {
+      const store = options.getStore();
       const file = Bun.file(resolve(store.outDir, 'brand_coverage.json'));
       if (await file.exists()) {
         const parsed = (await file.json().catch(() => null)) as Record<string, unknown> | null;
@@ -690,9 +712,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         brands: [],
         note: 'Brand coverage not generated yet — run an audit first.',
       });
-    }
-
-    if (pathname === '/api/policy' && req.method === 'GET') {
+    },
+    '/api/policy': (_req, url) => {
+      const store = options.getStore();
       try {
         const profile = (url.searchParams.get('profile') ?? '').trim() || undefined;
         const simulate = (url.searchParams.get('simulate') ?? 'true').toLowerCase() !== 'false';
@@ -705,9 +727,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         if (error instanceof AuditToolInputError) return json({ error: message }, 400);
         return json({ error: message }, 500);
       }
-    }
-
-    if (pathname === '/api/mcp' && req.method === 'GET') {
+    },
+    '/api/mcp': async (_req, url) => {
+      const store = options.getStore();
       const shouldProbe =
         url.searchParams.get('probe') === '1' ||
         (url.searchParams.get('probe') ?? '').toLowerCase() === 'true';
@@ -734,9 +756,8 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
           probe: probes[idx],
         })),
       });
-    }
-
-    if (pathname === '/api/mcp/tools' && req.method === 'GET') {
+    },
+    '/api/mcp/tools': async (_req, url) => {
       const serverId = (url.searchParams.get('server') ?? '').trim();
       if (!serverId) return json({ error: 'Provide server query parameter' }, 400);
       const server = findMcpServer(serverId, options.mcpEnv);
@@ -751,129 +772,8 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         const message = error instanceof Error ? error.message : String(error);
         return json({ error: message }, 502);
       }
-    }
-
-    if (pathname === '/api/mcp/call' && req.method === 'POST') {
-      const body = (await req.json().catch(() => ({}))) as {
-        server?: unknown;
-        tool?: unknown;
-        arguments?: unknown;
-      };
-      const serverId = typeof body.server === 'string' ? body.server.trim() : '';
-      const toolName = typeof body.tool === 'string' ? body.tool.trim() : '';
-      if (!serverId || !toolName) {
-        return json({ error: 'Provide server and tool' }, 400);
-      }
-      const rawArgs = body.arguments;
-      if (
-        rawArgs !== undefined &&
-        (!rawArgs || typeof rawArgs !== 'object' || Array.isArray(rawArgs))
-      ) {
-        return json({ error: 'arguments must be a JSON object' }, 400);
-      }
-      const server = findMcpServer(serverId, options.mcpEnv);
-      if (!server) return json({ error: 'Unknown MCP server: ' + serverId }, 404);
-      try {
-        const result = await callMcpTool(
-          server,
-          toolName,
-          (rawArgs as Record<string, unknown> | undefined) ?? {},
-          {
-            fetch: options.mcpFetch,
-            timeoutMs: options.mcpTimeoutMs ?? 15_000,
-          },
-        );
-        const text = extractMcpText(result);
-        let data: unknown = result.structuredContent;
-        if (data === undefined && text) {
-          try {
-            data = JSON.parse(text) as unknown;
-          } catch {
-            data = text;
-          }
-        }
-        return json({
-          ok: !result.isError,
-          server: server.id,
-          tool: toolName,
-          isError: Boolean(result.isError),
-          data,
-          text,
-        });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        return json({ error: message }, 502);
-      }
-    }
-
-    if (pathname === '/api/mcp/docs' && req.method === 'POST') {
-      const body = (await req.json().catch(() => ({}))) as { query?: unknown };
-      const query = typeof body.query === 'string' ? body.query.trim() : '';
-      if (!query) return json({ error: 'Provide a search query' }, 400);
-      if (query.length > 500) return json({ error: 'Query too long (max 500 chars)' }, 400);
-      try {
-        const chunks = await searchCloudflareDocs(query, {
-          env: options.mcpEnv,
-          fetch: options.mcpFetch,
-          timeoutMs: options.mcpTimeoutMs ?? 12_000,
-        });
-        return json({ ok: true, query, chunks });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        return json({ error: message }, 502);
-      }
-    }
-
-    if (
-      (pathname === '/api/mcp/f402' || pathname === '/api/mcp/sportsdesk') &&
-      req.method === 'GET'
-    ) {
-      const op = (url.searchParams.get('op') ?? 'freshness').trim().toLowerCase();
-      const q = (url.searchParams.get('q') ?? '').trim();
-      const limit = Math.max(1, Math.min(100, Number(url.searchParams.get('limit') ?? 20) || 20));
-      const toolSpec: Record<string, { tool: string; args: Record<string, unknown> }> = {
-        freshness: { tool: 'ops_freshness_summary', args: {} },
-        gslive: { tool: 'gslive_tally_summary', args: { includeCells: true } },
-        pending: {
-          tool: 'f402_pending_summary',
-          args: { limit, ...(q ? { sport: q.toUpperCase() } : {}) },
-        },
-        agents: { tool: 'agent_lookup', args: { limit, ...(q ? { query: q } : {}) } },
-        wagers: { tool: 'wager_query', args: { limit, ...(q ? { customerId: q } : {}) } },
-        search: { tool: 'wager_search', args: { limit, ...(q ? { customerId: q } : {}) } },
-        patterns: {
-          tool: 'customer_pattern_search',
-          args: { limit, ...(q ? { query: q } : {}) },
-        },
-        describe: { tool: 'wager_describe', args: {} },
-        r2: { tool: 'r2_list_reports', args: { limit, ...(q ? { prefix: q } : {}) } },
-      };
-      const spec = toolSpec[op];
-      if (!spec) {
-        return json(
-          {
-            error:
-              'Unknown op "' +
-              op +
-              '". Expected freshness|gslive|pending|agents|wagers|search|patterns|describe|r2',
-          },
-          400,
-        );
-      }
-      try {
-        const data = await callBookdeskOpsTool(spec.tool, spec.args, {
-          env: options.mcpEnv,
-          fetch: options.mcpFetch,
-          timeoutMs: options.mcpTimeoutMs ?? 15_000,
-        });
-        return json({ ok: true, op, tool: spec.tool, data });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        return json({ error: message }, 502);
-      }
-    }
-
-    if (pathname === '/api/mcp/portal' && req.method === 'GET') {
+    },
+    '/api/mcp/portal': async (_req, url) => {
       const op = (url.searchParams.get('op') ?? 'list').trim().toLowerCase();
       try {
         if (op === 'tools') {
@@ -894,116 +794,12 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         const message = error instanceof Error ? error.message : String(error);
         return json({ error: message }, 502);
       }
-    }
-
-    if (pathname === '/api/mcp/portal/toggle' && req.method === 'POST') {
-      const body = (await req.json().catch(() => ({}))) as {
-        serverId?: unknown;
-        action?: unknown;
-      };
-      const serverId = typeof body.serverId === 'string' ? body.serverId.trim() : '';
-      const action = body.action === 'untoggle' ? 'untoggle' : 'toggle';
-      if (!serverId) return json({ error: 'Provide serverId' }, 400);
-      try {
-        const data = await togglePortalServer(serverId, action, {
-          env: options.mcpEnv,
-          fetch: options.mcpFetch,
-          timeoutMs: options.mcpTimeoutMs ?? 15_000,
-        });
-        return json({ ok: true, serverId, action, data });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        return json({ error: message }, 502);
-      }
-    }
-
-    if (pathname === '/api/mcp/audit' && req.method === 'POST') {
-      try {
-        const report = await runCloudflareConnectionAudit({
-          env: options.mcpEnv,
-          fetch: options.mcpFetch,
-          timeoutMs: options.mcpTimeoutMs ?? 8000,
-        });
-        applyConnectionAuditReport(store, report);
-        await writeFile(
-          defaultConnectionAuditReportPath(store.outDir),
-          JSON.stringify(report, null, 2) + '\n',
-          'utf8',
-        ).catch(() => {});
-        return json({ ok: true, report });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        return json({ error: message }, 502);
-      }
-    }
-
-    if (pathname === '/api/mcp/ask' && req.method === 'POST') {
-      const body = (await req.json().catch(() => ({}))) as {
-        repo?: unknown;
-        question?: unknown;
-      };
-      const repo = typeof body.repo === 'string' ? body.repo.trim() : '';
-      const question = typeof body.question === 'string' ? body.question.trim() : '';
-      if (!isValidRepoName(repo)) {
-        return json({ error: 'Provide repo as owner/name' }, 400);
-      }
-      if (!question) {
-        return json({ error: 'Provide a question' }, 400);
-      }
-      if (question.length > 2000) {
-        return json({ error: 'Question is too long (max 2000 characters)' }, 400);
-      }
-      try {
-        const answer = await askDeepWiki(repo, question, {
-          env: options.mcpEnv,
-          fetch: options.mcpFetch,
-          timeoutMs: options.mcpTimeoutMs,
-        });
-        return json({ ok: true, repo, question, answer, updatedAt: store.snapshotUpdatedAt });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        return json({ error: message }, 502);
-      }
-    }
-
-    if (pathname === '/api/tools' && req.method === 'GET') {
+    },
+    '/api/tools': (_req, _url) => {
       return json({ tools: AUDIT_TOOL_DEFINITIONS });
-    }
-
-    if (pathname === '/api/tools/call' && req.method === 'POST') {
-      const body = (await req.json().catch(() => ({}))) as {
-        name?: unknown;
-        arguments?: unknown;
-      };
-      const name = typeof body.name === 'string' ? body.name.trim() : '';
-      if (!name) return json({ error: 'Provide tool name' }, 400);
-      const rawArgs = body.arguments;
-      if (
-        rawArgs !== undefined &&
-        (!rawArgs || typeof rawArgs !== 'object' || Array.isArray(rawArgs))
-      ) {
-        return json({ error: 'arguments must be a JSON object' }, 400);
-      }
-      try {
-        const result = await callAuditTool(
-          name,
-          (rawArgs as Record<string, unknown> | undefined) ?? {},
-          {
-            store,
-            mcpEnv: options.mcpEnv,
-            fetch: options.mcpFetch,
-            routeBot: routeBotMessage,
-          },
-        );
-        return json({ ok: true, tool: name, result, loadedAt: store.loadedAt });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        if (error instanceof AuditToolInputError) return json({ error: message }, 400);
-        return json({ error: message }, 500);
-      }
-    }
-
-    if (pathname === '/api/summary') {
+    },
+    '/api/summary': async (_req, _url) => {
+      const store = options.getStore();
       const s = store.runSummary;
       const p = store.ppmSummary;
       const so = store.settlementSummary;
@@ -1088,9 +884,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         crossDomain: store.crossDomainSummary,
         profilingSummary: store.profilingSummary ?? null,
       });
-    }
-
-    if (pathname === '/api/fantasy402' && req.method === 'GET') {
+    },
+    '/api/fantasy402': (_req, url) => {
+      const store = options.getStore();
       const view = (url.searchParams.get('view') ?? 'overview').toLowerCase();
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       const writer = (url.searchParams.get('writer') ?? '').trim().toLowerCase();
@@ -1135,9 +931,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
             ? store.fantasy402Flags.slice(0, 40)
             : flags.slice(0, 100),
       });
-    }
-
-    if (pathname === '/api/winners' && req.method === 'GET') {
+    },
+    '/api/winners': (_req, url) => {
+      const store = options.getStore();
       const dimension = (url.searchParams.get('dimension') ?? 'subSport').trim();
       const domain = (url.searchParams.get('domain') ?? '').trim().toLowerCase();
       const ch = (url.searchParams.get('channel') ?? '').trim().toLowerCase();
@@ -1192,9 +988,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         summary: store.winnerBreakdownSummary,
         rows: rows.slice(0, limit),
       });
-    }
-
-    if (pathname === '/api/slices' && req.method === 'GET') {
+    },
+    '/api/slices': (_req, url) => {
+      const store = options.getStore();
       const dimension =
         (url.searchParams.get('dimension') ?? 'sport_period').trim() || 'sport_period';
       const rawDomain = (
@@ -1283,9 +1079,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         if (error instanceof AuditToolInputError) return json({ error: message }, 400);
         return json({ error: message }, 500);
       }
-    }
-
-    if (pathname === '/api/manager-tools' && req.method === 'GET') {
+    },
+    '/api/manager-tools': async (_req, url) => {
+      const store = options.getStore();
       const action = (url.searchParams.get('action') ?? 'status').trim().toLowerCase();
       const domain = (url.searchParams.get('domain') ?? 'all').trim().toLowerCase();
       const permissionKey = (url.searchParams.get('permissionKey') ?? '').trim();
@@ -1315,9 +1111,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         if (error instanceof AuditToolInputError) return json({ error: message }, 400);
         return json({ error: message }, 500);
       }
-    }
-
-    if (pathname === '/api/manager-tools/contract' && req.method === 'GET') {
+    },
+    '/api/manager-tools/contract': async (_req, url) => {
+      const store = options.getStore();
       const topic = (url.searchParams.get('topic') ?? 'all').trim().toLowerCase();
       const domain = (url.searchParams.get('domain') ?? 'all').trim().toLowerCase();
       const permissionKey = (url.searchParams.get('permissionKey') ?? '').trim();
@@ -1349,9 +1145,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         if (error instanceof AuditToolInputError) return json({ error: message }, 400);
         return json({ error: message }, 500);
       }
-    }
-
-    if (pathname === '/api/data-inventory' && req.method === 'GET') {
+    },
+    '/api/data-inventory': async (_req, url) => {
+      const store = options.getStore();
       const staleParam = url.searchParams.get('staleAfterHours')?.trim();
       const includeRollupParam = url.searchParams.get('includeRollup')?.trim();
       const includeSessionsParam = url.searchParams.get('includeSessions')?.trim();
@@ -1372,9 +1168,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         if (error instanceof AuditToolInputError) return json({ error: message }, 400);
         return json({ error: message }, 500);
       }
-    }
-
-    if (pathname === '/api/lookalikes' && req.method === 'GET') {
+    },
+    '/api/lookalikes': (_req, url) => {
+      const store = options.getStore();
       const anchor = (url.searchParams.get('anchor') ?? '').trim();
       const unflaggedOnly =
         (url.searchParams.get('unflaggedOnly') ?? 'true').toLowerCase() !== 'false';
@@ -1397,9 +1193,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
           limit,
         }),
       });
-    }
-
-    if (pathname === '/api/profiling' && req.method === 'GET') {
+    },
+    '/api/profiling': (_req, url) => {
+      const store = options.getStore();
       const idsRaw = (url.searchParams.get('ids') ?? '').trim();
       if (idsRaw) {
         try {
@@ -1445,32 +1241,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         limit,
         rows: rows.slice(offset, offset + limit),
       });
-    }
-
-    if (pathname.startsWith('/api/profile/') && req.method === 'GET') {
-      const rawId = (
-        routeParams?.id ?? safeDecodeUriComponent(pathname.slice('/api/profile/'.length))
-      ).trim();
-      if (!rawId) return json({ error: 'Missing player ID' }, 400);
-      if (hasInvalidRouteParamChars(rawId)) return json({ error: 'Invalid player ID' }, 400);
-      const includeSiblings =
-        (
-          url.searchParams.get('siblings') ??
-          url.searchParams.get('includeSiblings') ??
-          'true'
-        ).toLowerCase() !== 'false';
-      try {
-        const result = queryPlayerProfile(store, { playerId: rawId, includeSiblings });
-        if (!result.found) return json({ error: 'Player profile not found' }, 404);
-        return json({ updatedAt: store.snapshotUpdatedAt, ...result });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        if (error instanceof AuditToolInputError) return json({ error: message }, 400);
-        return json({ error: message }, 500);
-      }
-    }
-
-    if (pathname === '/api/customers' && req.method === 'GET') {
+    },
+    '/api/customers': (_req, url) => {
+      const store = options.getStore();
       const rule = (url.searchParams.get('rule') ?? '').trim().toLowerCase();
       const agent = (url.searchParams.get('agent') ?? '').trim().toLowerCase();
       const tier = (
@@ -1530,9 +1303,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
           .slice(offset, offset + limit)
           .map((r) => (policy ? { ...r, baselineTier: r.tier, policyTier: effTier(r) } : r)),
       });
-    }
-
-    if (pathname === '/api/cross-domain' && req.method === 'GET') {
+    },
+    '/api/cross-domain': (_req, url) => {
+      const store = options.getStore();
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       const connections = q
         ? store.crossDomainConnections.filter((r) =>
@@ -1546,9 +1319,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         connections: connections.slice(0, 150),
         infra: store.connectionAudit,
       });
-    }
-
-    if (pathname === '/api/actions') {
+    },
+    '/api/actions': (_req, url) => {
+      const store = options.getStore();
       const urgency = (url.searchParams.get('urgency') ?? 'all').toLowerCase();
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       const rows = store.traderActions.filter((a) => {
@@ -1557,40 +1330,40 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         return true;
       });
       return json({ total: rows.length, rows });
-    }
-
-    if (pathname === '/api/asymmetry') {
+    },
+    '/api/asymmetry': (_req, url) => {
+      const store = options.getStore();
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       const rows = q
         ? store.asymmetries.filter((r) => Object.values(r).join(' ').toLowerCase().includes(q))
         : store.asymmetries;
       return json({ total: rows.length, rows: rows.slice(0, 150) });
-    }
-
-    if (pathname === '/api/betlogs') {
+    },
+    '/api/betlogs': (_req, _url) => {
+      const store = options.getStore();
       return json({
         summary: store.betlogSummary,
         profiles: store.profileTemplates.slice(0, 50),
         slices: store.betlogSlices,
         deepEvents: store.betlogDeepEvents.slice(0, 80),
       });
-    }
-
-    if (pathname === '/api/micro') {
+    },
+    '/api/micro': (_req, _url) => {
+      const store = options.getStore();
       return json({
         players: store.playerMicrostructure.slice(0, 100),
         collarGroups: store.collarGroups,
       });
-    }
-
-    if (pathname === '/api/chains') {
+    },
+    '/api/chains': (_req, _url) => {
+      const store = options.getStore();
       return json({
         ppmChains: store.ppmCoBetChains,
         gsClusters: store.linkageClusters,
       });
-    }
-
-    if (pathname === '/api/cobet') {
+    },
+    '/api/cobet': (_req, url) => {
+      const store = options.getStore();
       const flt = (url.searchParams.get('filter') ?? 'all').toLowerCase();
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       const rows = store.ppmCoBetLinks.filter((r) => {
@@ -1616,9 +1389,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         return true;
       });
       return json({ total: rows.length, rows: rows.slice(0, 120) });
-    }
-
-    if (pathname === '/api/plays') {
+    },
+    '/api/plays': (_req, url) => {
+      const store = options.getStore();
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       const rows = store.ppmCoBetEvidence.filter((p) => {
         if (!q) return true;
@@ -1636,9 +1409,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         return hay.includes(q);
       });
       return json({ total: rows.length, rows: rows.slice(0, 150) });
-    }
-
-    if (pathname === '/api/profiles') {
+    },
+    '/api/profiles': (_req, url) => {
+      const store = options.getStore();
       const rawSource = (url.searchParams.get('source') ?? 'ppm').toLowerCase();
       const domain = normalizeAuditDomain(rawSource);
       const source = domain ?? rawSource;
@@ -1720,9 +1493,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         rows = rows.filter((r) => Object.values(r).join(' ').toLowerCase().includes(q));
       }
       return json({ total: rows.length, rows: rows.slice(0, 120) });
-    }
-
-    if (pathname === '/api/ip') {
+    },
+    '/api/ip': (_req, url) => {
+      const store = options.getStore();
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       const ppmDedicated = store.ppmCoBetLinks.filter(
         (r) =>
@@ -1740,17 +1513,17 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
           (!q || Object.values(e).join(' ').toLowerCase().includes(q)),
       );
       return json({ ppmDedicated, ppmRelay, gsDedicated });
-    }
-
-    if (pathname === '/api/ev') {
+    },
+    '/api/ev': (_req, _url) => {
+      const store = options.getStore();
       return json({
         markets: store.ppmMarkets.filter((m) => numVal(m.positiveEvLegs) > 0).slice(0, 25),
         events: store.ppmEvents.filter((e) => numVal(e.positiveEvLegs) > 0).slice(0, 25),
         pricingExceptions: store.pricingExceptions,
       });
-    }
-
-    if (pathname === '/api/issues') {
+    },
+    '/api/issues': (_req, url) => {
+      const store = options.getStore();
       const source = (url.searchParams.get('source') ?? 'gslive').toLowerCase();
       const domain = normalizeAuditDomain(source);
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
@@ -1766,9 +1539,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         ? base.filter((r) => Object.values(r).join(' ').toLowerCase().includes(q))
         : base;
       return json({ source: domain ?? source, total: rows.length, rows: rows.slice(0, 100) });
-    }
-
-    if (pathname === '/api/search') {
+    },
+    '/api/search': (_req, url) => {
+      const store = options.getStore();
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       if (!q) return json({ players: [], ipMatches: [], events: [] });
       const seen = new Set<string>();
@@ -1853,9 +1626,412 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         )
         .slice(0, 12);
       return json({ players, ipMatches: ipMatches.slice(0, 15), events });
-    }
+    },
+    '/api/watchlist': (_req, _url) => {
+      return json({ watchlist: options.getWatchlist() });
+    },
+    '/reports/latest.zip': (req, _url) => {
+      const store = options.getStore();
+      return serveAuditZip(req, store.outDir);
+    },
+    '/api/mcp/f402': handleMcpBookdeskOps,
+    '/api/mcp/sportsdesk': handleMcpBookdeskOps,
+  };
 
-    if (pathname.startsWith('/api/player/')) {
+  const exactPostRoutes: Record<string, RouteHandler> = {
+    '/api/mcp/call': async (req, _url) => {
+      const body = (await req.json().catch(() => ({}))) as {
+        server?: unknown;
+        tool?: unknown;
+        arguments?: unknown;
+      };
+      const serverId = typeof body.server === 'string' ? body.server.trim() : '';
+      const toolName = typeof body.tool === 'string' ? body.tool.trim() : '';
+      if (!serverId || !toolName) {
+        return json({ error: 'Provide server and tool' }, 400);
+      }
+      const rawArgs = body.arguments;
+      if (
+        rawArgs !== undefined &&
+        (!rawArgs || typeof rawArgs !== 'object' || Array.isArray(rawArgs))
+      ) {
+        return json({ error: 'arguments must be a JSON object' }, 400);
+      }
+      const server = findMcpServer(serverId, options.mcpEnv);
+      if (!server) return json({ error: 'Unknown MCP server: ' + serverId }, 404);
+      try {
+        const result = await callMcpTool(
+          server,
+          toolName,
+          (rawArgs as Record<string, unknown> | undefined) ?? {},
+          {
+            fetch: options.mcpFetch,
+            timeoutMs: options.mcpTimeoutMs ?? 15_000,
+          },
+        );
+        const text = extractMcpText(result);
+        let data: unknown = result.structuredContent;
+        if (data === undefined && text) {
+          try {
+            data = JSON.parse(text) as unknown;
+          } catch {
+            data = text;
+          }
+        }
+        return json({
+          ok: !result.isError,
+          server: server.id,
+          tool: toolName,
+          isError: Boolean(result.isError),
+          data,
+          text,
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return json({ error: message }, 502);
+      }
+    },
+    '/api/mcp/docs': async (req, _url) => {
+      const body = (await req.json().catch(() => ({}))) as { query?: unknown };
+      const query = typeof body.query === 'string' ? body.query.trim() : '';
+      if (!query) return json({ error: 'Provide a search query' }, 400);
+      if (query.length > 500) return json({ error: 'Query too long (max 500 chars)' }, 400);
+      try {
+        const chunks = await searchCloudflareDocs(query, {
+          env: options.mcpEnv,
+          fetch: options.mcpFetch,
+          timeoutMs: options.mcpTimeoutMs ?? 12_000,
+        });
+        return json({ ok: true, query, chunks });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return json({ error: message }, 502);
+      }
+    },
+    '/api/mcp/portal/toggle': async (req, _url) => {
+      const body = (await req.json().catch(() => ({}))) as {
+        serverId?: unknown;
+        action?: unknown;
+      };
+      const serverId = typeof body.serverId === 'string' ? body.serverId.trim() : '';
+      const action = body.action === 'untoggle' ? 'untoggle' : 'toggle';
+      if (!serverId) return json({ error: 'Provide serverId' }, 400);
+      try {
+        const data = await togglePortalServer(serverId, action, {
+          env: options.mcpEnv,
+          fetch: options.mcpFetch,
+          timeoutMs: options.mcpTimeoutMs ?? 15_000,
+        });
+        return json({ ok: true, serverId, action, data });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return json({ error: message }, 502);
+      }
+    },
+    '/api/mcp/audit': async (_req, _url) => {
+      const store = options.getStore();
+      try {
+        const report = await runCloudflareConnectionAudit({
+          env: options.mcpEnv,
+          fetch: options.mcpFetch,
+          timeoutMs: options.mcpTimeoutMs ?? 8000,
+        });
+        applyConnectionAuditReport(store, report);
+        await writeFile(
+          defaultConnectionAuditReportPath(store.outDir),
+          JSON.stringify(report, null, 2) + '\n',
+          'utf8',
+        ).catch(() => {});
+        return json({ ok: true, report });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return json({ error: message }, 502);
+      }
+    },
+    '/api/mcp/ask': async (req, _url) => {
+      const store = options.getStore();
+      const body = (await req.json().catch(() => ({}))) as {
+        repo?: unknown;
+        question?: unknown;
+      };
+      const repo = typeof body.repo === 'string' ? body.repo.trim() : '';
+      const question = typeof body.question === 'string' ? body.question.trim() : '';
+      if (!isValidRepoName(repo)) {
+        return json({ error: 'Provide repo as owner/name' }, 400);
+      }
+      if (!question) {
+        return json({ error: 'Provide a question' }, 400);
+      }
+      if (question.length > 2000) {
+        return json({ error: 'Question is too long (max 2000 characters)' }, 400);
+      }
+      try {
+        const answer = await askDeepWiki(repo, question, {
+          env: options.mcpEnv,
+          fetch: options.mcpFetch,
+          timeoutMs: options.mcpTimeoutMs,
+        });
+        return json({ ok: true, repo, question, answer, updatedAt: store.snapshotUpdatedAt });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return json({ error: message }, 502);
+      }
+    },
+    '/api/tools/call': async (req, _url) => {
+      const store = options.getStore();
+      const body = (await req.json().catch(() => ({}))) as {
+        name?: unknown;
+        arguments?: unknown;
+      };
+      const name = typeof body.name === 'string' ? body.name.trim() : '';
+      if (!name) return json({ error: 'Provide tool name' }, 400);
+      const rawArgs = body.arguments;
+      if (
+        rawArgs !== undefined &&
+        (!rawArgs || typeof rawArgs !== 'object' || Array.isArray(rawArgs))
+      ) {
+        return json({ error: 'arguments must be a JSON object' }, 400);
+      }
+      try {
+        const result = await callAuditTool(
+          name,
+          (rawArgs as Record<string, unknown> | undefined) ?? {},
+          {
+            store,
+            mcpEnv: options.mcpEnv,
+            fetch: options.mcpFetch,
+            routeBot: routeBotMessage,
+          },
+        );
+        return json({ ok: true, tool: name, result, loadedAt: store.loadedAt });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (error instanceof AuditToolInputError) return json({ error: message }, 400);
+        return json({ error: message }, 500);
+      }
+    },
+    '/api/watchlist': async (req, _url) => {
+      const body = (await req.json().catch(() => ({}))) as { id?: string };
+      if (!body.id?.trim()) return json({ error: 'Missing id' }, 400);
+      const watchlist = await options.addWatch(body.id.trim());
+      return json({ watchlist });
+    },
+    '/api/runaudit': async (_req, _url) => {
+      await options.runAuditAndReload();
+      return json({ ok: true, loadedAt: options.getStore().loadedAt });
+    },
+    '/api/fantasy402/refresh': async (_req, _url) => {
+      if (options.refreshFantasy402) {
+        await options.refreshFantasy402();
+      }
+      return json({
+        ok: true,
+        refreshed: Boolean(options.refreshFantasy402),
+        summary: options.getStore().fantasy402Summary,
+      });
+    },
+    '/api/customers/refresh': async (_req, _url) => {
+      if (options.refreshCustomerAudit) {
+        await options.refreshCustomerAudit();
+      }
+      return json({
+        ok: true,
+        refreshed: Boolean(options.refreshCustomerAudit),
+        summary: options.getStore().customerAuditSummary,
+      });
+    },
+  };
+
+  const handlers = {
+    handleHealth: (): Response => {
+      return new Response('OK', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    },
+    handleReady: (): Response => {
+      return new Response('Ready', {
+        headers: { 'content-type': 'text/plain; charset=utf-8', 'x-ready': '1' },
+      });
+    },
+    handleAppPage: (): Response => {
+      return new Response(appHtml, {
+        headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
+      });
+    },
+    handleLogoPng: (req: Request): Response => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
+      }
+      return brandImageResponse(
+        req,
+        getStaticAppLogoPng(),
+        'public, max-age=86400, stale-while-revalidate=604800',
+      );
+    },
+    handleFaviconIco: (req: Request): Response => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
+      }
+      return brandImageResponse(
+        req,
+        getStaticFaviconIco(),
+        'public, max-age=86400, stale-while-revalidate=604800',
+      );
+    },
+    handleManifest: (): Response => {
+      return new Response(JSON.stringify(buildMiniAppManifest()), {
+        headers: {
+          'content-type': 'application/manifest+json; charset=utf-8',
+          'cache-control': 'public, max-age=300',
+          'x-content-type-options': 'nosniff',
+        },
+      });
+    },
+    handleBrandIcon: async (req: Request, url: URL): Promise<Response> => {
+      const iconMatch = /^\/brand\/icon(?:\.(png|webp|jpe?g))?$/i.exec(url.pathname);
+      if (!iconMatch) return json({ error: 'Invalid brand icon path' }, 404);
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
+      }
+      const ext = (iconMatch[1] ?? '').toLowerCase();
+      const format = resolveBrandRequestFormat(url, ext);
+      if (!format) return json({ error: 'Invalid brand format' }, 400);
+      const icon = await renderAppIconImage({
+        format,
+        size: parseOptionalQueryNumber(url.searchParams.get('size')),
+      });
+      return brandImageResponse(req, icon);
+    },
+    handleBrandShowcase: async (req: Request): Promise<Response> => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
+      }
+      const showcasePath = BRANDING_SHOWCASE_PATH;
+      const showcaseStat = await stat(showcasePath).catch(() => null);
+      if (!showcaseStat?.isFile()) {
+        return json(
+          { error: 'Branding showcase missing — run bun run brand:map to generate it' },
+          404,
+        );
+      }
+      if (
+        !showcaseHtmlCache ||
+        showcaseHtmlCache.size !== showcaseStat.size ||
+        showcaseHtmlCache.mtimeMs !== showcaseStat.mtimeMs
+      ) {
+        const showcaseFile = Bun.file(showcasePath);
+        const bytes = await showcaseFile.bytes();
+        showcaseHtmlCache = {
+          size: showcaseStat.size,
+          mtimeMs: showcaseStat.mtimeMs,
+          bytes,
+          contentType: 'text/html; charset=utf-8',
+          etag: `"brand-showcase-${sha256Hex(bytes).slice(0, 24)}"`,
+        };
+      }
+      const baseHeaders = {
+        'x-content-type-options': 'nosniff',
+        'cache-control': 'public, max-age=300',
+        etag: showcaseHtmlCache.etag,
+      };
+      if (matchesIfNoneMatch(req.headers.get('if-none-match'), showcaseHtmlCache.etag)) {
+        return new Response(null, { status: 304, headers: baseHeaders });
+      }
+      return new Response(req.method === 'HEAD' ? null : new Uint8Array(showcaseHtmlCache.bytes), {
+        status: 200,
+        headers: {
+          ...baseHeaders,
+          'content-type': showcaseHtmlCache.contentType,
+          'content-security-policy': STATIC_HTML_DOC_CSP,
+        },
+      });
+    },
+    handleArchitectureModuleMap: async (req: Request): Promise<Response> => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
+      }
+      const moduleMapPath = MODULE_MAP_PATH;
+      const moduleMapStat = await stat(moduleMapPath).catch(() => null);
+      if (!moduleMapStat?.isFile()) {
+        return json({ error: 'Module map missing — run bun run map:modules to generate it' }, 404);
+      }
+      if (
+        !moduleMapHtmlCache ||
+        moduleMapHtmlCache.size !== moduleMapStat.size ||
+        moduleMapHtmlCache.mtimeMs !== moduleMapStat.mtimeMs
+      ) {
+        const moduleMapFile = Bun.file(moduleMapPath);
+        const bytes = await moduleMapFile.bytes();
+        moduleMapHtmlCache = {
+          size: moduleMapStat.size,
+          mtimeMs: moduleMapStat.mtimeMs,
+          bytes,
+          contentType: 'text/html; charset=utf-8',
+          etag: `"module-map-${sha256Hex(bytes).slice(0, 24)}"`,
+        };
+      }
+      const baseHeaders = {
+        'x-content-type-options': 'nosniff',
+        'cache-control': 'public, max-age=300',
+        etag: moduleMapHtmlCache.etag,
+      };
+      if (matchesIfNoneMatch(req.headers.get('if-none-match'), moduleMapHtmlCache.etag)) {
+        return new Response(null, { status: 304, headers: baseHeaders });
+      }
+      return new Response(req.method === 'HEAD' ? null : new Uint8Array(moduleMapHtmlCache.bytes), {
+        status: 200,
+        headers: {
+          ...baseHeaders,
+          'content-type': moduleMapHtmlCache.contentType,
+          'content-security-policy': STATIC_HTML_DOC_CSP,
+        },
+      });
+    },
+    handleBrandDomain: async (req: Request, url: URL): Promise<Response> => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
+      }
+      const parsed = parseDomainBadgePath(req.url);
+      if (!parsed) {
+        return new Response('Invalid domain badge path', { status: 400 });
+      }
+      const canonicalId = normalizeAuditDomain(parsed.domain) ?? parsed.domain;
+      const format = resolveBrandRequestFormat(url, parsed.ext ?? '');
+      if (!format) return json({ error: 'Invalid brand format' }, 400);
+      // renderDomainBadgeImage memoizes encoded bytes per domain/format/size. HEAD
+      // reuses those bytes for validators; brandImageResponse suppresses the body.
+      const rendered = await renderDomainBadgeImage(canonicalId, {
+        format,
+        size: parseOptionalQueryNumber(url.searchParams.get('size')),
+      });
+      if (!rendered) return json({ error: 'Unknown brand domain' }, 404);
+      return brandImageResponse(req, rendered);
+    },
+    handleApiProfileById: (_req: Request, url: URL, routeParams?: MiniAppRouteParams): Response => {
+      const store = options.getStore();
+      const pathname = url.pathname;
+      const rawId = (
+        routeParams?.id ?? safeDecodeUriComponent(pathname.slice('/api/profile/'.length))
+      ).trim();
+      if (!rawId) return json({ error: 'Missing player ID' }, 400);
+      if (hasInvalidRouteParamChars(rawId)) return json({ error: 'Invalid player ID' }, 400);
+      const includeSiblings =
+        (
+          url.searchParams.get('siblings') ??
+          url.searchParams.get('includeSiblings') ??
+          'true'
+        ).toLowerCase() !== 'false';
+      try {
+        const result = queryPlayerProfile(store, { playerId: rawId, includeSiblings });
+        if (!result.found) return json({ error: 'Player profile not found' }, 404);
+        return json({ updatedAt: store.snapshotUpdatedAt, ...result });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (error instanceof AuditToolInputError) return json({ error: message }, 400);
+        return json({ error: message }, 500);
+      }
+    },
+    handleApiPlayerById: (_req: Request, url: URL, routeParams?: MiniAppRouteParams): Response => {
+      const store = options.getStore();
+      const pathname = url.pathname;
       const rawId =
         routeParams?.id ?? safeDecodeUriComponent(pathname.slice('/api/player/'.length));
       if (hasInvalidRouteParamChars(rawId)) return json({ error: 'Invalid player ID' }, 400);
@@ -1981,59 +2157,22 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
           ? '/reports/gsbuilder-dossiers/' + encodeURIComponent(safeFileName(playerId) + '.html')
           : null,
       });
-    }
-
-    if (pathname === '/api/watchlist' && req.method === 'GET') {
-      return json({ watchlist: options.getWatchlist() });
-    }
-    if (pathname === '/api/watchlist' && req.method === 'POST') {
-      const body = (await req.json().catch(() => ({}))) as { id?: string };
-      if (!body.id?.trim()) return json({ error: 'Missing id' }, 400);
-      const watchlist = await options.addWatch(body.id.trim());
-      return json({ watchlist });
-    }
-    if (pathname.startsWith('/api/watchlist/') && req.method === 'DELETE') {
+    },
+    handleApiWatchlistDelete: async (
+      _req: Request,
+      url: URL,
+      routeParams?: MiniAppRouteParams,
+    ): Promise<Response> => {
+      const pathname = url.pathname;
       const id =
         routeParams?.id ?? safeDecodeUriComponent(pathname.slice('/api/watchlist/'.length));
       if (hasInvalidRouteParamChars(id)) return json({ error: 'Invalid watchlist ID' }, 400);
       const watchlist = await options.removeWatch(id);
       return json({ watchlist });
-    }
-
-    if (pathname === '/api/runaudit' && req.method === 'POST') {
-      await options.runAuditAndReload();
-      return json({ ok: true, loadedAt: options.getStore().loadedAt });
-    }
-
-    if (pathname === '/api/fantasy402/refresh' && req.method === 'POST') {
-      if (options.refreshFantasy402) {
-        await options.refreshFantasy402();
-      }
-      return json({
-        ok: true,
-        refreshed: Boolean(options.refreshFantasy402),
-        summary: options.getStore().fantasy402Summary,
-      });
-    }
-
-    if (pathname === '/api/customers/refresh' && req.method === 'POST') {
-      if (options.refreshCustomerAudit) {
-        await options.refreshCustomerAudit();
-      }
-      return json({
-        ok: true,
-        refreshed: Boolean(options.refreshCustomerAudit),
-        summary: options.getStore().customerAuditSummary,
-      });
-    }
-
-    // Serve cached multi-threaded Bun.Archive zip bundle with ETag / 304 support
-    if (pathname === '/reports/latest.zip' && req.method === 'GET') {
-      return serveAuditZip(req, store.outDir);
-    }
-
-    // Serve static report files safely under /reports/* from their canonical adapter directory.
-    if (pathname.startsWith('/reports/')) {
+    },
+    handleReportsFile: async (req: Request, url: URL): Promise<Response> => {
+      const store = options.getStore();
+      const pathname = url.pathname;
       const rawRel = safeDecodeUriComponent(pathname.slice('/reports/'.length));
       if (!isSafeRelativeReportPath(rawRel)) {
         return new Response('Not found', { status: 404 });
@@ -2135,6 +2274,58 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         });
       }
       return new Response(new Uint8Array(entry.raw), { headers: baseHeaders });
+    },
+  };
+
+  const inner = async (req: Request, routeParams?: MiniAppRouteParams): Promise<Response> => {
+    const url = new URL(req.url);
+    const pathname = url.pathname;
+
+    if (pathname === '/' || pathname === '/app' || pathname === '/index.html') {
+      return handlers.handleAppPage();
+    }
+    if (pathname === '/health') return handlers.handleHealth();
+    if (pathname === '/ready') return handlers.handleReady();
+    if (
+      pathname === '/logo.png' ||
+      pathname === '/brand/logo.png' ||
+      pathname === '/apple-touch-icon.png'
+    ) {
+      return handlers.handleLogoPng(req);
+    }
+    if (pathname === '/favicon.ico') return handlers.handleFaviconIco(req);
+    if (pathname === '/brand/showcase') return handlers.handleBrandShowcase(req);
+    if (pathname === '/architecture/module-map') return handlers.handleArchitectureModuleMap(req);
+    if (pathname === '/manifest.webmanifest') return handlers.handleManifest();
+    if (/^\/brand\/icon(?:\.(png|webp|jpe?g))?$/i.test(pathname)) {
+      return handlers.handleBrandIcon(req, url);
+    }
+    if (pathname.startsWith('/brand/domains/')) return handlers.handleBrandDomain(req, url);
+
+    if (req.method === 'GET') {
+      const getHandler = Object.hasOwn(exactGetRoutes, pathname)
+        ? exactGetRoutes[pathname]
+        : undefined;
+      if (getHandler) return getHandler(req, url);
+    }
+    if (req.method === 'POST') {
+      const postHandler = Object.hasOwn(exactPostRoutes, pathname)
+        ? exactPostRoutes[pathname]
+        : undefined;
+      if (postHandler) return postHandler(req, url);
+    }
+
+    if (pathname.startsWith('/api/profile/') && req.method === 'GET') {
+      return handlers.handleApiProfileById(req, url, routeParams);
+    }
+    if (pathname.startsWith('/api/player/')) {
+      return handlers.handleApiPlayerById(req, url, routeParams);
+    }
+    if (pathname.startsWith('/api/watchlist/') && req.method === 'DELETE') {
+      return handlers.handleApiWatchlistDelete(req, url, routeParams);
+    }
+    if (pathname.startsWith('/reports/')) {
+      return handlers.handleReportsFile(req, url);
     }
 
     return new Response('Not found', { status: 404 });
@@ -2162,7 +2353,18 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     return response;
   };
 
-  return { appHtml, corsHeaders, apiKey, expectedKeyBytes, extractMiniAppKey, inner, dispatch };
+  return {
+    appHtml,
+    corsHeaders,
+    apiKey,
+    expectedKeyBytes,
+    extractMiniAppKey,
+    exactGetRoutes,
+    exactPostRoutes,
+    handlers,
+    inner,
+    dispatch,
+  };
 }
 
 export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
@@ -2183,20 +2385,40 @@ export function broadcastMiniAppEvent(server: unknown, event: Record<string, unk
 
 export function startMiniAppServer(options: MiniAppServerOptions) {
   let wsClients = 0;
-  const hostname = options.hostname ?? process.env.MINIAPP_HOST?.trim() ?? '0.0.0.0';
+  const port = resolveBunServePort(options.port);
+  const hostname = options.hostname?.trim() || process.env.MINIAPP_HOST?.trim() || '0.0.0.0';
+  const idleTimeout = normalizeBunServeIdleTimeout(options.idleTimeout, 30);
   const apiKey =
     options.apiKey !== undefined
       ? options.apiKey.trim()
       : process.env.MINIAPP_API_KEY?.trim() || '';
   const http2Enabled = options.http2 ?? envFlagEnabled('MINIAPP_HTTP2');
+  const http3Enabled = options.http3 ?? envFlagEnabled('MINIAPP_HTTP3');
+  const tlsConfig = options.tls ?? resolveMiniAppTlsFromEnv();
+  if (options.unix && (tlsConfig || http2Enabled || http3Enabled)) {
+    throw new Error(
+      'Bun.serve Unix domain sockets cannot be combined with tls, http2, or http3 options',
+    );
+  }
+  if (http3Enabled && !tlsConfig) {
+    throw new Error('Bun.serve HTTP/3 requires tls options');
+  }
   let broadcastEvent: (payload: Record<string, unknown>) => void = () => {};
+  let serverRef: Bun.Server<MiniAppWsClientData> | null = null;
   let reloadStaticRoutes: () => void = () => {};
   const runtimeOptions: MiniAppFetchHandlerOptions = {
     ...options,
-    port: options.port,
+    port,
     hostname,
+    idleTimeout,
     http2: http2Enabled,
-    getWsClientCount: () => wsClients,
+    http3: http3Enabled,
+    getWsClientCount: () => serverRef?.pendingWebSockets ?? wsClients,
+    getPendingRequests: () => serverRef?.pendingRequests ?? 0,
+    getPendingWebSockets: () => serverRef?.pendingWebSockets ?? wsClients,
+    getAuditSubscriberCount: () => serverRef?.subscriberCount('audit') ?? 0,
+    getServerDevelopment: () => serverRef?.development ?? false,
+    getServerUrl: () => serverRef?.url.origin ?? null,
     runAuditAndReload: async () => {
       await options.runAuditAndReload();
       reportAssetCache.clear();
@@ -2231,11 +2453,19 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
       : {}),
   };
   const runtime = createMiniAppRuntime(runtimeOptions);
-  const { appHtml, corsHeaders, expectedKeyBytes, extractMiniAppKey, inner, dispatch } = runtime;
+  const {
+    appHtml,
+    corsHeaders,
+    expectedKeyBytes,
+    extractMiniAppKey,
+    exactGetRoutes,
+    exactPostRoutes,
+    handlers,
+  } = runtime;
   const maxRequestsEnv = Number(process.env.MINIAPP_RATE_LIMIT_MAX);
   const windowMsEnv = Number(process.env.MINIAPP_RATE_LIMIT_WINDOW_MS);
   const maxTrackedEnv = Number(process.env.MINIAPP_RATE_LIMIT_MAX_IPS);
-  const guard = createApiGuard<undefined>({
+  const guard = createApiGuard<MiniAppWsClientData>({
     apiKey,
     maxRequests:
       options.rateLimit?.maxRequests ??
@@ -2254,42 +2484,80 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
   const preflight = guard.createPreflightResponse();
   const methodNotAllowed = (allow: string) =>
     new Response(null, { status: 405, headers: { allow, ...corsHeaders } });
-  const guardedGet = guard.withApiGuard((req) => inner(req));
-  const guardedPost = guard.withApiGuard((req) => inner(req));
-  const getOnly = {
-    GET: guardedGet,
+  const applyCors = (res: Response): Response => {
+    for (const [key, value] of Object.entries(corsHeaders)) res.headers.set(key, value);
+    return res;
+  };
+  const directGetOnly = (
+    handler: (req: Request, url: URL) => Response | Promise<Response>,
+    opts?: { timeoutSec?: number },
+  ) => ({
+    GET: guard.withApiGuard((req, srv) => {
+      if (opts?.timeoutSec !== undefined) srv.timeout(req, opts.timeoutSec);
+      return handler(req, new URL(req.url));
+    }),
     OPTIONS: preflight,
     POST: methodNotAllowed('GET, OPTIONS'),
     PUT: methodNotAllowed('GET, OPTIONS'),
     PATCH: methodNotAllowed('GET, OPTIONS'),
     DELETE: methodNotAllowed('GET, OPTIONS'),
-  };
-  const guardedGetHead = {
-    GET: guardedGet,
-    HEAD: guardedGet,
-    OPTIONS: preflight,
-    POST: methodNotAllowed('GET, HEAD, OPTIONS'),
-    PUT: methodNotAllowed('GET, HEAD, OPTIONS'),
-    PATCH: methodNotAllowed('GET, HEAD, OPTIONS'),
-    DELETE: methodNotAllowed('GET, HEAD, OPTIONS'),
-  };
-  const publicGetHead = {
-    GET: (req: Request) => dispatch(req),
-    HEAD: (req: Request) => dispatch(req),
-    OPTIONS: preflight,
-    POST: methodNotAllowed('GET, HEAD, OPTIONS'),
-    PUT: methodNotAllowed('GET, HEAD, OPTIONS'),
-    PATCH: methodNotAllowed('GET, HEAD, OPTIONS'),
-    DELETE: methodNotAllowed('GET, HEAD, OPTIONS'),
-  };
-  const postOnly = {
-    POST: guardedPost,
+  });
+  const directPostOnly = (
+    handler: (req: Request, url: URL) => Response | Promise<Response>,
+    opts?: { timeoutSec?: number },
+  ) => ({
+    POST: guard.withApiGuard((req, srv) => {
+      if (opts?.timeoutSec !== undefined) srv.timeout(req, opts.timeoutSec);
+      return handler(req, new URL(req.url));
+    }),
     OPTIONS: preflight,
     GET: methodNotAllowed('POST, OPTIONS'),
     HEAD: methodNotAllowed('POST, OPTIONS'),
     PUT: methodNotAllowed('POST, OPTIONS'),
     PATCH: methodNotAllowed('POST, OPTIONS'),
     DELETE: methodNotAllowed('POST, OPTIONS'),
+  });
+  const makePublicGetHead = (
+    handler: (req: Request, url: URL) => Response | Promise<Response>,
+  ) => ({
+    GET: async (req: Request) => applyCors(await handler(req, new URL(req.url))),
+    HEAD: async (req: Request) => applyCors(await handler(req, new URL(req.url))),
+    OPTIONS: preflight,
+    POST: methodNotAllowed('GET, HEAD, OPTIONS'),
+    PUT: methodNotAllowed('GET, HEAD, OPTIONS'),
+    PATCH: methodNotAllowed('GET, HEAD, OPTIONS'),
+    DELETE: methodNotAllowed('GET, HEAD, OPTIONS'),
+  });
+  const makeStaticHtmlFileResponse = (filePath: string) =>
+    new Response(Bun.file(filePath), {
+      headers: {
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'public, max-age=300',
+        'x-content-type-options': 'nosniff',
+        'content-security-policy': STATIC_HTML_DOC_CSP,
+        ...corsHeaders,
+      },
+    });
+  const makeStaticHtmlFileRoute = (filePath: string) => ({
+    GET: makeStaticHtmlFileResponse(filePath),
+    HEAD: makeStaticHtmlFileResponse(filePath),
+    OPTIONS: preflight,
+    POST: methodNotAllowed('GET, HEAD, OPTIONS'),
+    PUT: methodNotAllowed('GET, HEAD, OPTIONS'),
+    PATCH: methodNotAllowed('GET, HEAD, OPTIONS'),
+    DELETE: methodNotAllowed('GET, HEAD, OPTIONS'),
+  });
+  const guardedReportsGet = guard.withApiGuard<'/reports/*'>((req) =>
+    handlers.handleReportsFile(req, new URL(req.url)),
+  );
+  const guardedReportsGetHead = {
+    GET: guardedReportsGet,
+    HEAD: guardedReportsGet,
+    OPTIONS: preflight,
+    POST: methodNotAllowed('GET, HEAD, OPTIONS'),
+    PUT: methodNotAllowed('GET, HEAD, OPTIONS'),
+    PATCH: methodNotAllowed('GET, HEAD, OPTIONS'),
+    DELETE: methodNotAllowed('GET, HEAD, OPTIONS'),
   };
   const makeStaticHtmlResponse = () =>
     new Response(appHtml, {
@@ -2299,7 +2567,7 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
         ...corsHeaders,
       },
     });
-  const isLocalLoopbackRequest = (req: Request, srv: Bun.Server<undefined>): boolean => {
+  const isLocalLoopbackRequest = (req: Request, srv: Bun.Server<MiniAppWsClientData>): boolean => {
     const clientAddress = srv.requestIP(req)?.address;
     const hostHeader = (req.headers.get('host') ?? '').trim().toLowerCase();
     const isLocalHost = /^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(hostHeader);
@@ -2332,23 +2600,22 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
     return new Request(req.url, { method: req.method, headers }) as Bun.BunRequest<'/reports/*'>;
   };
 
-  const serveAppPage = async (req: Request, srv: Bun.Server<undefined>): Promise<Response> => {
+  const serveAppPage = (req: Request, srv: Bun.Server<MiniAppWsClientData>): Response => {
+    const res = applyCors(handlers.handleAppPage());
     if (expectedKeyBytes.byteLength > 0 && isLocalLoopbackRequest(req, srv)) {
       const existing = readRequestCookie(req.headers.get('cookie'), LOCAL_SESSION_COOKIE);
-      const res = await dispatch(req);
       if (!verifyApiKey(existing, expectedKeyBytes)) {
         const headers = new Headers(res.headers);
         headers.append('set-cookie', buildLocalSessionCookie(apiKey).toString());
         return new Response(res.body, { status: res.status, headers });
       }
-      return res;
     }
-    return dispatch(req);
+    return res;
   };
 
   const serveReportPage = async (
     req: Bun.BunRequest<'/reports/*'>,
-    srv: Bun.Server<undefined>,
+    srv: Bun.Server<MiniAppWsClientData>,
   ): Promise<Response> => {
     const local = isLocalLoopbackRequest(req, srv);
     const accept = (req.headers.get('accept') ?? '').toLowerCase();
@@ -2358,13 +2625,13 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
     if (expectedKeyBytes.byteLength > 0 && local && isHtmlNavigation) {
       const supplied = extractMiniAppKey(req);
       if (!verifyApiKey(supplied, expectedKeyBytes)) {
-        const res = await guardedGetHead.GET(withLocalSessionRequest(req), srv);
+        const res = await guardedReportsGet(withLocalSessionRequest(req), srv);
         return withLocalSessionCookie(res);
       }
-      const res = await guardedGetHead.GET(req, srv);
+      const res = await guardedReportsGet(req, srv);
       return res.headers.has('set-cookie') ? res : withLocalSessionCookie(res);
     }
-    return guardedGetHead.GET(req, srv);
+    return guardedReportsGet(req, srv);
   };
 
   const makeStaticBrandResponse = (asset: {
@@ -2383,6 +2650,8 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
     });
   const staticLogoPng = getStaticAppLogoPng();
   const staticFaviconIco = getStaticFaviconIco();
+  const brandIconRoute = makePublicGetHead(handlers.handleBrandIcon);
+  const allowedWsOrigins = buildAllowedWebSocketOrigins();
 
   const buildRoutes = () => ({
     // Zero-allocation public static routes buffered in memory at startup
@@ -2392,6 +2661,13 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
     '/index.html': apiKey ? { GET: serveAppPage, OPTIONS: preflight } : makeStaticHtmlResponse(),
     '/health': new Response('OK', {
       headers: { 'content-type': 'text/plain; charset=utf-8', ...corsHeaders },
+    }),
+    '/ready': new Response('Ready', {
+      headers: {
+        'content-type': 'text/plain; charset=utf-8',
+        'x-ready': '1',
+        ...corsHeaders,
+      },
     }),
     '/manifest.webmanifest': new Response(JSON.stringify(buildMiniAppManifest()), {
       headers: {
@@ -2407,80 +2683,84 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
     '/favicon.ico': makeStaticBrandResponse(staticFaviconIco),
 
     // Guarded WebSocket upgrade route declared directly in Bun.serve routes
-    '/ws': (req: Request, srv: Bun.Server<undefined>) => {
+    '/ws': (req: Request, srv: Bun.Server<MiniAppWsClientData>) => {
+      if (!isAllowedWebSocketOrigin(req, allowedWsOrigins)) {
+        return Response.json({ error: 'Forbidden origin' }, { status: 403, headers: corsHeaders });
+      }
       const denied = guard.checkRequest(req, srv);
       if (denied) return denied;
-      if (srv.upgrade(req)) return undefined as unknown as Response;
+      const remoteIp = srv.requestIP(req)?.address ?? 'unknown';
+      if (
+        srv.upgrade(req, {
+          data: { connectedAt: Date.now(), remoteIp },
+        })
+      ) {
+        return undefined as unknown as Response;
+      }
       return new Response('WebSocket upgrade failed', { status: 400, headers: corsHeaders });
     },
 
-    // Public brand icons, showcase & SIMD-decoded :domain badge route
-    '/brand/icon': publicGetHead,
-    '/brand/icon.png': publicGetHead,
-    '/brand/icon.webp': publicGetHead,
-    '/brand/icon.jpg': publicGetHead,
-    '/brand/icon.jpeg': publicGetHead,
-    '/brand/showcase': publicGetHead,
-    '/architecture/module-map': publicGetHead,
-    '/brand/domains/:domain': {
-      GET: (req: Bun.BunRequest<'/brand/domains/:domain'>) => dispatch(req),
-      HEAD: (req: Bun.BunRequest<'/brand/domains/:domain'>) => dispatch(req),
-      OPTIONS: preflight,
-      POST: methodNotAllowed('GET, HEAD, OPTIONS'),
-      PUT: methodNotAllowed('GET, HEAD, OPTIONS'),
-      PATCH: methodNotAllowed('GET, HEAD, OPTIONS'),
-      DELETE: methodNotAllowed('GET, HEAD, OPTIONS'),
-    },
+    // Public brand icons, native Bun file routes for static HTML docs & SIMD-decoded :domain badge route
+    '/brand/icon': brandIconRoute,
+    '/brand/icon.png': brandIconRoute,
+    '/brand/icon.webp': brandIconRoute,
+    '/brand/icon.jpg': brandIconRoute,
+    '/brand/icon.jpeg': brandIconRoute,
+    '/brand/showcase': makeStaticHtmlFileRoute(BRANDING_SHOWCASE_PATH),
+    '/architecture/module-map': makeStaticHtmlFileRoute(MODULE_MAP_PATH),
+    '/brand/domains/:domain': makePublicGetHead(handlers.handleBrandDomain),
 
-    // Core, domain, policy, tools & analytics GET routes (rate-limited + constant-time API guard)
+    // Direct O(1) native Bun.serve routes (no double-dispatch through inner())
     '/status': statusPage,
-    '/api/connections': getOnly,
-    '/api/health': getOnly,
-    '/api/export-bundle': getOnly,
-    '/api/domains': getOnly,
-    '/api/brand-coverage': getOnly,
-    '/api/policy': getOnly,
-    '/api/tools': getOnly,
-    '/api/tools/call': postOnly,
-    '/api/summary': getOnly,
-    '/api/fantasy402': getOnly,
-    '/api/winners': getOnly,
-    '/api/slices': getOnly,
-    '/api/data-inventory': getOnly,
-    '/api/manager-tools': getOnly,
-    '/api/manager-tools/contract': getOnly,
-    '/api/lookalikes': getOnly,
-    '/api/profiling': getOnly,
-    '/api/customers': getOnly,
-    '/api/cross-domain': getOnly,
-    '/api/actions': getOnly,
-    '/api/asymmetry': getOnly,
-    '/api/betlogs': getOnly,
-    '/api/micro': getOnly,
-    '/api/chains': getOnly,
-    '/api/cobet': getOnly,
-    '/api/plays': getOnly,
-    '/api/profiles': getOnly,
-    '/api/ip': getOnly,
-    '/api/ev': getOnly,
-    '/api/issues': getOnly,
-    '/api/search': getOnly,
+    '/api/connections': directGetOnly(exactGetRoutes['/api/connections']!),
+    '/api/health': directGetOnly(exactGetRoutes['/api/health']!),
+    '/api/export-bundle': directGetOnly(exactGetRoutes['/api/export-bundle']!, { timeoutSec: 0 }),
+    '/api/domains': directGetOnly(exactGetRoutes['/api/domains']!),
+    '/api/brand-coverage': directGetOnly(exactGetRoutes['/api/brand-coverage']!),
+    '/api/policy': directGetOnly(exactGetRoutes['/api/policy']!),
+    '/api/tools': directGetOnly(exactGetRoutes['/api/tools']!),
+    '/api/tools/call': directPostOnly(exactPostRoutes['/api/tools/call']!),
+    '/api/summary': directGetOnly(exactGetRoutes['/api/summary']!),
+    '/api/fantasy402': directGetOnly(exactGetRoutes['/api/fantasy402']!),
+    '/api/winners': directGetOnly(exactGetRoutes['/api/winners']!),
+    '/api/slices': directGetOnly(exactGetRoutes['/api/slices']!),
+    '/api/data-inventory': directGetOnly(exactGetRoutes['/api/data-inventory']!),
+    '/api/manager-tools': directGetOnly(exactGetRoutes['/api/manager-tools']!),
+    '/api/manager-tools/contract': directGetOnly(exactGetRoutes['/api/manager-tools/contract']!),
+    '/api/lookalikes': directGetOnly(exactGetRoutes['/api/lookalikes']!),
+    '/api/profiling': directGetOnly(exactGetRoutes['/api/profiling']!),
+    '/api/customers': directGetOnly(exactGetRoutes['/api/customers']!),
+    '/api/cross-domain': directGetOnly(exactGetRoutes['/api/cross-domain']!),
+    '/api/actions': directGetOnly(exactGetRoutes['/api/actions']!),
+    '/api/asymmetry': directGetOnly(exactGetRoutes['/api/asymmetry']!),
+    '/api/betlogs': directGetOnly(exactGetRoutes['/api/betlogs']!),
+    '/api/micro': directGetOnly(exactGetRoutes['/api/micro']!),
+    '/api/chains': directGetOnly(exactGetRoutes['/api/chains']!),
+    '/api/cobet': directGetOnly(exactGetRoutes['/api/cobet']!),
+    '/api/plays': directGetOnly(exactGetRoutes['/api/plays']!),
+    '/api/profiles': directGetOnly(exactGetRoutes['/api/profiles']!),
+    '/api/ip': directGetOnly(exactGetRoutes['/api/ip']!),
+    '/api/ev': directGetOnly(exactGetRoutes['/api/ev']!),
+    '/api/issues': directGetOnly(exactGetRoutes['/api/issues']!),
+    '/api/search': directGetOnly(exactGetRoutes['/api/search']!),
 
-    // MCP routes
-    '/api/mcp': getOnly,
-    '/api/mcp/tools': getOnly,
-    '/api/mcp/portal': getOnly,
-    '/api/mcp/call': postOnly,
-    '/api/mcp/docs': postOnly,
-    '/api/mcp/f402': postOnly,
-    '/api/mcp/sportsdesk': postOnly,
-    '/api/mcp/portal/toggle': postOnly,
-    '/api/mcp/audit': postOnly,
-    '/api/mcp/ask': postOnly,
+    // MCP routes (note: f402/sportsdesk are GET per handler contract & client UI)
+    '/api/mcp': directGetOnly(exactGetRoutes['/api/mcp']!),
+    '/api/mcp/tools': directGetOnly(exactGetRoutes['/api/mcp/tools']!),
+    '/api/mcp/portal': directGetOnly(exactGetRoutes['/api/mcp/portal']!),
+    '/api/mcp/f402': directGetOnly(exactGetRoutes['/api/mcp/f402']!),
+    '/api/mcp/sportsdesk': directGetOnly(exactGetRoutes['/api/mcp/sportsdesk']!),
+    '/api/mcp/call': directPostOnly(exactPostRoutes['/api/mcp/call']!),
+    '/api/mcp/docs': directPostOnly(exactPostRoutes['/api/mcp/docs']!),
+    '/api/mcp/portal/toggle': directPostOnly(exactPostRoutes['/api/mcp/portal/toggle']!),
+    '/api/mcp/audit': directPostOnly(exactPostRoutes['/api/mcp/audit']!),
+    '/api/mcp/ask': directPostOnly(exactPostRoutes['/api/mcp/ask']!),
 
     // Parameterized routes using Bun's native SIMD uri_component.rs decoder + typed guard
     '/api/profile/:id': {
-      GET: guard.withApiGuard<'/api/profile/:id'>((req) => inner(req, { id: req.params.id })),
+      GET: guard.withApiGuard<'/api/profile/:id'>((req) =>
+        handlers.handleApiProfileById(req, new URL(req.url), { id: req.params.id }),
+      ),
       OPTIONS: preflight,
       POST: methodNotAllowed('GET, OPTIONS'),
       PUT: methodNotAllowed('GET, OPTIONS'),
@@ -2488,7 +2768,9 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
       DELETE: methodNotAllowed('GET, OPTIONS'),
     },
     '/api/player/:id': {
-      GET: guard.withApiGuard<'/api/player/:id'>((req) => inner(req, { id: req.params.id })),
+      GET: guard.withApiGuard<'/api/player/:id'>((req) =>
+        handlers.handleApiPlayerById(req, new URL(req.url), { id: req.params.id }),
+      ),
       OPTIONS: preflight,
       POST: methodNotAllowed('GET, OPTIONS'),
       PUT: methodNotAllowed('GET, OPTIONS'),
@@ -2496,15 +2778,17 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
       DELETE: methodNotAllowed('GET, OPTIONS'),
     },
     '/api/watchlist': {
-      GET: guardedGet,
-      POST: guardedPost,
+      GET: guard.withApiGuard((req) => exactGetRoutes['/api/watchlist']!(req, new URL(req.url))),
+      POST: guard.withApiGuard((req) => exactPostRoutes['/api/watchlist']!(req, new URL(req.url))),
       OPTIONS: preflight,
       PUT: methodNotAllowed('GET, POST, OPTIONS'),
       PATCH: methodNotAllowed('GET, POST, OPTIONS'),
       DELETE: methodNotAllowed('GET, POST, OPTIONS'),
     },
     '/api/watchlist/:id': {
-      DELETE: guard.withApiGuard<'/api/watchlist/:id'>((req) => inner(req, { id: req.params.id })),
+      DELETE: guard.withApiGuard<'/api/watchlist/:id'>((req) =>
+        handlers.handleApiWatchlistDelete(req, new URL(req.url), { id: req.params.id }),
+      ),
       OPTIONS: preflight,
       GET: methodNotAllowed('DELETE, OPTIONS'),
       POST: methodNotAllowed('DELETE, OPTIONS'),
@@ -2512,123 +2796,158 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
       PATCH: methodNotAllowed('DELETE, OPTIONS'),
     },
 
-    // Action & refresh POST routes
-    '/api/runaudit': postOnly,
-    '/api/fantasy402/refresh': postOnly,
-    '/api/customers/refresh': postOnly,
+    // Action & refresh POST routes (disable idle timeout for long-running refreshes)
+    '/api/runaudit': directPostOnly(exactPostRoutes['/api/runaudit']!, { timeoutSec: 0 }),
+    '/api/fantasy402/refresh': directPostOnly(exactPostRoutes['/api/fantasy402/refresh']!, {
+      timeoutSec: 0,
+    }),
+    '/api/customers/refresh': directPostOnly(exactPostRoutes['/api/customers/refresh']!, {
+      timeoutSec: 0,
+    }),
 
     // Intentional exact override over /reports/* wildcard: streams cached Bun.Archive zip bundle
-    '/reports/latest.zip': getOnly,
-    // Guarded wildcard static reports (blocks dotfiles, streams >=2MB & Range requests via Bun.file)
+    '/reports/latest.zip': directGetOnly(exactGetRoutes['/reports/latest.zip']!, { timeoutSec: 0 }),
+    // Guarded wildcard static reports (kept guarded instead of { dir } on Windows for auth + dotfile safety)
     '/reports/*': {
-      ...guardedGetHead,
+      ...guardedReportsGetHead,
       GET: serveReportPage,
       HEAD: serveReportPage,
     },
   });
 
-  const httpServer = Bun.serve({
-    port: options.port,
-    hostname,
-    idleTimeout: 120,
-    ...(http2Enabled ? { http2: true } : {}),
-    routes: buildRoutes(),
-    fetch(req) {
-      if (req.method === 'OPTIONS') {
-        return new Response(null, { status: 204, headers: corsHeaders });
-      }
-      return Response.json({ error: 'Not Found' }, { status: 404, headers: corsHeaders });
-    },
-    websocket: {
-      idleTimeout: 120,
-      maxPayloadLength: 64 * 1024,
-      backpressureLimit: 256 * 1024,
-      closeOnBackpressureLimit: false,
-      open(ws) {
-        wsClients += 1;
-        ws.subscribe('audit');
-        const status = ws.send(
-          JSON.stringify({
-            type: 'connected',
-            channel: 'audit',
-            subscriptions: [...ws.subscriptions],
-            clients: wsClients,
-            serverTime: new Date().toISOString(),
+  const httpServer = Bun.serve(
+    defineMiniAppServeOptions({
+      ...(options.unix
+        ? { unix: options.unix }
+        : {
+            port,
+            hostname,
+            ...(tlsConfig ? { tls: tlsConfig } : {}),
+            ...(http2Enabled ? { http2: true } : {}),
+            ...(http3Enabled ? { http3: true } : {}),
           }),
-        );
-        if (status === -1) ws.pause();
+      idleTimeout,
+      routes: buildRoutes(),
+      fetch(req) {
+        if (req.method === 'OPTIONS') {
+          return new Response(null, { status: 204, headers: corsHeaders });
+        }
+        return Response.json({ error: 'Not Found' }, { status: 404, headers: corsHeaders });
       },
-      message(ws, message) {
-        const reply = (body: Record<string, unknown>): void => {
-          const status = ws.send(JSON.stringify(body));
+      error(error) {
+        const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
+        console.error('[miniapp-http] unhandled request error:', message);
+        return new Response('Internal Server Error', {
+          status: 500,
+          headers: { 'content-type': 'text/plain; charset=utf-8', ...corsHeaders },
+        });
+      },
+      websocket: {
+        data: {} as MiniAppWsClientData,
+        idleTimeout: 120,
+        perMessageDeflate: true,
+        sendPings: true,
+        maxPayloadLength: 64 * 1024,
+        backpressureLimit: 256 * 1024,
+        closeOnBackpressureLimit: false,
+        open(ws) {
+          wsClients += 1;
+          ws.subscribe('audit');
+          const status = ws.send(
+            JSON.stringify({
+              type: 'connected',
+              channel: 'audit',
+              subscriptions: [...ws.subscriptions],
+              clients: serverRef?.pendingWebSockets ?? wsClients,
+              auditSubscribers: serverRef?.subscriberCount('audit') ?? 0,
+              connectedAt: ws.data?.connectedAt ?? null,
+              development: serverRef?.development ?? false,
+              serverUrl: serverRef?.url.origin ?? null,
+              serverTime: new Date().toISOString(),
+            }),
+          );
           if (status === -1) ws.pause();
-        };
-        let parsed: unknown;
-        try {
-          parsed = JSON.parse(String(message));
-        } catch {
-          reply({ type: 'error', error: 'invalid_json' });
-          return;
-        }
-        const payload =
-          parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
-        const type = typeof payload.type === 'string' ? payload.type : '';
-        if (type === 'ping') {
-          reply({ type: 'pong', serverTime: new Date().toISOString() });
-          return;
-        }
-        if (type === 'status') {
-          reply({
-            type: 'status',
-            clients: wsClients,
-            subscriptions: [...ws.subscriptions],
-            serverTime: new Date().toISOString(),
-          });
-          return;
-        }
-        if (
-          (type === 'subscribe' || type === 'unsubscribe') &&
-          typeof payload.channel === 'string' &&
-          /^[a-z0-9_-]{1,32}$/i.test(payload.channel)
-        ) {
-          if (type === 'subscribe') ws.subscribe(payload.channel);
-          else ws.unsubscribe(payload.channel);
-          reply({
-            type: type + 'd',
-            channel: payload.channel,
-            subscriptions: [...ws.subscriptions],
-          });
-          return;
-        }
-        if (type === 'unsubscribe_all') {
-          const removed = [...ws.subscriptions];
-          for (const topic of removed) ws.unsubscribe(topic);
-          reply({
-            type: 'unsubscribed_all',
-            removed,
-            subscriptions: [...ws.subscriptions],
-          });
-          return;
-        }
-        reply({ type: 'error', error: 'unknown_message' });
+        },
+        message(ws, message) {
+          const reply = (body: Record<string, unknown>): void => {
+            const status = ws.send(JSON.stringify(body));
+            if (status === -1) ws.pause();
+          };
+          let parsed: unknown;
+          try {
+            parsed = JSON.parse(String(message));
+          } catch {
+            reply({ type: 'error', error: 'invalid_json' });
+            return;
+          }
+          const payload =
+            parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
+          const type = typeof payload.type === 'string' ? payload.type : '';
+          if (type === 'ping') {
+            reply({ type: 'pong', serverTime: new Date().toISOString() });
+            return;
+          }
+          if (type === 'status') {
+            reply({
+              type: 'status',
+              clients: serverRef?.pendingWebSockets ?? wsClients,
+              auditSubscribers: serverRef?.subscriberCount('audit') ?? 0,
+              pendingRequests: serverRef?.pendingRequests ?? 0,
+              connectedAt: ws.data?.connectedAt ?? null,
+              development: serverRef?.development ?? false,
+              serverUrl: serverRef?.url.origin ?? null,
+              subscriptions: [...ws.subscriptions],
+              serverTime: new Date().toISOString(),
+            });
+            return;
+          }
+          if (
+            (type === 'subscribe' || type === 'unsubscribe') &&
+            typeof payload.channel === 'string' &&
+            /^[a-z0-9_-]{1,32}$/i.test(payload.channel)
+          ) {
+            if (type === 'subscribe') ws.subscribe(payload.channel);
+            else ws.unsubscribe(payload.channel);
+            reply({
+              type: type + 'd',
+              channel: payload.channel,
+              subscriptions: [...ws.subscriptions],
+            });
+            return;
+          }
+          if (type === 'unsubscribe_all') {
+            const removed = [...ws.subscriptions];
+            for (const topic of removed) ws.unsubscribe(topic);
+            reply({
+              type: 'unsubscribed_all',
+              removed,
+              subscriptions: [...ws.subscriptions],
+            });
+            return;
+          }
+          reply({ type: 'error', error: 'unknown_message' });
+        },
+        drain(ws) {
+          // Resume incoming frames once TCP write buffer drains (Bun 1.5 WebSocket backpressure)
+          ws.resume();
+        },
+        error(error, ws) {
+          // Bun 1.5 WebSocket error callback: resume if paused and log socket-scoped context.
+          const subs = ws ? [...ws.subscriptions].join(',') || 'none' : 'none';
+          const msg = error instanceof Error ? error.message : String(error);
+          console.warn(
+            `[miniapp-ws] socket error (subs=${subs}, ip=${ws?.data?.remoteIp ?? 'unknown'}): ${msg}`,
+          );
+          ws?.resume();
+        },
+        close(ws) {
+          for (const topic of ws.subscriptions) ws.unsubscribe(topic);
+          wsClients = Math.max(0, wsClients - 1);
+        },
       },
-      drain(ws) {
-        // Resume incoming frames once TCP write buffer drains (Bun 1.5 WebSocket backpressure)
-        ws.resume();
-      },
-      error(error, ws) {
-        // Bun 1.5 WebSocket error callback: resume if paused and log socket-scoped context.
-        const subs = ws ? [...ws.subscriptions].join(',') || 'none' : 'none';
-        const msg = error instanceof Error ? error.message : String(error);
-        console.warn(`[miniapp-ws] socket error (subs=${subs}): ${msg}`);
-        ws?.resume();
-      },
-      close(ws) {
-        for (const topic of ws.subscriptions) ws.unsubscribe(topic);
-        wsClients = Math.max(0, wsClients - 1);
-      },
-    },
-  });
+    }),
+  );
+  serverRef = httpServer;
   runtimeOptions.port = httpServer.port;
   reloadStaticRoutes = () => {
     httpServer.reload({ routes: buildRoutes() });

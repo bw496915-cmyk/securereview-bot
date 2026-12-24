@@ -3,9 +3,15 @@ import { describe, expect, test as baseTest } from 'bun:test';
 import { loadMiniAppFixtureStore } from '../test-support/test-store.ts';
 import { createApiGuard } from './api-guard.ts';
 import { buildMiniAppHtml } from './miniapp-html.ts';
-import { startMiniAppServer } from './webapp.ts';
+import {
+  buildAllowedWebSocketOrigins,
+  isAllowedWebSocketOrigin,
+  resolveMiniAppTlsFromEnv,
+  startMiniAppServer,
+} from './webapp.ts';
 
 interface LiveServerFixture {
+  server: ReturnType<typeof startMiniAppServer>;
   baseUrl: string;
   apiKey: string;
   reloadCount: () => number;
@@ -36,6 +42,7 @@ const test = baseTest.extend<{ live: LiveServerFixture }>({
     });
     try {
       await use({
+        server,
         baseUrl: 'http://127.0.0.1:' + String(server.port),
         apiKey,
         reloadCount: () => reloads,
@@ -53,6 +60,15 @@ describe('webapp.ts Bun.serve routing audit checklist (test.extend)', () => {
     const health = await fetch(live.baseUrl + '/health');
     expect(health.status).toBe(200);
     expect(await health.text()).toBe('OK');
+
+    const ready = await fetch(live.baseUrl + '/ready');
+    expect(ready.status).toBe(200);
+    expect(await ready.text()).toBe('Ready');
+    expect(ready.headers.get('x-ready')).toBe('1');
+
+    // In Bun 1.5, server.fetch() invokes the fallback fetch() handler directly, bypassing `routes`
+    const readyViaServerFetch = await live.server.fetch(new Request(live.baseUrl + '/ready'));
+    expect(readyViaServerFetch.status).toBe(404);
 
     const manifest = await fetch(live.baseUrl + '/manifest.webmanifest');
     expect(manifest.status).toBe(200);
@@ -279,32 +295,185 @@ describe('webapp.ts Bun.serve routing audit checklist (test.extend)', () => {
     expect(mtJson.channels?.length).toBeGreaterThanOrEqual(2);
   });
 
-  test('serves GET/HEAD /architecture/module-map with ETag/304 and exposes hub links on /status', async ({
+  test('serves /brand/showcase and /architecture/module-map as native Bun file routes and exposes hub links on /status', async ({
     live,
   }) => {
-    const mapRes = await fetch(live.baseUrl + '/architecture/module-map');
-    expect(mapRes.status).toBe(200);
-    expect(mapRes.headers.get('content-type')).toContain('text/html');
-    expect(mapRes.headers.get('x-content-type-options')).toBe('nosniff');
-    const etag = mapRes.headers.get('etag');
-    expect(etag).toMatch(/^"module-map-[0-9a-f]{24}"$/);
+    for (const docPath of ['/brand/showcase', '/architecture/module-map']) {
+      const docRes = await fetch(live.baseUrl + docPath);
+      expect(docRes.status).toBe(200);
+      expect(docRes.headers.get('content-type')).toContain('text/html');
+      expect(docRes.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(docRes.headers.get('content-security-policy')).toContain("default-src 'none'");
+      const lastModified = docRes.headers.get('last-modified');
+      expect(lastModified).toBeTruthy();
 
-    const notModified = await fetch(live.baseUrl + '/architecture/module-map', {
-      headers: { 'if-none-match': etag! },
+      const notModified = await fetch(live.baseUrl + docPath, {
+        headers: { 'if-modified-since': lastModified! },
+      });
+      expect(notModified.status).toBe(304);
+
+      const rangeRes = await fetch(live.baseUrl + docPath, {
+        headers: { range: 'bytes=0-14' },
+      });
+      expect(rangeRes.status).toBe(206);
+      expect(rangeRes.headers.get('content-range')).toMatch(/^bytes 0-14\/\d+$/);
+      expect((await rangeRes.text()).length).toBe(15);
+
+      const headRes = await fetch(live.baseUrl + docPath, { method: 'HEAD' });
+      expect(headRes.status).toBe(200);
+      expect((await headRes.text()).length).toBe(0);
+
+      const postRes = await fetch(live.baseUrl + docPath, { method: 'POST' });
+      expect(postRes.status).toBe(405);
+    }
+
+    const connRes = await fetch(live.baseUrl + '/api/connections', {
+      headers: { 'x-api-key': live.apiKey },
     });
-    expect(notModified.status).toBe(304);
-
-    const headRes = await fetch(live.baseUrl + '/architecture/module-map', { method: 'HEAD' });
-    expect(headRes.status).toBe(200);
-    expect((await headRes.text()).length).toBe(0);
-
-    const postRes = await fetch(live.baseUrl + '/architecture/module-map', { method: 'POST' });
-    expect(postRes.status).toBe(405);
+    expect(connRes.status).toBe(200);
+    const connJson = (await connRes.json()) as {
+      pendingRequests?: number;
+      pendingWebSockets?: number;
+      auditSubscribers?: number;
+      development?: boolean;
+      serverUrl?: string | null;
+    };
+    expect(typeof connJson.pendingRequests).toBe('number');
+    expect(typeof connJson.pendingWebSockets).toBe('number');
+    expect(typeof connJson.auditSubscribers).toBe('number');
+    expect(typeof connJson.development).toBe('boolean');
+    expect(connJson.serverUrl).toBe(live.baseUrl);
 
     const statusHtml = await (await fetch(live.baseUrl + '/status')).text();
+    expect(statusHtml).toContain('id="server-telemetry-pills"');
     expect(statusHtml).toContain('href="/architecture/module-map"');
     expect(statusHtml).toContain('href="/reports/dossiers/index.html"');
     expect(statusHtml).toContain('href="/reports/gsbuilder-dossiers/index.html"');
     expect(statusHtml).toContain('href="/reports/fantasy402/index.html"');
+  });
+
+  test('resolveMiniAppTlsFromEnv loads TLS BunFiles only when both cert and key are set', () => {
+    expect(resolveMiniAppTlsFromEnv({})).toBeUndefined();
+    expect(resolveMiniAppTlsFromEnv({ MINIAPP_TLS_CERT: 'cert.pem' })).toBeUndefined();
+    expect(resolveMiniAppTlsFromEnv({ MINIAPP_TLS_KEY: 'key.pem' })).toBeUndefined();
+
+    const tls = resolveMiniAppTlsFromEnv({
+      MINIAPP_TLS_CERT: 'cert.pem',
+      MINIAPP_TLS_KEY: 'key.pem',
+      MINIAPP_TLS_CA: 'ca.pem',
+      MINIAPP_TLS_PASSPHRASE: 'secret',
+    });
+    expect(tls).toBeDefined();
+    expect(tls?.passphrase).toBe('secret');
+    expect((tls?.cert as Bun.BunFile).name).toBe('cert.pem');
+    expect((tls?.key as Bun.BunFile).name).toBe('key.pem');
+    expect((tls?.ca as Bun.BunFile).name).toBe('ca.pem');
+  });
+
+  test('isAllowedWebSocketOrigin blocks CSWSH cross-origin upgrades and allows configured origins', async ({
+    live,
+  }) => {
+    const mkReq = (origin?: string) =>
+      new Request('http://127.0.0.1:8787/ws', {
+        headers: origin !== undefined ? { origin } : {},
+      });
+
+    expect(isAllowedWebSocketOrigin(mkReq(), {})).toBe(true);
+    expect(isAllowedWebSocketOrigin(mkReq('http://127.0.0.1:8787'), {})).toBe(true);
+    expect(isAllowedWebSocketOrigin(mkReq('null'), {})).toBe(false);
+    expect(isAllowedWebSocketOrigin(mkReq('not-a-url'), {})).toBe(false);
+    expect(isAllowedWebSocketOrigin(mkReq('https://evil.example'), {})).toBe(false);
+    expect(
+      isAllowedWebSocketOrigin(mkReq('https://evil.example'), { MINIAPP_ALLOWED_ORIGIN: '*' }),
+    ).toBe(false);
+    expect(
+      isAllowedWebSocketOrigin(mkReq('https://app.example.com'), {
+        MINIAPP_ALLOWED_ORIGIN: 'https://app.example.com/sub',
+      }),
+    ).toBe(true);
+    expect(
+      isAllowedWebSocketOrigin(mkReq('https://tma.example.com'), {
+        MINIAPP_PUBLIC_URL: 'https://tma.example.com/miniapp',
+      }),
+    ).toBe(true);
+
+    // Precomputed Set fast path (zero per-request Set allocation)
+    const precomputed = buildAllowedWebSocketOrigins({
+      MINIAPP_ALLOWED_ORIGIN: 'https://app.example.com/sub',
+      MINIAPP_PUBLIC_URL: '*',
+      TELEGRAM_MINIAPP_URL: 'https://tma.example.com/miniapp',
+    });
+    expect(precomputed.size).toBe(2);
+    expect(precomputed.has('https://app.example.com')).toBe(true);
+    expect(precomputed.has('https://tma.example.com')).toBe(true);
+    expect(isAllowedWebSocketOrigin(mkReq('https://app.example.com'), precomputed)).toBe(true);
+    expect(isAllowedWebSocketOrigin(mkReq('http://127.0.0.1:8787'), precomputed)).toBe(true);
+    expect(isAllowedWebSocketOrigin(mkReq('https://evil.example'), precomputed)).toBe(false);
+
+    const blocked = await fetch(live.baseUrl + `/ws?api_key=${live.apiKey}`, {
+      headers: {
+        origin: 'https://evil.example',
+        upgrade: 'websocket',
+        connection: 'Upgrade',
+      },
+    });
+    expect(blocked.status).toBe(403);
+
+    const sameOrigin = await fetch(live.baseUrl + `/ws?api_key=${live.apiKey}`, {
+      headers: {
+        origin: live.baseUrl,
+        upgrade: 'websocket',
+        connection: 'Upgrade',
+      },
+    });
+    expect(sameOrigin.status).not.toBe(403);
+    expect(sameOrigin.status).not.toBe(401);
+  });
+
+  test('upgrades /ws with typed WsClientData and streams native server telemetry on status', async ({
+    live,
+  }) => {
+    const wsUrl = live.baseUrl.replace(/^http/, 'ws') + `/ws?api_key=${live.apiKey}`;
+    const ws = new WebSocket(wsUrl);
+    const messages: Array<Record<string, unknown>> = [];
+
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('WS telemetry timeout')), 3000);
+        ws.addEventListener('error', () => {
+          clearTimeout(timer);
+          reject(new Error('WS error'));
+        });
+        ws.addEventListener('message', (ev) => {
+          const msg = JSON.parse(String(ev.data)) as Record<string, unknown>;
+          messages.push(msg);
+          if (msg.type === 'connected') {
+            ws.send(JSON.stringify({ type: 'status' }));
+          } else if (msg.type === 'status') {
+            clearTimeout(timer);
+            resolve();
+          }
+        });
+      });
+    } finally {
+      ws.close();
+    }
+
+    const connected = messages.find((m) => m.type === 'connected');
+    expect(connected).toBeDefined();
+    expect(Number(connected?.clients)).toBeGreaterThanOrEqual(1);
+    expect(Number(connected?.auditSubscribers)).toBeGreaterThanOrEqual(1);
+    expect(typeof connected?.connectedAt).toBe('number');
+    expect(Number(connected?.connectedAt)).toBeGreaterThan(0);
+
+    const status = messages.find((m) => m.type === 'status');
+    expect(status).toBeDefined();
+    expect(Number(status?.clients)).toBeGreaterThanOrEqual(1);
+    expect(Number(status?.auditSubscribers)).toBeGreaterThanOrEqual(1);
+    expect(typeof status?.pendingRequests).toBe('number');
+    expect(typeof status?.development).toBe('boolean');
+    expect(status?.serverUrl).toBe(live.baseUrl);
+    expect(typeof status?.connectedAt).toBe('number');
+    expect(status?.connectedAt).toBe(connected?.connectedAt);
   });
 });
