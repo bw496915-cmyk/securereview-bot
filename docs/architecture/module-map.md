@@ -8,10 +8,10 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 341 (215 source, 126 test) |
-| Exported symbols (incl. re-exports) | 1925 |
-| Local exported functions / classes | 825 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 484 · 151 · 180 |
+| Modules scanned | 343 (216 source, 127 test) |
+| Exported symbols (incl. re-exports) | 1930 |
+| Local exported functions / classes | 828 functions · 10 classes |
+| Exported interfaces / type aliases / consts | 484 · 151 · 182 |
 | Nominal branded types (Brand<T, Tag>) | 19 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **0** |
@@ -510,7 +510,7 @@ _None._
 | `audit-cli.ts` | 636 | f:4 (total 4) | 4 / 12 | — |
 | `audit-mcp-server.ts` | 16 | — (total 0) | 0 / 2 | — |
 | `audit-tools-cli.ts` | 125 | f:2 · I:1 (total 3) | 1 / 3 | — |
-| `bot-cli.ts` | 1178 | — (total 0) | 0 / 21 | — |
+| `bot-cli.ts` | 1179 | — (total 0) | 0 / 21 | — |
 | `bot.ts` | 14 | — (total 0) | 0 / 3 | — |
 | `env.d.ts` | 8 | — (total 0) | 0 / 0 | — |
 | `index.test.ts` | 26 | — (total 0) | 0 / 1 | — |
@@ -571,7 +571,7 @@ _None._
 | `src/types/assets.d.ts` | 52 | — (total 0) | 0 / 0 | — |
 | `test/core/diagnostics-telemetry.test.ts` | 141 | — (total 0) | 0 / 1 | — |
 
-### `mcp-integration` (15 modules)
+### `mcp-integration` (17 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -590,6 +590,8 @@ _None._
 | `src/mcp/registry.ts` | 611 | f:7 · K:1 (total 8) | 8 / 2 | — |
 | `src/mcp/stdio-command.test.ts` | 55 | — (total 0) | 0 / 1 | — |
 | `src/mcp/types.ts` | 101 | C:1 · I:7 · T:5 (total 13) | 2 / 0 | — |
+| `src/mcp/web-allowlist.test.ts` | 59 | — (total 0) | 0 / 1 | — |
+| `src/mcp/web-allowlist.ts` | 77 | f:3 · K:2 (total 5) | 2 / 0 | — |
 
 ### `miniapp-server-ui` (6 modules)
 
@@ -599,8 +601,8 @@ _None._
 | `src/bot/miniapp-enhancements.test.ts` | 356 | — (total 0) | 0 / 2 | — |
 | `src/bot/miniapp-html.ts` | 1692 | f:1 (total 1) | 3 / 3 | — |
 | `src/bot/miniapp-http2.test.ts` | 71 | — (total 0) | 0 / 2 | — |
-| `src/bot/webapp-routing-validation.test.ts` | 236 | — (total 0) | 0 / 2 | — |
-| `src/bot/webapp.ts` | 3180 | f:14 · I:2 · T:1 (total 17) | 26 / 25 | `startMiniAppServer` |
+| `src/bot/webapp-routing-validation.test.ts` | 309 | — (total 0) | 0 / 2 | — |
+| `src/bot/webapp.ts` | 3203 | f:14 · I:2 · T:1 (total 17) | 26 / 26 | `startMiniAppServer` |
 
 ### `test-support` (3 modules)
 

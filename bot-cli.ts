@@ -61,6 +61,7 @@ import { broadcastMiniAppEvent, startMiniAppServer } from './src/bot/webapp.ts';
 import { installCrashGuard, safeHandler } from './src/core/crash-guard.ts';
 import {
   buildLoopbackOrigin,
+  DEFAULT_MINIAPP_HOST,
   DEFAULT_MINIAPP_PORT,
   resolveConfiguredPort,
 } from './src/core/route-contracts.ts';
@@ -501,7 +502,7 @@ async function main(): Promise<void> {
 
   const server = startMiniAppServer({
     port: miniAppPort,
-    hostname: process.env.MINIAPP_HOST?.trim() || '0.0.0.0',
+    hostname: process.env.MINIAPP_HOST?.trim() || DEFAULT_MINIAPP_HOST,
     getStore: () => store,
     getWatchlist: () => watchlist,
     addWatch: async (id) => {

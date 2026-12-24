@@ -42,6 +42,7 @@ import { WINNER_DIMENSION_LABELS } from '../audit/winner-breakdowns.ts';
 import { sha256Hex } from '../core/artifact-provenance.ts';
 import {
   buildLoopbackOrigin,
+  DEFAULT_MINIAPP_HOST,
   DEFAULT_MINIAPP_PORT,
   parseDomainBadgePath,
   resolveConfiguredPort,
@@ -66,6 +67,11 @@ import {
 } from '../mcp/cloudflare-audit.ts';
 import { findMcpServer, mcpCatalog, mcpStatusView, resolveMcpServers } from '../mcp/registry.ts';
 import type { McpEnv } from '../mcp/types.ts';
+import {
+  allowedWebMcpTools,
+  isWebMcpToolAllowed,
+  WEB_MCP_CALL_ALLOWLIST_ENV,
+} from '../mcp/web-allowlist.ts';
 import {
   createApiGuard,
   encodeApiKeyBytes,
@@ -686,7 +692,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         options.port ?? process.env.MINIAPP_PORT,
         DEFAULT_MINIAPP_PORT,
       );
-      const hostname = options.hostname ?? process.env.MINIAPP_HOST?.trim() ?? '0.0.0.0';
+      const hostname = options.hostname ?? process.env.MINIAPP_HOST?.trim() ?? DEFAULT_MINIAPP_HOST;
       const serverUrl = options.getServerUrl?.() ?? null;
       const protocol: 'http' | 'https' =
         serverUrl?.startsWith('https://') || Boolean(options.tls) ? 'https' : 'http';
@@ -1829,6 +1835,22 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       }
       const server = findMcpServer(serverId, options.mcpEnv);
       if (!server) return json({ error: 'Unknown MCP server: ' + serverId }, 404);
+      if (!isWebMcpToolAllowed(server.id, toolName, options.mcpEnv)) {
+        const allowed = allowedWebMcpTools(server.id, options.mcpEnv);
+        return json(
+          {
+            error:
+              `Tool "${toolName}" is not on the read-only Mini App allowlist for server "${server.id}". ` +
+              (allowed.length > 0
+                ? `Allowed tools: ${allowed.join(', ')}. `
+                : 'No tools are allowlisted for this server. ') +
+              `Add exact server:tool pairs to ${WEB_MCP_CALL_ALLOWLIST_ENV} to extend the policy.`,
+            server: server.id,
+            allowed,
+          },
+          403,
+        );
+      }
       try {
         const result = await callMcpTool(
           server,
@@ -2600,7 +2622,8 @@ export function broadcastMiniAppEvent(server: unknown, event: Record<string, unk
 export function startMiniAppServer(options: MiniAppServerOptions) {
   let wsClients = 0;
   const port = resolveBunServePort(options.port);
-  const hostname = options.hostname?.trim() || process.env.MINIAPP_HOST?.trim() || '0.0.0.0';
+  const hostname =
+    options.hostname?.trim() || process.env.MINIAPP_HOST?.trim() || DEFAULT_MINIAPP_HOST;
   const idleTimeout = normalizeBunServeIdleTimeout(options.idleTimeout, 30);
   const apiKey =
     options.apiKey !== undefined

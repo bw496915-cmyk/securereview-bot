@@ -6,7 +6,9 @@ import { createMiniAppFetchHandler, startMiniAppServer } from './webapp.ts';
 const API_KEY = 'routing-validation-key';
 const AUTH = { 'x-api-key': API_KEY };
 
-async function makeHandler(): Promise<(req: Request) => Promise<Response>> {
+async function makeHandler(
+  mcpEnv?: Record<string, string | undefined>,
+): Promise<(req: Request) => Promise<Response>> {
   const store = await loadMiniAppFixtureStore();
   return createMiniAppFetchHandler({
     getStore: () => store,
@@ -15,6 +17,7 @@ async function makeHandler(): Promise<(req: Request) => Promise<Response>> {
     removeWatch: () => Promise.resolve([]),
     runAuditAndReload: () => Promise.resolve(),
     apiKey: API_KEY,
+    ...(mcpEnv ? { mcpEnv } : {}),
   });
 }
 
@@ -231,5 +234,75 @@ describe('Mini App native Bun.serve catch-all fallback', () => {
     } finally {
       await server.stop(true);
     }
+  });
+});
+
+describe('Mini App /api/mcp/call read-only allowlist', () => {
+  test('denies write-capable and custom tools with 403 before any upstream call', async () => {
+    const handler = await makeHandler();
+    const cases: Array<[server: string, tool: string]> = [
+      ['github', 'create_issue'],
+      ['cloudflare', 'execute'],
+      ['bookdeskops-portal', 'portal_codemode_execute'],
+      ['bookdeskops-portal', 'portal_toggle_single_server'],
+      ['bookdeskops', 'unknown_write_tool'],
+    ];
+    for (const [server, tool] of cases) {
+      const res = await handler(
+        new Request('http://local/api/mcp/call', {
+          method: 'POST',
+          headers: { ...AUTH, 'content-type': 'application/json' },
+          body: JSON.stringify({ server, tool, arguments: {} }),
+        }),
+      );
+      expect({ server, tool, status: res.status }).toEqual({ server, tool, status: 403 });
+      const body = (await res.json()) as {
+        error?: string;
+        allowed?: string[];
+        server?: string;
+      };
+      expect(body.error ?? '').toContain('read-only Mini App allowlist');
+      expect(Array.isArray(body.allowed)).toBe(true);
+    }
+
+    // A configured custom MCP server is denied by default (opt-in via env allowlist only).
+    const customHandler = await makeHandler({
+      MCP_SERVERS: JSON.stringify([{ id: 'custom', url: 'https://custom.example.test/mcp' }]),
+    });
+    const customRes = await customHandler(
+      new Request('http://local/api/mcp/call', {
+        method: 'POST',
+        headers: { ...AUTH, 'content-type': 'application/json' },
+        body: JSON.stringify({ server: 'custom', tool: 'anything', arguments: {} }),
+      }),
+    );
+    expect(customRes.status).toBe(403);
+    const customBody = (await customRes.json()) as { allowed?: string[] };
+    expect(customBody.allowed).toEqual([]);
+  });
+
+  test('returns 404 for unknown servers and 401 without the API key', async () => {
+    const handler = await makeHandler();
+    const unknown = await handler(
+      new Request('http://local/api/mcp/call', {
+        method: 'POST',
+        headers: { ...AUTH, 'content-type': 'application/json' },
+        body: JSON.stringify({ server: 'no-such-server', tool: 'x', arguments: {} }),
+      }),
+    );
+    expect(unknown.status).toBe(404);
+
+    const unauth = await handler(
+      new Request('http://local/api/mcp/call', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          server: 'deepwiki',
+          tool: 'ask_wiki_question',
+          arguments: {},
+        }),
+      }),
+    );
+    expect(unauth.status).toBe(401);
   });
 });

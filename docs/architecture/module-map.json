@@ -14,11 +14,11 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 5650790
+        "bytes": 5653040
       }
     },
     "metafileEdgeSummary": {
-      "staticCount": 411,
+      "staticCount": 412,
       "dynamicCount": 0,
       "bundlerOnlyCount": 0,
       "bundlerOnlySample": []
@@ -26,15 +26,15 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 341,
-    "sourceModules": 215,
-    "testModules": 126,
-    "totalExportedSymbols": 1925,
-    "localFunctions": 825,
+    "modules": 343,
+    "sourceModules": 216,
+    "testModules": 127,
+    "totalExportedSymbols": 1930,
+    "localFunctions": 828,
     "classes": 10,
     "interfaces": 484,
     "typeAliases": 151,
-    "constExports": 180,
+    "constExports": 182,
     "brandedTypes": 19,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 0,
@@ -2543,7 +2543,7 @@
       "path": "bot-cli.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 1178,
+      "lineCount": 1179,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
@@ -2580,7 +2580,7 @@
       "fanIn": 0,
       "fanOut": 21,
       "brandingSymbols": [],
-      "bundledBytes": 34322,
+      "bundledBytes": 34333,
       "metafileStaticDeps": [
         "src/audit/config",
         "src/audit/customer-audit",
@@ -19664,7 +19664,7 @@
       "path": "src/bot/webapp-routing-validation.test.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 236,
+      "lineCount": 309,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -19689,7 +19689,7 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 3180,
+      "lineCount": 3203,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
@@ -19823,7 +19823,8 @@
         "src/core/route-contracts",
         "src/mcp/client",
         "src/mcp/cloudflare-audit",
-        "src/mcp/registry"
+        "src/mcp/registry",
+        "src/mcp/web-allowlist"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -19835,11 +19836,11 @@
         "node:zlib"
       ],
       "fanIn": 26,
-      "fanOut": 25,
+      "fanOut": 26,
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 107905,
+      "bundledBytes": 108473,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
@@ -19865,7 +19866,8 @@
         "src/core/route-contracts",
         "src/mcp/client",
         "src/mcp/cloudflare-audit",
-        "src/mcp/registry"
+        "src/mcp/registry",
+        "src/mcp/web-allowlist"
       ],
       "metafileDynamicDeps": []
     },
@@ -23126,6 +23128,82 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/mcp/web-allowlist.test",
+      "path": "src/mcp/web-allowlist.test.ts",
+      "area": "src/mcp",
+      "layer": "mcp-integration",
+      "lineCount": 59,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/mcp/web-allowlist"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/mcp/web-allowlist",
+      "path": "src/mcp/web-allowlist.ts",
+      "area": "src/mcp",
+      "layer": "mcp-integration",
+      "lineCount": 77,
+      "isTest": false,
+      "exportNames": [
+        "WEB_MCP_CALL_ALLOWLIST_ENV",
+        "WEB_MCP_READONLY_TOOL_ALLOWLIST",
+        "allowedWebMcpTools",
+        "isWebMcpToolAllowed",
+        "parseMcpCallAllowlist"
+      ],
+      "symbols": [
+        {
+          "name": "WEB_MCP_CALL_ALLOWLIST_ENV",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "WEB_MCP_READONLY_TOOL_ALLOWLIST",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "allowedWebMcpTools",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isWebMcpToolAllowed",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseMcpCallAllowlist",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 2,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 1642,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/test-support/snapshot-serializers.test",
       "path": "src/test-support/snapshot-serializers.test.ts",
       "area": "src/test-support",
@@ -24609,6 +24687,10 @@
     {
       "from": "src/mcp/types.ts",
       "to": "src/mcp/types.ts"
+    },
+    {
+      "from": "src/mcp/web-allowlist.ts",
+      "to": "src/mcp/web-allowlist.ts"
     },
     {
       "from": "src/tools/data-inventory.ts",
