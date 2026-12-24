@@ -3886,7 +3886,7 @@
       "path": "scripts/benchmark.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 333,
+      "lineCount": 377,
       "isTest": false,
       "exportNames": [
         "BenchResults",
@@ -3944,6 +3944,7 @@
       "localImports": [
         "src/audit/lookalikes-tool",
         "src/audit/policy",
+        "src/audit/predictor",
         "src/audit/slice-analytics",
         "src/bot/export-bundle",
         "src/bot/store",
@@ -3956,7 +3957,7 @@
         "node:path"
       ],
       "fanIn": 1,
-      "fanOut": 6,
+      "fanOut": 7,
       "brandingSymbols": [
         "startMonotonicTimer"
       ],
@@ -14865,7 +14866,7 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 4,
+      "fanIn": 5,
       "fanOut": 1,
       "brandingSymbols": [],
       "bundledBytes": 36596,

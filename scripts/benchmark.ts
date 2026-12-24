@@ -9,6 +9,7 @@ import { loadAuditBotStore } from '../src/bot/store.ts';
 import { elapsedMsSince, startMonotonicTimer } from '../src/core/monotonic-timer.ts';
 const AUDIT_CONS = AUDIT_POLICIES.conservative;
 import { queryLookalikesTool } from '../src/audit/lookalikes-tool.ts';
+import { runSnapshotPredictions, type SnapshotFeatureRow } from '../src/audit/predictor.ts';
 import { buildAuditExportBundle } from '../src/bot/export-bundle.ts';
 
 export interface BenchResults {
@@ -19,6 +20,7 @@ export interface BenchResults {
   lookalikesP50Ms: number;
   policySimMs: number;
   zipBundleMs: number;
+  snapshotPredictP50Ms: number;
   peakRssMb: number;
 }
 
@@ -32,6 +34,7 @@ export const GATED_METRICS: readonly MetricKey[] = [
   'lookalikesP50Ms',
   'policySimMs',
   'zipBundleMs',
+  'snapshotPredictP50Ms',
 ];
 
 function makeLeg(i: number): ProfileLeg {
@@ -249,6 +252,46 @@ export async function runBenchmarks(): Promise<BenchResults> {
       11,
     );
     const zipBundleMs = await benchMedian(() => buildAuditExportBundle(store), 7);
+    const benchSnapshots: SnapshotFeatureRow[] = [];
+    for (let c = 0; c < 6; c += 1) {
+      const cutoffIso = `2026-12-${String(10 + c).padStart(2, '0')}T00:00:00.000Z`;
+      for (let p = 0; p < 200; p += 1) {
+        const signal = (p % 10) / 10;
+        const positive = signal + (c % 2) * 0.1 >= 0.6 ? 1 : 0;
+        benchSnapshots.push({
+          cutoffIso,
+          playerId: `P${p}`,
+          userId: String(p),
+          agent: 'AG1',
+          severity: positive ? 'medium' : 'none',
+          tickets: 10 + (p % 25),
+          risk: 1000 + p * 10,
+          profit: positive ? 250 : -180,
+          roi: signal - 0.3,
+          winZ: signal * 2.5 - 0.5,
+          profitZ: signal * 2.2 - 0.4,
+          cusumWinRatio: 0.5 + signal,
+          cusumProfitRatio: 0.4 + signal,
+          avgOdds: 1.9,
+          liveShare: 0.6,
+          parlayShare: 0.1,
+          topMarketShare: 0.5,
+          stakeHhi: 0.25,
+          longestWinStreak: 2 + (p % 5),
+          patterns: positive ? 'steam;sharp_timing' : 'recreational',
+          futureTickets: 8,
+          futureRisk: 800,
+          futureProfit: positive ? 120 : -90,
+          futureRoi: positive ? 0.15 : -0.11,
+          futurePositive: positive,
+          observable: true,
+        });
+      }
+    }
+    const snapshotPredictP50Ms = await benchMedian(
+      () => runSnapshotPredictions(benchSnapshots, [], []),
+      5,
+    );
 
     return {
       storeLoadMs,
@@ -258,6 +301,7 @@ export async function runBenchmarks(): Promise<BenchResults> {
       lookalikesP50Ms,
       policySimMs,
       zipBundleMs,
+      snapshotPredictP50Ms,
       peakRssMb: Math.round(process.memoryUsage().rss / (1024 * 1024)),
     };
   } finally {

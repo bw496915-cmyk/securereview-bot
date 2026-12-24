@@ -288,7 +288,7 @@ _None._
 | `src/audit/ppm.ts` | 3358 | f:9 · I:18 · T:1 · K:2 (total 30) | 14 / 10 | — |
 | `src/audit/pr3-agent-supplement-and-guard.test.ts` | 225 | — (total 0) | 0 / 6 | — |
 | `src/audit/predictor-perf.test.ts` | 120 | — (total 0) | 0 / 1 | — |
-| `src/audit/predictor.ts` | 809 | f:5 · I:12 · T:1 (total 18) | 4 / 1 | — |
+| `src/audit/predictor.ts` | 809 | f:5 · I:12 · T:1 (total 18) | 5 / 1 | — |
 | `src/audit/profile-json-codec.test.ts` | 138 | — (total 0) | 0 / 1 | — |
 | `src/audit/profile-json-codec.ts` | 111 | f:3 · K:2 · R:1 (total 6) | 2 / 0 | — |
 | `src/audit/reconcile-atomic-fix.test.ts` | 187 | — (total 0) | 0 / 5 | — |
@@ -378,7 +378,7 @@ _None._
 | `scripts/audit-manager-tools-components.ts` | 99 | — (total 0) | 0 / 1 | — |
 | `scripts/bench-profile-json-codec.ts` | 160 | — (total 0) | 0 / 3 | — |
 | `scripts/benchmark-timer.test.ts` | 54 | — (total 0) | 0 / 1 | — |
-| `scripts/benchmark.ts` | 333 | f:3 · I:1 · T:1 · K:1 · R:2 (total 8) | 1 / 6 | `startMonotonicTimer` |
+| `scripts/benchmark.ts` | 377 | f:3 · I:1 · T:1 · K:1 · R:2 (total 8) | 1 / 7 | `startMonotonicTimer` |
 | `scripts/build-branding-showcase.test.ts` | 226 | — (total 0) | 0 / 1 | — |
 | `scripts/build-branding-showcase.ts` | 1612 | f:9 · I:1 · T:1 · K:2 · R:2 (total 15) | 2 / 8 | `BRANDING_ARTIFACT_NAMES`, `BRANDING_ZIP_ENTRY_MTIME_MS`, `BrandingManifest` … (+10) |
 | `scripts/build-css.ts` | 87 | f:1 · K:2 (total 3) | 2 / 1 | — |
