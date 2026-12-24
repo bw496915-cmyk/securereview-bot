@@ -55,6 +55,9 @@ export interface RawBet {
   balanceId?: string | number | null;
   balanceName?: string | null;
   isFreePlay?: string | number | null;
+  hasManualLine?: boolean | number | string | null;
+  wagertype?: number | string | null;
+  wagerType?: number | string | null;
   [key: string]: unknown;
 }
 
@@ -194,6 +197,8 @@ export interface NormalizedLeg {
   timeUntilScore: number | null;
   finalUncorrelatedOdds: number;
   adminUser: string;
+  hasManualLine?: boolean;
+  wagerTypeCode?: number | null;
 }
 
 export interface NormalizedTicket {
@@ -220,8 +225,10 @@ export interface NormalizedTicket {
   type: string;
   /** shared.getBetTypeName(type): straight/parlay/teaser. */
   betType?: 'straight' | 'parlay' | 'teaser';
-  /** True when multiple legs share the same eventId (Same Game Parlay / Bet Builder signal). */
+  /** SGP/BetBuilder classification: same-event multi-leg or betDetails.lg correlated group. */
   isSameGameParlay?: boolean;
+  /** Evidence labels: same_event_multi_leg, correlated_leg_group_lg. */
+  sgpEvidence?: string[];
   isFree: boolean;
   hasReversal: boolean;
   rrSizeMap: string;

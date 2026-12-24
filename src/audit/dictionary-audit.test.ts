@@ -453,4 +453,29 @@ describe('dictionary audit', () => {
     expect(scope?.status).toBe('misdefined');
     expect(scope?.canonical).toBe('(sportId, leagueId)');
   });
+
+  test('separates upstream Ua profile_kind rows from metadata.marketIdsByCategory market_category rows', () => {
+    const audit = buildDictionaryAudit({
+      ...input(),
+      metadata: {
+        marketIdsByCategory: {
+          'Main Lines': [1, 2, 3],
+          'Same Game Parlay': [90],
+        },
+      },
+    });
+
+    const profileKinds = audit.rows.filter((row) => row.kind === 'profile_kind');
+    expect(profileKinds.map((row) => row.term)).toEqual(['agent', 'custom', 'line-type', 'player']);
+    expect(profileKinds.map((row) => row.canonical)).toEqual([
+      'Agent',
+      'Custom',
+      'Line Type',
+      'Player',
+    ]);
+
+    const marketCategories = audit.rows.filter((row) => row.kind === 'market_category');
+    expect(marketCategories.map((row) => row.term)).toEqual(['Main Lines', 'Same Game Parlay']);
+    expect(profileKinds.some((row) => row.term === 'Main Lines')).toBe(false);
+  });
 });

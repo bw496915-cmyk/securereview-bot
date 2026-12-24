@@ -14,11 +14,11 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 4986869
+        "bytes": 5031213
       }
     },
     "metafileEdgeSummary": {
-      "staticCount": 389,
+      "staticCount": 391,
       "dynamicCount": 0,
       "bundlerOnlyCount": 0,
       "bundlerOnlySample": []
@@ -26,15 +26,15 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 328,
+    "modules": 329,
     "sourceModules": 210,
-    "testModules": 118,
-    "totalExportedSymbols": 1836,
-    "localFunctions": 784,
+    "testModules": 119,
+    "totalExportedSymbols": 1842,
+    "localFunctions": 785,
     "classes": 10,
-    "interfaces": 464,
+    "interfaces": 465,
     "typeAliases": 143,
-    "constExports": 166,
+    "constExports": 170,
     "brandedTypes": 19,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 0,
@@ -5695,7 +5695,7 @@
       "path": "src/audit/audit-tool-definitions.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 1182,
+      "lineCount": 1189,
       "isTest": false,
       "exportNames": [
         "AUDIT_TOOL_DEFINITIONS",
@@ -5753,10 +5753,10 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 7,
+      "fanIn": 8,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 148647,
+      "bundledBytes": 149760,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -5960,7 +5960,7 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 17,
+      "fanIn": 18,
       "fanOut": 18,
       "brandingSymbols": [],
       "bundledBytes": 135696,
@@ -5991,12 +5991,14 @@
       "path": "src/audit/audit.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 2106,
+      "lineCount": 2163,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
       "starReExports": [],
       "localImports": [
+        "src/audit/audit-tool-definitions",
+        "src/audit/audit-tools",
         "src/audit/betlog-meta",
         "src/audit/checks",
         "src/audit/cluster-id",
@@ -6023,7 +6025,8 @@
         "src/audit/scoring",
         "src/audit/settlement-oracle",
         "src/audit/statistics",
-        "src/audit/summary-reconciliation"
+        "src/audit/summary-reconciliation",
+        "src/test-support/test-store"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -6033,7 +6036,7 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 27,
+      "fanOut": 30,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -7846,7 +7849,7 @@
       "path": "src/audit/dictionary-audit.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 457,
+      "lineCount": 482,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -7870,7 +7873,7 @@
       "path": "src/audit/dictionary-audit.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1072,
+      "lineCount": 1108,
       "isTest": false,
       "exportNames": [
         "DictionaryAuditInput",
@@ -7927,6 +7930,7 @@
       "starReExports": [],
       "localImports": [
         "src/audit/domains",
+        "src/audit/manager-tools-contract",
         "src/audit/manager-tools-contracts",
         "src/audit/ppm",
         "src/audit/profiling-data",
@@ -7935,11 +7939,12 @@
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
-      "fanOut": 5,
+      "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 70380,
+      "bundledBytes": 72918,
       "metafileStaticDeps": [
         "src/audit/domains",
+        "src/audit/manager-tools-contract",
         "src/audit/manager-tools-contracts",
         "src/audit/ppm",
         "src/audit/profiling-data",
@@ -9073,7 +9078,7 @@
       "path": "src/audit/extra-checks.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 534,
+      "lineCount": 554,
       "isTest": false,
       "exportNames": [
         "checkAcceptLatencyAnomalies",
@@ -9158,7 +9163,7 @@
       "fanIn": 2,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 26982,
+      "bundledBytes": 27936,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -10328,7 +10333,7 @@
       "path": "src/audit/manager-tools-contract.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 429,
+      "lineCount": 538,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -10353,7 +10358,7 @@
       "path": "src/audit/manager-tools-contract.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 2028,
+      "lineCount": 2180,
       "isTest": false,
       "exportNames": [
         "CONTRACT_VERSION",
@@ -10372,6 +10377,8 @@
         "MANAGER_TOOLS_HEADER_SEAMS",
         "MANAGER_TOOLS_ID_LOOKUP_REGEX",
         "MANAGER_TOOLS_INT32_MAX",
+        "MANAGER_TOOLS_MANUAL_LINE_WAGERTYPE",
+        "MANAGER_TOOLS_MARKET_CATEGORIES",
         "MANAGER_TOOLS_PERMISSION_KEYS",
         "MANAGER_TOOLS_PLAYER_SIGNAL_CONTRACT",
         "MANAGER_TOOLS_PROFILE_KINDS",
@@ -10379,6 +10386,8 @@
         "MANAGER_TOOLS_SESSION_FIELDS",
         "MANAGER_TOOLS_SGP_CLASSIFICATION_CONTRACT",
         "MANAGER_TOOLS_WAGER_STATE_LIFECYCLE",
+        "MANAGER_TOOLS_WAGER_TICKER_COLUMNS",
+        "MANAGER_TOOLS_WAGER_TICKER_CONTRACT",
         "ManagerToolsApiLayerContract",
         "ManagerToolsBetTypeCode",
         "ManagerToolsBetTypeName",
@@ -10392,6 +10401,7 @@
         "ManagerToolsFeatureGate",
         "ManagerToolsGroupSleFieldContract",
         "ManagerToolsPermissionEvaluation",
+        "ManagerToolsProfileKindContract",
         "ManagerToolsRouteContract",
         "ManagerToolsSessionFieldContract",
         "ManagerToolsSessionPayloadFields",
@@ -10413,6 +10423,7 @@
         "getManagerToolsBetTypeName",
         "getManagerToolsChannelContract",
         "getManagerToolsWagerStateLabel",
+        "isManagerToolsManualLineWager",
         "parseManagerToolsBulkGradingId",
         "resolveManagerToolsDomain",
         "resolveManagerToolsDomainScope",
@@ -10500,6 +10511,16 @@
           "isTypeOnly": false
         },
         {
+          "name": "MANAGER_TOOLS_MANUAL_LINE_WAGERTYPE",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "MANAGER_TOOLS_MARKET_CATEGORIES",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
           "name": "MANAGER_TOOLS_PERMISSION_KEYS",
           "kind": "const",
           "isTypeOnly": false
@@ -10531,6 +10552,16 @@
         },
         {
           "name": "MANAGER_TOOLS_WAGER_STATE_LIFECYCLE",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "MANAGER_TOOLS_WAGER_TICKER_COLUMNS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "MANAGER_TOOLS_WAGER_TICKER_CONTRACT",
           "kind": "const",
           "isTypeOnly": false
         },
@@ -10596,6 +10627,11 @@
         },
         {
           "name": "ManagerToolsPermissionEvaluation",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ManagerToolsProfileKindContract",
           "kind": "interface",
           "isTypeOnly": true
         },
@@ -10705,6 +10741,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "isManagerToolsManualLineWager",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "parseManagerToolsBulkGradingId",
           "kind": "function",
           "isTypeOnly": false
@@ -10731,10 +10772,10 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 6,
+      "fanIn": 8,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 181086,
+      "bundledBytes": 215025,
       "metafileStaticDeps": [
         "src/audit/ganchrow-flavors"
       ],
@@ -10773,7 +10814,7 @@
       "path": "src/audit/manager-tools-supplement.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 333,
+      "lineCount": 363,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -11185,7 +11226,7 @@
       "path": "src/audit/normalize.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 633,
+      "lineCount": 671,
       "isTest": false,
       "exportNames": [
         "BetDetails",
@@ -11241,15 +11282,17 @@
       ],
       "starReExports": [],
       "localImports": [
+        "src/audit/manager-tools-contract",
         "src/audit/market-registry"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 6,
-      "fanOut": 1,
+      "fanIn": 7,
+      "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 64527,
+      "bundledBytes": 69153,
       "metafileStaticDeps": [
+        "src/audit/manager-tools-contract",
         "src/audit/market-registry"
       ],
       "metafileDynamicDeps": []
@@ -13256,7 +13299,7 @@
       "path": "src/audit/run.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 430,
+      "lineCount": 439,
       "isTest": false,
       "exportNames": [
         "runAudit"
@@ -13304,7 +13347,7 @@
       "fanIn": 7,
       "fanOut": 28,
       "brandingSymbols": [],
-      "bundledBytes": 32366,
+      "bundledBytes": 33426,
       "metafileStaticDeps": [
         "src/audit/betlog-meta",
         "src/audit/checks",
@@ -13815,7 +13858,7 @@
       "path": "src/audit/system-players.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 392,
+      "lineCount": 393,
       "isTest": false,
       "exportNames": [
         "NormalizedSystemPlayerRow",
@@ -14047,7 +14090,7 @@
       "path": "src/audit/types.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 644,
+      "lineCount": 664,
       "isTest": false,
       "exportNames": [
         "ActivityLogEntry",
@@ -14993,6 +15036,30 @@
         "PartitionedFreeBets",
         "partitionFreeBets"
       ],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/wager-classification.test",
+      "path": "src/audit/wager-classification.test.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 95,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/normalize"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
@@ -22279,7 +22346,7 @@
         "node:os",
         "node:path"
       ],
-      "fanIn": 17,
+      "fanIn": 18,
       "fanOut": 1,
       "brandingSymbols": [],
       "bundledBytes": 0,
@@ -22685,7 +22752,7 @@
       "path": "src/tools/wager-issues.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 930,
+      "lineCount": 936,
       "isTest": false,
       "exportNames": [
         "SlowFeedContext",
@@ -22735,7 +22802,7 @@
       "fanIn": 2,
       "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 85350,
+      "bundledBytes": 85464,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/domains",

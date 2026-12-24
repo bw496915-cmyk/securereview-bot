@@ -1,5 +1,6 @@
 import { AUDIT_DOMAIN_ADAPTER_LIST, AUDIT_DOMAIN_BRANDING } from './domains.ts';
 import type { Fantasy402Report } from './fantasy402.ts';
+import { MANAGER_TOOLS_PROFILE_KINDS } from './manager-tools-contract.ts';
 import { MANAGER_TOOLS_CORE_MARKET_LABELS } from './manager-tools-contracts.ts';
 import type { MarketRegistryRow, MarketRegistrySummary } from './market-registry.ts';
 import { PPM_QUALIFICATION_CHANNELS, type PpmReport } from './ppm.ts';
@@ -21,6 +22,7 @@ export type DictionaryTermKind =
   | 'market_id_scope'
   | 'league_scope'
   | 'profile_kind'
+  | 'market_category'
   | 'period'
   | 'channel'
   | 'wager_type'
@@ -457,19 +459,36 @@ export function buildDictionaryAudit(input: DictionaryAuditInput): DictionaryAud
     });
   }
 
-  for (const [profileKind, marketIds] of Object.entries(metadata?.marketIdsByCategory ?? {}).sort(
-    ([a], [b]) => a.localeCompare(b),
-  )) {
+  for (const profileKind of MANAGER_TOOLS_PROFILE_KINDS) {
     add({
-      term: profileKind,
+      term: profileKind.kind,
       kind: 'profile_kind',
       scope: 'global',
       domains: [],
-      canonical: profileKind,
+      canonical: profileKind.label,
+      variants: [profileKind.kind],
+      definedIn:
+        'src/audit/manager-tools-contract.ts MANAGER_TOOLS_PROFILE_KINDS (upstream Ua/Psn)',
+      status: 'canonical',
+      note: profileKind.assignableSharedProfile
+        ? 'Upstream Manager Tools profile kind (assignable shared profile: kind !== "player").'
+        : 'Upstream Manager Tools profile kind for player-specific overrides (excluded from shared allGroups).',
+    });
+  }
+
+  for (const [marketCategory, marketIds] of Object.entries(
+    metadata?.marketIdsByCategory ?? {},
+  ).sort(([a], [b]) => a.localeCompare(b))) {
+    add({
+      term: marketCategory,
+      kind: 'market_category',
+      scope: 'global',
+      domains: [],
+      canonical: marketCategory,
       variants: ['marketIds:' + (Array.isArray(marketIds) ? marketIds.length : 0)],
       definedIn: 'metadata.marketIdsByCategory (Manager Tools getMarketIdsByCategory)',
       status: 'canonical',
-      note: 'Manager Tools market/profile filter category. Profile kinds are global labels used by the usersList/profile UI to filter market focus; the live metadata includes Same Game Parlay and Parlay Specials in addition to the classic six.',
+      note: 'Manager Tools market category from metadata.marketIdsByCategory (distinct from upstream profile kinds agent | custom | line-type | player).',
     });
   }
 

@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 
+import { loadMiniAppFixtureStore } from '../test-support/test-store.ts';
+import { WAGER_SIGNAL_CATALOG } from './audit-tool-definitions.ts';
+import { callAuditTool } from './audit-tools.ts';
 import { buildBetlogMetaReport } from './betlog-meta.ts';
 import { auditTicket, runDeterministicAudits } from './checks.ts';
 import {
@@ -428,6 +431,60 @@ describe('extended deterministic checks', () => {
     expect(checkCashoutBounds(badCashout).map((i) => i.code)).toContain(
       'CASHOUT_RESULT_OUT_OF_RANGE',
     );
+  });
+
+  test('flags MANUAL_LINE_WAGER for hasManualLine=true or wagertype=1155 and categorizes under other_flags', async () => {
+    const [manualFlag, manualType, normal] = normalized([
+      rawBet({
+        id: 'leg-manual-flag',
+        betGroupId: 'ticket-manual-flag',
+        ticketNumber: 'TM1',
+        hasManualLine: true,
+      }),
+      rawBet({
+        id: 'leg-manual-type',
+        betGroupId: 'ticket-manual-type',
+        ticketNumber: 'TM2',
+        wagertype: '1155',
+      }),
+      rawBet({
+        id: 'leg-normal',
+        betGroupId: 'ticket-normal',
+        ticketNumber: 'TN1',
+        hasManualLine: false,
+        wagertype: '100',
+      }),
+    ]);
+    if (!manualFlag || !manualType || !normal) throw new Error('missing tickets');
+    expect(checkSupplementalAndFeedSignals(manualFlag).map((i) => i.code)).toContain(
+      'MANUAL_LINE_WAGER',
+    );
+    expect(checkSupplementalAndFeedSignals(manualType).map((i) => i.code)).toContain(
+      'MANUAL_LINE_WAGER',
+    );
+    expect(checkSupplementalAndFeedSignals(normal).map((i) => i.code)).not.toContain(
+      'MANUAL_LINE_WAGER',
+    );
+    expect(WAGER_SIGNAL_CATALOG.MANUAL_LINE_WAGER?.label).toContain('Manual');
+
+    const baseStore = await loadMiniAppFixtureStore();
+    const issueRecords = checkSupplementalAndFeedSignals(manualType).map((item) =>
+      Object.fromEntries(Object.entries(item).map(([k, v]) => [k, String(v ?? '')])),
+    );
+    const res = (await callAuditTool(
+      'wager_issues',
+      { code: 'MANUAL_LINE_WAGER' },
+      {
+        store: {
+          ...baseStore,
+          issues: issueRecords,
+        },
+      },
+    )) as { issues?: Array<{ code: string; category: string }> };
+    expect(res.issues?.[0]).toMatchObject({
+      code: 'MANUAL_LINE_WAGER',
+      category: 'other_flags',
+    });
   });
 });
 

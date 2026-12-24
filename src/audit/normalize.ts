@@ -1,4 +1,7 @@
-import { getManagerToolsBetTypeName } from './manager-tools-contract.ts';
+import {
+  getManagerToolsBetTypeName,
+  isManagerToolsManualLineWager,
+} from './manager-tools-contract.ts';
 import { resolveMarketKind } from './market-registry.ts';
 import type {
   EventRecord,
@@ -402,6 +405,20 @@ export function normalizeTickets(
           : 0;
       const isMarketSet = hasMeaningfulValue(details.raw.ms);
       const freeMeta = parseFreeBetMeta(raw.freeBetDetails);
+      const rawWagerType =
+        raw.wagertype ?? raw.wagerType ?? details.raw.wagertype ?? details.raw.wagerType;
+      const parsedWagerType =
+        typeof rawWagerType === 'number' && Number.isSafeInteger(rawWagerType)
+          ? rawWagerType
+          : typeof rawWagerType === 'string' && /^-?\d+$/.test(rawWagerType.trim())
+            ? Number(rawWagerType.trim())
+            : null;
+      const wagerTypeCode =
+        parsedWagerType !== null && Number.isSafeInteger(parsedWagerType) ? parsedWagerType : null;
+      const hasManualLine = isManagerToolsManualLineWager({
+        hasManualLine: raw.hasManualLine ?? details.raw.hasManualLine,
+        wagertype: wagerTypeCode ?? rawWagerType,
+      });
       return {
         betId: raw.id,
         eventId: raw.eID ? String(raw.eID) : '',
@@ -484,6 +501,8 @@ export function normalizeTickets(
             ? toNumber(raw.finalUncorrelatedOdds)
             : Number.NaN,
         adminUser: textOf(raw.adminUser).trim(),
+        ...(hasManualLine ? { hasManualLine: true } : {}),
+        ...(wagerTypeCode !== null ? { wagerTypeCode } : {}),
       };
     });
 
@@ -579,7 +598,12 @@ export function normalizeTickets(
     const hasCorrelatedSgp = legs.some((leg) => leg.hasCorrelatedLegGroup);
     const hasMarketSet = legs.some((leg) => leg.isMarketSet);
     const eventIds = new Set(legs.map((leg) => leg.eventId).filter(Boolean));
-    const isSameGameParlay = legs.length > 1 && eventIds.size === 1;
+    const sameEventMultiLeg = legs.length > 1 && eventIds.size === 1;
+    const sgpEvidence = [
+      ...(sameEventMultiLeg ? ['same_event_multi_leg'] : []),
+      ...(hasCorrelatedSgp ? ['correlated_leg_group_lg'] : []),
+    ];
+    const isSameGameParlay = sgpEvidence.length > 0;
     const betType = getManagerToolsBetTypeName(first.type);
     const rawPremium = toNumber(first.betGroupPremiumAwarded);
     const premiumAwarded = Number.isFinite(rawPremium) ? rawPremium : 0;
@@ -611,6 +635,7 @@ export function normalizeTickets(
       type: String(first.type ?? ''),
       betType,
       isSameGameParlay,
+      sgpEvidence,
       isFree: legs.some((leg) => leg.free),
       hasReversal: legs.some((leg) => leg.reversed),
       rrSizeMap: String(first.rrSizeMap ?? ''),

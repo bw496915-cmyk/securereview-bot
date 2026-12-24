@@ -146,6 +146,13 @@ export const WAGER_SIGNAL_CATALOG: Record<string, WagerSignalInfo> = {
     recommendation:
       'Inspect throttleStatus, min/max/avgDelaySec, medianAcceptLatencySec, nonOmegaFeedLegs and suppRejectedLegs; compare with profile_template_audit peers.',
   },
+  MANUAL_LINE_WAGER: {
+    label: 'Manual / trader-adjusted line wager',
+    meaning:
+      'Leg matched upstream checkForManualLine (hasManualLine=true or wagertype=1155), indicating a wager placed on a human-adjusted line.',
+    recommendation:
+      'Audit player hit rate and closing-line delta across manual-line bets to detect bad-line hunting or stale trader overrides.',
+  },
   STRAIGHT_RESULT_MISMATCH: {
     label: 'Straight result contradicts leg outcome',
     meaning: 'Straight ticket groupResult does not match its single leg result.',

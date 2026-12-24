@@ -503,6 +503,26 @@ export function checkSupplementalAndFeedSignals(ticket: NormalizedTicket): Audit
         ),
       );
     }
+    if (leg.hasManualLine === true) {
+      issues.push(
+        makeIssue(
+          ticket,
+          leg,
+          'medium',
+          'MANUAL_LINE_WAGER',
+          'Bet placed on a manual/trader-adjusted line (hasManualLine or wagertype=1155 — audit for bad-line hunting).',
+          {
+            hasManualLine: true,
+            wagerTypeCode: leg.wagerTypeCode ?? null,
+            odds: leg.odds,
+            openingOdds: leg.openingOdds,
+            bet: ticket.bet,
+            isWin: leg.isWin,
+            groupResult: ticket.groupResult,
+          },
+        ),
+      );
+    }
   }
   return issues;
 }

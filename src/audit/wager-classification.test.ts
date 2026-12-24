@@ -46,6 +46,7 @@ describe('wager classification normalization', () => {
     const ticket = tickets[0]!;
     expect(ticket.betType).toBe('parlay');
     expect(ticket.isSameGameParlay).toBe(true);
+    expect(ticket.sgpEvidence).toContain('same_event_multi_leg');
     expect(ticket.legs[0]?.marketStyleId).toBe('42');
   });
 
@@ -70,6 +71,19 @@ describe('wager classification normalization', () => {
     expect(teaser.betType).toBe('teaser');
     expect(teaser.isSameGameParlay).toBe(false);
     expect(teaser.legs[0]?.marketStyleId).toBe('7');
+
+    const correlated = normalizeTickets(
+      [
+        rawLeg({
+          id: 'leg-5',
+          betGroupId: 'group-5',
+          betDetails: JSON.stringify({ m: '5', k: 2.5, lg: { m: 1, s: [[1, 2]] } }),
+        }),
+      ],
+      context,
+    )[0]!;
+    expect(correlated.isSameGameParlay).toBe(true);
+    expect(correlated.sgpEvidence).toContain('correlated_leg_group_lg');
 
     const straight = normalizeTickets(
       [rawLeg({ id: 'leg-4', betGroupId: 'group-4', type: '0' })],

@@ -13,6 +13,7 @@ import {
   getManagerToolsBetTypeName,
   getManagerToolsChannelContract,
   getManagerToolsWagerStateLabel,
+  isManagerToolsManualLineWager,
   MANAGER_TOOLS_AJAX_ACTIONS,
   MANAGER_TOOLS_API_ENDPOINTS,
   MANAGER_TOOLS_BUNDLE_PROVENANCE,
@@ -21,6 +22,7 @@ import {
   MANAGER_TOOLS_CUSTOMER_MANAGEMENT_CONTRACT,
   MANAGER_TOOLS_FEATURE_GATES,
   MANAGER_TOOLS_GROUP_SLE_FIELDS,
+  MANAGER_TOOLS_MARKET_CATEGORIES,
   MANAGER_TOOLS_PERMISSION_KEYS,
   MANAGER_TOOLS_PLAYER_SIGNAL_CONTRACT,
   MANAGER_TOOLS_PROFILE_KINDS,
@@ -28,6 +30,7 @@ import {
   MANAGER_TOOLS_SESSION_FIELDS,
   MANAGER_TOOLS_SGP_CLASSIFICATION_CONTRACT,
   MANAGER_TOOLS_WAGER_STATE_LIFECYCLE,
+  MANAGER_TOOLS_WAGER_TICKER_CONTRACT,
   parseManagerToolsBulkGradingId,
   resolveManagerToolsDomain,
   resolveManagerToolsDomainScope,
@@ -415,14 +418,27 @@ describe('manager-tools wager type, Group SLE and SGP contract', () => {
     expect(getManagerToolsWagerStateLabel(99)).toBe('unknown');
 
     const sleFields = MANAGER_TOOLS_GROUP_SLE_FIELDS.map((row) => row.field);
+    expect(new Set(sleFields).size).toBe(sleFields.length);
     expect(sleFields).toContain('enableParlays');
     expect(sleFields).toContain('blockBetBuilder');
     expect(sleFields).toContain('sgpLiveBetMaxParlay');
     expect(sleFields).toContain('maxSpreadTotalParlayRatio');
     expect(sleFields).toContain('liveBetMaxStraight');
 
-    expect(MANAGER_TOOLS_PROFILE_KINDS).toContain('Main Lines');
-    expect(MANAGER_TOOLS_PROFILE_KINDS).toContain('Same Game Parlay');
+    expect(MANAGER_TOOLS_PROFILE_KINDS.map((p) => p.kind)).toEqual([
+      'agent',
+      'custom',
+      'line-type',
+      'player',
+    ]);
+    expect(MANAGER_TOOLS_PROFILE_KINDS.map((p) => p.label)).toEqual([
+      'Agent',
+      'Custom',
+      'Line Type',
+      'Player',
+    ]);
+    expect(MANAGER_TOOLS_MARKET_CATEGORIES).toContain('Main Lines');
+    expect(MANAGER_TOOLS_MARKET_CATEGORIES).toContain('Same Game Parlay');
     expect(MANAGER_TOOLS_SGP_CLASSIFICATION_CONTRACT.sameProduct).toBe(true);
     expect(MANAGER_TOOLS_SGP_CLASSIFICATION_CONTRACT.caution).toContain(
       'no literal marketTemplateId field',
@@ -431,6 +447,55 @@ describe('manager-tools wager type, Group SLE and SGP contract', () => {
     const customerSignals = MANAGER_TOOLS_CUSTOMER_MANAGEMENT_CONTRACT.map((row) => row.signal);
     expect(customerSignals).toContain('Group SLE explicit limit fields');
     expect(customerSignals).toContain('SGP / BetBuilder classification');
+
+    const cmReport = buildManagerToolsContractReport({ topic: 'customer_management' }) as {
+      customerManagement?: {
+        profileKinds?: unknown[];
+        marketCategories?: readonly string[];
+        betTypeNames?: Record<number, string>;
+        wagerStateLifecycle?: unknown[];
+        groupSleFields?: unknown[];
+        sgpClassification?: { sameProduct: boolean };
+        wagerTicker?: { manualLineWagerType: number; columns: readonly string[] };
+      };
+    };
+    expect(cmReport.customerManagement?.profileKinds).toHaveLength(4);
+    expect(cmReport.customerManagement?.marketCategories).toHaveLength(8);
+    expect(cmReport.customerManagement?.betTypeNames).toEqual({
+      0: 'straight',
+      1: 'parlay',
+      2: 'teaser',
+    });
+    expect(cmReport.customerManagement?.wagerStateLifecycle).toHaveLength(5);
+    expect(cmReport.customerManagement?.groupSleFields).toHaveLength(
+      MANAGER_TOOLS_GROUP_SLE_FIELDS.length,
+    );
+    expect(cmReport.customerManagement?.sgpClassification?.sameProduct).toBe(true);
+    expect(cmReport.customerManagement?.wagerTicker?.manualLineWagerType).toBe(1155);
+    expect(cmReport.customerManagement?.wagerTicker?.columns).toHaveLength(19);
+  });
+
+  test('encodes verified wager ticker contract and checkForManualLine helper', () => {
+    expect(MANAGER_TOOLS_WAGER_TICKER_CONTRACT.columns).toHaveLength(19);
+    expect(MANAGER_TOOLS_WAGER_TICKER_CONTRACT.manualLineWagerType).toBe(1155);
+    const caveats = MANAGER_TOOLS_WAGER_TICKER_CONTRACT.consoleCaveats.join(' ');
+    expect(caveats).toContain('tickerController');
+    expect(caveats).toContain('misc.startTime');
+
+    expect(isManagerToolsManualLineWager({ hasManualLine: true })).toBe(true);
+    expect(isManagerToolsManualLineWager({ hasManualLine: 1 })).toBe(true);
+    expect(isManagerToolsManualLineWager({ hasManualLine: '1' })).toBe(true);
+    expect(isManagerToolsManualLineWager({ wagertype: 1155 })).toBe(true);
+    expect(isManagerToolsManualLineWager({ wagertype: '1155' })).toBe(true);
+    expect(isManagerToolsManualLineWager({ wagerType: 1155 })).toBe(true);
+    expect(
+      isManagerToolsManualLineWager(
+        { hasManualLine: true, isSynthetic: true },
+        { excludeSynthetic: true },
+      ),
+    ).toBe(false);
+    expect(isManagerToolsManualLineWager({ hasManualLine: false, wagertype: 100 })).toBe(false);
+    expect(isManagerToolsManualLineWager(null)).toBe(false);
   });
 });
 
@@ -442,6 +507,10 @@ describe('manager-tools customer management & SLE contract', () => {
     expect(signals).toContain('Profile kinds');
     expect(signals).toContain('group-sle-controller / groupSle');
     expect(signals).toContain('eventCoefficients / rfc6902 SGP updates');
+    expect(signals).toContain('lp-data-service EVENT_COEFFICIENTS / lineset / flavor');
+    expect(signals).toContain('vigViewer & SGP overround');
+    expect(signals).toContain('usersList partnerUserId');
+    expect(signals).toContain('shared snippet code reference');
 
     const report = buildManagerToolsContractReport({ topic: 'customer_management' });
     const customer = report.customerManagement as {
@@ -453,6 +522,8 @@ describe('manager-tools customer management & SLE contract', () => {
     expect(corrections).toContain('agent | custom | line-type | player');
     expect(corrections).toContain('Special Limit Entries');
     expect(corrections).toContain('blockEventBeforeStartTime');
+    expect(corrections).toContain('EVENT_COEFFICIENTS');
+    expect(corrections).toContain('vigViewer');
 
     const result = (await callAuditTool(
       'manager_tools_contract',

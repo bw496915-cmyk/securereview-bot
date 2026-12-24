@@ -87,7 +87,13 @@ function categorizeGsIssue(code: string): WagerIssueCategory {
   if (code === 'ACCEPT_LATENCY_SPIKE' || code === 'SUPPLEMENTAL_CONFIRMATION_MISMATCH') {
     return 'slow_feed';
   }
-  if (code === 'EXTREME_ODDS_MOVEMENT' || code === 'MISSING_EVENT_METADATA') return 'other_flags';
+  if (
+    code === 'EXTREME_ODDS_MOVEMENT' ||
+    code === 'MISSING_EVENT_METADATA' ||
+    code === 'MANUAL_LINE_WAGER'
+  ) {
+    return 'other_flags';
+  }
   return 'system_error';
 }
 

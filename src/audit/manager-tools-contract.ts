@@ -1502,7 +1502,13 @@ export const MANAGER_TOOLS_WAGER_STATE_LIFECYCLE = [
   { constant: 'BET_STATE_PROCESSING', value: 0, label: 'processing', terminal: false },
   { constant: 'BET_STATE_PENDING', value: 1, label: 'pending', terminal: false },
   { constant: 'BET_STATE_COMPLETE', value: 2, label: 'complete', terminal: true },
-  { constant: 'BET_STATE_ECO', value: 3, label: 'cashout', terminal: true },
+  {
+    constant: 'BET_STATE_ECO',
+    value: 3,
+    label: 'cashout',
+    terminal: true,
+    note: 'ECO = Early Cash Out (rendered as "cashout" by getBetValues), not eco-betting.',
+  },
 ] as const;
 
 export type ManagerToolsWagerStateValue =
@@ -1580,15 +1586,28 @@ export const MANAGER_TOOLS_GROUP_SLE_FIELDS: readonly ManagerToolsGroupSleFieldC
     label: 'Use risk rather than volume when enforcing limits',
     meaning: 'Limit-enforcement basis switch.',
   },
-  {
-    field: 'sgpLiveBetMaxParlay',
-    label: 'Max bet same game parlay',
-    meaning: 'SGP stake ceiling.',
-  },
 ];
 
-/** Profile/market-focus categories observed in Manager Tools `marketIdsByCategory`. */
-export const MANAGER_TOOLS_PROFILE_KINDS = [
+export interface ManagerToolsProfileKindContract {
+  readonly kind: 'agent' | 'custom' | 'line-type' | 'player';
+  readonly label: 'Agent' | 'Custom' | 'Line Type' | 'Player';
+  readonly assignableSharedProfile: boolean;
+}
+
+/** Actual upstream profile kinds (`Ua` / `Psn` in main bundle). */
+export const MANAGER_TOOLS_PROFILE_KINDS: readonly ManagerToolsProfileKindContract[] = [
+  { kind: 'agent', label: 'Agent', assignableSharedProfile: true },
+  { kind: 'custom', label: 'Custom', assignableSharedProfile: true },
+  { kind: 'line-type', label: 'Line Type', assignableSharedProfile: true },
+  { kind: 'player', label: 'Player', assignableSharedProfile: false },
+] as const;
+
+/**
+ * Market-focus categories observed in server `metadata.marketIdsByCategory`
+ * (distinct from upstream profile kinds `agent | custom | line-type | player`).
+ * Only `"Main Lines"` is a hardcoded literal in the client bundle.
+ */
+export const MANAGER_TOOLS_MARKET_CATEGORIES = [
   'Main Lines',
   'Game Props',
   'Player Props',
@@ -1613,8 +1632,93 @@ export const MANAGER_TOOLS_SGP_CLASSIFICATION_CONTRACT = {
     correlatedLegGroup: 'betDetails.lg',
   },
   caution:
-    'The current Manager Tools bundle has no literal marketTemplateId field; m is the marketId and ms is marketStyleId. marketStyleId is not itself an SGP flag, and the only client special-case is [87,633] figure scaling.',
+    'The current Manager Tools bundle has no literal marketTemplateId field; m is the marketId and ms is marketStyleId. marketStyleId is not itself an SGP flag, and the only client special-case is [87,633] figure scaling. No list of BetBuilder-specific marketStyleId values exists in the bundle; isolate SGP with same-event multi-leg + betDetails.lg correlated group evidence instead of filtering ms values alone.',
 } as const;
+
+export const MANAGER_TOOLS_MANUAL_LINE_WAGERTYPE = 1155 as const;
+
+export const MANAGER_TOOLS_WAGER_TICKER_COLUMNS = [
+  'betGroupId',
+  'wager_number',
+  'acceptedTime',
+  'playerId',
+  'amount',
+  'limit_ratio',
+  'rotation',
+  'teams',
+  'scores',
+  'description',
+  'price',
+  'group',
+  'partner',
+  'sport',
+  'league',
+  'total_picks',
+  'agent',
+  'hasManualLine',
+  'wagertypeDescription',
+] as const;
+
+export const MANAGER_TOOLS_WAGER_TICKER_CONTRACT = {
+  componentTag: 'wager-ticker',
+  controllerClass: 'TickerController',
+  manualLineWagerType: MANAGER_TOOLS_MANUAL_LINE_WAGERTYPE,
+  manualLineRule: 'Boolean(row.hasManualLine) || Number(row.wagertype ?? row.wagerType) === 1155',
+  manualLineCssClass: '-has-manual',
+  limitRatioFormula: 'Math.round(100 * Math.min(limit_ratio, 1)) + "%"',
+  newBetWindowMs: 20_000,
+  staleBatchCutoffMs: 15_552_000,
+  excludeSyntheticRule: '!row.isSynthetic',
+  miscFields: ['player', 'eventId', 'team1', 'team2', 'scores', 'xRate', 'offer_id'],
+  columns: MANAGER_TOOLS_WAGER_TICKER_COLUMNS,
+  consoleCaveats: [
+    'window.managerTools.tickerController does not exist (TickerController is instantiated inside the wager-ticker component).',
+    'w.misc.startTime does not exist in ticker-bbbf386a8f.min.js; past-post timing checks must use export eventStartTime / timeUntilScore.',
+    'Ticker playerId column reads e.data.misc.player via valueGetter; side is a numeric 0-based index passed as side + 1 to formatMarket.',
+    'Exclude synthetic rows (!row.isSynthetic) before auditing live ticker batches.',
+  ],
+} as const;
+
+function isTruthyFlag(value: unknown): boolean {
+  if (value === true || value === 1) return true;
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    return normalized === '1' || normalized === 'true';
+  }
+  return false;
+}
+
+function parseStrictWagerTypeInt(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isSafeInteger(value)) return value;
+  if (typeof value === 'string' && /^-?\d+$/.test(value.trim())) {
+    const parsed = Number(value.trim());
+    return Number.isSafeInteger(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+/**
+ * Mirrors upstream `ticker-bbbf386a8f.min.js` `checkForManualLine`:
+ * matches `hasManualLine` or `wagertype === 1155` (optionally excluding `isSynthetic` rows).
+ */
+export function isManagerToolsManualLineWager(
+  row:
+    | {
+        readonly hasManualLine?: unknown;
+        readonly wagertype?: unknown;
+        readonly wagerType?: unknown;
+        readonly isSynthetic?: unknown;
+      }
+    | null
+    | undefined,
+  options: { readonly excludeSynthetic?: boolean } = {},
+): boolean {
+  if (!row || typeof row !== 'object') return false;
+  if (options.excludeSynthetic && isTruthyFlag(row.isSynthetic)) return false;
+  if (isTruthyFlag(row.hasManualLine)) return true;
+  const code = parseStrictWagerTypeInt(row.wagertype ?? row.wagerType);
+  return code === MANAGER_TOOLS_MANUAL_LINE_WAGERTYPE;
+}
 
 /* ------------------------------------------------------------------------- */
 /* Customer management, profile/rating & SLE/parlay semantics                */
@@ -1633,7 +1737,7 @@ export const MANAGER_TOOLS_CUSTOMER_MANAGEMENT_CONTRACT: readonly ManagerToolsSi
       signal: 'shared getBetTypeName and BET_STATE lifecycle',
       verdict: 'Confirmed',
       detail:
-        'shared.getBetTypeName maps type 0/default -> straight, 1 -> parlay, 2 -> teaser. Wager states are -1 REJECTED, 0 PROCESSING, 1 PENDING, 2 COMPLETE, 3 ECO (rendered as cashout by getBetValues).',
+        'shared.getBetTypeName maps type 0/default -> straight, 1 -> parlay, 2 -> teaser. Wager states are -1 REJECTED, 0 PROCESSING, 1 PENDING, 2 COMPLETE, 3 ECO (Early Cash Out, rendered as "cashout" by getBetValues — not eco-betting).',
       evidence: 'JsModules-Despxt7p.js shared.getBetTypeName + BET_STATE_* constants',
     },
     {
@@ -1644,6 +1748,13 @@ export const MANAGER_TOOLS_CUSTOMER_MANAGEMENT_CONTRACT: readonly ManagerToolsSi
         'Bet Builder and Same Game Parlay are the same product. SGP legs share an eventId within one betGroupId; the client also carries betDetails.lg (correlated leg group), betDetails.ms (marketStyleId, falling back to marketTemplatesById[marketId].marketStyleId), and marketIdsByCategory has explicit "Same Game Parlay" and "Parlay Specials" buckets. There is no literal marketTemplateId field in the current bundle. marketStyleId is not by itself an SGP flag.',
       evidence:
         'JsModules-Despxt7p.js normalizeBet betDetails {k,sk,d,m,ms}; marketIdsByCategory; no marketTemplateId literal',
+    },
+    {
+      signal: 'Wager ticker row schema & checkForManualLine',
+      verdict: 'Confirmed in ticker-bbbf386a8f.min.js; console snippets require corrections',
+      detail:
+        'checkForManualLine flags rows when hasManualLine is truthy OR wagertype === 1155 (applies -has-manual CSS class). limit_ratio is capped at 100%, accepted_time is epoch ms (20s new-bet window, 15552000ms stale cutoff), and synthetic rows (!isSynthetic) are filtered out. window.managerTools.tickerController and w.misc.startTime do not exist in the bundle; playerId column reads e.data.misc.player.',
+      evidence: 'components/ticker/ticker-bbbf386a8f.min.js checkForManualLine & columnDefs',
     },
     {
       signal: 'users-list-controller / usersList',
@@ -1727,6 +1838,36 @@ export const MANAGER_TOOLS_CUSTOMER_MANAGEMENT_CONTRACT: readonly ManagerToolsSi
       detail:
         'GROUP_SLE_FIELDS entry label "Block Bet Builder", formatter d; groupSle isValidValue restricts to [0,1]. SLE grid supports Add by Sport, Add by League, Add by Event plus period/market columns, so rows are not limited to sport/league level. "Instantly disables SGP" and profile-wide effect are server-side assumptions not verifiable from the client.',
       evidence: 'host GROUP_SLE_FIELDS.blockBetBuilder; groupSle.html add buttons; group-sle-model',
+    },
+    {
+      signal: 'usersList partnerUserId',
+      verdict: 'Correction: partnerUserId is a link query param, not a grid row field',
+      detail:
+        'The List Players grid row fields are username (Player), agent, groupName (Profile), kind (Profile kind), groupId (profile link), plus link builders. partnerUserId appears only in link cellRenderer argsExtractor params (partnerUserId: e.username) for users/find and events/bet-history; the raw API row field used by the grid is username. Other player APIs use partnerUserID with a capital ID.',
+      evidence: 'components/usersList/usersList-*.min.js cellRendererParams',
+    },
+    {
+      signal: 'lp-data-service EVENT_COEFFICIENTS / lineset / flavor',
+      verdict: 'Confirmed in vendor IIFE',
+      detail:
+        'Vendor lp-data-service.iife.js defines m.EVENT_COEFFICIENTS="eventCoefficients" and room template "{flavor}.{flow}.{lineset}.eventCoefficients.{eventId}" with dependencies ["flavor","flow","lineset","eventId"]. WebSocket provider environments: production wss://pandora.ganchrow.com, staging wss://spandora.ganchrow.com, development ws://localhost:3000 (socket.io websocket transport, reconnectionAttempts 5). rfc6902.applyPatch runs in getProcessedDiffPayload when isDiff and cached topic timestamps are monotonic, with full cache re-fetch on diff errors.',
+      evidence:
+        'assets/vendor/lp-data-service/dist/lib/lp-data-service.iife.js (197,880 B); app shared worker initializes WebSocket provider only',
+    },
+    {
+      signal: 'vigViewer & SGP overround',
+      verdict: 'Rejected: vigViewer has no SGP/correlation/overround calculation',
+      detail:
+        'vig-viewer module only exposes requestor GET /manager-tools/vigs/?groupId=<id> and POST /manager-tools/vigs/ {groupId, vigs}; vig-viewer-controller edits per-group vig values (US odds <-> decimal 0..1). No parlay, SGP, overround or correlation strings occur in vigViewer assets. "Overround Shade" is a separate GROUP_SLE_FIELDS field (overroundShade) in blockManager/groupSle, not vigViewer. Auditing SGP correlation commission requires server-side data/logic, not vigViewer alone.',
+      evidence:
+        'components/vigViewer/vigViewer-*.min.js + vigViewer.html; 0 matches for overround/parlay/sgp/correlation',
+    },
+    {
+      signal: 'shared snippet code reference',
+      verdict: 'Confirmed logically; chunk filename in paste is an older build',
+      detail:
+        'Current build host chunk is JsModules-Despxt7p.js (not JsModules-DcZuoA_u.js); shared.getBetTypeName maps 0/default -> straight, 1 -> parlay, 2 -> teaser exactly as pasted. BET_STATE_REJECTED=-1, PROCESSING=0, PENDING=1, COMPLETE=2, ECO=3; getBetValues renders state 3 as cashout (Early Cash Out, not eco-betting).',
+      evidence: 'host JsModules-Despxt7p.js shared.getBetTypeName + BET_STATE_* constants',
     },
   ];
 
@@ -1990,15 +2131,26 @@ export function buildManagerToolsContractReport(
 
   if (include('customer_management')) {
     report.customerManagement = {
+      profileKinds: MANAGER_TOOLS_PROFILE_KINDS,
+      marketCategories: MANAGER_TOOLS_MARKET_CATEGORIES,
+      betTypeNames: MANAGER_TOOLS_BET_TYPE_NAMES,
+      wagerStateLifecycle: MANAGER_TOOLS_WAGER_STATE_LIFECYCLE,
+      groupSleFields: MANAGER_TOOLS_GROUP_SLE_FIELDS,
+      sgpClassification: MANAGER_TOOLS_SGP_CLASSIFICATION_CONTRACT,
+      wagerTicker: MANAGER_TOOLS_WAGER_TICKER_CONTRACT,
       entries: MANAGER_TOOLS_CUSTOMER_MANAGEMENT_CONTRACT,
       corrections: [
         'Profile kinds in the bundle are agent | custom | line-type | player (labels Agent, Custom, Line Type, Player), not market categories.',
         'Main Lines is the only hardcoded market category literal; other categories come from server marketIdsByCategory.',
+        'BET_STATE_ECO = 3 is Early Cash Out (rendered as "cashout" by getBetValues), not "eco-betting".',
         'Rating is a manual groupId -> rating table on /users/player-ratings via /manager-tools/playerRatings/; Sharp/Square/VIP labels do not exist in the bundle.',
         'SLE expansion "Special Limit Entries" is not stated in the bundle; groupSle is a per-group SLE grid with sport/league/event/period/market rows.',
         'maxSpreadTotalParlayRatio, sgpLiveBetMaxParlay, enableParlays and blockBetBuilder are SLE fields validated/displayed client-side; enforcement is server-side.',
         'blockEventBeforeStartTime is prematch-only numeric hours (live uses blockTimeBeforeFinal secs); allowHalftimeOnly and blockBetBuilder are 0/1 SLE booleans.',
         'eventCoefficients room + rfc6902 diff patches are vendor/LpDataService behavior; leg-selection-triggered patch push is server-side inference.',
+        'Vendor exposes EVENT_COEFFICIENTS="eventCoefficients" and template {flavor}.{flow}.{lineset}.eventCoefficients.{eventId}; vigViewer has no SGP/overround/correlation logic (overroundShade is a GROUP_SLE_FIELDS field).',
+        'usersList row field is username; partnerUserId is a link query param derived from username.',
+        'shared getBetTypeName/BET_STATE snippet matches current JsModules-Despxt7p.js (the pasted JsModules-DcZuoA_u.js filename is an older build).',
       ],
     };
   }

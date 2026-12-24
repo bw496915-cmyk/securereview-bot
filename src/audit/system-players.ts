@@ -18,6 +18,7 @@ export const UPSTREAM_BET_STATE_CODES = {
   processing: 0,
   pending: 1,
   settled: 2,
+  /** Upstream `JsModules` names code `3` `BET_STATE_ECO` (Early Cash Out), rendered as `'cashout'` by `getBetValues`. */
   cashout: 3,
 } as const satisfies Record<string, UpstreamBetStateCode>;
 
