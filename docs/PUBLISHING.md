@@ -201,6 +201,26 @@ auth is the path verified for this package.
   (`NPM_CONFIG_USERCONFIG`, XDG, home, project) and only checks existence — contents are never
   read or printed.
 
+## Environment handling and secret-leak footguns
+
+- Bun auto-loads `.env` files and expands `$VAR` / `${VAR}` inside them; `process.env`,
+  `Bun.env` and `import.meta.env` are aliases. A `GITHUB_TOKEN` or `NPM_CONFIG_TOKEN` placed in
+  the repo `.env` can therefore satisfy the preflight — keep `.env` gitignored and prefer
+  exporting the token in the publishing shell.
+- If a token/password value placed in `.env` contains `$`, escape it (`\$`) or use quotes; an
+  unescaped `$` is expanded as another variable and corrupts the credential. GitHub PATs do not
+  normally contain `$`, but npm tokens may.
+- **Never run `bun --print process.env` on a publish machine or in CI logs** — it prints every
+  environment variable, including the token. The preflight (`scripts/preflight-publish.ts`)
+  checks presence/validity only and never prints the value.
+- Do not set `BUN_CONFIG_VERBOSE_FETCH=curl`/`1` in a publish job: its documented purpose is to
+  log request headers (which can include `Authorization`) and response headers. Use the local
+  mock registry logs for auth debugging.
+- Never set `NODE_TLS_REJECT_UNAUTHORIZED=0` for a real registry publish; it disables certificate
+  validation. It is only acceptable for a local HTTPS mock.
+- `BUN_OPTIONS` prepends arguments to every Bun invocation; check it is unset in CI before
+  publishing so it cannot alter the `bun publish` invocation.
+
 ## Bun install docs quirks that affect consumers / CI
 
 - Bun's `bun publish` docs explicitly support `NPM_CONFIG_TOKEN` for CI. Our mock verified
