@@ -126,6 +126,11 @@ version contains `-` and `latest` otherwise. The tag/version check requires bump
 
    The bin should dispatch and reach its own missing-data error, not return 401/404/module errors.
 
+**First-publish tag caveat:** Bun's publish docs state that the initial version of a package is
+always given the `latest` tag **in addition to** the requested tag. Because `0.1.0-alpha.0` is the
+first ever version here, `--tag alpha` will also set `latest` to `0.1.0-alpha.0`. Validate with the
+exact pinned version above; do not treat `latest` as stable until the final `0.1.0` is published.
+
 Note: because scoped bunfig config alone does not drive `bun pm whoami`, a `whoami` check needs
 either a default-registry env override for that command:
 
@@ -191,8 +196,16 @@ From Bun's `bun install` documentation (Bun 1.5.0 observations in parentheses):
 - `bun install` runs the _project's_ lifecycle scripts; dependency lifecycle scripts only run for
   `trustedDependencies`. This package has no install lifecycle scripts.
 - `[install] minimumReleaseAge` can hold back a fresh `0.1.0-alpha.0`; an exact version request
-  such as `bunx ...@0.1.0-alpha.0` bypasses the age check. Do not add a `latest` tag to alpha.
+  such as `bunx ...@0.1.0-alpha.0` bypasses the age check. Note: Bun's publish docs say the
+  **initial** version of a package always also gets the `latest` tag, even when `--tag alpha` is
+  passed; pin the exact alpha version for validation until the final `0.1.0` is published.
 - Registry metadata is cached ~5 minutes; if an immediate `bunx` after publishing reports 404,
   retry after the cache window rather than assuming the package is bad.
 - `--config <bunfig.toml>` is available on `bun publish` for CI; `--no-env-file` can prevent
   automatic `.env` loading on install commands.
+- In Bun 1.5.0 `bun publish --dry-run` packed the tarball and then failed `missing authentication`
+  when no token was present; use `bun pm pack --dry-run` for offline content validation.
+- `bun publish --recursive` / `--filter` are monorepo options and must follow `publish`; not used
+  here because this is a single root package. `publishConfig.registry` overrides only the default
+  registry; a scoped registry still takes precedence unless `publishConfig` also sets the
+  `@scope:registry` key.
