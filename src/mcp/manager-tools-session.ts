@@ -527,7 +527,7 @@ export async function signInManagerTools(
           accountRole: null,
           tickerUrl: null,
           updatedAt: null,
-          error: `Sign-in returned HTTP ${res.status} with an empty or non-JSON body from ${status.host}; verify credentials or signin endpoint.`,
+          error: `Sign-in returned HTTP ${res.status} with an empty or non-JSON body from ${status.host} (Ganchrow returns an empty 200 when credentials are rejected); verify ${status.usernameEnv}/${status.passwordEnv} or set ${status.cookieEnv} in .env.local.`,
         };
       }
       const cookie = extractCookieHeader(res.headers);
