@@ -721,4 +721,180 @@ describe('manager-tools automated sign-in & session management', () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  test('subsequent fetchManagerToolsJson calls reuse fresh stored session over stale env cookie', async () => {
+    const sessionFile = await makeTempSessionFile();
+    const env = {
+      MANAGER_TOOLS_SESSION_FILE: sessionFile,
+      GSLIVE_MT_COOKIE: 'GSID=stale-env-v1',
+      GSLIVE_MT_USERNAME: 'u',
+      GSLIVE_MT_PASSWORD: 'p',
+    };
+    const seenCookies: string[] = [];
+    let signInCalls = 0;
+    const fakeFetch = asFetch((input, init) => {
+      if (urlOf(input).endsWith('/api/v3/manager-tools/signin/')) {
+        signInCalls += 1;
+        const headers = new Headers({ 'content-type': 'application/json' });
+        headers.append('set-cookie', 'GSID=fresh-stored-v2; Path=/; HttpOnly');
+        return Promise.resolve(
+          new Response(JSON.stringify({ e: 0, r: { ganchrowSessionId: 'fresh-stored-v2' } }), {
+            status: 200,
+            headers,
+          }),
+        );
+      }
+      const cookie = new Headers(init?.headers).get('cookie') ?? '';
+      seenCookies.push(cookie);
+      if (cookie === 'GSID=fresh-stored-v2') {
+        return Promise.resolve(
+          new Response(JSON.stringify([{ id: '118' }]), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+        );
+      }
+      return Promise.resolve(new Response('Unauthorized', { status: 401 }));
+    });
+
+    const first = await fetchManagerToolsJson('gslive', '/manager-tools/partnerConfig/', {
+      env,
+      fetch: fakeFetch,
+    });
+    const second = await fetchManagerToolsJson('gslive', '/manager-tools/partnerConfig/', {
+      env,
+      fetch: fakeFetch,
+    });
+    expect(first.ok).toBe(true);
+    expect(second.ok).toBe(true);
+    expect(second.refreshed).toBe(false);
+    expect(signInCalls).toBe(1);
+    expect(seenCookies).toEqual([
+      'GSID=stale-env-v1',
+      'GSID=fresh-stored-v2',
+      'GSID=fresh-stored-v2',
+    ]);
+  });
+
+  test('checkManagerToolsSession merges cookies and ignores deleted/Max-Age=0 headers; API calls rotate Set-Cookie and x-gsid', async () => {
+    const sessionFile = await makeTempSessionFile();
+    const env = {
+      MANAGER_TOOLS_SESSION_FILE: sessionFile,
+      GSLIVE_MT_COOKIE: 'GSID=keep-me',
+    };
+    const auxCheckFetch = asFetch(() => {
+      const headers = new Headers({ 'content-type': 'text/html; charset=UTF-8' });
+      headers.append('set-cookie', 'theme=dark; Path=/');
+      headers.append('set-cookie', 'GSID=deleted; Max-Age=0; Path=/');
+      return Promise.resolve(
+        new Response(JSON.stringify({ ganchrowSessionId: 'gs-1', FLAVOR: 'live' }), {
+          status: 200,
+          headers,
+        }),
+      );
+    });
+    const checked = await checkManagerToolsSession('gslive', { env, fetch: auxCheckFetch });
+    expect(checked.authenticated).toBe(true);
+    const afterCheck = await readStoredManagerToolsSession('gslive', env);
+    expect(afterCheck?.cookie).toContain('GSID=keep-me');
+    expect(afterCheck?.cookie).toContain('theme=dark');
+    expect(afterCheck?.cookie).not.toContain('deleted');
+
+    const sentCookies: string[] = [];
+    const rotateFetch = asFetch((_input, init) => {
+      sentCookies.push(new Headers(init?.headers).get('cookie') ?? '');
+      const headers = new Headers({ 'content-type': 'application/json' });
+      if (sentCookies.length === 1) {
+        headers.append('set-cookie', 'GSID=rotated-2; Path=/; HttpOnly');
+      } else {
+        headers.set('x-gsid', 'rotated-3');
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify([{ id: '118' }]), { status: 200, headers }),
+      );
+    });
+    await fetchManagerToolsJson('gslive', '/manager-tools/partnerConfig/', {
+      env,
+      fetch: rotateFetch,
+    });
+    await fetchManagerToolsJson('gslive', '/manager-tools/partnerConfig/', {
+      env,
+      fetch: rotateFetch,
+    });
+    expect(sentCookies[0]).toContain('GSID=keep-me');
+    expect(sentCookies[1]).toContain('GSID=rotated-2');
+    const afterRotate = await readStoredManagerToolsSession('gslive', env);
+    expect(afterRotate?.cookie).toContain('GSID=rotated-3');
+    expect(afterRotate?.cookie).toContain('theme=dark');
+  });
+
+  test('does not silently pair mismatched credential prefixes', async () => {
+    const sessionFile = await makeTempSessionFile();
+    const env = {
+      MANAGER_TOOLS_SESSION_FILE: sessionFile,
+      GSBUILDER_MT_USERNAME: 'ppm-user',
+      MANAGER_TOOLS_PASSWORD: 'shared-password-wrong-pair',
+    };
+    let fetchCalls = 0;
+    const fakeFetch = asFetch(() => {
+      fetchCalls += 1;
+      return Promise.resolve(new Response('', { status: 200 }));
+    });
+    const login = await signInManagerTools('gsbuilder', { env, fetch: fakeFetch });
+    expect(login.ok).toBe(false);
+    expect(login.error).toContain('Incomplete credential pair');
+    expect(login.error).toContain('GSBUILDER_MT_USERNAME');
+    expect(login.error).toContain('GSBUILDER_MT_PASSWORD');
+    expect(fetchCalls).toBe(0);
+  });
+
+  test('surfaces auto sign-in failure diagnostics and enforces failure cooldown unless forced', async () => {
+    const sessionFile = await makeTempSessionFile();
+    const env = {
+      MANAGER_TOOLS_SESSION_FILE: sessionFile,
+      GSLIVE_MT_COOKIE: 'GSID=expired',
+      GSLIVE_MT_USERNAME: 'u',
+      GSLIVE_MT_PASSWORD: 'p',
+    };
+    let signInCount = 0;
+    const fakeFetch = asFetch((input) => {
+      if (urlOf(input).endsWith('/api/v3/manager-tools/signin/')) {
+        signInCount += 1;
+        return Promise.resolve(
+          new Response('', {
+            status: 200,
+            headers: { 'content-type': 'text/html; charset=UTF-8', 'cf-mitigated': 'challenge' },
+          }),
+        );
+      }
+      return Promise.resolve(new Response('Unauthorized', { status: 401 }));
+    });
+
+    const res = await fetchManagerToolsJson('gslive', '/manager-tools/partnerConfig/', {
+      env,
+      fetch: fakeFetch,
+    });
+    expect(res.ok).toBe(false);
+    expect(res.authExpired).toBe(true);
+    expect(res.error).toContain('auto sign-in failed:');
+    expect(res.error).toContain('empty or non-JSON');
+    expect(res.error).toContain('bodyLen=0');
+    expect(res.error).toContain('cfMitigated=challenge');
+    expect(res.error).toContain('creds=GSLIVE_MT_USERNAME+GSLIVE_MT_PASSWORD');
+    expect(signInCount).toBe(1);
+
+    const cooled = await signInManagerTools('gslive', { env, fetch: fakeFetch });
+    expect(cooled.ok).toBe(false);
+    expect(cooled.error).toContain('cooldown');
+    expect(signInCount).toBe(1);
+
+    const forced = await signInManagerTools('gslive', {
+      env,
+      fetch: fakeFetch,
+      force: true,
+      failureCooldownMs: 0,
+    });
+    expect(forced.ok).toBe(false);
+    expect(signInCount).toBe(2);
+  });
 });

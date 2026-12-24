@@ -66,6 +66,7 @@ const DOMAIN_AUTH_SPECS: Record<
     tokenEnvs: readonly string[];
     usernameEnvs: readonly string[];
     passwordEnvs: readonly string[];
+    credentialPairs: ReadonlyArray<readonly [string, string]>;
     baseUrlEnv: string;
   }
 > = {
@@ -74,6 +75,11 @@ const DOMAIN_AUTH_SPECS: Record<
     tokenEnvs: ['GSLIVE_MT_TOKEN', 'PLIVE_MT_TOKEN', 'MANAGER_TOOLS_TOKEN'],
     usernameEnvs: ['GSLIVE_MT_USERNAME', 'PLIVE_MT_USERNAME', 'MANAGER_TOOLS_USERNAME'],
     passwordEnvs: ['GSLIVE_MT_PASSWORD', 'PLIVE_MT_PASSWORD', 'MANAGER_TOOLS_PASSWORD'],
+    credentialPairs: [
+      ['GSLIVE_MT_USERNAME', 'GSLIVE_MT_PASSWORD'],
+      ['PLIVE_MT_USERNAME', 'PLIVE_MT_PASSWORD'],
+      ['MANAGER_TOOLS_USERNAME', 'MANAGER_TOOLS_PASSWORD'],
+    ],
     baseUrlEnv: 'GSLIVE_MT_BASE_URL',
   },
   gsbuilder: {
@@ -81,12 +87,21 @@ const DOMAIN_AUTH_SPECS: Record<
     tokenEnvs: ['GSBUILDER_MT_TOKEN', 'PPM_MT_TOKEN'],
     usernameEnvs: ['GSBUILDER_MT_USERNAME', 'PPM_MT_USERNAME', 'MANAGER_TOOLS_USERNAME'],
     passwordEnvs: ['GSBUILDER_MT_PASSWORD', 'PPM_MT_PASSWORD', 'MANAGER_TOOLS_PASSWORD'],
+    credentialPairs: [
+      ['GSBUILDER_MT_USERNAME', 'GSBUILDER_MT_PASSWORD'],
+      ['PPM_MT_USERNAME', 'PPM_MT_PASSWORD'],
+      ['MANAGER_TOOLS_USERNAME', 'MANAGER_TOOLS_PASSWORD'],
+    ],
     baseUrlEnv: 'GSBUILDER_MT_BASE_URL',
   },
 };
 
-const DEFAULT_SESSION_FILE = resolve(process.cwd(), 'data', 'mt-sessions.json');
+const DEFAULT_SIGNIN_FAILURE_COOLDOWN_MS = 60_000;
 const inFlightSignIns = new Map<string, Promise<SignInResult>>();
+const failedSignInCooldowns = new Map<
+  string,
+  { untilMs: number; error: string; httpStatus: number | null }
+>();
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -102,7 +117,7 @@ function firstEnv(env: McpEnv, names: readonly string[]): { name: string; value:
 
 export function resolveManagerToolsSessionFile(env: McpEnv = process.env): string {
   const custom = env.MANAGER_TOOLS_SESSION_FILE?.trim();
-  return custom ? resolve(custom) : DEFAULT_SESSION_FILE;
+  return custom ? resolve(custom) : resolve(process.cwd(), 'data', 'mt-sessions.json');
 }
 
 export async function readAllStoredManagerToolsSessions(
@@ -246,15 +261,28 @@ export function getManagerToolsCredentials(
   env: McpEnv = process.env,
 ): { username: string; password: string; usernameEnv: string; passwordEnv: string } | null {
   const spec = DOMAIN_AUTH_SPECS[domain];
-  const user = firstEnv(env, spec.usernameEnvs);
-  const pass = firstEnv(env, spec.passwordEnvs);
-  if (!user || !pass) return null;
-  return {
-    username: user.value,
-    password: pass.value,
-    usernameEnv: user.name,
-    passwordEnv: pass.name,
-  };
+  for (const [usernameEnv, passwordEnv] of spec.credentialPairs) {
+    const username = env[usernameEnv]?.trim();
+    const password = env[passwordEnv]?.trim();
+    if (username && password) {
+      return { username, password, usernameEnv, passwordEnv };
+    }
+  }
+  return null;
+}
+
+function findIncompleteCredentialPair(
+  domain: ManagerToolsDomain,
+  env: McpEnv = process.env,
+): { setEnv: string; missingEnv: string } | null {
+  const spec = DOMAIN_AUTH_SPECS[domain];
+  for (const [usernameEnv, passwordEnv] of spec.credentialPairs) {
+    const hasUser = Boolean(env[usernameEnv]?.trim());
+    const hasPass = Boolean(env[passwordEnv]?.trim());
+    if (hasUser && !hasPass) return { setEnv: usernameEnv, missingEnv: passwordEnv };
+    if (!hasUser && hasPass) return { setEnv: passwordEnv, missingEnv: usernameEnv };
+  }
+  return null;
 }
 
 export function getManagerToolsAuthStatus(
@@ -353,7 +381,7 @@ export function buildManagerToolsAuthHeaders(
   domain: ManagerToolsDomain,
   env: McpEnv = process.env,
   storedSession: StoredManagerToolsSession | null = null,
-  preferStored = false,
+  preferStored = true,
 ): Record<string, string> | null {
   const spec = DOMAIN_AUTH_SPECS[domain];
   const envCookie = firstEnv(env, spec.cookieEnvs)?.value ?? null;
@@ -391,6 +419,38 @@ function extractGanchrowHeaders(headers: Headers): {
   };
 }
 
+function isDeletedCookieValue(value: string): boolean {
+  const trimmed = value.trim().toLowerCase();
+  return trimmed === '' || trimmed === 'deleted';
+}
+
+function parseCookiePairs(header: string | null | undefined): Map<string, string> {
+  const map = new Map<string, string>();
+  if (!header) return map;
+  for (const segment of header.split(';')) {
+    const trimmed = segment.trim();
+    const eqIdx = trimmed.indexOf('=');
+    if (eqIdx <= 0) continue;
+    const name = trimmed.slice(0, eqIdx).trim();
+    const value = trimmed.slice(eqIdx + 1).trim();
+    if (!name || isDeletedCookieValue(value)) continue;
+    map.set(name.toLowerCase(), `${name}=${value}`);
+  }
+  return map;
+}
+
+function mergeCookieHeaders(
+  existing?: string | null,
+  incoming?: string | null,
+): string | undefined {
+  const merged = parseCookiePairs(existing);
+  for (const [key, pair] of parseCookiePairs(incoming)) {
+    merged.set(key, pair);
+  }
+  if (merged.size === 0) return undefined;
+  return [...merged.values()].join('; ');
+}
+
 function extractCookieHeader(headers: Headers): string | null {
   const withGetSetCookie = headers as { getSetCookie?: (this: Headers) => string[] };
   const rawList =
@@ -402,10 +462,18 @@ function extractCookieHeader(headers: Headers): string | null {
         })();
   const pairs: string[] = [];
   for (const raw of rawList) {
-    const firstPart = raw.split(';', 1)[0]?.trim();
-    if (firstPart && firstPart.includes('=')) {
-      pairs.push(firstPart);
-    }
+    const segments = raw.split(';');
+    const firstPart = segments[0]?.trim();
+    if (!firstPart) continue;
+    const eqIdx = firstPart.indexOf('=');
+    if (eqIdx <= 0) continue;
+    const value = firstPart.slice(eqIdx + 1).trim();
+    if (isDeletedCookieValue(value)) continue;
+    const isExpiredByMaxAge = segments
+      .slice(1)
+      .some((attr) => /^max-age\s*=\s*0(?:\D|$)/i.test(attr.trim()));
+    if (isExpiredByMaxAge) continue;
+    pairs.push(firstPart);
   }
   return pairs.length > 0 ? pairs.join('; ') : null;
 }
@@ -439,17 +507,69 @@ export interface SignInResult {
  */
 export async function signInManagerTools(
   domain: ManagerToolsDomain,
-  options: { env?: McpEnv; fetch?: typeof fetch; timeoutMs?: number } = {},
+  options: {
+    env?: McpEnv;
+    fetch?: typeof fetch;
+    timeoutMs?: number;
+    failureCooldownMs?: number;
+    force?: boolean;
+  } = {},
 ): Promise<SignInResult> {
   const env = options.env ?? process.env;
   const status = getManagerToolsAuthStatus(domain, env);
   const flightKey = `${domain}:${status.origin}:${resolveManagerToolsSessionFile(env)}`;
+  const cooldownMs = Math.max(0, options.failureCooldownMs ?? DEFAULT_SIGNIN_FAILURE_COOLDOWN_MS);
   const existing = inFlightSignIns.get(flightKey);
   if (existing) return existing;
+
+  if (!options.force) {
+    const cooled = failedSignInCooldowns.get(flightKey);
+    if (cooled && Date.now() < cooled.untilMs) {
+      const remainingSec = Math.max(1, Math.ceil((cooled.untilMs - Date.now()) / 1000));
+      return {
+        domain,
+        ok: false,
+        httpStatus: cooled.httpStatus,
+        hasCookie: false,
+        hasSessionId: false,
+        flavor: null,
+        accountRole: null,
+        tickerUrl: null,
+        updatedAt: null,
+        error: `Sign-in paused (${remainingSec}s cooldown after previous failure): ${cooled.error}`,
+      };
+    }
+  }
+
+  const recordFailure = (error: string, httpStatus: number | null): SignInResult => {
+    if (cooldownMs > 0) {
+      failedSignInCooldowns.set(flightKey, {
+        untilMs: Date.now() + cooldownMs,
+        error,
+        httpStatus,
+      });
+    }
+    return {
+      domain,
+      ok: false,
+      httpStatus,
+      hasCookie: false,
+      hasSessionId: false,
+      flavor: null,
+      accountRole: null,
+      tickerUrl: null,
+      updatedAt: null,
+      error,
+    };
+  };
 
   const task = (async (): Promise<SignInResult> => {
     const creds = getManagerToolsCredentials(domain, env);
     if (!creds) {
+      const partial = findIncompleteCredentialPair(domain, env);
+      const errMsg = partial
+        ? `Incomplete credential pair for ${domain}: ${partial.setEnv} is set without ${partial.missingEnv} in .env.local.`
+        : `Missing ${status.usernameEnv} / ${status.passwordEnv} in .env.local`;
       return {
         domain,
         ok: false,
@@ -460,7 +580,7 @@ export async function signInManagerTools(
         accountRole: null,
         tickerUrl: null,
         updatedAt: null,
-        error: `Missing ${status.usernameEnv} / ${status.passwordEnv} in .env.local`,
+        error: errMsg,
       };
     }
     const fetchImpl = options.fetch ?? fetch;
@@ -487,48 +607,25 @@ export async function signInManagerTools(
         parsed = null;
       }
       if (!res.ok) {
-        return {
-          domain,
-          ok: false,
-          httpStatus: res.status,
-          hasCookie: false,
-          hasSessionId: false,
-          flavor: null,
-          accountRole: null,
-          tickerUrl: null,
-          updatedAt: null,
-          error:
-            extractEnvelopeError(parsed) ??
-            `Sign-in failed for ${status.host} (HTTP ${res.status}).`,
-        };
+        return recordFailure(
+          extractEnvelopeError(parsed) ?? `Sign-in failed for ${status.host} (HTTP ${res.status}).`,
+          res.status,
+        );
       }
       if (isRecord(parsed) && Number(parsed.e) === 1) {
-        return {
-          domain,
-          ok: false,
-          httpStatus: res.status,
-          hasCookie: false,
-          hasSessionId: false,
-          flavor: null,
-          accountRole: null,
-          tickerUrl: null,
-          updatedAt: null,
-          error: extractEnvelopeError(parsed) ?? `Sign-in rejected by ${status.host}.`,
-        };
+        return recordFailure(
+          extractEnvelopeError(parsed) ?? `Sign-in rejected by ${status.host}.`,
+          res.status,
+        );
       }
       if (!text.trim() || !isRecord(parsed)) {
-        return {
-          domain,
-          ok: false,
-          httpStatus: res.status,
-          hasCookie: false,
-          hasSessionId: false,
-          flavor: null,
-          accountRole: null,
-          tickerUrl: null,
-          updatedAt: null,
-          error: `Sign-in returned HTTP ${res.status} with an empty or non-JSON body from ${status.host} (Ganchrow returns an empty 200 when credentials are rejected); verify ${status.usernameEnv}/${status.passwordEnv} or set ${status.cookieEnv} in .env.local.`,
-        };
+        const contentType = res.headers.get('content-type') || 'none';
+        const cfMitigated = res.headers.get('cf-mitigated')?.trim();
+        const diag = `bodyLen=${text.length}, contentType=${contentType}${cfMitigated ? `, cfMitigated=${cfMitigated}` : ''}, creds=${creds.usernameEnv}+${creds.passwordEnv}`;
+        return recordFailure(
+          `Sign-in returned HTTP ${res.status} with an empty or non-JSON body from ${status.host} (Ganchrow returns an empty 200 when credentials are rejected; ${diag}); verify ${creds.usernameEnv}/${creds.passwordEnv} or set ${status.cookieEnv} in .env.local.`,
+          res.status,
+        );
       }
       const cookie = extractCookieHeader(res.headers);
       const customHeaders = extractGanchrowHeaders(res.headers);
@@ -553,18 +650,16 @@ export async function signInManagerTools(
       const contractFields = extractManagerToolsSessionFields(dataObj);
       if (!cookie && !sessionId && !customHeaders.gsSession) {
         return {
-          domain,
-          ok: false,
-          httpStatus: res.status,
-          hasCookie: false,
-          hasSessionId: false,
+          ...recordFailure(
+            `Sign-in returned HTTP ${res.status} without a Set-Cookie, x-gsid, x-gs-session, or ganchrowSessionId.`,
+            res.status,
+          ),
           flavor: flavor ?? null,
           accountRole,
           tickerUrl: tickerUrl ?? null,
-          updatedAt: null,
-          error: `Sign-in returned HTTP ${res.status} without a Set-Cookie, x-gsid, x-gs-session, or ganchrowSessionId.`,
         };
       }
+      failedSignInCooldowns.delete(flightKey);
       const updatedAt = new Date().toISOString();
       const session: StoredManagerToolsSession = {
         domain,
@@ -603,18 +698,10 @@ export async function signInManagerTools(
         error: null,
       };
     } catch (error) {
-      return {
-        domain,
-        ok: false,
-        httpStatus: null,
-        hasCookie: false,
-        hasSessionId: false,
-        flavor: null,
-        accountRole: null,
-        tickerUrl: null,
-        updatedAt: null,
-        error: `Sign-in failed for ${status.host}: ${error instanceof Error ? error.message : String(error)}`,
-      };
+      return recordFailure(
+        `Sign-in failed for ${status.host}: ${error instanceof Error ? error.message : String(error)}`,
+        null,
+      );
     }
   })();
 
@@ -741,13 +828,14 @@ export async function checkManagerToolsSession(
     const marketsFilterBySport =
       contractFields.marketsFilterBySport ?? stored?.marketsFilterBySport;
     const gsSession = customHeaders.gsSession ?? sessionId ?? stored?.gsSession;
+    const mergedCookie = mergeCookieHeaders(stored?.cookie ?? headers.cookie, cookie);
     const updatedAt = new Date().toISOString();
     const nextSession: StoredManagerToolsSession = {
       ...(stored ?? { domain, origin: status.origin, updatedAt }),
       domain,
       origin: status.origin,
       updatedAt,
-      ...(cookie ? { cookie } : stored?.cookie ? { cookie: stored.cookie } : {}),
+      ...(mergedCookie ? { cookie: mergedCookie } : {}),
       ...(sessionId ? { sessionId } : {}),
       ...(gsSession ? { gsSession } : {}),
       ...(customHeaders.pfeed ? { pfeed: customHeaders.pfeed } : {}),
@@ -891,6 +979,7 @@ export async function fetchManagerToolsJson(
     autoRefresh?: boolean;
     method?: 'GET' | 'POST';
     body?: unknown;
+    signal?: AbortSignal;
   } = {},
 ): Promise<{
   ok: boolean;
@@ -898,6 +987,7 @@ export async function fetchManagerToolsJson(
   permissionDenied: boolean;
   refreshed: boolean;
   httpStatus: number | null;
+  aborted?: boolean;
   url: string;
   data: unknown;
   error: string | null;
@@ -910,11 +1000,31 @@ export async function fetchManagerToolsJson(
   const serializedBody =
     method === 'POST' && options.body !== undefined ? JSON.stringify(options.body) : undefined;
 
-  const attempt = async (allowRetry: boolean, alreadyRefreshed: boolean) => {
+  const attempt = async (
+    allowRetry: boolean,
+    alreadyRefreshed: boolean,
+    preferStored = true,
+    triedEnvCookie = false,
+  ) => {
+    if (options.signal?.aborted) {
+      return {
+        ok: false,
+        authExpired: false,
+        permissionDenied: false,
+        refreshed: alreadyRefreshed,
+        httpStatus: null,
+        aborted: true,
+        url: '',
+        data: null,
+        error: 'Aborted',
+      };
+    }
     const stored = await readStoredManagerToolsSession(domain, env);
     const status = getManagerToolsAuthStatus(domain, env, stored);
     const url = `${status.origin}${cleanPath}`;
-    let headers = buildManagerToolsAuthHeaders(domain, env, stored, alreadyRefreshed);
+    let headers = buildManagerToolsAuthHeaders(domain, env, stored, preferStored);
+    const envCookie = firstEnv(env, DOMAIN_AUTH_SPECS[domain].cookieEnvs)?.value ?? null;
+    const sentCookie = headers?.cookie ?? null;
 
     if (!headers && allowRetry && options.autoRefresh !== false && creds) {
       const signIn = await signInManagerTools(domain, {
@@ -955,12 +1065,17 @@ export async function fetchManagerToolsJson(
     try {
       const requestHeaders =
         method === 'POST' ? { ...headers, 'content-type': 'application/json' } : headers;
+      const timeoutSignal = AbortSignal.timeout(options.timeoutMs ?? 10_000);
+      const requestSignal =
+        options.signal && typeof AbortSignal.any === 'function'
+          ? AbortSignal.any([options.signal, timeoutSignal])
+          : (options.signal ?? timeoutSignal);
       const res = await fetchImpl(url, {
         method,
         headers: requestHeaders,
         ...(serializedBody !== undefined ? { body: serializedBody } : {}),
         redirect: 'manual',
-        signal: AbortSignal.timeout(options.timeoutMs ?? 10_000),
+        signal: requestSignal,
       });
       const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
       if (res.status === 403) {
@@ -1002,13 +1117,26 @@ export async function fetchManagerToolsJson(
         };
       }
       if (res.status === 401 || (res.status >= 300 && res.status < 400)) {
+        if (
+          allowRetry &&
+          !triedEnvCookie &&
+          preferStored &&
+          envCookie &&
+          sentCookie &&
+          envCookie !== sentCookie
+        ) {
+          await res.text().catch(() => '');
+          return attempt(true, alreadyRefreshed, false, true);
+        }
+        let refreshError: string | null = null;
         if (allowRetry && options.autoRefresh !== false && creds) {
           const signIn = await signInManagerTools(domain, {
             env,
             fetch: fetchImpl,
             timeoutMs: options.timeoutMs,
           });
-          if (signIn.ok) return attempt(false, true);
+          if (signIn.ok) return attempt(false, true, true, triedEnvCookie);
+          refreshError = signIn.error;
         }
         return {
           ok: false,
@@ -1018,7 +1146,9 @@ export async function fetchManagerToolsJson(
           httpStatus: res.status,
           url,
           data: null,
-          error: `Session unauthorized or redirected (HTTP ${res.status}); sign in again or refresh ${status.configuredEnv}.`,
+          error:
+            `Session unauthorized or redirected (HTTP ${res.status}); sign in again or refresh ${status.configuredEnv}.` +
+            (refreshError ? ` (auto sign-in failed: ${refreshError})` : ''),
         };
       }
       const text = await res.text();
@@ -1029,13 +1159,15 @@ export async function fetchManagerToolsJson(
         trimmed.startsWith('<html') ||
         (contentType.includes('text/html') && !trimmed.startsWith('{') && !trimmed.startsWith('['));
       if (looksHtml) {
+        let refreshError: string | null = null;
         if (allowRetry && options.autoRefresh !== false && creds) {
           const signIn = await signInManagerTools(domain, {
             env,
             fetch: fetchImpl,
             timeoutMs: options.timeoutMs,
           });
-          if (signIn.ok) return attempt(false, true);
+          if (signIn.ok) return attempt(false, true, true, triedEnvCookie);
+          refreshError = signIn.error;
         }
         return {
           ok: false,
@@ -1045,7 +1177,9 @@ export async function fetchManagerToolsJson(
           httpStatus: res.status,
           url,
           data: null,
-          error: `Received HTML login page instead of JSON from ${status.host}; refresh session.`,
+          error:
+            `Received HTML login page instead of JSON from ${status.host}; refresh session.` +
+            (refreshError ? ` (auto sign-in failed: ${refreshError})` : ''),
         };
       }
       if (!res.ok) {
@@ -1061,7 +1195,14 @@ export async function fetchManagerToolsJson(
         };
       }
       const rotated = extractGanchrowHeaders(res.headers);
-      if (rotated.gsSession || rotated.gsid || rotated.pfeed) {
+      const rotatedCookie = extractCookieHeader(res.headers);
+      if (rotatedCookie || rotated.gsSession || rotated.gsid || rotated.pfeed) {
+        const gsidCookieFallback =
+          rotated.gsid && !parseCookiePairs(rotatedCookie).has('gsid')
+            ? `GSID=${rotated.gsid}`
+            : undefined;
+        const baseCookie = mergeCookieHeaders(stored?.cookie ?? sentCookie, rotatedCookie);
+        const mergedCookie = mergeCookieHeaders(baseCookie, gsidCookieFallback);
         const nextSession: StoredManagerToolsSession = {
           ...(stored ?? {
             domain,
@@ -1069,6 +1210,7 @@ export async function fetchManagerToolsJson(
             updatedAt: new Date().toISOString(),
           }),
           updatedAt: new Date().toISOString(),
+          ...(mergedCookie ? { cookie: mergedCookie } : {}),
           ...(rotated.gsid ? { sessionId: rotated.gsid } : {}),
           ...(rotated.gsSession ? { gsSession: rotated.gsSession } : {}),
           ...(rotated.pfeed ? { pfeed: rotated.pfeed } : {}),
@@ -1086,6 +1228,19 @@ export async function fetchManagerToolsJson(
         error: null,
       };
     } catch (error) {
+      if (options.signal?.aborted) {
+        return {
+          ok: false,
+          authExpired: false,
+          permissionDenied: false,
+          refreshed: alreadyRefreshed,
+          httpStatus: null,
+          aborted: true,
+          url,
+          data: null,
+          error: 'Aborted',
+        };
+      }
       return {
         ok: false,
         authExpired: false,

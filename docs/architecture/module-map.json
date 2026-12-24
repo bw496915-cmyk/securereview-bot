@@ -14,11 +14,11 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 6516159
+        "bytes": 6536996
       }
     },
     "metafileEdgeSummary": {
-      "staticCount": 485,
+      "staticCount": 486,
       "dynamicCount": 0,
       "bundlerOnlyCount": 0,
       "bundlerOnlySample": []
@@ -29,10 +29,10 @@
     "modules": 391,
     "sourceModules": 238,
     "testModules": 153,
-    "totalExportedSymbols": 2318,
-    "localFunctions": 949,
+    "totalExportedSymbols": 2324,
+    "localFunctions": 951,
     "classes": 15,
-    "interfaces": 601,
+    "interfaces": 605,
     "typeAliases": 196,
     "constExports": 242,
     "brandedTypes": 19,
@@ -2857,7 +2857,7 @@
       "path": "bot-cli.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 1337,
+      "lineCount": 1350,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
@@ -2898,7 +2898,7 @@
       "fanIn": 0,
       "fanOut": 26,
       "brandingSymbols": [],
-      "bundledBytes": 38531,
+      "bundledBytes": 38645,
       "metafileStaticDeps": [
         "src/audit/config",
         "src/audit/customer-audit",
@@ -10600,7 +10600,7 @@
       "path": "src/audit/fantasy402.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 537,
+      "lineCount": 539,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -13640,7 +13640,7 @@
       "path": "src/audit/mt-collector.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 418,
+      "lineCount": 496,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -13668,7 +13668,7 @@
       "path": "src/audit/mt-collector.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 506,
+      "lineCount": 513,
       "isTest": false,
       "exportNames": [
         "AGENT_OK_ENDPOINT_IDS",
@@ -22676,7 +22676,7 @@
       "fanIn": 2,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 2711,
+      "bundledBytes": 2403,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -22714,7 +22714,7 @@
       "path": "src/bot/webapp-telemetry.test.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 83,
+      "lineCount": 85,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -23320,7 +23320,7 @@
       "path": "src/core/api-rate-limit.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 120,
+      "lineCount": 218,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -23344,19 +23344,34 @@
       "path": "src/core/api-rate-limit.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 215,
+      "lineCount": 307,
       "isTest": false,
       "exportNames": [
+        "BroadcastPacedOptions",
+        "BroadcastPacedResult",
         "CooldownGate",
         "CooldownGateOptions",
         "CooldownGateSnapshot",
+        "ScheduledRefreshCheck",
         "UpstreamRateLimitError",
+        "broadcastPaced",
         "createCooldownGate",
         "extractHttpStatusFromError",
         "isEnvLiveNetworkDisabled",
-        "parseRetryAfterMs"
+        "parseRetryAfterMs",
+        "shouldRunScheduledRefresh"
       ],
       "symbols": [
+        {
+          "name": "BroadcastPacedOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "BroadcastPacedResult",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
         {
           "name": "CooldownGate",
           "kind": "interface",
@@ -23373,8 +23388,18 @@
           "isTypeOnly": true
         },
         {
+          "name": "ScheduledRefreshCheck",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
           "name": "UpstreamRateLimitError",
           "kind": "class",
+          "isTypeOnly": false
+        },
+        {
+          "name": "broadcastPaced",
+          "kind": "function",
           "isTypeOnly": false
         },
         {
@@ -23396,16 +23421,21 @@
           "name": "parseRetryAfterMs",
           "kind": "function",
           "isTypeOnly": false
+        },
+        {
+          "name": "shouldRunScheduledRefresh",
+          "kind": "function",
+          "isTypeOnly": false
         }
       ],
       "starReExports": [],
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 9,
+      "fanIn": 11,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 14334,
+      "bundledBytes": 19578,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -24369,12 +24399,13 @@
       "path": "src/core/cron-scheduler.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 176,
+      "lineCount": 229,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
       "starReExports": [],
       "localImports": [
+        "src/core/api-rate-limit",
         "src/core/cron-scheduler",
         "src/core/runtime-telemetry"
       ],
@@ -24386,7 +24417,7 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 2,
+      "fanOut": 3,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -24397,11 +24428,12 @@
       "path": "src/core/cron-scheduler.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 186,
+      "lineCount": 241,
       "isTest": false,
       "exportNames": [
         "CronJobLedgerEntry",
         "RUNTIME_TELEMETRY_FILENAME",
+        "RegisterCronOptions",
         "RuntimeTelemetryFile",
         "TrackedCronRegistry",
         "TrackedCronRegistryOptions",
@@ -24421,6 +24453,11 @@
           "name": "RUNTIME_TELEMETRY_FILENAME",
           "kind": "const",
           "isTypeOnly": false
+        },
+        {
+          "name": "RegisterCronOptions",
+          "kind": "interface",
+          "isTypeOnly": true
         },
         {
           "name": "RuntimeTelemetryFile",
@@ -24464,17 +24501,21 @@
         }
       ],
       "starReExports": [],
-      "localImports": [],
+      "localImports": [
+        "src/core/api-rate-limit"
+      ],
       "dynamicLocalImports": [],
       "externalImports": [
         "node:fs/promises",
         "node:path"
       ],
       "fanIn": 2,
-      "fanOut": 0,
+      "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 3107,
-      "metafileStaticDeps": [],
+      "bundledBytes": 4338,
+      "metafileStaticDeps": [
+        "src/core/api-rate-limit"
+      ],
       "metafileDynamicDeps": []
     },
     {
@@ -26663,7 +26704,7 @@
       "path": "src/mcp/manager-tools-session.test.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 725,
+      "lineCount": 901,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -26693,7 +26734,7 @@
       "path": "src/mcp/manager-tools-session.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1234,
+      "lineCount": 1389,
       "isTest": false,
       "exportNames": [
         "CheckSessionResult",
@@ -26836,7 +26877,7 @@
       "fanIn": 7,
       "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 100842,
+      "bundledBytes": 115398,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/audit/ganchrow-flavors",
