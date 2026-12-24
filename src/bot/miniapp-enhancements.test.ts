@@ -4,6 +4,7 @@ import { loadMiniAppFixtureStore, loadTestStore } from '../test-support/test-sto
 import {
   buildLocalSessionCookie,
   createMiniAppFetchHandler,
+  defineMiniAppServeOptions,
   normalizeBunServeIdleTimeout,
   readRequestCookie,
   resolveBunServePort,
@@ -33,6 +34,17 @@ describe('Bun.serve option normalization', () => {
     expect(normalizeBunServeIdleTimeout(30)).toBe(30);
     expect(normalizeBunServeIdleTimeout(999)).toBe(255);
     expect(normalizeBunServeIdleTimeout(-5)).toBe(0);
+  });
+
+  test('does not imply reusePort for production options (Bun 1.5 #50545)', () => {
+    const base = defineMiniAppServeOptions({ port: 0, fetch: () => new Response('ok') });
+    expect(base.reusePort).toBeUndefined();
+    const explicit = defineMiniAppServeOptions({
+      port: 0,
+      reusePort: true,
+      fetch: () => new Response('ok'),
+    });
+    expect(explicit.reusePort).toBe(true);
   });
 
   test('rejects incompatible Bun.serve unix/http2/http3 option combinations', async () => {

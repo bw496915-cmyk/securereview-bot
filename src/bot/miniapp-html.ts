@@ -646,8 +646,20 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
       e.status = 401;
       throw e;
     }
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    return r.json();
+    const text = await r.text();
+    let data = null;
+    let parsed = true;
+    if (text) {
+      try { data = JSON.parse(text); } catch (e) { parsed = false; }
+    }
+    if (!r.ok) {
+      const message = data && typeof data.error === 'string' ? data.error : 'HTTP ' + r.status;
+      const e = new Error(message);
+      e.status = r.status;
+      throw e;
+    }
+    if (!parsed) throw new Error('Invalid JSON response');
+    return data;
   }
 
   function renderPnlSvg(legs) {
@@ -1132,11 +1144,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
     if (!out) return;
     out.innerHTML = '<div class="muted">Running live Cloudflare + R2 connection audit…</div>';
     try {
-      const hdrs = { 'content-type': 'application/json' };
-      if (miniApiKey) hdrs['x-api-key'] = miniApiKey;
-      const r = await fetch('/api/mcp/audit', { method: 'POST', headers: hdrs });
-      const d = await r.json();
-      if (!r.ok) { out.innerHTML = '<div class="muted">' + esc(d.error || ('HTTP ' + r.status)) + '</div>'; return; }
+      const d = await api('/api/mcp/audit', { method: 'POST', headers: { 'content-type': 'application/json' } });
       const s = (d.report && d.report.summary) || {};
       const findings = ((d.report && d.report.findings) || []).slice(0, 10).map((f) =>
         '<div>• <b>[' + esc((f.severity || '').toUpperCase()) + ']</b> <code>' + esc(f.domain) + '</code> — ' + esc(f.title) + '</div>'
@@ -1168,11 +1176,11 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
     if (!q || !out) { toast('Enter a Cloudflare Docs query'); return; }
     out.innerHTML = '<div class="muted">Searching Cloudflare Docs MCP…</div>';
     try {
-      const hdrs = { 'content-type': 'application/json' };
-      if (miniApiKey) hdrs['x-api-key'] = miniApiKey;
-      const r = await fetch('/api/mcp/docs', { method: 'POST', headers: hdrs, body: JSON.stringify({ query: q }) });
-      const d = await r.json();
-      if (!r.ok) { out.innerHTML = '<div class="muted">' + esc(d.error || ('HTTP ' + r.status)) + '</div>'; return; }
+      const d = await api('/api/mcp/docs', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ query: q }),
+      });
       out.innerHTML = (d.chunks || []).slice(0, 4).map((c) =>
         '<div style="padding:6px 0;border-bottom:1px solid var(--border)"><b>' + esc(c.title || 'Cloudflare Docs') + '</b>' +
         '<div class="meta">' + esc((c.text || '').replace(/\\s+/g, ' ').slice(0, 220)) + '</div>' +
@@ -1214,11 +1222,11 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
     if (!repo || !question) { toast('Enter owner/repo and a question'); return; }
     box.innerHTML = '<div class="muted">Asking DeepWiki…</div>';
     try {
-      const hdrs = { 'content-type': 'application/json' };
-      if (miniApiKey) hdrs['x-api-key'] = miniApiKey;
-      const r = await fetch('/api/mcp/ask', { method: 'POST', headers: hdrs, body: JSON.stringify({ repo, question }) });
-      const d = await r.json();
-      if (!r.ok) { box.innerHTML = '<div class="muted">' + esc(d.error || ('HTTP ' + r.status)) + '</div>'; return; }
+      const d = await api('/api/mcp/ask', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ repo, question }),
+      });
       box.innerHTML = '<div class="card"><b>' + esc(d.repo) + '</b><div style="white-space:pre-wrap;margin-top:6px">' + esc(d.answer) + '</div></div>';
     } catch (e) {
       box.innerHTML = '<div class="muted">DeepWiki failed: ' + esc(e.message) + '</div>';

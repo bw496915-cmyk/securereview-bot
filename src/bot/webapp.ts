@@ -707,6 +707,12 @@ export interface MiniAppWsClientData {
  * literal route paths for Bun's route inference. This mirrors Bun's current
  * `Serve.Options<YourType>` export-default typing pattern without the removed
  * `Bun.serve<YourType>` generic.
+ *
+ * Port-sharing note (Bun 1.5, #50545): `development: false` no longer implies
+ * `reusePort: true`. This server intentionally leaves `reusePort` unset and relies
+ * on the single-instance poller lock for port ownership. If multiple processes
+ * ever need to share MINIAPP_PORT, set `reusePort: true` explicitly per listener
+ * and revisit the single-instance/rate-limit assumptions first.
  */
 export function defineMiniAppServeOptions<const RoutePath extends string>(
   options: Serve.Options<MiniAppWsClientData, RoutePath>,

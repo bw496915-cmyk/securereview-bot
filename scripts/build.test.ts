@@ -133,16 +133,22 @@ describe('Bun 1.5 production build pipeline (scripts/build.ts)', () => {
     expect(appText).not.toContain('bun:bundle');
   });
 
-  test('dts: true emits entry-point, declaration (.d.ts), and aot-source (.aot.ts) in memory', async () => {
+  test('dts: true emits reachable declarations, rewrites relative specifiers to .js, omits unreachable files, and emits .aot.ts', async () => {
     const entryPath = join(process.cwd(), 'virtual-lib-entry.ts');
+    const helperPath = join(process.cwd(), 'virtual-lib-helper.ts');
+    const unusedPath = join(process.cwd(), 'virtual-lib-unused.ts');
     const built = await Bun.build({
       entrypoints: [entryPath],
+      root: process.cwd(),
       target: 'bun',
       format: 'esm',
       dts: true,
       files: {
         [entryPath]:
-          'export function addAuditScore(a: number, b: number): number { return a + b; }\n',
+          "export { addAuditScore } from './virtual-lib-helper.ts';\nexport type { AuditReport } from './virtual-lib-helper.ts';\n",
+        [helperPath]:
+          'export interface AuditReport { total: number }\nexport function addAuditScore(a: number, b: number): number { return a + b; }\n',
+        [unusedPath]: 'export function unreachableHelper(): void {}\n',
       },
     });
     expect(built.success).toBe(true);
@@ -150,8 +156,22 @@ describe('Bun 1.5 production build pipeline (scripts/build.ts)', () => {
     expect(kinds.has('entry-point')).toBe(true);
     expect(kinds.has('declaration')).toBe(true);
     expect(kinds.has('aot-source')).toBe(true);
-    const dtsArtifact = built.outputs.find((o) => o.kind === 'declaration');
-    expect(await dtsArtifact!.text()).toContain('addAuditScore');
+    const declarations = built.outputs.filter((o) => o.kind === 'declaration');
+    expect(declarations.map((o) => o.path).sort()).toEqual([
+      'virtual-lib-entry.d.ts',
+      'virtual-lib-helper.d.ts',
+    ]);
+    const entryDts = await declarations.find((o) => o.path === 'virtual-lib-entry.d.ts')!.text();
+    expect(entryDts).toContain("from './virtual-lib-helper.js'");
+    expect(entryDts).not.toContain("from './virtual-lib-helper.ts'");
+    const helperDts = await declarations.find((o) => o.path === 'virtual-lib-helper.d.ts')!.text();
+    expect(helperDts).toContain('addAuditScore');
+    expect(helperDts).toContain('AuditReport');
+    const allDeclarationText = await Promise.all(declarations.map((o) => o.text()));
+    expect(allDeclarationText.join('\n')).not.toContain('unreachableHelper');
+    expect(built.outputs.some((o) => o.kind === 'aot-source' && o.path.endsWith('.aot.ts'))).toBe(
+      true,
+    );
   });
 
   test('index.ts is a 100% pure named-re-export barrel with zero export * and supports namespace tree-shaking', async () => {

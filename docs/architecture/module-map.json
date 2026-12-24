@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 5745135
+        "bytes": 5748751
       }
     },
     "metafileEdgeSummary": {
@@ -29,8 +29,8 @@
     "modules": 354,
     "sourceModules": 222,
     "testModules": 132,
-    "totalExportedSymbols": 2040,
-    "localFunctions": 869,
+    "totalExportedSymbols": 2042,
+    "localFunctions": 871,
     "classes": 13,
     "interfaces": 499,
     "typeAliases": 173,
@@ -3923,7 +3923,7 @@
       "path": "scripts/build.test.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 305,
+      "lineCount": 325,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -4197,7 +4197,7 @@
       "path": "scripts/bun-v1.5-build-showcase.test.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 34,
+      "lineCount": 36,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -4221,7 +4221,7 @@
       "path": "scripts/bun-v1.5-build-showcase.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 237,
+      "lineCount": 276,
       "isTest": false,
       "exportNames": [
         "BuildShowcaseResult",
@@ -18129,7 +18129,7 @@
       "path": "src/bot/enhancements.test.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 290,
+      "lineCount": 302,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -19423,7 +19423,7 @@
       "path": "src/bot/miniapp-enhancements.test.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 358,
+      "lineCount": 370,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -19448,7 +19448,7 @@
       "path": "src/bot/miniapp-html.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 1692,
+      "lineCount": 1700,
       "isTest": false,
       "exportNames": [
         "buildMiniAppHtml"
@@ -19471,7 +19471,7 @@
       "fanIn": 3,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 115836,
+      "bundledBytes": 115573,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/audit/theme-tokens",
@@ -19795,7 +19795,7 @@
       "path": "src/bot/server-error.test.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 88,
+      "lineCount": 228,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -19819,13 +19819,15 @@
       "path": "src/bot/server-error.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 89,
+      "lineCount": 240,
       "isTest": false,
       "exportNames": [
         "ServerErrorOptions",
         "createServerErrorResponse",
+        "formatErrorForLog",
         "internalServerErrorResponse",
-        "logUnhandledServerError"
+        "logUnhandledServerError",
+        "redactSensitiveText"
       ],
       "symbols": [
         {
@@ -19839,12 +19841,22 @@
           "isTypeOnly": false
         },
         {
+          "name": "formatErrorForLog",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "internalServerErrorResponse",
           "kind": "function",
           "isTypeOnly": false
         },
         {
           "name": "logUnhandledServerError",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "redactSensitiveText",
           "kind": "function",
           "isTypeOnly": false
         }
@@ -19856,7 +19868,7 @@
       "fanIn": 3,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 3285,
+      "bundledBytes": 7164,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -20616,7 +20628,7 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 3559,
+      "lineCount": 3565,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",

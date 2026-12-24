@@ -9,8 +9,8 @@
 | Metric | Value |
 | --- | --- |
 | Modules scanned | 354 (222 source, 132 test) |
-| Exported symbols (incl. re-exports) | 2040 |
-| Local exported functions / classes | 869 functions · 13 classes |
+| Exported symbols (incl. re-exports) | 2042 |
+| Local exported functions / classes | 871 functions · 13 classes |
 | Exported interfaces / type aliases / consts | 499 · 173 · 211 |
 | Nominal branded types (Brand<T, Tag>) | 19 |
 | Visual branding / palette symbols | 21 |
@@ -365,14 +365,14 @@ _None._
 | `scripts/build-css.ts` | 87 | f:1 · K:2 (total 3) | 2 / 1 | — |
 | `scripts/build-module-map.test.ts` | 425 | — (total 0) | 0 / 1 | — |
 | `scripts/build-module-map.ts` | 1486 | f:23 · I:11 · T:6 (total 40) | 2 / 4 | `ArtifactKind`, `ArtifactKindSummary`, `isExecutableJsArtifact` … (+1) |
-| `scripts/build.test.ts` | 305 | — (total 0) | 0 / 1 | — |
+| `scripts/build.test.ts` | 325 | — (total 0) | 0 / 1 | — |
 | `scripts/build.ts` | 600 | f:4 · I:6 · T:1 · K:2 (total 13) | 1 / 3 | `BuildArtifactSummary` |
 | `scripts/bun-v1.5-build-advanced-showcase.test.ts` | 39 | — (total 0) | 0 / 1 | — |
 | `scripts/bun-v1.5-build-advanced-showcase.ts` | 298 | f:2 · I:1 (total 3) | 1 / 0 | — |
 | `scripts/bun-v1.5-build-options-showcase.test.ts` | 76 | — (total 0) | 0 / 1 | — |
 | `scripts/bun-v1.5-build-options-showcase.ts` | 338 | f:2 · I:1 (total 3) | 1 / 0 | — |
-| `scripts/bun-v1.5-build-showcase.test.ts` | 34 | — (total 0) | 0 / 1 | — |
-| `scripts/bun-v1.5-build-showcase.ts` | 237 | f:2 · I:1 (total 3) | 1 / 0 | — |
+| `scripts/bun-v1.5-build-showcase.test.ts` | 36 | — (total 0) | 0 / 1 | — |
+| `scripts/bun-v1.5-build-showcase.ts` | 276 | f:2 · I:1 (total 3) | 1 / 0 | — |
 | `scripts/bun-v1.5-compat-showcase.test.ts` | 22 | — (total 0) | 0 / 1 | — |
 | `scripts/bun-v1.5-compat-showcase.ts` | 163 | f:2 · I:1 (total 3) | 1 / 0 | — |
 | `scripts/bun-v1.5-import-suffixes.test.ts` | 17 | — (total 0) | 0 / 1 | — |
@@ -463,7 +463,7 @@ _None._
 | `src/bot/connections.test.ts` | 167 | — (total 0) | 0 / 2 | — |
 | `src/bot/customer-audit-bot.test.ts` | 621 | — (total 0) | 0 / 9 | — |
 | `src/bot/customer-audit-service.ts` | 71 | f:3 (total 3) | 2 / 4 | — |
-| `src/bot/enhancements.test.ts` | 290 | — (total 0) | 0 / 8 | — |
+| `src/bot/enhancements.test.ts` | 302 | — (total 0) | 0 / 8 | — |
 | `src/bot/fail-fast.test.ts` | 51 | — (total 0) | 0 / 3 | — |
 | `src/bot/fantasy402-bot.test.ts` | 458 | — (total 0) | 0 / 7 | — |
 | `src/bot/group-qa.ts` | 772 | f:14 · I:2 · T:2 (total 18) | 8 / 3 | — |
@@ -478,8 +478,8 @@ _None._
 | `src/bot/report-files.test.ts` | 49 | — (total 0) | 0 / 1 | — |
 | `src/bot/report-files.ts` | 70 | f:4 · K:1 (total 5) | 2 / 1 | — |
 | `src/bot/routes-audit.test.ts` | 497 | — (total 0) | 0 / 4 | — |
-| `src/bot/server-error.test.ts` | 88 | — (total 0) | 0 / 1 | — |
-| `src/bot/server-error.ts` | 89 | f:3 · I:1 (total 4) | 3 / 0 | — |
+| `src/bot/server-error.test.ts` | 228 | — (total 0) | 0 / 1 | — |
+| `src/bot/server-error.ts` | 240 | f:5 · I:1 (total 6) | 3 / 0 | — |
 | `src/bot/status-page.ts` | 1311 | — (total 0) | 0 / 0 | — |
 | `src/bot/telegram-bot.ts` | 388 | f:1 · C:1 (total 2) | 1 / 7 | `startTelegramBot` |
 | `src/bot/telegram-client.ts` | 216 | C:1 · I:2 · R:10 (total 13) | 3 / 1 | — |
@@ -611,11 +611,11 @@ _None._
 | `src/bot/export-bundle.ts` | 63 | f:2 · I:1 · K:1 (total 4) | 4 / 0 | — |
 | `src/bot/miniapp-api-key.test.ts` | 77 | — (total 0) | 0 / 1 | — |
 | `src/bot/miniapp-api-key.ts` | 78 | f:1 · I:1 · K:1 (total 3) | 3 / 0 | — |
-| `src/bot/miniapp-enhancements.test.ts` | 358 | — (total 0) | 0 / 2 | — |
-| `src/bot/miniapp-html.ts` | 1692 | f:1 (total 1) | 3 / 3 | — |
+| `src/bot/miniapp-enhancements.test.ts` | 370 | — (total 0) | 0 / 2 | — |
+| `src/bot/miniapp-html.ts` | 1700 | f:1 (total 1) | 3 / 3 | — |
 | `src/bot/miniapp-http2.test.ts` | 71 | — (total 0) | 0 / 2 | — |
 | `src/bot/webapp-routing-validation.test.ts` | 352 | — (total 0) | 0 / 3 | — |
-| `src/bot/webapp.ts` | 3559 | f:15 · I:2 · T:1 (total 18) | 26 / 28 | `startMiniAppServer` |
+| `src/bot/webapp.ts` | 3565 | f:15 · I:2 · T:1 (total 18) | 26 / 28 | `startMiniAppServer` |
 
 ### `test-support` (3 modules)
 

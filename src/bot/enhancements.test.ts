@@ -268,6 +268,18 @@ describe('Sibling sub-account handles & Mini App API key auth', () => {
     const html = await htmlRes.text();
     expect(html).toContain("headers['x-api-key']");
     expect(html).toContain('rewriteReportLinks');
+    // Client API helper checks r.ok / HTTP status before trusting the parsed body,
+    // so a plain-text 500 never reaches r.json().
+    expect(html).not.toContain('r.json()');
+    const apiBody = html.slice(
+      html.indexOf('async function api('),
+      html.indexOf('async function api(') + 1400,
+    );
+    expect(apiBody).toContain('await r.text()');
+    expect(apiBody.indexOf('await r.text()')).toBeLessThan(apiBody.indexOf('if (!r.ok)'));
+    expect(html).toContain("api('/api/mcp/audit'");
+    expect(html).toContain("api('/api/mcp/docs'");
+    expect(html).toContain("api('/api/mcp/ask'");
 
     // Telegram web_app deep links carry api_key when miniAppApiKey is set in route context
     const start = routeBotMessage('/start', store, {

@@ -30,6 +30,8 @@ export interface BuildShowcaseResult {
     pluginDataSeen: boolean;
     onDisposeRan: boolean;
     outputHasPluginValue: boolean;
+    withAttributesSeen: boolean;
+    virtualResolveDirWorked: boolean;
   };
 }
 
@@ -175,9 +177,13 @@ export async function runBuildShowcase(): Promise<BuildShowcaseResult> {
       globEntryCount: globBuild.outputs.length,
     };
 
-    // 3. Plugin APIs: build.resolve, pluginData, onDispose
+    // 3. Plugin APIs: build.resolve, pluginData, resolveDir for virtual modules,
+    // import attributes (args.with) and onDispose
     let disposed = false;
     let pluginDataSeen = false;
+    let withOnResolveSeen = false;
+    let withOnLoadSeen = false;
+    let virtualModuleLoaded = false;
     let resolvedPath = '';
     const plugin: Bun.BunPlugin = {
       name: 'showcase-resolve',
@@ -187,7 +193,30 @@ export async function runBuildShowcase(): Promise<BuildShowcaseResult> {
           resolvedPath = resolved.path;
           return { path: resolved.path, pluginData: { from: 'resolve' } };
         });
-        build.onLoad({ filter: /dep\.ts$/ }, ({ pluginData }) => {
+        build.onResolve({ filter: /^@attr$/ }, ({ with: attributes }) => {
+          withOnResolveSeen = attributes?.type === 'json' && attributes?.custom === 'hello';
+          return { path: '/attr.json', pluginData: { from: 'attr-resolve' } };
+        });
+        build.onResolve({ filter: /^@virtual$/ }, () => ({
+          path: 'virtual:mod',
+          namespace: 'virt',
+        }));
+        build.onLoad({ filter: /.*/, namespace: 'virt' }, () => {
+          virtualModuleLoaded = true;
+          return {
+            contents:
+              "import { virtualDep } from './dep.ts';\nexport const virtualValue = virtualDep + 100;\n",
+            loader: 'ts',
+            // Virtual modules have no directory on disk: tell imports inside the
+            // generated source where they resolve from.
+            resolveDir: '/virtual-root',
+          };
+        });
+        build.onLoad({ filter: /attr\.json$/ }, ({ with: attributes }) => {
+          withOnLoadSeen = attributes?.custom === 'hello' && attributes?.type === undefined;
+          return { contents: JSON.stringify({ ok: true }), loader: 'json' };
+        });
+        build.onLoad({ filter: /^\/dep\.ts$/ }, ({ pluginData }) => {
           pluginDataSeen =
             Boolean(pluginData) && (pluginData as { from?: string }).from === 'resolve';
           return { contents: 'export const value = 7;', loader: 'ts' };
@@ -201,8 +230,13 @@ export async function runBuildShowcase(): Promise<BuildShowcaseResult> {
       entrypoints: ['/app.ts'],
       target: 'bun',
       files: {
-        '/app.ts': "import { value } from '@dep'; console.log(value);",
+        '/app.ts':
+          "import { value } from '@dep';\n" +
+          "import data from '@attr' with { type: 'json', custom: 'hello' };\n" +
+          "import { virtualValue } from '@virtual';\n" +
+          'console.log(value, data.ok, virtualValue);\n',
         '/dep.ts': 'export const value = 1;',
+        '/virtual-root/dep.ts': 'export const virtualDep = 5;',
       },
       plugins: [plugin],
     });
@@ -214,6 +248,11 @@ export async function runBuildShowcase(): Promise<BuildShowcaseResult> {
       pluginDataSeen,
       onDisposeRan: disposed,
       outputHasPluginValue: pluginCode.includes('value = 7'),
+      withAttributesSeen: withOnResolveSeen && withOnLoadSeen,
+      virtualResolveDirWorked:
+        virtualModuleLoaded &&
+        pluginCode.includes('virtualValue') &&
+        pluginCode.includes('virtualDep = 5'),
     };
 
     return { loaders, options, plugin: pluginResult };

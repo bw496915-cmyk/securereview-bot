@@ -28,6 +28,8 @@ describe('Bun v1.5 build feature showcase', () => {
       pluginDataSeen: true,
       onDisposeRan: true,
       outputHasPluginValue: true,
+      withAttributesSeen: true,
+      virtualResolveDirWorked: true,
     });
   });
 });
