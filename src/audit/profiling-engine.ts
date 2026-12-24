@@ -1,3 +1,4 @@
+import { isEnvLiveNetworkDisabled } from '../core/api-rate-limit.ts';
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import { callBookdeskOpsTool } from '../mcp/client.ts';
 import type { McpEnv } from '../mcp/types.ts';
@@ -634,11 +635,19 @@ export async function loadProfilingDataset(
   const harvestAgeMs = cachedHarvest?.fetchedAt
     ? now() - Date.parse(cachedHarvest.fetchedAt)
     : Number.NaN;
-  const needsHarvestRefresh =
+  const liveNetworkDisabled = isEnvLiveNetworkDisabled(env);
+  const harvestStaleOrMissing =
     options.refreshHarvest === true ||
     harvestRows.length === 0 ||
     !Number.isFinite(harvestAgeMs) ||
     harvestAgeMs > harvestMaxAgeMs;
+  const needsHarvestRefresh =
+    options.refreshHarvest !== false && !liveNetworkDisabled && harvestStaleOrMissing;
+  if (options.refreshHarvest === true && liveNetworkDisabled) {
+    warnings.push(
+      `Live customer-profiles harvest skipped (AUDIT_TOOLS_LIVE_NETWORK disables live access); using cached harvest rows (${harvestRows.length}).`,
+    );
+  }
   if (needsHarvestRefresh) {
     try {
       const fetched = await fetchCustomerProfilesHarvest({

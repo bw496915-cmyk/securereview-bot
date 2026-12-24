@@ -1,6 +1,7 @@
 import { mkdir, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { UpstreamRateLimitError } from '../core/api-rate-limit.ts';
 import { coerceText, isPlainRecord as isRecord } from '../core/coerce.ts';
 import { fetchManagerToolsJson, type ManagerToolsDomain } from '../mcp/manager-tools-session.ts';
 import { MANAGER_TOOLS_RBAC_ENDPOINTS } from './data-completeness.ts';
@@ -204,13 +205,39 @@ export async function collectManagerToolsDomain(
   };
 
   const reportErrors: Record<string, string> = {};
+  let abortedReason: string | null = null;
+  const tripAbort = (reason: string): void => {
+    if (abortedReason === null) {
+      abortedReason = reason;
+      reportErrors._aborted = reason;
+    }
+  };
+  const checkFatal = (res: {
+    ok: boolean;
+    authExpired?: boolean;
+    httpStatus: number | null;
+    error?: string | null;
+  }): boolean => {
+    if (!res.ok && (res.httpStatus === 429 || res.authExpired)) {
+      tripAbort(res.error ?? `HTTP ${res.httpStatus ?? 'unknown'}`);
+      return true;
+    }
+    return false;
+  };
 
-  // Initial auth probe on agent-ok partnerConfig; fail fast if auth expired.
+  // Initial auth probe on agent-ok partnerConfig; fail fast if auth expired or rate limited.
   const partnerConfigRes = await fetchManagerToolsJson(
     domain,
     '/manager-tools/partnerConfig/',
     reqOpts,
   );
+  if (!partnerConfigRes.ok && partnerConfigRes.httpStatus === 429) {
+    throw new UpstreamRateLimitError(
+      '/manager-tools/partnerConfig/',
+      null,
+      partnerConfigRes.error ?? 'Rate limited (HTTP 429) on partnerConfig',
+    );
+  }
   if (!partnerConfigRes.ok && partnerConfigRes.authExpired) {
     throw new Error(
       partnerConfigRes.error ?? `Manager Tools authentication expired for ${domain}.`,
@@ -234,10 +261,12 @@ export async function collectManagerToolsDomain(
   if (!groupSettingsRes.ok) {
     reportErrors.groupSettings =
       groupSettingsRes.error ?? `HTTP ${groupSettingsRes.httpStatus ?? 'unknown'}`;
+    checkFatal(groupSettingsRes);
   }
   if (!reportPeriodsRes.ok) {
     reportErrors.reportPeriods =
       reportPeriodsRes.error ?? `HTTP ${reportPeriodsRes.httpStatus ?? 'unknown'}`;
+    checkFatal(reportPeriodsRes);
   }
   const groupSettings = groupSettingsRes.ok ? groupSettingsRes.data : null;
   const reportPeriods = reportPeriodsRes.ok ? reportPeriodsRes.data : null;
@@ -248,28 +277,28 @@ export async function collectManagerToolsDomain(
   // Date-windowed agent-ok reports via GET /manager-tools/reports/?kind=<kebab-case>&...
   const reportResults: Partial<Record<ReportCollectorKey, unknown>> = {};
   let reportsOk = 0;
-  await Promise.all(
-    REPORT_SPECS.map(async ({ key, kind }) => {
-      const query = new URLSearchParams({
-        kind,
-        partnerId: String(partnerId),
-        from: String(fromUnix),
-        to: String(toUnix),
-      });
-      const res = await fetchManagerToolsJson(
-        domain,
-        `/manager-tools/reports/?${query.toString()}`,
-        reqOpts,
-      );
-      if (res.ok) {
-        reportResults[key] = res.data;
-        reportsOk += 1;
-      } else {
-        reportErrors[key] = res.error ?? `HTTP ${res.httpStatus ?? 'unknown'}`;
-        reportResults[key] = null;
-      }
-    }),
-  );
+  await runPool(REPORT_SPECS, Math.min(logConcurrency, 3), async ({ key, kind }) => {
+    if (abortedReason !== null) return;
+    const query = new URLSearchParams({
+      kind,
+      partnerId: String(partnerId),
+      from: String(fromUnix),
+      to: String(toUnix),
+    });
+    const res = await fetchManagerToolsJson(
+      domain,
+      `/manager-tools/reports/?${query.toString()}`,
+      reqOpts,
+    );
+    if (res.ok) {
+      reportResults[key] = res.data;
+      reportsOk += 1;
+    } else {
+      reportErrors[key] = res.error ?? `HTTP ${res.httpStatus ?? 'unknown'}`;
+      reportResults[key] = null;
+      checkFatal(res);
+    }
+  });
   progress?.(`reports: ${reportsOk}/${REPORT_SPECS.length} ok`);
 
   // Settled bets via POST /manager-tools/ajax.php { action: 'getBetReport', ... } with half-window split fallback.
@@ -279,6 +308,9 @@ export async function collectManagerToolsDomain(
     endUnix: number,
     dateFilterBy: string,
   ): Promise<Record<string, unknown>[]> => {
+    if (abortedReason !== null) {
+      throw new Error(abortedReason);
+    }
     if (chunksUsed >= maxBetChunks) {
       throw new Error(`Exceeded maxBetChunks budget (${maxBetChunks})`);
     }
@@ -298,6 +330,9 @@ export async function collectManagerToolsDomain(
       return extractBetRowsFromResponse(res.data);
     }
     const errMsg = res.error ?? `HTTP ${res.httpStatus ?? 'unknown'}`;
+    if (checkFatal(res)) {
+      throw new Error(errMsg);
+    }
     const retriable =
       (res.httpStatus !== null && RETRIABLE_SPLIT_STATUSES.has(res.httpStatus)) ||
       RETRIABLE_SPLIT_MESSAGE_RE.test(errMsg);
@@ -313,6 +348,7 @@ export async function collectManagerToolsDomain(
 
   const betsById = new Map<string, Record<string, unknown>>();
   for (const basis of dateFilterBys) {
+    if (abortedReason !== null) break;
     try {
       const rows = await fetchBetRange(fromUnix, toUnix, basis);
       for (const row of rows) {
@@ -335,7 +371,7 @@ export async function collectManagerToolsDomain(
   const betLogs: Record<string, unknown[]> = {};
   const eventLogs: Record<string, unknown[]> = {};
 
-  if (maxLogBets > 0 || maxEventLogs > 0) {
+  if (abortedReason === null && (maxLogBets > 0 || maxEventLogs > 0)) {
     const rankedBets = bets
       .filter((row) => coerceText(row.id) !== '')
       .map((row) => ({ row, score: scoreBetPriority(row), stake: Number(row.bet ?? 0) }))
@@ -344,6 +380,7 @@ export async function collectManagerToolsDomain(
 
     const logCandidates = rankedBets.slice(0, maxLogBets);
     await runPool(logCandidates, logConcurrency, async (row) => {
+      if (abortedReason !== null) return;
       const betId = coerceText(row.id);
       const res = await fetchManagerToolsJson(domain, '/manager-tools/ajax.php', {
         ...reqOpts,
@@ -356,6 +393,7 @@ export async function collectManagerToolsDomain(
       });
       if (!res.ok) {
         reportErrors[`betLog:${betId}`] = res.error ?? `HTTP ${res.httpStatus ?? 'unknown'}`;
+        checkFatal(res);
         return;
       }
       if (isRecord(res.data) && Array.isArray(res.data.r)) {
@@ -367,6 +405,7 @@ export async function collectManagerToolsDomain(
     const eventCandidates: Record<string, unknown>[] = [];
     const eventPool = maxLogBets > 0 ? logCandidates : rankedBets;
     for (const row of eventPool) {
+      if (abortedReason !== null) break;
       if (eventCandidates.length >= maxEventLogs) break;
       const eId = coerceText(row.eID);
       if (!eId) continue;
@@ -378,26 +417,30 @@ export async function collectManagerToolsDomain(
       eventCandidates.push(row);
     }
 
-    await runPool(eventCandidates, logConcurrency, async (row) => {
-      const betId = coerceText(row.id);
-      const res = await fetchManagerToolsJson(domain, '/manager-tools/ajax.php', {
-        ...reqOpts,
-        method: 'POST',
-        body: {
-          action: 'getEventLog',
-          betId,
-          eventId: coerceText(row.eID),
-          logTime: coerceText(row.logTime),
-        },
+    if (abortedReason === null) {
+      await runPool(eventCandidates, logConcurrency, async (row) => {
+        if (abortedReason !== null) return;
+        const betId = coerceText(row.id);
+        const res = await fetchManagerToolsJson(domain, '/manager-tools/ajax.php', {
+          ...reqOpts,
+          method: 'POST',
+          body: {
+            action: 'getEventLog',
+            betId,
+            eventId: coerceText(row.eID),
+            logTime: coerceText(row.logTime),
+          },
+        });
+        if (!res.ok) {
+          reportErrors[`eventLog:${betId}`] = res.error ?? `HTTP ${res.httpStatus ?? 'unknown'}`;
+          checkFatal(res);
+          return;
+        }
+        if (isRecord(res.data) && Array.isArray(res.data.r)) {
+          eventLogs[betId] = res.data.r;
+        }
       });
-      if (!res.ok) {
-        reportErrors[`eventLog:${betId}`] = res.error ?? `HTTP ${res.httpStatus ?? 'unknown'}`;
-        return;
-      }
-      if (isRecord(res.data) && Array.isArray(res.data.r)) {
-        eventLogs[betId] = res.data.r;
-      }
-    });
+    }
     progress?.(
       `logs: betLogs=${Object.keys(betLogs).length}/${logCandidates.length}, eventLogs=${Object.keys(eventLogs).length}/${eventCandidates.length}`,
     );

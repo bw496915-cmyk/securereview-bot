@@ -880,6 +880,31 @@ describe('Cloudflare Docs MCP & connection audit', () => {
       fetchCloudflareInventoryViaRest({ token: 'tok', accountId: 'acc', fetch: failedRest }),
     ).rejects.toThrow('Cloudflare API /zones failed (HTTP 500)');
 
+    let dnsCalls = 0;
+    const rateLimitedRest = asFetch((input) => {
+      const url =
+        input instanceof URL ? input.toString() : input instanceof Request ? input.url : input;
+      if (url.includes('/dns_records')) dnsCalls += 1;
+      if (url.includes('/workers/domains')) {
+        return Promise.resolve(
+          new Response('rate limited', { status: 429, headers: { 'retry-after': '12' } }),
+        );
+      }
+      if (url.includes('/zones')) {
+        return Promise.resolve(
+          Response.json({
+            success: true,
+            result: [{ id: 'z1', name: 'x.test', status: 'active' }],
+          }),
+        );
+      }
+      return Promise.resolve(Response.json({ success: true, result: [] }));
+    });
+    await expect(
+      fetchCloudflareInventoryViaRest({ token: 'tok', accountId: 'acc', fetch: rateLimitedRest }),
+    ).rejects.toThrow(/HTTP 429.*Retry-After: 12s/);
+    expect(dnsCalls).toBe(0);
+
     const dir = await mkdtemp(join(tmpdir(), 'cf-inv-bad-'));
     tempDirs.push(dir);
     const badPath = join(dir, 'bad.json');

@@ -62,6 +62,22 @@ describe('unified TelegramTransport and canonical TelegramClient', () => {
     }
   });
 
+  test('TelegramTransport attaches AbortSignal timeouts to post, getUpdates, and postForm', async () => {
+    const signals: Array<AbortSignal | null | undefined> = [];
+    setMockFetch((_url, init) => {
+      signals.push(init?.signal);
+      return Response.json({ ok: true, result: true });
+    });
+    const tr = new TelegramTransport('123:TIMEOUTCHECK');
+    await tr.post('getMe');
+    await tr.post('getUpdates', { offset: 1, timeout: 25 });
+    const form = new FormData();
+    form.append('chat_id', '1');
+    await tr.postForm('sendDocument', form);
+    expect(signals).toHaveLength(3);
+    expect(signals.every((s) => s instanceof AbortSignal)).toBe(true);
+  });
+
   test('TelegramTransport network errors redact token and attach cause', async () => {
     const token = '123:LEAKCHECK';
     setMockFetch(() => {

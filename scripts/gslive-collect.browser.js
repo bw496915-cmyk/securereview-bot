@@ -56,8 +56,25 @@
 
   var DEFAULT_BASES = ['calcTime', 'logTime', 'eventStartTime', 'resultTime'];
 
-  function waitBackoff(attempt) {
-    var delayMs = Math.min(4000, 400 * Math.pow(2, attempt));
+  function parseRetryAfterMs(headerVal) {
+    if (!headerVal || typeof headerVal !== 'string') return null;
+    var trimmed = headerVal.trim();
+    if (!trimmed) return null;
+    var ms = null;
+    if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+      var secs = Number(trimmed);
+      if (Number.isFinite(secs)) ms = Math.round(secs * 1000);
+    } else {
+      var parsedDate = Date.parse(trimmed);
+      if (Number.isFinite(parsedDate)) ms = Math.round(parsedDate - Date.now());
+    }
+    if (ms === null || !Number.isFinite(ms)) return null;
+    return Math.min(60000, Math.max(500, ms));
+  }
+
+  function waitBackoff(attempt, retryAfterHeader) {
+    var parsedRetry = parseRetryAfterMs(retryAfterHeader);
+    var delayMs = parsedRetry !== null ? parsedRetry : Math.min(4000, 400 * Math.pow(2, attempt));
     return new Promise(function (resolve) {
       window.setTimeout(function () {
         resolve(delayMs);
@@ -94,11 +111,13 @@
         response.status === 503 ||
         response.status === 504;
       if (!transient || attempt >= retries) {
-        throw new Error('HTTP ' + response.status + ' for ' + url + ': ' + text.slice(0, 300));
+        var err = new Error('HTTP ' + response.status + ' for ' + url + ': ' + text.slice(0, 300));
+        err.httpStatus = response.status;
+        throw err;
       }
       var currentAttempt = attempt;
       attempt += 1;
-      await waitBackoff(currentAttempt);
+      await waitBackoff(currentAttempt, response.headers.get('retry-after'));
     }
   }
 
@@ -615,16 +634,26 @@
         ')',
     );
 
+    var abortReason = null;
     await runPool(candidates, concurrency, async function (row) {
+      if (abortReason) return;
       var betId = String(row.id);
       var bLog = await fetchOptional(
         'betLog:' + betId,
-        function () {
-          return fetchJson('/manager-tools/ajax.php', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ action: 'getBetLog', betId: betId, partnerId: partnerId }),
-          });
+        async function () {
+          try {
+            return await fetchJson('/manager-tools/ajax.php', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ action: 'getBetLog', betId: betId, partnerId: partnerId }),
+            });
+          } catch (err) {
+            if (err && (err.httpStatus === 401 || err.httpStatus === 429)) {
+              abortReason = 'HTTP ' + err.httpStatus + ' on getBetLog';
+              errors._aborted = abortReason;
+            }
+            throw err;
+          }
         },
         errors,
       );
@@ -633,7 +662,11 @@
 
     var seenEventBuckets = new Set();
     var eventCandidates = [];
-    for (var e = 0; e < candidates.length && eventCandidates.length < maxEventLogs; e += 1) {
+    for (
+      var e = 0;
+      !abortReason && e < candidates.length && eventCandidates.length < maxEventLogs;
+      e += 1
+    ) {
       var eRow = candidates[e];
       if (!eRow.eID || !eRow.logTime) continue;
       var bucketKey = String(eRow.eID) + ':' + Math.floor(Number(eRow.logTime) / 120);
@@ -642,26 +675,37 @@
       eventCandidates.push(eRow);
     }
 
-    await runPool(eventCandidates, concurrency, async function (row) {
-      var betId = String(row.id);
-      var eLog = await fetchOptional(
-        'eventLog:' + betId,
-        function () {
-          return fetchJson('/manager-tools/ajax.php', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-              action: 'getEventLog',
-              betId: betId,
-              eventId: String(row.eID),
-              logTime: String(row.logTime),
-            }),
-          });
-        },
-        errors,
-      );
-      if (eLog && Array.isArray(eLog.r)) eventLogs[betId] = eLog.r;
-    });
+    if (!abortReason) {
+      await runPool(eventCandidates, concurrency, async function (row) {
+        if (abortReason) return;
+        var betId = String(row.id);
+        var eLog = await fetchOptional(
+          'eventLog:' + betId,
+          async function () {
+            try {
+              return await fetchJson('/manager-tools/ajax.php', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({
+                  action: 'getEventLog',
+                  betId: betId,
+                  eventId: String(row.eID),
+                  logTime: String(row.logTime),
+                }),
+              });
+            } catch (err) {
+              if (err && (err.httpStatus === 401 || err.httpStatus === 429)) {
+                abortReason = 'HTTP ' + err.httpStatus + ' on getEventLog';
+                errors._aborted = abortReason;
+              }
+              throw err;
+            }
+          },
+          errors,
+        );
+        if (eLog && Array.isArray(eLog.r)) eventLogs[betId] = eLog.r;
+      });
+    }
 
     var priceSnapshots = extractPriceSnapshotsFromEventLogs(eventLogs, betsById);
     return { betLogs: betLogs, eventLogs: eventLogs, priceSnapshots: priceSnapshots };

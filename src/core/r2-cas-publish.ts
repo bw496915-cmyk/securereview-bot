@@ -1,3 +1,5 @@
+import { parseRetryAfterMs, UpstreamRateLimitError } from './api-rate-limit.ts';
+
 export interface CasHeaderOptions {
   ifNoneMatch?: boolean;
   ifMatch?: string;
@@ -48,6 +50,7 @@ export async function publishTarGzCas(options: {
   bucket?: string;
   ifMatch?: string;
   writeId?: string;
+  timeoutMs?: number;
 }): Promise<CasPublishResult> {
   const env = process.env;
   const accessKeyId = (env.R2_ACCESS_KEY_ID ?? env.AWS_ACCESS_KEY_ID ?? '').trim();
@@ -78,7 +81,13 @@ export async function publishTarGzCas(options: {
     method: 'PUT',
     headers,
     body: new Uint8Array(options.body),
+    signal: AbortSignal.timeout(options.timeoutMs ?? 30_000),
   });
+  if (res.status === 429) {
+    const retryAfterMs = parseRetryAfterMs(res.headers.get('retry-after'));
+    await res.text().catch(() => '');
+    throw new UpstreamRateLimitError(`r2:${options.key}`, retryAfterMs);
+  }
   if (res.status === 412 || res.status === 409) {
     throw new Error(
       `CAS precondition failed (HTTP ${res.status}) for immutable key ${options.key}`,

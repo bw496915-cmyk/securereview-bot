@@ -3,6 +3,7 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { UpstreamRateLimitError } from '../core/api-rate-limit.ts';
 import {
   AGENT_OK_ENDPOINT_IDS,
   BLOCKED_AGENT_ENDPOINT_IDS,
@@ -311,6 +312,76 @@ describe('mt-collector', () => {
       collectManagerToolsDomain('gslive', { env: fakeEnv, fetch: fakeFetch }),
     ).rejects.toThrow(/unauthorized|expired/i);
     expect(calls).toBe(1);
+  });
+
+  test('fails fast on initial partnerConfig HTTP 429', async () => {
+    const fakeEnv = {
+      MANAGER_TOOLS_SESSION_FILE: join(tmpdir(), 'nonexistent-mt-session-429-test.json'),
+      GSLIVE_MT_COOKIE: 'GSID=valid-cookie',
+    };
+    let calls = 0;
+    const fakeFetch = asFetch(() => {
+      calls += 1;
+      return Promise.resolve(new Response('Too many requests', { status: 429 }));
+    });
+
+    await expect(
+      collectManagerToolsDomain('gslive', { env: fakeEnv, fetch: fakeFetch }),
+    ).rejects.toBeInstanceOf(UpstreamRateLimitError);
+    expect(calls).toBe(1);
+  });
+
+  test('aborts betLogs pool and skips eventLogs when getBetLog hits HTTP 429', async () => {
+    const fakeEnv = {
+      MANAGER_TOOLS_SESSION_FILE: join(tmpdir(), 'nonexistent-mt-session-pool-429-test.json'),
+      GSLIVE_MT_COOKIE: 'GSID=valid-cookie',
+    };
+    let betLogCalls = 0;
+    let eventLogCalls = 0;
+    const bets = Array.from({ length: 10 }, (_, i) => ({
+      id: `B${i + 1}`,
+      eID: `E${i + 1}`,
+      logTime: 1700001000 + i * 200,
+    }));
+    const fakeFetch = asFetch((input, init) => {
+      const url = urlOf(input);
+      if (url.endsWith('/manager-tools/partnerConfig/')) return jsonResponse([{ id: '118' }]);
+      if (url.endsWith('/manager-tools/groups/settings/')) return jsonResponse({});
+      if (url.endsWith('/manager-tools/reports/periods/index.php')) return jsonResponse(['today']);
+      if (url.includes('/manager-tools/reports/?')) return jsonResponse({ r: [] });
+      if (url.endsWith('/manager-tools/ajax.php')) {
+        const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as Record<
+          string,
+          unknown
+        >;
+        if (body.action === 'getBetReport') return jsonResponse({ r: { bets } });
+        if (body.action === 'getBetLog') {
+          betLogCalls += 1;
+          return Promise.resolve(new Response('Rate limited', { status: 429 }));
+        }
+        if (body.action === 'getEventLog') {
+          eventLogCalls += 1;
+          return jsonResponse({ r: [] });
+        }
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const bundle = await collectManagerToolsDomain('gslive', {
+      env: fakeEnv,
+      fetch: fakeFetch,
+      fromUnix: 1700000000,
+      toUnix: 1700005000,
+      dateFilterBys: ['logTime'],
+      logConcurrency: 1,
+      maxLogBets: 10,
+      maxEventLogs: 10,
+      nowIso: '2026-12-24T12:00:00.000Z',
+    });
+
+    expect(bundle.reportErrors._aborted).toContain('429');
+    expect(betLogCalls).toBe(1);
+    expect(eventLogCalls).toBe(0);
   });
 
   test('saveManagerToolsBundle writes canonical atomic bundle filenames', async () => {

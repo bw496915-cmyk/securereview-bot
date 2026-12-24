@@ -11,6 +11,7 @@ import {
   buildFantasy402Report,
   type Fantasy402PeerContext,
   fetchFantasy402Bundle,
+  inspectFantasy402BridgeHealth,
   saveFantasy402Bundle,
   writeFantasy402Outputs,
 } from './src/audit/fantasy402.ts';
@@ -56,12 +57,14 @@ import {
   loadWatchlist,
   saveWatchlist,
 } from './src/bot/store.ts';
+import { TelegramApiError } from './src/bot/telegram-transport.ts';
 import {
   createTunnelSupervisor,
   shouldAcceptChat,
   shouldSkipScheduledRefresh,
 } from './src/bot/tunnel-supervisor.ts';
 import { broadcastMiniAppEvent, startMiniAppServer } from './src/bot/webapp.ts';
+import { createCooldownGate, extractHttpStatusFromError } from './src/core/api-rate-limit.ts';
 import { resolveAuditPaths } from './src/core/audit-paths.ts';
 import { installCrashGuard, safeHandler } from './src/core/crash-guard.ts';
 import {
@@ -354,7 +357,7 @@ async function main(): Promise<void> {
   const ppmDir = auditPaths.ppmDir;
   const f402Dir = auditPaths.fantasy402Dir;
   const f402BridgeUrl = process.env.FANTASY402_BRIDGE_URL?.trim() || undefined;
-  const f402RefreshMs = Number(process.env.FANTASY402_REFRESH_MS ?? 60_000);
+  const f402RefreshMs = Number(process.env.FANTASY402_REFRESH_MS ?? 300_000);
   const customerAuditRefreshMs = Number(process.env.CUSTOMER_AUDIT_REFRESH_MS ?? 600_000);
   const watchlistPath =
     process.env.BOT_WATCHLIST_PATH?.trim() ||
@@ -398,8 +401,18 @@ async function main(): Promise<void> {
   let broadcastAuditEvent: ((payload: Record<string, unknown>) => void) | null = null;
   let f402Refreshing = false;
   let lastF402RefreshOkMs = 0;
+  const f402Cooldown = createCooldownGate({
+    baseFailureMs: 120_000,
+    minRateLimitMs: 300_000,
+    maxCooldownMs: 1_800_000,
+  });
   let customerAuditRefreshing = false;
   let lastCustomerAuditRefreshOkMs = 0;
+  const customerAuditCooldown = createCooldownGate({
+    baseFailureMs: 300_000,
+    minRateLimitMs: 600_000,
+    maxCooldownMs: 1_800_000,
+  });
   let connectionAuditRunning = false;
   const initialCaCaches = await loadCustomerAuditCaches(f402Dir).catch(() => ({
     customerPatterns: null,
@@ -461,6 +474,7 @@ async function main(): Promise<void> {
   const refreshFantasy402Live = async (opts: { force?: boolean } = {}): Promise<boolean> => {
     if (
       f402Refreshing ||
+      (!opts.force && f402Cooldown.isCoolingDown()) ||
       shouldSkipScheduledRefresh(
         lastF402RefreshOkMs,
         f402RefreshMs,
@@ -492,8 +506,31 @@ async function main(): Promise<void> {
           );
         }
       }
+      const bridgeHealth = inspectFantasy402BridgeHealth(bundle);
+      if (bridgeHealth.degraded) {
+        const waitMs = f402Cooldown.recordFailure(
+          bridgeHealth.diagnosticCode ?? 'bridge_degraded',
+          Date.now(),
+          300_000,
+        );
+        console.warn(
+          `[f402] bridge upstream degraded (${bridgeHealth.diagnosticCode ?? bridgeHealth.liveStatus ?? 'unavailable'}); cooling down ${Math.round(waitMs / 1000)}s`,
+        );
+      } else {
+        f402Cooldown.recordSuccess();
+      }
       lastF402RefreshOkMs = Date.now();
       return true;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const { status, retryAfterMs } = extractHttpStatusFromError(err);
+      if (status === 429) {
+        const waitMs = f402Cooldown.recordRateLimit(retryAfterMs, msg);
+        console.warn(`[f402] HTTP 429 rate limited; cooling down ${Math.round(waitMs / 1000)}s`);
+      } else {
+        f402Cooldown.recordFailure(msg);
+      }
+      throw err;
     } finally {
       f402Refreshing = false;
     }
@@ -502,6 +539,7 @@ async function main(): Promise<void> {
   const refreshCustomerAuditLive = async (opts: { force?: boolean } = {}): Promise<boolean> => {
     if (
       customerAuditRefreshing ||
+      (!opts.force && customerAuditCooldown.isCoolingDown()) ||
       shouldSkipScheduledRefresh(
         lastCustomerAuditRefreshOkMs,
         customerAuditRefreshMs,
@@ -517,8 +555,21 @@ async function main(): Promise<void> {
       const fresh = await loadCustomerAuditCaches(f402Dir);
       customerPatternsCache = fresh.customerPatterns;
       wagersByStateCache = fresh.wagersByState;
+      customerAuditCooldown.recordSuccess();
       lastCustomerAuditRefreshOkMs = Date.now();
       return true;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const { status, retryAfterMs } = extractHttpStatusFromError(err);
+      if (status === 429) {
+        const waitMs = customerAuditCooldown.recordRateLimit(retryAfterMs, msg);
+        console.warn(
+          `[customer-audit] HTTP 429 rate limited; cooling down ${Math.round(waitMs / 1000)}s`,
+        );
+      } else {
+        customerAuditCooldown.recordFailure(msg);
+      }
+      throw err;
     } finally {
       customerAuditRefreshing = false;
     }
@@ -752,14 +803,35 @@ async function main(): Promise<void> {
                 miniAppApiKey,
                 watchlist,
               });
-              for (const subChatId of subscribers) {
-                await client
-                  .sendMessage(
+              const subscriberList = [...subscribers];
+              for (let i = 0; i < subscriberList.length; i += 1) {
+                const subChatId = subscriberList[i]!;
+                try {
+                  await client.sendMessage(
                     subChatId,
                     '🔔 <b>Automated Audit Refresh Detected Updated Exports</b>\n\n' + digest.text,
                     { parseMode: 'HTML', replyMarkup: digest.replyMarkup },
-                  )
-                  .catch(() => {});
+                  );
+                } catch (sendErr) {
+                  if (
+                    sendErr instanceof TelegramApiError &&
+                    (sendErr.code === 429 || sendErr.retryAfter)
+                  ) {
+                    const waitSec = Math.min(30, Math.max(1, sendErr.retryAfter ?? 5));
+                    console.warn(
+                      `[bot] Telegram 429 during auto-audit broadcast; sleeping ${waitSec}s and aborting remaining sends`,
+                    );
+                    await Bun.sleep(waitSec * 1000);
+                    break;
+                  }
+                  console.error(
+                    '[bot] auto-audit digest send failed:',
+                    sendErr instanceof Error ? sendErr.message : String(sendErr),
+                  );
+                }
+                if (subscriberList.length > 1 && i < subscriberList.length - 1) {
+                  await Bun.sleep(50);
+                }
               }
             }
           } catch (err) {

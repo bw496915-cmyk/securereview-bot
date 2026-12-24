@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -26,6 +26,7 @@ import {
   buildCrossDomainPlayerProfile,
   buildProfilingDataset,
   buildProfilingReport,
+  loadProfilingDataset,
 } from './profiling-engine.ts';
 import { writeProfilingOutputs } from './profiling-output.ts';
 import { aggregateSlices, customerClvMaps, SLICE_DIMENSIONS } from './slice-analytics.ts';
@@ -664,5 +665,49 @@ describe('customerClvMaps null handling', () => {
     expect([...maps.byId.keys()].sort()).toEqual(['C_1', 'D_1']);
     expect(maps.byId.get('C_1')).toBe(150);
     expect(maps.byId.get('D_1')).toBe(0);
+  });
+});
+
+describe('loadProfilingDataset live network guards', () => {
+  test('skips harvestFetcher when refreshHarvest is false or AUDIT_TOOLS_LIVE_NETWORK is off', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'profiling-offline-'));
+    try {
+      let fetchCalls = 0;
+      const harvestFetcher = () => {
+        fetchCalls += 1;
+        return Promise.resolve({ data: { rows: [] } });
+      };
+      const paths = {
+        dataDir: join(dir, 'gslive'),
+        ppmDir: join(dir, 'ppm'),
+        fantasy402Dir: join(dir, 'f402'),
+        outDir: join(dir, 'out'),
+      };
+      await mkdir(paths.dataDir, { recursive: true });
+      await writeFile(
+        join(paths.dataDir, 'gslive-audit-bundle-empty.json'),
+        JSON.stringify({ bets: [], events: [] }),
+      );
+
+      const skippedExplicit = await loadProfilingDataset({
+        paths,
+        env: {},
+        refreshHarvest: false,
+        harvestFetcher,
+      });
+      expect(fetchCalls).toBe(0);
+      expect(skippedExplicit.harvestRows).toEqual([]);
+
+      const skippedByEnv = await loadProfilingDataset({
+        paths,
+        env: { AUDIT_TOOLS_LIVE_NETWORK: 'off' },
+        refreshHarvest: true,
+        harvestFetcher,
+      });
+      expect(fetchCalls).toBe(0);
+      expect(skippedByEnv.warnings.some((w) => w.includes('AUDIT_TOOLS_LIVE_NETWORK'))).toBe(true);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

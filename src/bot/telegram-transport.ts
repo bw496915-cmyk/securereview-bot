@@ -62,12 +62,15 @@ export class TelegramTransport {
         : null;
   }
 
-  private doFetch(url: string, init: RequestInit): Promise<Response> {
+  private doFetch(url: string, init: RequestInit, timeoutMs?: number): Promise<Response> {
     const headers = new Headers(init.headers);
     if (!headers.has('user-agent')) {
       headers.set('user-agent', this.userAgent);
     }
-    const nextInit: RequestInit = { ...init, headers };
+    const signal =
+      init.signal ??
+      (timeoutMs !== undefined && timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : undefined);
+    const nextInit: RequestInit = { ...init, headers, ...(signal ? { signal } : {}) };
     if (this.customFetch) return this.customFetch(url, nextInit);
     if (globalThis.fetch !== NATIVE_FETCH) return globalThis.fetch(url, nextInit);
     if (this.session) return this.session.fetch(url, nextInit);
@@ -125,14 +128,23 @@ export class TelegramTransport {
     return obj.result as T;
   }
 
-  async post<T>(method: string, payload?: Record<string, unknown>): Promise<T> {
+  async post<T>(method: string, payload?: Record<string, unknown>, timeoutMs?: number): Promise<T> {
+    const resolvedTimeoutMs =
+      timeoutMs ??
+      (method === 'getUpdates'
+        ? Math.max(15_000, ((Number(payload?.timeout) || 25) + 15) * 1000)
+        : 15_000);
     let res: Response;
     try {
-      res = await this.doFetch(this.baseUrl + '/' + method, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(payload ?? {}),
-      });
+      res = await this.doFetch(
+        this.baseUrl + '/' + method,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload ?? {}),
+        },
+        resolvedTimeoutMs,
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       throw new Error('Telegram ' + method + ' network error: ' + this.redact(msg), { cause: err });
@@ -140,10 +152,14 @@ export class TelegramTransport {
     return this.parseEnvelope<T>(method, res);
   }
 
-  async postForm<T>(method: string, form: FormData): Promise<T> {
+  async postForm<T>(method: string, form: FormData, timeoutMs = 30_000): Promise<T> {
     let res: Response;
     try {
-      res = await this.doFetch(this.baseUrl + '/' + method, { method: 'POST', body: form });
+      res = await this.doFetch(
+        this.baseUrl + '/' + method,
+        { method: 'POST', body: form },
+        timeoutMs,
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       throw new Error('Telegram ' + method + ' network error: ' + this.redact(msg), { cause: err });

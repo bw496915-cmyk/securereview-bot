@@ -14,11 +14,11 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 6490270
+        "bytes": 6514425
       }
     },
     "metafileEdgeSummary": {
-      "staticCount": 480,
+      "staticCount": 485,
       "dynamicCount": 0,
       "bundlerOnlyCount": 0,
       "bundlerOnlySample": []
@@ -26,14 +26,14 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 389,
-    "sourceModules": 237,
-    "testModules": 152,
-    "totalExportedSymbols": 2306,
-    "localFunctions": 943,
-    "classes": 14,
-    "interfaces": 597,
-    "typeAliases": 195,
+    "modules": 391,
+    "sourceModules": 238,
+    "testModules": 153,
+    "totalExportedSymbols": 2318,
+    "localFunctions": 949,
+    "classes": 15,
+    "interfaces": 601,
+    "typeAliases": 196,
     "constExports": 242,
     "brandedTypes": 19,
     "visualBrandingSymbols": 21,
@@ -2857,7 +2857,7 @@
       "path": "bot-cli.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 1265,
+      "lineCount": 1337,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
@@ -2879,8 +2879,10 @@
         "src/bot/mcp-commands",
         "src/bot/miniapp-api-key",
         "src/bot/store",
+        "src/bot/telegram-transport",
         "src/bot/tunnel-supervisor",
         "src/bot/webapp",
+        "src/core/api-rate-limit",
         "src/core/audit-paths",
         "src/core/crash-guard",
         "src/core/cron-scheduler",
@@ -2894,9 +2896,9 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 24,
+      "fanOut": 26,
       "brandingSymbols": [],
-      "bundledBytes": 35913,
+      "bundledBytes": 38531,
       "metafileStaticDeps": [
         "src/audit/config",
         "src/audit/customer-audit",
@@ -2914,8 +2916,10 @@
         "src/bot/mcp-commands",
         "src/bot/miniapp-api-key",
         "src/bot/store",
+        "src/bot/telegram-transport",
         "src/bot/tunnel-supervisor",
         "src/bot/webapp",
+        "src/core/api-rate-limit",
         "src/core/audit-paths",
         "src/core/crash-guard",
         "src/core/cron-scheduler",
@@ -10596,7 +10600,7 @@
       "path": "src/audit/fantasy402.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 399,
+      "lineCount": 494,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -10604,7 +10608,8 @@
       "localImports": [
         "src/audit/config",
         "src/audit/domains",
-        "src/audit/fantasy402"
+        "src/audit/fantasy402",
+        "src/core/api-rate-limit"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -10614,7 +10619,7 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 3,
+      "fanOut": 4,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -10625,7 +10630,7 @@
       "path": "src/audit/fantasy402.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1357,
+      "lineCount": 1435,
       "isTest": false,
       "exportNames": [
         "CROSS_DOMAIN_CONNECTION_COLUMNS",
@@ -10635,6 +10640,8 @@
         "F402_FLAG_COLUMNS",
         "F402_PLAYER_COLUMNS",
         "F402_WAGER_COLUMNS",
+        "Fantasy402BridgeHealth",
+        "Fantasy402BridgeSource",
         "Fantasy402Bundle",
         "Fantasy402FlagRow",
         "Fantasy402MoneyUnit",
@@ -10650,8 +10657,10 @@
         "emptyFantasy402PeerContext",
         "fetchFantasy402Bundle",
         "getF402FlagCounts",
+        "inspectFantasy402BridgeHealth",
         "isCustomerTargetedF402Rule",
         "loadFantasy402Bundle",
+        "resolveFantasy402BridgeSource",
         "saveFantasy402Bundle",
         "writeFantasy402Outputs"
       ],
@@ -10690,6 +10699,16 @@
           "name": "F402_WAGER_COLUMNS",
           "kind": "const",
           "isTypeOnly": false
+        },
+        {
+          "name": "Fantasy402BridgeHealth",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402BridgeSource",
+          "kind": "type",
+          "isTypeOnly": true
         },
         {
           "name": "Fantasy402Bundle",
@@ -10767,12 +10786,22 @@
           "isTypeOnly": false
         },
         {
+          "name": "inspectFantasy402BridgeHealth",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "isCustomerTargetedF402Rule",
           "kind": "function",
           "isTypeOnly": false
         },
         {
           "name": "loadFantasy402Bundle",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "resolveFantasy402BridgeSource",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -10793,6 +10822,7 @@
         "src/audit/csv",
         "src/audit/domains",
         "src/audit/math",
+        "src/core/api-rate-limit",
         "src/core/coerce"
       ],
       "dynamicLocalImports": [],
@@ -10802,14 +10832,15 @@
         "node:path"
       ],
       "fanIn": 15,
-      "fanOut": 5,
+      "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 112116,
+      "bundledBytes": 117309,
       "metafileStaticDeps": [
         "src/audit/atomic-write",
         "src/audit/csv",
         "src/audit/domains",
         "src/audit/math",
+        "src/core/api-rate-limit",
         "src/core/coerce"
       ],
       "metafileDynamicDeps": []
@@ -13609,13 +13640,14 @@
       "path": "src/audit/mt-collector.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 347,
+      "lineCount": 418,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
       "starReExports": [],
       "localImports": [
-        "src/audit/mt-collector"
+        "src/audit/mt-collector",
+        "src/core/api-rate-limit"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -13625,7 +13657,7 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 1,
+      "fanOut": 2,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -13636,7 +13668,7 @@
       "path": "src/audit/mt-collector.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 463,
+      "lineCount": 506,
       "isTest": false,
       "exportNames": [
         "AGENT_OK_ENDPOINT_IDS",
@@ -13687,6 +13719,7 @@
       "starReExports": [],
       "localImports": [
         "src/audit/data-completeness",
+        "src/core/api-rate-limit",
         "src/core/coerce",
         "src/mcp/manager-tools-session"
       ],
@@ -13696,7 +13729,7 @@
         "node:path"
       ],
       "fanIn": 1,
-      "fanOut": 3,
+      "fanOut": 4,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -15260,7 +15293,7 @@
       "path": "src/audit/profiling-engine.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 1356,
+      "lineCount": 1365,
       "isTest": false,
       "exportNames": [
         "BuildProfilingDatasetInput",
@@ -15427,13 +15460,14 @@
         "src/audit/ppm",
         "src/audit/profiling-data",
         "src/audit/slice-analytics",
+        "src/core/api-rate-limit",
         "src/core/coerce",
         "src/mcp/client"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 7,
-      "fanOut": 11,
+      "fanOut": 12,
       "brandingSymbols": [],
       "bundledBytes": 74862,
       "metafileStaticDeps": [
@@ -15446,6 +15480,7 @@
         "src/audit/ppm",
         "src/audit/profiling-data",
         "src/audit/slice-analytics",
+        "src/core/api-rate-limit",
         "src/core/coerce",
         "src/mcp/client"
       ],
@@ -15606,7 +15641,7 @@
       "path": "src/audit/profiling.test.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 669,
+      "lineCount": 714,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -22309,7 +22344,7 @@
       "path": "src/bot/telegram-transport.test.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 138,
+      "lineCount": 154,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -22343,7 +22378,7 @@
       "path": "src/bot/telegram-transport.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 154,
+      "lineCount": 170,
       "isTest": false,
       "exportNames": [
         "TelegramApiError",
@@ -22395,10 +22430,10 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 6,
+      "fanIn": 7,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 3898,
+      "bundledBytes": 4265,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -23277,6 +23312,100 @@
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/api-rate-limit.test",
+      "path": "src/core/api-rate-limit.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 120,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/core/api-rate-limit"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/api-rate-limit",
+      "path": "src/core/api-rate-limit.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 215,
+      "isTest": false,
+      "exportNames": [
+        "CooldownGate",
+        "CooldownGateOptions",
+        "CooldownGateSnapshot",
+        "UpstreamRateLimitError",
+        "createCooldownGate",
+        "extractHttpStatusFromError",
+        "isEnvLiveNetworkDisabled",
+        "parseRetryAfterMs"
+      ],
+      "symbols": [
+        {
+          "name": "CooldownGate",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "CooldownGateOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "CooldownGateSnapshot",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "UpstreamRateLimitError",
+          "kind": "class",
+          "isTypeOnly": false
+        },
+        {
+          "name": "createCooldownGate",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "extractHttpStatusFromError",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isEnvLiveNetworkDisabled",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseRetryAfterMs",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 9,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 14334,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -25096,7 +25225,7 @@
       "path": "src/core/r2-cas-publish.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 92,
+      "lineCount": 101,
       "isTest": false,
       "exportNames": [
         "CasHeaderOptions",
@@ -25133,11 +25262,13 @@
         }
       ],
       "starReExports": [],
-      "localImports": [],
+      "localImports": [
+        "src/core/api-rate-limit"
+      ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
-      "fanOut": 0,
+      "fanOut": 1,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -26190,7 +26321,7 @@
       "path": "src/mcp/cloudflare-audit.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1052,
+      "lineCount": 1064,
       "isTest": false,
       "exportNames": [
         "AnalyzeConnectionsInput",
@@ -26342,6 +26473,7 @@
       ],
       "starReExports": [],
       "localImports": [
+        "src/core/api-rate-limit",
         "src/core/coerce",
         "src/mcp/client",
         "src/mcp/registry"
@@ -26353,10 +26485,11 @@
         "node:url"
       ],
       "fanIn": 7,
-      "fanOut": 3,
+      "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 98091,
+      "bundledBytes": 99585,
       "metafileStaticDeps": [
+        "src/core/api-rate-limit",
         "src/core/coerce",
         "src/mcp/client",
         "src/mcp/registry"
@@ -26719,7 +26852,7 @@
       "path": "src/mcp/mcp-integrations.test.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1360,
+      "lineCount": 1385,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -28587,6 +28720,10 @@
     {
       "from": "src/core/__glob_fixtures__/sub/gamma.ts",
       "to": "src/core/__glob_fixtures__/sub/gamma.ts"
+    },
+    {
+      "from": "src/core/api-rate-limit.ts",
+      "to": "src/core/api-rate-limit.ts"
     },
     {
       "from": "src/core/artifact-provenance.ts",

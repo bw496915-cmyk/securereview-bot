@@ -2,6 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { parseRetryAfterMs, UpstreamRateLimitError } from '../core/api-rate-limit.ts';
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import { callBookdeskOpsTool, callMcpTool, extractMcpText } from './client.ts';
 import { findMcpServer, requireMcpServer } from './registry.ts';
@@ -762,6 +763,11 @@ export async function fetchCloudflareInventoryViaRest(options: {
       headers,
       signal: AbortSignal.timeout(options.timeoutMs ?? 15_000),
     });
+    if (res.status === 429) {
+      const retryAfterMs = parseRetryAfterMs(res.headers.get('retry-after'));
+      await res.text().catch(() => '');
+      throw new UpstreamRateLimitError(path, retryAfterMs);
+    }
     const parsed = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (!res.ok || parsed.success !== true) {
       throw new Error(`Cloudflare API ${path} failed (HTTP ${res.status})`);
@@ -774,19 +780,25 @@ export async function fetchCloudflareInventoryViaRest(options: {
   const warnings: string[] = [];
   const { zonesEnv, wdEnv, tunEnv, appsEnv, pagesEnv } = await Promise.allKeyed({
     zonesEnv: request('/zones', { per_page: 50 }),
-    wdEnv: request(`/accounts/${options.accountId}/workers/domains`).catch(() => {
+    wdEnv: request(`/accounts/${options.accountId}/workers/domains`).catch((err: unknown) => {
+      if (err instanceof UpstreamRateLimitError) throw err;
       warnings.push('workers/domains');
       return { result: [] };
     }),
-    tunEnv: request(`/accounts/${options.accountId}/cfd_tunnel`).catch(() => {
+    tunEnv: request(`/accounts/${options.accountId}/cfd_tunnel`).catch((err: unknown) => {
+      if (err instanceof UpstreamRateLimitError) throw err;
       warnings.push('cfd_tunnel');
       return { result: [] };
     }),
-    appsEnv: request(`/accounts/${options.accountId}/access/apps`, { per_page: 100 }).catch(() => {
-      warnings.push('access/apps');
-      return { result: [] };
-    }),
-    pagesEnv: request(`/accounts/${options.accountId}/pages/projects`).catch(() => {
+    appsEnv: request(`/accounts/${options.accountId}/access/apps`, { per_page: 100 }).catch(
+      (err: unknown) => {
+        if (err instanceof UpstreamRateLimitError) throw err;
+        warnings.push('access/apps');
+        return { result: [] };
+      },
+    ),
+    pagesEnv: request(`/accounts/${options.accountId}/pages/projects`).catch((err: unknown) => {
+      if (err instanceof UpstreamRateLimitError) throw err;
       warnings.push('pages/projects');
       return { result: [] };
     }),

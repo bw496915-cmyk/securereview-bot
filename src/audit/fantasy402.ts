@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { parseRetryAfterMs, UpstreamRateLimitError } from '../core/api-rate-limit.ts';
 import {
   escapeHtmlBasic,
   isPlainRecord as isRecord,
@@ -1184,8 +1185,72 @@ export function cloudflareAccessHeadersFromEnv(
   return bearer ? { Authorization: 'Bearer ' + bearer } : {};
 }
 
+export type Fantasy402BridgeSource = 'file' | 'cache' | 'auto';
+
+export interface Fantasy402BridgeHealth {
+  readonly degraded: boolean;
+  readonly liveOk: boolean;
+  readonly liveStatus: string | null;
+  readonly diagnosticCode: string | null;
+  readonly diagnosticMessage: string | null;
+}
+
+/**
+ * Resolves the bridge `?source=` mode. Defaults to `'file'` so SecureBot reads the bridge's
+ * cached snapshot instead of triggering live upstream Fantasy402 replay (`auto`) on every poll.
+ */
+export function resolveFantasy402BridgeSource(
+  explicit?: string,
+  env: EnvLike = process.env,
+): Fantasy402BridgeSource {
+  const raw = (explicit ?? env.FANTASY402_BRIDGE_SOURCE ?? '').trim().toLowerCase();
+  if (raw === 'file' || raw === 'cache' || raw === 'auto') return raw;
+  return 'file';
+}
+
+/**
+ * Inspects embedded `live` / `livePending` health blocks returned by the Fantasy402 bridge so
+ * callers detect silent HTTP-200 file fallbacks (e.g. `transport_unavailable`).
+ */
+export function inspectFantasy402BridgeHealth(bundle: Fantasy402Bundle): Fantasy402BridgeHealth {
+  const candidates: unknown[] = [
+    bundle.liveWagers?.live,
+    bundle.liveBets?.live,
+    bundle.kpis?.live,
+    bundle.kpis?.livePending,
+  ];
+  for (const candidate of candidates) {
+    if (!isRecord(candidate)) continue;
+    const ok = candidate.ok;
+    const status = typeof candidate.status === 'string' ? candidate.status : null;
+    if (ok === false || status === 'unavailable') {
+      const diagnostic = isRecord(candidate.diagnostic) ? candidate.diagnostic : null;
+      return {
+        degraded: true,
+        liveOk: false,
+        liveStatus: status,
+        diagnosticCode: typeof diagnostic?.code === 'string' ? diagnostic.code : null,
+        diagnosticMessage: typeof diagnostic?.message === 'string' ? diagnostic.message : null,
+      };
+    }
+  }
+  return {
+    degraded: false,
+    liveOk: true,
+    liveStatus: null,
+    diagnosticCode: null,
+    diagnosticMessage: null,
+  };
+}
+
 export async function fetchFantasy402Bundle(
-  options: { baseUrl?: string; env?: EnvLike; fetch?: typeof fetch; timeoutMs?: number } = {},
+  options: {
+    baseUrl?: string;
+    source?: Fantasy402BridgeSource;
+    env?: EnvLike;
+    fetch?: typeof fetch;
+    timeoutMs?: number;
+  } = {},
 ): Promise<Fantasy402Bundle> {
   const env = options.env ?? process.env;
   const baseUrl = (
@@ -1195,6 +1260,7 @@ export async function fetchFantasy402Bundle(
   )
     .trim()
     .replace(/\/+$/, '');
+  const source = resolveFantasy402BridgeSource(options.source, env);
   const fetchImpl = options.fetch ?? fetch;
   const timeoutMs = options.timeoutMs ?? 15_000;
   const headers: Record<string, string> = {
@@ -1206,8 +1272,20 @@ export async function fetchFantasy402Bundle(
     const res = await fetchImpl(baseUrl + path, {
       method: 'GET',
       headers,
+      redirect: 'manual',
       signal: AbortSignal.timeout(timeoutMs),
     });
+    if (res.status === 429) {
+      const retryAfterMs = parseRetryAfterMs(res.headers.get('retry-after'));
+      await res.text().catch(() => '');
+      throw new UpstreamRateLimitError(path, retryAfterMs);
+    }
+    if (res.status >= 300 && res.status < 400) {
+      await res.text().catch(() => '');
+      throw new Error(
+        `Fantasy402 bridge ${path} failed (HTTP ${res.status}, redirect/Access login response)`,
+      );
+    }
     const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
     const text = await res.text();
     if (!res.ok || contentType.includes('text/html') || text.trimStart().startsWith('<')) {
@@ -1226,8 +1304,8 @@ export async function fetchFantasy402Bundle(
   };
 
   const { liveWagers, liveBets, kpis } = await Promise.allKeyed({
-    liveWagers: getJson('/api/live-wagers?source=auto'),
-    liveBets: getJson('/api/live-bets?source=auto'),
+    liveWagers: getJson(`/api/live-wagers?source=${source}`),
+    liveBets: getJson(`/api/live-bets?source=${source}`),
     kpis: getJson('/api/kpis'),
   });
 

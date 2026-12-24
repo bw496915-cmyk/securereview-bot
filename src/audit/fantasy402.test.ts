@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { UpstreamRateLimitError } from '../core/api-rate-limit.ts';
 import { createAuditOptions } from './config.ts';
 import {
   buildDomainRollups,
@@ -17,7 +18,9 @@ import {
   type Fantasy402Bundle,
   type Fantasy402PeerContext,
   fetchFantasy402Bundle,
+  inspectFantasy402BridgeHealth,
   loadFantasy402Bundle,
+  resolveFantasy402BridgeSource,
   saveFantasy402Bundle,
 } from './fantasy402.ts';
 
@@ -365,8 +368,100 @@ describe('fantasy402 domain & cross-domain analysis', () => {
     expect(fetched.liveWagers).not.toBeNull();
     expect(urls).toHaveLength(3);
     expect(urls.every((u) => u.startsWith('https://bridge.example.test/'))).toBe(true);
+    expect(urls).toContain('https://bridge.example.test/api/live-wagers?source=file');
+    expect(urls).toContain('https://bridge.example.test/api/live-bets?source=file');
+    expect(urls).toContain('https://bridge.example.test/api/kpis');
     expect(seenHeaders[0]?.get('cf-access-client-id')).toBe('cid-123');
     expect(seenHeaders[0]?.get('cf-access-client-secret')).toBe('secret-xyz');
+
+    expect(resolveFantasy402BridgeSource(undefined, {})).toBe('file');
+    expect(resolveFantasy402BridgeSource(undefined, { FANTASY402_BRIDGE_SOURCE: 'AUTO' })).toBe(
+      'auto',
+    );
+    expect(resolveFantasy402BridgeSource('cache', { FANTASY402_BRIDGE_SOURCE: 'auto' })).toBe(
+      'cache',
+    );
+    expect(resolveFantasy402BridgeSource('invalid', {})).toBe('file');
+
+    const autoUrls: string[] = [];
+    const autoFetch = ((input: string | URL | Request): Promise<Response> => {
+      const path =
+        input instanceof URL ? input.toString() : input instanceof Request ? input.url : input;
+      autoUrls.push(path);
+      return Promise.resolve(
+        new Response(JSON.stringify({ success: true }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+    }) as unknown as typeof fetch;
+    await fetchFantasy402Bundle({
+      baseUrl: 'https://bridge.example.test',
+      env: { FANTASY402_BRIDGE_SOURCE: 'auto' },
+      fetch: autoFetch,
+    });
+    expect(autoUrls).toContain('https://bridge.example.test/api/live-wagers?source=auto');
+    expect(autoUrls).toContain('https://bridge.example.test/api/live-bets?source=auto');
+
+    const rateLimitFetch = (() =>
+      Promise.resolve(
+        new Response('too many', { status: 429, headers: { 'retry-after': '45' } }),
+      )) as unknown as typeof fetch;
+    try {
+      await fetchFantasy402Bundle({
+        fetch: rateLimitFetch,
+        baseUrl: 'https://bridge.example.test',
+      });
+      throw new Error('expected UpstreamRateLimitError');
+    } catch (err) {
+      expect(err).toBeInstanceOf(UpstreamRateLimitError);
+      expect((err as UpstreamRateLimitError).status).toBe(429);
+      expect((err as UpstreamRateLimitError).retryAfterMs).toBe(45_000);
+    }
+
+    const redirectInits: Array<RequestInit['redirect']> = [];
+    const redirectFetch = ((_input: string | URL | Request, init?: RequestInit) => {
+      redirectInits.push(init?.redirect);
+      return Promise.resolve(
+        new Response('', {
+          status: 302,
+          headers: { location: 'https://login.cloudflareaccess.com/' },
+        }),
+      );
+    }) as unknown as typeof fetch;
+    await expect(
+      fetchFantasy402Bundle({ fetch: redirectFetch, baseUrl: 'https://bridge.example.test' }),
+    ).rejects.toThrow(/HTTP 302, redirect\/Access login response/);
+    expect(redirectInits.every((r) => r === 'manual')).toBe(true);
+
+    expect(inspectFantasy402BridgeHealth(bundle)).toEqual({
+      degraded: false,
+      liveOk: true,
+      liveStatus: null,
+      diagnosticCode: null,
+      diagnosticMessage: null,
+    });
+    const degradedBundle: Fantasy402Bundle = {
+      ...bundle,
+      liveWagers: {
+        ...bundle.liveWagers,
+        live: {
+          ok: false,
+          status: 'unavailable',
+          diagnostic: {
+            code: 'transport_unavailable',
+            message: 'No F402 replay transport is available',
+          },
+        },
+      },
+    };
+    expect(inspectFantasy402BridgeHealth(degradedBundle)).toEqual({
+      degraded: true,
+      liveOk: false,
+      liveStatus: 'unavailable',
+      diagnosticCode: 'transport_unavailable',
+      diagnosticMessage: 'No F402 replay transport is available',
+    });
 
     expect(cloudflareAccessHeadersFromEnv({ FANTASY402_CF_ACCESS_CLIENT_ID: 'a' })).toEqual({});
     expect(cloudflareAccessHeadersFromEnv({ FANTASY402_AUTH_TOKEN: 'tok' })).toEqual({
