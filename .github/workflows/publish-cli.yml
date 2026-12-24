@@ -67,4 +67,4 @@ jobs:
             alpha|latest) ;;
             *) echo "::error::dist_tag must be alpha or latest (got: $DIST_TAG)"; exit 1 ;;
           esac
-          bun publish --registry https://npm.pkg.github.com/ --access restricted --tag "$DIST_TAG"
+          bun publish --registry https://npm.pkg.github.com/ --access restricted --tag "$DIST_TAG" --tolerate-republish
