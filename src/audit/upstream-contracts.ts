@@ -26,6 +26,22 @@ export {
 } from './activity-log-vigs.ts';
 
 export {
+  GANCHROW_DOMAINS,
+  buildGanchrowCircleRoom,
+  resolveGanchrowDomainByHostOrFlavor,
+  type GanchrowDomainId,
+  type GanchrowDomainSpec,
+  type GanchrowFlavor,
+} from './ganchrow-flavors.ts';
+
+export {
+  buildPlatformRollup,
+  type BuckeyePlatformRollup,
+  type PlatformDomainMetrics,
+  type PlatformRollupSummary,
+} from './platform-rollup.ts';
+
+export {
   fixedOddsLeagueMergeKey,
   normalizeFixedOddsParlay,
   parseIntStrict,
