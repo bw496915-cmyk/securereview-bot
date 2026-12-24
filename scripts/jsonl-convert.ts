@@ -1,4 +1,4 @@
-import { readJsonl, writeJsonl } from '../src/core/jsonl.ts';
+import { parseJsonlBytes, readJsonl, writeJsonl } from '../src/core/jsonl.ts';
 
 /**
  * Pure Bun-native JSONL CLI:
@@ -47,8 +47,7 @@ export async function runJsonlCli(argv: readonly string[]): Promise<number> {
       }
       if (!(await Bun.file(input).exists())) throw new Error(`Input JSONL not found: ${input}`);
       const jsonlBytes = new Uint8Array(await Bun.file(input).bytes());
-      let count = 0;
-      for await (const _row of readJsonl(input)) count++;
+      const count = parseJsonlBytes(jsonlBytes, { strictUtf8: true }).length;
       const sha256 = new Bun.CryptoHasher('sha256').update(jsonlBytes).digest('hex');
       const baseName = input.split(/[\\/]/).pop() ?? 'rows.jsonl';
       const manifest =

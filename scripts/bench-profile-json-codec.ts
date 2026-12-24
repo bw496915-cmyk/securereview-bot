@@ -8,6 +8,7 @@ import {
   profileRowToJsonFast,
 } from '../src/audit/profile-json-codec.ts';
 import { medianOf } from '../src/audit/slice-analytics.ts';
+import { parseJsonlBytes } from '../src/core/jsonl.ts';
 
 /**
  * Benchmarks legacy Object.entries profileRowToJson vs profileRowToJsonFast (homogeneous/sparse)
@@ -97,6 +98,27 @@ try {
     return (await Bun.file(f).stat()).size;
   });
   const ndSize = (await Bun.file(join(tmpDir, 's.ndjson')).stat()).size;
+  const ndBytes = await Bun.file(join(tmpDir, 's.ndjson')).bytes();
+  const legacyReadCount = new TextDecoder()
+    .decode(ndBytes)
+    .trimEnd()
+    .split('\n')
+    .map((l) => JSON.parse(l) as unknown).length;
+  const jsonlReadCount = parseJsonlBytes(ndBytes).length;
+  if (legacyReadCount !== hom.length || jsonlReadCount !== hom.length) {
+    throw new Error(
+      `NDJSON read-back count mismatch: legacy=${legacyReadCount}, jsonl=${jsonlReadCount}, expected=${hom.length}`,
+    );
+  }
+  const legacyReadMs = medianMs(
+    () =>
+      new TextDecoder()
+        .decode(ndBytes)
+        .trimEnd()
+        .split('\n')
+        .map((l) => JSON.parse(l) as unknown).length,
+  );
+  const jsonlReadMs = medianMs(() => parseJsonlBytes(ndBytes).length);
 
   console.log(`Profile JSON codec benchmark (Bun ${Bun.version}, 50,000 rows per dataset)`);
   console.log('  legacy transform+JSON (hom):     ' + homLegacy.toFixed(2) + ' ms');
@@ -122,6 +144,14 @@ try {
       ' ms (' +
       (ndSize / (1024 * 1024)).toFixed(2) +
       ' MiB on disk)',
+  );
+  console.log('  legacy split+JSON.parse read:      ' + legacyReadMs.toFixed(2) + ' ms');
+  console.log(
+    '  parseJsonlBytes (Bun.JSONL):       ' +
+      jsonlReadMs.toFixed(2) +
+      ' ms  (' +
+      (legacyReadMs / jsonlReadMs).toFixed(2) +
+      'x faster)',
   );
 } finally {
   rmSync(tmpDir, { recursive: true, force: true });

@@ -8,10 +8,10 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 340 (215 source, 125 test) |
-| Exported symbols (incl. re-exports) | 1923 |
-| Local exported functions / classes | 824 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 483 · 151 · 180 |
+| Modules scanned | 341 (215 source, 126 test) |
+| Exported symbols (incl. re-exports) | 1925 |
+| Local exported functions / classes | 825 functions · 10 classes |
+| Exported interfaces / type aliases / consts | 484 · 151 · 180 |
 | Nominal branded types (Brand<T, Tag>) | 19 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **0** |
@@ -298,7 +298,7 @@ _None._
 | `src/audit/upstream-row-normalizers.test.ts` | 127 | — (total 0) | 0 / 1 | — |
 | `src/audit/upstream-row-normalizers.ts` | 186 | f:5 · I:3 · T:1 (total 9) | 3 / 1 | `PartitionedFreeBets`, `partitionFreeBets` |
 | `src/audit/wager-classification.test.ts` | 132 | — (total 0) | 0 / 2 | — |
-| `src/audit/winner-breakdowns.ts` | 1183 | f:8 · I:7 · T:2 · K:3 (total 20) | 5 / 5 | — |
+| `src/audit/winner-breakdowns.ts` | 1183 | f:8 · I:7 · T:2 · K:3 (total 20) | 6 / 5 | — |
 
 ### `audit-lookalikes` (3 modules)
 
@@ -306,7 +306,7 @@ _None._
 | --- | --- | --- | --- | --- |
 | `src/audit/lookalikes-mcp.test.ts` | 300 | — (total 0) | 0 / 7 | — |
 | `src/audit/lookalikes-tool.ts` | 556 | f:2 · I:6 · T:5 (total 13) | 4 / 5 | `RoiConfidenceInterval` |
-| `src/audit/lookalikes.ts` | 293 | f:3 · I:3 (total 6) | 5 / 2 | — |
+| `src/audit/lookalikes.ts` | 293 | f:3 · I:3 (total 6) | 4 / 2 | — |
 
 ### `audit-policy` (3 modules)
 
@@ -334,7 +334,7 @@ _None._
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
 | `src/audit/audit-tool-definitions.ts` | 1203 | f:1 · I:2 · T:2 · K:3 (total 8) | 8 / 0 | — |
-| `src/audit/audit-tools.test.ts` | 1703 | — (total 0) | 0 / 8 | — |
+| `src/audit/audit-tools.test.ts` | 1704 | — (total 0) | 0 / 8 | — |
 | `src/audit/audit-tools.ts` | 1575 | f:11 · R:11 (total 22) | 18 / 18 | — |
 | `src/audit/brand-candidates.ts` | 366 | f:3 · I:5 · T:1 · K:1 (total 10) | 4 / 4 | `BRAND_CANDIDATE_COLUMNS`, `BrandCandidateReport`, `BrandCandidateRow` … (+6) |
 | `src/audit/brand-coverage.test.ts` | 241 | — (total 0) | 0 / 4 | — |
@@ -351,7 +351,7 @@ _None._
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
 | `scripts/audit-manager-tools-components.ts` | 99 | — (total 0) | 0 / 1 | — |
-| `scripts/bench-profile-json-codec.ts` | 130 | — (total 0) | 0 / 2 | — |
+| `scripts/bench-profile-json-codec.ts` | 160 | — (total 0) | 0 / 3 | — |
 | `scripts/benchmark-timer.test.ts` | 54 | — (total 0) | 0 / 1 | — |
 | `scripts/benchmark.ts` | 333 | f:3 · I:1 · T:1 · K:1 · R:2 (total 8) | 1 / 6 | `startMonotonicTimer` |
 | `scripts/build-branding-showcase.test.ts` | 61 | — (total 0) | 0 / 1 | — |
@@ -394,7 +394,7 @@ _None._
 | `scripts/dev-server.ts` | 550 | — (total 0) | 0 / 7 | — |
 | `scripts/export-brand-assets.test.ts` | 74 | — (total 0) | 0 / 4 | — |
 | `scripts/export-brand-assets.ts` | 158 | f:2 · I:2 (total 4) | 2 / 2 | `ExportBrandAssetsOptions`, `ExportedBrandAsset`, `exportBrandAssets` … (+1) |
-| `scripts/jsonl-convert.ts` | 81 | f:1 (total 1) | 0 / 1 | — |
+| `scripts/jsonl-convert.ts` | 80 | f:1 (total 1) | 0 / 1 | — |
 | `scripts/micro-bench-json-map.ts` | 253 | — (total 0) | 0 / 3 | — |
 | `scripts/mt-session.ts` | 66 | — (total 0) | 0 / 2 | — |
 | `scripts/new-domain.ts` | 516 | f:6 · I:3 · K:1 · R:1 (total 11) | 4 / 1 | `buildScaffoldBranding`, `normalizeAccentHexInput` |
@@ -544,12 +544,12 @@ _None._
 | `src/core/format-math.ts` | 100 | f:5 · I:2 (total 7) | 20 / 0 | — |
 | `src/core/image-webp.test.ts` | 354 | — (total 0) | 0 / 2 | — |
 | `src/core/image-webp.ts` | 505 | f:7 · I:6 · T:1 · K:2 (total 16) | 1 / 0 | — |
-| `src/core/jsonl.test.ts` | 99 | — (total 0) | 0 / 1 | — |
-| `src/core/jsonl.ts` | 196 | f:3 · I:2 · K:1 · R:2 (total 8) | 2 / 0 | — |
+| `src/core/jsonl.test.ts` | 185 | — (total 0) | 0 / 1 | — |
+| `src/core/jsonl.ts` | 334 | f:4 · I:3 · K:1 · R:2 (total 10) | 3 / 0 | — |
 | `src/core/monotonic-timer.ts` | 48 | f:3 · I:1 (total 4) | 5 / 0 | `MonotonicTimerStart`, `startMonotonicTimer` |
 | `src/core/r2-cas-publish.ts` | 92 | f:3 · I:2 (total 5) | 2 / 0 | — |
 | `src/core/route-contracts.test.ts` | 206 | — (total 0) | 0 / 1 | — |
-| `src/core/route-contracts.ts` | 270 | f:9 · I:2 · T:1 · K:4 (total 16) | 8 / 0 | `BrandImageExt`, `isBrandIconPath`, `isBrandShowcasePath` |
+| `src/core/route-contracts.ts` | 283 | f:9 · I:2 · T:1 · K:4 (total 16) | 8 / 0 | `BrandImageExt`, `isBrandIconPath`, `isBrandShowcasePath` |
 | `src/core/runtime-telemetry.ts` | 53 | f:6 (total 6) | 6 / 1 | — |
 | `src/core/sh-loader.test.ts` | 70 | — (total 0) | 0 / 0 | — |
 | `src/core/static-glob.test.ts` | 202 | — (total 0) | 0 / 1 | — |
@@ -591,7 +591,7 @@ _None._
 | `src/mcp/stdio-command.test.ts` | 55 | — (total 0) | 0 / 1 | — |
 | `src/mcp/types.ts` | 101 | C:1 · I:7 · T:5 (total 13) | 2 / 0 | — |
 
-### `miniapp-server-ui` (5 modules)
+### `miniapp-server-ui` (6 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -599,7 +599,8 @@ _None._
 | `src/bot/miniapp-enhancements.test.ts` | 356 | — (total 0) | 0 / 2 | — |
 | `src/bot/miniapp-html.ts` | 1692 | f:1 (total 1) | 3 / 3 | — |
 | `src/bot/miniapp-http2.test.ts` | 71 | — (total 0) | 0 / 2 | — |
-| `src/bot/webapp.ts` | 2971 | f:14 · I:2 · T:1 (total 17) | 25 / 25 | `startMiniAppServer` |
+| `src/bot/webapp-routing-validation.test.ts` | 236 | — (total 0) | 0 / 2 | — |
+| `src/bot/webapp.ts` | 3180 | f:14 · I:2 · T:1 (total 17) | 26 / 25 | `startMiniAppServer` |
 
 ### `test-support` (3 modules)
 
@@ -607,7 +608,7 @@ _None._
 | --- | --- | --- | --- | --- |
 | `src/test-support/snapshot-serializers.test.ts` | 83 | — (total 0) | 0 / 1 | — |
 | `src/test-support/snapshot-serializers.ts` | 142 | f:4 · C:1 · I:1 · K:2 (total 8) | 1 / 0 | — |
-| `src/test-support/test-store.ts` | 63 | f:2 · K:2 (total 4) | 19 / 1 | — |
+| `src/test-support/test-store.ts` | 63 | f:2 · K:2 (total 4) | 20 / 1 | — |
 
 ## 5. Proposed target organization (non-destructive mapping plan)
 

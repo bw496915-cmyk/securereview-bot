@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 5642444
+        "bytes": 5650790
       }
     },
     "metafileEdgeSummary": {
@@ -26,13 +26,13 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 340,
+    "modules": 341,
     "sourceModules": 215,
-    "testModules": 125,
-    "totalExportedSymbols": 1923,
-    "localFunctions": 824,
+    "testModules": 126,
+    "totalExportedSymbols": 1925,
+    "localFunctions": 825,
     "classes": 10,
-    "interfaces": 483,
+    "interfaces": 484,
     "typeAliases": 151,
     "constExports": 180,
     "brandedTypes": 19,
@@ -3261,14 +3261,15 @@
       "path": "scripts/bench-profile-json-codec.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 130,
+      "lineCount": 160,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
       "starReExports": [],
       "localImports": [
         "src/audit/profile-json-codec",
-        "src/audit/slice-analytics"
+        "src/audit/slice-analytics",
+        "src/core/jsonl"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -3277,7 +3278,7 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 2,
+      "fanOut": 3,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -5104,7 +5105,7 @@
       "path": "scripts/jsonl-convert.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 81,
+      "lineCount": 80,
       "isTest": false,
       "exportNames": [
         "runJsonlCli"
@@ -5998,7 +5999,7 @@
       "path": "src/audit/audit-tools.test.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 1703,
+      "lineCount": 1704,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -10581,7 +10582,7 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 5,
+      "fanIn": 4,
       "fanOut": 2,
       "brandingSymbols": [],
       "bundledBytes": 26517,
@@ -15763,7 +15764,7 @@
         "node:fs/promises",
         "node:path"
       ],
-      "fanIn": 5,
+      "fanIn": 6,
       "fanOut": 5,
       "brandingSymbols": [],
       "bundledBytes": 106566,
@@ -19659,11 +19660,36 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/bot/webapp-routing-validation.test",
+      "path": "src/bot/webapp-routing-validation.test.ts",
+      "area": "src/bot",
+      "layer": "miniapp-server-ui",
+      "lineCount": 236,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/bot/webapp",
+        "src/test-support/test-store"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 2,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/bot/webapp",
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 2971,
+      "lineCount": 3180,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
@@ -19781,10 +19807,10 @@
         "src/audit/domains",
         "src/audit/freshness",
         "src/audit/html",
-        "src/audit/lookalikes",
         "src/audit/platform-rollup",
         "src/audit/policy",
         "src/audit/profiling-data",
+        "src/audit/winner-breakdowns",
         "src/bot/api-guard",
         "src/bot/audit-handlers",
         "src/bot/brand-routes",
@@ -19808,12 +19834,12 @@
         "node:path",
         "node:zlib"
       ],
-      "fanIn": 25,
+      "fanIn": 26,
       "fanOut": 25,
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 100414,
+      "bundledBytes": 107905,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
@@ -19823,10 +19849,10 @@
         "src/audit/domains",
         "src/audit/freshness",
         "src/audit/html",
-        "src/audit/lookalikes",
         "src/audit/platform-rollup",
         "src/audit/policy",
         "src/audit/profiling-data",
+        "src/audit/winner-breakdowns",
         "src/bot/api-guard",
         "src/bot/audit-handlers",
         "src/bot/brand-routes",
@@ -21065,7 +21091,7 @@
       "path": "src/core/jsonl.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 99,
+      "lineCount": 185,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -21092,13 +21118,15 @@
       "path": "src/core/jsonl.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 196,
+      "lineCount": 334,
       "isTest": false,
       "exportNames": [
         "JSONL_MIME",
+        "JsonlByteParseOptions",
         "JsonlReadOptions",
         "JsonlWriteReceipt",
         "createLineSplitter",
+        "parseJsonlBytes",
         "readJsonl",
         "readJsonlAll",
         "readJsonlFromStream",
@@ -21109,6 +21137,11 @@
           "name": "JSONL_MIME",
           "kind": "const",
           "isTypeOnly": false
+        },
+        {
+          "name": "JsonlByteParseOptions",
+          "kind": "interface",
+          "isTypeOnly": true
         },
         {
           "name": "JsonlReadOptions",
@@ -21122,6 +21155,11 @@
         },
         {
           "name": "createLineSplitter",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseJsonlBytes",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -21150,7 +21188,7 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 2,
+      "fanIn": 3,
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 0,
@@ -21287,7 +21325,7 @@
       "path": "src/core/route-contracts.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 270,
+      "lineCount": 283,
       "isTest": false,
       "exportNames": [
         "BrandImageExt",
@@ -21400,7 +21438,7 @@
         "isBrandIconPath",
         "isBrandShowcasePath"
       ],
-      "bundledBytes": 13248,
+      "bundledBytes": 14103,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -23229,7 +23267,7 @@
         "node:os",
         "node:path"
       ],
-      "fanIn": 19,
+      "fanIn": 20,
       "fanOut": 1,
       "brandingSymbols": [],
       "bundledBytes": 0,

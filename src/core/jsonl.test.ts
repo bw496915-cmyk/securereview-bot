@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import {
   createLineSplitter,
   JSONL_MIME,
+  parseJsonlBytes,
   readJsonl,
   readJsonlAll,
   readJsonlFromStream,
@@ -94,5 +95,90 @@ describe('Bun-native streaming JSONL toolkit', () => {
     await expect(writeJsonl(join(dir, 'bad.jsonl'), [{ a: 1 }, undefined])).rejects.toThrow(
       'not JSON-serializable',
     );
+  });
+
+  test('streams primitives across 1-byte chunks without splitting tokens', async () => {
+    const raw = new TextEncoder().encode('123\n456\ntrue\nnull\n"ok"\n');
+    const oneByteChunks = new ReadableStream<Uint8Array>({
+      start(c) {
+        for (let i = 0; i < raw.length; i++) c.enqueue(raw.subarray(i, i + 1));
+        c.close();
+      },
+    });
+    const out: unknown[] = [];
+    for await (const v of readJsonlFromStream(oneByteChunks)) out.push(v);
+    expect(out).toEqual([123, 456, true, null, 'ok']);
+  });
+
+  test('fails loudly on truncated/corrupt EOF, ordering vs blank lines, and invalid UTF-8 in stream', async () => {
+    const toStream = (bytes: Uint8Array) =>
+      new ReadableStream<Uint8Array>({
+        start(c) {
+          c.enqueue(bytes);
+          c.close();
+        },
+      });
+    const collectStream = async (bytes: Uint8Array) => {
+      const out: unknown[] = [];
+      for await (const v of readJsonlFromStream(toStream(bytes))) out.push(v);
+      return out;
+    };
+
+    for (const bad of ['{"a":1}\n{"b":', '{"a":1}\n{BROKEN', '{"ok":1}\n{BROKEN\n\n']) {
+      let err: unknown;
+      try {
+        await collectStream(new TextEncoder().encode(bad));
+      } catch (e) {
+        err = e;
+      }
+      expect(err).toBeInstanceOf(Error);
+      expect((err as Error).message).toContain('line 2');
+      expect((err as Error).cause).toBeInstanceOf(SyntaxError);
+    }
+
+    await expect(collectStream(new TextEncoder().encode('{"ok":1}\n\n{BROKEN\n'))).rejects.toThrow(
+      'Blank JSONL line',
+    );
+
+    const badUtf8 = new Uint8Array([0x7b, 0x22, 0x61, 0x22, 0x3a, 0x22, 0xff, 0x22, 0x7d, 0x0a]);
+    await expect(collectStream(badUtf8)).rejects.toThrow('Invalid UTF-8');
+  });
+
+  test('parseJsonlBytes handles BOM, offsets, strictUtf8, guards, maxRecords, blank lines, and errors after valid record', () => {
+    const enc = new TextEncoder();
+    const withBom = new Uint8Array([0xef, 0xbb, 0xbf, ...enc.encode('{"a":1}\n{"b":2}\n')]);
+    expect(parseJsonlBytes(withBom)).toEqual([{ a: 1 }, { b: 2 }]);
+
+    const sliced = enc.encode('{"a":1}\n{"b":2}\n{"c":3}\n');
+    expect(parseJsonlBytes(sliced, { start: 8, end: 16 })).toEqual([{ b: 2 }]);
+    expect(parseJsonlBytes(sliced, { start: 8 })).toEqual([{ b: 2 }, { c: 3 }]);
+    expect(parseJsonlBytes(new Uint8Array(0))).toEqual([]);
+
+    const withBlank = enc.encode('{"a":1}\n\n{"b":2}\n');
+    expect(() => parseJsonlBytes(withBlank)).toThrow('Blank JSONL line');
+    expect(parseJsonlBytes(withBlank, { allowBlankLines: true })).toEqual([{ a: 1 }, { b: 2 }]);
+
+    expect(() => parseJsonlBytes(sliced, { maxRecords: 2 })).toThrow('maxRecords=2');
+    expect(() =>
+      parseJsonlBytes(sliced, {
+        guard: (v) => (v as { b?: number }).b !== 2,
+        guardName: 'no-b2',
+      }),
+    ).toThrow('line 2');
+
+    const badUtf8 = new Uint8Array([0x7b, 0x22, 0x61, 0x22, 0x3a, 0x22, 0xff, 0x22, 0x7d, 0x0a]);
+    expect(() => parseJsonlBytes(badUtf8, { strictUtf8: true })).toThrow('Invalid UTF-8');
+
+    for (const bad of ['{"ok":1}\n{BROKEN\n', '{"ok":1}\n{"b":']) {
+      let err: unknown;
+      try {
+        parseJsonlBytes(enc.encode(bad));
+      } catch (e) {
+        err = e;
+      }
+      expect(err).toBeInstanceOf(Error);
+      expect((err as Error).message).toContain('line 2');
+      expect((err as Error).cause).toBeInstanceOf(SyntaxError);
+    }
   });
 });
