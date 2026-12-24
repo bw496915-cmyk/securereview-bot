@@ -1,0 +1,269 @@
+import { afterEach, describe, expect, test } from 'bun:test';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import {
+  clearStoredManagerToolsSession,
+  ensureManagerToolsSession,
+  fetchManagerToolsJson,
+  getManagerToolsAuthStatusAsync,
+  probeManagerToolsSession,
+  readStoredManagerToolsSession,
+  signInManagerTools,
+} from './manager-tools-session.ts';
+
+const tempDirs: string[] = [];
+
+async function makeTempSessionFile(): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), 'mt-session-test-'));
+  tempDirs.push(dir);
+  return join(dir, 'mt-sessions.json');
+}
+
+function urlOf(input: string | URL | Request): string {
+  if (typeof input === 'string') return input;
+  if (input instanceof URL) return input.href;
+  return input.url;
+}
+
+function asFetch(
+  impl: (input: string | URL | Request, init?: RequestInit) => Promise<Response>,
+): typeof fetch {
+  return Object.assign(impl, { preconnect: () => undefined });
+}
+
+afterEach(async () => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (dir) await rm(dir, { recursive: true, force: true });
+  }
+});
+
+describe('manager-tools automated sign-in & session management', () => {
+  test('signInManagerTools persists GSID cookie and ganchrowSessionId without ever storing password', async () => {
+    const sessionFile = await makeTempSessionFile();
+    const env = {
+      MANAGER_TOOLS_SESSION_FILE: sessionFile,
+      GSLIVE_MT_USERNAME: 'staff-user',
+      GSLIVE_MT_PASSWORD: 'super-secret-password-123',
+    };
+    const calls: Array<{ url: string; method: string }> = [];
+    const fakeFetch = asFetch((input, init) => {
+      calls.push({ url: urlOf(input), method: init?.method ?? 'GET' });
+      const headers = new Headers({ 'content-type': 'application/json' });
+      headers.append('set-cookie', 'GSID=sess-abc; Path=/; HttpOnly; Secure');
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({ e: 0, r: { ganchrowSessionId: 'sess-abc', flavor: 'live' } }),
+          {
+            status: 200,
+            headers,
+          },
+        ),
+      );
+    });
+
+    const result = await signInManagerTools('gslive', { env, fetch: fakeFetch });
+    expect(result.ok).toBe(true);
+    expect(result.hasCookie).toBe(true);
+    expect(result.hasSessionId).toBe(true);
+    expect(result.flavor).toBe('live');
+    expect(calls[0]).toEqual({
+      url: 'https://plive.sportswidgets.pro/api/v3/manager-tools/signin/',
+      method: 'POST',
+    });
+
+    const rawFile = await readFile(sessionFile, 'utf8');
+    expect(rawFile).not.toContain('super-secret-password-123');
+    expect(rawFile).toContain('GSID=sess-abc');
+
+    const status = await getManagerToolsAuthStatusAsync('gslive', env);
+    expect(status.status).toBe('ready');
+    expect(status.authMode).toBe('cookie');
+    expect(status.hasCredentials).toBe(true);
+    expect(status.hasStoredSession).toBe(true);
+
+    await clearStoredManagerToolsSession('gslive', env);
+    expect(await readStoredManagerToolsSession('gslive', env)).toBeNull();
+  });
+
+  test('fetchManagerToolsJson auto-refreshes once on 401 and retries request with new cookie', async () => {
+    const sessionFile = await makeTempSessionFile();
+    const env = {
+      MANAGER_TOOLS_SESSION_FILE: sessionFile,
+      GSLIVE_MT_USERNAME: 'staff-user',
+      GSLIVE_MT_PASSWORD: 'pw',
+      GSLIVE_MT_COOKIE: '',
+    };
+    let getCount = 0;
+    let signInCount = 0;
+    const fakeFetch = asFetch((input, init) => {
+      const url = urlOf(input);
+      if (url.endsWith('/api/v3/manager-tools/signin/')) {
+        signInCount += 1;
+        const headers = new Headers({ 'content-type': 'application/json' });
+        headers.append('set-cookie', 'GSID=fresh-cookie; Path=/; HttpOnly');
+        return Promise.resolve(
+          new Response(JSON.stringify({ e: 0, r: { ganchrowSessionId: 'fresh-cookie' } }), {
+            status: 200,
+            headers,
+          }),
+        );
+      }
+      getCount += 1;
+      const cookieHeader = new Headers(init?.headers).get('cookie');
+      if (cookieHeader === 'GSID=fresh-cookie') {
+        return Promise.resolve(
+          new Response(JSON.stringify([{ id: '118', allow: '1' }]), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ e: 1, d: 'Unauthorized' }), {
+          status: 401,
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+    });
+
+    const ensured = await ensureManagerToolsSession('gslive', { env, fetch: fakeFetch });
+    expect(ensured.ok).toBe(true);
+    expect(ensured.refreshed).toBe(true);
+    expect(ensured.headers?.cookie).toBe('GSID=fresh-cookie');
+    expect(signInCount).toBe(1);
+    expect(getCount).toBe(1);
+  });
+
+  test('fetchManagerToolsJson prefers freshly refreshed stored session over stale env cookie', async () => {
+    const sessionFile = await makeTempSessionFile();
+    const env = {
+      MANAGER_TOOLS_SESSION_FILE: sessionFile,
+      GSLIVE_MT_COOKIE: 'GSID=stale-env-cookie',
+      GSLIVE_MT_USERNAME: 'staff-user',
+      GSLIVE_MT_PASSWORD: 'pw',
+    };
+    const seenCookies: string[] = [];
+    const fakeFetch = asFetch((input, init) => {
+      const url = urlOf(input);
+      if (url.endsWith('/api/v3/manager-tools/signin/')) {
+        const headers = new Headers({ 'content-type': 'application/json' });
+        headers.append('set-cookie', 'GSID=fresh-after-401; Path=/; HttpOnly');
+        return Promise.resolve(
+          new Response(JSON.stringify({ e: 0, r: { ganchrowSessionId: 'fresh-after-401' } }), {
+            status: 200,
+            headers,
+          }),
+        );
+      }
+      const cookie = new Headers(init?.headers).get('cookie') ?? '';
+      seenCookies.push(cookie);
+      if (cookie === 'GSID=fresh-after-401') {
+        return Promise.resolve(
+          new Response(JSON.stringify([{ id: '118', allow: '1' }]), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ e: 1, d: 'Expired' }), {
+          status: 401,
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+    });
+
+    const res = await fetchManagerToolsJson('gslive', '/manager-tools/partnerConfig/', {
+      env,
+      fetch: fakeFetch,
+    });
+    expect(res.ok).toBe(true);
+    expect(res.refreshed).toBe(true);
+    expect(seenCookies).toEqual(['GSID=stale-env-cookie', 'GSID=fresh-after-401']);
+  });
+
+  test('fetchManagerToolsJson separates HTTP 403 RBAC from 401 expiry without retrying sign-in', async () => {
+    const sessionFile = await makeTempSessionFile();
+    const env = {
+      MANAGER_TOOLS_SESSION_FILE: sessionFile,
+      GSLIVE_MT_USERNAME: 'agent-user',
+      GSLIVE_MT_PASSWORD: 'pw',
+      GSLIVE_MT_COOKIE: 'GSID=valid-agent-session',
+    };
+    let signInCount = 0;
+    const fakeFetch = asFetch((input) => {
+      if (urlOf(input).endsWith('/api/v3/manager-tools/signin/')) {
+        signInCount += 1;
+        return Promise.resolve(new Response('{}', { status: 200 }));
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({ e: 1, r: [], d: 'This report is not available for agent accounts' }),
+          { status: 403, headers: { 'content-type': 'application/json' } },
+        ),
+      );
+    });
+
+    const res = await fetchManagerToolsJson('gslive', '/manager-tools/reports/systemPlayers/', {
+      env,
+      fetch: fakeFetch,
+    });
+    expect(res.ok).toBe(false);
+    expect(res.authExpired).toBe(false);
+    expect(res.permissionDenied).toBe(true);
+    expect(res.httpStatus).toBe(403);
+    expect(res.error).toBe('This report is not available for agent accounts');
+    expect(signInCount).toBe(0);
+  });
+
+  test('probeManagerToolsSession detects HTML login pages as unauthenticated', async () => {
+    const sessionFile = await makeTempSessionFile();
+    const env = {
+      MANAGER_TOOLS_SESSION_FILE: sessionFile,
+      GSLIVE_MT_COOKIE: 'GSID=expired',
+    };
+    const fakeFetch = asFetch(() =>
+      Promise.resolve(
+        new Response('<!doctype html><html><body>Login</body></html>', {
+          status: 200,
+          headers: { 'content-type': 'text/html' },
+        }),
+      ),
+    );
+
+    const probe = await probeManagerToolsSession('gslive', { env, fetch: fakeFetch });
+    expect(probe.authenticated).toBe(false);
+    expect(probe.detail).toContain('HTML login page');
+  });
+
+  test('concurrent signInManagerTools calls deduplicate into a single HTTP POST', async () => {
+    const sessionFile = await makeTempSessionFile();
+    const env = {
+      MANAGER_TOOLS_SESSION_FILE: sessionFile,
+      GSLIVE_MT_USERNAME: 'staff-user',
+      GSLIVE_MT_PASSWORD: 'pw',
+    };
+    let signInCount = 0;
+    const fakeFetch = asFetch(async () => {
+      signInCount += 1;
+      await Bun.sleep(20);
+      const headers = new Headers({ 'content-type': 'application/json' });
+      headers.append('set-cookie', 'GSID=shared-sess; Path=/; HttpOnly');
+      return new Response(JSON.stringify({ e: 0, r: { ganchrowSessionId: 'shared-sess' } }), {
+        status: 200,
+        headers,
+      });
+    });
+
+    const [a, b] = await Promise.all([
+      signInManagerTools('gslive', { env, fetch: fakeFetch }),
+      signInManagerTools('gslive', { env, fetch: fakeFetch }),
+    ]);
+    expect(a.ok).toBe(true);
+    expect(b.ok).toBe(true);
+    expect(signInCount).toBe(1);
+  });
+});

@@ -1,4 +1,8 @@
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+
 import { AUDIT_DOMAINS, type AuditDomainId } from '../audit/domains.ts';
+import { GANCHROW_DOMAINS } from '../audit/ganchrow-flavors.ts';
 import { findSharpLookalikes } from '../audit/lookalikes.ts';
 import { aggregateSlices } from '../audit/slice-analytics.ts';
 import type { AuditBotStore } from '../bot/store.ts';
@@ -7,33 +11,67 @@ import type { McpEnv } from './types.ts';
 
 export type ManagerToolsDomain = 'gslive' | 'gsbuilder';
 
+export interface StoredManagerToolsSession {
+  domain: ManagerToolsDomain;
+  origin: string;
+  cookie?: string;
+  sessionId?: string;
+  bearerToken?: string;
+  username?: string;
+  flavor?: string;
+  updatedAt: string;
+}
+
 export interface ManagerToolsAuthStatus {
   domain: ManagerToolsDomain;
   host: string;
   origin: string;
   applySettingsUrl: string;
   status: 'ready' | 'needs_session';
-  authMode: 'cookie' | 'bearer' | 'none';
+  authMode: 'cookie' | 'bearer' | 'credentials' | 'none';
   cookieEnv: string;
   tokenEnv: string;
+  usernameEnv: string;
+  passwordEnv: string;
   configuredEnv: string | null;
+  hasCredentials: boolean;
+  hasStoredSession: boolean;
+  sessionUpdatedAt: string | null;
+  sessionFile: string;
 }
 
 const DOMAIN_AUTH_SPECS: Record<
   ManagerToolsDomain,
-  { cookieEnvs: readonly string[]; tokenEnvs: readonly string[]; baseUrlEnv: string }
+  {
+    cookieEnvs: readonly string[];
+    tokenEnvs: readonly string[];
+    usernameEnvs: readonly string[];
+    passwordEnvs: readonly string[];
+    baseUrlEnv: string;
+  }
 > = {
   gslive: {
     cookieEnvs: ['GSLIVE_MT_COOKIE', 'PLIVE_MT_COOKIE', 'MANAGER_TOOLS_COOKIE'],
     tokenEnvs: ['GSLIVE_MT_TOKEN', 'PLIVE_MT_TOKEN', 'MANAGER_TOOLS_TOKEN'],
+    usernameEnvs: ['GSLIVE_MT_USERNAME', 'PLIVE_MT_USERNAME', 'MANAGER_TOOLS_USERNAME'],
+    passwordEnvs: ['GSLIVE_MT_PASSWORD', 'PLIVE_MT_PASSWORD', 'MANAGER_TOOLS_PASSWORD'],
     baseUrlEnv: 'GSLIVE_MT_BASE_URL',
   },
   gsbuilder: {
     cookieEnvs: ['GSBUILDER_MT_COOKIE', 'PPM_MT_COOKIE'],
     tokenEnvs: ['GSBUILDER_MT_TOKEN', 'PPM_MT_TOKEN'],
+    usernameEnvs: ['GSBUILDER_MT_USERNAME', 'PPM_MT_USERNAME', 'MANAGER_TOOLS_USERNAME'],
+    passwordEnvs: ['GSBUILDER_MT_PASSWORD', 'PPM_MT_PASSWORD', 'MANAGER_TOOLS_PASSWORD'],
     baseUrlEnv: 'GSBUILDER_MT_BASE_URL',
   },
 };
+
+const DEFAULT_SESSION_FILE = resolve(process.cwd(), 'data', 'mt-sessions.json');
+const inFlightSignIns = new Map<string, Promise<SignInResult>>();
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 function firstEnv(env: McpEnv, names: readonly string[]): { name: string; value: string } | null {
   for (const name of names) {
@@ -43,9 +81,116 @@ function firstEnv(env: McpEnv, names: readonly string[]): { name: string; value:
   return null;
 }
 
+export function resolveManagerToolsSessionFile(env: McpEnv = process.env): string {
+  const custom = env.MANAGER_TOOLS_SESSION_FILE?.trim();
+  return custom ? resolve(custom) : DEFAULT_SESSION_FILE;
+}
+
+export async function readAllStoredManagerToolsSessions(
+  env: McpEnv = process.env,
+): Promise<Partial<Record<ManagerToolsDomain, StoredManagerToolsSession>>> {
+  const filePath = resolveManagerToolsSessionFile(env);
+  try {
+    const raw = await readFile(filePath, 'utf8');
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed)) return {};
+    const out: Partial<Record<ManagerToolsDomain, StoredManagerToolsSession>> = {};
+    for (const domain of ['gslive', 'gsbuilder'] as const) {
+      const entry = parsed[domain];
+      if (
+        !isRecord(entry) ||
+        typeof entry.origin !== 'string' ||
+        typeof entry.updatedAt !== 'string'
+      ) {
+        continue;
+      }
+      out[domain] = {
+        domain,
+        origin: entry.origin,
+        updatedAt: entry.updatedAt,
+        ...(typeof entry.cookie === 'string' && entry.cookie ? { cookie: entry.cookie } : {}),
+        ...(typeof entry.sessionId === 'string' && entry.sessionId
+          ? { sessionId: entry.sessionId }
+          : {}),
+        ...(typeof entry.bearerToken === 'string' && entry.bearerToken
+          ? { bearerToken: entry.bearerToken }
+          : {}),
+        ...(typeof entry.username === 'string' && entry.username
+          ? { username: entry.username }
+          : {}),
+        ...(typeof entry.flavor === 'string' && entry.flavor ? { flavor: entry.flavor } : {}),
+      };
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export async function readStoredManagerToolsSession(
+  domain: ManagerToolsDomain,
+  env: McpEnv = process.env,
+): Promise<StoredManagerToolsSession | null> {
+  const all = await readAllStoredManagerToolsSessions(env);
+  return all[domain] ?? null;
+}
+
+async function writeStoredManagerToolsSession(
+  session: StoredManagerToolsSession,
+  env: McpEnv = process.env,
+): Promise<void> {
+  const filePath = resolveManagerToolsSessionFile(env);
+  const all = await readAllStoredManagerToolsSessions(env);
+  all[session.domain] = session;
+  await mkdir(dirname(filePath), { recursive: true });
+  await writeFile(filePath, JSON.stringify(all, null, 2) + '\n', {
+    encoding: 'utf8',
+    mode: 0o600,
+  });
+}
+
+export async function clearStoredManagerToolsSession(
+  domain: ManagerToolsDomain | 'all',
+  env: McpEnv = process.env,
+): Promise<void> {
+  const filePath = resolveManagerToolsSessionFile(env);
+  if (domain === 'all') {
+    await unlink(filePath).catch(() => undefined);
+    return;
+  }
+  const all = await readAllStoredManagerToolsSessions(env);
+  delete all[domain];
+  if (Object.keys(all).length === 0) {
+    await unlink(filePath).catch(() => undefined);
+    return;
+  }
+  await mkdir(dirname(filePath), { recursive: true });
+  await writeFile(filePath, JSON.stringify(all, null, 2) + '\n', {
+    encoding: 'utf8',
+    mode: 0o600,
+  });
+}
+
+export function getManagerToolsCredentials(
+  domain: ManagerToolsDomain,
+  env: McpEnv = process.env,
+): { username: string; password: string; usernameEnv: string; passwordEnv: string } | null {
+  const spec = DOMAIN_AUTH_SPECS[domain];
+  const user = firstEnv(env, spec.usernameEnvs);
+  const pass = firstEnv(env, spec.passwordEnvs);
+  if (!user || !pass) return null;
+  return {
+    username: user.value,
+    password: pass.value,
+    usernameEnv: user.name,
+    passwordEnv: pass.name,
+  };
+}
+
 export function getManagerToolsAuthStatus(
   domain: ManagerToolsDomain,
   env: McpEnv = process.env,
+  storedSession: StoredManagerToolsSession | null = null,
 ): ManagerToolsAuthStatus {
   const spec = DOMAIN_AUTH_SPECS[domain];
   const domainMeta = AUDIT_DOMAINS[domain as AuditDomainId];
@@ -55,11 +200,21 @@ export function getManagerToolsAuthStatus(
   );
   const cookie = firstEnv(env, spec.cookieEnvs);
   const token = firstEnv(env, spec.tokenEnvs);
+  const creds = getManagerToolsCredentials(domain, env);
+  const hasStoredSession = Boolean(
+    storedSession && (storedSession.cookie || storedSession.bearerToken),
+  );
   const authMode: ManagerToolsAuthStatus['authMode'] = cookie
     ? 'cookie'
     : token
       ? 'bearer'
-      : 'none';
+      : hasStoredSession
+        ? storedSession?.cookie
+          ? 'cookie'
+          : 'bearer'
+        : creds
+          ? 'credentials'
+          : 'none';
   return {
     domain,
     host: domainMeta.managerToolsHost,
@@ -69,162 +224,505 @@ export function getManagerToolsAuthStatus(
     authMode,
     cookieEnv: spec.cookieEnvs[0]!,
     tokenEnv: spec.tokenEnvs[0]!,
-    configuredEnv: cookie?.name ?? token?.name ?? null,
+    usernameEnv: spec.usernameEnvs[0]!,
+    passwordEnv: spec.passwordEnvs[0]!,
+    configuredEnv:
+      cookie?.name ??
+      token?.name ??
+      (hasStoredSession ? 'MANAGER_TOOLS_SESSION_FILE' : (creds?.usernameEnv ?? null)),
+    hasCredentials: creds !== null,
+    hasStoredSession,
+    sessionUpdatedAt: storedSession?.updatedAt ?? null,
+    sessionFile: resolveManagerToolsSessionFile(env),
   };
+}
+
+export async function getManagerToolsAuthStatusAsync(
+  domain: ManagerToolsDomain,
+  env: McpEnv = process.env,
+): Promise<ManagerToolsAuthStatus> {
+  const stored = await readStoredManagerToolsSession(domain, env);
+  return getManagerToolsAuthStatus(domain, env, stored);
+}
+
+function buildHeadersFromSources(
+  cookie: string | null,
+  token: string | null,
+): Record<string, string> | null {
+  if (!cookie && !token) return null;
+  const headers: Record<string, string> = {
+    accept: 'application/json, text/plain, */*',
+  };
+  if (cookie) headers.cookie = cookie;
+  if (token) {
+    headers.authorization = token.toLowerCase().startsWith('bearer ') ? token : `Bearer ${token}`;
+  }
+  return headers;
 }
 
 export function buildManagerToolsAuthHeaders(
   domain: ManagerToolsDomain,
   env: McpEnv = process.env,
+  storedSession: StoredManagerToolsSession | null = null,
+  preferStored = false,
 ): Record<string, string> | null {
   const spec = DOMAIN_AUTH_SPECS[domain];
-  const cookie = firstEnv(env, spec.cookieEnvs);
-  const token = firstEnv(env, spec.tokenEnvs);
-  if (!cookie && !token) return null;
-  const headers: Record<string, string> = {
-    accept: 'application/json, text/plain, */*',
-  };
-  if (cookie) headers.cookie = cookie.value;
-  if (token) {
-    headers.authorization = token.value.toLowerCase().startsWith('bearer ')
-      ? token.value
-      : `Bearer ${token.value}`;
+  const envCookie = firstEnv(env, spec.cookieEnvs)?.value ?? null;
+  const envToken = firstEnv(env, spec.tokenEnvs)?.value ?? null;
+  const cookie = preferStored
+    ? (storedSession?.cookie ?? envCookie)
+    : (envCookie ?? storedSession?.cookie ?? null);
+  const token = preferStored
+    ? (storedSession?.bearerToken ?? envToken)
+    : (envToken ?? storedSession?.bearerToken ?? null);
+  return buildHeadersFromSources(cookie, token);
+}
+
+function extractCookieHeader(headers: Headers): string | null {
+  const withGetSetCookie = headers as { getSetCookie?: (this: Headers) => string[] };
+  const rawList =
+    typeof withGetSetCookie.getSetCookie === 'function'
+      ? withGetSetCookie.getSetCookie.call(headers)
+      : (() => {
+          const single = headers.get('set-cookie');
+          return single ? [single] : [];
+        })();
+  const pairs: string[] = [];
+  for (const raw of rawList) {
+    const firstPart = raw.split(';', 1)[0]?.trim();
+    if (firstPart && firstPart.includes('=')) {
+      pairs.push(firstPart);
+    }
   }
-  return headers;
+  return pairs.length > 0 ? pairs.join('; ') : null;
+}
+
+function extractEnvelopeError(data: unknown): string | null {
+  if (!isRecord(data)) return null;
+  if (typeof data.d === 'string' && data.d.trim()) return data.d.trim();
+  if (typeof data.message === 'string' && data.message.trim()) return data.message.trim();
+  if (typeof data.error === 'string' && data.error.trim()) return data.error.trim();
+  return null;
+}
+
+export interface SignInResult {
+  domain: ManagerToolsDomain;
+  ok: boolean;
+  httpStatus: number | null;
+  hasCookie: boolean;
+  hasSessionId: boolean;
+  flavor: string | null;
+  updatedAt: string | null;
+  error: string | null;
+}
+
+/**
+ * Signs in to Ganchrow Manager Tools using credentials from gitignored env vars
+ * (`GSLIVE_MT_USERNAME` / `GSLIVE_MT_PASSWORD`, etc.), captures the `GSID` session cookie
+ * and optional `ganchrowSessionId`, and persists ONLY the session state (never the password)
+ * to `data/mt-sessions.json` (or `MANAGER_TOOLS_SESSION_FILE`).
+ */
+export async function signInManagerTools(
+  domain: ManagerToolsDomain,
+  options: { env?: McpEnv; fetch?: typeof fetch; timeoutMs?: number } = {},
+): Promise<SignInResult> {
+  const env = options.env ?? process.env;
+  const status = getManagerToolsAuthStatus(domain, env);
+  const flightKey = `${domain}:${status.origin}:${resolveManagerToolsSessionFile(env)}`;
+  const existing = inFlightSignIns.get(flightKey);
+  if (existing) return existing;
+
+  const task = (async (): Promise<SignInResult> => {
+    const creds = getManagerToolsCredentials(domain, env);
+    if (!creds) {
+      return {
+        domain,
+        ok: false,
+        httpStatus: null,
+        hasCookie: false,
+        hasSessionId: false,
+        flavor: null,
+        updatedAt: null,
+        error: `Missing ${status.usernameEnv} / ${status.passwordEnv} in .env.local`,
+      };
+    }
+    const fetchImpl = options.fetch ?? fetch;
+    const signinUrl = `${status.origin}${GANCHROW_DOMAINS[domain].signinPath}`;
+    try {
+      const res = await fetchImpl(signinUrl, {
+        method: 'POST',
+        headers: {
+          accept: 'application/json, text/plain, */*',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          username: creds.username,
+          password: creds.password,
+        }),
+        redirect: 'manual',
+        signal: AbortSignal.timeout(options.timeoutMs ?? 12_000),
+      });
+      const text = await res.text().catch(() => '');
+      let parsed: unknown = null;
+      try {
+        parsed = text ? (JSON.parse(text) as unknown) : null;
+      } catch {
+        parsed = null;
+      }
+      if (!res.ok) {
+        return {
+          domain,
+          ok: false,
+          httpStatus: res.status,
+          hasCookie: false,
+          hasSessionId: false,
+          flavor: null,
+          updatedAt: null,
+          error:
+            extractEnvelopeError(parsed) ??
+            `Sign-in failed for ${status.host} (HTTP ${res.status}).`,
+        };
+      }
+      if (isRecord(parsed) && Number(parsed.e) === 1) {
+        return {
+          domain,
+          ok: false,
+          httpStatus: res.status,
+          hasCookie: false,
+          hasSessionId: false,
+          flavor: null,
+          updatedAt: null,
+          error: extractEnvelopeError(parsed) ?? `Sign-in rejected by ${status.host}.`,
+        };
+      }
+      const cookie = extractCookieHeader(res.headers);
+      const dataObj = isRecord(parsed) && isRecord(parsed.r) ? parsed.r : parsed;
+      const sessionId =
+        isRecord(dataObj) && typeof dataObj.ganchrowSessionId === 'string'
+          ? dataObj.ganchrowSessionId.trim() || undefined
+          : undefined;
+      const flavor =
+        isRecord(dataObj) && typeof dataObj.flavor === 'string'
+          ? dataObj.flavor.trim() || undefined
+          : undefined;
+      if (!cookie && !sessionId) {
+        return {
+          domain,
+          ok: false,
+          httpStatus: res.status,
+          hasCookie: false,
+          hasSessionId: false,
+          flavor: flavor ?? null,
+          updatedAt: null,
+          error: `Sign-in returned HTTP ${res.status} without a Set-Cookie or ganchrowSessionId.`,
+        };
+      }
+      const updatedAt = new Date().toISOString();
+      const session: StoredManagerToolsSession = {
+        domain,
+        origin: status.origin,
+        updatedAt,
+        username: creds.username,
+        ...(cookie ? { cookie } : sessionId ? { cookie: `GSID=${sessionId}` } : {}),
+        ...(sessionId ? { sessionId } : {}),
+        ...(flavor ? { flavor } : {}),
+      };
+      await writeStoredManagerToolsSession(session, env);
+      return {
+        domain,
+        ok: true,
+        httpStatus: res.status,
+        hasCookie: Boolean(session.cookie),
+        hasSessionId: Boolean(sessionId),
+        flavor: flavor ?? null,
+        updatedAt,
+        error: null,
+      };
+    } catch (error) {
+      return {
+        domain,
+        ok: false,
+        httpStatus: null,
+        hasCookie: false,
+        hasSessionId: false,
+        flavor: null,
+        updatedAt: null,
+        error: `Sign-in failed for ${status.host}: ${error instanceof Error ? error.message : String(error)}`,
+      };
+    }
+  })();
+
+  inFlightSignIns.set(flightKey, task);
+  try {
+    return await task;
+  } finally {
+    inFlightSignIns.delete(flightKey);
+  }
 }
 
 export async function probeManagerToolsSession(
   domain: ManagerToolsDomain,
-  options: { env?: McpEnv; fetch?: typeof fetch; timeoutMs?: number } = {},
+  options: { env?: McpEnv; fetch?: typeof fetch; timeoutMs?: number; autoRefresh?: boolean } = {},
 ): Promise<{
   domain: ManagerToolsDomain;
   authenticated: boolean;
   httpStatus: number | null;
+  refreshed: boolean;
+  partnerCount: number | null;
   detail: string;
 }> {
   const env = options.env ?? process.env;
-  const status = getManagerToolsAuthStatus(domain, env);
-  const headers = buildManagerToolsAuthHeaders(domain, env);
-  if (!headers) {
+  const stored = await readStoredManagerToolsSession(domain, env);
+  const status = getManagerToolsAuthStatus(domain, env, stored);
+  const creds = getManagerToolsCredentials(domain, env);
+  let refreshed = false;
+
+  if (!buildManagerToolsAuthHeaders(domain, env, stored)) {
+    if (options.autoRefresh !== false && creds) {
+      const signIn = await signInManagerTools(domain, {
+        env,
+        fetch: options.fetch,
+        timeoutMs: options.timeoutMs,
+      });
+      if (!signIn.ok) {
+        return {
+          domain,
+          authenticated: false,
+          httpStatus: signIn.httpStatus,
+          refreshed: false,
+          partnerCount: null,
+          detail: signIn.error ?? `Auto sign-in failed for ${status.host}.`,
+        };
+      }
+      refreshed = true;
+    } else {
+      return {
+        domain,
+        authenticated: false,
+        httpStatus: null,
+        refreshed: false,
+        partnerCount: null,
+        detail: `No session configured. Set ${status.usernameEnv}/${status.passwordEnv} (auto sign-in) or ${status.cookieEnv} in .env.local (gitignored).`,
+      };
+    }
+  }
+
+  const probe = await fetchManagerToolsJson(domain, '/manager-tools/partnerConfig/', {
+    env,
+    fetch: options.fetch,
+    timeoutMs: options.timeoutMs,
+    autoRefresh: options.autoRefresh,
+  });
+  if (probe.ok) {
+    const partnerCount = Array.isArray(probe.data) ? probe.data.length : null;
     return {
       domain,
-      authenticated: false,
-      httpStatus: null,
-      detail: `No session configured. Set ${status.cookieEnv} or ${status.tokenEnv} in .env.local (gitignored) after signing in to ${status.origin}/manager-tools/.`,
+      authenticated: true,
+      httpStatus: probe.httpStatus,
+      refreshed: refreshed || probe.refreshed,
+      partnerCount,
+      detail: `Session accepted by ${status.host} (HTTP ${probe.httpStatus}, mode=${status.authMode}${partnerCount !== null ? `, partners=${partnerCount}` : ''}).`,
     };
   }
-  const fetchImpl = options.fetch ?? fetch;
-  try {
-    const res = await fetchImpl(`${status.origin}/manager-tools/`, {
-      method: 'GET',
-      headers,
-      redirect: 'manual',
-      signal: AbortSignal.timeout(options.timeoutMs ?? 8000),
-    });
-    const ok = res.status >= 200 && res.status < 300;
-    return {
-      domain,
-      authenticated: ok,
-      httpStatus: res.status,
-      detail: ok
-        ? `Session headers accepted by ${status.host} (HTTP ${res.status}, mode=${status.authMode}).`
-        : `Session rejected or redirected by ${status.host} (HTTP ${res.status}); refresh ${status.configuredEnv}.`,
-    };
-  } catch (error) {
-    return {
-      domain,
-      authenticated: false,
-      httpStatus: null,
-      detail: `Probe failed for ${status.host}: ${error instanceof Error ? error.message : String(error)}`,
-    };
-  }
+  return {
+    domain,
+    authenticated: false,
+    httpStatus: probe.httpStatus,
+    refreshed: refreshed || probe.refreshed,
+    partnerCount: null,
+    detail: probe.error ?? `Session rejected by ${status.host}.`,
+  };
+}
+
+export async function ensureManagerToolsSession(
+  domain: ManagerToolsDomain,
+  options: { env?: McpEnv; fetch?: typeof fetch; timeoutMs?: number } = {},
+): Promise<{
+  ok: boolean;
+  refreshed: boolean;
+  headers: Record<string, string> | null;
+  error: string | null;
+}> {
+  const env = options.env ?? process.env;
+  const probe = await probeManagerToolsSession(domain, { ...options, autoRefresh: true });
+  const stored = await readStoredManagerToolsSession(domain, env);
+  const headers = buildManagerToolsAuthHeaders(domain, env, stored, probe.refreshed);
+  return {
+    ok: probe.authenticated,
+    refreshed: probe.refreshed,
+    headers: probe.authenticated ? headers : null,
+    error: probe.authenticated ? null : probe.detail,
+  };
 }
 
 export async function fetchManagerToolsJson(
   domain: ManagerToolsDomain,
   path: string,
-  options: { env?: McpEnv; fetch?: typeof fetch; timeoutMs?: number } = {},
+  options: { env?: McpEnv; fetch?: typeof fetch; timeoutMs?: number; autoRefresh?: boolean } = {},
 ): Promise<{
   ok: boolean;
   authExpired: boolean;
+  permissionDenied: boolean;
+  refreshed: boolean;
   httpStatus: number | null;
   url: string;
   data: unknown;
   error: string | null;
 }> {
   const env = options.env ?? process.env;
-  const status = getManagerToolsAuthStatus(domain, env);
   const cleanPath = path.startsWith('/') ? path : '/' + path;
-  const url = `${status.origin}${cleanPath}`;
-  const headers = buildManagerToolsAuthHeaders(domain, env);
-  if (!headers) {
-    return {
-      ok: false,
-      authExpired: true,
-      httpStatus: null,
-      url,
-      data: null,
-      error: `Missing ${status.cookieEnv} or ${status.tokenEnv} in .env.local`,
-    };
-  }
   const fetchImpl = options.fetch ?? fetch;
-  try {
-    const res = await fetchImpl(url, {
-      method: 'GET',
-      headers,
-      redirect: 'manual',
-      signal: AbortSignal.timeout(options.timeoutMs ?? 10_000),
-    });
-    const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
-    if (res.status === 401 || res.status === 403 || (res.status >= 300 && res.status < 400)) {
+  const creds = getManagerToolsCredentials(domain, env);
+
+  const attempt = async (allowRetry: boolean, alreadyRefreshed: boolean) => {
+    const stored = await readStoredManagerToolsSession(domain, env);
+    const status = getManagerToolsAuthStatus(domain, env, stored);
+    const url = `${status.origin}${cleanPath}`;
+    let headers = buildManagerToolsAuthHeaders(domain, env, stored, alreadyRefreshed);
+
+    if (!headers && allowRetry && options.autoRefresh !== false && creds) {
+      const signIn = await signInManagerTools(domain, {
+        env,
+        fetch: fetchImpl,
+        timeoutMs: options.timeoutMs,
+      });
+      if (!signIn.ok) {
+        return {
+          ok: false,
+          authExpired: true,
+          permissionDenied: false,
+          refreshed: false,
+          httpStatus: signIn.httpStatus,
+          url,
+          data: null,
+          error: signIn.error ?? `Missing session for ${status.host}`,
+        };
+      }
+      const nextStored = await readStoredManagerToolsSession(domain, env);
+      headers = buildManagerToolsAuthHeaders(domain, env, nextStored, true);
+      alreadyRefreshed = true;
+    }
+
+    if (!headers) {
       return {
         ok: false,
         authExpired: true,
-        httpStatus: res.status,
+        permissionDenied: false,
+        refreshed: alreadyRefreshed,
+        httpStatus: null,
         url,
         data: null,
-        error: `Session unauthorized or redirected (HTTP ${res.status}); refresh ${status.configuredEnv}.`,
+        error: `Missing ${status.cookieEnv} or ${status.usernameEnv}/${status.passwordEnv} in .env.local`,
       };
     }
-    const text = await res.text();
-    if (contentType.includes('text/html') || text.trimStart().startsWith('<!')) {
+
+    try {
+      const res = await fetchImpl(url, {
+        method: 'GET',
+        headers,
+        redirect: 'manual',
+        signal: AbortSignal.timeout(options.timeoutMs ?? 10_000),
+      });
+      const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
+      if (res.status === 403) {
+        const text = await res.text().catch(() => '');
+        let parsed: unknown = null;
+        try {
+          parsed = text ? (JSON.parse(text) as unknown) : null;
+        } catch {
+          parsed = null;
+        }
+        return {
+          ok: false,
+          authExpired: false,
+          permissionDenied: true,
+          refreshed: alreadyRefreshed,
+          httpStatus: 403,
+          url,
+          data: parsed,
+          error:
+            extractEnvelopeError(parsed) ??
+            `Forbidden (HTTP 403) on ${status.host}${cleanPath}: account lacks permission.`,
+        };
+      }
+      if (res.status === 401 || (res.status >= 300 && res.status < 400)) {
+        if (allowRetry && options.autoRefresh !== false && creds) {
+          const signIn = await signInManagerTools(domain, {
+            env,
+            fetch: fetchImpl,
+            timeoutMs: options.timeoutMs,
+          });
+          if (signIn.ok) return attempt(false, true);
+        }
+        return {
+          ok: false,
+          authExpired: true,
+          permissionDenied: false,
+          refreshed: alreadyRefreshed,
+          httpStatus: res.status,
+          url,
+          data: null,
+          error: `Session unauthorized or redirected (HTTP ${res.status}); sign in again or refresh ${status.configuredEnv}.`,
+        };
+      }
+      const text = await res.text();
+      if (contentType.includes('text/html') || text.trimStart().startsWith('<!')) {
+        if (allowRetry && options.autoRefresh !== false && creds) {
+          const signIn = await signInManagerTools(domain, {
+            env,
+            fetch: fetchImpl,
+            timeoutMs: options.timeoutMs,
+          });
+          if (signIn.ok) return attempt(false, true);
+        }
+        return {
+          ok: false,
+          authExpired: true,
+          permissionDenied: false,
+          refreshed: alreadyRefreshed,
+          httpStatus: res.status,
+          url,
+          data: null,
+          error: `Received HTML login page instead of JSON from ${status.host}; refresh session.`,
+        };
+      }
+      if (!res.ok) {
+        return {
+          ok: false,
+          authExpired: false,
+          permissionDenied: false,
+          refreshed: alreadyRefreshed,
+          httpStatus: res.status,
+          url,
+          data: null,
+          error: `HTTP ${res.status}: ${text.slice(0, 200)}`,
+        };
+      }
       return {
-        ok: false,
-        authExpired: true,
+        ok: true,
+        authExpired: false,
+        permissionDenied: false,
+        refreshed: alreadyRefreshed,
         httpStatus: res.status,
         url,
-        data: null,
-        error: `Received HTML login page instead of JSON from ${status.host}; refresh ${status.configuredEnv}.`,
+        data: JSON.parse(text) as unknown,
+        error: null,
       };
-    }
-    if (!res.ok) {
+    } catch (error) {
       return {
         ok: false,
         authExpired: false,
-        httpStatus: res.status,
+        permissionDenied: false,
+        refreshed: alreadyRefreshed,
+        httpStatus: null,
         url,
         data: null,
-        error: `HTTP ${res.status}: ${text.slice(0, 200)}`,
+        error: error instanceof Error ? error.message : String(error),
       };
     }
-    return {
-      ok: true,
-      authExpired: false,
-      httpStatus: res.status,
-      url,
-      data: JSON.parse(text) as unknown,
-      error: null,
-    };
-  } catch (error) {
-    return {
-      ok: false,
-      authExpired: false,
-      httpStatus: null,
-      url,
-      data: null,
-      error: error instanceof Error ? error.message : String(error),
-    };
-  }
+  };
+
+  return attempt(true, false);
 }
 
 export function buildSportRoiPolicyMap(store: AuditBotStore): {
