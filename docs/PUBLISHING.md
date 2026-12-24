@@ -7,18 +7,21 @@ Package: `@brendadeeznuts1111/securereview-audit` (private, GitHub Packages regi
 The mock registry was a local HTTP server that logged every request's `method`, path and raw
 `Authorization` header. Dummy token: `dummy-token`. No real credential was used.
 
-| Scenario | Config / command | Observed |
-| --- | --- | --- |
-| `bun pm whoami`, scoped config only | `[install.scopes]` token + URL, `GITHUB_TOKEN=dummy-token` | **No request**, `error: missing authentication` — whoami uses the default registry, not the scoped registry |
-| `bun pm whoami`, global registry + scopes | `[install] registry = { url, token = "$GITHUB_TOKEN" }` plus scopes | `GET /-/whoami`, `Authorization: Bearer dummy-token`, `mock-user` |
-| `bun add @scope/nonexistent` | scoped bunfig token, `GITHUB_TOKEN=dummy-token` | `GET /@scope%2fnonexistent`, `Authorization: Bearer dummy-token` (then expected 404) |
-| `bun publish ./pkg.tgz --registry <mock>` | scoped bunfig token, `GITHUB_TOKEN=dummy-token` | **No request**, `missing authentication` — the `--registry` flag overrides bunfig including its credentials |
-| `bun publish ./pkg.tgz` (no `--registry`) | scoped bunfig token, `GITHUB_TOKEN=dummy-token` | `PUT /@scope%2fsecurereview-audit`, `Authorization: Bearer dummy-token`, exit 0 |
-| `bun publish` with `BUN_AUTH_TOKEN` | scoped URL, no bunfig token | No request, `missing authentication` — not a usable publish fallback in Bun 1.5.0 |
-| `bun publish --registry <mock>` with `NPM_CONFIG_TOKEN` | scoped URL, no bunfig token | `PUT ...`, `Authorization: Bearer dummy-token`, exit 0 |
-| `bun publish` without `--registry` with `NPM_CONFIG_TOKEN` only | scoped URL, no bunfig token | No request, `missing authentication` |
-| unset `$GITHUB_TOKEN` | bunfig `token = "$GITHUB_TOKEN"`, env unset | Bun warns `registry token references unset variable $GITHUB_TOKEN, ignoring credential`; no literal credential is sent; command still fails |
-| `bun pm whoami` with `NPM_CONFIG_REGISTRY` + `NPM_CONFIG_TOKEN` | env-only default registry | `GET /-/whoami`, `Authorization: Bearer dummy-token` |
+| Scenario                                                                                                    | Config / command                                                    | Observed                                                                                                                                    |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun pm whoami`, scoped config only                                                                         | `[install.scopes]` token + URL, `GITHUB_TOKEN=dummy-token`          | **No request**, `error: missing authentication` — whoami uses the default registry, not the scoped registry                                 |
+| `bun pm whoami`, global registry + scopes                                                                   | `[install] registry = { url, token = "$GITHUB_TOKEN" }` plus scopes | `GET /-/whoami`, `Authorization: Bearer dummy-token`, `mock-user`                                                                           |
+| `bun add @scope/nonexistent`                                                                                | scoped bunfig token, `GITHUB_TOKEN=dummy-token`                     | `GET /@scope%2fnonexistent`, `Authorization: Bearer dummy-token` (then expected 404)                                                        |
+| `bun publish ./pkg.tgz --registry <mock>`                                                                   | scoped bunfig token, `GITHUB_TOKEN=dummy-token`                     | **No request**, `missing authentication` — the `--registry` flag overrides bunfig including its credentials                                 |
+| `bun publish ./pkg.tgz` (no `--registry`)                                                                   | scoped bunfig token, `GITHUB_TOKEN=dummy-token`                     | `PUT /@scope%2fsecurereview-audit`, `Authorization: Bearer dummy-token`, exit 0                                                             |
+| `bun publish` with `BUN_AUTH_TOKEN`                                                                         | scoped URL, no bunfig token                                         | No request, `missing authentication` — not a usable publish fallback in Bun 1.5.0                                                           |
+| `bun pm whoami` with documented `BUN_CONFIG_REGISTRY` + `BUN_CONFIG_TOKEN`                                  | env-only default registry                                           | `GET /-/whoami`, `Authorization: Bearer dummy-token`                                                                                        |
+| `bun publish` with `BUN_CONFIG_TOKEN` (with or without `BUN_CONFIG_REGISTRY`, with or without `--registry`) | no bunfig token                                                     | No request, `missing authentication` — the install-page env vars do not authenticate publish in Bun 1.5.0                                   |
+| `bun add @scope/nonexistent` with `BUN_CONFIG_REGISTRY` + `BUN_CONFIG_TOKEN` and a scoped bunfig URL        | scoped URL from bunfig                                              | Request logged with `auth=null`; do not rely on this env pair when a scoped bunfig registry is also configured                              |
+| `bun publish --registry <mock>` with `NPM_CONFIG_TOKEN`                                                     | scoped URL, no bunfig token                                         | `PUT ...`, `Authorization: Bearer dummy-token`, exit 0                                                                                      |
+| `bun publish` without `--registry` with `NPM_CONFIG_TOKEN` only                                             | scoped URL, no bunfig token                                         | No request, `missing authentication`                                                                                                        |
+| unset `$GITHUB_TOKEN`                                                                                       | bunfig `token = "$GITHUB_TOKEN"`, env unset                         | Bun warns `registry token references unset variable $GITHUB_TOKEN, ignoring credential`; no literal credential is sent; command still fails |
+| `bun pm whoami` with `NPM_CONFIG_REGISTRY` + `NPM_CONFIG_TOKEN`                                             | env-only default registry                                           | `GET /-/whoami`, `Authorization: Bearer dummy-token`                                                                                        |
 
 ## Runbook when `write:packages` is available
 
@@ -84,5 +87,28 @@ either a default-registry env override for that command:
 NPM_CONFIG_REGISTRY=https://npm.pkg.github.com NPM_CONFIG_TOKEN="$GITHUB_TOKEN" bun pm whoami
 ```
 
-or a publish-path test. Do not permanently point the default registry at GitHub Packages just
-for `whoami`.
+or the Bun-named pair `BUN_CONFIG_REGISTRY` / `BUN_CONFIG_TOKEN`. Both pairs worked for `whoami`
+against the mock; neither is a substitute for the scoped bunfig token on `bun publish`. Do not
+permanently point the default registry at GitHub Packages just for `whoami`.
+
+## Bun install docs quirks that affect consumers / CI
+
+From Bun's `bun install` documentation (Bun 1.5.0 observations in parentheses):
+
+- `--registry` overrides `.npmrc`, `bunfig.toml`, **and environment variables**. Use it only
+  with the `NPM_CONFIG_TOKEN` fallback, not with a scoped bunfig token.
+- `bunfig.toml` is read from both `$HOME/.bunfig.toml` and `./bunfig.toml`; project keys override
+  global keys. A consumer project's own `bunfig.toml` can therefore override registry options.
+- Bun loads `.env` / `.env.local` etc. for `bun install` and bunfig `$VAR` expansion. A token in
+  `.env` can work locally but must stay gitignored; prefer `$GITHUB_TOKEN` from the shell.
+- Bun auto-migrates `package-lock.json` / `yarn.lock` / `pnpm-lock.yaml` when `bun.lock` is
+  absent. Not relevant to a fresh `bunx` temp install, but relevant if validating with
+  `bun add` inside an existing consumer project.
+- `bun install` runs the _project's_ lifecycle scripts; dependency lifecycle scripts only run for
+  `trustedDependencies`. This package has no install lifecycle scripts.
+- `[install] minimumReleaseAge` can hold back a fresh `0.1.0-alpha.0`; an exact version request
+  such as `bunx ...@0.1.0-alpha.0` bypasses the age check. Do not add a `latest` tag to alpha.
+- Registry metadata is cached ~5 minutes; if an immediate `bunx` after publishing reports 404,
+  retry after the cache window rather than assuming the package is bad.
+- `--config <bunfig.toml>` is available on `bun publish` for CI; `--no-env-file` can prevent
+  automatic `.env` loading on install commands.
