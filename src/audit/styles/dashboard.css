@@ -912,7 +912,7 @@ td {
   border-bottom: 1px solid var(--border);
   text-align: left;
   vertical-align: middle;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
 }
 tr:last-child td {
   border-bottom: none;
@@ -1083,6 +1083,7 @@ td.num {
 .player-link {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .minibar-wrap {
   display: flex;

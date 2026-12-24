@@ -1623,12 +1623,12 @@ export function buildPpmDossierHtml(
             eventMtLinkHtml(player.topEventId),
         },
         {
-          label: 'Top Sport / League',
-          html:
-            '<b>' +
-            htmlEscape(player.topSport) +
-            '</b> <span class="muted">/</span> ' +
-            htmlEscape(player.topLeague),
+          label: 'Top Sport',
+          html: '<b>' + htmlEscape(player.topSport || '—') + '</b>',
+        },
+        {
+          label: 'Top League',
+          html: htmlEscape(player.topLeague || '—'),
         },
         {
           label: 'Top Market',
@@ -2163,10 +2163,10 @@ export function buildPpmDossierIndexHtml(
         eventMtLinkHtml(p.topEventId) +
         '</td>' +
         '<td>' +
-        htmlEscape(p.topSport) +
-        ' <span class="muted">/ ' +
-        htmlEscape(p.topLeague) +
-        '</span></td>' +
+        htmlEscape(p.topSport || '—') +
+        '</td><td>' +
+        htmlEscape(p.topLeague || '—') +
+        '</td>' +
         '<td class="num" data-sort="' +
         htmlEscape(p.topMarketId) +
         '"><code>' +
@@ -2516,21 +2516,22 @@ export function buildPpmDossierIndexHtml(
       '<th class="sortable" data-col="2" data-type="text">Tier<span class="sort-ind"></span></th>' +
       '<th class="sortable" data-col="3" data-type="text">PPM Triggers<span class="sort-ind"></span></th>' +
       '<th class="sortable" data-col="4" data-type="text">Top Event ID<span class="sort-ind"></span></th>' +
-      '<th class="sortable" data-col="5" data-type="text">Sport / League<span class="sort-ind"></span></th>' +
-      '<th class="sortable num" data-col="6" data-type="num">Mkt ID<span class="sort-ind"></span></th>' +
-      '<th class="sortable" data-col="7" data-type="text">Kind &amp; Market<span class="sort-ind"></span></th>' +
-      '<th class="sortable num" data-col="8" data-type="num">Legs<span class="sort-ind"></span></th>' +
-      '<th class="sortable num" data-col="9" data-type="num">Profit<span class="sort-ind"></span></th>' +
-      '<th class="sortable num" data-col="10" data-type="num">Ex-top<span class="sort-ind"></span></th>' +
-      '<th class="sortable num" data-col="11" data-type="num">Top-win %<span class="sort-ind"></span></th>' +
-      '<th class="sortable num" data-col="12" data-type="num">Win Z<span class="sort-ind"></span></th>' +
-      '<th class="sortable num" data-col="13" data-type="num">Profit Z<span class="sort-ind"></span></th>' +
-      '<th class="sortable num" data-col="14" data-type="num">Book EV<span class="sort-ind"></span></th>' +
-      '<th class="sortable num" data-col="15" data-type="num">+EV<span class="sort-ind"></span></th>' +
-      '<th class="sortable num" data-col="16" data-type="num">Streak<span class="sort-ind"></span></th>' +
-      '<th class="sortable num" data-col="17" data-type="num">gsLive<span class="sort-ind"></span></th>' +
-      '<th class="sortable num" data-col="18" data-type="num">Combined<span class="sort-ind"></span></th>' +
-      '<th class="sortable" data-col="19" data-type="text">Flags<span class="sort-ind"></span></th>' +
+      '<th class="sortable" data-col="5" data-type="text">Top Sport<span class="sort-ind"></span></th>' +
+      '<th class="sortable" data-col="6" data-type="text">Top League<span class="sort-ind"></span></th>' +
+      '<th class="sortable num" data-col="7" data-type="num">Mkt ID<span class="sort-ind"></span></th>' +
+      '<th class="sortable" data-col="8" data-type="text">Kind &amp; Market<span class="sort-ind"></span></th>' +
+      '<th class="sortable num" data-col="9" data-type="num">Legs<span class="sort-ind"></span></th>' +
+      '<th class="sortable num" data-col="10" data-type="num">Profit<span class="sort-ind"></span></th>' +
+      '<th class="sortable num" data-col="11" data-type="num">Ex-top<span class="sort-ind"></span></th>' +
+      '<th class="sortable num" data-col="12" data-type="num">Top-win %<span class="sort-ind"></span></th>' +
+      '<th class="sortable num" data-col="13" data-type="num">Win Z<span class="sort-ind"></span></th>' +
+      '<th class="sortable num" data-col="14" data-type="num">Profit Z<span class="sort-ind"></span></th>' +
+      '<th class="sortable num" data-col="15" data-type="num">Book EV<span class="sort-ind"></span></th>' +
+      '<th class="sortable num" data-col="16" data-type="num">+EV<span class="sort-ind"></span></th>' +
+      '<th class="sortable num" data-col="17" data-type="num">Streak<span class="sort-ind"></span></th>' +
+      '<th class="sortable num" data-col="18" data-type="num">gsLive<span class="sort-ind"></span></th>' +
+      '<th class="sortable num" data-col="19" data-type="num">Combined<span class="sort-ind"></span></th>' +
+      '<th class="sortable" data-col="20" data-type="text">Flags<span class="sort-ind"></span></th>' +
       '</tr></thead><tbody>' +
       matrixRows +
       '</tbody></table></div></section>',
