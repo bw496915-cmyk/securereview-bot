@@ -47,6 +47,10 @@ export function loadMiniAppFixtureStore(): Promise<AuditBotStore> {
         join(dir, 'player_scores.csv'),
         'playerId,totalBets,netProfit\nTOWN111,10,125.50\n',
       );
+      await Bun.write(
+        join(dir, 'index.html'),
+        '<!doctype html><html><body><section id="gsbuilder">Audit Dashboard</section></body></html>\n',
+      );
       await writeFile(
         join(dir, 'gsbuilder-dossiers', 'index.html'),
         '<!doctype html><html><body><h1>gsBuilder (PPM) Matching-Play Lead/Lag</h1></body></html>\n',

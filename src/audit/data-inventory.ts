@@ -227,28 +227,29 @@ async function embeddedSnapshotWarnings(
   nowMs: number,
   staleAfterSec: number,
 ): Promise<string[]> {
-  const warnings: string[] = [];
   const files = ['customer-patterns.json', 'wagers-by-state.json'];
-  for (const file of files) {
-    const filePath = join(inputDir, file);
-    if (!(await Bun.file(filePath).exists())) continue;
-    try {
-      const parsed: unknown = await Bun.file(filePath).json();
-      if (!isPlainRecord(parsed)) continue;
-      const tsRaw = parsed.generatedAt ?? parsed.capturedAt ?? parsed.uploadedAt ?? parsed.asOf;
-      const tsMs = typeof tsRaw === 'string' ? Date.parse(tsRaw) : Number.NaN;
-      if (!Number.isFinite(tsMs)) continue;
-      const ageSec = Math.max(0, Math.round((nowMs - tsMs) / 1000));
-      if (ageSec > staleAfterSec) {
-        warnings.push(
-          `Stale embedded snapshot: ${file} ${file === 'customer-patterns.json' ? 'generatedAt' : 'capturedAt'} ${new Date(tsMs).toISOString()} (${(ageSec / 3600).toFixed(1)}h old) — file mtime can look fresh while payload is stale.`,
-        );
+  const results = await Promise.all(
+    files.map(async (file): Promise<string | null> => {
+      const filePath = join(inputDir, file);
+      const bunFile = Bun.file(filePath);
+      if (!(await bunFile.exists())) return null;
+      try {
+        const parsed: unknown = await bunFile.json();
+        if (!isPlainRecord(parsed)) return null;
+        const tsRaw = parsed.generatedAt ?? parsed.capturedAt ?? parsed.uploadedAt ?? parsed.asOf;
+        const tsMs = typeof tsRaw === 'string' ? Date.parse(tsRaw) : Number.NaN;
+        if (!Number.isFinite(tsMs)) return null;
+        const ageSec = Math.max(0, Math.round((nowMs - tsMs) / 1000));
+        if (ageSec > staleAfterSec) {
+          return `Stale embedded snapshot: ${file} ${file === 'customer-patterns.json' ? 'generatedAt' : 'capturedAt'} ${new Date(tsMs).toISOString()} (${(ageSec / 3600).toFixed(1)}h old) — file mtime can look fresh while payload is stale.`;
+        }
+      } catch {
+        // Optional sidecar snapshot; absence or parse failure is handled by the caller's directory scan.
       }
-    } catch {
-      // Optional sidecar snapshot; absence or parse failure is handled by the caller's directory scan.
-    }
-  }
-  return warnings;
+      return null;
+    }),
+  );
+  return results.filter((warning): warning is string => warning !== null);
 }
 
 export async function buildDataInventory(

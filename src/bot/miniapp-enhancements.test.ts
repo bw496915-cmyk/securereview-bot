@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { loadTestStore } from '../test-support/test-store.ts';
+import { loadMiniAppFixtureStore, loadTestStore } from '../test-support/test-store.ts';
 import {
   buildLocalSessionCookie,
   createMiniAppFetchHandler,
@@ -313,7 +313,7 @@ describe('Mini App auth bootstrap, live UI and domain skew', () => {
   });
 
   test('direct loopback HTML report navigation bootstraps session while JSON and proxied requests stay guarded', async () => {
-    const store = await loadTestStore();
+    const store = await loadMiniAppFixtureStore();
     const server = startMiniAppServer({
       port: 0,
       hostname: '127.0.0.1',

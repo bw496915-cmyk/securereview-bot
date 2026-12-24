@@ -112,10 +112,9 @@ export async function scanManagerToolsComponentBundles(
   for await (const relativePath of glob.scan({ cwd: root, onlyFiles: true })) {
     files.push(join(root, relativePath));
   }
-  const bundles: ManagerToolsBundleInventoryRow[] = [];
-  for (const file of files.sort((a, b) => a.localeCompare(b))) {
-    bundles.push(await inspectManagerToolsBundle(file));
-  }
+  const bundles = await Promise.all(
+    files.sort((a, b) => a.localeCompare(b)).map((file) => inspectManagerToolsBundle(file)),
+  );
   return {
     root,
     generatedAt: new Date().toISOString(),
@@ -156,10 +155,8 @@ export async function auditManagerToolsBundleAlignment(
   )) {
     const primary = bundles[0]!;
     const bundleFile = basename(primary.file);
-    let combined = '';
-    for (const bundle of bundles) {
-      combined += (await Bun.file(bundle.file).text()) + '\n';
-    }
+    const texts = await Promise.all(bundles.map((bundle) => Bun.file(bundle.file).text()));
+    const combined = texts.join('\n') + '\n';
     const signals = extractManagerToolsBundleSignals(combined);
     const contract = contractByName.get(component);
     const logic = logicByName.get(component);
@@ -169,14 +166,17 @@ export async function auditManagerToolsBundleAlignment(
       ? bundles.some((b) => basename(b.file) === logic.bundleFile)
       : false;
 
-    const missingEndpoints = contract
-      ? signals.endpoints.filter((endpoint) => !contract.endpoints.includes(endpoint))
+    const endpointSet = contract ? new Set(contract.endpoints) : null;
+    const actionSet = contract ? new Set(contract.actions) : null;
+    const moduleSet = contract ? new Set(contract.modules) : null;
+    const missingEndpoints = endpointSet
+      ? signals.endpoints.filter((endpoint) => !endpointSet.has(endpoint))
       : signals.endpoints;
-    const missingActions = contract
-      ? signals.actions.filter((action) => !contract.actions.includes(action))
+    const missingActions = actionSet
+      ? signals.actions.filter((action) => !actionSet.has(action))
       : signals.actions;
-    const missingModules = contract
-      ? signals.modules.filter((mod) => !contract.modules.includes(mod))
+    const missingModules = moduleSet
+      ? signals.modules.filter((mod) => !moduleSet.has(mod))
       : signals.modules;
 
     if (!inContract) unmappedComponents.push(component);
