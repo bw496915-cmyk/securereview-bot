@@ -1,6 +1,6 @@
 # Publishing the `securereview` CLI
 
-Package: `@brendadeeznuts1111/securereview-audit` (private, GitHub Packages registry).
+Package: `@bw496915-cmyk/securereview-audit` (private, GitHub Packages registry).
 
 ## Verified Bun 1.5.0 auth behaviour (local mock registry)
 
@@ -96,7 +96,7 @@ version contains `-` and `latest` otherwise. The tag/version check requires bump
    ```toml
    # ~/.bunfig.toml
    [install.scopes]
-   "@brendadeeznuts1111" = { token = "$GITHUB_TOKEN", url = "https://npm.pkg.github.com/" }
+   "@bw496915-cmyk" = { token = "$GITHUB_TOKEN", url = "https://npm.pkg.github.com/" }
    ```
 
 3. Export the token in the publishing shell:
@@ -125,7 +125,7 @@ version contains `-` and `latest` otherwise. The tag/version check requires bump
 
    ```ini
    # ~/.npmrc — do not commit; the value can also reference an env var
-   @brendadeeznuts1111:registry=https://npm.pkg.github.com/
+   @bw496915-cmyk:registry=https://npm.pkg.github.com/
    //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
    ```
 
@@ -147,7 +147,7 @@ version contains `-` and `latest` otherwise. The tag/version check requires bump
    read-only `read:packages` token:
 
    ```bash
-   bunx @brendadeeznuts1111/securereview-audit@0.1.0-alpha.0 data status --json
+   bunx @bw496915-cmyk/securereview-audit@0.1.0-alpha.0 data status --json
    ```
 
    The bin should dispatch and reach its own missing-data error, not return 401/404/module errors.
@@ -236,9 +236,9 @@ auth is the path verified for this package.
   checks pass for installed packages. From a raw git checkout, run `bun bin/securereview.ts` or
   `chmod +x` first.
 - `bunx securereview …` uses a locally installed package first. A versioned spec such as
-  `bunx @brendadeeznuts1111/securereview-audit@0.1.0-alpha.0 …` **does not use the local package** —
+  `bunx @bw496915-cmyk/securereview-audit@0.1.0-alpha.0 …` **does not use the local package** —
   that is the registry/fresh-machine validation. Because this package has one bin, both the
-  package-name form and `bunx -p @brendadeeznuts1111/securereview-audit@0.1.0-alpha.0 securereview …`
+  package-name form and `bunx -p @bw496915-cmyk/securereview-audit@0.1.0-alpha.0 securereview …`
   dispatch it.
 - `bunx` checks the registry for newer versions about once a day; `…@latest` checks on every run.
   If the registry returns 5xx/429/408 it warns and runs the cached version. A brand-new machine

@@ -4,7 +4,7 @@
       "bun": "1.5.0",
       "revision": "9749a871ac9f4fec0bc51eea60116890314e5e37"
     },
-    "bunLockSha256": "d64b29bc3a8797e745cae754e1a16d68b7cb283752d77d6ecd0e30f7c15f14a0"
+    "bunLockSha256": "a2edb07c424e18d2088841400d3c20ca1ea1b40d11ae09b89acaedd80a0d77af"
   },
   "bundleOverlay": {
     "executableKinds": [

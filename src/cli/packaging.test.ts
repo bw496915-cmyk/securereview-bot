@@ -18,7 +18,7 @@ interface PackageJson {
 describe('securereview package metadata', () => {
   test('declares the scoped package, securereview bin, whitelist, access and gate', async () => {
     const pkg = JSON.parse(await readFile(join(REPO_ROOT, 'package.json'), 'utf8')) as PackageJson;
-    expect(pkg.name).toBe('@brendadeeznuts1111/securereview-audit');
+    expect(pkg.name).toBe('@bw496915-cmyk/securereview-audit');
     expect(pkg.version).toBeTruthy();
     expect(pkg.private).not.toBe(true);
     expect(pkg.bin?.securereview).toBe('./bin/securereview.ts');
@@ -49,7 +49,7 @@ describe('securereview package metadata', () => {
     expect(output).toContain('index.ts');
     expect(output).toContain('src/cli/data.ts');
     expect(output).toContain('scripts/refresh-audit-snapshot.ts');
-    expect(output).toMatch(/brendadeeznuts1111-securereview-audit-.*\.tgz/);
+    expect(output).toMatch(/bw496915-cmyk-securereview-audit-.*\.tgz/);
     const packedPaths = output
       .split(/\r?\n/)
       .filter((line) => line.startsWith('packed '))

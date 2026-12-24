@@ -367,7 +367,7 @@ The pipeline checks for:
 
 ### Packaged `securereview` CLI (`bunx`)
 
-The data CLI is published as the private scoped package `@brendadeeznuts1111/securereview-audit` with a single `securereview` bin. The package tarball is code only: `files` whitelists `bin/`, `src/`, and the CLI scripts, so `.env`, `data/`, `reports/`, and session files never ship.
+The data CLI is published as the private scoped package `@bw496915-cmyk/securereview-audit` with a single `securereview` bin. The package tarball is code only: `files` whitelists `bin/`, `src/`, and the CLI scripts, so `.env`, `data/`, `reports/`, and session files never ship.
 
 ```bash
 # From this workspace
@@ -379,7 +379,7 @@ bun run securereview data collect r2
 bun run securereview data where
 
 # On another machine (Bun installed)
-bunx @brendadeeznuts1111/securereview-audit@0.1.0 data status --json
+bunx @bw496915-cmyk/securereview-audit@0.1.0 data status --json
 ```
 
 - `data status [--json] [--verbose] [--out-dir <path>]` recomputes source coverage live from the staged local inputs and compares it with `run_summary.sourceCoverage` without touching file mtimes. JSON returns `{ schemaVersion: 1, live, diff, stored }`; `diff` includes `snapshotGeneratedAt`, `snapshotAgeHours`, `snapshotTooOld`, and `feedsDiffering` (stored vs live status/latest per canonical feed). `--verbose` also prints the threshold rationale/cadence/missed-cycle table. It still fails closed if `run_summary.json` has no `sourceCoverage`.
@@ -394,7 +394,7 @@ Private registry auth (one-time per machine, never commit the token):
 ```toml
 # ~/.bunfig.toml
 [install.scopes]
-"@brendadeeznuts1111" = { url = "https://npm.pkg.github.com", token = "$GITHUB_TOKEN" }
+"@bw496915-cmyk" = { url = "https://npm.pkg.github.com", token = "$GITHUB_TOKEN" }
 ```
 
 `GITHUB_TOKEN` needs `read:packages` (and `write:packages` to publish). Verify the tarball with `bun pm pack --dry-run`; publish with `bun publish --access restricted`.

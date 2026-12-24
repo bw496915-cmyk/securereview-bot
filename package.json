@@ -1,8 +1,8 @@
 {
-  "name": "@brendadeeznuts1111/securereview-audit",
+  "name": "@bw496915-cmyk/securereview-audit",
   "version": "0.1.0-alpha.0",
   "description": "Cross-domain sportsbook audit engine, Telegram bot (@securereview_bot), Mini App, and MCP tools",
-  "repository": "https://github.com/brendadeeznuts1111/securereview-bot",
+  "repository": "https://github.com/bw496915-cmyk/securereview-bot",
   "module": "index.ts",
   "type": "module",
   "engines": {

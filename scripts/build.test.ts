@@ -320,7 +320,7 @@ describe('Bun 1.5 production build pipeline (scripts/build.ts)', () => {
 
       // SHA-256 build provenance manifest, .tgz tarball pack, and downstream AOT consumer check
       expect(summary.tarball).not.toBeNull();
-      expect(summary.tarball!.fileName).toMatch(/^brendadeeznuts1111-securereview-audit-.*\.tgz$/);
+      expect(summary.tarball!.fileName).toMatch(/^bw496915-cmyk-securereview-audit-.*\.tgz$/);
       expect(summary.tarball!.bytes).toBeGreaterThan(100_000);
       expect(summary.tarball!.sha256).toMatch(/^[a-f0-9]{64}$/);
       expect(await Bun.file(summary.tarball!.path).exists()).toBe(true);
