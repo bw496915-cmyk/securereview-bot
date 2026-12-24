@@ -145,6 +145,30 @@ For scoped bunfig `username`/`password` credentials, run the preflight with
 inspecting the credential file. Basic auth is a working Bun transport, but GitHub Packages token
 auth is the path verified for this package.
 
+## `.npmrc` quirks
+
+- Resolution order: the user file is `NPM_CONFIG_USERCONFIG` when set, otherwise
+  `$XDG_CONFIG_HOME/.npmrc` if it exists, otherwise `$HOME/.npmrc`; then the project-root
+  `.npmrc`. A key in the project file replaces the same key in the user file.
+- Credential keys: `_authToken` (Bearer), `username` + `_password` (base64 password) or `_auth`
+  (sent as written in a Basic header). Bunfig `username`/`password` are plaintext and Bun encodes
+  them itself.
+- Credential lookup walks up registry path segments (`//host/team/a/` →
+  `//host/team/` → `//host/`). `.npmrc` credential lines apply regardless of where the registry
+  URL comes from — that is why they survive `--registry`, unlike a scoped bunfig token.
+- `.npmrc` leaves an unset `${NAME}` **as-is**; bunfig prints a warning and treats it as empty.
+  That is why `NPM_CONFIG_USERCONFIG` + `NODE_AUTH_TOKEN` (the `actions/setup-node` convention)
+  or exporting `GITHUB_TOKEN` matters.
+- `publishConfig.registry` follows the tarball rule: it only gets `.npmrc` credentials over
+  **https**, and environment variables are not expanded in it. This package's literal
+  `https://npm.pkg.github.com` satisfies that; do not template it.
+- `actions/setup-node` with `registry-url` writes an `.npmrc` to `$RUNNER_TEMP` and exports
+  `NPM_CONFIG_USERCONFIG`; `bun publish` reads `NODE_AUTH_TOKEN` from that file. Our workflow
+  instead uses the verified `NPM_CONFIG_TOKEN` + `--registry` env-only path.
+- The preflight resolves `.npmrc` candidates in the documented order
+  (`NPM_CONFIG_USERCONFIG`, XDG, home, project) and only checks existence — contents are never
+  read or printed.
+
 ## Bun install docs quirks that affect consumers / CI
 
 From Bun's `bun install` documentation (Bun 1.5.0 observations in parentheses):

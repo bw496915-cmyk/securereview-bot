@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 
 export interface PublishPreflightResult {
   readonly ok: boolean;
@@ -14,11 +14,26 @@ export interface PublishPreflightOptions {
 }
 
 function defaultNpmrcPaths(env: Readonly<Record<string, string | undefined>>): string[] {
-  const paths = new Set<string>();
-  const configured = env.NPM_CONFIG_USERCONFIG?.trim();
-  if (configured) paths.add(configured);
   const home = env.HOME?.trim() || env.USERPROFILE?.trim() || homedir();
-  paths.add(join(home, '.npmrc'));
+  const expandHome = (path: string): string =>
+    path === '~'
+      ? home
+      : path.startsWith('~/') || path.startsWith('~\\')
+        ? join(home, path.slice(2))
+        : path;
+  const paths = new Set<string>();
+  // Same resolution order as Bun/.npmrc: NPM_CONFIG_USERCONFIG, else XDG_CONFIG_HOME/.npmrc
+  // when it exists, else $HOME/.npmrc; then the project .npmrc.
+  const configured = env.NPM_CONFIG_USERCONFIG?.trim();
+  if (configured) {
+    const expanded = expandHome(configured);
+    paths.add(isAbsolute(expanded) ? expanded : resolve(process.cwd(), expanded));
+  } else {
+    const xdg = env.XDG_CONFIG_HOME?.trim();
+    const xdgNpmrc = xdg ? join(expandHome(xdg), '.npmrc') : null;
+    if (xdgNpmrc && existsSync(xdgNpmrc)) paths.add(xdgNpmrc);
+    else paths.add(join(home, '.npmrc'));
+  }
   paths.add(join(process.cwd(), '.npmrc'));
   return [...paths];
 }

@@ -49,4 +49,17 @@ describe('publish preflight token check', () => {
     expect(result.ok).toBe(true);
     expect(result.message).toContain('PUBLISH_AUTH_MODE=basic');
   });
+
+  test('follows NPM_CONFIG_USERCONFIG when locating the user .npmrc', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'sr-userconfig-'));
+    try {
+      const custom = join(root, 'custom-npmrc');
+      await writeFile(custom, '# dummy marker only\n', 'utf8');
+      const result = checkGithubPublishToken({ NPM_CONFIG_USERCONFIG: custom }, {});
+      expect(result.ok).toBe(true);
+      expect(result.message).toContain('.npmrc exists');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });
