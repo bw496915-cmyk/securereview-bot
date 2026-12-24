@@ -112,7 +112,7 @@ export function helpText(): string {
     'Usage: bun audit-cli.ts [options]',
     '       bun audit-cli.ts new-domain <id> [domain options]',
     '       bun audit-cli.ts mcp <status|tools|call|ask|wiki|docs|audit> [options]',
-    '       bun audit-cli.ts codehealth [all|branding|collisions|slow] [--json]',
+    '       bun audit-cli.ts codehealth [all|branding|collisions|slow] [--json|--format json] [--max-findings=N] [--check]',
     '',
     'Options:',
     '  --data-dir <path>       Directory containing gsLive bets-*.json, mt-meta.json, events-*.json',
@@ -353,31 +353,94 @@ function logSummary(outputs: Awaited<ReturnType<typeof runAudit>>): void {
   console.log('  output: ' + summary.outDir);
 }
 
-export async function runCodehealthCli(argv: readonly string[]): Promise<number> {
-  const json = argv.includes('--json') || (argv[0] === '--format' && argv[1] === 'json');
+export async function runCodehealthCli(argv: readonly string[], rootDir?: string): Promise<number> {
+  let json = false;
+  let check = false;
+  let maxFindings: number | undefined;
   const positional: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] ?? '';
-    if (a === '--format') {
-      i++;
+    if (a === '--json') {
+      json = true;
       continue;
     }
-    if (!a.startsWith('--')) positional.push(a);
+    if (a === '--check') {
+      check = true;
+      continue;
+    }
+    if (a === '--format') {
+      const fmt = argv[++i];
+      if (!fmt || (fmt !== 'json' && fmt !== 'text')) {
+        console.error('codehealth: --format must be "json" or "text"');
+        return 2;
+      }
+      json = fmt === 'json';
+      continue;
+    }
+    if (a.startsWith('--format=')) {
+      const fmt = a.slice('--format='.length);
+      if (fmt !== 'json' && fmt !== 'text') {
+        console.error('codehealth: --format must be "json" or "text"');
+        return 2;
+      }
+      json = fmt === 'json';
+      continue;
+    }
+    if (a === '--max-findings') {
+      const raw = argv[++i];
+      if (raw === undefined) {
+        console.error('codehealth: --max-findings requires a numeric value');
+        return 2;
+      }
+      maxFindings = Number(raw);
+      continue;
+    }
+    if (a.startsWith('--max-findings=')) {
+      const raw = a.slice('--max-findings='.length);
+      maxFindings = raw ? Number(raw) : Number.NaN;
+      continue;
+    }
+    if (a.startsWith('--')) {
+      console.error('codehealth: unknown flag ' + a);
+      return 2;
+    }
+    positional.push(a);
+  }
+  if (positional.length > 1) {
+    console.error('codehealth: unexpected extra positional argument ' + positional[1]);
+    return 2;
   }
   const section = (positional[0] ?? 'all').toLowerCase();
-  const parsed = parseCodebaseInsightsOptions({ section, maxFindings: 30 });
+  const parsed = parseCodebaseInsightsOptions({
+    section,
+    maxFindings: maxFindings ?? 30,
+  });
   if (!parsed.ok) {
     console.error('codehealth: ' + parsed.error);
     return 2;
   }
   try {
-    const r = await queryCodebaseInsights(parsed.options);
+    const r = await queryCodebaseInsights(
+      rootDir ? { ...parsed.options, rootDir } : parsed.options,
+    );
     if (json) {
       console.log(JSON.stringify(r, null, 2));
     } else {
       console.log(formatCodebaseInsightsText(r));
       const snapshot = getRuntimeTelemetrySnapshot();
       if (snapshot) console.log('\n' + formatCliLatencyBlock(snapshot));
+    }
+    if (check) {
+      const s = r.summary;
+      // Intentionally excludes `blockingSyncFsFindings` (currently PID lock helpers in
+      // `src/bot/instance-lock.ts`); collisions, branding conflicts, and cookie domain mutations fail.
+      const failed =
+        s.exactDefinitionCollisions > 0 ||
+        s.caseInsensitiveCollisions > 0 ||
+        s.brandingConstantConflicts > 0 ||
+        s.brandTagCollisions > 0 ||
+        s.cookieDomainMutations > 0;
+      if (failed) return 1;
     }
     return 0;
   } catch (err) {
@@ -561,8 +624,12 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
 }
 
 if (import.meta.main) {
-  runCli().catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exitCode = 1;
-  });
+  runCli()
+    .then((code) => {
+      if (code !== 0) process.exitCode = code;
+    })
+    .catch((error: unknown) => {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exitCode = 1;
+    });
 }

@@ -81,7 +81,7 @@ export function renderCodehealthHtml(
   if (r.section === 'all' || r.section === 'slow') {
     lines.push(
       '',
-      `🐢 <b>Slow patterns</b>: serial-await candidates <b>${s.serialAwaitCandidates}</b> (intentional sequential <b>${s.intentionalSequentialLoops}</b>) · O(n²) includes <b>${s.linearIncludesFindings}</b> · sync-fs-in-bot <b>${s.blockingSyncFsFindings}</b>`,
+      `🐢 <b>Slow patterns</b>: serial-await candidates <b>${s.serialAwaitCandidates}</b> (intentional sequential <b>${s.intentionalSequentialLoops}</b>) · O(n²) includes <b>${s.linearIncludesFindings}</b> · sync-fs-in-bot <b>${s.blockingSyncFsFindings}</b>${s.cookieDomainMutations > 0 ? ` · cookie-domain <b>${s.cookieDomainMutations}</b>` : ''}`,
     );
     const nonIntentional = r.slowPatterns.findings.filter(
       (f) => f.rule !== 'intentional-sequential-await',

@@ -216,8 +216,8 @@ _None._
 | `src/audit/checks.ts` | 330 | f:2 (total 2) | 2 / 0 | — |
 | `src/audit/cluster-id.ts` | 200 | f:11 · I:2 · K:5 (total 18) | 7 / 0 | — |
 | `src/audit/clv.ts` | 258 | f:2 · I:5 (total 7) | 3 / 3 | — |
-| `src/audit/codebase-insights.test.ts` | 222 | — (total 0) | 0 / 6 | — |
-| `src/audit/codebase-insights.ts` | 570 | f:5 · I:7 · T:3 · K:1 (total 16) | 4 / 4 | `BrandingConstantConflict` |
+| `src/audit/codebase-insights.test.ts` | 318 | — (total 0) | 0 / 7 | — |
+| `src/audit/codebase-insights.ts` | 613 | f:5 · I:7 · T:3 · K:1 (total 16) | 4 / 4 | `BrandingConstantConflict` |
 | `src/audit/config.ts` | 17 | f:1 · K:1 (total 2) | 8 / 0 | — |
 | `src/audit/csv.ts` | 14 | f:1 (total 1) | 7 / 1 | — |
 | `src/audit/customer-audit.test.ts` | 465 | — (total 0) | 0 / 2 | — |
@@ -507,7 +507,7 @@ _None._
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
-| `audit-cli.ts` | 569 | f:4 (total 4) | 3 / 12 | — |
+| `audit-cli.ts` | 636 | f:4 (total 4) | 4 / 12 | — |
 | `audit-mcp-server.ts` | 16 | — (total 0) | 0 / 2 | — |
 | `audit-tools-cli.ts` | 125 | f:2 · I:1 (total 3) | 1 / 3 | — |
 | `bot-cli.ts` | 1178 | — (total 0) | 0 / 21 | — |

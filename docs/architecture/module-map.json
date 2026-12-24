@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 5636837
+        "bytes": 5642444
       }
     },
     "metafileEdgeSummary": {
@@ -2396,7 +2396,7 @@
       "path": "audit-cli.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 569,
+      "lineCount": 636,
       "isTest": false,
       "exportNames": [
         "helpText",
@@ -2445,10 +2445,10 @@
       "externalImports": [
         "node:path"
       ],
-      "fanIn": 3,
+      "fanIn": 4,
       "fanOut": 12,
       "brandingSymbols": [],
-      "bundledBytes": 17008,
+      "bundledBytes": 18691,
       "metafileStaticDeps": [
         "scripts/new-domain",
         "src/audit/codebase-insights",
@@ -7548,12 +7548,13 @@
       "path": "src/audit/codebase-insights.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 222,
+      "lineCount": 318,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
       "starReExports": [],
       "localImports": [
+        "audit-cli",
         "src/audit/audit-tools",
         "src/audit/codebase-insights",
         "src/bot/audit-handlers",
@@ -7569,7 +7570,7 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 6,
+      "fanOut": 7,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -7580,7 +7581,7 @@
       "path": "src/audit/codebase-insights.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 570,
+      "lineCount": 613,
       "isTest": false,
       "exportNames": [
         "BrandingConstantConflict",
@@ -7700,7 +7701,7 @@
       "brandingSymbols": [
         "BrandingConstantConflict"
       ],
-      "bundledBytes": 51478,
+      "bundledBytes": 55216,
       "metafileStaticDeps": [
         "src/core/artifact-provenance",
         "src/core/coerce",
@@ -17571,7 +17572,7 @@
       "fanIn": 2,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 7658,
+      "bundledBytes": 7844,
       "metafileStaticDeps": [
         "src/audit/codebase-insights",
         "src/core/coerce",

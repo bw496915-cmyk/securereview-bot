@@ -117,6 +117,7 @@ export interface CodebaseInsightsResult {
     intentionalSequentialLoops: number;
     linearIncludesFindings: number;
     blockingSyncFsFindings: number;
+    cookieDomainMutations: number;
   };
   branding: {
     constantConflicts: BrandingConstantConflict[];
@@ -192,7 +193,7 @@ function parseHelperDups(list: unknown[]): HelperDupEntry[] {
 }
 
 const INTENTIONAL_SEQUENTIAL_RE =
-  /sendMessage|sendDocument|editMessage|answerCallbackQuery|handleUpdate|Bun\.sleep|stopPid/;
+  /sendMessage|sendDocument|editMessage|answerCallbackQuery|handleUpdate|Bun\.sleep|stopPid|reader\.read|readLine/;
 const SERIAL_AWAIT_SKIP_RE = /Promise\.(all|allSettled|allKeyed)/;
 
 function braceDeltaOutsideStrings(text: string): number {
@@ -243,7 +244,12 @@ export function scanSlowPatternsInText(relFile: string, code: string): SlowPatte
     const incIdx = line.indexOf('.includes(');
     const beforeInc = incIdx >= 0 ? line.slice(0, incIdx) : '';
     const stringSearch =
-      /(?:toLowerCase|toUpperCase)\(\)\s*$/.test(beforeInc) || beforeInc.includes('.split(');
+      /(?:toLowerCase|toUpperCase|trim)\(\)\s*$/.test(beforeInc) ||
+      beforeInc.includes('.split(') ||
+      beforeInc.includes('.join(') ||
+      /String\([^)]*\)\s*$/.test(beforeInc) ||
+      /['"`]\s*\)\s*$/.test(beforeInc) ||
+      /`\s*$/.test(beforeInc);
     if (incIdx >= 0 && !stringSearch && /\.(filter|find|some|every|map)\s*\(/.test(line)) {
       findings.push({
         rule: 'linear-includes-in-predicate',
@@ -296,7 +302,8 @@ function extractBrandingConflictsFromTexts(
       const name = m[1];
       if (!name) continue;
       const set = owners.get(name) ?? new Set<string>();
-      set.add(`src/bot/${botFiles[i]}`);
+      const file = botFiles[i] ?? '';
+      set.add(file.startsWith('src/bot/') ? file : `src/bot/${file}`);
       owners.set(name, set);
     }
   }
@@ -366,6 +373,21 @@ function assembleInsights(params: {
   for (let i = 0; i < params.slowFiles.length; i++) {
     allSlow.push(...scanSlowPatternsInText(params.slowFiles[i] ?? '', params.slowTexts[i] ?? ''));
   }
+  const severityRank: Record<SlowPatternFinding['severity'], number> = {
+    high: 0,
+    medium: 1,
+    low: 2,
+  };
+  allSlow.sort((a, b) => {
+    const aInt = a.rule === 'intentional-sequential-await' ? 1 : 0;
+    const bInt = b.rule === 'intentional-sequential-await' ? 1 : 0;
+    if (aInt !== bInt) return aInt - bInt;
+    const sev = severityRank[a.severity] - severityRank[b.severity];
+    if (sev !== 0) return sev;
+    const fileCmp = a.file.localeCompare(b.file);
+    if (fileCmp !== 0) return fileCmp;
+    return a.line - b.line;
+  });
   const countByRule = (rule: SlowRule) => allSlow.filter((f) => f.rule === rule).length;
 
   const formatNames = new Set([
@@ -395,7 +417,7 @@ function assembleInsights(params: {
       bunVersion: Bun.version,
       rootDir,
       heuristicNote:
-        'Collision/helper data from module-map.json; branding-constant and slow-pattern checks run live on src/bot & src/audit source via deterministic heuristics (review before refactoring).',
+        'Collision/helper data from module-map.json; branding-constant and slow-pattern checks run live on src/{bot,audit,core,mcp,tools} source via deterministic heuristics (review before refactoring).',
     },
     runtime,
     section: options.section,
@@ -412,6 +434,7 @@ function assembleInsights(params: {
       intentionalSequentialLoops: countByRule('intentional-sequential-await'),
       linearIncludesFindings: countByRule('linear-includes-in-predicate'),
       blockingSyncFsFindings: countByRule('blocking-sync-fs-in-bot'),
+      cookieDomainMutations: countByRule('cookie-domain-mutation'),
     },
     branding: {
       constantConflicts: constantConflicts.slice(0, maxFindings),
@@ -467,7 +490,32 @@ async function listSourceFiles(rootDir: string, pattern: string): Promise<string
     .sort();
 }
 
-/** Async loader (parallel Bun.file reads) — used by the read-only audit tool and async callers. */
+const SOURCE_SCAN_GLOBS = [
+  'src/bot/**/*.ts',
+  'src/audit/**/*.ts',
+  'src/core/**/*.ts',
+  'src/mcp/**/*.ts',
+  'src/tools/**/*.ts',
+] as const;
+
+const TOP_LEVEL_BOT_FILE_RE = /^src\/bot\/[^/]+\.ts$/;
+
+function extractTopLevelBotSources(
+  slowFiles: readonly string[],
+  slowTexts: readonly string[],
+): { botFiles: string[]; botTexts: string[] } {
+  const botFiles: string[] = [];
+  const botTexts: string[] = [];
+  for (let i = 0; i < slowFiles.length; i++) {
+    const file = slowFiles[i] ?? '';
+    if (!TOP_LEVEL_BOT_FILE_RE.test(file)) continue;
+    botFiles.push(file);
+    botTexts.push(slowTexts[i] ?? '');
+  }
+  return { botFiles, botTexts };
+}
+
+/** Async loader (parallel single-pass Bun.file reads) — used by the read-only audit tool and async callers. */
 export async function queryCodebaseInsights(
   options: CodebaseInsightsOptions,
 ): Promise<CodebaseInsightsResult> {
@@ -478,19 +526,16 @@ export async function queryCodebaseInsights(
       `Missing ${mapPath} — run \`bun run map:modules\` to generate module map artifacts.`,
     );
   }
-  const slowFiles = (
-    await Promise.all([
-      listSourceFiles(rootDir, 'src/bot/**/*.ts'),
-      listSourceFiles(rootDir, 'src/audit/**/*.ts'),
-    ])
-  ).flat();
-  slowFiles.sort();
-  const botFiles = await listSourceFiles(rootDir, 'src/bot/*.ts');
-  const [mapBytes, botTexts, slowTexts] = await Promise.all([
+  const slowFiles = [
+    ...new Set(
+      (await Promise.all(SOURCE_SCAN_GLOBS.map((g) => listSourceFiles(rootDir, g)))).flat(),
+    ),
+  ].sort();
+  const [mapBytes, slowTexts] = await Promise.all([
     Bun.file(mapPath).bytes(),
-    Promise.all(botFiles.map((f) => Bun.file(join(rootDir, f)).text())),
     Promise.all(slowFiles.map((f) => Bun.file(join(rootDir, f)).text())),
   ]);
+  const { botFiles, botTexts } = extractTopLevelBotSources(slowFiles, slowTexts);
   return assembleInsights({ options, rootDir, mapBytes, botFiles, botTexts, slowFiles, slowTexts });
 }
 
@@ -506,13 +551,11 @@ export function queryCodebaseInsightsSync(
     );
   }
   const slowFiles = [
-    ...listSourceFilesSync(rootDir, 'src/bot/**/*.ts'),
-    ...listSourceFilesSync(rootDir, 'src/audit/**/*.ts'),
+    ...new Set(SOURCE_SCAN_GLOBS.flatMap((g) => listSourceFilesSync(rootDir, g))),
   ].sort();
-  const botFiles = listSourceFilesSync(rootDir, 'src/bot/*.ts');
   const mapBytes = new Uint8Array(readFileSync(mapPath));
-  const botTexts = botFiles.map((f) => readFileSync(join(rootDir, f), 'utf8'));
   const slowTexts = slowFiles.map((f) => readFileSync(join(rootDir, f), 'utf8'));
+  const { botFiles, botTexts } = extractTopLevelBotSources(slowFiles, slowTexts);
   return assembleInsights({ options, rootDir, mapBytes, botFiles, botTexts, slowFiles, slowTexts });
 }
 
@@ -534,7 +577,7 @@ export function formatCodebaseInsightsText(r: CodebaseInsightsResult): string {
     `Codebase Insights (section=${r.section}, map sha256 ${r.provenance.moduleMapSha256.slice(0, 12)})`,
     `Collisions: exact=${s.exactDefinitionCollisions}, case-insensitive=${s.caseInsensitiveCollisions}, multi-exported=${s.multiExportedSymbols}, near-name=${s.nearNamePairs}, dup-helpers=${s.duplicatedHelperNames}`,
     `Branding: constant conflicts=${s.brandingConstantConflicts}, brand-tag collisions=${s.brandTagCollisions}, format-helper groups=${r.branding.duplicatedFormatHelpers.length}`,
-    `Slow patterns: serial-await candidates=${s.serialAwaitCandidates} (intentional sequential=${s.intentionalSequentialLoops}), includes-in-predicate=${s.linearIncludesFindings}, sync-fs-in-bot=${s.blockingSyncFsFindings}`,
+    `Slow patterns: serial-await candidates=${s.serialAwaitCandidates} (intentional sequential=${s.intentionalSequentialLoops}), includes-in-predicate=${s.linearIncludesFindings}, sync-fs-in-bot=${s.blockingSyncFsFindings}${s.cookieDomainMutations > 0 ? `, cookie-domain=${s.cookieDomainMutations}` : ''}`,
   ];
   if (r.section === 'all' || r.section === 'branding') {
     lines.push('', 'Branding findings:');

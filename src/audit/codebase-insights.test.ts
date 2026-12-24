@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { runCodehealthCli } from '../../audit-cli.ts';
 import { BOT_COMMANDS, routeBotMessage } from '../bot/audit-handlers.ts';
 import { handleCodehealthCommand, renderCodehealthHtml } from '../bot/format-codehealth.ts';
 import { describeGsSignal } from '../bot/player-explainer.ts';
@@ -46,6 +47,9 @@ describe('codebase_insights options, slow scanner, and live repo analysis', () =
       '}',
       'const hit = rows.filter((r) => ids.includes(r.id));',
       'const sub = rows.some((r) => r.label.toLowerCase().includes(needle));',
+      "const delim = rows.filter((r) => (';' + (r.playerIds ?? '') + ';').includes(';' + key + ';'));",
+      'const joined = rows.filter((r) => a.join(",").includes(k));',
+      'const sliced = rows.filter((r) => ids.slice(0, 10).includes(r.id));',
     ].join('\n');
     const botFindings = scanSlowPatternsInText(
       'src/bot/sample.ts',
@@ -54,7 +58,13 @@ describe('codebase_insights options, slow scanner, and live repo analysis', () =
     expect(botFindings.some((f) => f.rule === 'serial-await-in-loop-candidate')).toBe(true);
     expect(botFindings.filter((f) => f.rule === 'serial-await-in-loop-candidate')).toHaveLength(1);
     expect(botFindings.some((f) => f.rule === 'intentional-sequential-await')).toBe(true);
-    expect(botFindings.filter((f) => f.rule === 'linear-includes-in-predicate')).toHaveLength(1);
+    expect(botFindings.filter((f) => f.rule === 'linear-includes-in-predicate')).toHaveLength(2);
+    const streamLoop = scanSlowPatternsInText(
+      'src/mcp/stream.ts',
+      'for (let i = 0; i < 10; i++) {\n  const chunk = await reader.read();\n}',
+    );
+    expect(streamLoop.some((f) => f.rule === 'intentional-sequential-await')).toBe(true);
+    expect(streamLoop.some((f) => f.rule === 'serial-await-in-loop-candidate')).toBe(false);
     const singleLine = scanSlowPatternsInText(
       'src/audit/a.ts',
       'for (const x of xs) doIt(x);\nconst v = await loadX();',
@@ -205,6 +215,92 @@ describe('codebase_insights options, slow scanner, and live repo analysis', () =
     const html = renderCodehealthHtml(withConflict);
     expect(html).toContain('BOT_FAKE_TEST');
     expect(html.length).toBeLessThan(4096);
+
+    // Real bot source scan: no double `src/bot/src/bot/` prefix, cookieDomainMutations summary,
+    // and severity-first sorting keeps high findings ahead of intentional sequential loops.
+    const botDir = join(root, 'src', 'bot');
+    await mkdir(botDir, { recursive: true });
+    await writeFile(
+      join(botDir, 'a.ts'),
+      [
+        'export const BOT_DUP = 1;',
+        'for (const c of chunks) {',
+        '  await client.sendMessage(c);',
+        '}',
+        'for (const d of docs) {',
+        '  await client.sendDocument(d);',
+        '}',
+      ].join('\n'),
+    );
+    await writeFile(
+      join(botDir, 'b.ts'),
+      ['export const BOT_DUP = 2;', 'cookie.domain = null;'].join('\n'),
+    );
+    await writeFile(mapFile, JSON.stringify(makeMap(baseSummary)));
+    const scanned = await queryCodebaseInsights({ section: 'all', maxFindings: 2, rootDir: root });
+    expect(scanned.branding.constantConflicts).toEqual([
+      { name: 'BOT_DUP', files: ['src/bot/a.ts', 'src/bot/b.ts'] },
+    ]);
+    expect(scanned.summary.cookieDomainMutations).toBe(1);
+    expect(scanned.slowPatterns.findings[0]?.rule).toBe('cookie-domain-mutation');
+    expect(formatCodebaseInsightsText(scanned)).toContain('cookie-domain=1');
+    expect(renderCodehealthHtml(scanned)).toContain('cookie-domain <b>1</b>');
+  });
+
+  test('runCodehealthCli parses --format json after positional arg, --max-findings, and rejects bad args', async () => {
+    const origLog = console.log;
+    const origErr = console.error;
+    const captured: string[] = [];
+    const errors: string[] = [];
+    console.log = (...args: unknown[]) => captured.push(args.join(' '));
+    console.error = (...args: unknown[]) => errors.push(args.join(' '));
+    try {
+      const jsonCode = await runCodehealthCli(['slow', '--format', 'json', '--max-findings=5']);
+      expect(jsonCode).toBe(0);
+      const parsed = JSON.parse(captured.join('\n')) as {
+        section: string;
+        summary: { cookieDomainMutations: number };
+        slowPatterns: { findings: unknown[] };
+      };
+      expect(parsed.section).toBe('slow');
+      expect(typeof parsed.summary.cookieDomainMutations).toBe('number');
+      expect(parsed.slowPatterns.findings.length).toBeLessThanOrEqual(5);
+
+      const badSection = await runCodehealthCli(['bogus']);
+      expect(badSection).toBe(2);
+      const badFlag = await runCodehealthCli(['--nope']);
+      expect(badFlag).toBe(2);
+      const badFmt = await runCodehealthCli(['--format', 'yaml']);
+      expect(badFmt).toBe(2);
+      const extraPos = await runCodehealthCli(['slow', 'extra']);
+      expect(extraPos).toBe(2);
+      expect(errors.length).toBeGreaterThanOrEqual(4);
+
+      const liveCheck = await runCodehealthCli(['--check']);
+      expect(liveCheck).toBe(0);
+
+      const badRoot = await mkdtemp(join(tmpdir(), 'ci-check-fail-'));
+      tempDirs.push(badRoot);
+      await mkdir(join(badRoot, 'docs', 'architecture'), { recursive: true });
+      await mkdir(join(badRoot, 'src', 'bot'), { recursive: true });
+      await writeFile(
+        join(badRoot, 'docs', 'architecture', 'module-map.json'),
+        JSON.stringify({
+          summary: {
+            exactDefinitionCollisions: 0,
+            caseInsensitiveCollisions: 0,
+            brandTagCollisions: 0,
+          },
+          collisions: {},
+        }),
+      );
+      await writeFile(join(badRoot, 'src', 'bot', 'bad-cookie.ts'), 'cookie.domain = null;\n');
+      const failCheck = await runCodehealthCli(['--check'], badRoot);
+      expect(failCheck).toBe(1);
+    } finally {
+      console.log = origLog;
+      console.error = origErr;
+    }
   });
 
   test('describeGsSignal covers all named mappings and underscore fallback', () => {
