@@ -9,6 +9,7 @@ import {
   type SourceCoverageReport,
   type SourceCoverageStatus,
 } from '../audit/source-coverage.ts';
+import { ppmDirEnvWarning, resolvePpmDirEnv } from '../core/env-aliases.ts';
 
 export interface DataCliIo {
   out: (line: string) => void;
@@ -47,6 +48,8 @@ export interface CoverageVerifyResult {
 export interface CoverageVerifyOptions {
   /** Require every core feed, CLV availability and allowed scoring (not just the three required feeds). */
   strict?: boolean;
+  /** Clock used for the stored-snapshot age check (tests pass a fixed timestamp). */
+  nowMs?: number;
 }
 
 export interface CollectCliArgs {
@@ -127,7 +130,7 @@ export function resolveCliPaths(
       ? resolve(dataFlag ?? dataEnv!)
       : firstExistingDir([join(cwd, 'data', 'gslive'), join(cwd, 'data', 'raw')]);
   const ppmFlag = readFlag(args, '--ppm-dir') ?? readFlag(args, '--gsbuilder-dir');
-  const ppmEnv = env.AUDIT_GSBUILDER_DIR?.trim() ?? env.AUDIT_PPM_DIR?.trim();
+  const ppmEnv = resolvePpmDirEnv(env).dir;
   const ppmDir =
     ppmFlag || ppmEnv
       ? resolve(ppmFlag ?? ppmEnv!)
@@ -174,6 +177,7 @@ export function verifyCoverage(
   const requiredIds = strict ? [...CORE_FEED_IDS] : [...required];
   const failures: string[] = [];
   const warnings: string[] = [];
+  const nowMs = options.nowMs ?? Date.now();
   const feedById = new Map(report.feeds.map((feed) => [feed.id, feed]));
   for (const id of requiredIds) {
     const feed = feedById.get(id);
@@ -190,6 +194,25 @@ export function verifyCoverage(
     if (feed.coversReportWindow === false) {
       failures.push(
         `${id}: fresh but window ends ${feed.windowTo ?? '—'} before report window end ${report.reportWindow.to ?? '—'}`,
+      );
+    }
+  }
+  // A fresh-looking feed table is only as current as the stored run_summary snapshot.
+  // Clamp to the tightest required threshold so a cron calling plain `verify` cannot read
+  // green from an hours-old snapshot.
+  const snapshotMs = Date.parse(report.generatedAt);
+  const requiredThresholds = requiredIds
+    .map((id) => feedById.get(id)?.staleThresholdHours)
+    .filter((hours): hours is number => typeof hours === 'number' && Number.isFinite(hours));
+  if (!Number.isFinite(snapshotMs)) {
+    failures.push(`sourceCoverage snapshot has invalid generatedAt: ${report.generatedAt}`);
+  } else if (requiredThresholds.length > 0) {
+    const tightestHours = Math.min(...requiredThresholds);
+    const snapshotAgeHours = Math.max(0, (nowMs - snapshotMs) / 3_600_000);
+    if (snapshotAgeHours > tightestHours) {
+      failures.push(
+        `sourceCoverage snapshot is ${snapshotAgeHours.toFixed(1)}h old (generated ${report.generatedAt}), ` +
+          `exceeding the tightest required threshold ${tightestHours}h — rebuild the audit to refresh coverage`,
       );
     }
   }
@@ -578,7 +601,7 @@ gsBuilder / PPM (Manager Tools exports — CSV, not JSON):
   1. Manager Tools → Reports → Bet Report: export the 7-day files as bet-report*.csv.
   2. Export the full-history/state files as ppm-bets-*.csv, plus ppm-players-*.csv,
      ppm-summary-*.csv and ppm-events-*.csv.
-  3. Save them into AUDIT_GSBUILDER_DIR (default: data/ppm).
+ 3. Save them into AUDIT_PPM_DIR (default: data/ppm; legacy AUDIT_GSBUILDER_DIR still accepted).
   4. Rebuild and check: securereview data rebuild && securereview data status --json
 
 R2 feeds (customer-patterns, wagers-by-state, customer-profiles):
@@ -589,7 +612,7 @@ Fantasy402 live ticker:
   securereview data collect f402
 
 Environment (never commit secrets):
-  AUDIT_DATA_DIR, AUDIT_GSBUILDER_DIR (or AUDIT_PPM_DIR), AUDIT_FANTASY402_DIR, AUDIT_OUT_DIR`);
+  AUDIT_DATA_DIR, AUDIT_PPM_DIR (legacy: AUDIT_GSBUILDER_DIR), AUDIT_FANTASY402_DIR, AUDIT_OUT_DIR`);
   return 0;
 }
 
@@ -602,6 +625,8 @@ export async function runDataCommand(
   const cwd = options.cwd ?? process.cwd();
   const sub = args[0];
   const rest = args.slice(1);
+  const envWarning = ppmDirEnvWarning(env);
+  if (envWarning) io.err(`warning: ${envWarning}`);
   switch (sub) {
     case 'status':
       return cmdStatus(rest, io, env, cwd);

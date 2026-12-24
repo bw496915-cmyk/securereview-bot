@@ -129,7 +129,8 @@ describe('source coverage', () => {
       coverageSource: 'customerPatterns.json.generatedAt',
       coversReportWindow: false,
     });
-    expect(byId.get('customerProfiles')?.status).toBe('fresh');
+    // customerProfiles is 4.1h old at NOW_MS; with the cadence-derived 1h R2 threshold it is stale.
+    expect(byId.get('customerProfiles')?.status).toBe('stale');
     expect(byId.get('customerProfiles')?.artifactMtime).toBe('2026-12-24T00:27:05.000Z');
     expect(byId.get('customerProfiles')?.coverageSource).toBe(
       'customerProfiles.harvest.generatedAt',
@@ -159,6 +160,51 @@ describe('source coverage', () => {
     expect(report.warnings.join('\n')).toContain('gsLive bets: stale');
     expect(report.warnings.join('\n')).toContain('gsBuilder / PPM bets: stale');
     expect(report.scoring.status).toBe('suppressed');
+  });
+
+  test('derives R2 stale thresholds from CUSTOMER_AUDIT_REFRESH_MS and flips feeds at the boundary', () => {
+    const base = {
+      nowMs: NOW_MS,
+      gsLive: {
+        logTimes: ['2026-12-24T04:30:00.000Z'],
+        priceSnapshots: 0,
+        eventLogs: 0,
+        betLogs: 0,
+        activityLogs: 0,
+        systemPlayers: 0,
+        collectorBundles: 0,
+      },
+      gsBuilder: { betTimes: ['2026-12-24T04:30:00.000Z'] },
+      customerPatterns: { generatedAt: '2026-12-24T04:00:00.000Z', windowDays: 30 },
+      customerProfiles: { generatedAt: '2026-12-24T04:00:00.000Z' },
+      fantasy402: { asOf: '2026-12-24T04:30:00.000Z' },
+      wagersByState: { capturedAt: '2026-12-24T04:00:30.000Z' },
+      auditRows: [],
+      harvestRows: [],
+    };
+    const defaults = buildSourceCoverage({ ...base, env: {} });
+    const defaultById = new Map(defaults.feeds.map((f) => [f.id, f]));
+    expect(defaultById.get('customerPatterns')?.staleThresholdHours).toBe(1);
+    expect(defaultById.get('customerProfiles')?.staleThresholdHours).toBe(1);
+    expect(defaultById.get('wagersByState')?.staleThresholdHours).toBe(1);
+    expect(defaultById.get('customerProfiles')?.status).toBe('fresh');
+    expect(defaultById.get('wagersByState')?.status).toBe('fresh');
+    expect(defaults.status).toBe('fresh');
+
+    // 3 minutes × 6 missed refreshes = 18 minutes (0.3h); 36-minute-old caches are stale.
+    const faster = buildSourceCoverage({
+      ...base,
+      env: { CUSTOMER_AUDIT_REFRESH_MS: '180000' },
+    });
+    const fastById = new Map(faster.feeds.map((f) => [f.id, f]));
+    expect(fastById.get('customerPatterns')?.staleThresholdHours).toBeCloseTo(0.3);
+    expect(fastById.get('customerProfiles')?.staleThresholdHours).toBeCloseTo(0.3);
+    expect(fastById.get('wagersByState')?.staleThresholdHours).toBeCloseTo(0.3);
+    expect(fastById.get('customerProfiles')?.status).toBe('stale');
+    expect(fastById.get('wagersByState')?.status).toBe('stale');
+    expect(faster.status).toBe('stale');
+    expect(fastById.get('gsLive.bets')?.staleThresholdHours).toBe(6);
+    expect(fastById.get('fantasy402.live')?.staleThresholdHours).toBe(1);
   });
 
   test('zero price snapshots / event logs reports CLV as unavailable and flags missing streams', () => {

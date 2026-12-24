@@ -137,6 +137,8 @@ export interface SourceCoveragePresenceRow {
 
 export interface SourceCoverageInput {
   nowMs?: number;
+  /** Environment used to derive cadence-relative R2 thresholds (defaults to process.env). */
+  env?: Readonly<Record<string, string | undefined>>;
   reportWindow?: { from?: string | null; to?: string | null };
   /** Optional matched-leg count to expose in capabilities.clv. */
   clvMatchedLegs?: number | null;
@@ -184,16 +186,48 @@ const REPORT_WINDOW_TOLERANCE_MS = 60 * 60_000;
 export const PROFILE_MATCH_MIN_PCT = 80;
 export const PROFILE_LIFETIME_FILL_MIN_PCT = 10;
 
-export const SOURCE_COVERAGE_THRESHOLDS_HOURS = {
-  gsLiveBets: 6,
-  gsBuilderBets: 6,
-  customerPatterns: 1,
-  customerProfiles: 24,
-  fantasy402Live: 1,
-  wagersByState: 2,
-  stream: 6,
-  clv: 24,
-} as const;
+/** R2 customer caches are refreshed by the bot on CUSTOMER_AUDIT_REFRESH_MS (default 10 min). */
+export const DEFAULT_R2_REFRESH_MS = 10 * 60_000;
+export const R2_MISSED_REFRESHES_BEFORE_STALE = 6;
+
+export interface SourceCoverageThresholds {
+  readonly gsLiveBets: number;
+  readonly gsBuilderBets: number;
+  readonly customerPatterns: number;
+  readonly customerProfiles: number;
+  readonly fantasy402Live: number;
+  readonly wagersByState: number;
+  readonly stream: number;
+  readonly clv: number;
+}
+
+/**
+ * R2 feed thresholds follow CUSTOMER_AUDIT_REFRESH_MS × missed refreshes
+ * (10 min × 6 = 1 h by default). If the refresh cadence changes, the coverage
+ * threshold moves with it instead of silently misreporting freshness.
+ * Manual exports (gsLive/PPM) and the F402 ticker keep policy thresholds.
+ */
+export function resolveSourceCoverageThresholds(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): SourceCoverageThresholds {
+  const raw = Number(env.CUSTOMER_AUDIT_REFRESH_MS);
+  const cadenceMs = Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_R2_REFRESH_MS;
+  const r2Hours =
+    Math.round(((cadenceMs * R2_MISSED_REFRESHES_BEFORE_STALE) / HOUR_MS) * 100) / 100;
+  return {
+    gsLiveBets: 6,
+    gsBuilderBets: 6,
+    customerPatterns: r2Hours,
+    customerProfiles: r2Hours,
+    fantasy402Live: 1,
+    wagersByState: r2Hours,
+    stream: 6,
+    clv: 24,
+  };
+}
+
+/** Defaults for documentation/tests; runtime builds resolve thresholds from env. */
+export const SOURCE_COVERAGE_THRESHOLDS_HOURS = resolveSourceCoverageThresholds({});
 
 /** Source timestamps only. Handles epoch seconds/ms (number or numeric string) and ISO strings. */
 export function parseCoverageTimestampMs(value: unknown): number | null {
@@ -539,6 +573,7 @@ function buildWarnings(
 
 export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageReport {
   const nowMs = input.nowMs ?? Date.now();
+  const thresholds = resolveSourceCoverageThresholds(input.env ?? process.env);
   const reportFromMs = parseCoverageTimestampMs(input.reportWindow?.from ?? null);
   const reportToMs = parseCoverageTimestampMs(input.reportWindow?.to ?? null);
   const reportWindow = {
@@ -598,7 +633,7 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
       label: 'gsLive bets',
       minMs: gsLiveRange.minMs,
       maxMs: gsLiveRange.maxMs,
-      thresholdHours: SOURCE_COVERAGE_THRESHOLDS_HOURS.gsLiveBets,
+      thresholdHours: thresholds.gsLiveBets,
       coverageSource: 'gslive.bets.logTime',
       recordTimeField: 'logTime',
       artifactMtime: gsLive.artifactMtime ?? null,
@@ -611,7 +646,7 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
       label: 'gsLive bets',
       minMs: null,
       maxMs: null,
-      thresholdHours: SOURCE_COVERAGE_THRESHOLDS_HOURS.gsLiveBets,
+      thresholdHours: thresholds.gsLiveBets,
       coverageSource: 'gslive.bets.logTime',
       recordTimeField: 'logTime',
       detail: 'no gsLive input supplied',
@@ -625,7 +660,7 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
       label: 'gsBuilder / PPM bets',
       minMs: gsBuilderRange.minMs,
       maxMs: gsBuilderRange.maxMs,
-      thresholdHours: SOURCE_COVERAGE_THRESHOLDS_HOURS.gsBuilderBets,
+      thresholdHours: thresholds.gsBuilderBets,
       coverageSource: 'ppm.bet-report.betTime',
       recordTimeField: 'betTime',
       artifactMtime: input.gsBuilder.artifactMtime ?? null,
@@ -638,7 +673,7 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
       label: 'gsBuilder / PPM bets',
       minMs: null,
       maxMs: null,
-      thresholdHours: SOURCE_COVERAGE_THRESHOLDS_HOURS.gsBuilderBets,
+      thresholdHours: thresholds.gsBuilderBets,
       coverageSource: 'ppm.bet-report.betTime',
       recordTimeField: 'betTime',
       artifactMtime: null,
@@ -652,7 +687,7 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
     label: 'customer-patterns',
     minMs: cpWindowFromMs,
     maxMs: cpMs,
-    thresholdHours: SOURCE_COVERAGE_THRESHOLDS_HOURS.customerPatterns,
+    thresholdHours: thresholds.customerPatterns,
     coverageSource: 'customerPatterns.json.generatedAt',
     recordTimeField: 'generatedAt',
     artifactMtime: input.customerPatterns?.artifactMtime ?? null,
@@ -669,7 +704,7 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
     label: 'customer-profiles',
     minMs: null,
     maxMs: profilesMs,
-    thresholdHours: SOURCE_COVERAGE_THRESHOLDS_HOURS.customerProfiles,
+    thresholdHours: thresholds.customerProfiles,
     coverageSource: 'customerProfiles.harvest.generatedAt',
     recordTimeField: 'generatedAt',
     artifactMtime: input.customerProfiles?.artifactMtime ?? null,
@@ -684,7 +719,7 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
     label: 'Fantasy402 live ticker',
     minMs: null,
     maxMs: f402Ms,
-    thresholdHours: SOURCE_COVERAGE_THRESHOLDS_HOURS.fantasy402Live,
+    thresholdHours: thresholds.fantasy402Live,
     coverageSource: 'fantasy402.bundle.asOf',
     recordTimeField: 'asOf',
     artifactMtime: input.fantasy402?.artifactMtime ?? null,
@@ -702,7 +737,7 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
     label: 'wagers-by-state (R2)',
     minMs: null,
     maxMs: wbsMs,
-    thresholdHours: SOURCE_COVERAGE_THRESHOLDS_HOURS.wagersByState,
+    thresholdHours: thresholds.wagersByState,
     coverageSource: 'wagersByState.json.capturedAt',
     recordTimeField: 'capturedAt',
     artifactMtime: input.wagersByState?.artifactMtime ?? null,
@@ -720,7 +755,7 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
       label: 'CLV price snapshots / event logs',
       minMs: null,
       maxMs: null,
-      thresholdHours: SOURCE_COVERAGE_THRESHOLDS_HOURS.clv,
+      thresholdHours: thresholds.clv,
       coverageSource: 'gsLive.priceSnapshots + gsLive.eventLogs',
       detail: `priceSnapshots=${priceSnapshots}, eventLogs=${eventLogs}`,
       presentOverride: priceSnapshots > 0 || eventLogs > 0,
@@ -731,7 +766,7 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
       label: 'gsLive price snapshots',
       minMs: null,
       maxMs: null,
-      thresholdHours: SOURCE_COVERAGE_THRESHOLDS_HOURS.stream,
+      thresholdHours: thresholds.stream,
       coverageSource: 'gsLive.priceSnapshots.count',
       detail: `${priceSnapshots} price snapshot record(s)`,
       presentOverride: priceSnapshots > 0,
@@ -742,7 +777,7 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
       label: 'gsLive event logs',
       minMs: null,
       maxMs: null,
-      thresholdHours: SOURCE_COVERAGE_THRESHOLDS_HOURS.stream,
+      thresholdHours: thresholds.stream,
       coverageSource: 'gsLive.eventLogs.count',
       detail: `${eventLogs} event log record(s)`,
       presentOverride: eventLogs > 0,
@@ -753,7 +788,7 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
       label: 'gsLive betLogs',
       minMs: null,
       maxMs: null,
-      thresholdHours: SOURCE_COVERAGE_THRESHOLDS_HOURS.stream,
+      thresholdHours: thresholds.stream,
       coverageSource: 'gsLive.betLogs.count',
       detail: `${betLogs} betLog ticket(s)`,
       presentOverride: betLogs > 0,
@@ -764,7 +799,7 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
       label: 'gsLive activityLog',
       minMs: null,
       maxMs: null,
-      thresholdHours: SOURCE_COVERAGE_THRESHOLDS_HOURS.stream,
+      thresholdHours: thresholds.stream,
       coverageSource: 'gsLive.activityLogs.count',
       detail: `${activityLogs} activity log row(s)`,
       presentOverride: activityLogs > 0,
@@ -775,7 +810,7 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
       label: 'gsLive systemPlayers',
       minMs: null,
       maxMs: null,
-      thresholdHours: SOURCE_COVERAGE_THRESHOLDS_HOURS.stream,
+      thresholdHours: thresholds.stream,
       coverageSource: 'gsLive.systemPlayers.count',
       detail: `${systemPlayers} system player row(s)`,
       presentOverride: systemPlayers > 0,
@@ -786,7 +821,7 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
       label: 'gsLive collector bundle',
       minMs: null,
       maxMs: null,
-      thresholdHours: SOURCE_COVERAGE_THRESHOLDS_HOURS.stream,
+      thresholdHours: thresholds.stream,
       coverageSource: 'gsLive.collectorBundles.count',
       detail: `${collectorBundle} collector bundle file(s)`,
       presentOverride: collectorBundle > 0,

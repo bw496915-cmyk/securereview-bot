@@ -431,9 +431,14 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
       .filter((file) => /^event-?logs-.*\.json$/i.test(file))
       .sort((a, b) => a.localeCompare(b))[0];
   const activityLogFile =
-    pickFirst(files, ['activity-log.json', 'activitylog.json']) ??
+    pickFirst(files, [
+      'activity-logs.json',
+      'activity-logs-118.json',
+      'activity-log.json',
+      'activitylog.json',
+    ]) ??
     files
-      .filter((file) => /^activity-?log-.*\.json$/i.test(file))
+      .filter((file) => /^activity-?logs?-.*\.json$/i.test(file))
       .sort((a, b) => a.localeCompare(b))[0];
   const systemPlayersFile =
     pickFirst(files, ['system-players.json', 'systemplayers.json']) ??

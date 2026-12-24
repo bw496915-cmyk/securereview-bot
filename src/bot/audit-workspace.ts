@@ -7,6 +7,7 @@ import type { AuditOutputs } from '../audit/report.ts';
 import { writeAuditOutputs } from '../audit/report.ts';
 import { runAudit } from '../audit/run.ts';
 import type { AuditOptions } from '../audit/types.ts';
+import { ppmDirEnvWarning, resolvePpmDirEnv } from '../core/env-aliases.ts';
 
 export interface BotAuditConfig {
   dataDir: string;
@@ -61,7 +62,9 @@ function parseChatIds(...values: Array<string | undefined>): string[] {
 }
 
 function defaultGsBuilderDir(): string | undefined {
-  const fromEnv = process.env.AUDIT_GSBUILDER_DIR?.trim() || process.env.AUDIT_PPM_DIR?.trim();
+  const envWarning = ppmDirEnvWarning(process.env);
+  if (envWarning) console.warn(`warning: ${envWarning}`);
+  const fromEnv = resolvePpmDirEnv(process.env).dir;
   if (fromEnv) return resolve(fromEnv);
   const builderDefault = join(import.meta.dirname, '..', '..', 'data', 'gsbuilder');
   if (existsSync(builderDefault)) return resolve(builderDefault);

@@ -46,6 +46,7 @@ import { baseStemOf } from '../audit/profiling-data.ts';
 import { WINNER_DIMENSION_LABELS } from '../audit/winner-breakdowns.ts';
 import { sha256Hex } from '../core/artifact-provenance.ts';
 import { escapeHtmlBasic } from '../core/coerce.ts';
+import { resolvePpmDirEnv } from '../core/env-aliases.ts';
 import {
   buildLoopbackOrigin,
   DEFAULT_MINIAPP_HOST,
@@ -357,7 +358,7 @@ function buildDomainSkewReport(store: AuditBotStore): DomainSnapshotSkewReport {
   const ppmDirRaw =
     typeof s.ppmDir === 'string' && s.ppmDir.trim()
       ? s.ppmDir
-      : process.env.AUDIT_GSBUILDER_DIR?.trim() || process.env.AUDIT_PPM_DIR?.trim() || 'data/ppm';
+      : resolvePpmDirEnv(process.env).dir || 'data/ppm';
   const gsBuilderSource = sanitizeDisplaySourcePath(ppmDirRaw);
   const f402Source =
     typeof store.fantasy402Summary?.source === 'string' && store.fantasy402Summary.source.trim()

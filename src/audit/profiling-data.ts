@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
+import { resolvePpmDirEnv } from '../core/env-aliases.ts';
 import type { CustomerPatternsCache } from './customer-audit.ts';
 import { isAuditDomainBundleFile } from './domains.ts';
 import { detectFantasy402MoneyUnit } from './fantasy402.ts';
@@ -530,11 +531,7 @@ export function resolveProfilingPaths(options: ProfilingPathOptions = {}): {
   const root = join(baseDir, '..', '..');
   return {
     dataDir: options.dataDir ?? env.AUDIT_DATA_DIR?.trim() ?? join(root, 'data', 'raw'),
-    ppmDir:
-      options.ppmDir ??
-      env.AUDIT_GSBUILDER_DIR?.trim() ??
-      env.AUDIT_PPM_DIR?.trim() ??
-      join(root, 'data', 'ppm'),
+    ppmDir: options.ppmDir ?? resolvePpmDirEnv(env).dir ?? join(root, 'data', 'ppm'),
     fantasy402Dir:
       options.fantasy402Dir ??
       env.AUDIT_FANTASY402_DIR?.trim() ??
@@ -628,22 +625,32 @@ export interface CustomerProfilesHarvestCacheFile {
   rows: HarvestProfile[];
 }
 
+export const HARVEST_CACHE_FILENAME = 'customer-profiles-harvest.json';
+export const LEGACY_HARVEST_CACHE_FILENAME = 'customer_profiles_harvest.json';
+
 export function harvestCachePath(outDir: string): string {
-  return join(outDir, 'customer_profiles_harvest.json');
+  return join(outDir, HARVEST_CACHE_FILENAME);
+}
+
+export function legacyHarvestCachePath(outDir: string): string {
+  return join(outDir, LEGACY_HARVEST_CACHE_FILENAME);
 }
 
 export async function readCachedHarvest(
   outDir: string,
 ): Promise<CustomerProfilesHarvestCacheFile | null> {
-  const path = harvestCachePath(outDir);
-  if (!(await Bun.file(path).exists())) return null;
-  try {
-    const parsed = (await Bun.file(path).json()) as CustomerProfilesHarvestCacheFile;
-    if (!isRecord(parsed) || !Array.isArray(parsed.rows)) return null;
-    return parsed;
-  } catch {
-    return null;
+  // Prefer the kebab-case cache; fall back to the pre-rename underscore file for one cycle.
+  for (const path of [harvestCachePath(outDir), legacyHarvestCachePath(outDir)]) {
+    if (!(await Bun.file(path).exists())) continue;
+    try {
+      const parsed = (await Bun.file(path).json()) as CustomerProfilesHarvestCacheFile;
+      if (!isRecord(parsed) || !Array.isArray(parsed.rows)) return null;
+      return parsed;
+    } catch {
+      return null;
+    }
   }
+  return null;
 }
 
 export async function writeCachedHarvest(

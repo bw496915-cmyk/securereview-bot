@@ -17,6 +17,8 @@ import {
   verifyCoverage,
 } from './data.ts';
 
+const FIXTURE_NOW_MS = Date.parse('2026-12-24T04:36:00.000Z');
+
 function feed(
   id: string,
   label: string,
@@ -248,7 +250,9 @@ async function withTempCoverage(
 
 describe('data CLI verification', () => {
   test('accepts only fresh required feeds that cover the report window', () => {
-    const stale = verifyCoverage(coverageFixture());
+    const stale = verifyCoverage(coverageFixture(), REQUIRED_COVERAGE_FEEDS, {
+      nowMs: FIXTURE_NOW_MS,
+    });
     expect(stale.ok).toBe(false);
     expect(stale.failures).toHaveLength(3);
     expect(stale.failures.join('\n')).toContain('gsLive.bets: stale');
@@ -264,7 +268,9 @@ describe('data CLI verification', () => {
       wagersByState: 'fresh',
     });
     // PPM/customer-patterns fixtures end before the report window: fresh records are not enough.
-    const shortfall = verifyCoverage(freshReport);
+    const shortfall = verifyCoverage(freshReport, REQUIRED_COVERAGE_FEEDS, {
+      nowMs: FIXTURE_NOW_MS,
+    });
     expect(shortfall.ok).toBe(false);
     expect(shortfall.failures.join('\n')).toContain('before report window end');
 
@@ -272,8 +278,21 @@ describe('data CLI verification', () => {
       ...freshReport,
       feeds: freshReport.feeds.map((f) => ({ ...f, coversReportWindow: true })),
     };
-    expect(verifyCoverage(fullyCovered).ok).toBe(true);
-    const strictFailed = verifyCoverage(fullyCovered, REQUIRED_COVERAGE_FEEDS, { strict: true });
+    expect(
+      verifyCoverage(fullyCovered, REQUIRED_COVERAGE_FEEDS, { nowMs: FIXTURE_NOW_MS }).ok,
+    ).toBe(true);
+    const staleSnapshot = verifyCoverage(fullyCovered, REQUIRED_COVERAGE_FEEDS, {
+      nowMs: FIXTURE_NOW_MS + 2 * 3_600_000,
+    });
+    expect(staleSnapshot.ok).toBe(false);
+    expect(staleSnapshot.failures.join('\n')).toContain('sourceCoverage snapshot is 2.0h old');
+    expect(staleSnapshot.failures.join('\n')).toContain(
+      'exceeding the tightest required threshold 1h',
+    );
+    const strictFailed = verifyCoverage(fullyCovered, REQUIRED_COVERAGE_FEEDS, {
+      strict: true,
+      nowMs: FIXTURE_NOW_MS,
+    });
     expect(strictFailed.ok).toBe(false);
     expect(strictFailed.failures.join('\n')).toContain('CLV unavailable');
     expect(strictFailed.failures.join('\n')).toContain('scoring suppressed');
@@ -290,7 +309,12 @@ describe('data CLI verification', () => {
       },
       scoring: { status: 'allowed', suppressedRules: [], reasons: [] },
     };
-    expect(verifyCoverage(strictPass, REQUIRED_COVERAGE_FEEDS, { strict: true }).ok).toBe(true);
+    expect(
+      verifyCoverage(strictPass, REQUIRED_COVERAGE_FEEDS, {
+        strict: true,
+        nowMs: FIXTURE_NOW_MS,
+      }).ok,
+    ).toBe(true);
     expect(REQUIRED_COVERAGE_FEEDS).toEqual(['gsLive.bets', 'gsBuilder.bets', 'customerPatterns']);
   });
 
@@ -359,6 +383,7 @@ describe('runDataCommand', () => {
       });
       const freshCovered: SourceCoverageReport = {
         ...freshReport,
+        generatedAt: new Date().toISOString(),
         feeds: freshReport.feeds.map((f) => ({ ...f, coversReportWindow: true })),
       };
       await writeFile(
@@ -414,7 +439,26 @@ describe('runDataCommand', () => {
     expect(text).toContain('gslive-audit-bundle-*.json');
     expect(text).toContain('ppm-bets-*.csv');
     expect(text).toContain('AUDIT_GSBUILDER_DIR');
+    expect(text).toContain('AUDIT_PPM_DIR');
     expect(text).toContain('AUDIT_OUT_DIR');
+  });
+
+  test('warns on the legacy PPM env alias and prefers the canonical name', async () => {
+    const legacy = captureIo();
+    const legacyCode = await runDataCommand(['help'], {
+      env: { AUDIT_GSBUILDER_DIR: '/legacy/ppm' },
+      io: legacy.io,
+    });
+    expect(legacyCode).toBe(0);
+    expect(legacy.err.join('\n')).toContain('AUDIT_GSBUILDER_DIR is deprecated');
+    expect(legacy.err.join('\n')).toContain('AUDIT_PPM_DIR');
+
+    const canonical = captureIo();
+    await runDataCommand(['help'], {
+      env: { AUDIT_PPM_DIR: '/canonical/ppm', AUDIT_GSBUILDER_DIR: '/legacy/ppm' },
+      io: canonical.io,
+    });
+    expect(canonical.err.join('\n')).toContain('Both AUDIT_PPM_DIR and legacy AUDIT_GSBUILDER_DIR');
   });
 
   test('watch --once reports status without rebuilding when no input is newer', async () => {

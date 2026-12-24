@@ -59,6 +59,7 @@ import {
 import { createTunnelSupervisor, shouldAcceptChat } from './src/bot/tunnel-supervisor.ts';
 import { broadcastMiniAppEvent, startMiniAppServer } from './src/bot/webapp.ts';
 import { installCrashGuard, safeHandler } from './src/core/crash-guard.ts';
+import { resolvePpmDirEnv } from './src/core/env-aliases.ts';
 import {
   buildLoopbackOrigin,
   DEFAULT_MINIAPP_HOST,
@@ -317,10 +318,7 @@ async function main(): Promise<void> {
   const dataDir = process.env.AUDIT_DATA_DIR?.trim() || 'C:\\Users\\bobby\\Downloads';
   const outDir =
     process.env.AUDIT_OUT_DIR?.trim() || join(import.meta.dirname, 'reports', 'audit', 'latest');
-  const ppmDir =
-    process.env.AUDIT_GSBUILDER_DIR?.trim() ||
-    process.env.AUDIT_PPM_DIR?.trim() ||
-    join(import.meta.dirname, 'data', 'ppm');
+  const ppmDir = resolvePpmDirEnv(process.env).dir || join(import.meta.dirname, 'data', 'ppm');
   const f402Dir =
     process.env.AUDIT_FANTASY402_DIR?.trim() ||
     process.env.FANTASY402_DIR?.trim() ||

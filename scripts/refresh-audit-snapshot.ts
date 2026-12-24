@@ -10,7 +10,7 @@
  * Options:
  *   --data-dir <path>        gsLive export directory (default: AUDIT_DATA_DIR, else first candidate with inputs)
  *   --out-dir <path>         Report output directory (default: reports/audit/latest)
- *   --ppm-dir <path>         gsBuilder/PPM directory (default: AUDIT_GSBUILDER_DIR / AUDIT_PPM_DIR / data/ppm)
+ *   --ppm-dir <path>         gsBuilder/PPM directory (default: AUDIT_PPM_DIR, legacy AUDIT_GSBUILDER_DIR, data/ppm)
  *   --f402-dir <path>        Fantasy402 directory (default: AUDIT_FANTASY402_DIR / FANTASY402_DIR / data/fantasy402)
  *   --strict-ppm             Exit non-zero if any tracked PPM metric differs from the previous snapshot
  *   --json                   Print machine-readable JSON instead of human text
@@ -24,6 +24,7 @@ import { createAuditOptions } from '../src/audit/config.ts';
 import { snapshotPreviousRunSummary } from '../src/audit/run-summary-diff.ts';
 import { runAudit } from '../src/audit/run.ts';
 import { isPlainRecord } from '../src/core/coerce.ts';
+import { ppmDirEnvWarning, resolvePpmDirEnv } from '../src/core/env-aliases.ts';
 import { elapsedMsSince, startMonotonicTimer } from '../src/core/monotonic-timer.ts';
 
 export const PPM_PRESERVATION_FIELDS = [
@@ -194,8 +195,7 @@ export async function refreshAuditSnapshot(
   const outDir = resolve(options.outDir ?? join(rootDir, 'reports', 'audit', 'latest'));
   const ppmDirRaw =
     options.ppmDir ??
-    env.AUDIT_GSBUILDER_DIR?.trim() ??
-    env.AUDIT_PPM_DIR?.trim() ??
+    resolvePpmDirEnv(env).dir ??
     (existsSync(join(rootDir, 'data', 'ppm')) ? join(rootDir, 'data', 'ppm') : undefined);
   const f402DirRaw =
     options.f402Dir ??
@@ -309,7 +309,7 @@ export function refreshHelpText(): string {
     'Options:',
     '  --data-dir <path>   gsLive export directory (default: AUDIT_DATA_DIR, else first candidate with inputs)',
     '  --out-dir <path>    Report output directory (default: reports/audit/latest)',
-    '  --ppm-dir <path>    gsBuilder/PPM directory (default: AUDIT_GSBUILDER_DIR / AUDIT_PPM_DIR / data/ppm)',
+    '  --ppm-dir <path>    gsBuilder/PPM directory (default: AUDIT_PPM_DIR, legacy AUDIT_GSBUILDER_DIR, data/ppm)',
     '  --f402-dir <path>   Fantasy402 directory (default: AUDIT_FANTASY402_DIR / FANTASY402_DIR / data/fantasy402)',
     '  --strict-ppm        Exit non-zero if any tracked PPM metric differs from the previous snapshot',
     '  --json              Print machine-readable JSON',
@@ -347,6 +347,8 @@ export async function runRefreshAuditSnapshot(
     return 0;
   }
   const cwd = options.cwd ?? process.cwd();
+  const envWarning = ppmDirEnvWarning(options.env ?? process.env);
+  if (envWarning) io.err(`warning: ${envWarning}`);
   try {
     const result = await refreshAuditSnapshot({
       dataDir: resolveCliPath(cwd, argValue(argv, '--data-dir')),

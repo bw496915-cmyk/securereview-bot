@@ -7,6 +7,7 @@ import {
   comparePpmSnapshots,
   extractPpmSnapshot,
   resolveRefreshDataDir,
+  runRefreshAuditSnapshot,
 } from './refresh-audit-snapshot.ts';
 
 describe('refresh-audit-snapshot helpers', () => {
@@ -95,5 +96,16 @@ describe('refresh-audit-snapshot helpers', () => {
     } finally {
       await rm(root, { recursive: true, force: true });
     }
+  });
+
+  test('runRefreshAuditSnapshot handles --help without running an audit', async () => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await runRefreshAuditSnapshot(['--help'], {
+      io: { out: (line) => out.push(line), err: (line) => err.push(line) },
+    });
+    expect(code).toBe(0);
+    expect(out.join('\n')).toContain('Usage: bun scripts/refresh-audit-snapshot.ts');
+    expect(err).toEqual([]);
   });
 });

@@ -652,10 +652,15 @@ export async function loadAuditBotStore(outDir: string): Promise<AuditBotStore> 
       join(outDir, 'profiling_legs.json'),
       null,
     ),
-    customerProfilesHarvestRaw: readJsonIfExists<CustomerProfilesHarvestCacheFile | null>(
-      join(outDir, 'customer_profiles_harvest.json'),
-      null,
-    ),
+    customerProfilesHarvestRaw:
+      readJsonIfExists<CustomerProfilesHarvestCacheFile | null>(
+        join(outDir, 'customer-profiles-harvest.json'),
+        null,
+      ) ??
+      readJsonIfExists<CustomerProfilesHarvestCacheFile | null>(
+        join(outDir, 'customer_profiles_harvest.json'),
+        null,
+      ),
     gsLinkage: readCsvIfExists(join(outDir, 'account_linkage.csv')),
   });
   const customerAuditSummary = customerAuditSummaryRaw;
