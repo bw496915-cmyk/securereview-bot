@@ -45,7 +45,8 @@ export function checkGithubPublishToken(
     return {
       ok: true,
       message:
-        'preflight: GITHUB_TOKEN is unset; .npmrc exists, relying on its registry credentials (not inspected)',
+        'preflight: GITHUB_TOKEN is unset; .npmrc exists, relying on its registry credentials (not inspected).' +
+        ' If .npmrc references ${GITHUB_TOKEN}, export it — .npmrc leaves unset variables unresolved.',
     };
   }
   return {
