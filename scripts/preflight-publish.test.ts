@@ -43,4 +43,10 @@ describe('publish preflight token check', () => {
       await rm(root, { recursive: true, force: true });
     }
   });
+
+  test('allows explicit basic-auth mode for scoped bunfig username/password credentials', () => {
+    const result = checkGithubPublishToken({ PUBLISH_AUTH_MODE: 'basic' }, { npmrcPaths: [] });
+    expect(result.ok).toBe(true);
+    expect(result.message).toContain('PUBLISH_AUTH_MODE=basic');
+  });
 });

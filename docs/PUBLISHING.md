@@ -29,6 +29,9 @@ The mock registry was a local HTTP server that logged every request's `method`, 
 | bunfig `token = "$GITHUB_TOKEN"` with env unset + `.npmrc` `_authToken` | `bun publish ./pkg.tgz` | Bun warns about the unset variable, then falls back to `.npmrc` and publishes (`Bearer dummy-token`) |
 | `.npmrc` with default `registry=<mock>` + `_authToken`, `bun pm whoami` | no bunfig | `GET /-/whoami`, `Authorization: Bearer dummy-token` |
 
+| scoped bunfig `username = "alice", password = "s3cret"` | `bun add @scope/nonexistent` and `bun publish ./pkg.tgz` | `Authorization: Basic YWxpY2U6czNjcmV0` (`alice:s3cret`), exit 0 for publish |
+| scoped bunfig URL `"http://alice:p%40ss@127.0.0.1:<port>/"` | `bun add` and `bun publish` | `Authorization: Basic YWxpY2U6cEBzcw==` (`alice:p@ss`, percent-encoding decoded before Basic auth), exit 0 for publish |
+
 ## Runbook when `write:packages` is available
 
 1. Add the scope (interactive, token owner only):
@@ -113,6 +116,10 @@ permanently point the default registry at GitHub Packages just for `whoami`.
 The token preflight (`scripts/preflight-publish.ts`) accepts either a real `GITHUB_TOKEN` or the
 presence of an `.npmrc` credential file without reading or printing its contents. A missing token
 and a missing `.npmrc` still exits `1` before any network call.
+For scoped bunfig `username`/`password` credentials, run the preflight with
+`PUBLISH_AUTH_MODE=basic` set in the shell; this skips the GITHUB_TOKEN requirement without
+inspecting the credential file. Basic auth is a working Bun transport, but GitHub Packages token
+auth is the path verified for this package.
 
 ## Bun install docs quirks that affect consumers / CI
 

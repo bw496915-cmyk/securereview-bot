@@ -38,6 +38,13 @@ export function checkGithubPublishToken(
   if (token && token !== '$GITHUB_TOKEN' && !token.startsWith('$') && token.length >= 10) {
     return { ok: true, message: 'preflight: GITHUB_TOKEN is present' };
   }
+  const authMode = resolvedEnv.PUBLISH_AUTH_MODE?.trim().toLowerCase();
+  if (authMode === 'basic' || authMode === 'npmrc') {
+    return {
+      ok: true,
+      message: `preflight: PUBLISH_AUTH_MODE=${authMode}; relying on registry credentials configured in bunfig/.npmrc`,
+    };
+  }
   const npmrc = (options.npmrcPaths ?? defaultNpmrcPaths(resolvedEnv)).find((path) =>
     existsSync(path),
   );
@@ -57,6 +64,7 @@ export function checkGithubPublishToken(
       '  Then: $env:GITHUB_TOKEN = (gh auth token)   # PowerShell\n' +
       '  Or:   export GITHUB_TOKEN=$(gh auth token)  # bash\n' +
       '  Or use a .npmrc with //npm.pkg.github.com/:_authToken=...\n' +
+      '  Or set PUBLISH_AUTH_MODE=basic when using [install.scopes] username/password in bunfig.\n' +
       '  Confirm the token includes the write:packages scope before publishing.',
   };
 }
