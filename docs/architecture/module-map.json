@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 6514425
+        "bytes": 6516159
       }
     },
     "metafileEdgeSummary": {
@@ -10600,7 +10600,7 @@
       "path": "src/audit/fantasy402.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 494,
+      "lineCount": 537,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -10630,7 +10630,7 @@
       "path": "src/audit/fantasy402.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1435,
+      "lineCount": 1449,
       "isTest": false,
       "exportNames": [
         "CROSS_DOMAIN_CONNECTION_COLUMNS",
@@ -10834,7 +10834,7 @@
       "fanIn": 15,
       "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 117309,
+      "bundledBytes": 119043,
       "metafileStaticDeps": [
         "src/audit/atomic-write",
         "src/audit/csv",

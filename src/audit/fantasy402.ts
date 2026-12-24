@@ -1268,39 +1268,53 @@ export async function fetchFantasy402Bundle(
     ...cloudflareAccessHeadersFromEnv(env),
   };
 
+  const expectedOrigin = new URL(baseUrl).origin;
+
   const getJson = async (path: string): Promise<Record<string, unknown>> => {
-    const res = await fetchImpl(baseUrl + path, {
-      method: 'GET',
-      headers,
-      redirect: 'manual',
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (res.status === 429) {
-      const retryAfterMs = parseRetryAfterMs(res.headers.get('retry-after'));
-      await res.text().catch(() => '');
-      throw new UpstreamRateLimitError(path, retryAfterMs);
+    let targetUrl = baseUrl + path;
+    for (let hop = 0; hop <= 2; hop += 1) {
+      const res = await fetchImpl(targetUrl, {
+        method: 'GET',
+        headers,
+        redirect: 'manual',
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (res.status === 429) {
+        const retryAfterMs = parseRetryAfterMs(res.headers.get('retry-after'));
+        await res.text().catch(() => '');
+        throw new UpstreamRateLimitError(path, retryAfterMs);
+      }
+      if (res.status >= 300 && res.status < 400) {
+        const loc = res.headers.get('location')?.trim();
+        await res.text().catch(() => '');
+        if (loc && hop < 2) {
+          const next = new URL(loc, targetUrl);
+          if (next.origin === expectedOrigin && !next.pathname.startsWith('/cdn-cgi/access')) {
+            targetUrl = next.toString();
+            continue;
+          }
+        }
+        throw new Error(
+          `Fantasy402 bridge ${path} failed (HTTP ${res.status}, redirect/Access login response)`,
+        );
+      }
+      const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
+      const text = await res.text();
+      if (!res.ok || contentType.includes('text/html') || text.trimStart().startsWith('<')) {
+        throw new Error(
+          `Fantasy402 bridge ${path} failed (HTTP ${res.status}${contentType.includes('text/html') ? ', HTML/Access login response' : ''})`,
+        );
+      }
+      const parsed = JSON.parse(text) as unknown;
+      if (!isRecord(parsed)) throw new Error(`Fantasy402 bridge ${path} returned non-object JSON`);
+      if (parsed.success === false) {
+        throw new Error(
+          `Fantasy402 bridge ${path} returned success=false: ${str(parsed.error, 'unknown error')}`,
+        );
+      }
+      return parsed;
     }
-    if (res.status >= 300 && res.status < 400) {
-      await res.text().catch(() => '');
-      throw new Error(
-        `Fantasy402 bridge ${path} failed (HTTP ${res.status}, redirect/Access login response)`,
-      );
-    }
-    const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
-    const text = await res.text();
-    if (!res.ok || contentType.includes('text/html') || text.trimStart().startsWith('<')) {
-      throw new Error(
-        `Fantasy402 bridge ${path} failed (HTTP ${res.status}${contentType.includes('text/html') ? ', HTML/Access login response' : ''})`,
-      );
-    }
-    const parsed = JSON.parse(text) as unknown;
-    if (!isRecord(parsed)) throw new Error(`Fantasy402 bridge ${path} returned non-object JSON`);
-    if (parsed.success === false) {
-      throw new Error(
-        `Fantasy402 bridge ${path} returned success=false: ${str(parsed.error, 'unknown error')}`,
-      );
-    }
-    return parsed;
+    throw new Error(`Fantasy402 bridge ${path} failed (too many redirects)`);
   };
 
   const { liveWagers, liveBets, kpis } = await Promise.allKeyed({

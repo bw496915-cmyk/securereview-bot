@@ -434,6 +434,51 @@ describe('fantasy402 domain & cross-domain analysis', () => {
     ).rejects.toThrow(/HTTP 302, redirect\/Access login response/);
     expect(redirectInits.every((r) => r === 'manual')).toBe(true);
 
+    // Same-origin 308 API version redirect is followed with redirect: 'manual'
+    const v1Urls: string[] = [];
+    const v1Inits: Array<RequestInit['redirect']> = [];
+    const v1Fetch = ((input: string | URL | Request, init?: RequestInit) => {
+      const url =
+        input instanceof URL ? input.toString() : input instanceof Request ? input.url : input;
+      v1Urls.push(url);
+      v1Inits.push(init?.redirect);
+      if (url === 'https://bridge.example.test/api/live-bets?source=file') {
+        return Promise.resolve(
+          new Response('', {
+            status: 308,
+            headers: { location: '/api/v1/live-bets?source=file' },
+          }),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ success: true, from: url }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+    }) as unknown as typeof fetch;
+    const v1Bundle = await fetchFantasy402Bundle({
+      fetch: v1Fetch,
+      baseUrl: 'https://bridge.example.test',
+    });
+    expect(v1Bundle.liveBets?.from).toBe(
+      'https://bridge.example.test/api/v1/live-bets?source=file',
+    );
+    expect(v1Urls).toContain('https://bridge.example.test/api/v1/live-bets?source=file');
+    expect(v1Inits.every((r) => r === 'manual')).toBe(true);
+
+    // Same-origin /cdn-cgi/access redirect must still fail closed
+    const accessRedirectFetch = (() =>
+      Promise.resolve(
+        new Response('', {
+          status: 302,
+          headers: { location: '/cdn-cgi/access/login' },
+        }),
+      )) as unknown as typeof fetch;
+    await expect(
+      fetchFantasy402Bundle({ fetch: accessRedirectFetch, baseUrl: 'https://bridge.example.test' }),
+    ).rejects.toThrow(/HTTP 302, redirect\/Access login response/);
+
     expect(inspectFantasy402BridgeHealth(bundle)).toEqual({
       degraded: false,
       liveOk: true,

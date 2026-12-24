@@ -241,8 +241,8 @@ _None._
 | `src/audit/domains.ts` | 406 | f:19 · T:2 · K:8 · R:17 (total 46) | 45 / 4 | `APP_BRAND_VIEW`, `AUDIT_DOMAIN_BRANDING`, `DomainBranding` … (+7) |
 | `src/audit/evidence.ts` | 238 | f:2 · I:2 (total 4) | 2 / 3 | — |
 | `src/audit/extra-checks.ts` | 577 | f:12 (total 12) | 3 / 0 | — |
-| `src/audit/fantasy402.test.ts` | 494 | — (total 0) | 0 / 4 | — |
-| `src/audit/fantasy402.ts` | 1435 | f:13 · I:5 · T:7 · K:5 (total 30) | 15 / 6 | — |
+| `src/audit/fantasy402.test.ts` | 537 | — (total 0) | 0 / 4 | — |
+| `src/audit/fantasy402.ts` | 1449 | f:13 · I:5 · T:7 · K:5 (total 30) | 15 / 6 | — |
 | `src/audit/fixed-odds-parlays.test.ts` | 272 | — (total 0) | 0 / 1 | — |
 | `src/audit/fixed-odds-parlays.ts` | 324 | f:4 · I:6 · T:2 (total 12) | 2 / 1 | — |
 | `src/audit/forensics.ts` | 506 | f:3 · I:3 (total 6) | 2 / 4 | — |
