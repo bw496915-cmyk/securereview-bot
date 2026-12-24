@@ -27,8 +27,8 @@ export function handleCodehealthCommand(
       parseMode: 'HTML',
       text:
         '⚙️ <b>Codebase Insights</b>\n' +
-        'Usage: <code>/codehealth</code> [<code>branding</code>|<code>collisions</code>|<code>slow</code>]\n' +
-        'MCP/HTTP/CLI tool: <code>codebase_insights</code> · CLI: <code>bun run codehealth</code>',
+        'Usage: <code>/codehealth</code> [<code>branding</code>|<code>collisions</code>|<code>slow</code>|<code>deps</code>]\n' +
+        'MCP/HTTP/CLI tool: <code>codebase_insights</code> · CLI: <code>bun run codehealth</code> · <code>bun run deps:audit</code>',
     };
   }
 
@@ -47,6 +47,7 @@ export function renderCodehealthHtml(
     '',
     `🧬 <b>Conflicts</b>: exact-def <b>${s.exactDefinitionCollisions}</b> · multi-export <b>${s.multiExportedSymbols}</b> · near-name <b>${s.nearNamePairs}</b> · dup-helpers <b>${s.duplicatedHelperNames}</b>`,
     `🎨 <b>Branding</b>: BOT_* constant conflicts <b>${s.brandingConstantConflicts}</b> · brand-tag collisions <b>${s.brandTagCollisions}</b>`,
+    `📦 <b>Deps</b>: errors <b>${s.depsErrors}</b> · warnings <b>${s.depsWarnings}</b> · ws <b>${s.depsWorkspaces}</b> · catalogs <b>${s.depsCatalogEntries}</b> · pkgs <b>${s.depsLockedPackages}</b>`,
   ];
 
   if (r.section === 'all' || r.section === 'branding') {
@@ -94,13 +95,26 @@ export function renderCodehealthHtml(
     );
   }
 
+  if (r.section === 'all' || r.section === 'deps') {
+    lines.push('', '📦 <b>Dependencies (bun.lock / workspaces / catalogs)</b>');
+    if (!r.deps.available) {
+      lines.push('• No package.json or bun.lock found');
+    } else if (r.deps.findings.length === 0) {
+      lines.push('• Clean (no workspace, catalog, or lockfile findings)');
+    } else {
+      for (const f of r.deps.findings.slice(0, 6)) {
+        lines.push(`• [${esc(f.severity)}:${esc(f.code)}] <code>${esc(f.target)}</code>`);
+      }
+    }
+  }
+
   lines.push(
     '',
     formatTelegramLatencyBlock(
       snapshot ?? getRuntimeTelemetrySnapshot() ?? createEmptyTelemetrySnapshot(),
     ),
     '',
-    `Filter: <code>/codehealth branding</code> · <code>collisions</code> · <code>slow</code>`,
+    `Filter: <code>/codehealth branding</code> · <code>collisions</code> · <code>slow</code> · <code>deps</code>`,
   );
   return lines.join('\n');
 }

@@ -155,6 +155,10 @@ describe('Bun 1.5 production build pipeline (scripts/build.ts)', () => {
             './invalid': 42,
           },
           files: ['index.js'],
+          dependencies: {
+            'shared-lib': 'catalog:',
+            'local-ws': 'workspace:*',
+          },
         }),
       );
       await Bun.write(join(dir, 'index.js'), 'export const ok = true;\n');
@@ -185,6 +189,11 @@ describe('Bun 1.5 production build pipeline (scripts/build.ts)', () => {
       expect(validation.issues.some((i) => i.includes('missing declaration'))).toBe(true);
       expect(validation.issues.some((i) => i.includes('missing-subpath.js'))).toBe(true);
       expect(validation.issues.some((i) => i.includes('exports["./invalid"]'))).toBe(true);
+      expect(validation.unresolvedProtocolSpecifiers).toEqual([
+        'dependencies.local-ws -> workspace:*',
+        'dependencies.shared-lib -> catalog:',
+      ]);
+      expect(validation.issues.some((i) => i.includes('unresolved protocol specifier'))).toBe(true);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

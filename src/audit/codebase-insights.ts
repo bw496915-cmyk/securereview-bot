@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { sha256Hex } from '../core/artifact-provenance.ts';
+import { auditBunDependenciesStaticSync, type DepAuditFinding } from '../core/bun-deps-audit.ts';
 import { isPlainRecord } from '../core/coerce.ts';
 import {
   buildCodebaseInsightsRuntimeBlock,
@@ -14,7 +15,7 @@ import {
   getRuntimeTelemetrySnapshot,
 } from '../core/runtime-telemetry.ts';
 
-export const INSIGHTS_SECTIONS = ['all', 'branding', 'collisions', 'slow'] as const;
+export const INSIGHTS_SECTIONS = ['all', 'branding', 'collisions', 'slow', 'deps'] as const;
 export type InsightsSection = (typeof INSIGHTS_SECTIONS)[number];
 
 export interface CodebaseInsightsOptions {
@@ -118,6 +119,11 @@ export interface CodebaseInsightsResult {
     linearIncludesFindings: number;
     blockingSyncFsFindings: number;
     cookieDomainMutations: number;
+    depsErrors: number;
+    depsWarnings: number;
+    depsWorkspaces: number;
+    depsCatalogEntries: number;
+    depsLockedPackages: number;
   };
   branding: {
     constantConflicts: BrandingConstantConflict[];
@@ -135,6 +141,19 @@ export interface CodebaseInsightsResult {
   slowPatterns: {
     findings: SlowPatternFinding[];
     enhancements: string[];
+  };
+  deps: {
+    available: boolean;
+    lockfileVersion: number | null;
+    configVersion: number | null;
+    bunLockSha256: string | null;
+    bunfigExact: boolean | null;
+    bunfigLinker: string | null;
+    workspacesCount: number;
+    catalogEntriesCount: number;
+    catalogRefsCount: number;
+    lockedPackagesCount: number;
+    findings: DepAuditFinding[];
   };
 }
 
@@ -411,13 +430,44 @@ function assembleInsights(params: {
     options.runtimeSnapshot ?? getRuntimeTelemetrySnapshot() ?? createEmptyTelemetrySnapshot();
   const runtime = buildCodebaseInsightsRuntimeBlock(runtimeSnapshot);
 
+  const hasDepManifest =
+    existsSync(join(rootDir, 'package.json')) || existsSync(join(rootDir, 'bun.lock'));
+  const depAudit = hasDepManifest ? auditBunDependenciesStaticSync(rootDir) : null;
+  const depsBlock: CodebaseInsightsResult['deps'] = depAudit
+    ? {
+        available: true,
+        lockfileVersion: depAudit.lockfile.lockfileVersion,
+        configVersion: depAudit.lockfile.configVersion,
+        bunLockSha256: depAudit.provenance.bunLockSha256,
+        bunfigExact: depAudit.bunfig.exact,
+        bunfigLinker: depAudit.bunfig.linker,
+        workspacesCount: depAudit.workspaces.count,
+        catalogEntriesCount: depAudit.catalogs.totalEntries,
+        catalogRefsCount: depAudit.catalogs.references.length,
+        lockedPackagesCount: depAudit.lockfile.packageCount,
+        findings: depAudit.findings.slice(0, maxFindings),
+      }
+    : {
+        available: false,
+        lockfileVersion: null,
+        configVersion: null,
+        bunLockSha256: null,
+        bunfigExact: null,
+        bunfigLinker: null,
+        workspacesCount: 0,
+        catalogEntriesCount: 0,
+        catalogRefsCount: 0,
+        lockedPackagesCount: 0,
+        findings: [],
+      };
+
   return {
     provenance: {
       moduleMapSha256: sha256Hex(mapBytes),
       bunVersion: Bun.version,
       rootDir,
       heuristicNote:
-        'Collision/helper data from module-map.json; branding-constant and slow-pattern checks run live on src/{bot,audit,core,mcp,tools} source via deterministic heuristics (review before refactoring).',
+        'Collision/helper data from module-map.json; branding-constant, slow-pattern, and Bun.JSONC dependency/workspace/catalog checks run live on source and manifests.',
     },
     runtime,
     section: options.section,
@@ -435,6 +485,11 @@ function assembleInsights(params: {
       linearIncludesFindings: countByRule('linear-includes-in-predicate'),
       blockingSyncFsFindings: countByRule('blocking-sync-fs-in-bot'),
       cookieDomainMutations: countByRule('cookie-domain-mutation'),
+      depsErrors: depAudit?.summary.errors ?? 0,
+      depsWarnings: depAudit?.summary.warnings ?? 0,
+      depsWorkspaces: depAudit?.workspaces.count ?? 0,
+      depsCatalogEntries: depAudit?.catalogs.totalEntries ?? 0,
+      depsLockedPackages: depAudit?.lockfile.packageCount ?? 0,
     },
     branding: {
       constantConflicts: constantConflicts.slice(0, maxFindings),
@@ -463,6 +518,7 @@ function assembleInsights(params: {
         'Use Bun.Glob for arbitrary runtime rootDir scans and literal import.meta.glob for compile-time registries resolved via Bun.build metafile.',
       ],
     },
+    deps: depsBlock,
   };
 }
 
@@ -578,6 +634,7 @@ export function formatCodebaseInsightsText(r: CodebaseInsightsResult): string {
     `Collisions: exact=${s.exactDefinitionCollisions}, case-insensitive=${s.caseInsensitiveCollisions}, multi-exported=${s.multiExportedSymbols}, near-name=${s.nearNamePairs}, dup-helpers=${s.duplicatedHelperNames}`,
     `Branding: constant conflicts=${s.brandingConstantConflicts}, brand-tag collisions=${s.brandTagCollisions}, format-helper groups=${r.branding.duplicatedFormatHelpers.length}`,
     `Slow patterns: serial-await candidates=${s.serialAwaitCandidates} (intentional sequential=${s.intentionalSequentialLoops}), includes-in-predicate=${s.linearIncludesFindings}, sync-fs-in-bot=${s.blockingSyncFsFindings}${s.cookieDomainMutations > 0 ? `, cookie-domain=${s.cookieDomainMutations}` : ''}`,
+    `Dependencies: errors=${s.depsErrors}, warnings=${s.depsWarnings}, workspaces=${s.depsWorkspaces}, catalogs=${s.depsCatalogEntries}, locked-packages=${s.depsLockedPackages}`,
   ];
   if (r.section === 'all' || r.section === 'branding') {
     lines.push('', 'Branding findings:');
@@ -606,6 +663,18 @@ export function formatCodebaseInsightsText(r: CodebaseInsightsResult): string {
     );
     for (const f of slowOnly.slice(0, 10)) {
       lines.push(`  - [${f.rule}] ${f.file}:${f.line} -> ${f.snippet}`);
+    }
+  }
+  if (r.section === 'all' || r.section === 'deps') {
+    lines.push('', 'Dependencies (Bun.JSONC bun.lock / workspaces / catalogs):');
+    if (!r.deps.available) {
+      lines.push('  - No package.json or bun.lock found in rootDir.');
+    } else if (r.deps.findings.length === 0) {
+      lines.push('  - No dependency, workspace, or catalog findings.');
+    } else {
+      for (const f of r.deps.findings.slice(0, 10)) {
+        lines.push(`  - [${f.severity.toUpperCase()}:${f.code}] ${f.target} -> ${f.message}`);
+      }
     }
   }
   return lines.join('\n');

@@ -83,6 +83,7 @@ export interface LibraryPackageValidation {
   referencedFilesChecked: number;
   missingFiles: string[];
   invalidDeclarationSpecifiers: string[];
+  unresolvedProtocolSpecifiers: string[];
   issues: string[];
 }
 
@@ -310,6 +311,7 @@ export async function validateLibraryPackage(
   const issues: string[] = [];
   const missingFiles = new Set<string>();
   const invalidDeclarationSpecifiers = new Set<string>();
+  const unresolvedProtocolSpecifiers = new Set<string>();
   const outputPaths = new Set(libOutputs.map((o) => o.path));
   let aotFirst = false;
   let exportConditions: string[] = [];
@@ -339,6 +341,7 @@ export async function validateLibraryPackage(
       referencedFilesChecked: 0,
       missingFiles: [],
       invalidDeclarationSpecifiers: [],
+      unresolvedProtocolSpecifiers: [],
       issues: ['Missing generated package.json'],
     };
   }
@@ -359,6 +362,7 @@ export async function validateLibraryPackage(
       referencedFilesChecked: 0,
       missingFiles: [],
       invalidDeclarationSpecifiers: [],
+      unresolvedProtocolSpecifiers: [],
       issues,
     };
   }
@@ -411,6 +415,29 @@ export async function validateLibraryPackage(
     }
   }
 
+  for (const depGroup of [
+    'dependencies',
+    'devDependencies',
+    'peerDependencies',
+    'optionalDependencies',
+  ] as const) {
+    const groupValue = pkg[depGroup];
+    if (typeof groupValue !== 'object' || groupValue === null || Array.isArray(groupValue)) {
+      continue;
+    }
+    for (const [depName, spec] of Object.entries(groupValue as Record<string, unknown>)) {
+      if (
+        typeof spec === 'string' &&
+        (spec.startsWith('catalog:') || spec.startsWith('workspace:'))
+      ) {
+        unresolvedProtocolSpecifiers.add(`${depGroup}.${depName} -> ${spec}`);
+        issues.push(
+          `package.json ${depGroup}.${depName} contains unresolved protocol specifier: ${spec}`,
+        );
+      }
+    }
+  }
+
   for (const output of libOutputs) {
     if (output.kind !== 'declaration') continue;
     declarationCount += 1;
@@ -446,6 +473,7 @@ export async function validateLibraryPackage(
     referencedFilesChecked,
     missingFiles: [...missingFiles].sort(),
     invalidDeclarationSpecifiers: [...invalidDeclarationSpecifiers].sort(),
+    unresolvedProtocolSpecifiers: [...unresolvedProtocolSpecifiers].sort(),
     issues,
   };
 }

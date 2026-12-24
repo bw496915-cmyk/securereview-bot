@@ -28,6 +28,10 @@ describe('codebase_insights options, slow scanner, and live repo analysis', () =
     expect(def).toEqual({ ok: true, options: { section: 'all', maxFindings: 20 } });
     const custom = parseCodebaseInsightsOptions({ section: 'slow', maxFindings: 5.7 });
     expect(custom).toEqual({ ok: true, options: { section: 'slow', maxFindings: 5 } });
+    expect(parseCodebaseInsightsOptions({ section: 'deps' })).toEqual({
+      ok: true,
+      options: { section: 'deps', maxFindings: 20 },
+    });
     expect(parseCodebaseInsightsOptions({ section: 'bogus' }).ok).toBe(false);
     expect(parseCodebaseInsightsOptions({ maxFindings: 0 }).ok).toBe(false);
     expect(parseCodebaseInsightsOptions({ maxFindings: 101 }).ok).toBe(false);
@@ -138,6 +142,9 @@ describe('codebase_insights options, slow scanner, and live repo analysis', () =
     expect(r.text.length).toBeLessThan(4096);
     const slow = routeBotMessage('/codehealth slow', store);
     expect(slow.text).toContain('Slow patterns');
+    const deps = routeBotMessage('/codehealth deps', store);
+    expect(deps.text).toContain('Dependencies');
+    expect(deps.text.length).toBeLessThan(4096);
     expect(routeBotMessage('/codehealth nope', store).text).toContain('Usage:');
     expect(handleCodehealthCommand('branding').text).toContain('Branding');
 
@@ -297,6 +304,31 @@ describe('codebase_insights options, slow scanner, and live repo analysis', () =
       await writeFile(join(badRoot, 'src', 'bot', 'bad-cookie.ts'), 'cookie.domain = null;\n');
       const failCheck = await runCodehealthCli(['--check'], badRoot);
       expect(failCheck).toBe(1);
+
+      const depFailRoot = await mkdtemp(join(tmpdir(), 'ci-dep-check-fail-'));
+      tempDirs.push(depFailRoot);
+      await mkdir(join(depFailRoot, 'docs', 'architecture'), { recursive: true });
+      await writeFile(
+        join(depFailRoot, 'docs', 'architecture', 'module-map.json'),
+        JSON.stringify({
+          summary: {
+            exactDefinitionCollisions: 0,
+            caseInsensitiveCollisions: 0,
+            brandTagCollisions: 0,
+          },
+          collisions: {},
+        }),
+      );
+      await writeFile(
+        join(depFailRoot, 'package.json'),
+        JSON.stringify({ name: 'bad-deps', dependencies: { missing: 'catalog:' } }),
+      );
+      await writeFile(
+        join(depFailRoot, 'bun.lock'),
+        '{"lockfileVersion":2,"configVersion":1,"workspaces":{"":{"name":"bad-deps","dependencies":{"missing":"catalog:"}}},"packages":{}}',
+      );
+      const depFailCheck = await runCodehealthCli(['deps', '--check'], depFailRoot);
+      expect(depFailCheck).toBe(1);
     } finally {
       console.log = origLog;
       console.error = origErr;

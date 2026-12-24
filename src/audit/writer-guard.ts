@@ -1,5 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { isPlainRecord } from '../core/coerce.ts';
 import { writeTextAtomic } from './atomic-write.ts';
@@ -46,9 +47,14 @@ export class StaleWriterError extends Error {
   }
 }
 
+function currentModuleDir(): string {
+  const meta = import.meta as { dir?: string; dirname?: string; url?: string };
+  return meta.dir ?? meta.dirname ?? (meta.url ? dirname(fileURLToPath(meta.url)) : process.cwd());
+}
+
 function readGitShortSha(): string {
   try {
-    const repoRoot = resolve(import.meta.dir, '..', '..');
+    const repoRoot = resolve(currentModuleDir(), '..', '..');
     const headPath = join(repoRoot, '.git', 'HEAD');
     const head = readFileSync(headPath, 'utf8').trim();
     if (/^[0-9a-f]{7,40}$/i.test(head)) return head.slice(0, 7);
@@ -68,7 +74,8 @@ function computeProcessBuildTsMs(): number {
     const parsed = Number(envRaw);
     if (Number.isFinite(parsed) && parsed > 0) return Math.trunc(parsed);
   }
-  const inVirtualFs = /^B:\\~BUN/i.test(import.meta.dir) || import.meta.dir.startsWith('/$bunfs');
+  const moduleDir = currentModuleDir();
+  const inVirtualFs = /^B:\\~BUN/i.test(moduleDir) || moduleDir.startsWith('/$bunfs');
   if (inVirtualFs) {
     try {
       return Math.trunc(statSync(process.execPath).mtimeMs);
@@ -86,7 +93,7 @@ function computeProcessBuildTsMs(): number {
   let maxMtime = 0;
   for (const name of coreFiles) {
     try {
-      const mtime = statSync(join(import.meta.dir, name)).mtimeMs;
+      const mtime = statSync(join(moduleDir, name)).mtimeMs;
       if (Number.isFinite(mtime) && mtime > maxMtime) maxMtime = mtime;
     } catch {
       // Ignore missing file during isolated bundling.

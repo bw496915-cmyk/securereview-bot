@@ -27,3 +27,7 @@ fi
 if printf '%s\n' "$STAGED" | grep -qE '^(scripts/build-branding-showcase\.ts|docs/architecture/branding-showcase\.html)$'; then
   bun run brand:map:check
 fi
+
+if printf '%s\n' "$STAGED" | grep -qE '(^|/)(package\.json|bun\.lock|bunfig\.toml|\.bun-version)$'; then
+  bun scripts/audit-deps.ts --check --no-pm
+fi

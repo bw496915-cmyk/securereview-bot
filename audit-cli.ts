@@ -1,5 +1,6 @@
 import { join, resolve } from 'node:path';
 
+import { runAuditDepsCli } from './scripts/audit-deps.ts';
 import { runNewDomainCli } from './scripts/new-domain.ts';
 import {
   formatCodebaseInsightsText,
@@ -112,7 +113,8 @@ export function helpText(): string {
     'Usage: bun audit-cli.ts [options]',
     '       bun audit-cli.ts new-domain <id> [domain options]',
     '       bun audit-cli.ts mcp <status|tools|call|ask|wiki|docs|audit> [options]',
-    '       bun audit-cli.ts codehealth [all|branding|collisions|slow] [--json|--format json] [--max-findings=N] [--check]',
+    '       bun audit-cli.ts codehealth [all|branding|collisions|slow|deps] [--json|--format json] [--max-findings=N] [--check]',
+    '       bun audit-cli.ts deps [--root <dir>] [--json] [--check] [--strict] [--no-pm] [--live-audit]',
     '',
     'Options:',
     '  --data-dir <path>       Directory containing gsLive bets-*.json, mt-meta.json, events-*.json',
@@ -439,7 +441,8 @@ export async function runCodehealthCli(argv: readonly string[], rootDir?: string
         s.caseInsensitiveCollisions > 0 ||
         s.brandingConstantConflicts > 0 ||
         s.brandTagCollisions > 0 ||
-        s.cookieDomainMutations > 0;
+        s.cookieDomainMutations > 0 ||
+        s.depsErrors > 0;
       if (failed) return 1;
     }
     return 0;
@@ -545,6 +548,9 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
   }
   if (command === 'codehealth' || command === 'code-insights' || command === 'insights') {
     return runCodehealthCli(argv.slice(1));
+  }
+  if (command === 'deps' || command === 'deps-audit' || command === 'pm-audit') {
+    return runAuditDepsCli(argv.slice(1));
   }
   if (command === 'rundiff' || command === 'run-diff') {
     return runRunDiffCli(argv.slice(1));

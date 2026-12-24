@@ -21,7 +21,7 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Secret scan (tracked files)
         run: bun run secret:scan
-      - name: Verify 1.5 gate (check, type-aware lint, test --check, build:audit)
+      - name: Verify 1.5 gate (check, type-aware lint, deps:check, test --check, build:audit)
         run: bun run verify:1.5
       - name: Bun 1.5 AOT test lane (excludes known import.meta.glob ?raw/?url AOT gap)
         run: bun run test:aot

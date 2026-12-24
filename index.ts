@@ -108,3 +108,19 @@ export type {
 } from './src/audit/data-completeness.ts';
 export { getEnabledBuildFeatures, isDebugAuditEnabled } from './src/core/build-features.ts';
 export type { BuildFeatureFlagsSnapshot } from './src/core/build-features.ts';
+export {
+  auditBunDependencies,
+  auditBunDependenciesStaticSync,
+  formatBunDependencyAuditText,
+  parseBunfigInstallPolicy,
+  parseBunLockText,
+} from './src/core/bun-deps-audit.ts';
+export type {
+  BunDependencyAuditOptions,
+  BunDependencyAuditReport,
+  BunfigInstallPolicy,
+  CatalogReference,
+  DepAuditFinding,
+  DiscoveredWorkspace,
+  ParsedBunLock,
+} from './src/core/bun-deps-audit.ts';
