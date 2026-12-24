@@ -2,13 +2,18 @@ import { describe, expect, test } from 'bun:test';
 
 import { loadMiniAppFixtureStore } from '../test-support/test-store.ts';
 import {
+  createApiGuard,
   createRateLimiter,
   encodeApiKeyBytes,
   extractHeaderApiKey,
   parseTrustedProxyHeader,
   verifyApiKey,
 } from './api-guard.ts';
-import { startMiniAppServer } from './webapp.ts';
+import {
+  createMiniAppFetchHandler,
+  resolveConfiguredCorsOrigin,
+  startMiniAppServer,
+} from './webapp.ts';
 
 const baseCallbacks = {
   getWatchlist: () => [],
@@ -130,5 +135,76 @@ describe('API guard (constant-time auth + bounded monotonic rate limiter)', () =
     } finally {
       await server.stop(true);
     }
+  });
+});
+
+describe('fail-closed Mini App auth, CORS default and error hygiene', () => {
+  test('missing API key denies guarded routes unless allowUnauthenticated is explicit', async () => {
+    const store = await loadMiniAppFixtureStore();
+    const handler = createMiniAppFetchHandler({ getStore: () => store, ...baseCallbacks });
+
+    const denied = await handler(new Request('http://localhost/api/summary'));
+    expect(denied.status).toBe(503);
+    expect(denied.headers.get('cache-control')).toBe('no-store');
+    expect(((await denied.json()) as { error: string }).error).toBe(
+      'Mini App API key not configured',
+    );
+    expect((await handler(new Request('http://localhost/api/connections'))).status).toBe(503);
+    // The static shell stays public so the Mini App can explain/supply a key.
+    expect((await handler(new Request('http://localhost/'))).status).toBe(200);
+
+    const optIn = createMiniAppFetchHandler({
+      allowUnauthenticated: true,
+      getStore: () => store,
+      ...baseCallbacks,
+    });
+    expect((await optIn(new Request('http://localhost/api/summary'))).status).toBe(200);
+  });
+
+  test('createApiGuard fails closed for an empty or whitespace key', async () => {
+    const server = undefined as unknown as Bun.Server<undefined>;
+    const req = new Request('http://localhost/api/test') as unknown as Bun.BunRequest<'/api/test'>;
+
+    for (const apiKey of ['', '   ']) {
+      const closed = createApiGuard({ apiKey, onError: () => {} });
+      const denied = await closed.withApiGuard(() => new Response('ok'))(req, server);
+      expect(denied.status).toBe(503);
+      expect(((await denied.json()) as { error: string }).error).toBe(
+        'Mini App API key not configured',
+      );
+    }
+
+    const opened = createApiGuard({ apiKey: '', allowUnauthenticated: true });
+    const allowed = await opened.withApiGuard(() => new Response('ok'))(req, server);
+    expect(allowed.status).toBe(200);
+  });
+
+  test('CORS origin is only emitted when explicitly configured and errors are not reflected', async () => {
+    expect(resolveConfiguredCorsOrigin(undefined)).toBeNull();
+    expect(resolveConfiguredCorsOrigin('')).toBeNull();
+    expect(resolveConfiguredCorsOrigin('*')).toBeNull();
+    expect(resolveConfiguredCorsOrigin('not a url')).toBeNull();
+    expect(resolveConfiguredCorsOrigin('https://app.example.com/path?x=1')).toBe(
+      'https://app.example.com',
+    );
+
+    let captured: unknown;
+    const guard = createApiGuard({
+      apiKey: '',
+      allowUnauthenticated: true,
+      corsHeaders: { 'access-control-allow-origin': 'https://app.example.com' },
+      onError: (error) => {
+        captured = error;
+      },
+    });
+    const server = undefined as unknown as Bun.Server<undefined>;
+    const req = new Request('http://localhost/api/test') as unknown as Bun.BunRequest<'/api/test'>;
+    const res = await guard.withApiGuard(() => {
+      throw new Error('sensitive token=abc');
+    })(req, server);
+    expect(res.status).toBe(500);
+    expect(res.headers.get('access-control-allow-origin')).toBe('https://app.example.com');
+    expect(((await res.json()) as { error: string }).error).toBe('Internal Server Error');
+    expect((captured as Error).message).toBe('sensitive token=abc');
   });
 });

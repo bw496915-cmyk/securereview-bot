@@ -447,6 +447,7 @@ describe('Telegram audit bot & Mini App', () => {
       const store = await loadTestStore();
       let watched = ['TOWN111'];
       const handler = createMiniAppFetchHandler({
+        allowUnauthenticated: true,
         getStore: () => store,
         getWatchlist: () => watched,
         addWatch: (id) => {
@@ -473,10 +474,16 @@ describe('Telegram audit bot & Mini App', () => {
         loadedAt: string;
         updatedAt: string;
         ppmDossiers: number;
+        stale: boolean;
+        dataStatus: 'fresh' | 'missing' | 'stale';
+        freshness: { coherent: boolean };
       };
       expect(healthJson.ok).toBe(true);
       expect(healthJson.updatedAt).toBeTruthy();
       expect(healthJson.loadedAt).toBeTruthy();
+      expect(typeof healthJson.stale).toBe('boolean');
+      expect(['fresh', 'missing', 'stale']).toContain(healthJson.dataStatus);
+      expect(typeof healthJson.freshness.coherent).toBe('boolean');
 
       const domainsRes = await handler(new Request('http://localhost/api/domains'));
       expect(domainsRes.status).toBe(200);

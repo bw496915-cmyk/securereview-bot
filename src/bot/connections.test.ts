@@ -36,6 +36,7 @@ describe('Mini App connection registry and live WebSocket stream', () => {
       port: 0,
       hostname: '127.0.0.1',
       apiKey: '',
+      allowUnauthenticated: true,
       getStore: () => store,
       getWatchlist: () => [],
       addWatch: () => Promise.resolve([]),
@@ -94,6 +95,7 @@ describe('Mini App connection registry and live WebSocket stream', () => {
       port: 0,
       hostname: '127.0.0.1',
       apiKey: '',
+      allowUnauthenticated: true,
       getStore: () => store,
       getWatchlist: () => watched,
       addWatch: (id) => {

@@ -1,0 +1,42 @@
+---
+name: securebot-safe-change
+description: Use when changing, reviewing, or checking SecureBot in its own workspace. Covers safety boundaries for the audit bot, Mini App, MCP tools, and sensitive customer data; routine status stays static and local.
+---
+
+# SecureBot safe change
+
+Read `README.md` and `AGENTS.md` first. SecureBot is a Bun-native sportsbook
+audit engine with a Telegram poller, Mini App, live-data integrations, and
+read-only audit tools. It handles sensitive customer and wager data.
+
+## Before editing
+
+1. Check `git status` and preserve existing local changes.
+2. Identify whether the change touches auth, route registration, MCP tools,
+   live-network refreshes, report/export data, or persisted customer state.
+3. Keep `.env`, `data/`, `reports/`, and secret/key/session files out of output.
+   Inspect `.env.example` only for variable names or placeholders.
+
+## Safety
+
+- Do not start the bot, poller, Mini App, or tunnel during checks. Avoid
+  `bun run bot`, `start`, `dev`, `bot:automation`, `bot:configure`, and
+  `bot:avatar`.
+- Do not call live audit/probe/refresh/publish/MCP paths or read customer data
+  unless the user explicitly authorizes that operation.
+- Keep API key authentication, the Mini App MCP read-only allowlist, loopback
+  default, SSRF helper guards, and dotenv ignore rules intact. They can be
+  removed accidentally by a refactor.
+- Routine status uses the default workspace's `project_status` static checks:
+  no network, no service startup, no `.env` value reads.
+- Do not run `bun run verify` from routine status or preflight. Run it only on
+  explicit request; it writes gitignored coverage/dist artifacts and executes
+  the full test/build gate.
+
+## Validation
+
+- Focused safe checks, when relevant: `bun test <specific-test-file>` (some
+  tests can start loopback fixtures; avoid if that is not desired).
+- Explicit full gate: `bun run verify` from this directory (or the default
+  workspace's explicit `verify_project` for `securebot`).
+- Never delete a recorded verification/probe history file as part of validation.

@@ -1,3 +1,4 @@
+import { computeSnapshotFreshness } from '../audit/freshness.ts';
 import { classifySharedIp, isKnownRelayOrCgnatIp } from '../audit/linkage.ts';
 import type { AuditBotStore } from '../bot/store.ts';
 import { toFiniteNumber as num } from '../core/coerce.ts';
@@ -252,6 +253,26 @@ export async function queryConnectionHealth(
     typeof runSummary.reconciliationGateReason === 'string'
       ? runSummary.reconciliationGateReason
       : null;
+
+  // Local snapshot freshness: missing or expired reports make the health verdict
+  // degraded even when no Cloudflare/bridge/oracle findings are available.
+  const runSummaryPresent = Object.keys(runSummary).length > 0;
+  const reportGeneratedAt =
+    typeof runSummary.generatedAt === 'string' && runSummary.generatedAt.trim()
+      ? runSummary.generatedAt
+      : null;
+  const localUpdatedAt = store.snapshotUpdatedAt ?? reportGeneratedAt;
+  const localUpdatedMs = localUpdatedAt ? Date.parse(localUpdatedAt) : Number.NaN;
+  const localSnapshotAgeSec = Number.isFinite(localUpdatedMs)
+    ? Math.max(0, Math.round((Date.now() - localUpdatedMs) / 1000))
+    : null;
+  const localSnapshotThresholdSec = 1800;
+  const localSnapshotMissing = !runSummaryPresent;
+  const localSnapshotStale =
+    runSummaryPresent &&
+    localSnapshotAgeSec !== null &&
+    localSnapshotAgeSec > localSnapshotThresholdSec;
+  const diskFreshness = computeSnapshotFreshness(store.outDir);
   const connectionGeneratedAt = report?.summary.generatedAt ?? null;
   const connectionGeneratedMs = connectionGeneratedAt
     ? Date.parse(connectionGeneratedAt)
@@ -262,6 +283,15 @@ export async function queryConnectionHealth(
   const connectionStale = !live && connectionAgeSec !== null && connectionAgeSec > 6 * 3600;
 
   const warnings: string[] = [];
+  if (localSnapshotMissing) {
+    warnings.push(
+      'Local report snapshot is missing (reports/audit/latest/run_summary.json not loaded) — run the audit pipeline/refresh before trusting dashboard or bot data.',
+    );
+  } else if (localSnapshotStale) {
+    warnings.push(
+      `Local report snapshot is stale (${localSnapshotAgeSec}s old; updated ${localUpdatedAt}; threshold ${localSnapshotThresholdSec}s). Re-run the audit refresh.`,
+    );
+  }
   if (gatePassed === false) {
     warnings.push(
       `Local report reconciliation gate failed: ${gateReason ?? 'mismatches detected'} (run_summary.json).`,
@@ -303,6 +333,8 @@ export async function queryConnectionHealth(
     oracleCoverageLow ||
     f402VolumeMismatches > 0 ||
     gatePassed === false ||
+    localSnapshotMissing ||
+    localSnapshotStale ||
     connectionStale ||
     Boolean(store.customerAuditSummary?.customerPatternsStale)
   ) {
@@ -313,6 +345,15 @@ export async function queryConnectionHealth(
     verdict,
     verdictReasons: warnings.slice(0, 10),
     localReconciliation: { passed: gatePassed, reason: gateReason },
+    localSnapshotFreshness: {
+      present: runSummaryPresent,
+      updatedAt: localUpdatedAt,
+      ageSec: localSnapshotAgeSec,
+      thresholdSec: localSnapshotThresholdSec,
+      stale: localSnapshotStale,
+      missing: localSnapshotMissing,
+      disk: diskFreshness,
+    },
     bridge: {
       jobsOk: bridgeJobsOk,
       jobsTotal: bridgeJobsTotal,

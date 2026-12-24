@@ -123,6 +123,7 @@ describe('audit policy presets, precedence, and simulation', () => {
     expect(() => queryAuditPolicy(store, { profile: 'nope' })).toThrow('Unknown audit policy');
 
     const handler = createMiniAppFetchHandler({
+      allowUnauthenticated: true,
       getStore: () => store,
       getWatchlist: () => [],
       addWatch: (id) => Promise.resolve([id]),
@@ -143,6 +144,7 @@ describe('audit policy presets, precedence, and simulation', () => {
     expect((await new Bun.Image(icon.bytes).metadata()).width).toBe(128);
     const store = await policyStore();
     const handler = createMiniAppFetchHandler({
+      allowUnauthenticated: true,
       getStore: () => store,
       getWatchlist: () => [],
       addWatch: (id) => Promise.resolve([id]),

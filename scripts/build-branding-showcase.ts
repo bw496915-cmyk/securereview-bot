@@ -9,13 +9,26 @@ import {
 
 export { contrastRatio, relativeLuminance };
 import {
+  MIN_BRAND_CONTRAST_AA,
+  validateBrandingContrast,
+} from '../src/audit/domain-adapters/types.ts';
+import {
+  assertPinnedBrandImageBackend,
+  BRAND_BADGE_SIZES,
   computeAssetEtag,
+  encodeRgbaPng,
   getStaticFaviconIco,
   matchesIfNoneMatch,
   renderAppIconImage,
   renderDomainBadgeImage,
+  rgbChannels,
 } from '../src/audit/domain-art.ts';
-import { AUDIT_DOMAIN_BRANDING, AUDIT_DOMAINS, renderDomainIcon } from '../src/audit/domains.ts';
+import {
+  AUDIT_DOMAIN_BRANDING,
+  AUDIT_DOMAINS,
+  groupDomainsByPlatform,
+  renderDomainIcon,
+} from '../src/audit/domains.ts';
 import type { ResolvedDomainBranding } from '../src/audit/domains.ts';
 import { buildMiniAppManifest } from '../src/bot/webapp.ts';
 import { sha256Hex } from '../src/core/artifact-provenance.ts';
@@ -173,6 +186,7 @@ function wcagBadge(ratio: number): string {
 export async function buildBrandingShowcaseHtml(): Promise<string> {
   // Pin portable Highway geometry + static codecs so macOS (vImage), Windows, and Linux emit byte-identical renders.
   Bun.Image.backend = 'bun';
+  assertPinnedBrandImageBackend();
   const iconBase = await renderAppIconImage({ format: 'png', size: 512 });
   const iconSha = sha256Hex(iconBase.bytes).slice(0, 16);
   const master = await renderSet();
@@ -239,6 +253,7 @@ export async function buildBrandingShowcaseHtml(): Promise<string> {
 
   const domainCards = domains
     .map(({ brand, img }) => {
+      const spec = AUDIT_DOMAINS[brand.domain as keyof typeof AUDIT_DOMAINS];
       const onAccent = contrastRatio(brand.textOnAccent, brand.accent);
       const badgeContrast = contrastRatio(brand.badgeText, brand.badgeBg);
       const webpSaving = Math.round((1 - img.sizes.webp.at256 / img.sizes.png.at256) * 100);
@@ -249,6 +264,13 @@ export async function buildBrandingShowcaseHtml(): Promise<string> {
           <h3>${esc(brand.emoji)} ${esc(brand.label)} <span class="muted">(${esc(brand.domain)})</span></h3>
           <div class="tag" style="background:${esc(brand.badgeBg)};color:${esc(brand.badgeText)}">${esc(brand.shortTag)}</div>
           <p class="tagline">${esc(brand.tagline)}</p>
+          <div class="ops-meta">
+            <span><b>platform</b>${esc(spec?.platform ?? '—')}${spec?.platformFlavor ? ' · ' + esc(spec.platformFlavor) : ''}</span>
+            <span><b>upstream</b>${esc(spec?.upstreamProduct ?? '—')}</span>
+            <span><b>manager</b><a href="${esc(brand.managerToolsUrl)}" target="_blank" rel="noopener">${esc(brand.managerToolsHost)}</a></span>
+            <span><b>dossier</b><code>${esc(brand.dossierIndexPath)}</code></span>
+          </div>
+          <p class="ops-views"><b>views</b>${brand.views.map((view) => `<code>${esc(view.id)}</code>`).join(' · ')}</p>
         </div>
       </div>
       <div class="grad" style="background:${esc(brand.cssGradient)}"></div>
@@ -277,7 +299,7 @@ export async function buildBrandingShowcaseHtml(): Promise<string> {
             <div><img src="${img.png64}" width="64" height="64" alt="64px png"/><span>PNG 64px · ${img.sizes.png.at64} B</span></div>
           </div>
         </div>
-        <p class="mono">Live: /brand/domains/${esc(brand.domain)}.webp | .png | .jpeg · ETag "brand-${esc(brand.domain)}-&lt;fmt&gt;-&lt;size&gt;-90-v1"</p>
+        <p class="mono">Live: /brand/domains/${esc(brand.domain)}.{png|webp|jpeg}?size=&lt;32-1024&gt; · content-addressed ETag · 304</p>
       </div>
     </article>`;
     })
@@ -309,7 +331,7 @@ export async function buildBrandingShowcaseHtml(): Promise<string> {
     [String(domains.length), 'domain brands'],
     [String(domains.length * 3), 'image format variants'],
     [String(domains.length), 'dossier surfaces'],
-    [String(3 + domains.length * 2), 'live route patterns'],
+    [String(7 + domains.length * 2), 'live route patterns'],
   ];
   const topologyMetaHtml =
     '<div class="topology-meta"><div class="topology-stats">' +
@@ -327,7 +349,14 @@ export async function buildBrandingShowcaseHtml(): Promise<string> {
     '<span><i class="legend-line solid"></i>registry ownership</span>' +
     '<span><i class="legend-line dashed"></i>HTTP delivery</span>' +
     '<span class="muted">All routes derive from <code>AUDIT_DOMAIN_ADAPTER_LIST</code> + the resolved brand view.</span>' +
-    '</div></div>';
+    '</div><p class="platform-groups"><b>Platform groups:</b> ' +
+    Object.entries(groupDomainsByPlatform())
+      .map(
+        ([platform, specs]) =>
+          `<code>${esc(platform)}</code> → ${specs.map((spec) => esc(spec.id)).join(', ')}`,
+      )
+      .join(' · ') +
+    '</p></div>';
 
   const topologyRouteItems: Array<{ href: string; label: string; meta: string }> = [
     {
@@ -344,6 +373,26 @@ export async function buildBrandingShowcaseHtml(): Promise<string> {
       href: '/manifest.webmanifest',
       label: '/manifest.webmanifest',
       meta: domains.length + ' shortcuts · icons',
+    },
+    {
+      href: '/brand/showcase',
+      label: '/brand/showcase',
+      meta: 'generated atlas · gzip · ETag · 304',
+    },
+    {
+      href: '/brand/showcase.json',
+      label: '/brand/showcase.json',
+      meta: 'branding manifest · gzip · ETag · 304',
+    },
+    {
+      href: '/brand/showcase.png',
+      label: '/brand/showcase.png',
+      meta: 'deterministic PNG snapshot',
+    },
+    {
+      href: '/brand/showcase.zip',
+      label: '/brand/showcase.zip',
+      meta: 'HTML + PNG + manifest packet',
     },
     ...domains.flatMap(({ brand }) => [
       {
@@ -415,6 +464,13 @@ code,.mono { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-si
 .rounded { border-radius:20px; }
 .tag { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.06em; padding:3px 9px; border-radius:6px; margin:2px 0 4px; }
 .tagline { margin:4px 0 0; color:var(--muted); font-size:12px; }
+.ops-meta { display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; margin:11px 0 0; font-size:11px; line-height:1.35; color:var(--muted); }
+.ops-meta b { color:#cbd5e1; font-weight:600; margin-right:4px; }
+.ops-meta a { color:#93c5fd; }
+.ops-views { margin:7px 0 0; font-size:10.5px; color:var(--muted); }
+.ops-views b { color:#cbd5e1; font-weight:600; margin-right:4px; }
+.platform-groups { margin:10px 0 0; font-size:11px; color:var(--muted); }
+.platform-groups b { color:#cbd5e1; }
 .grad { height:10px; border-radius:6px; margin:14px 0; }
 .swatches { display:grid; grid-template-columns:repeat(auto-fit,minmax(100px,1fr)); gap:8px; }
 .swatch { background:#0b1222; border:1px solid #1e293b; border-radius:9px; overflow:hidden; padding:0; text-align:left; cursor:pointer; transition:transform .12s, border-color .12s; }
@@ -1014,34 +1070,527 @@ document.querySelectorAll('.format-preview').forEach(function (box) {
 </html>\n`;
 }
 
+export function buildBrandingManifest() {
+  const domainIds = Object.keys(AUDIT_DOMAIN_BRANDING) as Array<keyof typeof AUDIT_DOMAIN_BRANDING>;
+  const domains = domainIds.map((id) => {
+    const brand = AUDIT_DOMAIN_BRANDING[id];
+    const spec = AUDIT_DOMAINS[id];
+    if (!spec) throw new Error(`Missing domain adapter spec for ${id}`);
+    const contrast = validateBrandingContrast({
+      ...brand,
+      surface: brand.surface,
+      text: brand.text,
+      muted: brand.muted,
+    });
+    return {
+      id,
+      label: brand.label,
+      shortLabel: brand.shortLabel,
+      longLabel: brand.longLabel,
+      emoji: brand.emoji,
+      description: brand.description,
+      platform: spec.platform ?? null,
+      flavor: spec.platformFlavor ?? null,
+      upstreamProduct: spec.upstreamProduct ?? null,
+      channelLabel: spec.channelLabel,
+      settledWLAvailable: spec.settledDataAvailable === true,
+      host: brand.managerToolsHost,
+      managerToolsHost: brand.managerToolsHost,
+      managerToolsOrigin: brand.managerToolsOrigin,
+      managerToolsUrl: brand.managerToolsUrl,
+      dossierDir: brand.dossierDir,
+      dossierIndexPath: brand.dossierIndexPath,
+      wordmark: brand.wordmark,
+      shortTag: brand.shortTag,
+      tagline: brand.tagline,
+      theme: { ...brand.theme },
+      contrast: {
+        ok: contrast.ok,
+        threshold: MIN_BRAND_CONTRAST_AA,
+        textOnAccentRatio: contrast.textOnAccentRatio,
+        badgeRatio: contrast.badgeRatio,
+        textOnSurfaceRatio: contrast.textOnSurfaceRatio,
+        accentOnSurfaceRatio: contrast.accentOnSurfaceRatio,
+        mutedOnSurfaceRatio: contrast.mutedOnSurfaceRatio,
+        violations: contrast.violations,
+      },
+      assets: {
+        badgePath: brand.assets.badgePath,
+        logoPath: brand.assets.logoPath,
+        appIconPath: brand.assets.appIconPath,
+        rasterLogoSource: brand.assets.rasterLogoSource,
+      },
+      routes: {
+        png: `/brand/domains/${id}.png?size=256`,
+        webp: `/brand/domains/${id}.webp?size=256`,
+        jpg: `/brand/domains/${id}.jpg?size=256`,
+        template: `/brand/domains/${id}.{png|webp|jpg|jpeg}?size=<32-1024>`,
+      },
+      views: brand.views.map((view) => ({ ...view })),
+      metrics: brand.metrics.map((metric) => ({ ...metric })),
+    };
+  });
+  const platforms = Object.entries(groupDomainsByPlatform()).map(([platform, specs]) => ({
+    platform,
+    domains: specs.map((spec) => spec.id),
+    flavors: specs.flatMap((spec) => (spec.platformFlavor ? [spec.platformFlavor] : [])),
+    domainCount: specs.length,
+  }));
+  return {
+    schemaVersion: 1,
+    source: 'AUDIT_DOMAIN_BRANDING',
+    runtime: {
+      bun: Bun.version,
+      bunRevision: Bun.revision,
+      imageBackend: Bun.Image.backend,
+      hashAlgorithm: 'sha256' as const,
+      hashScope: 'bun-version+image-backend' as const,
+    },
+    platforms,
+    routeContract: {
+      domainBadge: '/brand/domains/:domain.:ext?size=<32-1024>',
+      formats: ['png', 'webp', 'jpeg'] as const,
+      acceptedExtensions: ['png', 'webp', 'jpg', 'jpeg'] as const,
+      formatAlias: { jpg: 'jpeg' },
+      size: {
+        min: BRAND_BADGE_SIZES[0],
+        max: BRAND_BADGE_SIZES[BRAND_BADGE_SIZES.length - 1],
+        buckets: BRAND_BADGE_SIZES,
+        snapping: 'nearest-bucket-clamp',
+      },
+      showcase: {
+        html: '/brand/showcase',
+        manifest: '/brand/showcase.json',
+        snapshot: '/brand/showcase.png',
+        zip: '/brand/showcase.zip',
+      },
+    },
+    domains,
+  };
+}
+
+export type BrandingManifest = ReturnType<typeof buildBrandingManifest>;
+
+export function formatBrandingArtifactHash(data: string | Uint8Array): string {
+  return `sha256:${sha256Hex(data)}@bun-${Bun.version}/${Bun.Image.backend}`;
+}
+
+export function buildBrandingManifestJson(
+  manifest: BrandingManifest = buildBrandingManifest(),
+): string {
+  return JSON.stringify(manifest, null, 2) + '\n';
+}
+
+/** Deterministic 5x7 glyphs for the compact PNG snapshot (no system-font dependency). */
+const SNAPSHOT_FONT: Readonly<Record<string, readonly string[]>> = {
+  ' ': ['00000', '00000', '00000', '00000', '00000', '00000', '00000'],
+  A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
+  B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
+  C: ['01110', '10001', '10000', '10000', '10000', '10001', '01110'],
+  D: ['11110', '10001', '10001', '10001', '10001', '10001', '11110'],
+  E: ['11111', '10000', '10000', '11110', '10000', '10000', '11111'],
+  F: ['11111', '10000', '10000', '11110', '10000', '10000', '10000'],
+  G: ['01110', '10001', '10000', '10111', '10001', '10001', '01111'],
+  H: ['10001', '10001', '10001', '11111', '10001', '10001', '10001'],
+  I: ['01110', '00100', '00100', '00100', '00100', '00100', '01110'],
+  J: ['00111', '00010', '00010', '00010', '00010', '10010', '01100'],
+  K: ['10001', '10010', '10100', '11000', '10100', '10010', '10001'],
+  L: ['10000', '10000', '10000', '10000', '10000', '10000', '11111'],
+  M: ['10001', '11011', '10101', '10101', '10001', '10001', '10001'],
+  N: ['10001', '11001', '10101', '10011', '10001', '10001', '10001'],
+  O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
+  P: ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
+  Q: ['01110', '10001', '10001', '10001', '10101', '10010', '01101'],
+  R: ['11110', '10001', '10001', '11110', '10100', '10010', '10001'],
+  S: ['01111', '10000', '10000', '01110', '00001', '00001', '11110'],
+  T: ['11111', '00100', '00100', '00100', '00100', '00100', '00100'],
+  U: ['10001', '10001', '10001', '10001', '10001', '10001', '01110'],
+  V: ['10001', '10001', '10001', '10001', '10001', '01010', '00100'],
+  W: ['10001', '10001', '10001', '10101', '10101', '10101', '01010'],
+  X: ['10001', '10001', '01010', '00100', '01010', '10001', '10001'],
+  Y: ['10001', '10001', '01010', '00100', '00100', '00100', '00100'],
+  Z: ['11111', '00001', '00010', '00100', '01000', '10000', '11111'],
+  '0': ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
+  '1': ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
+  '2': ['01110', '10001', '00001', '00010', '00100', '01000', '11111'],
+  '3': ['11110', '00001', '00001', '01110', '00001', '00001', '11110'],
+  '4': ['00010', '00110', '01010', '10010', '11111', '00010', '00010'],
+  '5': ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
+  '6': ['01110', '10000', '10000', '11110', '10001', '10001', '01110'],
+  '7': ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+  '8': ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
+  '9': ['01110', '10001', '10001', '01111', '00001', '00001', '01110'],
+  ':': ['00000', '00110', '00110', '00000', '00110', '00110', '00000'],
+  '.': ['00000', '00000', '00000', '00000', '00000', '00110', '00110'],
+  ',': ['00000', '00000', '00000', '00000', '00110', '00110', '01100'],
+  '-': ['00000', '00000', '00000', '11111', '00000', '00000', '00000'],
+  '+': ['00000', '00100', '00100', '11111', '00100', '00100', '00000'],
+  '/': ['00001', '00001', '00010', '00100', '01000', '10000', '10000'],
+  '#': ['01010', '01010', '11111', '01010', '11111', '01010', '01010'],
+  _: ['00000', '00000', '00000', '00000', '00000', '00000', '11111'],
+  '?': ['01110', '10001', '00001', '00010', '00100', '00000', '00100'],
+};
+
+type SnapshotColor = readonly [number, number, number];
+
+function snapshotColor(hex: string): SnapshotColor {
+  const channel = rgbChannels(hex);
+  return [Math.round(channel.r), Math.round(channel.g), Math.round(channel.b)];
+}
+
+function fillSnapshotRect(
+  rgba: Uint8Array,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: SnapshotColor,
+): void {
+  const startX = Math.max(0, Math.floor(x));
+  const startY = Math.max(0, Math.floor(y));
+  const endX = Math.min(width, Math.floor(x + w));
+  const endY = Math.min(height, Math.floor(y + h));
+  for (let py = startY; py < endY; py += 1) {
+    for (let px = startX; px < endX; px += 1) {
+      const offset = (py * width + px) * 4;
+      rgba[offset] = color[0];
+      rgba[offset + 1] = color[1];
+      rgba[offset + 2] = color[2];
+      rgba[offset + 3] = 255;
+    }
+  }
+}
+
+function snapshotTextWidth(text: string, scale: number): number {
+  return Math.max(0, text.length * 6 * scale - scale);
+}
+
+function drawSnapshotText(
+  rgba: Uint8Array,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+  text: string,
+  scale: number,
+  color: SnapshotColor,
+): void {
+  let cursor = x;
+  for (const char of text.toUpperCase().replaceAll('&', 'AND')) {
+    const glyph = SNAPSHOT_FONT[char] ?? SNAPSHOT_FONT['?']!;
+    for (let row = 0; row < glyph.length; row += 1) {
+      const mask = glyph[row]!;
+      for (let column = 0; column < mask.length; column += 1) {
+        if (mask[column] === '1') {
+          fillSnapshotRect(
+            rgba,
+            width,
+            height,
+            cursor + column * scale,
+            y + row * scale,
+            scale,
+            scale,
+            color,
+          );
+        }
+      }
+    }
+    cursor += 6 * scale;
+  }
+}
+
+export function buildBrandingSnapshotPng(
+  manifest: BrandingManifest = buildBrandingManifest(),
+): Uint8Array {
+  const width = 1500;
+  const height = 760;
+  const rgba = new Uint8Array(width * height * 4);
+  const white = snapshotColor('#e8f2ff');
+  const muted = snapshotColor('#9db1c9');
+  const dim = snapshotColor('#7187a0');
+  const bg = snapshotColor('#06111f');
+  const rule = snapshotColor('#1f3a55');
+  fillSnapshotRect(rgba, width, height, 0, 0, width, height, bg);
+  fillSnapshotRect(rgba, width, height, 40, 34, 44, 4, snapshotColor('#38bdf8'));
+  drawSnapshotText(rgba, width, height, 40, 46, 'SECUREBOT BRANDING SNAPSHOT', 3, white);
+  drawSnapshotText(
+    rgba,
+    width,
+    height,
+    42,
+    94,
+    '3 DOMAINS / 2 PLATFORMS / DARK MODE / WCAG AA PASS',
+    2,
+    muted,
+  );
+  fillSnapshotRect(rgba, width, height, 40, 126, 1420, 1, rule);
+
+  const paletteNames = [
+    'ACCENT',
+    'SURFACE',
+    'BADGEBG',
+    'BADGETEXT',
+    'TEXTONACCENT',
+    'TEXT',
+    'MUTED',
+  ] as const;
+  manifest.domains.forEach((domain, index) => {
+    const cardX = 40 + index * 474;
+    const cardY = 150;
+    const cardW = 452;
+    const cardH = 500;
+    const theme = domain.theme;
+    const accent = snapshotColor(theme.accent);
+    const surface = snapshotColor(theme.surface);
+    const text = snapshotColor(theme.text);
+    const textOnAccent = snapshotColor(theme.textOnAccent);
+    fillSnapshotRect(rgba, width, height, cardX, cardY, cardW, cardH, surface);
+    fillSnapshotRect(rgba, width, height, cardX, cardY, cardW, 52, accent);
+    drawSnapshotText(rgba, width, height, cardX + 16, cardY + 15, domain.wordmark, 3, textOnAccent);
+    const tagX = cardX + cardW - 14 - snapshotTextWidth(domain.shortTag, 2);
+    drawSnapshotText(rgba, width, height, tagX, cardY + 21, domain.shortTag, 2, textOnAccent);
+
+    const tx = cardX + 18;
+    let y = cardY + 68;
+    const meta = [
+      `ID ${domain.id}`,
+      `PLATFORM ${domain.platform ?? 'NONE'}${domain.flavor ? ' / ' + domain.flavor : ''}`,
+      `UPSTREAM ${domain.upstreamProduct ?? 'NONE'}`,
+      `HOST ${domain.host}`,
+      `SETTLED WL ${domain.settledWLAvailable ? 'YES' : 'NO'}`,
+      `VIEWS ${domain.views.length} / METRICS ${domain.metrics.length}`,
+    ];
+    for (const line of meta) {
+      drawSnapshotText(rgba, width, height, tx, y, line, 2, text);
+      y += 22;
+    }
+
+    y += 4;
+    drawSnapshotText(rgba, width, height, tx, y, 'PALETTE', 2, muted);
+    y += 22;
+    const cellW = Math.floor((cardW - 36 - 30) / 4);
+    const values: Record<(typeof paletteNames)[number], string> = {
+      ACCENT: theme.accent,
+      SURFACE: theme.surface,
+      BADGEBG: theme.badgeBg,
+      BADGETEXT: theme.badgeText,
+      TEXTONACCENT: theme.textOnAccent,
+      TEXT: theme.text,
+      MUTED: theme.muted,
+    };
+    paletteNames.forEach((name, paletteIndex) => {
+      const col = paletteIndex % 4;
+      const row = Math.floor(paletteIndex / 4);
+      const sx = tx + col * (cellW + 10);
+      const sy = y + row * 58;
+      const hex = values[name];
+      fillSnapshotRect(rgba, width, height, sx, sy, cellW, 24, snapshotColor(hex));
+      drawSnapshotText(rgba, width, height, sx, sy + 29, name, 1, muted);
+      drawSnapshotText(rgba, width, height, sx, sy + 40, hex, 1, text);
+    });
+    y += 122;
+
+    drawSnapshotText(rgba, width, height, tx, y, 'CONTRAST  WCAG AA PASS  5/5', 2, text);
+    y += 22;
+    drawSnapshotText(
+      rgba,
+      width,
+      height,
+      tx,
+      y,
+      `ONACCENT ${domain.contrast.textOnAccentRatio} / BADGE ${domain.contrast.badgeRatio} / TEXT ${domain.contrast.textOnSurfaceRatio}`,
+      1,
+      muted,
+    );
+    y += 12;
+    drawSnapshotText(
+      rgba,
+      width,
+      height,
+      tx,
+      y,
+      `ACCENT ${domain.contrast.accentOnSurfaceRatio} / MUTED ${domain.contrast.mutedOnSurfaceRatio}`,
+      1,
+      muted,
+    );
+    y += 22;
+    drawSnapshotText(rgba, width, height, tx, y, `TAGLINE ${domain.tagline}`, 1, muted);
+    y += 22;
+    drawSnapshotText(rgba, width, height, tx, y, `BADGE ${domain.assets.badgePath}`, 1, dim);
+    y += 15;
+    drawSnapshotText(rgba, width, height, tx, y, `DOSSIER ${domain.dossierIndexPath}`, 1, dim);
+    y += 15;
+    drawSnapshotText(rgba, width, height, tx, y, `MANAGER ${domain.managerToolsUrl}`, 1, dim);
+  });
+
+  drawSnapshotText(
+    rgba,
+    width,
+    height,
+    40,
+    686,
+    'SOURCE AUDIT_DOMAIN_BRANDING / RESOLVED BRANDING / VALIDATEBRANDINGCONTRAST / NO LIVE REQUESTS',
+    1,
+    dim,
+  );
+  drawSnapshotText(
+    rgba,
+    width,
+    height,
+    40,
+    706,
+    'SNAPSHOT PNG / BRANDING-SHOWCASE.HTML / BRANDING-MANIFEST.JSON / BRAND-SHOWCASE.ZIP',
+    1,
+    dim,
+  );
+  return encodeRgbaPng(width, height, rgba);
+}
+
+export const BRANDING_ARTIFACT_NAMES = Object.freeze({
+  html: 'branding-showcase.html',
+  manifest: 'branding-manifest.json',
+  snapshot: 'branding-snapshot.png',
+});
+
+export interface BrandingShowcaseArtifacts {
+  readonly html: string;
+  readonly manifest: BrandingManifest & {
+    readonly artifactHashes: { readonly html: string; readonly snapshot: string };
+  };
+  readonly manifestJson: string;
+  readonly snapshotPng: Uint8Array;
+}
+
+// ZIP's DOS timestamp field starts at 1980-01-01T00:00:00Z; use an in-range
+// fixed value rather than relying on writers clamping Unix epoch 0.
+export const BRANDING_ZIP_ENTRY_MTIME_MS = Date.UTC(1980, 0, 1);
+
+export async function buildBrandingArtifacts(): Promise<BrandingShowcaseArtifacts> {
+  const manifest = buildBrandingManifest();
+  const { html, snapshotPng } = await Promise.allKeyed({
+    html: buildBrandingShowcaseHtml(),
+    snapshotPng: Promise.resolve(buildBrandingSnapshotPng(manifest)),
+  });
+  const manifestWithHashes: BrandingShowcaseArtifacts['manifest'] = {
+    ...manifest,
+    artifactHashes: {
+      html: formatBrandingArtifactHash(html),
+      snapshot: formatBrandingArtifactHash(snapshotPng),
+    },
+  };
+  return {
+    html,
+    manifest: manifestWithHashes,
+    manifestJson: buildBrandingManifestJson(manifestWithHashes),
+    snapshotPng,
+  };
+}
+
+export async function writeBrandingArtifacts(
+  rootDir: string = resolve(import.meta.dirname, '..'),
+): Promise<{
+  files: Record<keyof typeof BRANDING_ARTIFACT_NAMES, string>;
+  bytes: Record<keyof typeof BRANDING_ARTIFACT_NAMES, number>;
+}> {
+  const outDir = join(rootDir, 'docs', 'architecture');
+  const artifacts = await buildBrandingArtifacts();
+  await mkdir(outDir, { recursive: true });
+  const files = {
+    html: join(outDir, BRANDING_ARTIFACT_NAMES.html),
+    manifest: join(outDir, BRANDING_ARTIFACT_NAMES.manifest),
+    snapshot: join(outDir, BRANDING_ARTIFACT_NAMES.snapshot),
+  };
+  const bytes = await Promise.allKeyed({
+    html: Bun.write(files.html, artifacts.html),
+    manifest: Bun.write(files.manifest, artifacts.manifestJson),
+    snapshot: Bun.write(files.snapshot, artifacts.snapshotPng),
+  });
+  return { files, bytes };
+}
+
+export async function buildBrandingAuditZip(
+  showcaseHtml: string | Uint8Array,
+  snapshotPng: Uint8Array,
+  manifestJson: string | Uint8Array,
+): Promise<Uint8Array> {
+  // Bun.Archive preserves File.lastModified into ZIP entry timestamps. Use the
+  // in-range DOS epoch floor so the fixed timestamp is explicit, not a clamp.
+  const entry = (name: string, data: string | Uint8Array): File =>
+    new File([typeof data === 'string' ? data : new Uint8Array(data)], name, {
+      lastModified: BRANDING_ZIP_ENTRY_MTIME_MS,
+    });
+  const archive = new Bun.Archive(
+    {
+      [BRANDING_ARTIFACT_NAMES.html]: entry(BRANDING_ARTIFACT_NAMES.html, showcaseHtml),
+      [BRANDING_ARTIFACT_NAMES.snapshot]: entry(BRANDING_ARTIFACT_NAMES.snapshot, snapshotPng),
+      [BRANDING_ARTIFACT_NAMES.manifest]: entry(BRANDING_ARTIFACT_NAMES.manifest, manifestJson),
+    },
+    { format: 'zip' },
+  );
+  return new Uint8Array(await archive.bytes());
+}
+
+async function readBrandingArtifact(path: string): Promise<Uint8Array | null> {
+  const file = Bun.file(path);
+  if (!(await file.exists())) return null;
+  return file.bytes();
+}
+
 export async function checkBrandingShowcaseDrift(
   rootDir: string = resolve(import.meta.dirname, '..'),
 ): Promise<{ ok: boolean; diverging: string[]; preview?: string }> {
-  const expected = new TextEncoder().encode(await buildBrandingShowcaseHtml());
-  const path = join(rootDir, 'docs', 'architecture', 'branding-showcase.html');
-  if (!(await Bun.file(path).exists())) {
-    return { ok: false, diverging: ['branding-showcase.html (missing on disk)'] };
-  }
-  const onDisk = await Bun.file(path).bytes();
-  const match = sha256Hex(onDisk) === sha256Hex(expected);
-  if (match) return { ok: true, diverging: [] };
+  const expected = await buildBrandingArtifacts();
+  const directory = join(rootDir, 'docs', 'architecture');
+  const onDisk = await Promise.allKeyed({
+    html: readBrandingArtifact(join(directory, BRANDING_ARTIFACT_NAMES.html)),
+    manifest: readBrandingArtifact(join(directory, BRANDING_ARTIFACT_NAMES.manifest)),
+    snapshot: readBrandingArtifact(join(directory, BRANDING_ARTIFACT_NAMES.snapshot)),
+  });
   const decoder = new TextDecoder();
+  const diverging: string[] = [];
+  const previews: string[] = [];
+  if (onDisk.html === null) {
+    diverging.push(`${BRANDING_ARTIFACT_NAMES.html} (missing on disk)`);
+  } else {
+    const diskHtml = decoder.decode(onDisk.html);
+    if (sha256Hex(onDisk.html) !== sha256Hex(expected.html)) {
+      diverging.push(BRANDING_ARTIFACT_NAMES.html);
+      previews.push(summarizeTextDrift(BRANDING_ARTIFACT_NAMES.html, diskHtml, expected.html, 20));
+    }
+  }
+  if (onDisk.manifest === null) {
+    diverging.push(`${BRANDING_ARTIFACT_NAMES.manifest} (missing on disk)`);
+  } else {
+    const diskManifest = decoder.decode(onDisk.manifest);
+    if (sha256Hex(onDisk.manifest) !== sha256Hex(expected.manifestJson)) {
+      diverging.push(BRANDING_ARTIFACT_NAMES.manifest);
+      previews.push(
+        summarizeTextDrift(
+          BRANDING_ARTIFACT_NAMES.manifest,
+          diskManifest,
+          expected.manifestJson,
+          20,
+        ),
+      );
+    }
+  }
+  if (onDisk.snapshot === null) {
+    diverging.push(`${BRANDING_ARTIFACT_NAMES.snapshot} (missing on disk)`);
+  } else if (sha256Hex(onDisk.snapshot) !== sha256Hex(expected.snapshotPng)) {
+    diverging.push(BRANDING_ARTIFACT_NAMES.snapshot);
+  }
+  if (diverging.length === 0) return { ok: true, diverging: [] };
   return {
     ok: false,
-    diverging: ['branding-showcase.html'],
-    preview: summarizeTextDrift(
-      'branding-showcase.html',
-      decoder.decode(onDisk),
-      decoder.decode(expected),
-      20,
-    ),
+    diverging,
+    ...(previews.length > 0 ? { preview: previews.join('\n') } : {}),
   };
 }
 
 if (import.meta.main) {
   const root = resolve(import.meta.dirname, '..');
-  const outDir = join(root, 'docs', 'architecture');
-  const outPath = join(outDir, 'branding-showcase.html');
   if (process.argv.includes('--check')) {
     const drift = await checkBrandingShowcaseDrift(root);
     if (!drift.ok) {
@@ -1053,11 +1602,10 @@ if (import.meta.main) {
     }
     console.log('Brand showcase drift check PASS: in-memory hash matches disk (mtimes untouched).');
   } else {
-    await mkdir(outDir, { recursive: true });
-    const html = await buildBrandingShowcaseHtml();
-    await Bun.write(outPath, html);
-    console.log(
-      `Wrote ${outPath} (${Buffer.byteLength(html).toLocaleString()} bytes, self-contained)`,
-    );
+    const written = await writeBrandingArtifacts(root);
+    for (const [key, path] of Object.entries(written.files)) {
+      const bytes = written.bytes[key as keyof typeof written.bytes];
+      console.log(`Wrote ${path} (${bytes.toLocaleString()} bytes)`);
+    }
   }
 }

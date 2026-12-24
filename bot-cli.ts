@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -48,6 +47,7 @@ import {
 } from './src/bot/group-qa.ts';
 import { acquireTelegramPollerLock } from './src/bot/instance-lock.ts';
 import { handleMcpCommandAsync, isMcpBotMessage, parseMcpBotArg } from './src/bot/mcp-commands.ts';
+import { loadOrCreateMiniAppApiKey } from './src/bot/miniapp-api-key.ts';
 import {
   applyConnectionAuditReport,
   applyFantasy402Report,
@@ -77,21 +77,6 @@ function parseUnix(raw?: string): number | undefined {
   if (Number.isFinite(n) && n > 0) return n;
   const ms = Date.parse(raw);
   return Number.isFinite(ms) ? Math.floor(ms / 1000) : undefined;
-}
-
-async function loadOrCreateMiniAppApiKey(path: string): Promise<string> {
-  try {
-    const file = Bun.file(path);
-    if (await file.exists()) {
-      const existing = (await file.text()).trim();
-      if (existing.length >= 24) return existing;
-    }
-  } catch {
-    // Generate a fresh key below.
-  }
-  const generated = randomBytes(24).toString('hex');
-  await Bun.write(path, generated + '\n');
-  return generated;
 }
 
 async function isTunnelHealthy(url: string, apiKey?: string): Promise<boolean> {

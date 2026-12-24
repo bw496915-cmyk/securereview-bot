@@ -40,6 +40,7 @@ import { resolveAuditPolicy, tierForScore } from '../audit/policy.ts';
 import { baseStemOf } from '../audit/profiling-data.ts';
 import { WINNER_DIMENSION_LABELS } from '../audit/winner-breakdowns.ts';
 import { sha256Hex } from '../core/artifact-provenance.ts';
+import { escapeHtmlBasic } from '../core/coerce.ts';
 import {
   buildLoopbackOrigin,
   DEFAULT_MINIAPP_HOST,
@@ -98,6 +99,7 @@ import {
   parseSingleByteRange,
   REPORT_CACHE_MAX_BYTES,
 } from './report-files.ts';
+import { createServerErrorResponse } from './server-error.ts';
 import statusPage from './status-page.html';
 import { applyConnectionAuditReport, type AuditBotStore, type CsvRecord } from './store.ts';
 
@@ -110,6 +112,84 @@ interface ReportAssetCacheEntry {
   brotli?: Uint8Array;
 }
 const reportAssetCache = new Map<string, ReportAssetCacheEntry>();
+
+/**
+ * Friendly 503 report-shell page shown when the dashboard index exists as a route
+ * but no audit snapshot has been materialized in reports/audit/latest yet.
+ */
+function renderMissingReportSnapshotHtml(input: {
+  readonly outDir: string;
+  readonly updatedAt: string | null;
+}): string {
+  const cwd = process.cwd().replaceAll('\\', '/');
+  const rawOutDir = input.outDir.replaceAll('\\', '/');
+  const displayDir = rawOutDir.startsWith(cwd + '/') ? rawOutDir.slice(cwd.length + 1) : rawOutDir;
+  const outDir = escapeHtmlBasic(displayDir);
+  const updatedAt = escapeHtmlBasic(input.updatedAt ?? '—');
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark light" />
+<meta name="robots" content="noindex" />
+<title>Report snapshot missing · Securereview Audit Bot</title>
+<style>
+  :root { color-scheme: dark; --bg:#060b14; --card:#0f172a; --line:#1e293b; --text:#e8f0fb; --muted:#94a3b8; --accent:#38bdf8; --warn:#fbbf24; --warn-bg:#422006; --warn-line:#b45309; --ok:#34d399; --ok-bg:#052e1f; --ok-line:#166534; }
+  @media (prefers-color-scheme: light) { :root { color-scheme: light; --bg:#f1f5f9; --card:#fff; --line:#dbe3ee; --text:#0f172a; --muted:#55657b; --accent:#0369a1; --warn:#92400e; --warn-bg:#fef3c7; --warn-line:#f59e0b; --ok:#166534; --ok-bg:#dcfce7; --ok-line:#22c55e; } }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; padding:28px 16px; background:radial-gradient(900px 420px at 50% -10%, #0ea5e91f, transparent 60%), var(--bg); color:var(--text); font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif; line-height:1.5; }
+  main { width:min(680px,100%); background:var(--card); border:1px solid var(--line); border-radius:18px; padding:28px; box-shadow:0 24px 70px #00000038; }
+  .brand { display:flex; align-items:center; gap:12px; margin-bottom:18px; }
+  .brand img { width:40px; height:40px; border-radius:10px; border:1px solid var(--line); }
+  .brand span { font-size:13px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
+  h1 { margin:0 0 8px; font-size:24px; letter-spacing:-.02em; }
+  p { margin:0 0 16px; color:var(--muted); font-size:14px; }
+  .badges { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 18px; }
+  .badge { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:4px 10px; font-size:12px; font-weight:650; }
+  .badge.ok { color:var(--ok); background:var(--ok-bg); border-color:var(--ok-line); }
+  .badge.warn { color:var(--warn); background:var(--warn-bg); border-color:var(--warn-line); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; margin:0 0 18px; }
+  .kv { border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:color-mix(in srgb, var(--card) 88%, var(--accent) 12%); }
+  .kv small { display:block; color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.04em; margin-bottom:3px; }
+  .kv b { font-size:13px; font-weight:650; overflow-wrap:anywhere; }
+  pre { margin:0 0 18px; padding:13px 14px; border-radius:10px; border:1px solid var(--line); background:#020617; color:#dbeafe; overflow-x:auto; font-size:12.5px; line-height:1.55; }
+  @media (prefers-color-scheme: light) { pre { background:#0f172a; color:#e2e8f0; } }
+  code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  .actions { display:flex; flex-wrap:wrap; gap:8px; }
+  a.btn { display:inline-flex; align-items:center; justify-content:center; padding:8px 13px; border-radius:9px; border:1px solid var(--line); color:var(--text); text-decoration:none; font-size:13px; font-weight:650; }
+  a.btn:hover { border-color:var(--accent); color:var(--accent); }
+  a.btn.primary { background:var(--accent); border-color:var(--accent); color:#04111f; }
+  footer { margin-top:18px; color:var(--muted); font-size:11.5px; }
+</style>
+</head>
+<body>
+<main data-report-status="missing">
+  <div class="brand"><img src="/brand/icon.png?size=64" alt="" /><span>SecureBot · Audit Reports</span></div>
+  <h1>Report snapshot not generated yet</h1>
+  <p>The Mini App endpoints are online, but no materialized audit snapshot was found in the report directory. The dashboard will appear here after the audit pipeline runs.</p>
+  <div class="badges">
+    <span class="badge ok">● Mini App online</span>
+    <span class="badge warn">▲ Snapshot missing</span>
+  </div>
+  <div class="grid">
+    <div class="kv"><small>Report directory</small><b><code>${outDir}</code></b></div>
+    <div class="kv"><small>Last snapshot update</small><b>${updatedAt}</b></div>
+  </div>
+  <p>Generate the snapshot from raw exports:</p>
+  <pre><code>bun run audit -- --data-dir &lt;path-to-exports&gt; --out-dir reports/audit/latest
+bun run audit:refresh</code></pre>
+  <div class="actions">
+    <a class="btn primary" href="/reports/index.html">Check again</a>
+    <a class="btn" href="/status">Live status console</a>
+    <a class="btn" href="/brand/showcase">Branding showcase</a>
+    <a class="btn" href="/api/health">API health</a>
+  </div>
+  <footer>HTTP 503 · report snapshot missing · refresh in ~30s after the pipeline completes</footer>
+</main>
+</body>
+</html>`;
+}
 
 export function verifyTelegramInitData(initData: string, botToken: string): boolean {
   if (!initData || !botToken) return false;
@@ -203,6 +283,25 @@ function json(data: unknown, status = 200): Response {
       'cache-control': 'no-store',
     },
   });
+}
+
+/**
+ * Maps a thrown route error to a safe HTTP response. Validation errors
+ * (`AuditToolInputError`) keep their client-facing message; every other error
+ * is logged server-side and never reflected to the caller.
+ */
+function errorResponse(error: unknown, status: 500 | 502): Response {
+  if (status === 500 && error instanceof AuditToolInputError) {
+    return json({ error: error.message }, 400);
+  }
+  console.error(
+    '[miniapp-http] request failed:',
+    error instanceof Error ? error.message : String(error),
+  );
+  return json(
+    { error: status === 502 ? 'Upstream request failed' : 'Internal Server Error' },
+    status,
+  );
 }
 
 /**
@@ -365,14 +464,6 @@ export function buildMiniAppManifest(): Record<string, unknown> {
 
 const _MINIAPP_MANIFEST = buildMiniAppManifest();
 
-let showcaseHtmlCache: {
-  size: number;
-  mtimeMs: number;
-  bytes: Uint8Array;
-  contentType: string;
-  etag: string;
-} | null = null;
-
 let moduleMapHtmlCache: {
   size: number;
   mtimeMs: number;
@@ -389,6 +480,25 @@ const BRANDING_SHOWCASE_PATH = resolve(
   'architecture',
   'branding-showcase.html',
 );
+const BRANDING_MANIFEST_PATH = resolve(
+  import.meta.dirname,
+  '..',
+  '..',
+  'docs',
+  'architecture',
+  'branding-manifest.json',
+);
+const BRANDING_SNAPSHOT_PATH = resolve(
+  import.meta.dirname,
+  '..',
+  '..',
+  'docs',
+  'architecture',
+  'branding-snapshot.png',
+);
+// Fixed in-range ZIP DOS timestamp (1980-01-01T00:00:00Z); see domain-art
+// archive builder for the matching artifact-pipeline constant.
+const BRANDING_ZIP_ENTRY_MTIME_MS = Date.UTC(1980, 0, 1);
 const MODULE_MAP_PATH = resolve(
   import.meta.dirname,
   '..',
@@ -399,6 +509,129 @@ const MODULE_MAP_PATH = resolve(
 );
 const STATIC_HTML_DOC_CSP =
   "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'";
+
+interface CachedBrandingDocument {
+  readonly size: number;
+  readonly mtimeMs: number;
+  readonly bytes: Uint8Array;
+  readonly gzip?: Uint8Array;
+  readonly etag: string;
+  readonly lastModified: string;
+}
+
+const brandingDocumentCache = new Map<string, CachedBrandingDocument>();
+
+interface BrandingDocumentOptions {
+  readonly contentType: string;
+  readonly cacheControl: string;
+  readonly etagPrefix: string;
+  readonly compress?: boolean;
+  readonly range?: boolean;
+  readonly csp?: string;
+  readonly missingMessage?: string;
+}
+
+/**
+ * RFC 7233 If-Range: honor Range only for a matching strong ETag or an exact
+ * Last-Modified HTTP-date. Weak validators never authorize a partial response.
+ */
+function ifRangeAllowsPartial(ifRange: string, etag: string, lastModified: string): boolean {
+  const value = ifRange.trim();
+  if (!value) return false;
+  if (value.startsWith('W/') || value.startsWith('"')) {
+    return !value.startsWith('W/') && value === etag;
+  }
+  const date = Date.parse(value);
+  return Number.isFinite(date) && date === Date.parse(lastModified);
+}
+
+/**
+ * Cached static document responder for generated branding artifacts. It keeps
+ * native Range/Last-Modified behavior for the live Bun routes while adding
+ * gzip-cached text responses and content-addressed ETag/304 validation.
+ */
+async function serveBrandingDocument(
+  req: Request,
+  filePath: string,
+  options: BrandingDocumentOptions,
+): Promise<Response> {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
+  }
+  const info = await stat(filePath).catch(() => null);
+  if (!info?.isFile()) {
+    return json({ error: options.missingMessage ?? 'Not found' }, 404);
+  }
+  const mtimeMs = Math.trunc(info.mtimeMs);
+  let cached = brandingDocumentCache.get(filePath);
+  if (!cached || cached.size !== info.size || cached.mtimeMs !== mtimeMs) {
+    const bytes = await Bun.file(filePath).bytes();
+    cached = {
+      size: info.size,
+      mtimeMs,
+      bytes,
+      gzip: options.compress ? new Uint8Array(Bun.gzipSync(bytes)) : undefined,
+      etag: `"${options.etagPrefix}-${new Bun.CryptoHasher('sha256').update(bytes).digest('hex').slice(0, 24)}"`,
+      lastModified: new Date(mtimeMs).toUTCString(),
+    };
+    brandingDocumentCache.set(filePath, cached);
+  }
+  const headers: Record<string, string> = {
+    'content-type': options.contentType,
+    'cache-control': options.cacheControl,
+    'x-content-type-options': 'nosniff',
+    'accept-ranges': 'bytes',
+    etag: cached.etag,
+    'last-modified': cached.lastModified,
+    ...(options.compress ? { vary: 'Accept-Encoding' } : {}),
+    ...(options.csp ? { 'content-security-policy': options.csp } : {}),
+  };
+  const ifNoneMatch = req.headers.get('if-none-match');
+  const ifModifiedSince = req.headers.get('if-modified-since');
+  const notModified =
+    ifNoneMatch !== null
+      ? matchesIfNoneMatch(ifNoneMatch, cached.etag)
+      : ifModifiedSince !== null &&
+        Number.isFinite(Date.parse(ifModifiedSince)) &&
+        Date.parse(ifModifiedSince) >= Math.floor(mtimeMs / 1000) * 1000;
+  if (notModified) {
+    return new Response(null, { status: 304, headers });
+  }
+  const rangeHeader = options.range ? req.headers.get('range') : null;
+  const ifRange = req.headers.get('if-range');
+  if (
+    rangeHeader &&
+    (ifRange === null || ifRangeAllowsPartial(ifRange, cached.etag, cached.lastModified))
+  ) {
+    const parsedRange = parseSingleByteRange(rangeHeader, cached.bytes.byteLength);
+    if (parsedRange === 'invalid') {
+      return new Response(null, {
+        status: 416,
+        headers: { ...headers, 'content-range': `bytes */${cached.bytes.byteLength}` },
+      });
+    }
+    const slice = cached.bytes.subarray(parsedRange.start, parsedRange.end + 1);
+    return new Response(req.method === 'HEAD' ? null : new Uint8Array(slice), {
+      status: 206,
+      headers: {
+        ...headers,
+        'content-range': `bytes ${parsedRange.start}-${parsedRange.end}/${cached.bytes.byteLength}`,
+        'content-length': String(slice.byteLength),
+      },
+    });
+  }
+  const acceptEncoding = (req.headers.get('accept-encoding') ?? '').toLowerCase();
+  const useGzip = Boolean(cached.gzip) && /\bgzip\b/u.test(acceptEncoding);
+  const body = useGzip ? cached.gzip! : cached.bytes;
+  return new Response(req.method === 'HEAD' ? null : new Uint8Array(body), {
+    status: 200,
+    headers: {
+      ...headers,
+      ...(useGzip ? { 'content-encoding': 'gzip' } : {}),
+      'content-length': String(body.byteLength),
+    },
+  });
+}
 
 /** Lenient percent-decoder matching Bun's uri_component.rs behavior without throwing URIError. */
 function safeDecodeUriComponent(raw: string): string {
@@ -507,6 +740,23 @@ export function buildAllowedWebSocketOrigins(
 }
 
 /**
+ * Resolves an explicitly configured HTTP CORS origin. There is no wildcard
+ * default: empty, `*`, `null`, and malformed values return null (same-origin
+ * only). The Mini App and its Telegram WebApp host are same-origin.
+ */
+export function resolveConfiguredCorsOrigin(raw: string | undefined): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed || trimmed === '*') return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.origin === 'null') return null;
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Validates the WebSocket `Origin` header before `server.upgrade()` to block CSWSH.
  * Pass a precomputed `allowedOrigins` set from `buildAllowedWebSocketOrigins()` for zero
  * per-request `Set` allocation while still matching dynamic `new URL(req.url).origin`.
@@ -566,6 +816,11 @@ export interface MiniAppServerOptions {
   refreshCustomerAudit?: () => Promise<boolean>;
   /** Explicit Mini App API key; falls back to MINIAPP_API_KEY env when undefined. */
   apiKey?: string;
+  /**
+   * Explicit opt-out from API-key auth when no key is configured (tests and
+   * embedded local use only). Without this, guarded routes fail closed (503).
+   */
+  allowUnauthenticated?: boolean;
   /** Optional IP rate-limiting configuration (monotonic window, runs before auth). */
   rateLimit?: {
     maxRequests?: number;
@@ -611,8 +866,11 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
   const appHtml = buildMiniAppHtml();
   const http2Enabled = options.http2 ?? envFlagEnabled('MINIAPP_HTTP2');
   const serveAuditZip = createCachedAuditZipResponder();
+  const configuredCorsOrigin = resolveConfiguredCorsOrigin(process.env.MINIAPP_ALLOWED_ORIGIN);
   const corsHeaders: Record<string, string> = {
-    'access-control-allow-origin': process.env.MINIAPP_ALLOWED_ORIGIN?.trim() || '*',
+    ...(configuredCorsOrigin
+      ? { 'access-control-allow-origin': configuredCorsOrigin, vary: 'Origin' }
+      : {}),
     'access-control-allow-methods': 'GET,POST,DELETE,OPTIONS',
     'access-control-allow-headers': 'content-type,x-api-key,authorization',
     'access-control-max-age': '86400',
@@ -622,6 +880,8 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       ? options.apiKey.trim()
       : process.env.MINIAPP_API_KEY?.trim() || '';
   const expectedKeyBytes = encodeApiKeyBytes(apiKey);
+  const allowUnauthenticated = options.allowUnauthenticated === true;
+  const hasConfiguredKey = expectedKeyBytes.byteLength > 0;
 
   const extractMiniAppKey = (req: Request): string | null => {
     const headerKey = extractHeaderApiKey(req);
@@ -680,8 +940,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       });
       return json({ ok: true, op, tool: spec.tool, data });
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      return json({ error: message }, 502);
+      return errorResponse(error, 502);
     }
   };
 
@@ -729,18 +988,27 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         serverUrl,
         http2: http2Enabled,
         apiKeyRequired: Boolean(apiKey),
-        corsOrigin: process.env.MINIAPP_ALLOWED_ORIGIN?.trim() || '*',
+        corsOrigin: configuredCorsOrigin,
         loadedAt: store.loadedAt,
         serverTime: new Date().toISOString(),
       });
     },
     '/api/health': (_req, _url) => {
       const store = options.getStore();
+      const freshness = computeSnapshotFreshness(store.outDir);
+      const dataStatus = freshness.coherent
+        ? 'fresh'
+        : freshness.batchUpdatedAt === null
+          ? 'missing'
+          : 'stale';
       return json({
         ok: true,
         loadedAt: store.loadedAt,
         updatedAt: store.snapshotUpdatedAt,
         ppmDossiers: store.ppmSharps.length,
+        stale: dataStatus !== 'fresh',
+        dataStatus,
+        freshness,
       });
     },
     '/api/export-bundle': async (_req, _url) => {
@@ -774,6 +1042,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
             longLabel: spec.longLabel,
             description: spec.description,
             channelLabel: spec.channelLabel,
+            platform: spec.platform ?? null,
+            platformFlavor: spec.platformFlavor ?? null,
+            upstreamProduct: spec.upstreamProduct ?? null,
             managerToolsHost: brand.managerToolsHost,
             managerToolsOrigin: brand.managerToolsOrigin,
             managerToolsUrl: brand.managerToolsUrl,
@@ -831,9 +1102,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
           ...queryAuditPolicy(store, { profile, simulate }),
         });
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        if (error instanceof AuditToolInputError) return json({ error: message }, 400);
-        return json({ error: message }, 500);
+        return errorResponse(error, 500);
       }
     },
     '/api/mcp': async (_req, url) => {
@@ -877,8 +1146,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         });
         return json({ ok: true, ...result });
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        return json({ error: message }, 502);
+        return errorResponse(error, 502);
       }
     },
     '/api/mcp/portal': async (_req, url) => {
@@ -899,8 +1167,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         });
         return json({ ok: true, op: 'list', ...res });
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        return json({ error: message }, 502);
+        return errorResponse(error, 502);
       }
     },
     '/api/tools': (_req, _url) => {
@@ -1197,9 +1464,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
           rows: q ? filteredRows.slice(offset, offset + limit) : filteredRows,
         });
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        if (error instanceof AuditToolInputError) return json({ error: message }, 400);
-        return json({ error: message }, 500);
+        return errorResponse(error, 500);
       }
     },
     '/api/manager-tools': async (_req, url) => {
@@ -1229,9 +1494,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         );
         return json({ updatedAt: store.snapshotUpdatedAt, ...(result as Record<string, unknown>) });
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        if (error instanceof AuditToolInputError) return json({ error: message }, 400);
-        return json({ error: message }, 500);
+        return errorResponse(error, 500);
       }
     },
     '/api/manager-tools/contract': async (_req, url) => {
@@ -1263,9 +1526,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         );
         return json({ updatedAt: store.snapshotUpdatedAt, ...(result as Record<string, unknown>) });
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        if (error instanceof AuditToolInputError) return json({ error: message }, 400);
-        return json({ error: message }, 500);
+        return errorResponse(error, 500);
       }
     },
     '/api/data-inventory': async (_req, url) => {
@@ -1286,9 +1547,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         });
         return json({ updatedAt: store.snapshotUpdatedAt, ...(result as Record<string, unknown>) });
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        if (error instanceof AuditToolInputError) return json({ error: message }, 400);
-        return json({ error: message }, 500);
+        return errorResponse(error, 500);
       }
     },
     '/api/lookalikes': (_req, url) => {
@@ -1333,9 +1592,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
           rows: matches,
         });
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        if (error instanceof AuditToolInputError) return json({ error: message }, 400);
-        return json({ error: message }, 500);
+        return errorResponse(error, 500);
       }
     },
     '/api/profiling': (_req, url) => {
@@ -1350,9 +1607,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
           const res = queryPlayerProfile(store, { playerIds: ids });
           return json({ updatedAt: store.snapshotUpdatedAt, ...res });
         } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          if (error instanceof AuditToolInputError) return json({ error: message }, 400);
-          return json({ error: message }, 500);
+          return errorResponse(error, 500);
         }
       }
       const modeResult = parseQueryEnum(url, 'mode', PROFILING_MODES, 'all');
@@ -1886,8 +2141,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
           text,
         });
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        return json({ error: message }, 502);
+        return errorResponse(error, 502);
       }
     },
     '/api/mcp/docs': async (req, _url) => {
@@ -1903,8 +2157,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         });
         return json({ ok: true, query, chunks });
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        return json({ error: message }, 502);
+        return errorResponse(error, 502);
       }
     },
     '/api/mcp/portal/toggle': async (req, _url) => {
@@ -1923,8 +2176,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         });
         return json({ ok: true, serverId, action, data });
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        return json({ error: message }, 502);
+        return errorResponse(error, 502);
       }
     },
     '/api/mcp/audit': async (_req, _url) => {
@@ -1943,8 +2195,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         ).catch(() => {});
         return json({ ok: true, report });
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        return json({ error: message }, 502);
+        return errorResponse(error, 502);
       }
     },
     '/api/mcp/ask': async (req, _url) => {
@@ -1972,8 +2223,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         });
         return json({ ok: true, repo, question, answer, updatedAt: store.snapshotUpdatedAt });
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        return json({ error: message }, 502);
+        return errorResponse(error, 502);
       }
     },
     '/api/tools/call': async (req, _url) => {
@@ -2004,9 +2254,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         );
         return json({ ok: true, tool: name, result, loadedAt: store.loadedAt });
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        if (error instanceof AuditToolInputError) return json({ error: message }, 400);
-        return json({ error: message }, 500);
+        return errorResponse(error, 500);
       }
     },
     '/api/watchlist': async (req, _url) => {
@@ -2040,6 +2288,13 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       });
     },
   };
+
+  let brandShowcaseZipCache: {
+    readonly fingerprint: string;
+    readonly etag: string;
+    readonly bytes: Uint8Array;
+    readonly lastModified: string;
+  } | null = null;
 
   const handlers = {
     handleHealth: (): Response => {
@@ -2099,48 +2354,101 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       });
       return brandImageResponse(req, icon);
     },
-    handleBrandShowcase: async (req: Request): Promise<Response> => {
+    handleBrandShowcase: (req: Request): Promise<Response> =>
+      serveBrandingDocument(req, BRANDING_SHOWCASE_PATH, {
+        contentType: 'text/html; charset=utf-8',
+        cacheControl: 'public, max-age=300',
+        etagPrefix: 'brand-showcase',
+        compress: true,
+        range: true,
+        csp: STATIC_HTML_DOC_CSP,
+        missingMessage: 'Branding showcase missing — run bun run brand:map to generate it',
+      }),
+    handleBrandShowcaseManifest: (req: Request): Promise<Response> =>
+      serveBrandingDocument(req, BRANDING_MANIFEST_PATH, {
+        contentType: 'application/json; charset=utf-8',
+        cacheControl: 'public, max-age=300',
+        etagPrefix: 'brand-manifest',
+        compress: true,
+        missingMessage: 'Branding manifest missing — run bun run brand:map to generate it',
+      }),
+    handleBrandShowcaseSnapshot: (req: Request): Promise<Response> =>
+      serveBrandingDocument(req, BRANDING_SNAPSHOT_PATH, {
+        contentType: 'image/png',
+        cacheControl: 'public, max-age=300',
+        etagPrefix: 'brand-snapshot',
+        range: true,
+        missingMessage: 'Branding snapshot missing — run bun run brand:map to generate it',
+      }),
+    handleBrandShowcaseZip: async (req: Request): Promise<Response> => {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
       }
-      const showcasePath = BRANDING_SHOWCASE_PATH;
-      const showcaseStat = await stat(showcasePath).catch(() => null);
-      if (!showcaseStat?.isFile()) {
+      const paths = {
+        html: BRANDING_SHOWCASE_PATH,
+        snapshot: BRANDING_SNAPSHOT_PATH,
+        manifest: BRANDING_MANIFEST_PATH,
+      } as const;
+      const info = await Promise.allKeyed({
+        html: stat(paths.html).catch(() => null),
+        snapshot: stat(paths.snapshot).catch(() => null),
+        manifest: stat(paths.manifest).catch(() => null),
+      });
+      if (!info.html?.isFile() || !info.snapshot?.isFile() || !info.manifest?.isFile()) {
         return json(
-          { error: 'Branding showcase missing — run bun run brand:map to generate it' },
+          { error: 'Branding bundle missing — run bun run brand:map to generate it' },
           404,
         );
       }
-      if (
-        !showcaseHtmlCache ||
-        showcaseHtmlCache.size !== showcaseStat.size ||
-        showcaseHtmlCache.mtimeMs !== showcaseStat.mtimeMs
-      ) {
-        const showcaseFile = Bun.file(showcasePath);
-        const bytes = await showcaseFile.bytes();
-        showcaseHtmlCache = {
-          size: showcaseStat.size,
-          mtimeMs: showcaseStat.mtimeMs,
-          bytes,
-          contentType: 'text/html; charset=utf-8',
-          etag: `"brand-showcase-${sha256Hex(bytes).slice(0, 24)}"`,
+      const bytes = await Promise.allKeyed({
+        html: Bun.file(paths.html).bytes(),
+        snapshot: Bun.file(paths.snapshot).bytes(),
+        manifest: Bun.file(paths.manifest).bytes(),
+      });
+      const fingerprint = new Bun.CryptoHasher('sha256')
+        .update(bytes.html)
+        .update(bytes.snapshot)
+        .update(bytes.manifest)
+        .digest('hex');
+      let cached = brandShowcaseZipCache;
+      if (!cached || cached.fingerprint !== fingerprint) {
+        const zipEntry = (name: string, data: Uint8Array): File =>
+          new File([new Uint8Array(data)], name, {
+            lastModified: BRANDING_ZIP_ENTRY_MTIME_MS,
+          });
+        const archive = new Bun.Archive(
+          {
+            'branding-showcase.html': zipEntry('branding-showcase.html', bytes.html),
+            'branding-snapshot.png': zipEntry('branding-snapshot.png', bytes.snapshot),
+            'branding-manifest.json': zipEntry('branding-manifest.json', bytes.manifest),
+          },
+          { format: 'zip' },
+        );
+        const zipBytes = new Uint8Array(await archive.bytes());
+        cached = {
+          fingerprint,
+          etag: `"brand-showcase-zip-${new Bun.CryptoHasher('sha256').update(zipBytes).digest('hex').slice(0, 24)}"`,
+          bytes: zipBytes,
+          lastModified: new Date(
+            Math.max(info.html.mtimeMs, info.snapshot.mtimeMs, info.manifest.mtimeMs),
+          ).toUTCString(),
         };
+        brandShowcaseZipCache = cached;
       }
-      const baseHeaders = {
-        'x-content-type-options': 'nosniff',
+      const headers = {
+        'content-type': 'application/zip',
+        'content-disposition': 'attachment; filename="securebot-branding-audit.zip"',
         'cache-control': 'public, max-age=300',
-        etag: showcaseHtmlCache.etag,
+        'x-content-type-options': 'nosniff',
+        etag: cached.etag,
+        'last-modified': cached.lastModified,
       };
-      if (matchesIfNoneMatch(req.headers.get('if-none-match'), showcaseHtmlCache.etag)) {
-        return new Response(null, { status: 304, headers: baseHeaders });
+      if (matchesIfNoneMatch(req.headers.get('if-none-match'), cached.etag)) {
+        return new Response(null, { status: 304, headers });
       }
-      return new Response(req.method === 'HEAD' ? null : new Uint8Array(showcaseHtmlCache.bytes), {
+      return new Response(req.method === 'HEAD' ? null : new Uint8Array(cached.bytes), {
         status: 200,
-        headers: {
-          ...baseHeaders,
-          'content-type': showcaseHtmlCache.contentType,
-          'content-security-policy': STATIC_HTML_DOC_CSP,
-        },
+        headers: { ...headers, 'content-length': String(cached.bytes.byteLength) },
       });
     },
     handleArchitectureModuleMap: async (req: Request): Promise<Response> => {
@@ -2223,9 +2531,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         if (!result.found) return json({ error: 'Player profile not found' }, 404);
         return json({ updatedAt: store.snapshotUpdatedAt, ...result });
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        if (error instanceof AuditToolInputError) return json({ error: message }, 400);
-        return json({ error: message }, 500);
+        return errorResponse(error, 500);
       }
     },
     handleApiPlayerById: (_req: Request, url: URL, routeParams?: MiniAppRouteParams): Response => {
@@ -2372,7 +2678,14 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     handleReportsFile: async (req: Request, url: URL): Promise<Response> => {
       const store = options.getStore();
       const pathname = url.pathname;
-      const rawRel = safeDecodeUriComponent(pathname.slice('/reports/'.length));
+      const isDashboardIndex =
+        pathname === '/reports/' ||
+        pathname === '/reports/index.html' ||
+        pathname === '/reports/audit/latest/index.html';
+      const rawRel =
+        pathname === '/reports/'
+          ? 'index.html'
+          : safeDecodeUriComponent(pathname.slice('/reports/'.length));
       if (!isSafeRelativeReportPath(rawRel)) {
         return new Response('Not found', { status: 404 });
       }
@@ -2384,6 +2697,24 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       const target = directStat?.isFile() ? directTarget : null;
       const st = directStat?.isFile() ? directStat : null;
       if (!target || !st) {
+        if (isDashboardIndex && (req.method === 'GET' || req.method === 'HEAD')) {
+          const html = renderMissingReportSnapshotHtml({
+            outDir: baseDir,
+            updatedAt: store.snapshotUpdatedAt,
+          });
+          return new Response(req.method === 'HEAD' ? null : html, {
+            status: 503,
+            headers: {
+              'content-type': 'text/html; charset=utf-8',
+              'cache-control': 'no-store',
+              'x-content-type-options': 'nosniff',
+              'x-report-status': 'missing',
+              'retry-after': '30',
+              'content-security-policy':
+                "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'",
+            },
+          });
+        }
         return new Response('Not found', { status: 404 });
       }
       const file = Bun.file(target);
@@ -2526,6 +2857,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     }
     if (pathname === '/favicon.ico') return handlers.handleFaviconIco(req);
     if (pathname === '/brand/showcase') return handlers.handleBrandShowcase(req);
+    if (pathname === '/brand/showcase.json') return handlers.handleBrandShowcaseManifest(req);
+    if (pathname === '/brand/showcase.png') return handlers.handleBrandShowcaseSnapshot(req);
+    if (pathname === '/brand/showcase.zip') return handlers.handleBrandShowcaseZip(req);
     if (pathname === '/architecture/module-map') {
       return handlers.handleArchitectureModuleMap(req);
     }
@@ -2566,6 +2900,10 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       const id = routeParams?.id ?? safeDecodeUriComponent(watchlistMatch.pathname.groups.id ?? '');
       return handlers.handleApiWatchlistDelete(req, url, { id });
     }
+    if (pathname === '/reports/') {
+      if (!isReadMethod) return notAllowed('GET, HEAD, OPTIONS');
+      return withHead(req, await handlers.handleReportsFile(req, url));
+    }
     if (pathname.startsWith('/reports/') && ROUTE_PATTERNS.reportFile.test(url)) {
       if (!isReadMethod) return notAllowed('GET, HEAD, OPTIONS');
       return withHead(req, await handlers.handleReportsFile(req, url));
@@ -2579,12 +2917,19 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       return new Response(null, { status: 204, headers: corsHeaders });
     }
     const requestUrl = new URL(req.url);
-    if (
-      expectedKeyBytes.byteLength > 0 &&
-      (requestUrl.pathname.startsWith('/api/') || requestUrl.pathname.startsWith('/reports/'))
-    ) {
-      const supplied = extractMiniAppKey(req);
-      if (!verifyApiKey(supplied, expectedKeyBytes)) {
+    if (requestUrl.pathname.startsWith('/api/') || requestUrl.pathname.startsWith('/reports/')) {
+      if (!hasConfiguredKey) {
+        if (!allowUnauthenticated) {
+          return new Response(JSON.stringify({ error: 'Mini App API key not configured' }), {
+            status: 503,
+            headers: {
+              'content-type': 'application/json; charset=utf-8',
+              'cache-control': 'no-store',
+              ...corsHeaders,
+            },
+          });
+        }
+      } else if (!verifyApiKey(extractMiniAppKey(req), expectedKeyBytes)) {
         return new Response(JSON.stringify({ error: 'Unauthorized' }), {
           status: 401,
           headers: { 'content-type': 'application/json; charset=utf-8', ...corsHeaders },
@@ -2636,6 +2981,7 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
     options.apiKey !== undefined
       ? options.apiKey.trim()
       : process.env.MINIAPP_API_KEY?.trim() || '';
+  const allowUnauthenticated = options.allowUnauthenticated === true;
   const http2Enabled = options.http2 ?? envFlagEnabled('MINIAPP_HTTP2');
   const http3Enabled = options.http3 ?? envFlagEnabled('MINIAPP_HTTP3');
   const tlsConfig = options.tls ?? resolveMiniAppTlsFromEnv();
@@ -2712,6 +3058,7 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
   const maxTrackedEnv = Number(process.env.MINIAPP_RATE_LIMIT_MAX_IPS);
   const guard = createApiGuard<MiniAppWsClientData>({
     apiKey,
+    allowUnauthenticated,
     maxRequests:
       options.rateLimit?.maxRequests ??
       (Number.isFinite(maxRequestsEnv) && maxRequestsEnv > 0 ? maxRequestsEnv : 240),
@@ -2951,7 +3298,10 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
     '/brand/icon.webp': brandIconRoute,
     '/brand/icon.jpg': brandIconRoute,
     '/brand/icon.jpeg': brandIconRoute,
-    '/brand/showcase': makeStaticHtmlFileRoute(BRANDING_SHOWCASE_PATH),
+    '/brand/showcase': makePublicGetHead(handlers.handleBrandShowcase),
+    '/brand/showcase.json': makePublicGetHead(handlers.handleBrandShowcaseManifest),
+    '/brand/showcase.png': makePublicGetHead(handlers.handleBrandShowcaseSnapshot),
+    '/brand/showcase.zip': makePublicGetHead(handlers.handleBrandShowcaseZip),
     '/architecture/module-map': makeStaticHtmlFileRoute(MODULE_MAP_PATH),
     '/brand/domains/:domain': makePublicGetHead(handlers.handleBrandDomain),
 
@@ -3085,11 +3435,10 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
         return Response.json({ error: 'Not Found' }, { status: 404, headers: corsHeaders });
       },
       error(error) {
-        const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
-        console.error('[miniapp-http] unhandled request error:', message);
-        return new Response('Internal Server Error', {
-          status: 500,
-          headers: { 'content-type': 'text/plain; charset=utf-8', ...corsHeaders },
+        return createServerErrorResponse(error, {
+          logLabel: 'miniapp-http',
+          development: false,
+          extraHeaders: corsHeaders,
         });
       },
       websocket: {

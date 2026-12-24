@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { callAuditTool } from './audit-tools.ts';
+import { LP_DATA_SERVICE_CONTRACT } from './lp-data-service.ts';
 import { MANAGER_TOOLS_COMPONENT_LOGIC_CONTRACTS } from './manager-tools-component-logic.ts';
 import {
   buildManagerToolsContractReport,
@@ -698,6 +699,58 @@ describe('manager-tools wager type, Group SLE and SGP contract', () => {
     expect(cmReport.customerManagement?.liveEvents?.readOnlyActions).toHaveLength(6);
     expect(cmReport.customerManagement?.liveEvents?.mutatingActions).toHaveLength(12);
     expect(cmReport.customerManagement?.liveEvents?.columns).toHaveLength(18);
+  });
+
+  test('exposes the typed LP data-service wire contract in customer_management', () => {
+    expect(LP_DATA_SERVICE_CONTRACT.endpoints.production).toBe('wss://pandora.ganchrow.com');
+    expect(LP_DATA_SERVICE_CONTRACT.roomContracts).toHaveProperty('eventCoefficients');
+    expect(LP_DATA_SERVICE_CONTRACT.topicCache.ttlMs).toBe(43_200_000);
+
+    const report = buildManagerToolsContractReport({ topic: 'customer_management' }) as {
+      customerManagement?: {
+        lpDataService?: typeof LP_DATA_SERVICE_CONTRACT;
+        gsLiveCfgPrematch?: { environment: { FLAVOR: string; PARTNER_ID: string } };
+      };
+    };
+    expect(report.customerManagement?.lpDataService?.endpoints).toEqual(
+      LP_DATA_SERVICE_CONTRACT.endpoints,
+    );
+    expect(report.customerManagement?.lpDataService?.roomContracts).toBe(
+      LP_DATA_SERVICE_CONTRACT.roomContracts,
+    );
+    expect(report.customerManagement?.gsLiveCfgPrematch?.environment).toMatchObject({
+      FLAVOR: 'prematch',
+      PARTNER_ID: '118',
+    });
+    const lpSignal = MANAGER_TOOLS_CUSTOMER_MANAGEMENT_CONTRACT.find(
+      (entry) => entry.signal === 'lp-data-service EVENT_COEFFICIENTS / lineset / flavor',
+    );
+    expect(lpSignal?.detail).toContain('socket.onAny');
+    expect(lpSignal?.detail).toContain('LpTopicEnvelope');
+    expect(lpSignal?.detail).toContain('getCache([room])');
+    expect(lpSignal?.detail).toContain('mutates in place');
+    expect(lpSignal?.detail).toContain('lastFullHash');
+  });
+
+  test('exposes the dedicated lp_data_service topic via report and MCP tool', async () => {
+    expect(MANAGER_TOOLS_CONTRACT_TOPICS).toContain('lp_data_service');
+    const report = buildManagerToolsContractReport({ topic: 'lp_data_service' }) as {
+      lpDataService?: typeof LP_DATA_SERVICE_CONTRACT;
+      customerManagement?: unknown;
+    };
+    expect(report.lpDataService?.gsLiveCfg.source.constantCount).toBe(53);
+    expect(report.lpDataService?.gsLiveCfg.partnerPreferences.keyCount).toBe(86);
+    expect(report.lpDataService?.socketIgnoredEvents).toContain('connect_error');
+    expect(report.customerManagement).toBeUndefined();
+
+    const result = (await callAuditTool(
+      'manager_tools_contract',
+      { topic: 'lp_data_service' },
+      { store: {} as never, mcpEnv: {} },
+    )) as { lpDataService?: typeof LP_DATA_SERVICE_CONTRACT };
+    expect(result.lpDataService?.roomContracts.eventCoefficients.template).toContain(
+      'eventCoefficients.{eventId}',
+    );
   });
 });
 

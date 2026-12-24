@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { runTelegramCommand } from '../audit/audit-tools.ts';
 import { loadTestStore } from '../test-support/test-store.ts';
@@ -93,11 +96,15 @@ describe('unified TelegramTransport and canonical TelegramClient', () => {
       seenForms.push(init?.body instanceof FormData);
       return Response.json({ ok: true, result: { message_id: 1 } });
     });
-    const temp = process.env.TEMP ?? '.';
-    const filePath = `${temp}/tg-transport-doc-${Date.now()}.txt`;
-    await Bun.write(filePath, 'document-body');
-    await client.sendDocument(99, { path: filePath, caption: 'cap' });
-    expect(seenForms).toEqual([true]);
+    const tempDir = await mkdtemp(join(tmpdir(), 'tg-transport-doc-'));
+    try {
+      const filePath = join(tempDir, 'document-body.txt');
+      await Bun.write(filePath, 'document-body');
+      await client.sendDocument(99, { path: filePath, caption: 'cap' });
+      expect(seenForms).toEqual([true]);
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
   });
 
   test('AutomationTelegramClient preserves snake_case options and TelegramMessage return contract', async () => {

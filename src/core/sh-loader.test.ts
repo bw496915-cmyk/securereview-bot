@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -13,6 +13,8 @@ describe('Bun Shell .sh file loader', () => {
   test('bun run ./script.sh executes Bun Shell built-ins and external commands cross-platform', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'bun-sh-loader-'));
     dirs.push(dir);
+    // Bun Shell resolves pwd to the canonical path; /var is a symlink on macOS.
+    const cwd = realpathSync(dir);
     await writeFile(
       join(dir, 'probe.sh'),
       [
@@ -22,7 +24,7 @@ describe('Bun Shell .sh file loader', () => {
       ].join('\n'),
     );
     const proc = Bun.spawnSync([process.execPath, 'run', './probe.sh'], {
-      cwd: dir,
+      cwd,
       stdout: 'pipe',
       stderr: 'pipe',
       windowsHide: true,
@@ -30,7 +32,7 @@ describe('Bun Shell .sh file loader', () => {
     expect(proc.exitCode).toBe(0);
     const stdout = new TextDecoder().decode(proc.stdout);
     expect(stdout).toContain('hello from bun shell');
-    expect(stdout).toContain('cwd=' + dir);
+    expect(stdout).toContain('cwd=' + cwd);
     expect(stdout).toContain('env=bar');
   });
 

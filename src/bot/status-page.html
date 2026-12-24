@@ -229,6 +229,27 @@
         color: var(--muted);
         font-size: 13px;
       }
+      .notice[data-state='success'] {
+        border-color: var(--success-border);
+        background: var(--success-bg);
+        color: var(--success-fg);
+      }
+      .notice[data-state='warn'] {
+        border-color: var(--warn-border);
+        background: var(--warn-bg);
+        color: var(--warn-fg);
+      }
+      .notice[data-state='danger'] {
+        border-color: var(--danger-border);
+        background: var(--danger-bg);
+        color: var(--danger-fg);
+      }
+      .notice-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 9px;
+      }
       a.btn {
         display: inline-block;
         padding: 7px 12px;
@@ -387,6 +408,26 @@
         </div>
       </div>
 
+      <section class="card" id="card-freshness">
+        <div class="card-head">
+          <h2 class="card-title">Report Snapshot Freshness</h2>
+          <div class="row" id="freshness-pills">
+            <span class="pill" data-state="muted">Checking…</span>
+          </div>
+        </div>
+        <div id="freshness-body" class="notice">Checking snapshot freshness…</div>
+      </section>
+
+      <section class="card" id="card-domains">
+        <div class="card-head">
+          <h2 class="card-title">Domains, Platforms &amp; Channels</h2>
+          <div class="row" id="domain-pills">
+            <span class="pill" data-state="muted">Loading…</span>
+          </div>
+        </div>
+        <div id="domain-body" class="notice">Loading domain catalog…</div>
+      </section>
+
       <section class="card" id="card-rollup">
         <div class="card-head">
           <h2 class="card-title">Platform Rollup (Buckeye: Ganchrow vs Fantasy402)</h2>
@@ -429,6 +470,16 @@
           <code>bun --cwd apps/my-app audit-mcp-server.ts</code>
         </p>
         <div id="mcp-body" class="notice">Loading MCP tool catalog…</div>
+      </section>
+
+      <section class="card" id="card-mcp-servers">
+        <div class="card-head">
+          <h2 class="card-title">MCP Integrations Readiness</h2>
+          <div class="row" id="mcp-server-pills">
+            <span class="pill" data-state="muted">Loading…</span>
+          </div>
+        </div>
+        <div id="mcp-server-body" class="notice">Loading MCP server status…</div>
       </section>
 
       <div class="card">

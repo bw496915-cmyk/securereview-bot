@@ -27,6 +27,12 @@ export interface AuditToolDefinition {
     idempotentHint: boolean;
     openWorldHint: boolean;
   };
+  /**
+   * Present only when an explicit argument can perform live network I/O
+   * (e.g. `connection_health { live: true }`). Absent = local snapshot/file
+   * reads only. Enforcement lives in `src/tools/live-network-policy.ts`.
+   */
+  networkAccess?: 'live-opt-in';
 }
 
 export type WagerIssueCategory =
@@ -655,6 +661,7 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
       },
       limit: LIMIT_PROP(25),
     }),
+    networkAccess: 'live-opt-in',
     annotations: {
       title: 'Backend, Bridge & Cloudflare Health',
       readOnlyHint: false,
@@ -1048,6 +1055,7 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
       },
       [],
     ),
+    networkAccess: 'live-opt-in',
     annotations: {
       title: 'LinePros Manager Tools Session, Permissions, Live Metadata & Dry-Run Apply Plan',
       readOnlyHint: false,
@@ -1059,7 +1067,7 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
   {
     name: 'manager_tools_contract',
     description:
-      'Read-only verified contract for LinePros Manager Tools (LinePros Live plive.sportswidgets.pro / LinePros Props & SGP ppm.sportswidgets.pro): channel/domain mapping (canonical labels + legacy internal ids), signin/session response schema (ganchrowSessionId, nested kebab-case permissions, partner, FLAVOR, lineSetObfuscated, marketsFilterBySport, tickerUrl, agentName), header seams (frontend bundle has no x-gsid; host requestor sends x-gs-session; MCP rotates x-gs-session/x-pfeed and must never echo x-gsid with a GSID cookie), nested permission path evaluation + 32 admin feature gates, 39-route permission matrix, 21-component inventory, wager/bet ID lookup rules (/^\\d{4,15}$/, > 2147483647 => betGroupId only) with batch digit-length distribution, player/risk signal semantics (fVal/fVal_new, ev/evRisk, marketStyleId, behavior, isSuspectedBot, ipAddress, delay, ticker/real-time, branding, platform-rollup), customer management & SLE semantics (usersList profile fields groupName/kind, profile kinds agent|custom|line-type|player, manual groupId playerRatings, groupSle flags enableParlays/blockBetBuilder/sgpLiveBetMaxParlay/maxSpreadTotalParlayRatio/blockEventBeforeStartTime/allowHalftimeOnly, eventCoefficients room + rfc6902 patches), API versioning layers, and latest static bundle provenance. Optionally evaluates permissionKey/permissionKeys against cached session permissions or classifies wagerId/wagerIds.',
+      'Read-only verified contract for LinePros Manager Tools (LinePros Live plive.sportswidgets.pro / LinePros Props & SGP ppm.sportswidgets.pro): channel/domain mapping (canonical labels + legacy internal ids), signin/session response schema (ganchrowSessionId, nested kebab-case permissions, partner, FLAVOR, lineSetObfuscated, marketsFilterBySport, tickerUrl, agentName), header seams (frontend bundle has no x-gsid; host requestor sends x-gs-session; MCP rotates x-gs-session/x-pfeed and must never echo x-gsid with a GSID cookie), nested permission path evaluation + 32 admin feature gates, 39-route permission matrix, 21-component inventory, wager/bet ID lookup rules (/^\\d{4,15}$/, > 2147483647 => betGroupId only) with batch digit-length distribution, player/risk signal semantics (fVal/fVal_new, ev/evRisk, marketStyleId, behavior, isSuspectedBot, ipAddress, delay, ticker/real-time, branding, platform-rollup), customer management & SLE semantics (usersList profile fields groupName/kind, profile kinds agent|custom|line-type|player, manual groupId playerRatings, groupSle flags enableParlays/blockBetBuilder/sgpLiveBetMaxParlay/maxSpreadTotalParlayRatio/blockEventBeforeStartTime/allowHalftimeOnly, eventCoefficients room + rfc6902 patches, plus the lp_data_service topic with the Socket.IO event list, 18 room templates, LpTopicEnvelope/RFC6902 cache policy and gsLiveCfg key map), API versioning layers, and latest static bundle provenance. Optionally evaluates permissionKey/permissionKeys against cached session permissions or classifies wagerId/wagerIds.',
     inputSchema: objSchema(
       {
         topic: {
@@ -1075,6 +1083,7 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
             'id_lookup',
             'player_signals',
             'customer_management',
+            'lp_data_service',
             'versioning',
             'inventory',
             'provenance',
@@ -1199,4 +1208,9 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
 
 export function getAuditToolDefinition(name: string): AuditToolDefinition | undefined {
   return AUDIT_TOOL_DEFINITIONS.find((tool) => tool.name === name);
+}
+
+/** Network capability for a catalog tool (`local` unless explicitly marked). */
+export function getAuditToolNetworkAccess(name: string): 'local' | 'live-opt-in' {
+  return getAuditToolDefinition(name)?.networkAccess ?? 'local';
 }

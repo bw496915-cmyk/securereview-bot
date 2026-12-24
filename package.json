@@ -37,12 +37,12 @@
     "build:pack": "bun scripts/build.ts --pack --verify-aot",
     "css:build": "bun scripts/build-css.ts",
     "css:check": "bun scripts/build-css.ts --check",
-    "compile": "bun build --compile --aot --trim --css-target chrome100,edge100,firefox102,safari15.4,ios15.4 --asset docs/architecture/module-map.json --asset docs/architecture/module-map.html --asset docs/architecture/branding-showcase.html --disallow-code-generation-from-strings=strict --windows-title \"Securereview Audit Bot\" --windows-version 0.1.0.0 --windows-description \"Cross-domain sportsbook audit engine, Telegram bot and Mini App\" bot-cli.ts --outfile dist/securereview-bot.exe",
-    "compile:bytecode": "bun build --compile --bytecode --format=esm --trim --css-target chrome100,edge100,firefox102,safari15.4,ios15.4 --asset docs/architecture/module-map.json --asset docs/architecture/module-map.html --asset docs/architecture/branding-showcase.html --disallow-code-generation-from-strings=strict --windows-title \"Securereview Audit Bot\" --windows-version 0.1.0.0 --windows-description \"Cross-domain sportsbook audit engine, Telegram bot and Mini App\" bot-cli.ts --outfile dist/securereview-bot-bytecode.exe",
+    "compile": "bun build --compile --aot --trim --css-target chrome100,edge100,firefox102,safari15.4,ios15.4 --asset docs/architecture/module-map.json --asset docs/architecture/module-map.html --asset docs/architecture/branding-showcase.html --asset docs/architecture/branding-manifest.json --asset docs/architecture/branding-snapshot.png --disallow-code-generation-from-strings=strict --windows-title \"Securereview Audit Bot\" --windows-version 0.1.0.0 --windows-description \"Cross-domain sportsbook audit engine, Telegram bot and Mini App\" bot-cli.ts --outfile dist/securereview-bot.exe",
+    "compile:bytecode": "bun build --compile --bytecode --format=esm --trim --css-target chrome100,edge100,firefox102,safari15.4,ios15.4 --asset docs/architecture/module-map.json --asset docs/architecture/module-map.html --asset docs/architecture/branding-showcase.html --asset docs/architecture/branding-manifest.json --asset docs/architecture/branding-snapshot.png --disallow-code-generation-from-strings=strict --windows-title \"Securereview Audit Bot\" --windows-version 0.1.0.0 --windows-description \"Cross-domain sportsbook audit engine, Telegram bot and Mini App\" bot-cli.ts --outfile dist/securereview-bot-bytecode.exe",
     "compile:audit:pgo": "bun scripts/compile-audit-pgo.ts",
     "compile:audit:aot": "bun build --compile --aot --trim audit-cli.ts --outfile dist/audit-cli-aot.exe",
     "compile:shared": "bun build --compile --aot --no-compile-runtime --css-target chrome100,edge100,firefox102,safari15.4,ios15.4 bot-cli.ts --outfile dist/securereview-bot.aot",
-    "verify": "bun run --sequential fmt:check fmt:debug map:check brand:map:check css:check lint typecheck check:aot test:coverage bench:check build",
+    "verify": "bun run --sequential fmt:check fmt:debug secret:scan map:check brand:map:check css:check lint typecheck check:aot test:coverage bench:check build",
     "verify:1.5": "bun check && bun lint --type-aware -D correctness --max-warnings=0 && bun test --check && bun run build:audit",
     "audit": "bun audit-cli.ts",
     "audit:refresh": "bun scripts/refresh-audit-snapshot.ts",
@@ -88,9 +88,12 @@
     "brand:map:check": "bun scripts/build-branding-showcase.ts --check",
     "brand:bundle": "bun scripts/bundle-brand-assets.ts",
     "check:no-codegen": "bun --disallow-code-generation-from-strings=strict audit-tools-cli.ts list",
+    "secret:scan": "bun scripts/scan-secrets.ts",
     "bench:micro": "bun scripts/micro-bench-json-map.ts"
   },
   "devDependencies": {
-    "@types/bun": "1.5.0"
+    "@types/bun": "1.5.0",
+    "fast-check": "5.0.1",
+    "typescript": "7.1.2"
   }
 }

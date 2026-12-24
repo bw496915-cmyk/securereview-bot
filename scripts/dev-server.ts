@@ -2,6 +2,8 @@ import { type FSWatcher, watch } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { getStaticAppLogoPng, getStaticFaviconIco } from '../src/audit/domain-art.ts';
+import { loadOrCreateMiniAppApiKey } from '../src/bot/miniapp-api-key.ts';
+import { createServerErrorResponse } from '../src/bot/server-error.ts';
 import statusPage from '../src/bot/status-page.html';
 import {
   type AuditBotStore,
@@ -23,7 +25,7 @@ import {
   DEFAULT_MINIAPP_HOST,
   resolveConfiguredPort,
 } from '../src/core/route-contracts.ts';
-import { buildBrandingShowcaseHtml } from './build-branding-showcase.ts';
+import { checkBrandingShowcaseDrift, writeBrandingArtifacts } from './build-branding-showcase.ts';
 import { GENERATED_CSS_REL_PATH, renderCompiledCssModule } from './build-css.ts';
 
 /**
@@ -129,8 +131,7 @@ async function ensureDevState(): Promise<{
     if (envKey) {
       g.__srDevApiKey = envKey;
     } else {
-      const f = Bun.file(API_KEY_PATH);
-      g.__srDevApiKey = (await f.exists()) ? (await f.text()).trim() : '';
+      g.__srDevApiKey = await loadOrCreateMiniAppApiKey(API_KEY_PATH);
     }
   }
   return { store: g.__srDevStore, apiKey: g.__srDevApiKey };
@@ -150,15 +151,10 @@ async function rebuildCssIfChanged(): Promise<boolean> {
 }
 
 async function rebuildShowcaseIfChanged(): Promise<boolean> {
-  const outPath = resolve(PROJECT_ROOT, 'docs', 'architecture', 'branding-showcase.html');
-  const expected = await buildBrandingShowcaseHtml();
-  const file = Bun.file(outPath);
-  const current = (await file.exists()) ? await file.text() : '';
-  if (current === expected) return false;
-  await Bun.write(outPath, expected);
-  console.log(
-    `[dev-server] Rebuilt docs/architecture/branding-showcase.html (${expected.length.toLocaleString('en-US')} B)`,
-  );
+  const drift = await checkBrandingShowcaseDrift(PROJECT_ROOT);
+  if (drift.ok) return false;
+  await writeBrandingArtifacts(PROJECT_ROOT);
+  console.log(`[dev-server] Rebuilt branding artifacts (${drift.diverging.join(', ')})`);
   return true;
 }
 
@@ -458,8 +454,21 @@ const devHandler = async (
     (url.pathname.endsWith('.html') ||
       accept.includes('text/html') ||
       (req.headers.get('sec-fetch-mode') ?? '').toLowerCase() === 'navigate');
+  // Dev server is a loopback-only UI surface. Mirror the production loopback local
+  // session bootstrap for API/report requests so direct /status panel fetches work
+  // without pasting the persisted API key, while proxied requests stay unauthenticated.
+  const localHost = /^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(
+    (req.headers.get('host') ?? '').trim().toLowerCase(),
+  );
+  const viaProxy = Boolean(
+    req.headers.get('x-forwarded-for') ||
+    req.headers.get('forwarded') ||
+    req.headers.get('cf-connecting-ip') ||
+    req.headers.get('x-real-ip'),
+  );
+  const isLocalDevRequest = localHost && !viaProxy;
   let upstreamReq = req;
-  if (isReportHtmlNavigation && apiKey) {
+  if ((isReportHtmlNavigation || isLocalDevRequest) && apiKey) {
     const sessionPair = buildLocalSessionCookie(apiKey).toString().split(';')[0]!;
     const reqHeaders = new Headers(upstreamReq.headers);
     const priorCookies = (reqHeaders.get('cookie') ?? '')
@@ -506,10 +515,9 @@ const devHandler = async (
 };
 
 function devServerError(error: unknown): Response {
-  console.error('[dev-server] unhandled request error:', error);
-  return new Response('Internal Server Error', {
-    status: 500,
-    headers: { 'content-type': 'text/plain; charset=utf-8' },
+  return createServerErrorResponse(error, {
+    logLabel: 'dev-server',
+    development: true,
   });
 }
 

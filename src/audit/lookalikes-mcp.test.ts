@@ -277,6 +277,7 @@ describe('lookalikes MCP tool, domain separation, attribution, and player_profil
     expect((withLook.lookalikes as unknown[]).length).toBeLessThanOrEqual(2);
 
     const handler = createMiniAppFetchHandler({
+      allowUnauthenticated: true,
       getStore: () => store,
       getWatchlist: () => [],
       addWatch: (id) => Promise.resolve([id]),

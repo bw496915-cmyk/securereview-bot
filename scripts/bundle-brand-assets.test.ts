@@ -139,5 +139,11 @@ describe('Bun 1.5 asset loaders (with { type: "bytes" }, ?inline, and .svg datau
     expect(mod.fontBytes.byteLength).toBe(fakeWoff2.byteLength);
     expect(mod.logoInline.startsWith('data:image/svg+xml')).toBe(true);
     expect(mod.logoDataUrl.startsWith('data:image/svg+xml')).toBe(true);
+
+    const fontResponse = new Response(mod.fontBytes, {
+      headers: { 'content-type': 'font/woff2' },
+    });
+    expect(fontResponse.headers.get('content-type')).toBe('font/woff2');
+    expect(sha256Hex(await fontResponse.bytes())).toBe(sha256Hex(fakeWoff2));
   });
 });

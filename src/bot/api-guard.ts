@@ -16,8 +16,18 @@ export interface RateLimitResult {
 export type TrustedProxyHeader = 'cf-connecting-ip' | 'x-forwarded-for';
 
 export interface ApiGuardConfig {
-  /** Expected API key; empty string disables key verification while keeping rate-limit/CORS active. */
+  /**
+   * Expected API key. An empty value fails closed (503) unless
+   * `allowUnauthenticated` is explicitly set, so a missing key can never turn
+   * every guarded route public by accident.
+   */
   apiKey: string;
+  /**
+   * Explicit opt-out from API-key verification when no key is configured.
+   * Intended for local tests and embedded use only; never enable it for a
+   * network-reachable server.
+   */
+  allowUnauthenticated?: boolean;
   /** Maximum requests per IP per window (default: 240; <= 0 disables rate limiting). */
   maxRequests?: number;
   /** Monotonic window size in milliseconds (default: 60_000). */
@@ -32,10 +42,16 @@ export interface ApiGuardConfig {
   extractApiKey?: (req: Request) => string | null;
   /** Optional monotonic clock override for deterministic tests (defaults to performance.now). */
   nowMs?: () => number;
+  /** Optional hook for logging/surfacing handler failures without reflecting them to clients. */
+  onError?: (error: unknown, req: Request) => void;
 }
 
+/**
+ * Transport-agnostic CORS defaults. No `access-control-allow-origin` is
+ * included: cross-origin callers must be allowlisted explicitly (the Mini App
+ * itself is same-origin), rather than defaulting to a wildcard.
+ */
 export const DEFAULT_CORS_HEADERS: Readonly<Record<string, string>> = {
-  'access-control-allow-origin': '*',
   'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
   'access-control-allow-headers': 'Authorization, X-API-Key, Content-Type',
   'access-control-max-age': '86400',
@@ -166,7 +182,8 @@ export function createApiGuard<T = undefined>(config: ApiGuardConfig) {
     ...config.corsHeaders,
   };
   const expectedKeyBytes = encodeApiKeyBytes(config.apiKey.trim());
-  const requireAuth = expectedKeyBytes.byteLength > 0;
+  const hasConfiguredKey = expectedKeyBytes.byteLength > 0;
+  const allowUnauthenticated = config.allowUnauthenticated === true;
   const maxRequests = config.maxRequests ?? 240;
   const windowMs = config.windowMs ?? 60_000;
   const maxTrackedIps = config.maxTrackedIps ?? 10_000;
@@ -202,8 +219,16 @@ export function createApiGuard<T = undefined>(config: ApiGuardConfig) {
       );
     }
 
-    // 2. Constant-time API-key check
-    if (requireAuth) {
+    // 2. Fail closed when no key is configured unless explicitly opted out,
+    //    then verify the key in constant time.
+    if (!hasConfiguredKey) {
+      if (!allowUnauthenticated) {
+        return Response.json(
+          { error: 'Mini App API key not configured' },
+          { status: 503, headers: { ...corsHeaders, 'cache-control': 'no-store' } },
+        );
+      }
+    } else {
       const supplied = extractKey(req);
       if (!verifyApiKey(supplied, expectedKeyBytes)) {
         return Response.json({ error: 'Unauthorized' }, { status: 401, headers: corsHeaders });
@@ -227,8 +252,20 @@ export function createApiGuard<T = undefined>(config: ApiGuardConfig) {
       try {
         res = await handler(req, server);
       } catch (error) {
-        const message = error instanceof Error ? error.message : 'Internal Server Error';
-        return Response.json({ error: message }, { status: 500, headers: corsHeaders });
+        // Never reflect exception text to the client: upstream failures may
+        // contain URLs, tokens or internal paths. Callers can opt into a
+        // server-side hook for logging.
+        if (config.onError) config.onError(error, req);
+        else {
+          console.error(
+            '[api-guard] unhandled handler error:',
+            error instanceof Error ? error.message : String(error),
+          );
+        }
+        return Response.json(
+          { error: 'Internal Server Error' },
+          { status: 500, headers: corsHeaders },
+        );
       }
       for (const [k, v] of Object.entries(corsHeaders)) {
         if (!res.headers.has(k)) res.headers.set(k, v);

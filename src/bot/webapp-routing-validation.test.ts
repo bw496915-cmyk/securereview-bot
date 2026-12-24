@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'bun:test';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { loadMiniAppFixtureStore } from '../test-support/test-store.ts';
+import { loadAuditBotStore } from './store.ts';
 import { createMiniAppFetchHandler, startMiniAppServer } from './webapp.ts';
 
 const API_KEY = 'routing-validation-key';
@@ -234,6 +238,45 @@ describe('Mini App native Bun.serve catch-all fallback', () => {
     } finally {
       await server.stop(true);
     }
+  });
+});
+
+describe('Mini App missing report snapshot shell', () => {
+  test('serves a polished 503 HTML page for report index paths and 404 for other missing files', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'audit-missing-report-'));
+    const store = await loadAuditBotStore(dir);
+    const handler = createMiniAppFetchHandler({
+      getStore: () => store,
+      getWatchlist: () => [],
+      addWatch: (id: string) => Promise.resolve([id]),
+      removeWatch: () => Promise.resolve([]),
+      runAuditAndReload: () => Promise.resolve(),
+      apiKey: '',
+      allowUnauthenticated: true,
+    });
+
+    for (const path of ['/reports/', '/reports/index.html', '/reports/audit/latest/index.html']) {
+      const res = await handler(
+        new Request('http://local' + path, { headers: { accept: 'text/html' } }),
+      );
+      expect(res.status).toBe(503);
+      expect(res.headers.get('content-type') ?? '').toContain('text/html');
+      expect(res.headers.get('x-report-status')).toBe('missing');
+      expect(res.headers.get('retry-after')).toBe('30');
+      const body = await res.text();
+      expect(body).toContain('Report snapshot not generated yet');
+      expect(body).toContain('data-report-status="missing"');
+      expect(body).toContain('bun run audit:refresh');
+      expect(body).toContain('/status');
+    }
+
+    const head = await handler(new Request('http://local/reports/index.html', { method: 'HEAD' }));
+    expect(head.status).toBe(503);
+    expect(await head.text()).toBe('');
+
+    const other = await handler(new Request('http://local/reports/missing.csv'));
+    expect(other.status).toBe(404);
+    expect(await other.text()).toBe('Not found');
   });
 });
 

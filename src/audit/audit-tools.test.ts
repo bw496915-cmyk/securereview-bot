@@ -9,7 +9,16 @@ import { handleAnomaliesCommand, parseAnomalyCommandArgs } from '../bot/format-a
 import { classifyAuditQuestion } from '../bot/group-qa.ts';
 import { type AuditBotStore, type CsvRecord, loadAuditBotStore } from '../bot/store.ts';
 import { createMiniAppFetchHandler } from '../bot/webapp.ts';
-import { AUDIT_TOOL_DEFINITIONS, getAuditToolDefinition } from './audit-tool-definitions.ts';
+import {
+  isLiveNetworkAllowed,
+  isLiveNetworkAllowedForContext,
+  toolInvocationRequiresLiveNetwork,
+} from '../tools/live-network-policy.ts';
+import {
+  AUDIT_TOOL_DEFINITIONS,
+  getAuditToolDefinition,
+  getAuditToolNetworkAccess,
+} from './audit-tool-definitions.ts';
 import {
   AuditToolInputError,
   callAuditTool,
@@ -830,6 +839,58 @@ describe('Audit tool definitions and executors', () => {
     expect(getAuditToolDefinition('missing')).toBeUndefined();
   });
 
+  test('flags live-capable tools and enforces the AUDIT_TOOLS_LIVE_NETWORK kill switch', async () => {
+    const liveCapable = AUDIT_TOOL_DEFINITIONS.filter(
+      (tool) => getAuditToolNetworkAccess(tool.name) === 'live-opt-in',
+    )
+      .map((tool) => tool.name)
+      .sort();
+    expect(liveCapable).toEqual(['connection_health', 'manager_tools_session']);
+    expect(getAuditToolNetworkAccess('overview')).toBe('local');
+    expect(toolInvocationRequiresLiveNetwork('connection_health', { live: false })).toBe(false);
+    expect(toolInvocationRequiresLiveNetwork('connection_health', { live: true })).toBe(true);
+    expect(toolInvocationRequiresLiveNetwork('manager_tools_session', {})).toBe(false);
+    expect(toolInvocationRequiresLiveNetwork('manager_tools_session', { action: 'status' })).toBe(
+      false,
+    );
+    expect(toolInvocationRequiresLiveNetwork('manager_tools_session', { action: 'check' })).toBe(
+      true,
+    );
+
+    expect(isLiveNetworkAllowed({})).toBe(true);
+    expect(isLiveNetworkAllowed({ AUDIT_TOOLS_LIVE_NETWORK: 'ON' })).toBe(true);
+    expect(isLiveNetworkAllowed({ AUDIT_TOOLS_LIVE_NETWORK: 'off' })).toBe(false);
+    expect(isLiveNetworkAllowedForContext(undefined, { AUDIT_TOOLS_LIVE_NETWORK: 'off' })).toBe(
+      false,
+    );
+    expect(
+      isLiveNetworkAllowedForContext({ OTHER: 'value' }, { AUDIT_TOOLS_LIVE_NETWORK: 'off' }),
+    ).toBe(false);
+    expect(isLiveNetworkAllowedForContext({}, {})).toBe(true);
+
+    const store = richStore();
+    const offlineCtx = {
+      store,
+      mcpEnv: { AUDIT_TOOLS_LIVE_NETWORK: 'off' },
+      routeBot: routeBotMessage,
+    };
+    for (const args of [{ live: true }, { live: 'true' }]) {
+      await expect(callAuditTool('connection_health', args, offlineCtx)).rejects.toThrow(
+        'Live network access is disabled',
+      );
+    }
+    for (const action of ['check', 'probe', 'live_meta']) {
+      await expect(callAuditTool('manager_tools_session', { action }, offlineCtx)).rejects.toThrow(
+        'Live network access is disabled',
+      );
+    }
+    // Local/cached reads remain available while live network access is off.
+    expect(await callAuditTool('connection_health', {}, offlineCtx)).toBeDefined();
+    expect(
+      await callAuditTool('manager_tools_session', { action: 'status' }, offlineCtx),
+    ).toBeDefined();
+  });
+
   test('overview returns domain, customer, winner and backend sections (null & populated)', async () => {
     const empty = makeStore();
     const r0 = queryOverview(empty, {});
@@ -1151,7 +1212,13 @@ describe('Audit tool definitions and executors', () => {
       true,
     );
 
+    const nowIso = new Date().toISOString();
     const healthy = makeStore({
+      snapshotUpdatedAt: nowIso,
+      runSummary: {
+        generatedAt: nowIso,
+        reconciliationGatePassed: true,
+      },
       fantasy402Summary: {
         bridgeJobsOk: 1,
         bridgeJobsTotal: 1,
@@ -1164,6 +1231,29 @@ describe('Audit tool definitions and executors', () => {
     const h = await queryConnectionHealth(healthy, { severity: 'info', limit: 5 });
     expect(h.verdict).toBe('healthy');
     expect((h.connectionAudit as Record<string, unknown>).source).toBe('none');
+    expect((h.localSnapshotFreshness as { stale: boolean; missing: boolean }).stale).toBe(false);
+    expect((h.localSnapshotFreshness as { stale: boolean; missing: boolean }).missing).toBe(false);
+
+    const missingSnapshot = await queryConnectionHealth(makeStore({ runSummary: {} }));
+    expect(missingSnapshot.verdict).toBe('degraded');
+    expect(
+      (missingSnapshot.verdictReasons as string[]).some((r) =>
+        r.includes('Local report snapshot is missing'),
+      ),
+    ).toBe(true);
+
+    const staleSnapshot = await queryConnectionHealth(
+      makeStore({
+        snapshotUpdatedAt: '2020-01-01T00:00:00.000Z',
+        runSummary: { generatedAt: '2020-01-01T00:00:00.000Z', reconciliationGatePassed: true },
+      }),
+    );
+    expect(staleSnapshot.verdict).toBe('degraded');
+    expect(
+      (staleSnapshot.verdictReasons as string[]).some((r) =>
+        r.includes('Local report snapshot is stale'),
+      ),
+    ).toBe(true);
 
     const badFetch = (() => Promise.reject(new Error('offline'))) as unknown as typeof fetch;
     // Deterministic outer-catch trigger: proxy throws on first env read (outside inner try/catch).
@@ -1626,7 +1716,9 @@ describe('HTTP /api/tools endpoints and audit-tools CLI', () => {
     );
     expect(res.status).toBe(500);
     const body = (await res.json()) as { error: string };
-    expect(body.error).toContain('disk read failure');
+    // Unexpected runtime errors are logged, never reflected to the caller.
+    expect(body.error).toBe('Internal Server Error');
+    expect(body.error).not.toContain('disk read failure');
   });
 
   test('runAuditToolsCli supports list, schemas, call and error codes', async () => {

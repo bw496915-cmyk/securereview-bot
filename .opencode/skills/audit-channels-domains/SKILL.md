@@ -35,7 +35,8 @@ Use this skill when auditing:
 
 5. **LinePros Manager Tools session & verified contract (MCP tools)**:
    - `manager_tools_contract` returns the verified platform contract (topics `channels`,
-     `session`, `headers`, `permissions`, `id_lookup`, `versioning`, `provenance`):
+     `session`, `headers`, `permissions`, `routes`, `components`, `id_lookup`,
+     `player_signals`, `customer_management`, `lp_data_service`, `versioning`, `provenance`):
      canonical channel labels, signin/session schema (nested kebab-case permissions,
      partner, FLAVOR, lineSetObfuscated, marketsFilterBySport), header seams, nested
      permission path evaluation (`permissionKey`), wager/bet ID lookup rules

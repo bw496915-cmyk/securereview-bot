@@ -569,6 +569,7 @@ describe('canonical profiling data, 19-dim slices, and cross-domain integration'
         removeWatch: () => Promise.resolve([]),
         runAuditAndReload: () => Promise.resolve(),
         apiKey: '',
+        allowUnauthenticated: true,
       });
 
       const appHtmlRes = await fetchApp(new Request('http://127.0.0.1:8787/'));

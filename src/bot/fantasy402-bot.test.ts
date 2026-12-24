@@ -251,6 +251,7 @@ describe('Fantasy402 Telegram bot domain & cross-domain flows', () => {
       const store = await loadTestStore();
       let refreshed = 0;
       const handler = createMiniAppFetchHandler({
+        allowUnauthenticated: true,
         getStore: () => store,
         getWatchlist: () => [],
         addWatch: (id) => Promise.resolve([id]),

@@ -3,6 +3,22 @@ import { deflateSync } from 'node:zlib';
 import type { ResolvedDomainBranding } from './domain-adapters/types.ts';
 import { AUDIT_DOMAIN_BRANDING, getDomainBranding } from './domains.ts';
 
+// Process-wide tradeoff: Bun.Image.backend is global. Importing this module pins
+// every Bun.Image operation in the process to the bundled portable codec path
+// (static codecs + Highway geometry); callers wanting system acceleration must
+// not load branding art in that process.
+Bun.Image.backend = 'bun';
+
+export function assertPinnedBrandImageBackend(): void {
+  if (Bun.Image.backend !== 'bun') {
+    throw new Error(
+      'Brand image rendering requires Bun.Image.backend = "bun" for deterministic hashes',
+    );
+  }
+}
+
+assertPinnedBrandImageBackend();
+
 export type BadgeImageFormat = 'png' | 'webp' | 'jpeg';
 
 export interface DomainBadgeImage {
@@ -51,6 +67,11 @@ async function encodeVariant(
 const basePngCache = new Map<string, Uint8Array>();
 const encodedCache = new Map<string, Promise<EncodedAsset>>();
 
+/**
+ * Public badge-size contract (see docs/BRAND_ROUTES.md):
+ * missing/non-finite -> fallback; finite values are floored, clamped to the
+ * bucket range, then snapped to the nearest bucket. Keep clamping intentional.
+ */
 export function clampBrandImageSize(
   raw: number | undefined,
   buckets: readonly number[] = BRAND_BADGE_SIZES,
@@ -586,6 +607,7 @@ export function renderDomainBadgeImage(
   domainInput: string,
   options: { format?: BadgeImageFormat; size?: number; quality?: number; maxBytes?: number } = {},
 ): Promise<DomainBadgeImage | null> {
+  assertPinnedBrandImageBackend();
   const brand = getDomainBranding(domainInput);
   if (!brand) return Promise.resolve(null);
   const format: BadgeImageFormat = options.format ?? 'png';
@@ -823,6 +845,7 @@ export function getStaticFaviconIco(): {
 export async function renderAppIconImage(
   options: { format?: BadgeImageFormat; size?: number; quality?: number } = {},
 ): Promise<{ bytes: Uint8Array; contentType: string; etag: string; size: number }> {
+  assertPinnedBrandImageBackend();
   const format: BadgeImageFormat = options.format ?? 'png';
   const size = clampBrandImageSize(options.size, APP_ICON_SIZES, 256);
   const quality = clampQuality(options.quality, 90);

@@ -1,0 +1,492 @@
+{
+  "schemaVersion": 1,
+  "source": "AUDIT_DOMAIN_BRANDING",
+  "runtime": {
+    "bun": "1.5.0",
+    "bunRevision": "9749a871ac9f4fec0bc51eea60116890314e5e37",
+    "imageBackend": "bun",
+    "hashAlgorithm": "sha256",
+    "hashScope": "bun-version+image-backend"
+  },
+  "platforms": [
+    {
+      "platform": "ganchrow",
+      "domains": [
+        "gslive",
+        "gsbuilder"
+      ],
+      "flavors": [
+        "live",
+        "prematch"
+      ],
+      "domainCount": 2
+    },
+    {
+      "platform": "fantasy402",
+      "domains": [
+        "fantasy402"
+      ],
+      "flavors": [],
+      "domainCount": 1
+    }
+  ],
+  "routeContract": {
+    "domainBadge": "/brand/domains/:domain.:ext?size=<32-1024>",
+    "formats": [
+      "png",
+      "webp",
+      "jpeg"
+    ],
+    "acceptedExtensions": [
+      "png",
+      "webp",
+      "jpg",
+      "jpeg"
+    ],
+    "formatAlias": {
+      "jpg": "jpeg"
+    },
+    "size": {
+      "min": 32,
+      "max": 1024,
+      "buckets": [
+        32,
+        48,
+        64,
+        96,
+        128,
+        192,
+        256,
+        384,
+        512,
+        1024
+      ],
+      "snapping": "nearest-bucket-clamp"
+    },
+    "showcase": {
+      "html": "/brand/showcase",
+      "manifest": "/brand/showcase.json",
+      "snapshot": "/brand/showcase.png",
+      "zip": "/brand/showcase.zip"
+    }
+  },
+  "domains": [
+    {
+      "id": "gslive",
+      "label": "gsLive",
+      "shortLabel": "gsLive",
+      "longLabel": "gsLive (Live / In-Play)",
+      "emoji": "🟢",
+      "description": "Live in-play sportsbook tickets, settlement oracle, reconciliation, linkage rings & execution microstructure",
+      "platform": "ganchrow",
+      "flavor": "live",
+      "upstreamProduct": "LinePros Live",
+      "channelLabel": "gsLive tickets",
+      "settledWLAvailable": true,
+      "host": "plive.sportswidgets.pro",
+      "managerToolsHost": "plive.sportswidgets.pro",
+      "managerToolsOrigin": "https://plive.sportswidgets.pro",
+      "managerToolsUrl": "https://plive.sportswidgets.pro/manager-tools/",
+      "dossierDir": "dossiers",
+      "dossierIndexPath": "/reports/dossiers/index.html",
+      "wordmark": "gsLive",
+      "shortTag": "LIVE",
+      "tagline": "In-play execution, latency & settlement integrity",
+      "theme": {
+        "mode": "dark",
+        "accent": "#22c55e",
+        "surface": "#0b2a1c",
+        "badgeBg": "#14532d",
+        "badgeText": "#bbf7d0",
+        "textOnAccent": "#052e16",
+        "text": "#e9edf5",
+        "muted": "#8f9bb0",
+        "cssGradient": "linear-gradient(135deg, #22c55e 0%, #14532d 100%)"
+      },
+      "contrast": {
+        "ok": true,
+        "threshold": 4.5,
+        "textOnAccentRatio": 6.54,
+        "badgeRatio": 7.52,
+        "textOnSurfaceRatio": 13.14,
+        "accentOnSurfaceRatio": 6.77,
+        "mutedOnSurfaceRatio": 5.49,
+        "violations": []
+      },
+      "assets": {
+        "badgePath": "/brand/domains/gslive.png",
+        "logoPath": "/brand/domains/gslive.png",
+        "appIconPath": "/brand/icon.png",
+        "rasterLogoSource": "icon-svg"
+      },
+      "routes": {
+        "png": "/brand/domains/gslive.png?size=256",
+        "webp": "/brand/domains/gslive.webp?size=256",
+        "jpg": "/brand/domains/gslive.jpg?size=256",
+        "template": "/brand/domains/gslive.{png|webp|jpg|jpeg}?size=<32-1024>"
+      },
+      "views": [
+        {
+          "id": "overview",
+          "label": "Domain Rollup",
+          "command": "/gslive",
+          "description": "Live tickets, players, alerts, issues and settlement coverage",
+          "tab": "overview"
+        },
+        {
+          "id": "alerts",
+          "label": "Live Alerts",
+          "command": "/gslive alerts",
+          "description": "Winning-player anomalies & watch list (high|medium|low|watch)",
+          "tab": "profiles"
+        },
+        {
+          "id": "issues",
+          "label": "Deterministic Issues",
+          "command": "/gslive issues",
+          "description": "gsLive rule-code data quality issues",
+          "tab": "ev"
+        },
+        {
+          "id": "recon",
+          "label": "Reconciliation",
+          "command": "/gslive recon",
+          "description": "Reconciliation mismatches & basis diagnostics",
+          "tab": "ev"
+        },
+        {
+          "id": "settlement",
+          "label": "Settlement Oracle",
+          "command": "/gslive settlement",
+          "description": "Settlement oracle coverage & grading checks",
+          "tab": "ev"
+        },
+        {
+          "id": "pricing",
+          "label": "Pricing Exceptions",
+          "command": "/gslive pricing",
+          "description": "Market pricing exceptions and hold anomalies",
+          "tab": "ev"
+        }
+      ],
+      "metrics": [
+        {
+          "key": "tickets",
+          "label": "tickets",
+          "format": "count"
+        },
+        {
+          "key": "scoredPlayers",
+          "label": "scored players",
+          "format": "count"
+        },
+        {
+          "key": "playerAlerts",
+          "label": "alerts",
+          "format": "count"
+        },
+        {
+          "key": "deterministicIssues",
+          "label": "issues",
+          "format": "count"
+        },
+        {
+          "key": "settlementCoverageRate",
+          "label": "settlement",
+          "format": "percent"
+        },
+        {
+          "key": "pricingExceptions",
+          "label": "pricing exceptions",
+          "format": "count"
+        }
+      ]
+    },
+    {
+      "id": "gsbuilder",
+      "label": "gsBuilder",
+      "shortLabel": "gsBuilder",
+      "longLabel": "gsBuilder (Props & Parlays / PPM)",
+      "emoji": "🟣",
+      "description": "Pre-match props, same-game parlays, bookmaker +EV leakage, co-betting chains & dedicated IP cross-ref",
+      "platform": "ganchrow",
+      "flavor": "prematch",
+      "upstreamProduct": "LinePros Props & SGP",
+      "channelLabel": "gsBuilder PPM legs",
+      "settledWLAvailable": true,
+      "host": "ppm.sportswidgets.pro",
+      "managerToolsHost": "ppm.sportswidgets.pro",
+      "managerToolsOrigin": "https://ppm.sportswidgets.pro",
+      "managerToolsUrl": "https://ppm.sportswidgets.pro/manager-tools/",
+      "dossierDir": "gsbuilder-dossiers",
+      "dossierIndexPath": "/reports/gsbuilder-dossiers/index.html",
+      "wordmark": "gsBuilder",
+      "shortTag": "PREMATCH",
+      "tagline": "PPM props, parlays & +EV qualification channels",
+      "theme": {
+        "mode": "dark",
+        "accent": "#a855f7",
+        "surface": "#1b0d30",
+        "badgeBg": "#3b0764",
+        "badgeText": "#e9d5ff",
+        "textOnAccent": "#090214",
+        "text": "#e9edf5",
+        "muted": "#a5b3c7",
+        "cssGradient": "linear-gradient(135deg, #a855f7 0%, #3b0764 100%)"
+      },
+      "contrast": {
+        "ok": true,
+        "threshold": 4.5,
+        "textOnAccentRatio": 5.15,
+        "badgeRatio": 11.02,
+        "textOnSurfaceRatio": 15.61,
+        "accentOnSurfaceRatio": 4.63,
+        "mutedOnSurfaceRatio": 8.61,
+        "violations": []
+      },
+      "assets": {
+        "badgePath": "/brand/domains/gsbuilder.png",
+        "logoPath": "/brand/domains/gsbuilder.png",
+        "appIconPath": "/brand/icon.png",
+        "rasterLogoSource": "icon-svg"
+      },
+      "routes": {
+        "png": "/brand/domains/gsbuilder.png?size=256",
+        "webp": "/brand/domains/gsbuilder.webp?size=256",
+        "jpg": "/brand/domains/gsbuilder.jpg?size=256",
+        "template": "/brand/domains/gsbuilder.{png|webp|jpg|jpeg}?size=<32-1024>"
+      },
+      "views": [
+        {
+          "id": "overview",
+          "label": "Domain Rollup",
+          "command": "/gsbuilder",
+          "description": "Props/parlays volume, sharp candidates, chains and issues",
+          "tab": "overview"
+        },
+        {
+          "id": "ev",
+          "label": "+EV Leakage",
+          "command": "/gsbuilder ev",
+          "description": "Bookmaker +EV leaking markets & events",
+          "tab": "ev"
+        },
+        {
+          "id": "profiles",
+          "label": "Sharp Profiles",
+          "command": "/ppm high|medium|low|watch|profit|burst|linked|overlap",
+          "description": "Filterable gsBuilder sharp dossier profiles",
+          "tab": "profiles"
+        },
+        {
+          "id": "chains",
+          "label": "Firing Chains",
+          "command": "/gsbuilder chains",
+          "description": "Firing-order syndicate chains & rings",
+          "tab": "chains"
+        },
+        {
+          "id": "cobet",
+          "label": "Co-Bet Evidence",
+          "command": "/gsbuilder cobet",
+          "description": "Lead/lag co-betting pairs and matching plays",
+          "tab": "chains"
+        },
+        {
+          "id": "issues",
+          "label": "Deterministic Issues",
+          "command": "/gsbuilder issues",
+          "description": "gsBuilder/PPM rule-code data quality issues",
+          "tab": "ev"
+        }
+      ],
+      "metrics": [
+        {
+          "key": "legs",
+          "label": "legs",
+          "format": "count"
+        },
+        {
+          "key": "tickets",
+          "label": "tickets",
+          "format": "count"
+        },
+        {
+          "key": "players",
+          "label": "players",
+          "format": "count"
+        },
+        {
+          "key": "sharpCandidates",
+          "label": "sharp candidates",
+          "format": "count"
+        },
+        {
+          "key": "positiveEvLegs",
+          "label": "+EV legs",
+          "format": "count"
+        },
+        {
+          "key": "issues",
+          "label": "issues",
+          "format": "count"
+        },
+        {
+          "key": "coBetLinks",
+          "label": "co-bet links",
+          "format": "count"
+        },
+        {
+          "key": "dedicatedIpLinks",
+          "label": "dedicated IP",
+          "format": "count"
+        }
+      ]
+    },
+    {
+      "id": "fantasy402",
+      "label": "Fantasy402",
+      "shortLabel": "F402",
+      "longLabel": "Fantasy402 (Buckeye PPH Book)",
+      "emoji": "🔵",
+      "description": "Fantasy402 / Buckeye PPH live bet ticker, rule flags, pending liability, writer bridges & cross-domain player/agent overlap",
+      "platform": "fantasy402",
+      "flavor": null,
+      "upstreamProduct": "Fantasy402 / Buckeye PPH",
+      "channelLabel": "Fantasy402 open ticker",
+      "settledWLAvailable": false,
+      "host": "fantasy402.com",
+      "managerToolsHost": "fantasy402.com",
+      "managerToolsOrigin": "https://fantasy402.com",
+      "managerToolsUrl": "https://fantasy402.com/manager.html",
+      "dossierDir": "fantasy402",
+      "dossierIndexPath": "/reports/fantasy402/index.html",
+      "wordmark": "Fantasy402",
+      "shortTag": "F402",
+      "tagline": "Buckeye live ticker, open liability & writer flow",
+      "theme": {
+        "mode": "dark",
+        "accent": "#3b82f6",
+        "surface": "#0a1d38",
+        "badgeBg": "#1e3a8a",
+        "badgeText": "#bfdbfe",
+        "textOnAccent": "#041126",
+        "text": "#e9edf5",
+        "muted": "#a5b3c7",
+        "cssGradient": "linear-gradient(135deg, #3b82f6 0%, #1e3a8a 100%)"
+      },
+      "contrast": {
+        "ok": true,
+        "threshold": 4.5,
+        "textOnAccentRatio": 5.13,
+        "badgeRatio": 7.29,
+        "textOnSurfaceRatio": 14.37,
+        "accentOnSurfaceRatio": 4.58,
+        "mutedOnSurfaceRatio": 7.92,
+        "violations": []
+      },
+      "assets": {
+        "badgePath": "/brand/domains/fantasy402.png",
+        "logoPath": "/brand/domains/fantasy402.png",
+        "appIconPath": "/brand/icon.png",
+        "rasterLogoSource": "icon-svg"
+      },
+      "routes": {
+        "png": "/brand/domains/fantasy402.png?size=256",
+        "webp": "/brand/domains/fantasy402.webp?size=256",
+        "jpg": "/brand/domains/fantasy402.jpg?size=256",
+        "template": "/brand/domains/fantasy402.{png|webp|jpg|jpeg}?size=<32-1024>"
+      },
+      "views": [
+        {
+          "id": "overview",
+          "label": "Domain Rollup",
+          "command": "/fantasy402",
+          "description": "Live open risk, customers, flags, overlap and bridge health",
+          "tab": "overview"
+        },
+        {
+          "id": "wagers",
+          "label": "Open Wagers",
+          "command": "/fantasy402 wagers",
+          "description": "Live ticker wagers (filter by gslive, gsbuilder, or flagged)",
+          "tab": "overview"
+        },
+        {
+          "id": "flags",
+          "label": "Rule Flags",
+          "command": "/fantasy402 flags",
+          "description": "Opposite-side, clone, batch replay & velocity flags",
+          "tab": "ev"
+        },
+        {
+          "id": "pending",
+          "label": "Pending Liability",
+          "command": "/fantasy402 pending",
+          "description": "Open pending liability by sport and agent",
+          "tab": "ev"
+        },
+        {
+          "id": "links",
+          "label": "Cross-Domain Links",
+          "command": "/fantasy402 links",
+          "description": "Shared players, flagged overlaps & writer bridges with gsLive/gsBuilder",
+          "tab": "chains"
+        },
+        {
+          "id": "bridge",
+          "label": "Bridge & R2 Health",
+          "command": "/fantasy402 bridge",
+          "description": "Bridge jobs, reconciliation gates, R2 freshness & WebLog signals",
+          "tab": "overview"
+        }
+      ],
+      "metrics": [
+        {
+          "key": "openRisk",
+          "label": "open risk ($)",
+          "format": "count"
+        },
+        {
+          "key": "countedWagers",
+          "label": "counted wagers",
+          "format": "count"
+        },
+        {
+          "key": "customers",
+          "label": "customers",
+          "format": "count"
+        },
+        {
+          "key": "flagsCount",
+          "label": "flags",
+          "format": "count"
+        },
+        {
+          "key": "overlapPlayers",
+          "label": "3-way overlap",
+          "format": "count"
+        },
+        {
+          "key": "crossWriterWagers",
+          "label": "cross-domain wagers",
+          "format": "count"
+        },
+        {
+          "key": "crossDomainFlaggedPlayers",
+          "label": "cross-flagged",
+          "format": "count"
+        },
+        {
+          "key": "pendingRisk",
+          "label": "pending risk ($)",
+          "format": "count"
+        }
+      ]
+    }
+  ],
+  "artifactHashes": {
+    "html": "sha256:06d880bd6ec6ebbd3e7cc48d59aeb7f96453ad97809f7bd874eda416a6e485a2@bun-1.5.0/bun",
+    "snapshot": "sha256:3064a9f28e1c7b5c51cfbb6d756983065d5152bbd9c6e82ba54bdbea0514100d@bun-1.5.0/bun"
+  }
+}

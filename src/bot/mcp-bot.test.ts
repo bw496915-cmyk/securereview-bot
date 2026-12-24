@@ -535,6 +535,7 @@ describe('Mini App MCP endpoints', () => {
       }),
     });
     const handler = createMiniAppFetchHandler({
+      allowUnauthenticated: true,
       getStore: () => store,
       getWatchlist: () => [],
       addWatch: (id) => Promise.resolve([id]),
@@ -623,6 +624,7 @@ describe('Mini App MCP endpoints', () => {
   test('returns 502 when DeepWiki fails from the Mini App', async () => {
     const store = await loadTestStore();
     const handler = createMiniAppFetchHandler({
+      allowUnauthenticated: true,
       getStore: () => store,
       getWatchlist: () => [],
       addWatch: (id) => Promise.resolve([id]),
@@ -640,7 +642,7 @@ describe('Mini App MCP endpoints', () => {
     );
     expect(res.status).toBe(502);
     const json = (await res.json()) as { error: string };
-    expect(json.error).toContain('HTTP 500');
+    expect(json.error).toBe('Upstream request failed');
   });
 
   test('supports /mcp probe, cf, portal, and sportsdesk (gslive/r2/search) bot commands and extended Mini App MCP APIs', async () => {
@@ -711,6 +713,7 @@ describe('Mini App MCP endpoints', () => {
 
     const store = await loadTestStore();
     const handler = createMiniAppFetchHandler({
+      allowUnauthenticated: true,
       getStore: () => store,
       getWatchlist: () => [],
       addWatch: (id) => Promise.resolve([id]),

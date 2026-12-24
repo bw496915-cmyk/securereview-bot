@@ -155,6 +155,7 @@ describe('Bun native color & Bun.Image domain art', () => {
   test('public /brand/domains endpoints serve cached images, aliases, ETag 304, and 404', async () => {
     const store = await loadTestStore();
     const handler = createMiniAppFetchHandler({
+      allowUnauthenticated: true,
       getStore: () => store,
       getWatchlist: () => [],
       addWatch: (id) => Promise.resolve([id]),
@@ -302,6 +303,116 @@ describe('Bun native color & Bun.Image domain art', () => {
     );
     expect(postRes.status).toBe(405);
     expect(postRes.headers.get('allow')).toBe('GET, HEAD');
+  });
+
+  test('serves gzip-cached showcase, manifest, snapshot, and downloadable audit zip', async () => {
+    const store = await loadTestStore();
+    const handler = createMiniAppFetchHandler({
+      allowUnauthenticated: true,
+      getStore: () => store,
+      getWatchlist: () => [],
+      addWatch: (id) => Promise.resolve([id]),
+      removeWatch: () => Promise.resolve([]),
+      runAuditAndReload: () => Promise.resolve(),
+    });
+
+    const gzipHtml = await handler(
+      new Request('http://localhost/brand/showcase', {
+        headers: { 'accept-encoding': 'gzip' },
+      }),
+    );
+    expect(gzipHtml.status).toBe(200);
+    expect(gzipHtml.headers.get('content-encoding')).toBe('gzip');
+    expect(gzipHtml.headers.get('vary')).toContain('Accept-Encoding');
+    expect(gzipHtml.headers.get('last-modified')).toBeTruthy();
+    const htmlEtag = gzipHtml.headers.get('etag')!;
+    const htmlLastModified = gzipHtml.headers.get('last-modified')!;
+    const decodedHtml = new TextDecoder().decode(
+      Bun.gunzipSync(new Uint8Array(await gzipHtml.arrayBuffer())),
+    );
+    expect(decodedHtml).toContain('Branding Showcase Map');
+
+    const partial = await handler(
+      new Request('http://localhost/brand/showcase', {
+        headers: { range: 'bytes=0-14', 'if-range': htmlEtag },
+      }),
+    );
+    expect(partial.status).toBe(206);
+    expect((await partial.text()).length).toBe(15);
+    for (const ifRange of [`W/${htmlEtag}`, '"stale-etag"']) {
+      const full = await handler(
+        new Request('http://localhost/brand/showcase', {
+          headers: { range: 'bytes=0-14', 'if-range': ifRange },
+        }),
+      );
+      expect(full.status).toBe(200);
+      expect((await full.text()).length).toBeGreaterThan(15);
+    }
+    const dateRange = await handler(
+      new Request('http://localhost/brand/showcase', {
+        headers: { range: 'bytes=0-14', 'if-range': htmlLastModified },
+      }),
+    );
+    expect(dateRange.status).toBe(206);
+    const invalidRange = await handler(
+      new Request('http://localhost/brand/showcase', {
+        headers: { range: 'bytes=999999999-' },
+      }),
+    );
+    expect(invalidRange.status).toBe(416);
+
+    const gzipManifest = await handler(
+      new Request('http://localhost/brand/showcase.json', {
+        headers: { 'accept-encoding': 'gzip' },
+      }),
+    );
+    expect(gzipManifest.status).toBe(200);
+    expect(gzipManifest.headers.get('content-type')).toBe('application/json; charset=utf-8');
+    expect(gzipManifest.headers.get('content-encoding')).toBe('gzip');
+    expect(gzipManifest.headers.get('vary')).toContain('Accept-Encoding');
+    const manifest = JSON.parse(
+      new TextDecoder().decode(Bun.gunzipSync(new Uint8Array(await gzipManifest.arrayBuffer()))),
+    ) as {
+      domains: Array<{ id: string; platform: string | null }>;
+      routeContract: { size: { max: number } };
+    };
+    expect(manifest.domains.map((domain) => domain.id)).toEqual([
+      'gslive',
+      'gsbuilder',
+      'fantasy402',
+    ]);
+    expect(manifest.domains[0]?.platform).toBe('ganchrow');
+    expect(manifest.routeContract.size.max).toBe(1024);
+
+    const snapshot = await handler(new Request('http://localhost/brand/showcase.png'));
+    expect(snapshot.status).toBe(200);
+    expect(snapshot.headers.get('content-type')).toBe('image/png');
+    expect(snapshot.headers.get('etag')).toBeTruthy();
+    const pngBytes = new Uint8Array(await snapshot.arrayBuffer());
+    const meta = await new Bun.Image(pngBytes).metadata();
+    expect(meta.width).toBe(1500);
+    expect(meta.height).toBe(760);
+
+    const zip = await handler(new Request('http://localhost/brand/showcase.zip'));
+    expect(zip.status).toBe(200);
+    expect(zip.headers.get('content-type')).toBe('application/zip');
+    expect(zip.headers.get('content-disposition')).toContain('securebot-branding-audit.zip');
+    const zipBytes = new Uint8Array(await zip.arrayBuffer());
+    const zipFiles = await new Bun.Archive(zipBytes).files();
+    expect([...zipFiles.keys()].sort()).toEqual([
+      'branding-manifest.json',
+      'branding-showcase.html',
+      'branding-snapshot.png',
+    ]);
+    const zEtag = zip.headers.get('etag');
+    expect(zEtag).toMatch(/^"brand-showcase-zip-[0-9a-f]{24}"$/u);
+    const z304 = await handler(
+      new Request('http://localhost/brand/showcase.zip', {
+        headers: { 'if-none-match': zEtag! },
+      }),
+    );
+    expect(z304.status).toBe(304);
+    expect(await z304.arrayBuffer()).toHaveProperty('byteLength', 0);
   });
 
   test('LIVE, PREMATCH, and F402 branding tokens maintain distinct valid hex palettes and tags', () => {

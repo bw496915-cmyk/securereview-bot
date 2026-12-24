@@ -13,6 +13,7 @@ import { createMiniAppFetchHandler } from './webapp.ts';
 async function makeHandler() {
   const store = await loadTestStore();
   return createMiniAppFetchHandler({
+    allowUnauthenticated: true,
     getStore: () => store,
     getWatchlist: () => [],
     addWatch: (id) => Promise.resolve([id]),

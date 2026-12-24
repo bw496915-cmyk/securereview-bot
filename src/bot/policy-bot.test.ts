@@ -85,6 +85,7 @@ describe('/policy bot command and policy-aware /customers & API', () => {
     expect(viaMcp.plainText).toContain('Audit Policy');
 
     const handler = createMiniAppFetchHandler({
+      allowUnauthenticated: true,
       getStore: () => store,
       getWatchlist: () => [],
       addWatch: (id) => Promise.resolve([id]),

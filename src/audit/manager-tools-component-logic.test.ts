@@ -97,9 +97,16 @@ describe('Manager Tools lazy component logic contracts', () => {
     );
     expect(contract('ticketWriter')?.rules.join(' ')).toContain('admin-freeze-coefficients');
     expect(contract('ewLines')?.endpoints.join(' ')).toContain('getLines.php');
-    expect(contract('lp-data-service')?.rules.join(' ')).toContain(
-      '{flavor}.{flow}.{lineset}.eventCoefficients.{eventId}',
-    );
+    const lpDataRules = contract('lp-data-service')?.rules.join(' ') ?? '';
+    expect(lpDataRules).toContain('{flavor}.{flow}.{lineset}.eventCoefficients.{eventId}');
+    expect(lpDataRules).toContain('socket.onAny');
+    expect(lpDataRules).toContain('LpTopicEnvelope');
+    expect(lpDataRules).toContain('getCache([room])');
+    expect(lpDataRules).toContain('43200000 ms');
+    expect(lpDataRules).toContain('half-patched');
+    expect(lpDataRules).toContain('ti.lfh');
+    expect(lpDataRules).toContain('in-flight getCache refetches to 1 per room');
+    expect(contract('lp-data-service')?.actions).toContain('getCache');
   });
 
   test('normalizes line-set conflicts and vig conversions at boundaries', () => {

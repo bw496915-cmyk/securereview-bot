@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 /**
  * Bun.build advanced showcase: in-memory files, outdir artifacts, allowOverwrite,
  * target/format, development NODE_ENV, splitting and splitRequire.
@@ -41,7 +42,9 @@ export interface BuildAdvancedShowcaseResult {
 }
 
 export async function runBuildAdvancedShowcase(): Promise<BuildAdvancedShowcaseResult> {
-  const dir = await mkdtemp(join(tmpdir(), 'bun-v15-build-advanced-'));
+  // On macOS /var is a symlink to /private/var; Bun's files-map keys use the
+  // canonical path, so resolve it before mixing real entries with virtual imports.
+  const dir = realpathSync(await mkdtemp(join(tmpdir(), 'bun-v15-build-advanced-')));
   try {
     // 1. files map: string, Blob, TypedArray; no outdir required.
     const inMemoryBuild = await Bun.build({

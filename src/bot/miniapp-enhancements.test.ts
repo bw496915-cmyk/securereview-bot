@@ -39,6 +39,7 @@ describe('Bun.serve option normalization', () => {
     const store = await loadTestStore();
     expect(() =>
       startMiniAppServer({
+        allowUnauthenticated: true,
         getStore: () => store,
         ...callbacks,
         port: 0,
@@ -48,6 +49,7 @@ describe('Bun.serve option normalization', () => {
     ).toThrow('Unix domain sockets cannot be combined');
     expect(() =>
       startMiniAppServer({
+        allowUnauthenticated: true,
         getStore: () => store,
         ...callbacks,
         port: 0,

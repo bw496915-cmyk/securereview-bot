@@ -104,6 +104,7 @@ describe('Audit MCP JSON-RPC request handler', () => {
     expect(resources.map((r) => r.uri)).toContain('linepros-manager-tools://routes');
     expect(resources.map((r) => r.uri)).toContain('linepros-manager-tools://player-signals');
     expect(resources.map((r) => r.uri)).toContain('linepros-manager-tools://customer-management');
+    expect(resources.map((r) => r.uri)).toContain('linepros-manager-tools://lp-data-service');
 
     const read = await h.handleMessage(
       rpc(22, 'resources/read', { uri: 'linepros-manager-tools://routes' }),
@@ -118,6 +119,20 @@ describe('Audit MCP JSON-RPC request handler', () => {
     };
     expect(parsed).toMatchObject({ tool: 'manager_tools_contract', topic: 'routes' });
     expect(parsed.routes.count).toBe(39);
+
+    const lpRead = await h.handleMessage(
+      rpc(24, 'resources/read', { uri: 'linepros-manager-tools://lp-data-service' }),
+    );
+    const lpParsed = JSON.parse(
+      (lpRead!.result as { contents: Array<{ text: string }> }).contents[0]?.text ?? '{}',
+    ) as {
+      tool: string;
+      topic: string;
+      lpDataService?: { roomContracts: Record<string, unknown>; gsLiveCfg: unknown };
+    };
+    expect(lpParsed).toMatchObject({ tool: 'manager_tools_contract', topic: 'lp_data_service' });
+    expect(Object.keys(lpParsed.lpDataService?.roomContracts ?? {})).toHaveLength(18);
+    expect(lpParsed.lpDataService?.gsLiveCfg).toBeTruthy();
 
     const missing = await h.handleMessage(
       rpc(23, 'resources/read', { uri: 'linepros-manager-tools://nope' }),

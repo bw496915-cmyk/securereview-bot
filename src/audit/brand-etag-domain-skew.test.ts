@@ -24,6 +24,7 @@ describe('brand ETags & per-domain snapshot skew', () => {
 
     const store = await loadTestStore();
     const handler = createMiniAppFetchHandler({
+      allowUnauthenticated: true,
       getStore: () => store,
       getWatchlist: () => [],
       addWatch: () => Promise.resolve([]),

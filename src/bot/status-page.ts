@@ -121,12 +121,18 @@ const refreshBtn = document.getElementById('refresh-btn');
 
 const rollupPills = document.getElementById('rollup-pills');
 const rollupBody = document.getElementById('rollup-body');
+const freshnessPills = document.getElementById('freshness-pills');
+const freshnessBody = document.getElementById('freshness-body');
+const domainPills = document.getElementById('domain-pills');
+const domainBody = document.getElementById('domain-body');
 const inventoryPills = document.getElementById('inventory-pills');
 const inventoryBody = document.getElementById('inventory-body');
 const mtPills = document.getElementById('mt-pills');
 const mtBody = document.getElementById('mt-body');
 const mcpPills = document.getElementById('mcp-pills');
 const mcpBody = document.getElementById('mcp-body');
+const mcpServerPills = document.getElementById('mcp-server-pills');
+const mcpServerBody = document.getElementById('mcp-server-body');
 const telemetryPills = document.getElementById('server-telemetry-pills');
 
 if (envBadge) {
@@ -256,8 +262,26 @@ interface RollupRow {
   legsPerTicket: number | null;
 }
 
+interface DomainCatalogEntry {
+  id: string;
+  label: string;
+  channelLabel?: string;
+  platform?: string | null;
+  platformFlavor?: string | null;
+  upstreamProduct?: string | null;
+  managerToolsHost?: string;
+  managerToolsOrigin?: string;
+  managerToolsUrl?: string;
+  dossierIndexPath?: string;
+  views?: unknown[];
+  metrics?: unknown[];
+  stats?: { upstreamProduct?: string; [key: string]: unknown };
+}
+
 interface DomainsResponse {
   updatedAt?: string | null;
+  tabs?: string[];
+  domains?: DomainCatalogEntry[];
   platformRollup?: {
     rows?: RollupRow[];
     ganchrow?: { flaggedCountMode?: string };
@@ -276,6 +300,21 @@ interface InventoryRow {
   stale: boolean;
 }
 
+interface InventoryFreshness {
+  coherent: boolean;
+  maxSkewSec: number;
+  thresholdSec: number;
+  batchUpdatedAt?: string | null;
+  batchAgeSec?: number | null;
+  artifacts?: Array<{
+    file: string;
+    present: boolean;
+    updatedAt?: string | null;
+    ageSec?: number | null;
+    skewVsBatchSec?: number | null;
+  }>;
+}
+
 interface InventoryResponse {
   totals?: {
     directoriesPresent: number;
@@ -286,12 +325,17 @@ interface InventoryResponse {
   };
   intake?: InventoryRow[];
   reports?: InventoryRow;
-  freshness?: {
-    coherent: boolean;
-    maxSkewSec: number;
-    thresholdSec: number;
-  };
+  freshness?: InventoryFreshness;
   warnings?: string[];
+}
+
+interface HealthResponse {
+  ok?: boolean;
+  loadedAt?: string | null;
+  updatedAt?: string | null;
+  stale?: boolean;
+  dataStatus?: 'fresh' | 'missing' | 'stale';
+  freshness?: InventoryFreshness;
 }
 
 interface MtStatusEntry {
@@ -317,12 +361,45 @@ interface MtContractChannel {
   host: string;
   flavor: string;
   product: string;
+  origin?: string;
+  managerToolsUrl?: string;
+  signinPath?: string;
+  aliases?: string[];
+  brandThemeRule?: string;
+  supportsSystemPlayers?: boolean;
 }
 
 interface MtContractResponse {
   contractVersion?: number;
   version?: number;
+  asOf?: string;
   channels?: MtContractChannel[];
+  session?: { fields?: unknown[] };
+  headers?: Record<string, unknown>;
+  permissions?: { keys?: string[]; featureGates?: unknown[] };
+  routes?: { count?: number; menuEntries?: unknown[] };
+  components?: { count?: number; moduleCount?: number; logicContracts?: unknown[] };
+  inventory?: {
+    apiEndpoints?: unknown[];
+    ajaxActions?: unknown[];
+    staticCounts?: Record<string, unknown>;
+  };
+  playerSignals?: { signals?: unknown[] };
+  customerManagement?: {
+    entries?: unknown[];
+    liveEvents?: { readOnlyActions?: unknown[]; mutatingActions?: unknown[] };
+    [key: string]: unknown;
+  };
+  lpDataService?: {
+    roomContracts?: Record<string, unknown>;
+    socketClientEvents?: string[];
+    gsLiveCfg?: { constants?: string[] };
+  };
+  versioning?: { layers?: unknown[] };
+  provenance?: {
+    asOf?: string;
+    latestRevision?: { entry?: string; bytes?: number; sha256?: string };
+  };
 }
 
 interface ToolDef {
@@ -332,6 +409,24 @@ interface ToolDef {
 
 interface ToolsResponse {
   tools?: ToolDef[];
+}
+
+interface McpServerSummary {
+  id: string;
+  label: string;
+  description?: string;
+  transport?: string;
+  endpoint?: string;
+  ready?: boolean;
+  status?: string;
+  authMethod?: string;
+  requiresToken?: boolean;
+  tokenEnvs?: string[];
+}
+
+interface McpServersResponse {
+  updatedAt?: string | null;
+  servers?: McpServerSummary[];
 }
 
 function buildTable(
@@ -362,6 +457,71 @@ function buildTable(
   table.appendChild(tbody);
   wrap.appendChild(table);
   return wrap;
+}
+
+function renderDomains(res: FetchOutcome<DomainsResponse>): boolean {
+  if (!res.ok) {
+    if (domainPills) {
+      domainPills.replaceChildren(
+        makePill(
+          res.unauthorized ? 'Auth required' : `HTTP ${res.status}`,
+          res.unauthorized ? 'warn' : 'danger',
+        ),
+      );
+    }
+    setNotice(domainBody, res.message);
+    return res.unauthorized;
+  }
+  const domains = res.data.domains ?? [];
+  const platforms = new Set<string>();
+  for (const d of domains) {
+    if (d.platform) platforms.add(d.platform);
+  }
+  if (domainPills) {
+    const pills: DomEl[] = [
+      makePill(`${domains.length} domains`, domains.length > 0 ? 'success' : 'warn'),
+    ];
+    if (platforms.size > 0) pills.push(makePill(`${platforms.size} platforms`, 'info'));
+    if (res.data.tabs?.length) pills.push(makePill(`${res.data.tabs.length} tabs`, 'muted'));
+    domainPills.replaceChildren(...pills);
+  }
+  if (!domainBody) return false;
+  if (domains.length === 0) {
+    setNotice(domainBody, 'No domain catalog entries returned.');
+    return false;
+  }
+  domainBody.className = '';
+  domainBody.replaceChildren(
+    buildTable(
+      [
+        { label: 'Domain' },
+        { label: 'Label' },
+        { label: 'Channel' },
+        { label: 'Platform' },
+        { label: 'Flavor' },
+        { label: 'Manager Tools Host' },
+        { label: 'Upstream Product' },
+        { label: 'Views', numeric: true },
+        { label: 'Metrics', numeric: true },
+        { label: 'Dossier' },
+      ],
+      domains.map((d) => ({
+        cells: [
+          { text: d.id },
+          { text: d.label },
+          { text: d.channelLabel ?? '—' },
+          { text: d.platform ?? '—' },
+          { text: d.platformFlavor ?? '—' },
+          { text: d.managerToolsHost ?? d.managerToolsOrigin ?? '—' },
+          { text: d.upstreamProduct ?? d.stats?.upstreamProduct ?? '—' },
+          { text: fmtInt(Array.isArray(d.views) ? d.views.length : null), numeric: true },
+          { text: fmtInt(Array.isArray(d.metrics) ? d.metrics.length : null), numeric: true },
+          { text: d.dossierIndexPath ?? '—' },
+        ],
+      })),
+    ),
+  );
+  return false;
 }
 
 function renderRollup(res: FetchOutcome<DomainsResponse>): boolean {
@@ -424,6 +584,115 @@ function renderRollup(res: FetchOutcome<DomainsResponse>): boolean {
   return false;
 }
 
+function renderFreshness(res: FetchOutcome<HealthResponse>): boolean {
+  if (!res.ok) {
+    if (freshnessPills) {
+      freshnessPills.replaceChildren(
+        makePill(
+          res.unauthorized ? 'Auth required' : `HTTP ${res.status}`,
+          res.unauthorized ? 'warn' : 'danger',
+        ),
+      );
+    }
+    setNotice(freshnessBody, res.message);
+    return res.unauthorized;
+  }
+  const health = res.data;
+  const freshness = health.freshness;
+  const status: 'fresh' | 'missing' | 'stale' =
+    health.dataStatus ?? (health.stale ? 'stale' : 'fresh');
+  const artifacts = freshness?.artifacts ?? [];
+  const presentCount = artifacts.filter((a) => a.present).length;
+  const missingFiles = artifacts.filter((a) => !a.present).map((a) => a.file);
+
+  if (freshnessPills) {
+    const pills: DomEl[] = [
+      makePill(
+        status === 'fresh'
+          ? 'Snapshot Fresh'
+          : status === 'stale'
+            ? 'Snapshot Stale'
+            : 'Snapshot Missing',
+        status === 'fresh' ? 'success' : 'warn',
+      ),
+    ];
+    if (artifacts.length > 0) {
+      pills.push(
+        makePill(
+          `${presentCount}/${artifacts.length} artifacts`,
+          status === 'fresh' ? 'info' : 'muted',
+        ),
+      );
+    }
+    if (typeof freshness?.batchAgeSec === 'number') {
+      pills.push(makePill(`age ${fmtAge(freshness.batchAgeSec)}`, 'muted'));
+    }
+    freshnessPills.replaceChildren(...pills);
+  }
+  if (!freshnessBody) return false;
+  freshnessBody.className = 'notice';
+  if (status === 'fresh') {
+    freshnessBody.setAttribute('data-state', 'success');
+    freshnessBody.replaceChildren(
+      makeEl(
+        'span',
+        `Report snapshot is fresh (updated ${health.updatedAt ?? freshness?.batchUpdatedAt ?? '—'}, ${presentCount}/${artifacts.length || 0} tracked artifacts present).`,
+      ),
+    );
+    return false;
+  }
+  freshnessBody.setAttribute('data-state', 'warn');
+  const summary =
+    status === 'missing'
+      ? 'Report snapshot is missing — no materialized audit data is available yet.'
+      : `Report snapshot is stale${typeof freshness?.batchAgeSec === 'number' ? ` (age ${fmtAge(freshness.batchAgeSec)})` : ''} — re-run the audit refresh.`;
+  const detail =
+    missingFiles.length > 0
+      ? ` Missing: ${missingFiles.join(', ')}.`
+      : ' Run the audit pipeline with raw exports, then refresh.';
+  const box = makeEl('div');
+  box.appendChild(makeEl('div', summary + detail));
+  const artifactRows = artifacts.map((a) => ({
+    cells: [
+      { text: a.file },
+      { text: a.present ? 'present' : 'missing' },
+      { text: a.updatedAt ?? '—' },
+      { text: fmtAge(a.ageSec), numeric: true },
+      {
+        text:
+          a.skewVsBatchSec === null || a.skewVsBatchSec === undefined
+            ? '—'
+            : `${a.skewVsBatchSec}s`,
+        numeric: true,
+      },
+    ],
+  }));
+  if (artifactRows.length > 0) {
+    box.appendChild(
+      buildTable(
+        [
+          { label: 'Tracked Artifact' },
+          { label: 'State' },
+          { label: 'Updated' },
+          { label: 'Age', numeric: true },
+          { label: 'Skew', numeric: true },
+        ],
+        artifactRows,
+      ),
+    );
+  }
+  const actions = makeEl('div', undefined, 'notice-actions');
+  const statusLink = makeEl('a', 'Report status page', 'btn');
+  statusLink.setAttribute('href', '/reports/index.html');
+  const healthLink = makeEl('a', 'API health JSON', 'btn');
+  healthLink.setAttribute('href', '/api/health');
+  actions.appendChild(statusLink);
+  actions.appendChild(healthLink);
+  box.appendChild(actions);
+  freshnessBody.replaceChildren(box);
+  return false;
+}
+
 function renderInventory(res: FetchOutcome<InventoryResponse>): boolean {
   if (!res.ok) {
     if (inventoryPills) {
@@ -446,9 +715,14 @@ function renderInventory(res: FetchOutcome<InventoryResponse>): boolean {
   if (inventoryPills) {
     const pills: DomEl[] = [];
     if (fresh) {
+      const missing = !fresh.coherent && !fresh.batchUpdatedAt;
       pills.push(
         makePill(
-          fresh.coherent ? 'Freshness OK' : `Skew ${fresh.maxSkewSec}s`,
+          fresh.coherent
+            ? 'Freshness OK'
+            : missing
+              ? 'Snapshot Missing'
+              : `Snapshot Stale${fresh.batchAgeSec ? ' · ' + fmtAge(fresh.batchAgeSec) : ''}`,
           fresh.coherent ? 'success' : 'warn',
         ),
       );
@@ -528,6 +802,23 @@ function renderManagerTools(
   if (mtPills) {
     const pills: DomEl[] = [];
     if (contractVersion !== null) pills.push(makePill(`contract v${contractVersion}`, 'info'));
+    if (contractChannels.length > 0) {
+      pills.push(makePill(`${contractChannels.length} channels`, 'info'));
+    }
+    if (contractRes.ok) {
+      const routeCount = contractRes.data.routes?.count;
+      if (typeof routeCount === 'number') pills.push(makePill(`${routeCount} routes`, 'muted'));
+      const componentCount = contractRes.data.components?.count;
+      if (typeof componentCount === 'number') {
+        pills.push(makePill(`${componentCount} components`, 'muted'));
+      }
+      const gateCount = contractRes.data.permissions?.featureGates?.length;
+      if (typeof gateCount === 'number') {
+        pills.push(makePill(`${gateCount} feature gates`, 'muted'));
+      }
+      const roomCount = Object.keys(contractRes.data.lpDataService?.roomContracts ?? {}).length;
+      if (roomCount > 0) pills.push(makePill(`${roomCount} LP rooms`, 'muted'));
+    }
     const readyCount = statusEntries.filter((s) => s.status === 'ready').length;
     if (statusEntries.length > 0) {
       pills.push(
@@ -568,38 +859,107 @@ function renderManagerTools(
     return false;
   }
   mtBody.className = '';
-  mtBody.replaceChildren(
+  const nodes: DomEl[] = [
     buildTable(
       [
         { label: 'Channel' },
         { label: 'Domain' },
         { label: 'Flavor' },
         { label: 'Host' },
+        { label: 'Product' },
+        { label: 'Manager Tools URL' },
         { label: 'Auth Status' },
         { label: 'Mode' },
         { label: 'Partner' },
         { label: 'Permissions', numeric: true },
       ],
-      rows.map((r) => ({
-        cells: [
-          { text: r.channel },
-          { text: r.domain },
-          { text: r.flavor },
-          { text: r.host },
-          { text: r.status?.status ?? '—' },
-          { text: r.status?.authMode ?? '—' },
-          { text: r.status?.partner ?? '—' },
-          {
-            text:
-              r.status?.permissionCount === null || r.status?.permissionCount === undefined
-                ? '—'
-                : fmtInt(r.status.permissionCount),
-            numeric: true,
-          },
-        ],
-      })),
+      rows.map((r) => {
+        const channelMeta = contractChannels.find((c) => c.domain === r.domain);
+        return {
+          cells: [
+            { text: r.channel },
+            { text: r.domain },
+            { text: r.flavor },
+            { text: r.host },
+            { text: channelMeta?.product ?? '—' },
+            { text: channelMeta?.managerToolsUrl ?? '—' },
+            { text: r.status?.status ?? '—' },
+            { text: r.status?.authMode ?? '—' },
+            { text: r.status?.partner ?? '—' },
+            {
+              text:
+                r.status?.permissionCount === null || r.status?.permissionCount === undefined
+                  ? '—'
+                  : fmtInt(r.status.permissionCount),
+              numeric: true,
+            },
+          ],
+        };
+      }),
     ),
-  );
+  ];
+  if (contractRes.ok) {
+    const c = contractRes.data;
+    const coverageRows: Array<{
+      area: string;
+      coverage: string;
+    }> = [
+      {
+        area: 'Channels',
+        coverage: `${contractChannels.length} (${contractChannels.map((x) => x.domain).join(', ') || '—'})`,
+      },
+      {
+        area: 'Session',
+        coverage: `${fmtInt(c.session?.fields?.length ?? null)} fields`,
+      },
+      {
+        area: 'Permissions',
+        coverage: `${fmtInt(c.permissions?.keys?.length ?? null)} keys · ${fmtInt(c.permissions?.featureGates?.length ?? null)} feature gates`,
+      },
+      {
+        area: 'Routes',
+        coverage: `${fmtInt(c.routes?.count ?? c.routes?.menuEntries?.length ?? null)} menu routes`,
+      },
+      {
+        area: 'Components',
+        coverage: `${fmtInt(c.components?.count ?? null)} components · ${fmtInt(c.components?.moduleCount ?? null)} modules`,
+      },
+      {
+        area: 'Inventory',
+        coverage: `${fmtInt(c.inventory?.apiEndpoints?.length ?? null)} API endpoints · ${fmtInt(c.inventory?.ajaxActions?.length ?? null)} ajax actions`,
+      },
+      {
+        area: 'Player signals',
+        coverage: `${fmtInt(c.playerSignals?.signals?.length ?? null)} signal contracts`,
+      },
+      {
+        area: 'Customer management',
+        coverage: `${fmtInt(c.customerManagement?.entries?.length ?? null)} entries · liveEvents ${fmtInt(c.customerManagement?.liveEvents?.readOnlyActions?.length ?? null)} read / ${fmtInt(c.customerManagement?.liveEvents?.mutatingActions?.length ?? null)} mutate actions`,
+      },
+      {
+        area: 'LP data-service',
+        coverage: `${fmtInt(Object.keys(c.lpDataService?.roomContracts ?? {}).length)} room templates · ${fmtInt(c.lpDataService?.socketClientEvents?.length ?? null)} client emits`,
+      },
+      {
+        area: 'Versioning',
+        coverage: `${fmtInt(c.versioning?.layers?.length ?? null)} API layers`,
+      },
+      {
+        area: 'Provenance',
+        coverage: `asOf ${c.provenance?.asOf ?? c.asOf ?? '—'} · entry ${c.provenance?.latestRevision?.entry ?? '—'}`,
+      },
+    ];
+    const coverageTitle = makeEl('p', 'Contract coverage (verified static repo contract)', 'hint');
+    coverageTitle.setAttribute('style', 'margin:14px 0 6px');
+    nodes.push(
+      coverageTitle,
+      buildTable(
+        [{ label: 'Contract Area' }, { label: 'Coverage' }],
+        coverageRows.map((r) => ({ cells: [{ text: r.area }, { text: r.coverage }] })),
+      ),
+    );
+  }
+  mtBody.replaceChildren(...nodes);
   return false;
 }
 
@@ -635,6 +995,68 @@ function renderTools(res: FetchOutcome<ToolsResponse>): boolean {
     return item;
   });
   mcpBody.replaceChildren(...cards);
+  return false;
+}
+
+function renderMcpServers(res: FetchOutcome<McpServersResponse>): boolean {
+  if (!res.ok) {
+    if (mcpServerPills) {
+      mcpServerPills.replaceChildren(
+        makePill(
+          res.unauthorized ? 'Auth required' : `HTTP ${res.status}`,
+          res.unauthorized ? 'warn' : 'danger',
+        ),
+      );
+    }
+    setNotice(mcpServerBody, res.message);
+    return res.unauthorized;
+  }
+  const servers = res.data.servers ?? [];
+  const ready = servers.filter((s) => s.ready === true).length;
+  if (mcpServerPills) {
+    mcpServerPills.replaceChildren(
+      makePill(
+        `${ready}/${servers.length} ready`,
+        servers.length > 0 && ready === servers.length ? 'success' : 'warn',
+      ),
+    );
+  }
+  if (!mcpServerBody) return false;
+  if (servers.length === 0) {
+    setNotice(mcpServerBody, 'No MCP servers configured.');
+    return false;
+  }
+  mcpServerBody.className = '';
+  const rows = [...servers]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((s) => ({
+      cells: [
+        { text: s.label },
+        { text: s.id },
+        { text: s.status ?? (s.ready ? 'ready' : 'unavailable') },
+        { text: s.transport ?? '—' },
+        { text: s.authMethod ?? (s.requiresToken ? 'token' : '—') },
+        { text: s.endpoint ?? '—' },
+      ],
+    }));
+  const table = buildTable(
+    [
+      { label: 'Server' },
+      { label: 'ID' },
+      { label: 'Status' },
+      { label: 'Transport' },
+      { label: 'Auth' },
+      { label: 'Endpoint' },
+    ],
+    rows,
+  );
+  const updatedAt = res.data.updatedAt;
+  if (updatedAt) {
+    const note = makeEl('p', `Catalog updated ${updatedAt}`, 'hint');
+    mcpServerBody.replaceChildren(table, note);
+  } else {
+    mcpServerBody.replaceChildren(table);
+  }
   return false;
 }
 
@@ -702,13 +1124,24 @@ async function refreshPanels(): Promise<void> {
     dataBadge.textContent = 'Refreshing…';
     dataBadge.setAttribute('data-state', 'info');
   }
-  const [domainsRes, invRes, mtStatusRes, mtContractRes, toolsRes, connRes] = await Promise.all([
+  const [
+    domainsRes,
+    invRes,
+    mtStatusRes,
+    mtContractRes,
+    toolsRes,
+    mcpServersRes,
+    connRes,
+    healthRes,
+  ] = await Promise.all([
     fetchApiJson<DomainsResponse>('/api/domains'),
     fetchApiJson<InventoryResponse>('/api/data-inventory'),
     fetchApiJson<MtStatusResponse>('/api/manager-tools?action=status'),
-    fetchApiJson<MtContractResponse>('/api/manager-tools/contract?topic=channels'),
+    fetchApiJson<MtContractResponse>('/api/manager-tools/contract?topic=all'),
     fetchApiJson<ToolsResponse>('/api/tools'),
+    fetchApiJson<McpServersResponse>('/api/mcp'),
     fetchApiJson<ConnectionsResponse>('/api/connections'),
+    fetchApiJson<HealthResponse>('/api/health'),
   ]);
 
   if (connRes.ok) {
@@ -722,17 +1155,44 @@ async function refreshPanels(): Promise<void> {
   }
 
   const unauthFlags = [
+    renderFreshness(healthRes),
+    renderDomains(domainsRes),
     renderRollup(domainsRes),
     renderInventory(invRes),
     renderManagerTools(mtStatusRes, mtContractRes),
     renderTools(toolsRes),
+    renderMcpServers(mcpServersRes),
   ];
   const anyUnauth = unauthFlags.some(Boolean);
-  const allOk = domainsRes.ok && invRes.ok && mtStatusRes.ok && mtContractRes.ok && toolsRes.ok;
+  const allOk =
+    healthRes.ok &&
+    domainsRes.ok &&
+    invRes.ok &&
+    mtStatusRes.ok &&
+    mtContractRes.ok &&
+    toolsRes.ok &&
+    mcpServersRes.ok;
+  const snapshotStatus = healthRes.ok
+    ? (healthRes.data.dataStatus ?? (healthRes.data.stale ? 'stale' : 'fresh'))
+    : null;
 
   if (dataBadge) {
-    if (allOk) {
-      dataBadge.textContent = 'Panels Live';
+    if (!healthRes.ok) {
+      if (anyUnauth) {
+        dataBadge.textContent = 'API Key Needed';
+        dataBadge.setAttribute('data-state', 'warn');
+      } else {
+        dataBadge.textContent = 'Snapshot Status Unavailable';
+        dataBadge.setAttribute('data-state', 'warn');
+      }
+    } else if (snapshotStatus === 'missing') {
+      dataBadge.textContent = 'Snapshot Missing';
+      dataBadge.setAttribute('data-state', 'warn');
+    } else if (snapshotStatus === 'stale') {
+      dataBadge.textContent = 'Snapshot Stale';
+      dataBadge.setAttribute('data-state', 'warn');
+    } else if (allOk) {
+      dataBadge.textContent = 'Fresh · Panels Live';
       dataBadge.setAttribute('data-state', 'success');
     } else if (anyUnauth) {
       dataBadge.textContent = 'API Key Needed';

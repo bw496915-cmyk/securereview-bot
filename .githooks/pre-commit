@@ -4,6 +4,9 @@ set -e
 STAGED=$(git diff --cached --name-only --diff-filter=ACMR)
 [ -z "$STAGED" ] && exit 0
 
+# 0. Fail-fast staged secret scan (index blobs, redacted finding output)
+bun scripts/scan-secrets.ts --staged
+
 # 1. Fail-fast staged lint (no silent --fix leaving edits unstaged)
 bun lint --no-script --type-aware -D correctness --max-warnings=0 --staged
 

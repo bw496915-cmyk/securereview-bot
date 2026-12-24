@@ -278,8 +278,8 @@ export async function buildDataInventory(
       : DEFAULT_MAX_DEPTH;
   const includeRollup = options.includeRollup !== false;
 
-  const [intake, reports] = await Promise.all([
-    Promise.all(
+  const { intake, reports } = await Promise.allKeyed({
+    intake: Promise.all(
       INTAKE_DIRECTORY_SPECS.map((spec) =>
         scanDirectoryInventory({
           id: spec.id,
@@ -292,7 +292,7 @@ export async function buildDataInventory(
         }),
       ),
     ),
-    scanDirectoryInventory({
+    reports: scanDirectoryInventory({
       id: 'reports',
       label: 'Latest Reports',
       kind: 'reports',
@@ -301,7 +301,7 @@ export async function buildDataInventory(
       staleAfterSec,
       maxDepth,
     }),
-  ]);
+  });
 
   const freshness = computeSnapshotFreshness(reportsDir, { nowMs });
 

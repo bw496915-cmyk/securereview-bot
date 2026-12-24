@@ -15,6 +15,10 @@ import {
   readAllStoredManagerToolsSessions,
 } from '../mcp/manager-tools-session.ts';
 import type { McpEnv } from '../mcp/types.ts';
+import {
+  assertLiveNetworkAllowed,
+  isLiveNetworkAllowedForContext,
+} from '../tools/live-network-policy.ts';
 import { dispatchExtractedAuditTool } from '../tools/registry.ts';
 import {
   isPlainObject,
@@ -1410,14 +1414,20 @@ export async function queryManagerToolsSession(
   if (action === 'live_meta') {
     const meta = await Promise.all(
       domains.map(async (d) => {
-        const [partnerConfig, groupSettingSchemas, periods] = await Promise.all([
-          fetchManagerToolsJson(d, '/manager-tools/partnerConfig/', { env, fetch: ctx.fetch }),
-          fetchManagerToolsJson(d, '/manager-tools/groups/settings/', { env, fetch: ctx.fetch }),
-          fetchManagerToolsJson(d, '/manager-tools/reports/periods/index.php', {
+        const { partnerConfig, groupSettingSchemas, periods } = await Promise.allKeyed({
+          partnerConfig: fetchManagerToolsJson(d, '/manager-tools/partnerConfig/', {
             env,
             fetch: ctx.fetch,
           }),
-        ]);
+          groupSettingSchemas: fetchManagerToolsJson(d, '/manager-tools/groups/settings/', {
+            env,
+            fetch: ctx.fetch,
+          }),
+          periods: fetchManagerToolsJson(d, '/manager-tools/reports/periods/index.php', {
+            env,
+            fetch: ctx.fetch,
+          }),
+        });
         const allPartners = Array.isArray(partnerConfig.data)
           ? (partnerConfig.data as unknown[])
           : [];
@@ -1535,6 +1545,9 @@ export async function callAuditTool(
       `Missing required argument(s) for ${name}: ${missingKeys.join(', ')}`,
     );
   }
+  // Live probes/session checks are explicit (`live: true` / action check|probe|live_meta)
+  // and can be disabled with AUDIT_TOOLS_LIVE_NETWORK=off for offline contexts.
+  assertLiveNetworkAllowed(name, input, isLiveNetworkAllowedForContext(ctx.mcpEnv));
 
   const extracted = await dispatchExtractedAuditTool(name, ctx, input);
   if (extracted.handled) return extracted.value;

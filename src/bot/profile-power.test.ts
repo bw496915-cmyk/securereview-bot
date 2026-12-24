@@ -252,6 +252,7 @@ describe('profile & slice power features', () => {
     ).rejects.toThrow('allowlist');
 
     const handler = createMiniAppFetchHandler({
+      allowUnauthenticated: true,
       getStore: () => store,
       getWatchlist: () => [],
       addWatch: (id) => Promise.resolve([id]),

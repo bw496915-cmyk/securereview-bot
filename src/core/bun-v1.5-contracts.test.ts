@@ -157,8 +157,33 @@ describe('Bun v1.5.0 API behavioral contracts', () => {
   });
 
   test('freezing or sealing process.env throws on Bun v1.5', () => {
-    expect(() => Object.freeze(process.env)).toThrow();
-    expect(() => Object.seal(process.env)).toThrow();
+    // A failed freeze can still leave Bun's shared process.env non-extensible
+    // and break every later test that sets an env var. Probe in isolated
+    // subprocesses so the behavioral contract is checked without side effects.
+    for (const operation of ['freeze', 'seal'] as const) {
+      const probe = Bun.spawnSync(
+        [
+          process.execPath,
+          '-e',
+          `try { Object.${operation}(process.env); process.exit(2); } catch { process.exit(0); }`,
+        ],
+        { stdout: 'ignore', stderr: 'ignore', windowsHide: true },
+      );
+      expect(probe.exitCode).toBe(0);
+    }
+  });
+
+  test('tests do not freeze or seal the shared process.env in-process', async () => {
+    const offenders: string[] = [];
+    for await (const file of new Bun.Glob('**/*.test.ts').scan({
+      cwd: process.cwd(),
+      onlyFiles: true,
+    })) {
+      if (file.includes('node_modules') || file.startsWith('dist/')) continue;
+      const source = await Bun.file(join(process.cwd(), file)).text();
+      if (/Object\.(?:freeze|seal)\(process\.env\)/u.test(source)) offenders.push(file);
+    }
+    expect(offenders).toEqual([]);
   });
 });
 

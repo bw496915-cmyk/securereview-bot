@@ -16,6 +16,8 @@
 
 import type { GanchrowDomainId, GanchrowFlavor } from './ganchrow-flavors.ts';
 import { GANCHROW_DOMAINS } from './ganchrow-flavors.ts';
+import { GSLIVECFG_PREMATCH_PUBLIC_CONTRACT } from './gs-live-cfg.ts';
+import { LP_DATA_SERVICE_CONTRACT } from './lp-data-service.ts';
 import { MANAGER_TOOLS_COMPONENT_LOGIC_CONTRACTS } from './manager-tools-component-logic.ts';
 
 export const CONTRACT_VERSION = 1 as const;
@@ -1468,7 +1470,7 @@ export const MANAGER_TOOLS_PLAYER_SIGNAL_CONTRACT: readonly ManagerToolsSignalCo
     signal: 'Data service',
     verdict: 'LpDataService active provider is WebSocket only',
     detail:
-      'lp-data-service vendor is identical across both hosts; main initializes the shared worker with environment production and context { flavor, partnerId, flow: "manager-tools" }. The worker initializes the WebSocket provider (prod wss://pandora.ganchrow.com); HTTP https://p<flavor>.ganchrow.com and diffusion templates exist in vendor but are not initialized by this app.',
+      'lp-data-service vendor is identical across both hosts; main initializes the shared worker with environment production and context { flavor, partnerId, flow: "manager-tools" }. The worker initializes the WebSocket provider (prod wss://pandora.ganchrow.com); HTTP https://p<flavor>.ganchrow.com and diffusion templates exist in vendor but are not initialized by this app. Typed wire contract (Socket.IO events, binary LpTopicEnvelope, room templates, cache/RFC6902 policy) lives in src/audit/lp-data-service.ts.',
     evidence: 'lp-data-service.iife.js identical hash; main b7e buildContext; w7e service setup',
   },
   {
@@ -2338,7 +2340,7 @@ export const MANAGER_TOOLS_CUSTOMER_MANAGEMENT_CONTRACT: readonly ManagerToolsSi
       verdict:
         'Partial: room template + diff patches confirmed; one-leg trigger not client-implemented',
       detail:
-        'LpDataService (websocket prod wss://pandora.ganchrow.com) defines room template {flavor}.{flow}.{lineset}.eventCoefficients.{eventId}; getProcessedDiffPayload applies rfc6902.applyPatch when isDiff is set and timestamps are monotonic, falling back to cache re-fetch on patch miss/error. liveEvents exposes POST /manager-tools/liveEvents/ {eventId, action:"event-coefficients"}. The client does not itself compute correlations or trigger coefficient diffs from leg selection; that is server-side behavior inferred from the room/patch contract.',
+        'LpDataService (production wss://pandora.ganchrow.com; Socket.IO transports:["websocket"], reconnectionAttempts:5, namespace "/") emits subscribe/unsubscribe/getCache and receives room topics via socket.onAny. Binary topic args inflate then UTF-8 JSON parse to LpTopicEnvelope {ti?:{t?,lfh?,h?},isDiff?,payload?:T|JsonPatchOp[],parsedPayload?:T}. A full snapshot loads when the room is uncached or isDiff !== true; otherwise rfc6902.applyPatch applies when cached topicInfo.timestamp <= ti.t, stale updates return cached, and patch errors emit getCache([room]) plus return cached payload. eventCoefficients uses template {flavor}.{flow}.{lineset}.eventCoefficients.{eventId} (outgoing lineset is btoa(btoa(upper-case, underscores to spaces))). liveEvents exposes POST /manager-tools/liveEvents/ {eventId, action:"event-coefficients"}; leg-selection-triggered coefficient diffs remain server-side inference.',
       evidence:
         'plive-contracts LpDataService section; liveEvents component event-coefficients action; vendor templates/rfc6902',
     },
@@ -2382,7 +2384,7 @@ export const MANAGER_TOOLS_CUSTOMER_MANAGEMENT_CONTRACT: readonly ManagerToolsSi
       signal: 'lp-data-service EVENT_COEFFICIENTS / lineset / flavor',
       verdict: 'Confirmed in vendor IIFE',
       detail:
-        'Vendor lp-data-service.iife.js defines m.EVENT_COEFFICIENTS="eventCoefficients" and room template "{flavor}.{flow}.{lineset}.eventCoefficients.{eventId}" with dependencies ["flavor","flow","lineset","eventId"]. WebSocket provider environments: production wss://pandora.ganchrow.com, staging wss://spandora.ganchrow.com, development ws://localhost:3000 (socket.io websocket transport, reconnectionAttempts 5). rfc6902.applyPatch runs in getProcessedDiffPayload when isDiff and cached topic timestamps are monotonic, with full cache re-fetch on diff errors.',
+        'Vendor lp-data-service.iife.js defines m.EVENT_COEFFICIENTS="eventCoefficients" and all 18 room contracts, including eventCoefficients "{flavor}.{flow}.{lineset}.eventCoefficients.{eventId}" and eventData "{flavor}.{flow}.{lineset}.eventData". Socket.IO client emits subscribe (string[] or Array<{roomName,lastHash}>), unsubscribe and getCache; lifecycle events are connect/connect_error/disconnect/error/exception and acks are subscribed/unsubscribed; room payloads arrive on socket.onAny and parse as binary-inflated LpTopicEnvelope. eventFromServer and exception are client EventTarget emissions, not Socket.IO events. WebSocket provider environments: production wss://pandora.ganchrow.com, staging wss://spandora.ganchrow.com, development ws://localhost:3000; socket options transports:["websocket"], reconnectionAttempts:5, namespace "/". HTTP template https://p<flavor>.ganchrow.com and diffusion exist in vendor but the shared worker initializes WebSocket only. Cache TTL 43200000 ms, max 1000 entries, cleanup 1800000 ms; rfc6902.applyPatch applies isDiff with monotonic timestamps and getCache([room]) on patch errors. patchFailurePolicy returns cached payload pending refetch, but applyPatch mutates in place: clone before patching or mark the entry stale until the refetch resolves; also treat ti.lfh != cached.lastFullHash (when both present) as base-snapshot divergence and bound in-flight getCache refetches to one per room.',
       evidence:
         'assets/vendor/lp-data-service/dist/lib/lp-data-service.iife.js (197,880 B); app shared worker initializes WebSocket provider only',
     },
@@ -2418,6 +2420,7 @@ export const MANAGER_TOOLS_CONTRACT_TOPICS = [
   'id_lookup',
   'player_signals',
   'customer_management',
+  'lp_data_service',
   'versioning',
   'inventory',
   'provenance',
@@ -2677,6 +2680,8 @@ export function buildManagerToolsContractReport(
       ungradedExotics: MANAGER_TOOLS_UNGRADED_EXOTICS_CONTRACT,
       unremittable: MANAGER_TOOLS_UNREMITTABLE_CONTRACT,
       liveEvents: MANAGER_TOOLS_LIVE_EVENTS_CONTRACT,
+      lpDataService: LP_DATA_SERVICE_CONTRACT,
+      gsLiveCfgPrematch: GSLIVECFG_PREMATCH_PUBLIC_CONTRACT,
       entries: MANAGER_TOOLS_CUSTOMER_MANAGEMENT_CONTRACT,
       corrections: [
         'Profile kinds in the bundle are agent | custom | line-type | player (labels Agent, Custom, Line Type, Player), not market categories.',
@@ -2692,6 +2697,10 @@ export function buildManagerToolsContractReport(
         'shared getBetTypeName/BET_STATE snippet matches current JsModules-Despxt7p.js (the pasted JsModules-DcZuoA_u.js filename is an older build).',
       ],
     };
+  }
+
+  if (include('lp_data_service')) {
+    report.lpDataService = LP_DATA_SERVICE_CONTRACT;
   }
 
   if (include('versioning')) {

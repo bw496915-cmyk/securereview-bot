@@ -86,8 +86,8 @@ export async function queryDataInventory(
   const gsLiveDir =
     options.gsLiveDir ?? (env.AUDIT_DATA_DIR?.trim() || runSummaryDataDir || undefined);
 
-  const [report, sessionStatuses] = await Promise.all([
-    buildDataInventory({
+  const { report, sessionStatuses } = await Promise.allKeyed({
+    report: buildDataInventory({
       rootDir,
       dataDir: options.dataDir,
       gsLiveDir,
@@ -98,13 +98,13 @@ export async function queryDataInventory(
       includeRollup,
       runSummary,
     }),
-    includeSessions
-      ? Promise.all([
-          getManagerToolsAuthStatusAsync('gslive', env),
-          getManagerToolsAuthStatusAsync('gsbuilder', env),
-        ])
+    sessionStatuses: includeSessions
+      ? Promise.allKeyed({
+          gslive: getManagerToolsAuthStatusAsync('gslive', env),
+          gsbuilder: getManagerToolsAuthStatusAsync('gsbuilder', env),
+        }).then(({ gslive, gsbuilder }) => [gslive, gsbuilder])
       : Promise.resolve(null),
-  ]);
+  });
 
   return {
     ...report,

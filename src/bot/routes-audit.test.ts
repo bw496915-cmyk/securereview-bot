@@ -209,11 +209,15 @@ describe('webapp.ts Bun.serve routing audit checklist (test.extend)', () => {
   });
 
   test('only trusts proxy IP headers when TCP peer is loopback and catches async handler errors', async () => {
+    let captured: unknown;
     const guard = createApiGuard({
       apiKey: 'k',
       trustProxyHeader: 'cf-connecting-ip',
       maxRequests: 10,
       windowMs: 60_000,
+      onError: (error) => {
+        captured = error;
+      },
     });
     const fakeNonLoopbackServer = {
       requestIP: () => ({ address: '203.0.113.5', family: 'IPv4', port: 44321 }),
@@ -230,7 +234,7 @@ describe('webapp.ts Bun.serve routing audit checklist (test.extend)', () => {
     // Loopback peer behind tunnel/proxy honors cf-connecting-ip
     expect(guard.resolveClientIp(req, fakeLoopbackServer)).toBe('198.51.100.77');
 
-    // Thrown handler errors return 500 JSON with CORS headers (no unhandled rejection)
+    // Thrown handler errors return generic 500 JSON (no exception reflection, no unhandled rejection)
     const throwingRoute = guard.withApiGuard(() => {
       throw new Error('boom');
     });
@@ -239,8 +243,11 @@ describe('webapp.ts Bun.serve routing audit checklist (test.extend)', () => {
       fakeLoopbackServer,
     );
     expect(errRes.status).toBe(500);
-    expect(((await errRes.json()) as { error: string }).error).toBe('boom');
-    expect(errRes.headers.get('access-control-allow-origin')).toBe('*');
+    expect(((await errRes.json()) as { error: string }).error).toBe('Internal Server Error');
+    expect(captured).toBeInstanceOf(Error);
+    expect((captured as Error).message).toBe('boom');
+    // No wildcard CORS origin is emitted unless explicitly configured.
+    expect(errRes.headers.get('access-control-allow-origin')).toBeNull();
   });
 
   test('serves GET /api/data-inventory and GET /api/manager-tools/contract with API guard and 405 on POST', async ({
@@ -325,6 +332,16 @@ describe('webapp.ts Bun.serve routing audit checklist (test.extend)', () => {
 
       const postRes = await fetch(live.baseUrl + docPath, { method: 'POST' });
       expect(postRes.status).toBe(405);
+    }
+
+    for (const [assetPath, contentType] of [
+      ['/brand/showcase.json', 'application/json'],
+      ['/brand/showcase.png', 'image/png'],
+      ['/brand/showcase.zip', 'application/zip'],
+    ] as const) {
+      const assetRes = await fetch(live.baseUrl + assetPath);
+      expect(assetRes.status).toBe(200);
+      expect(assetRes.headers.get('content-type')).toContain(contentType);
     }
 
     const connRes = await fetch(live.baseUrl + '/api/connections', {

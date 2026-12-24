@@ -72,6 +72,7 @@ describe('typed domain branding', () => {
   test('/api/domains and Mini App HTML expose and consume typed branding', async () => {
     const store = await loadTestStore();
     const handler = createMiniAppFetchHandler({
+      allowUnauthenticated: true,
       getStore: () => store,
       getWatchlist: () => [],
       addWatch: (id) => Promise.resolve([id]),
