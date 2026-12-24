@@ -305,7 +305,19 @@ const devHandler = async (req: Request, server: Bun.Server<undefined>): Promise<
     });
   }
 
-  const res = await appFetch(req);
+  const wantsHtml =
+    req.method === 'GET' &&
+    (url.pathname === '/' ||
+      url.pathname.endsWith('/') ||
+      url.pathname.endsWith('.html') ||
+      url.pathname === '/brand/showcase');
+  let upstreamReq = req;
+  if (wantsHtml && req.headers.has('accept-encoding')) {
+    const reqHeaders = new Headers(req.headers);
+    reqHeaders.delete('accept-encoding');
+    upstreamReq = new Request(req.url, { method: req.method, headers: reqHeaders });
+  }
+  const res = await appFetch(upstreamReq);
   const contentType = res.headers.get('content-type') ?? '';
   if (req.method !== 'GET' || !contentType.includes('text/html') || res.status !== 200) {
     return res;
@@ -322,6 +334,8 @@ const devHandler = async (req: Request, server: Bun.Server<undefined>): Promise<
 
   const headers = new Headers(res.headers);
   headers.delete('content-length');
+  headers.delete('content-encoding');
+  headers.delete('accept-ranges');
   headers.delete('etag');
   headers.set('cache-control', 'no-store');
   patchDevCsp(headers);
