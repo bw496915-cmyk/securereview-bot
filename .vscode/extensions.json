@@ -1,0 +1,13 @@
+{
+  "recommendations": [
+    "oven.bun-vscode",
+    "better-ts-errors.better-ts-errors",
+    "MylesMurphy.prettify-ts",
+    "tamasfe.even-better-toml",
+    "editorconfig.editorconfig",
+    "bierner.markdown-preview-github-styles",
+    "bierner.markdown-checkbox",
+    "bierner.jsdoc-markdown-highlighting",
+    "bierner.comment-tagged-templates"
+  ]
+}
