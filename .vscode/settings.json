@@ -1,0 +1,52 @@
+{
+  "editor.tabSize": 2,
+  "editor.insertSpaces": true,
+  "editor.formatOnSave": true,
+  "editor.formatOnSaveMode": "file",
+  "files.eol": "\n",
+  "search.quickOpen.includeSymbols": false,
+  "search.seedWithNearestWord": true,
+  "search.smartCase": true,
+  "search.followSymlinks": false,
+  "search.useIgnoreFiles": true,
+  "search.exclude": {
+    "node_modules": true,
+    ".git": true,
+    "dist": true,
+    "coverage": true,
+    "data": true,
+    "reports": true,
+    "logs": true,
+    ".agents/worktrees": true,
+    "docs/architecture/branding-showcase.html": true,
+    "docs/architecture/module-map.html": true,
+    "docs/architecture/module-map.json": true,
+    "src/core/compiled-css.generated.ts": true
+  },
+  "git.autoRepositoryDetection": "openEditors",
+  "git.ignoreSubmodules": true,
+  "git.detectSubmodules": false,
+  "git.ignoreLimitWarning": true,
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "[markdown]": {
+    "editor.unicodeHighlight.ambiguousCharacters": true,
+    "editor.unicodeHighlight.invisibleCharacters": true,
+    "diffEditor.ignoreTrimWhitespace": false,
+    "editor.wordWrap": "on",
+    "editor.quickSuggestions": {
+      "comments": "off",
+      "strings": "off",
+      "other": "off"
+    }
+  },
+  "files.exclude": {
+    "**/.git": true,
+    "**/.DS_Store": true,
+    "**/Thumbs.db": true,
+    "**/*.tsbuildinfo": true
+  },
+  "files.associations": {
+    "bun.lock": "jsonc",
+    "*.mdc": "markdown"
+  }
+}
