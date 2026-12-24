@@ -3,17 +3,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { createTestAuditOutputs, createTestLoadedInput } from '../test-support/audit-fixtures.ts';
 import { buildBetlogMetaReport } from './betlog-meta.ts';
-import { buildClvReport } from './clv.ts';
 import { buildDashboardHtml } from './html.ts';
-import type { LoadedInput } from './load.ts';
-import { buildMarketRegistry } from './market-registry.ts';
 import { buildMarketContext, normalizeTickets } from './normalize.ts';
 import { buildPpmReport, parsePpmBundlePayload, type PpmLeg } from './ppm.ts';
-import { runPatternPredictions, runSnapshotPredictions } from './predictor.ts';
-import { runReplay } from './replay.ts';
-import { writeAuditOutputs } from './report.ts';
-import { runSettlementOracle } from './settlement-oracle.ts';
+import { type AuditOutputs, writeAuditOutputs } from './report.ts';
 import {
   canAccessSystemPlayers,
   evaluateLocalBotSignals,
@@ -443,18 +438,8 @@ describe('systemPlayers official upstream model and P0 betState enum', () => {
 
     const rawBets = [...makeBets('BOT_LOCAL'), ...makeBets('BOT_UPSTREAM')];
     const tickets = normalizeTickets(rawBets, buildMarketContext({}, new Map()));
-    const loaded: LoadedInput = {
+    const loaded = createTestLoadedInput({
       rawBets,
-      duplicateLegsSkipped: 0,
-      droppedBetRows: 0,
-      eventMap: new Map(),
-      metadata: {},
-      usersReport: [],
-      summaryReport: [],
-      priceSnapshots: [],
-      betLogs: {},
-      eventLogs: {},
-      activityLog: [],
       systemPlayers: [
         {
           playerName: 'BOT_UPSTREAM',
@@ -463,28 +448,7 @@ describe('systemPlayers official upstream model and P0 betState enum', () => {
           reasons: ['RING_STRONG'],
         },
       ],
-      openBets: [],
-      bettorReport: [],
-      usersEvReport: [],
-      eventsEvReport: [],
-      summaryEvReport: [],
-      reportErrors: {},
-      source: null,
-      files: {
-        bets: [],
-        events: '',
-        metadata: '',
-        bundles: [],
-        users: '',
-        summary: '',
-        priceSnapshots: '',
-        betLogs: '',
-        eventLogs: '',
-        activityLog: '',
-        systemPlayers: '',
-      },
-      betFileStats: [],
-    };
+    });
 
     const report = buildBetlogMetaReport(tickets, [], loaded);
     const localRow = report.players.find((p) => p.playerId === 'BOT_LOCAL');
@@ -630,41 +594,10 @@ describe('systemPlayers official upstream model and P0 betState enum', () => {
       sportPeriods: { periodNames: { m: 'Game' } },
     };
     const gsTickets = normalizeTickets(rawBets, buildMarketContext(gsMetadata, new Map()));
-    const emptyLoaded: LoadedInput = {
+    const emptyLoaded = createTestLoadedInput({
       rawBets,
-      duplicateLegsSkipped: 0,
-      droppedBetRows: 0,
-      eventMap: new Map(),
       metadata: gsMetadata,
-      usersReport: [],
-      summaryReport: [],
-      priceSnapshots: [],
-      betLogs: {},
-      eventLogs: {},
-      activityLog: [],
-      systemPlayers: [],
-      openBets: [],
-      bettorReport: [],
-      usersEvReport: [],
-      eventsEvReport: [],
-      summaryEvReport: [],
-      reportErrors: {},
-      source: null,
-      files: {
-        bets: [],
-        events: '',
-        metadata: '',
-        bundles: [],
-        users: '',
-        summary: '',
-        priceSnapshots: '',
-        betLogs: '',
-        eventLogs: '',
-        activityLog: '',
-        systemPlayers: '',
-      },
-      betFileStats: [],
-    };
+    });
     const gsMeta = buildBetlogMetaReport(gsTickets, [], emptyLoaded);
 
     // Path B: gsBuilder JSON (parsePpmBundlePayload -> buildPpmReport)
@@ -735,146 +668,23 @@ describe('systemPlayers official upstream model and P0 betState enum', () => {
       }
     }
     const tickets = normalizeTickets(rawBets, buildMarketContext({}, new Map()));
-    const loaded: LoadedInput = {
-      rawBets,
-      duplicateLegsSkipped: 0,
-      droppedBetRows: 0,
-      eventMap: new Map(),
-      metadata: {},
-      usersReport: [],
-      summaryReport: [],
-      priceSnapshots: [],
-      betLogs: {},
-      eventLogs: {},
-      activityLog: [],
-      systemPlayers: [],
-      openBets: [],
-      bettorReport: [],
-      usersEvReport: [],
-      eventsEvReport: [],
-      summaryEvReport: [],
-      reportErrors: {},
-      source: null,
-      files: {
-        bets: [],
-        events: '',
-        metadata: '',
-        bundles: [],
-        users: '',
-        summary: '',
-        priceSnapshots: '',
-        betLogs: '',
-        eventLogs: '',
-        activityLog: '',
-        systemPlayers: '',
-      },
-      betFileStats: [],
-    };
+    const loaded = createTestLoadedInput({ rawBets });
     const betlogMetaReport = buildBetlogMetaReport(tickets, [], loaded);
-    const replay = runReplay([]);
-    const patternPred = runPatternPredictions([], replay.alerts);
-    const snapshotPred = runSnapshotPredictions(replay.snapshots, [], []);
 
     const outDir = await mkdtemp(join(tmpdir(), 'local-bot-render-'));
     try {
-      const outputs = {
+      const outputs: AuditOutputs = createTestAuditOutputs({
         summary: {
-          generatedAt: '2026-12-24T00:00:00.000Z',
           dataDir: outDir,
           outDir,
-          inputFiles: {
-            bets: [],
-            events: 'none',
-            metadata: 'none',
-            bundles: [],
-            users: 'none',
-            summary: 'none',
-          },
           rawLegs: rawBets.length,
-          duplicateLegsSkipped: 0,
           tickets: tickets.length,
-          freeTickets: 0,
           settledTickets: tickets.length,
           scoredTickets: tickets.length,
-          scoredPlayers: 0,
-          playerEvidenceRows: 0,
-          forensicRows: 0,
-          oddsBucketRows: 0,
-          accountLinkageRows: 0,
-          reconciliationDiagnosticRows: 0,
-          statisticsRows: 0,
-          summaryReconciliationSegments: 0,
-          summaryReconciliationMismatches: 0,
-          summaryReconciliationProfitDiff: 0,
-          summaryReconciliationLegDiff: 0,
-          patternRows: 0,
-          patternCatalogRows: 0,
-          replayCutoffs: 0,
-          replayAlertInstances: 0,
-          replayObservableAlertInstances: 0,
-          replaySnapshotRows: 0,
-          predictionRows: 0,
-          predictionBacktestInstances: 0,
-          predictionBacktestAuc: 0,
-          snapshotPredictionRows: 0,
-          snapshotPredictionBacktestInstances: 0,
-          snapshotPredictionBacktestAuc: 0,
-          dossierCount: 0,
           agentCount: 1,
-          deterministicIssues: 0,
-          playerAlerts: 0,
-          pricingExceptions: 0,
-          analysisFrom: '2026-12-14T00:00:00.000Z',
-          analysisTo: '2026-12-15T00:00:00.000Z',
-          reportReconciliation: null,
-          reconciliationGatePassed: true,
-          settlementLegs: 0,
-          settlementCovered: 0,
-          settlementMismatches: 0,
-          settlementCoverageRate: 0,
-          clvSnapshots: 0,
-          clvMatchedLegs: 0,
-          clvCoverageRate: 0,
-          clvAverage: 0,
-          priceMovementRows: 0,
-          registryTemplates: 0,
-          registryObservedMarkets: 0,
-          registrySupportedObservedMarkets: 0,
-          registryUnsupportedObservedMarkets: 0,
-          issueCounts: {},
         },
-        issues: [],
-        playerScores: [],
-        marketScores: [],
-        playerEvidence: [],
-        agentSummary: [],
-        reconciliation: null,
-        reconciliationDiagnostics: [],
-        playerForensics: [],
-        oddsBuckets: [],
-        accountLinkage: [],
-        playerStatistics: [],
-        summaryReconciliation: null,
-        playerPatterns: [],
-        patternCatalog: [],
-        replayEvents: replay.events,
-        replayAlerts: replay.alerts,
-        replaySnapshots: replay.snapshots,
-        replaySummary: replay.summary,
-        predictionModel: patternPred.model,
-        predictionBacktest: patternPred.backtest,
-        predictionBacktestSummary: patternPred.backtestSummary,
-        playerPredictions: patternPred.predictions,
-        snapshotPredictionModel: snapshotPred.model,
-        snapshotPredictionBacktest: snapshotPred.backtest,
-        snapshotPredictionBacktestSummary: snapshotPred.backtestSummary,
-        snapshotPlayerPredictions: snapshotPred.predictions,
-        settlementOracle: runSettlementOracle([]),
-        marketRegistry: buildMarketRegistry({}, {}),
-        clvReport: buildClvReport([], []),
-        priceMovement: [],
         betlogMetaReport,
-      };
+      });
 
       const dashHtml = buildDashboardHtml(outputs);
       expect(dashHtml).toContain('LOCAL_BOT_AUTOMATION_SIGNAL');
