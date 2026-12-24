@@ -3251,7 +3251,7 @@
       "path": "scripts/aot-compile.test.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 97,
+      "lineCount": 223,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
