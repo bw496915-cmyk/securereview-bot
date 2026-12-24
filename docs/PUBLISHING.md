@@ -49,12 +49,38 @@ This repo is a **single package at the repository root** (`workspaces` absent fr
 3. on a tag, asserts `package.json` version == tag without the leading `v`;
 4. runs the token preflight with `GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}`;
 5. publishes with `NPM_CONFIG_TOKEN: ${{ secrets.GITHUB_TOKEN }}` and
-   `bun publish --registry https://npm.pkg.github.com/ --access restricted --tag <dist-tag>`
-   (verified env-only path W; do not substitute `BUN_CONFIG_TOKEN`, which failed for publish).
+   `bun publish --registry "$PUBLISH_REGISTRY" --access restricted --tag <dist-tag>`, where the
+   `PUBLISH_REGISTRY` repo variable defaults to `https://npm.pkg.github.com/` (verified env-only
+   path W; do not substitute `BUN_CONFIG_TOKEN`, which failed for publish).
 
 `workflow_dispatch` takes `dist_tag` (`alpha` or `latest`); tag runs derive `alpha` when the
 version contains `-` and `latest` otherwise. The tag/version check requires bumping
 `package.json` to `0.1.0-alpha.0` before pushing `v0.1.0-alpha.0`.
+
+## Lifecycle gate and registry-agnostic publish
+
+- `package.json` has `prepublishOnly: "bun run scripts/preflight-publish.ts && bun run typecheck"`.
+  When Bun packs the package itself (`bun publish` from the repo root), that gate runs before the
+  upload: no token / no `.npmrc` and no type errors stops the publish.
+- **`bun publish ./pkg.tgz` skips `prepublishOnly`** (Bun only runs lifecycle scripts when it
+  packs the package itself). A pre-built tarball is the “already gated” path — gate it yourself
+  before uploading.
+- The preflight accepts `GITHUB_TOKEN` or `NPM_CONFIG_TOKEN`, an `.npmrc` credential file, or
+  `PUBLISH_AUTH_MODE=basic|npmrc` for explicit alternate auth.
+- Target is data, not code: set repo variable `PUBLISH_REGISTRY` (workflow) or shell env
+  `PUBLISH_REGISTRY` (local). Local target-agnostic publish:
+
+  ```bash
+  export PUBLISH_REGISTRY="${PUBLISH_REGISTRY:-https://npm.pkg.github.com/}"
+  NPM_CONFIG_TOKEN="$GITHUB_TOKEN" \
+    bun publish --registry "$PUBLISH_REGISTRY" --access restricted \
+      --tag alpha --tolerate-republish
+  ```
+
+  `--access` is still a per-registry choice (GitHub Packages uses `restricted`; public npmjs
+  needs `public` for a public scoped package). The verified common denominator is Bearer-token
+  auth via `NPM_CONFIG_TOKEN` + `--registry`; `.npmrc` credentials or scoped bunfig tokens are
+  alternative transports measured earlier.
 
 ## Runbook when `write:packages` is available
 
@@ -109,12 +135,12 @@ version contains `-` and `latest` otherwise. The tag/version check requires bump
 6. Bump the version to `0.1.0-alpha.0` in `package.json`, then check the tarball and publish.
    **Do not pass `--registry` when publishing with the scoped bunfig token** — in Bun 1.5.0 it
    overrides the bunfig credential and causes `missing authentication`. The scoped registry URL
-   in bunfig (or `publishConfig.registry` in `package.json`) already selects GitHub Packages.
+   in bunfig, or `PUBLISH_REGISTRY` with the env-only `NPM_CONFIG_TOKEN` path, selects the target.
 
    ```bash
    bun pm pack --dry-run
    bun publish --access restricted --tag alpha
-   # or: bun run publish:alpha   (runs the token preflight first)
+   # or: bun run publish:alpha   (uses configured registry; prepublishOnly runs preflight + typecheck)
    ```
 
 7. Validate the registry round-trip from the same machine, then a fresh machine with only a
@@ -165,8 +191,9 @@ auth is the path verified for this package.
   That is why `NPM_CONFIG_USERCONFIG` + `NODE_AUTH_TOKEN` (the `actions/setup-node` convention)
   or exporting `GITHUB_TOKEN` matters.
 - `publishConfig.registry` follows the tarball rule: it only gets `.npmrc` credentials over
-  **https**, and environment variables are not expanded in it. This package's literal
-  `https://npm.pkg.github.com` satisfies that; do not template it.
+  **https**, and environment variables are not expanded in it. We intentionally do not set it;
+  the target is passed explicitly with `--registry "$PUBLISH_REGISTRY"` (defaulting to GitHub
+  Packages), which keeps the env-only token path and target switching working.
 - `actions/setup-node` with `registry-url` writes an `.npmrc` to `$RUNNER_TEMP` and exports
   `NPM_CONFIG_USERCONFIG`; `bun publish` reads `NODE_AUTH_TOKEN` from that file. Our workflow
   instead uses the verified `NPM_CONFIG_TOKEN` + `--registry` env-only path.

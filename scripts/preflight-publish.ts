@@ -49,9 +49,11 @@ export function checkGithubPublishToken(
   options: PublishPreflightOptions = {},
 ): PublishPreflightResult {
   const resolvedEnv = env ?? process.env;
-  const token = resolvedEnv.GITHUB_TOKEN?.trim() ?? '';
-  if (token && token !== '$GITHUB_TOKEN' && !token.startsWith('$') && token.length >= 10) {
-    return { ok: true, message: 'preflight: GITHUB_TOKEN is present' };
+  for (const name of ['GITHUB_TOKEN', 'NPM_CONFIG_TOKEN'] as const) {
+    const token = resolvedEnv[name]?.trim() ?? '';
+    if (token && token !== `$${name}` && !token.startsWith('$') && token.length >= 10) {
+      return { ok: true, message: `preflight: ${name} is present` };
+    }
   }
   const authMode = resolvedEnv.PUBLISH_AUTH_MODE?.trim().toLowerCase();
   if (authMode === 'basic' || authMode === 'npmrc') {
@@ -74,10 +76,11 @@ export function checkGithubPublishToken(
   return {
     ok: false,
     message:
-      'error: GITHUB_TOKEN is unset or is a literal $GITHUB_TOKEN, and no .npmrc credential fallback was found.\n' +
+      'error: GITHUB_TOKEN and NPM_CONFIG_TOKEN are unset or literal placeholders, and no .npmrc credential fallback was found.\n' +
       '  Run: gh auth refresh -h github.com -s write:packages\n' +
       '  Then: $env:GITHUB_TOKEN = (gh auth token)   # PowerShell\n' +
       '  Or:   export GITHUB_TOKEN=$(gh auth token)  # bash\n' +
+      '  Or:   export NPM_CONFIG_TOKEN=...            # registry-agnostic token variable\n' +
       '  Or use a .npmrc with //npm.pkg.github.com/:_authToken=...\n' +
       '  Or set PUBLISH_AUTH_MODE=basic when using [install.scopes] username/password in bunfig.\n' +
       '  Confirm the token includes the write:packages scope before publishing.',

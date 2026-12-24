@@ -29,6 +29,15 @@ describe('publish preflight token check', () => {
     expect(result.message).not.toContain(secret);
   });
 
+  test('accepts NPM_CONFIG_TOKEN as the registry-agnostic publish token', () => {
+    const result = checkGithubPublishToken(
+      { NPM_CONFIG_TOKEN: 'npm_example_only_not_a_real_token_1234567890' },
+      { npmrcPaths: [] },
+    );
+    expect(result.ok).toBe(true);
+    expect(result.message).toContain('NPM_CONFIG_TOKEN is present');
+  });
+
   test('allows an .npmrc credential fallback without reading its contents', async () => {
     const root = await mkdtemp(join(tmpdir(), 'sr-publish-preflight-'));
     try {

@@ -18,7 +18,6 @@
     "audit-tools-cli.ts"
   ],
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com",
     "access": "restricted"
   },
   "browserslist": [
@@ -66,7 +65,8 @@
     "data": "bun bin/securereview.ts data",
     "collect:f402": "bun bin/securereview.ts data collect f402",
     "collect:r2": "bun bin/securereview.ts data collect r2",
-    "publish:alpha": "bun run scripts/preflight-publish.ts && bun publish --access restricted --tag alpha",
+    "prepublishOnly": "bun run scripts/preflight-publish.ts && bun run typecheck",
+    "publish:alpha": "bun publish --access restricted --tag alpha --tolerate-republish",
     "audit:components": "bun scripts/audit-manager-tools-components.ts",
     "audit:verify": "bun scripts/verify-audit-artifacts.sh",
     "audit:watch": "bun audit-cli.ts --watch",

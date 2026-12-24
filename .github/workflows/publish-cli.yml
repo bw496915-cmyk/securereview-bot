@@ -49,11 +49,12 @@ jobs:
 
       # Verified Bun 1.5.0 env-only publish path: NPM_CONFIG_TOKEN + --registry sends
       # Authorization: Bearer <token> even with no bunfig.toml or .npmrc.
-      - name: Publish to GitHub Packages
+      - name: Publish package
         env:
           NPM_CONFIG_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DIST_TAG_INPUT: ${{ inputs.dist_tag }}
+          PUBLISH_REGISTRY: ${{ vars.PUBLISH_REGISTRY || 'https://npm.pkg.github.com/' }}
         run: |
           VERSION="$(bun pm pkg get version | tr -d '"')"
           DIST_TAG="${DIST_TAG_INPUT:-}"
@@ -67,4 +68,4 @@ jobs:
             alpha|latest) ;;
             *) echo "::error::dist_tag must be alpha or latest (got: $DIST_TAG)"; exit 1 ;;
           esac
-          bun publish --registry https://npm.pkg.github.com/ --access restricted --tag "$DIST_TAG" --tolerate-republish
+          bun publish --registry "$PUBLISH_REGISTRY" --access restricted --tag "$DIST_TAG" --tolerate-republish
