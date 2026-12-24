@@ -7,6 +7,8 @@ auto = "disable"
 exact = true
 linker = "isolated"
 saveTextLockfile = true
+minimumReleaseAge = 259200 # three days (matches oven-sh/bun@bun-v1.5.0)
+minimumReleaseAgeExcludes = ["typescript", "@types/bun"]
 
 [run]
 bun = true
@@ -29,6 +31,7 @@ typeAware = true
 "bun/no-unportable-commands" = "error"
 "bun/prefer-builtin-sleep" = "error"
 "bun/prefer-timeout-signal" = "error"
+"import/no-duplicates" = "error"
 "unicorn/new-for-builtins" = "error"
 "unicorn/no-lonely-if" = "error"
 "unicorn/no-new-array" = "error"
