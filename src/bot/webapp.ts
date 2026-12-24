@@ -276,6 +276,14 @@ let showcaseHtmlCache: {
   etag: string;
 } | null = null;
 
+let moduleMapHtmlCache: {
+  size: number;
+  mtimeMs: number;
+  bytes: Uint8Array;
+  contentType: string;
+  etag: string;
+} | null = null;
+
 /** Lenient percent-decoder matching Bun's uri_component.rs behavior without throwing URIError. */
 function safeDecodeUriComponent(raw: string): string {
   if (!raw.includes('%')) return raw;
@@ -481,6 +489,56 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         headers: {
           ...baseHeaders,
           'content-type': showcaseHtmlCache.contentType,
+          'content-security-policy':
+            "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'",
+        },
+      });
+    }
+
+    if (pathname === '/architecture/module-map') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
+      }
+      const moduleMapPath = resolve(
+        import.meta.dirname,
+        '..',
+        '..',
+        'docs',
+        'architecture',
+        'module-map.html',
+      );
+      const moduleMapStat = await stat(moduleMapPath).catch(() => null);
+      if (!moduleMapStat?.isFile()) {
+        return json({ error: 'Module map missing — run bun run map:modules to generate it' }, 404);
+      }
+      if (
+        !moduleMapHtmlCache ||
+        moduleMapHtmlCache.size !== moduleMapStat.size ||
+        moduleMapHtmlCache.mtimeMs !== moduleMapStat.mtimeMs
+      ) {
+        const moduleMapFile = Bun.file(moduleMapPath);
+        const bytes = await moduleMapFile.bytes();
+        moduleMapHtmlCache = {
+          size: moduleMapStat.size,
+          mtimeMs: moduleMapStat.mtimeMs,
+          bytes,
+          contentType: 'text/html; charset=utf-8',
+          etag: `"module-map-${sha256Hex(bytes).slice(0, 24)}"`,
+        };
+      }
+      const baseHeaders = {
+        'x-content-type-options': 'nosniff',
+        'cache-control': 'public, max-age=300',
+        etag: moduleMapHtmlCache.etag,
+      };
+      if (matchesIfNoneMatch(req.headers.get('if-none-match'), moduleMapHtmlCache.etag)) {
+        return new Response(null, { status: 304, headers: baseHeaders });
+      }
+      return new Response(req.method === 'HEAD' ? null : new Uint8Array(moduleMapHtmlCache.bytes), {
+        status: 200,
+        headers: {
+          ...baseHeaders,
+          'content-type': moduleMapHtmlCache.contentType,
           'content-security-policy':
             "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'",
         },
@@ -2363,6 +2421,7 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
     '/brand/icon.jpg': publicGetHead,
     '/brand/icon.jpeg': publicGetHead,
     '/brand/showcase': publicGetHead,
+    '/architecture/module-map': publicGetHead,
     '/brand/domains/:domain': {
       GET: (req: Bun.BunRequest<'/brand/domains/:domain'>) => dispatch(req),
       HEAD: (req: Bun.BunRequest<'/brand/domains/:domain'>) => dispatch(req),

@@ -278,4 +278,33 @@ describe('webapp.ts Bun.serve routing audit checklist (test.extend)', () => {
     expect(Array.isArray(mtJson.channels)).toBe(true);
     expect(mtJson.channels?.length).toBeGreaterThanOrEqual(2);
   });
+
+  test('serves GET/HEAD /architecture/module-map with ETag/304 and exposes hub links on /status', async ({
+    live,
+  }) => {
+    const mapRes = await fetch(live.baseUrl + '/architecture/module-map');
+    expect(mapRes.status).toBe(200);
+    expect(mapRes.headers.get('content-type')).toContain('text/html');
+    expect(mapRes.headers.get('x-content-type-options')).toBe('nosniff');
+    const etag = mapRes.headers.get('etag');
+    expect(etag).toMatch(/^"module-map-[0-9a-f]{24}"$/);
+
+    const notModified = await fetch(live.baseUrl + '/architecture/module-map', {
+      headers: { 'if-none-match': etag! },
+    });
+    expect(notModified.status).toBe(304);
+
+    const headRes = await fetch(live.baseUrl + '/architecture/module-map', { method: 'HEAD' });
+    expect(headRes.status).toBe(200);
+    expect((await headRes.text()).length).toBe(0);
+
+    const postRes = await fetch(live.baseUrl + '/architecture/module-map', { method: 'POST' });
+    expect(postRes.status).toBe(405);
+
+    const statusHtml = await (await fetch(live.baseUrl + '/status')).text();
+    expect(statusHtml).toContain('href="/architecture/module-map"');
+    expect(statusHtml).toContain('href="/reports/dossiers/index.html"');
+    expect(statusHtml).toContain('href="/reports/gsbuilder-dossiers/index.html"');
+    expect(statusHtml).toContain('href="/reports/fantasy402/index.html"');
+  });
 });

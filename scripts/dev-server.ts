@@ -310,7 +310,8 @@ const devHandler = async (req: Request, server: Bun.Server<undefined>): Promise<
     (url.pathname === '/' ||
       url.pathname.endsWith('/') ||
       url.pathname.endsWith('.html') ||
-      url.pathname === '/brand/showcase');
+      url.pathname === '/brand/showcase' ||
+      url.pathname === '/architecture/module-map');
   const accept = (req.headers.get('accept') ?? '').toLowerCase();
   const isReportHtmlNavigation =
     req.method === 'GET' &&
