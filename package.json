@@ -5,6 +5,9 @@
   "repository": "https://github.com/brendadeeznuts1111/securereview-bot",
   "module": "index.ts",
   "type": "module",
+  "engines": {
+    "bun": ">=1.5.0"
+  },
   "bin": {
     "securereview": "./bin/securereview.ts"
   },
@@ -58,7 +61,7 @@
     "compile:audit:aot": "bun build --compile --aot --trim audit-cli.ts --outfile dist/audit-cli-aot.exe",
     "compile:shared": "bun build --compile --aot --no-compile-runtime --css-target chrome100,edge100,firefox102,safari15.4,ios15.4 bot-cli.ts --outfile dist/securereview-bot.aot",
     "verify": "bun run --sequential fmt:check fmt:debug secret:scan deps:check map:check brand:map:check css:check lint typecheck check:aot test:coverage bench:check build",
-    "verify:1.5": "bun check && bun lint --type-aware -D correctness --max-warnings=0 && bun run deps:check && bun test --check && bun run build:audit",
+    "verify:1.5": "bun run typecheck && bun run lint && bun run deps:check && bun test --check && bun run build:audit",
     "audit": "bun audit-cli.ts",
     "audit:refresh": "bun scripts/refresh-audit-snapshot.ts",
     "data:inventory": "bun scripts/data-inventory.ts",
