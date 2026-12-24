@@ -173,7 +173,10 @@ function summarizePlatform(
   };
 }
 
-function buildRowsForPlatform(summary: PlatformRollupSummary): PlatformRollupRow[] {
+function buildRowsForPlatform(
+  summary: PlatformRollupSummary,
+  overlap: PlatformOverlapSummary,
+): PlatformRollupRow[] {
   const rows: PlatformRollupRow[] = summary.domains.map((d) => ({
     platform: summary.platform,
     domain: d.domainId,
@@ -188,6 +191,14 @@ function buildRowsForPlatform(summary: PlatformRollupSummary): PlatformRollupRow
     issues: d.issues,
   }));
   if (summary.domains.length > 1) {
+    let uniquePlayers: number | null = null;
+    if (summary.platform === 'ganchrow') {
+      const gsLive = summary.domains.find((d) => d.domainId === 'gslive');
+      const gsBuilder = summary.domains.find((d) => d.domainId === 'gsbuilder');
+      if (gsLive && gsBuilder) {
+        uniquePlayers = gsLive.players + gsBuilder.players - overlap.gsLiveAndGsBuilder;
+      }
+    }
     rows.push({
       platform: summary.platform,
       domain: '',
@@ -197,7 +208,7 @@ function buildRowsForPlatform(summary: PlatformRollupSummary): PlatformRollupRow
       tickets: summary.tickets,
       legs: summary.legs,
       wagers: null,
-      players: null,
+      players: uniquePlayers,
       flagged: summary.flagged,
       issues: summary.issues,
     });
@@ -220,17 +231,22 @@ export function buildPlatformRollup(runSummary: unknown): BuckeyePlatformRollup 
   const ganchrow = summarizePlatform('ganchrow', grouped.ganchrow, domainsRec);
   const fantasy402 = summarizePlatform('fantasy402', grouped.fantasy402, domainsRec);
 
+  const overlap: PlatformOverlapSummary = {
+    gsLiveAndGsBuilder: readNum(gsbuilderRec, 'overlapPlayers'),
+    fantasy402AndGsLive: readNum(f402Rec, 'overlapGsLive'),
+    fantasy402AndGsBuilder: readNum(f402Rec, 'overlapGsBuilder'),
+    threeWayPlayers: readNum(f402Rec, 'overlapPlayers'),
+    multiDomainPlayers: readNum(root, 'crossDomainMultiDomainPlayers'),
+  };
+
   return {
     platforms: { ganchrow, fantasy402 },
     ganchrow,
     fantasy402,
-    overlap: {
-      gsLiveAndGsBuilder: readNum(gsbuilderRec, 'overlapPlayers'),
-      fantasy402AndGsLive: readNum(f402Rec, 'overlapGsLive'),
-      fantasy402AndGsBuilder: readNum(f402Rec, 'overlapGsBuilder'),
-      threeWayPlayers: readNum(f402Rec, 'overlapPlayers'),
-      multiDomainPlayers: readNum(root, 'crossDomainMultiDomainPlayers'),
-    },
-    rows: [...buildRowsForPlatform(ganchrow), ...buildRowsForPlatform(fantasy402)],
+    overlap,
+    rows: [
+      ...buildRowsForPlatform(ganchrow, overlap),
+      ...buildRowsForPlatform(fantasy402, overlap),
+    ],
   };
 }

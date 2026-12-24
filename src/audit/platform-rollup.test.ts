@@ -59,6 +59,16 @@ describe('buildPlatformRollup (Buckeye: Ganchrow vs Fantasy402)', () => {
       multiDomainPlayers: 1493,
     });
 
+    const gsLive = rollup.ganchrow.domains.find((d) => d.domainId === 'gslive')!;
+    const gsBuilder = rollup.ganchrow.domains.find((d) => d.domainId === 'gsbuilder')!;
+    const subtotal = rollup.rows.find((r) => r.platform === 'ganchrow' && r.isSubtotal)!;
+    expect(subtotal.players).toBe(
+      gsLive.players + gsBuilder.players - rollup.overlap.gsLiveAndGsBuilder,
+    );
+    expect(subtotal.players).toBeGreaterThanOrEqual(Math.max(gsLive.players, gsBuilder.players));
+    expect(subtotal.flagged).toBeLessThanOrEqual(gsLive.flagged + gsBuilder.flagged);
+    expect(subtotal.flagged).toBeGreaterThanOrEqual(Math.max(gsLive.flagged, gsBuilder.flagged));
+
     expect(rollup.rows).toEqual([
       {
         platform: 'ganchrow',
@@ -95,7 +105,7 @@ describe('buildPlatformRollup (Buckeye: Ganchrow vs Fantasy402)', () => {
         tickets: 67649,
         legs: 49838,
         wagers: null,
-        players: null,
+        players: 4045,
         flagged: 87,
         issues: 780,
       },
