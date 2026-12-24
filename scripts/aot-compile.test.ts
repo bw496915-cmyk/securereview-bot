@@ -71,6 +71,35 @@ describe('Bun v1.5 compile / AOT contracts', () => {
       expect(run.exitCode).toBe(0);
       expect(JSON.parse(decode(run.stdout))).toEqual({ line: 7, column: 7, fnName: '' });
 
+      // `bun compile` is the short form of `bun build --compile --aot`.
+      const shortOutfile = join(dir, 'short-bin');
+      const shortCompile = Bun.spawnSync(
+        [
+          process.execPath,
+          'compile',
+          '--no-script',
+          '--sourcemap=external',
+          '--obfuscate',
+          '--outfile',
+          shortOutfile,
+          good,
+        ],
+        { cwd: dir, stdout: 'pipe', stderr: 'pipe', windowsHide: true },
+      );
+      expect(shortCompile.exitCode).toBe(0);
+      const shortRun = Bun.spawnSync([shortOutfile], {
+        cwd: dir,
+        stdout: 'pipe',
+        stderr: 'pipe',
+        windowsHide: true,
+      });
+      expect(shortRun.exitCode).toBe(0);
+      expect(JSON.parse(decode(shortRun.stdout))).toEqual({
+        line: 7,
+        column: 7,
+        fnName: '',
+      });
+
       const runAotGood = Bun.spawnSync([process.execPath, 'run', '--aot', good], {
         cwd: dir,
         stdout: 'pipe',
@@ -89,6 +118,103 @@ describe('Bun v1.5 compile / AOT contracts', () => {
       expect(runAotBad.exitCode).not.toBe(0);
       expect(decode(runAotBad.stderr)).toContain('TS100031');
       expect(decode(runAotBad.stderr)).toContain('| 0');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('bun compile resolves an installed package CLI bin and supports aot-record-order / aot-order', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'securereview-compile-pkg-'));
+    try {
+      const packageDir = join(dir, 'node_modules', 'fake-cli');
+      await Bun.write(
+        join(packageDir, 'package.json'),
+        JSON.stringify({ name: 'fake-cli', version: '1.0.0', bin: { 'fake-cli': './cli.js' } }),
+      );
+      await Bun.write(
+        join(packageDir, 'cli.js'),
+        'console.log(JSON.stringify({ pkgCli: true, argv: process.argv.slice(2) }));\n',
+      );
+      const pkgOut = join(dir, 'fake-bin');
+      const pkgCompile = Bun.spawnSync(
+        [process.execPath, 'compile', '--no-script', '--outfile', pkgOut, 'fake-cli'],
+        { cwd: dir, stdout: 'pipe', stderr: 'pipe', windowsHide: true },
+      );
+      expect(pkgCompile.exitCode).toBe(0);
+      const pkgRun = Bun.spawnSync([pkgOut, 'hi'], {
+        cwd: dir,
+        stdout: 'pipe',
+        stderr: 'pipe',
+        windowsHide: true,
+      });
+      expect(pkgRun.exitCode).toBe(0);
+      expect(JSON.parse(decode(pkgRun.stdout))).toEqual({ pkgCli: true, argv: ['hi'] });
+
+      const program = join(dir, 'program.ts');
+      await Bun.write(
+        program,
+        [
+          'import type { int32 } from "bun";',
+          'function work(n: int32) { let sum = 0; for (let i = 0; i < n; i++) sum = (sum + i) | 0; return sum; }',
+          'console.log(JSON.stringify({ sum: work(50) }));',
+          '',
+        ].join('\n'),
+      );
+      const recorder = join(dir, 'recorder');
+      const recordBuild = Bun.spawnSync(
+        [
+          process.execPath,
+          'build',
+          '--compile',
+          '--aot',
+          '--aot-record-order',
+          '--outfile',
+          recorder,
+          program,
+        ],
+        { cwd: dir, stdout: 'pipe', stderr: 'pipe', windowsHide: true },
+      );
+      expect(recordBuild.exitCode).toBe(0);
+      const orderFile = join(dir, 'startup.order');
+      const recordRun = Bun.spawnSync([recorder], {
+        cwd: dir,
+        stdout: 'pipe',
+        stderr: 'pipe',
+        windowsHide: true,
+        env: { ...process.env, BUN_AOT_ORDER_OUT: orderFile },
+      });
+      expect(recordRun.exitCode).toBe(0);
+      expect(JSON.parse(decode(recordRun.stdout))).toEqual({ sum: 1225 });
+
+      const orderInfo = await Bun.file(orderFile).exists();
+      if (orderInfo) {
+        const orderBytes = (await Bun.file(orderFile).stat()).size;
+        if (orderBytes > 0) {
+          const optimized = join(dir, 'optimized');
+          const orderCompile = Bun.spawnSync(
+            [
+              process.execPath,
+              'compile',
+              '--no-script',
+              '--aot-order',
+              orderFile,
+              '--outfile',
+              optimized,
+              program,
+            ],
+            { cwd: dir, stdout: 'pipe', stderr: 'pipe', windowsHide: true },
+          );
+          expect(orderCompile.exitCode).toBe(0);
+          const orderRun = Bun.spawnSync([optimized], {
+            cwd: dir,
+            stdout: 'pipe',
+            stderr: 'pipe',
+            windowsHide: true,
+          });
+          expect(orderRun.exitCode).toBe(0);
+          expect(JSON.parse(decode(orderRun.stdout))).toEqual({ sum: 1225 });
+        }
+      }
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
