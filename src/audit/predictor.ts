@@ -160,27 +160,45 @@ export function predictFromModel(
   };
 }
 
-function computeAuc(rows: readonly PredictionBacktestRow[]): number {
-  let concordant = 0;
-  let pairs = 0;
-  for (let i = 0; i < rows.length; i += 1) {
-    const a = rows[i];
-    if (!a) continue;
-    for (let j = i + 1; j < rows.length; j += 1) {
-      const b = rows[j];
-      if (!b || a.actualFuturePositive === b.actualFuturePositive) continue;
-      pairs += 1;
-      if (a.actualFuturePositive > b.actualFuturePositive) {
-        if (a.predictedPositiveProb > b.predictedPositiveProb) concordant += 1;
-        else if (a.predictedPositiveProb === b.predictedPositiveProb) concordant += 0.5;
-      } else if (b.predictedPositiveProb > a.predictedPositiveProb) {
-        concordant += 1;
-      } else if (b.predictedPositiveProb === a.predictedPositiveProb) {
-        concordant += 0.5;
-      }
-    }
+export function computeBinaryAuc(
+  rows: readonly {
+    readonly actualFuturePositive: number;
+    readonly predictedPositiveProb: number;
+  }[],
+): number {
+  const n = rows.length;
+  if (n < 2) return 0.5;
+  const order = new Int32Array(n);
+  let nPos = 0;
+  for (let i = 0; i < n; i += 1) {
+    order[i] = i;
+    if (rows[i]!.actualFuturePositive > 0) nPos += 1;
   }
-  return pairs > 0 ? concordant / pairs : 0.5;
+  const nNeg = n - nPos;
+  if (nPos === 0 || nNeg === 0) return 0.5;
+
+  order.sort((ia, ib) => rows[ia]!.predictedPositiveProb - rows[ib]!.predictedPositiveProb);
+
+  let posRankSum = 0;
+  let i = 0;
+  while (i < n) {
+    const score = rows[order[i]!]!.predictedPositiveProb;
+    let j = i + 1;
+    let posInGroup = rows[order[i]!]!.actualFuturePositive > 0 ? 1 : 0;
+    while (j < n && rows[order[j]!]!.predictedPositiveProb === score) {
+      if (rows[order[j]!]!.actualFuturePositive > 0) posInGroup += 1;
+      j += 1;
+    }
+    // 1-based average rank for ties across [i, j - 1]: (i + 1 + j) / 2
+    const avgRank = (i + j + 1) * 0.5;
+    posRankSum += posInGroup * avgRank;
+    i = j;
+  }
+  return (posRankSum - nPos * (nPos + 1) * 0.5) / (nPos * nNeg);
+}
+
+function computeAuc(rows: readonly PredictionBacktestRow[]): number {
+  return computeBinaryAuc(rows);
 }
 
 function summarizeBacktest(
@@ -520,72 +538,98 @@ function fitLogisticModel(
   featureNames: readonly string[],
 ): LogisticModel {
   const n = rows.length;
-  const positives = rows.reduce((sum, row) => sum + row.actual, 0);
-  const basePositiveRate = n > 0 ? (positives + 1) / (n + 2) : 0.5;
   const m = featureNames.length;
-  const means = Array.from({ length: m }, () => 0);
-  const stds = Array.from({ length: m }, () => 1);
-  const patternSets = rows.map((row) => new Set(splitPatterns(row.patterns)));
+  if (n === 0) {
+    return {
+      algorithm: 'l2-logistic-regression',
+      basePositiveRate: 0.5,
+      trainingInstances: 0,
+      intercept: logit(0.5),
+      features: featureNames.map((feature) => ({
+        feature,
+        mean: 0,
+        std: 1,
+        weight: 0,
+      })),
+    };
+  }
 
-  for (let j = 0; j < m; j += 1) {
-    const feature = featureNames[j];
-    if (!feature) continue;
-    let sum = 0;
-    for (let i = 0; i < n; i += 1) {
-      const row = rows[i];
-      if (!row) continue;
-      sum += featureValue(row, feature, patternSets[i] ?? new Set());
+  let positives = 0;
+  const y = new Uint8Array(n);
+  for (let i = 0; i < n; i += 1) {
+    const actual = rows[i]!.actual;
+    y[i] = actual;
+    positives += actual;
+  }
+  const basePositiveRate = (positives + 1) / (n + 2);
+
+  // Pre-parse feature names once and materialize a flat standardized Float64Array(n * m).
+  const patternFeatureKeys: Array<string | null> = featureNames.map((feature) =>
+    feature.startsWith('pattern:') ? feature.slice(8) : null,
+  );
+  const X = new Float64Array(n * m);
+  for (let i = 0; i < n; i += 1) {
+    const row = rows[i]!;
+    const patternSet = new Set(splitPatterns(row.patterns));
+    const base = i * m;
+    for (let j = 0; j < m; j += 1) {
+      const patternKey = patternFeatureKeys[j] ?? null;
+      X[base + j] =
+        patternKey !== null
+          ? patternSet.has(patternKey)
+            ? 1
+            : 0
+          : numericFeatureValue(row, featureNames[j]!);
     }
-    const mean = n > 0 ? sum / n : 0;
+  }
+
+  const means = new Float64Array(m);
+  const stds = new Float64Array(m);
+  for (let j = 0; j < m; j += 1) {
+    let sum = 0;
+    for (let i = 0; i < n; i += 1) sum += X[i * m + j]!;
+    const mean = sum / n;
     let variance = 0;
     for (let i = 0; i < n; i += 1) {
-      const row = rows[i];
-      if (!row) continue;
-      const value = featureValue(row, feature, patternSets[i] ?? new Set());
-      variance += (value - mean) ** 2;
+      const diff = X[i * m + j]! - mean;
+      variance += diff * diff;
     }
+    const std = Math.sqrt(variance / n) || 1;
     means[j] = mean;
-    stds[j] = Math.sqrt(variance / Math.max(1, n)) || 1;
+    stds[j] = std;
+    const invStd = 1 / std;
+    for (let i = 0; i < n; i += 1) {
+      const idx = i * m + j;
+      X[idx] = clamp((X[idx]! - mean) * invStd, -6, 6);
+    }
   }
 
   let intercept = logit(basePositiveRate);
-  const weights = Array.from({ length: m }, () => 0);
+  const weights = new Float64Array(m);
+  const grads = new Float64Array(m);
   const learningRate = 0.15;
   const l2 = 0.05;
   const iterations = 500;
+  const invN = 1 / n;
 
   for (let iteration = 0; iteration < iterations; iteration += 1) {
     let gradIntercept = 0;
-    const grads = Array.from({ length: m }, () => 0);
+    grads.fill(0);
     for (let i = 0; i < n; i += 1) {
-      const row = rows[i];
-      if (!row) continue;
-      const patternSet = patternSets[i] ?? new Set<string>();
+      const base = i * m;
       let z = intercept;
-      const xs = Array.from({ length: m }, () => 0);
       for (let j = 0; j < m; j += 1) {
-        const feature = featureNames[j];
-        if (!feature) {
-          xs[j] = 0;
-          continue;
-        }
-        const rawX = (featureValue(row, feature, patternSet) - (means[j] ?? 0)) / (stds[j] ?? 1);
-        const x = clamp(rawX, -6, 6);
-        xs[j] = x;
-        z += (weights[j] ?? 0) * x;
+        z += weights[j]! * X[base + j]!;
       }
-      const predicted = sigmoid(z);
-      const error = predicted - row.actual;
+      const error = sigmoid(z) - y[i]!;
       gradIntercept += error;
       for (let j = 0; j < m; j += 1) {
-        grads[j] = (grads[j] ?? 0) + error * (xs[j] ?? 0);
+        grads[j] = grads[j]! + error * X[base + j]!;
       }
     }
-    intercept -= (learningRate * gradIntercept) / Math.max(1, n);
+    intercept -= learningRate * gradIntercept * invN;
     for (let j = 0; j < m; j += 1) {
-      weights[j] =
-        (weights[j] ?? 0) -
-        learningRate * ((grads[j] ?? 0) / Math.max(1, n) + l2 * (weights[j] ?? 0));
+      weights[j] = weights[j]! - learningRate * (grads[j]! * invN + l2 * weights[j]!);
     }
   }
 

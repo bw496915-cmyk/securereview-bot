@@ -187,16 +187,35 @@ export function runReplay(
     minTicketsForMarket: 20,
   };
 
+  const settledEntries = scorable
+    .map((ticket) => ({ ticket, settled: settledAt(ticket) }))
+    .filter(
+      (entry): entry is { ticket: NormalizedTicket; settled: number } => entry.settled !== null,
+    )
+    .sort((a, b) => a.settled - b.settled);
+  const logEntries = scorable
+    .filter((ticket): ticket is NormalizedTicket & { logTime: number } => ticket.logTime !== null)
+    .sort((a, b) => a.logTime - b.logTime);
+
+  const pastTickets: NormalizedTicket[] = [];
+  let pastPtr = 0;
+  let futureStart = 0;
+  let futureEnd = 0;
+
   for (let cutoff = cutoffStart; cutoff <= cutoffEnd; cutoff += effectiveStep) {
     const horizonEnd = cutoff + horizonSeconds;
-    const pastTickets = scorable.filter((ticket) => {
-      const settled = settledAt(ticket);
-      return settled !== null && settled <= cutoff;
-    });
-    const futureTickets = scorable.filter(
-      (ticket) =>
-        ticket.logTime !== null && ticket.logTime > cutoff && ticket.logTime <= horizonEnd,
-    );
+    while (pastPtr < settledEntries.length && settledEntries[pastPtr]!.settled <= cutoff) {
+      pastTickets.push(settledEntries[pastPtr]!.ticket);
+      pastPtr += 1;
+    }
+    while (futureStart < logEntries.length && logEntries[futureStart]!.logTime <= cutoff) {
+      futureStart += 1;
+    }
+    if (futureEnd < futureStart) futureEnd = futureStart;
+    while (futureEnd < logEntries.length && logEntries[futureEnd]!.logTime <= horizonEnd) {
+      futureEnd += 1;
+    }
+    const futureTickets = logEntries.slice(futureStart, futureEnd);
 
     const pastScores = scorePlayers(pastTickets, scoreOptions);
     const pastPatternRows = buildPlayerPatterns(pastTickets, pastScores);

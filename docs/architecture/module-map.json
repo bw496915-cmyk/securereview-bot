@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 6483272
+        "bytes": 6485182
       }
     },
     "metafileEdgeSummary": {
@@ -26,11 +26,11 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 388,
+    "modules": 389,
     "sourceModules": 237,
-    "testModules": 151,
-    "totalExportedSymbols": 2304,
-    "localFunctions": 941,
+    "testModules": 152,
+    "totalExportedSymbols": 2305,
+    "localFunctions": 942,
     "classes": 14,
     "interfaces": 597,
     "typeAliases": 195,
@@ -14717,11 +14717,35 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/audit/predictor-perf.test",
+      "path": "src/audit/predictor-perf.test.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 120,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/predictor"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/audit/predictor",
       "path": "src/audit/predictor.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 765,
+      "lineCount": 809,
       "isTest": false,
       "exportNames": [
         "LogisticFeatureWeight",
@@ -14737,6 +14761,7 @@
         "SnapshotPredictionBacktestRow",
         "SnapshotPredictionBacktestSummary",
         "SnapshotPredictionsResult",
+        "computeBinaryAuc",
         "fitPatternModel",
         "predictFromModel",
         "runPatternPredictions",
@@ -14809,6 +14834,11 @@
           "isTypeOnly": true
         },
         {
+          "name": "computeBinaryAuc",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "fitPatternModel",
           "kind": "function",
           "isTypeOnly": false
@@ -14835,10 +14865,10 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 3,
+      "fanIn": 4,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 35938,
+      "bundledBytes": 36596,
       "metafileStaticDeps": [
         "src/audit/math"
       ],
@@ -15803,7 +15833,7 @@
       "path": "src/audit/replay.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 356,
+      "lineCount": 375,
       "isTest": false,
       "exportNames": [
         "ReplayAlertRow",
@@ -15863,7 +15893,7 @@
       "fanIn": 3,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 15994,
+      "bundledBytes": 17246,
       "metafileStaticDeps": [
         "src/audit/math",
         "src/audit/patterns",

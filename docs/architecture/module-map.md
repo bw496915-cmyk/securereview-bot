@@ -8,9 +8,9 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 388 (237 source, 151 test) |
-| Exported symbols (incl. re-exports) | 2304 |
-| Local exported functions / classes | 941 functions · 14 classes |
+| Modules scanned | 389 (237 source, 152 test) |
+| Exported symbols (incl. re-exports) | 2305 |
+| Local exported functions / classes | 942 functions · 14 classes |
 | Exported interfaces / type aliases / consts | 597 · 195 · 242 |
 | Nominal branded types (Brand<T, Tag>) | 19 |
 | Visual branding / palette symbols | 21 |
@@ -201,7 +201,7 @@ _None._
 
 ## 4. Module inventory by architectural layer
 
-### `audit-engine` (116 modules)
+### `audit-engine` (117 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -287,7 +287,8 @@ _None._
 | `src/audit/ppm-triggers.test.ts` | 105 | — (total 0) | 0 / 2 | — |
 | `src/audit/ppm.ts` | 3358 | f:9 · I:18 · T:1 · K:2 (total 30) | 14 / 10 | — |
 | `src/audit/pr3-agent-supplement-and-guard.test.ts` | 225 | — (total 0) | 0 / 6 | — |
-| `src/audit/predictor.ts` | 765 | f:4 · I:12 · T:1 (total 17) | 3 / 1 | — |
+| `src/audit/predictor-perf.test.ts` | 120 | — (total 0) | 0 / 1 | — |
+| `src/audit/predictor.ts` | 809 | f:5 · I:12 · T:1 (total 18) | 4 / 1 | — |
 | `src/audit/profile-json-codec.test.ts` | 138 | — (total 0) | 0 / 1 | — |
 | `src/audit/profile-json-codec.ts` | 111 | f:3 · K:2 · R:1 (total 6) | 2 / 0 | — |
 | `src/audit/reconcile-atomic-fix.test.ts` | 187 | — (total 0) | 0 / 5 | — |
@@ -295,7 +296,7 @@ _None._
 | `src/audit/reconciliation-basis.ts` | 33 | f:2 · T:1 · K:1 (total 4) | 3 / 0 | — |
 | `src/audit/reconciliation-diagnostics.ts` | 219 | f:1 · I:1 · R:1 (total 3) | 2 / 1 | — |
 | `src/audit/regression.test.ts` | 440 | — (total 0) | 0 / 3 | — |
-| `src/audit/replay.ts` | 356 | f:1 · I:6 (total 7) | 3 / 4 | — |
+| `src/audit/replay.ts` | 375 | f:1 · I:6 (total 7) | 3 / 4 | — |
 | `src/audit/report.ts` | 2305 | f:1 · I:1 (total 2) | 4 / 13 | — |
 | `src/audit/run-summary-diff.test.ts` | 182 | — (total 0) | 0 / 2 | — |
 | `src/audit/run-summary-diff.ts` | 162 | f:7 · I:2 (total 9) | 3 / 1 | — |
