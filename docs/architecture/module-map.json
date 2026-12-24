@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 5748751
+        "bytes": 5752313
       }
     },
     "metafileEdgeSummary": {
@@ -5117,7 +5117,7 @@
       "path": "scripts/dev-server.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 558,
+      "lineCount": 574,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
@@ -6247,7 +6247,7 @@
       "path": "src/audit/audit-tools.test.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 1796,
+      "lineCount": 1810,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -6261,7 +6261,8 @@
         "src/bot/group-qa",
         "src/bot/store",
         "src/bot/webapp",
-        "src/tools/live-network-policy"
+        "src/tools/live-network-policy",
+        "src/tools/shared"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -6271,7 +6272,7 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 9,
+      "fanOut": 10,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -20636,7 +20637,7 @@
       "path": "src/bot/webapp-routing-validation.test.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 352,
+      "lineCount": 441,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -20665,7 +20666,7 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 3565,
+      "lineCount": 3654,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
@@ -20814,7 +20815,6 @@
       "externalImports": [
         "./status-page.html",
         "node:crypto",
-        "node:fs/promises",
         "node:os",
         "node:path",
         "node:zlib"
@@ -20824,7 +20824,7 @@
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 120720,
+      "bundledBytes": 123940,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
@@ -22337,7 +22337,7 @@
       "path": "src/core/route-contracts.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 283,
+      "lineCount": 282,
       "isTest": false,
       "exportNames": [
         "BrandImageExt",
@@ -24649,7 +24649,7 @@
       "path": "src/tools/shared.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 206,
+      "lineCount": 209,
       "isTest": false,
       "exportNames": [
         "agentForPlayer",
@@ -24758,10 +24758,10 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 5,
+      "fanIn": 6,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 16131,
+      "bundledBytes": 16473,
       "metafileStaticDeps": [
         "src/audit/policy",
         "src/tools/types"

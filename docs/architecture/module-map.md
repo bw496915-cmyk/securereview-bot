@@ -340,7 +340,7 @@ _None._
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
 | `src/audit/audit-tool-definitions.ts` | 1217 | f:2 · I:2 · T:2 · K:3 (total 9) | 8 / 0 | — |
-| `src/audit/audit-tools.test.ts` | 1796 | — (total 0) | 0 / 9 | — |
+| `src/audit/audit-tools.test.ts` | 1810 | — (total 0) | 0 / 10 | — |
 | `src/audit/audit-tools.ts` | 1588 | f:11 · R:11 (total 22) | 18 / 19 | — |
 | `src/audit/brand-candidates.ts` | 366 | f:3 · I:5 · T:1 · K:1 (total 10) | 4 / 4 | `BRAND_CANDIDATE_COLUMNS`, `BrandCandidateReport`, `BrandCandidateRow` … (+6) |
 | `src/audit/brand-coverage.test.ts` | 241 | — (total 0) | 0 / 4 | — |
@@ -398,7 +398,7 @@ _None._
 | `scripts/compile-audit-pgo.ts` | 80 | — (total 0) | 0 / 0 | — |
 | `scripts/configure-telegram-bot.ts` | 99 | — (total 0) | 0 / 3 | — |
 | `scripts/data-inventory.ts` | 205 | — (total 0) | 0 / 2 | — |
-| `scripts/dev-server.ts` | 558 | — (total 0) | 0 / 9 | — |
+| `scripts/dev-server.ts` | 574 | — (total 0) | 0 / 9 | — |
 | `scripts/export-brand-assets.test.ts` | 74 | — (total 0) | 0 / 4 | — |
 | `scripts/export-brand-assets.ts` | 158 | f:2 · I:2 (total 4) | 2 / 2 | `ExportBrandAssetsOptions`, `ExportedBrandAsset`, `exportBrandAssets` … (+1) |
 | `scripts/jsonl-convert.ts` | 80 | f:1 (total 1) | 0 / 1 | — |
@@ -560,7 +560,7 @@ _None._
 | `src/core/monotonic-timer.ts` | 48 | f:3 · I:1 (total 4) | 5 / 0 | `MonotonicTimerStart`, `startMonotonicTimer` |
 | `src/core/r2-cas-publish.ts` | 92 | f:3 · I:2 (total 5) | 2 / 0 | — |
 | `src/core/route-contracts.test.ts` | 206 | — (total 0) | 0 / 1 | — |
-| `src/core/route-contracts.ts` | 283 | f:9 · I:2 · T:1 · K:4 (total 16) | 8 / 0 | `BrandImageExt`, `isBrandIconPath`, `isBrandShowcasePath` |
+| `src/core/route-contracts.ts` | 282 | f:9 · I:2 · T:1 · K:4 (total 16) | 8 / 0 | `BrandImageExt`, `isBrandIconPath`, `isBrandShowcasePath` |
 | `src/core/runtime-telemetry.ts` | 53 | f:6 (total 6) | 6 / 1 | — |
 | `src/core/sh-loader.test.ts` | 72 | — (total 0) | 0 / 0 | — |
 | `src/core/static-glob.test.ts` | 202 | — (total 0) | 0 / 1 | — |
@@ -577,7 +577,7 @@ _None._
 | `src/tools/network-tools.ts` | 430 | f:2 (total 2) | 2 / 5 | — |
 | `src/tools/registry.test.ts` | 18 | — (total 0) | 0 / 1 | — |
 | `src/tools/registry.ts` | 41 | f:1 · I:1 · T:1 · K:1 (total 4) | 2 / 4 | — |
-| `src/tools/shared.ts` | 206 | f:16 (total 16) | 5 / 2 | — |
+| `src/tools/shared.ts` | 209 | f:16 (total 16) | 6 / 2 | — |
 | `src/tools/types.ts` | 26 | C:1 · I:1 · T:2 (total 4) | 4 / 0 | — |
 | `src/tools/wager-issues.ts` | 956 | f:1 · I:4 (total 5) | 2 / 6 | — |
 | `src/types/assets.d.ts` | 59 | — (total 0) | 0 / 0 | — |
@@ -615,8 +615,8 @@ _None._
 | `src/bot/miniapp-enhancements.test.ts` | 370 | — (total 0) | 0 / 2 | — |
 | `src/bot/miniapp-html.ts` | 1700 | f:1 (total 1) | 3 / 3 | — |
 | `src/bot/miniapp-http2.test.ts` | 71 | — (total 0) | 0 / 2 | — |
-| `src/bot/webapp-routing-validation.test.ts` | 352 | — (total 0) | 0 / 3 | — |
-| `src/bot/webapp.ts` | 3565 | f:15 · I:2 · T:1 (total 18) | 26 / 28 | `startMiniAppServer` |
+| `src/bot/webapp-routing-validation.test.ts` | 441 | — (total 0) | 0 / 3 | — |
+| `src/bot/webapp.ts` | 3654 | f:15 · I:2 · T:1 (total 18) | 26 / 28 | `startMiniAppServer` |
 
 ### `test-support` (3 modules)
 

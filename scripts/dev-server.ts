@@ -330,30 +330,46 @@ function buildDevRoutes() {
   const staticLogoPng = getStaticAppLogoPng();
   const staticFaviconIco = getStaticFaviconIco();
   const allowedWsOrigins = buildAllowedWebSocketOrigins();
+  const methodNotAllowed = (allow: string) =>
+    new Response(null, { status: 405, headers: { allow } });
+  const makeStaticGetHeadRoute = (res: Response) => ({
+    GET: res,
+    OPTIONS: new Response(null, { status: 204 }),
+    POST: methodNotAllowed('GET, HEAD, OPTIONS'),
+    PUT: methodNotAllowed('GET, HEAD, OPTIONS'),
+    PATCH: methodNotAllowed('GET, HEAD, OPTIONS'),
+    DELETE: methodNotAllowed('GET, HEAD, OPTIONS'),
+  });
   return {
     '/status': statusPage,
-    '/health': new Response('OK', {
-      headers: { 'content-type': 'text/plain; charset=utf-8' },
-    }),
-    '/ready': new Response('Ready', {
-      headers: { 'content-type': 'text/plain; charset=utf-8', 'x-ready': '1' },
-    }),
-    '/manifest.webmanifest': new Response(JSON.stringify(buildMiniAppManifest()), {
-      headers: {
-        'content-type': 'application/manifest+json; charset=utf-8',
-        'cache-control': 'public, max-age=300',
-        'x-content-type-options': 'nosniff',
-      },
-    }),
-    '/logo.png': makeStaticBrandResponse(staticLogoPng),
-    '/brand/logo.png': makeStaticBrandResponse(staticLogoPng),
-    '/apple-touch-icon.png': makeStaticBrandResponse(staticLogoPng),
-    '/favicon.ico': makeStaticBrandResponse(staticFaviconIco),
+    '/health': makeStaticGetHeadRoute(
+      new Response('OK', {
+        headers: { 'content-type': 'text/plain; charset=utf-8' },
+      }),
+    ),
+    '/ready': makeStaticGetHeadRoute(
+      new Response('Ready', {
+        headers: { 'content-type': 'text/plain; charset=utf-8', 'x-ready': '1' },
+      }),
+    ),
+    '/manifest.webmanifest': makeStaticGetHeadRoute(
+      new Response(JSON.stringify(buildMiniAppManifest()), {
+        headers: {
+          'content-type': 'application/manifest+json; charset=utf-8',
+          'cache-control': 'public, max-age=300',
+          'x-content-type-options': 'nosniff',
+        },
+      }),
+    ),
+    '/logo.png': makeStaticGetHeadRoute(makeStaticBrandResponse(staticLogoPng)),
+    '/brand/logo.png': makeStaticGetHeadRoute(makeStaticBrandResponse(staticLogoPng)),
+    '/apple-touch-icon.png': makeStaticGetHeadRoute(makeStaticBrandResponse(staticLogoPng)),
+    '/favicon.ico': makeStaticGetHeadRoute(makeStaticBrandResponse(staticFaviconIco)),
     '/brand/showcase': NO_RELOAD
-      ? makeStaticHtmlFileResponse(BRANDING_SHOWCASE_PATH)
+      ? makeStaticGetHeadRoute(makeStaticHtmlFileResponse(BRANDING_SHOWCASE_PATH))
       : (req: Request, server: Bun.Server<MiniAppWsClientData>) => g.__srDevHandler!(req, server),
     '/architecture/module-map': NO_RELOAD
-      ? makeStaticHtmlFileResponse(MODULE_MAP_PATH)
+      ? makeStaticGetHeadRoute(makeStaticHtmlFileResponse(MODULE_MAP_PATH))
       : (req: Request, server: Bun.Server<MiniAppWsClientData>) => g.__srDevHandler!(req, server),
     '/ws': (req: Request, server: Bun.Server<MiniAppWsClientData>) => {
       if (!isAllowedWebSocketOrigin(req, allowedWsOrigins)) {
@@ -361,7 +377,7 @@ function buildDevRoutes() {
       }
       const remoteIp = server.requestIP(req)?.address ?? '127.0.0.1';
       if (server.upgrade(req, { data: { connectedAt: Date.now(), remoteIp } })) {
-        return undefined as unknown as Response;
+        return undefined;
       }
       return new Response('WebSocket upgrade failed', { status: 400 });
     },

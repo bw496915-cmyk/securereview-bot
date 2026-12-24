@@ -100,7 +100,10 @@ export function optInt(
   fallback: number,
 ): number {
   const n = optNum(args, key, min, max, fallback) ?? fallback;
-  return Math.floor(n);
+  if (!Number.isInteger(n)) {
+    throw new AuditToolInputError(`"${key}" must be an integer between ${min} and ${max}`);
+  }
+  return n;
 }
 
 export function optBool(args: Record<string, unknown>, key: string, fallback: boolean): boolean {

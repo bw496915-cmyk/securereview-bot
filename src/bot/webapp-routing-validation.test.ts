@@ -51,6 +51,25 @@ describe('Mini App HTTP query validation (400s)', () => {
       ['/api/lookalikes?domain=gslive&limit=abc', 'limit'],
       ['/api/slices?minCount=x', 'minCount'],
       ['/api/slices?offset=1.5', 'offset'],
+      ['/api/mcp/f402?limit=abc', 'limit'],
+      ['/api/mcp/sportsdesk?limit=0', 'limit'],
+      ['/api/mcp/sportsdesk?limit=101', 'limit'],
+      ['/api/mcp/sportsdesk?op=bogus', 'op'],
+      ['/api/manager-tools?limit=abc', 'limit'],
+      ['/api/manager-tools?limit=0', 'limit'],
+      ['/api/manager-tools?limit=1.5', 'limit'],
+      ['/api/manager-tools?limit=201', 'limit'],
+      ['/api/mcp/portal?op=bogus', 'op'],
+      ['/api/profiles?source=fantasy402&channel=bogus', 'channel'],
+      ['/api/profiles?source=customers&channel=bogus', 'channel'],
+      ['/api/profiles?source=canonical&channel=bogus', 'channel'],
+      ['/api/policy?simulate=bogus', 'simulate'],
+      ['/api/mcp?probe=bogus', 'probe'],
+      ['/api/slices?includeSiblings=bogus', 'includeSiblings'],
+      ['/api/lookalikes?domain=gslive&unflaggedOnly=bogus', 'unflaggedOnly'],
+      ['/api/profile/TOWN111?siblings=bogus', 'siblings'],
+      ['/api/profile/TOWN111?includeSiblings=bogus', 'includeSiblings'],
+      ['/api/profile/TOWN111?siblings=true&includeSiblings=bogus', 'includeSiblings'],
     ];
     for (const [path, param] of cases) {
       const res = await handler(new Request('http://local' + path, { headers: AUTH }));
@@ -58,6 +77,26 @@ describe('Mini App HTTP query validation (400s)', () => {
       const body = (await res.json()) as { error?: string };
       expect(body.error ?? '').toContain(param);
     }
+
+    const badToggle = await handler(
+      new Request('http://local/api/mcp/portal/toggle', {
+        method: 'POST',
+        headers: { ...AUTH, 'content-type': 'application/json' },
+        body: JSON.stringify({ serverId: 'srv', action: 'bogus' }),
+      }),
+    );
+    expect(badToggle.status).toBe(400);
+    expect(((await badToggle.json()) as { error?: string }).error ?? '').toContain('action');
+
+    const badToggleType = await handler(
+      new Request('http://local/api/mcp/portal/toggle', {
+        method: 'POST',
+        headers: { ...AUTH, 'content-type': 'application/json' },
+        body: JSON.stringify({ serverId: 'srv', action: 123 }),
+      }),
+    );
+    expect(badToggleType.status).toBe(400);
+    expect(((await badToggleType.json()) as { error?: string }).error ?? '').toContain('action');
   });
 
   test('auth still wins over validation (401 before 400)', async () => {
@@ -95,6 +134,25 @@ describe('Mini App HTTP query validation (400s)', () => {
       '/api/customers?limit=5&offset=0',
       '/api/winners?limit=5',
       '/api/profiling?limit=5&offset=0',
+      '/api/policy?simulate=false',
+      '/api/policy?simulate=0',
+      '/api/policy?simulate=1',
+      '/api/mcp?probe=0',
+      '/api/mcp?probe=false',
+      '/api/slices?includeSiblings=false',
+      '/api/slices?includeSiblings=1',
+      '/api/lookalikes?domain=gslive&unflaggedOnly=false',
+      '/api/lookalikes?domain=gslive&unflaggedOnly=0',
+      '/api/profile/TOWN111?siblings=false',
+      '/api/profile/TOWN111?includeSiblings=1',
+      '/api/profile/TOWN111?siblings=&includeSiblings=false',
+      '/api/profiles?source=fantasy402&channel=flagged',
+      '/api/profiles?source=customers&channel=alerts',
+      '/api/profiles?source=canonical&channel=multi',
+      '/api/profiles?source=gslive&channel=alerts',
+      '/api/customers?tier=',
+      '/api/issues?source=',
+      '/api/manager-tools?action=status&limit=5',
     ]) {
       const res = await handler(new Request('http://local' + path, { headers: AUTH }));
       expect({ path, status: res.status }).toEqual({ path, status: 200 });
@@ -129,6 +187,16 @@ describe('Mini App HTTP query validation (400s)', () => {
     );
     expect(lookalikesAliasRes.status).toBe(200);
     expect(((await lookalikesAliasRes.json()) as { domain?: string }).domain).toBe('gsbuilder');
+
+    const emptySiblingsRes = await handler(
+      new Request('http://local/api/profile/TOWN111?siblings=&includeSiblings=false', {
+        headers: AUTH,
+      }),
+    );
+    expect(emptySiblingsRes.status).toBe(200);
+    expect(((await emptySiblingsRes.json()) as { includeSiblings?: boolean }).includeSiblings).toBe(
+      false,
+    );
   });
 });
 
@@ -235,6 +303,27 @@ describe('Mini App native Bun.serve catch-all fallback', () => {
 
       const report = await fetch(base + '/reports/index.html');
       expect(report.status).toBe(401);
+
+      for (const staticPath of ['/health', '/ready', '/manifest.webmanifest']) {
+        const postStatic = await fetch(base + staticPath, { method: 'POST' });
+        expect({ staticPath, status: postStatic.status }).toEqual({ staticPath, status: 405 });
+        expect(postStatic.headers.get('allow') ?? '').toContain('GET, HEAD, OPTIONS');
+      }
+
+      const getHealth = await fetch(base + '/health');
+      expect(getHealth.status).toBe(200);
+      expect(await getHealth.text()).toBe('OK');
+
+      const headHealth = await fetch(base + '/health', { method: 'HEAD' });
+      expect(headHealth.status).toBe(200);
+      expect(await headHealth.text()).toBe('');
+
+      const headWatchlistItem = await fetch(base + '/api/watchlist/TOWN111', {
+        method: 'HEAD',
+        headers: AUTH,
+      });
+      expect(headWatchlistItem.status).toBe(405);
+      expect(headWatchlistItem.headers.get('allow') ?? '').toContain('DELETE, OPTIONS');
     } finally {
       await server.stop(true);
     }

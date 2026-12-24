@@ -1,5 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
-import { stat, writeFile } from 'node:fs/promises';
+import { timingSafeEqual } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { normalize, resolve } from 'node:path';
 import { brotliCompressSync } from 'node:zlib';
@@ -201,8 +200,8 @@ export function verifyTelegramInitData(initData: string, botToken: string): bool
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([k, v]) => `${k}=${v}`)
     .join('\n');
-  const secretKey = createHmac('sha256', 'WebAppData').update(botToken).digest();
-  const computed = createHmac('sha256', secretKey).update(checkString).digest('hex');
+  const secretKey = new Bun.CryptoHasher('sha256', 'WebAppData').update(botToken).digest();
+  const computed = new Bun.CryptoHasher('sha256', secretKey).update(checkString).digest('hex');
   if (computed.length !== hash.length) return false;
   return timingSafeEqual(Buffer.from(computed, 'hex'), Buffer.from(hash, 'hex'));
 }
@@ -276,10 +275,9 @@ function filterCanonicalProfiles(
 }
 
 function json(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify(data), {
+  return Response.json(data, {
     status,
     headers: {
-      'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store',
     },
   });
@@ -356,6 +354,20 @@ function parseQueryInt(
   return { ok: true, value };
 }
 
+/** Strict boolean query parsing: empty means default; accepts true, false, 1, or 0. */
+function parseQueryBool(
+  url: URL,
+  name: string,
+  fallback: boolean,
+): { ok: true; value: boolean } | { ok: false; error: string } {
+  const raw = url.searchParams.get(name);
+  if (raw === null || raw.trim() === '') return { ok: true, value: fallback };
+  const lower = raw.trim().toLowerCase();
+  if (lower === 'true' || lower === '1') return { ok: true, value: true };
+  if (lower === 'false' || lower === '0') return { ok: true, value: false };
+  return { ok: false, error: `"${name}" must be a boolean (true, false, 1, or 0)` };
+}
+
 /** Strict `domain` filter: `all` (or empty) means no filter; aliases normalize to the canonical id. */
 function parseQueryDomain(
   url: URL,
@@ -384,6 +396,38 @@ const CUSTOMER_TIER_FILTERS = [
 ] as const;
 const WINNER_SORT_FILTERS = ['risk', 'net', 'winrate', 'hold', 'count'] as const;
 const PROFILING_MODES = ['all', 'top', 'multi', 'clv', 'ev', 'latency', 'slippage'] as const;
+const FANTASY402_PROFILE_CHANNELS = [
+  'all',
+  'flagged',
+  'overlap',
+  'high',
+  'medium',
+  'watch',
+] as const;
+const CUSTOMER_PROFILE_CHANNELS = [
+  'all',
+  'high',
+  'medium',
+  'watch',
+  'alerts',
+  'f402only',
+  'cross',
+  'sharp',
+  'everything',
+] as const;
+const CANONICAL_PROFILE_CHANNELS = PROFILING_MODES;
+const MCP_BOOKDESK_OPS = [
+  'freshness',
+  'gslive',
+  'pending',
+  'agents',
+  'wagers',
+  'search',
+  'patterns',
+  'describe',
+  'r2',
+] as const;
+const MCP_PORTAL_OPS = ['list', 'tools'] as const;
 const WINNER_DIMENSIONS = Object.keys(WINNER_DIMENSION_LABELS);
 
 const LOCAL_SESSION_COOKIE = 'miniapp_session';
@@ -558,14 +602,15 @@ async function serveBrandingDocument(
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
   }
-  const info = await stat(filePath).catch(() => null);
+  const docFile = Bun.file(filePath);
+  const info = await docFile.stat().catch(() => null);
   if (!info?.isFile()) {
     return json({ error: options.missingMessage ?? 'Not found' }, 404);
   }
   const mtimeMs = Math.trunc(info.mtimeMs);
   let cached = brandingDocumentCache.get(filePath);
   if (!cached || cached.size !== info.size || cached.mtimeMs !== mtimeMs) {
-    const bytes = await Bun.file(filePath).bytes();
+    const bytes = await docFile.bytes();
     cached = {
       size: info.size,
       mtimeMs,
@@ -889,16 +934,15 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
   const allowUnauthenticated = options.allowUnauthenticated === true;
   const hasConfiguredKey = expectedKeyBytes.byteLength > 0;
 
-  const extractMiniAppKey = (req: Request): string | null => {
+  const extractMiniAppKey = (req: Request | Bun.BunRequest): string | null => {
     const headerKey = extractHeaderApiKey(req);
     if (headerKey) return headerKey;
     const requestUrl = new URL(req.url);
     const queryKey = requestUrl.searchParams.get('api_key')?.trim();
     if (queryKey) return queryKey;
-    const bunCookies = (req as { cookies?: Pick<Bun.CookieMap, 'size' | 'entries'> }).cookies;
     const cookieKey =
-      bunCookies && bunCookies.size > 0
-        ? readUniqueCookie(bunCookies, LOCAL_SESSION_COOKIE)
+      'cookies' in req && req.cookies instanceof Bun.CookieMap && req.cookies.size > 0
+        ? readUniqueCookie(req.cookies, LOCAL_SESSION_COOKIE)
         : readRequestCookie(req.headers.get('cookie'), LOCAL_SESSION_COOKIE);
     return cookieKey || null;
   };
@@ -906,10 +950,17 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
   type RouteHandler = (req: Request, url: URL) => Response | Promise<Response>;
 
   const handleMcpBookdeskOps: RouteHandler = async (_req, url) => {
-    const op = (url.searchParams.get('op') ?? 'freshness').trim().toLowerCase();
+    const opResult = parseQueryEnum(url, 'op', MCP_BOOKDESK_OPS, 'freshness');
+    if (!opResult.ok) return queryEnumError(opResult.error);
+    const op = opResult.value;
     const q = (url.searchParams.get('q') ?? '').trim();
-    const limit = Math.max(1, Math.min(100, Number(url.searchParams.get('limit') ?? 20) || 20));
-    const toolSpec: Record<string, { tool: string; args: Record<string, unknown> }> = {
+    const limitResult = parseQueryInt(url, 'limit', 20, { min: 1, max: 100 });
+    if (!limitResult.ok) return queryEnumError(limitResult.error);
+    const limit = limitResult.value;
+    const toolSpec: Record<
+      (typeof MCP_BOOKDESK_OPS)[number],
+      { tool: string; args: Record<string, unknown> }
+    > = {
       freshness: { tool: 'ops_freshness_summary', args: {} },
       gslive: { tool: 'gslive_tally_summary', args: { includeCells: true } },
       pending: {
@@ -927,17 +978,6 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       r2: { tool: 'r2_list_reports', args: { limit, ...(q ? { prefix: q } : {}) } },
     };
     const spec = toolSpec[op];
-    if (!spec) {
-      return json(
-        {
-          error:
-            'Unknown op "' +
-            op +
-            '". Expected freshness|gslive|pending|agents|wagers|search|patterns|describe|r2',
-        },
-        400,
-      );
-    }
     try {
       const data = await callBookdeskOpsTool(spec.tool, spec.args, {
         env: options.mcpEnv,
@@ -1102,7 +1142,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       const store = options.getStore();
       try {
         const profile = (url.searchParams.get('profile') ?? '').trim() || undefined;
-        const simulate = (url.searchParams.get('simulate') ?? 'true').toLowerCase() !== 'false';
+        const simulateResult = parseQueryBool(url, 'simulate', true);
+        if (!simulateResult.ok) return queryEnumError(simulateResult.error);
+        const simulate = simulateResult.value;
         return json({
           updatedAt: store.snapshotUpdatedAt,
           ...queryAuditPolicy(store, { profile, simulate }),
@@ -1113,9 +1155,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     },
     '/api/mcp': async (_req, url) => {
       const store = options.getStore();
-      const shouldProbe =
-        url.searchParams.get('probe') === '1' ||
-        (url.searchParams.get('probe') ?? '').toLowerCase() === 'true';
+      const probeResult = parseQueryBool(url, 'probe', false);
+      if (!probeResult.ok) return queryEnumError(probeResult.error);
+      const shouldProbe = probeResult.value;
       if (!shouldProbe) {
         return json({
           updatedAt: store.snapshotUpdatedAt,
@@ -1156,7 +1198,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       }
     },
     '/api/mcp/portal': async (_req, url) => {
-      const op = (url.searchParams.get('op') ?? 'list').trim().toLowerCase();
+      const opResult = parseQueryEnum(url, 'op', MCP_PORTAL_OPS, 'list');
+      if (!opResult.ok) return queryEnumError(opResult.error);
+      const op = opResult.value;
       try {
         if (op === 'tools') {
           const data = await searchPortalTools(undefined, {
@@ -1428,8 +1472,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         url.searchParams.get('player') ??
         ''
       ).trim();
-      const includeSiblings =
-        (url.searchParams.get('includeSiblings') ?? 'true').toLowerCase() !== 'false';
+      const includeSiblingsResult = parseQueryBool(url, 'includeSiblings', true);
+      if (!includeSiblingsResult.ok) return queryEnumError(includeSiblingsResult.error);
+      const includeSiblings = includeSiblingsResult.value;
       const toolInput: Record<string, unknown> = {
         dimension,
         scopeDomain,
@@ -1482,10 +1527,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
-      const limitRaw = Number(url.searchParams.get('limit') ?? 25);
-      const limit = Number.isFinite(limitRaw)
-        ? Math.min(200, Math.max(1, Math.floor(limitRaw)))
-        : 25;
+      const limitResult = parseQueryInt(url, 'limit', 25, { min: 1, max: 200 });
+      if (!limitResult.ok) return queryEnumError(limitResult.error);
+      const limit = limitResult.value;
       try {
         const result = await callAuditTool(
           'manager_tools_session',
@@ -1571,8 +1615,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         url.searchParams.get('playerId') ??
         anchor
       ).trim();
-      const unflaggedParam = (url.searchParams.get('unflaggedOnly') ?? '').trim().toLowerCase();
-      const unflaggedOnly = unflaggedParam ? unflaggedParam !== 'false' : domain === 'gslive';
+      const unflaggedResult = parseQueryBool(url, 'unflaggedOnly', domain === 'gslive');
+      if (!unflaggedResult.ok) return queryEnumError(unflaggedResult.error);
+      const unflaggedOnly = unflaggedResult.value;
       const minTicketsResult = parseQueryInt(url, 'minTickets', 10, { min: 0, max: 100_000 });
       if (!minTicketsResult.ok) return queryEnumError(minTicketsResult.error);
       const minTickets = minTicketsResult.value;
@@ -1658,13 +1703,14 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       const store = options.getStore();
       const rule = (url.searchParams.get('rule') ?? '').trim().toLowerCase();
       const agent = (url.searchParams.get('agent') ?? '').trim().toLowerCase();
-      const rawTier = (url.searchParams.get('tier') ?? (rule || agent ? 'all' : 'active'))
-        .trim()
-        .toLowerCase();
-      if (!(CUSTOMER_TIER_FILTERS as readonly string[]).includes(rawTier)) {
-        return queryEnumError(`"tier" must be one of: ${CUSTOMER_TIER_FILTERS.join(', ')}`);
-      }
-      const tier = rawTier as (typeof CUSTOMER_TIER_FILTERS)[number];
+      const tierResult = parseQueryEnum(
+        url,
+        'tier',
+        CUSTOMER_TIER_FILTERS,
+        rule || agent ? 'all' : 'active',
+      );
+      if (!tierResult.ok) return queryEnumError(tierResult.error);
+      const tier = tierResult.value;
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       const policyRaw = (
         url.searchParams.get('policyProfile') ??
@@ -1843,7 +1889,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     },
     '/api/profiles': (_req, url) => {
       const store = options.getStore();
-      const rawSource = (url.searchParams.get('source') ?? 'ppm').trim().toLowerCase();
+      const rawSource = (url.searchParams.get('source') ?? '').trim().toLowerCase() || 'ppm';
       const domain = normalizeAuditDomain(rawSource);
       const source = domain ?? rawSource;
       if (
@@ -1854,7 +1900,20 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
           '"source" must be one of: gslive, gsbuilder, fantasy402, customers, canonical, watchlist',
         );
       }
-      const channel = (url.searchParams.get('channel') ?? 'all').toLowerCase();
+      let channel = (url.searchParams.get('channel') ?? 'all').trim().toLowerCase() || 'all';
+      if (source === 'fantasy402') {
+        const channelResult = parseQueryEnum(url, 'channel', FANTASY402_PROFILE_CHANNELS, 'all');
+        if (!channelResult.ok) return queryEnumError(channelResult.error);
+        channel = channelResult.value;
+      } else if (source === 'customers' || source === 'customer-audit') {
+        const channelResult = parseQueryEnum(url, 'channel', CUSTOMER_PROFILE_CHANNELS, 'all');
+        if (!channelResult.ok) return queryEnumError(channelResult.error);
+        channel = channelResult.value;
+      } else if (source === 'canonical' || source === 'profiling') {
+        const channelResult = parseQueryEnum(url, 'channel', CANONICAL_PROFILE_CHANNELS, 'all');
+        if (!channelResult.ok) return queryEnumError(channelResult.error);
+        channel = channelResult.value;
+      }
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       let rows: CsvRecord[];
       if (source === 'gslive') {
@@ -1963,11 +2022,11 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     },
     '/api/issues': (_req, url) => {
       const store = options.getStore();
-      const source = (url.searchParams.get('source') ?? 'gslive').trim().toLowerCase();
+      const source = (url.searchParams.get('source') ?? '').trim().toLowerCase() || 'gslive';
       const domain = normalizeAuditDomain(source);
       if (source !== 'all' && !domain) {
         return queryEnumError(
-          '"source" must be one of: all, gslive, gsBuilder, fantasy402 (aliases ppm, f402 accepted)',
+          '"source" must be one of: all, gslive, gsbuilder, fantasy402 (aliases ppm, f402 accepted)',
         );
       }
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
@@ -2172,7 +2231,21 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         action?: unknown;
       };
       const serverId = typeof body.serverId === 'string' ? body.serverId.trim() : '';
-      const action = body.action === 'untoggle' ? 'untoggle' : 'toggle';
+      let action: 'toggle' | 'untoggle';
+      if (body.action === undefined || body.action === null) {
+        action = 'toggle';
+      } else if (typeof body.action === 'string') {
+        const normalizedAction = body.action.trim().toLowerCase();
+        if (normalizedAction === '') {
+          action = 'toggle';
+        } else if (normalizedAction === 'toggle' || normalizedAction === 'untoggle') {
+          action = normalizedAction;
+        } else {
+          return json({ error: '"action" must be "toggle" or "untoggle"' }, 400);
+        }
+      } else {
+        return json({ error: '"action" must be "toggle" or "untoggle"' }, 400);
+      }
       if (!serverId) return json({ error: 'Provide serverId' }, 400);
       try {
         const data = await togglePortalServer(serverId, action, {
@@ -2194,10 +2267,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
           timeoutMs: options.mcpTimeoutMs ?? 8000,
         });
         applyConnectionAuditReport(store, report);
-        await writeFile(
+        await Bun.write(
           defaultConnectionAuditReportPath(store.outDir),
           JSON.stringify(report, null, 2) + '\n',
-          'utf8',
         ).catch(() => {});
         return json({ ok: true, report });
       } catch (error) {
@@ -2395,10 +2467,15 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         snapshot: BRANDING_SNAPSHOT_PATH,
         manifest: BRANDING_MANIFEST_PATH,
       } as const;
+      const files = {
+        html: Bun.file(paths.html),
+        snapshot: Bun.file(paths.snapshot),
+        manifest: Bun.file(paths.manifest),
+      } as const;
       const info = await Promise.allKeyed({
-        html: stat(paths.html).catch(() => null),
-        snapshot: stat(paths.snapshot).catch(() => null),
-        manifest: stat(paths.manifest).catch(() => null),
+        html: files.html.stat().catch(() => null),
+        snapshot: files.snapshot.stat().catch(() => null),
+        manifest: files.manifest.stat().catch(() => null),
       });
       if (!info.html?.isFile() || !info.snapshot?.isFile() || !info.manifest?.isFile()) {
         return json(
@@ -2407,9 +2484,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         );
       }
       const bytes = await Promise.allKeyed({
-        html: Bun.file(paths.html).bytes(),
-        snapshot: Bun.file(paths.snapshot).bytes(),
-        manifest: Bun.file(paths.manifest).bytes(),
+        html: files.html.bytes(),
+        snapshot: files.snapshot.bytes(),
+        manifest: files.manifest.bytes(),
       });
       const fingerprint = new Bun.CryptoHasher('sha256')
         .update(bytes.html)
@@ -2462,7 +2539,8 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
       }
       const moduleMapPath = MODULE_MAP_PATH;
-      const moduleMapStat = await stat(moduleMapPath).catch(() => null);
+      const moduleMapFile = Bun.file(moduleMapPath);
+      const moduleMapStat = await moduleMapFile.stat().catch(() => null);
       if (!moduleMapStat?.isFile()) {
         return json({ error: 'Module map missing — run bun run map:modules to generate it' }, 404);
       }
@@ -2471,7 +2549,6 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         moduleMapHtmlCache.size !== moduleMapStat.size ||
         moduleMapHtmlCache.mtimeMs !== moduleMapStat.mtimeMs
       ) {
-        const moduleMapFile = Bun.file(moduleMapPath);
         const bytes = await moduleMapFile.bytes();
         moduleMapHtmlCache = {
           size: moduleMapStat.size,
@@ -2526,12 +2603,12 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       ).trim();
       if (!rawId) return json({ error: 'Missing player ID' }, 400);
       if (hasInvalidRouteParamChars(rawId)) return json({ error: 'Invalid player ID' }, 400);
-      const includeSiblings =
-        (
-          url.searchParams.get('siblings') ??
-          url.searchParams.get('includeSiblings') ??
-          'true'
-        ).toLowerCase() !== 'false';
+      const siblingsResult = parseQueryBool(url, 'siblings', true);
+      if (!siblingsResult.ok) return queryEnumError(siblingsResult.error);
+      const includeSiblingsResult = parseQueryBool(url, 'includeSiblings', true);
+      if (!includeSiblingsResult.ok) return queryEnumError(includeSiblingsResult.error);
+      const hasSiblings = (url.searchParams.get('siblings') ?? '').trim() !== '';
+      const includeSiblings = hasSiblings ? siblingsResult.value : includeSiblingsResult.value;
       try {
         const result = queryPlayerProfile(store, { playerId: rawId, includeSiblings });
         if (!result.found) return json({ error: 'Player profile not found' }, 404);
@@ -2697,12 +2774,12 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       }
       const baseDir = resolve(store.outDir);
       const directTarget = resolve(baseDir, normalize(rawRel));
-      const directStat = isWithinBaseDir(baseDir, directTarget)
-        ? await stat(directTarget).catch(() => null)
-        : null;
-      const target = directStat?.isFile() ? directTarget : null;
-      const st = directStat?.isFile() ? directStat : null;
-      if (!target || !st) {
+      if (!isWithinBaseDir(baseDir, directTarget)) {
+        return new Response('Not found', { status: 404 });
+      }
+      const file = Bun.file(directTarget);
+      const st = await file.stat().catch(() => null);
+      if (!st?.isFile()) {
         if (isDashboardIndex && (req.method === 'GET' || req.method === 'HEAD')) {
           const html = renderMissingReportSnapshotHtml({
             outDir: baseDir,
@@ -2723,7 +2800,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         }
         return new Response('Not found', { status: 404 });
       }
-      const file = Bun.file(target);
+      const target = directTarget;
       const mime = mimeOf(target) || file.type || 'application/octet-stream';
       const rangeHeader = req.headers.get('range');
 
@@ -2814,20 +2891,13 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
   };
 
   const notFoundResponse = (): Response =>
-    new Response(JSON.stringify({ error: 'Not Found' }), {
-      status: 404,
-      headers: { 'content-type': 'application/json; charset=utf-8', ...corsHeaders },
-    });
+    Response.json({ error: 'Not Found' }, { status: 404, headers: corsHeaders });
 
   const methodNotAllowedResponse = (allow: string): Response =>
-    new Response(JSON.stringify({ error: 'Method Not Allowed' }), {
-      status: 405,
-      headers: {
-        'content-type': 'application/json; charset=utf-8',
-        allow,
-        ...corsHeaders,
-      },
-    });
+    Response.json(
+      { error: 'Method Not Allowed' },
+      { status: 405, headers: { allow, ...corsHeaders } },
+    );
 
   const withHead = (req: Request, res: Response): Response =>
     req.method === 'HEAD' ? new Response(null, { status: res.status, headers: res.headers }) : res;
@@ -2926,20 +2996,13 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     if (requestUrl.pathname.startsWith('/api/') || requestUrl.pathname.startsWith('/reports/')) {
       if (!hasConfiguredKey) {
         if (!allowUnauthenticated) {
-          return new Response(JSON.stringify({ error: 'Mini App API key not configured' }), {
-            status: 503,
-            headers: {
-              'content-type': 'application/json; charset=utf-8',
-              'cache-control': 'no-store',
-              ...corsHeaders,
-            },
-          });
+          return Response.json(
+            { error: 'Mini App API key not configured' },
+            { status: 503, headers: { 'cache-control': 'no-store', ...corsHeaders } },
+          );
         }
       } else if (!verifyApiKey(extractMiniAppKey(req), expectedKeyBytes)) {
-        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-          status: 401,
-          headers: { 'content-type': 'application/json; charset=utf-8', ...corsHeaders },
-        });
+        return Response.json({ error: 'Unauthorized' }, { status: 401, headers: corsHeaders });
       }
     }
     const response = await inner(req, routeParams);
@@ -2966,14 +3029,12 @@ export function createMiniAppFetchHandler(options: MiniAppFetchHandlerOptions) {
   return (req: Request): Promise<Response> => runtime.dispatch(req);
 }
 
-export function broadcastMiniAppEvent(server: unknown, event: Record<string, unknown>): boolean {
-  const publisher = (server as { publish?: (topic: string, data: string) => void }).publish;
-  if (typeof publisher !== 'function') return false;
-  publisher.call(
-    server,
-    'audit',
-    JSON.stringify({ ...event, serverTime: new Date().toISOString() }),
-  );
+export function broadcastMiniAppEvent(
+  server: Pick<Bun.Server<unknown>, 'publish'> | null | undefined,
+  event: Record<string, unknown>,
+): boolean {
+  if (!server || typeof server.publish !== 'function') return false;
+  server.publish('audit', JSON.stringify({ ...event, serverTime: new Date().toISOString() }));
   return true;
 }
 
@@ -3246,6 +3307,25 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
         ...corsHeaders,
       },
     });
+  const makeStaticGetHeadRoute = (res: Response) => ({
+    GET: res,
+    OPTIONS: preflight,
+    POST: methodNotAllowed('GET, HEAD, OPTIONS'),
+    PUT: methodNotAllowed('GET, HEAD, OPTIONS'),
+    PATCH: methodNotAllowed('GET, HEAD, OPTIONS'),
+    DELETE: methodNotAllowed('GET, HEAD, OPTIONS'),
+  });
+  const makeStaticAppPageRoute = () =>
+    apiKey
+      ? {
+          GET: serveAppPage,
+          OPTIONS: preflight,
+          POST: methodNotAllowed('GET, HEAD, OPTIONS'),
+          PUT: methodNotAllowed('GET, HEAD, OPTIONS'),
+          PATCH: methodNotAllowed('GET, HEAD, OPTIONS'),
+          DELETE: methodNotAllowed('GET, HEAD, OPTIONS'),
+        }
+      : makeStaticGetHeadRoute(makeStaticHtmlResponse());
   const staticLogoPng = getStaticAppLogoPng();
   const staticFaviconIco = getStaticFaviconIco();
   const brandIconRoute = makePublicGetHead(handlers.handleBrandIcon);
@@ -3254,31 +3334,37 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
   const buildRoutes = () => ({
     // Zero-allocation public static routes buffered in memory at startup
     // (refreshed via server.reload({ routes }) after audit runs)
-    '/': apiKey ? { GET: serveAppPage, OPTIONS: preflight } : makeStaticHtmlResponse(),
-    '/app': apiKey ? { GET: serveAppPage, OPTIONS: preflight } : makeStaticHtmlResponse(),
-    '/index.html': apiKey ? { GET: serveAppPage, OPTIONS: preflight } : makeStaticHtmlResponse(),
-    '/health': new Response('OK', {
-      headers: { 'content-type': 'text/plain; charset=utf-8', ...corsHeaders },
-    }),
-    '/ready': new Response('Ready', {
-      headers: {
-        'content-type': 'text/plain; charset=utf-8',
-        'x-ready': '1',
-        ...corsHeaders,
-      },
-    }),
-    '/manifest.webmanifest': new Response(JSON.stringify(buildMiniAppManifest()), {
-      headers: {
-        'content-type': 'application/manifest+json; charset=utf-8',
-        'cache-control': 'public, max-age=300',
-        'x-content-type-options': 'nosniff',
-        ...corsHeaders,
-      },
-    }),
-    '/logo.png': makeStaticBrandResponse(staticLogoPng),
-    '/brand/logo.png': makeStaticBrandResponse(staticLogoPng),
-    '/apple-touch-icon.png': makeStaticBrandResponse(staticLogoPng),
-    '/favicon.ico': makeStaticBrandResponse(staticFaviconIco),
+    '/': makeStaticAppPageRoute(),
+    '/app': makeStaticAppPageRoute(),
+    '/index.html': makeStaticAppPageRoute(),
+    '/health': makeStaticGetHeadRoute(
+      new Response('OK', {
+        headers: { 'content-type': 'text/plain; charset=utf-8', ...corsHeaders },
+      }),
+    ),
+    '/ready': makeStaticGetHeadRoute(
+      new Response('Ready', {
+        headers: {
+          'content-type': 'text/plain; charset=utf-8',
+          'x-ready': '1',
+          ...corsHeaders,
+        },
+      }),
+    ),
+    '/manifest.webmanifest': makeStaticGetHeadRoute(
+      new Response(JSON.stringify(buildMiniAppManifest()), {
+        headers: {
+          'content-type': 'application/manifest+json; charset=utf-8',
+          'cache-control': 'public, max-age=300',
+          'x-content-type-options': 'nosniff',
+          ...corsHeaders,
+        },
+      }),
+    ),
+    '/logo.png': makeStaticGetHeadRoute(makeStaticBrandResponse(staticLogoPng)),
+    '/brand/logo.png': makeStaticGetHeadRoute(makeStaticBrandResponse(staticLogoPng)),
+    '/apple-touch-icon.png': makeStaticGetHeadRoute(makeStaticBrandResponse(staticLogoPng)),
+    '/favicon.ico': makeStaticGetHeadRoute(makeStaticBrandResponse(staticFaviconIco)),
 
     // Guarded WebSocket upgrade route declared directly in Bun.serve routes
     '/ws': (req: Request, srv: Bun.Server<MiniAppWsClientData>) => {
@@ -3293,7 +3379,7 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
           data: { connectedAt: Date.now(), remoteIp },
         })
       ) {
-        return undefined as unknown as Response;
+        return undefined;
       }
       return new Response('WebSocket upgrade failed', { status: 400, headers: corsHeaders });
     },
@@ -3392,6 +3478,7 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
       ),
       OPTIONS: preflight,
       GET: methodNotAllowed('DELETE, OPTIONS'),
+      HEAD: methodNotAllowed('DELETE, OPTIONS'),
       POST: methodNotAllowed('DELETE, OPTIONS'),
       PUT: methodNotAllowed('DELETE, OPTIONS'),
       PATCH: methodNotAllowed('DELETE, OPTIONS'),
@@ -3421,6 +3508,110 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
     '/*': (req: Request) => dispatch(req),
   });
 
+  const websocketConfig: Bun.WebSocketHandler<MiniAppWsClientData> = {
+    data: {} as MiniAppWsClientData,
+    idleTimeout: 120,
+    perMessageDeflate: true,
+    sendPings: true,
+    maxPayloadLength: 64 * 1024,
+    backpressureLimit: 256 * 1024,
+    closeOnBackpressureLimit: false,
+    open(ws) {
+      wsClients += 1;
+      ws.subscribe('audit');
+      const status = ws.send(
+        JSON.stringify({
+          type: 'connected',
+          channel: 'audit',
+          subscriptions: [...ws.subscriptions],
+          clients: serverRef?.pendingWebSockets ?? wsClients,
+          auditSubscribers: serverRef?.subscriberCount('audit') ?? 0,
+          connectedAt: ws.data?.connectedAt ?? null,
+          development: serverRef?.development ?? false,
+          serverUrl: serverRef?.url.origin ?? null,
+          serverTime: new Date().toISOString(),
+        }),
+      );
+      if (status === -1) ws.pause();
+    },
+    message(ws, message) {
+      const reply = (body: Record<string, unknown>): void => {
+        const status = ws.send(JSON.stringify(body));
+        if (status === -1) ws.pause();
+      };
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(String(message));
+      } catch {
+        reply({ type: 'error', error: 'invalid_json' });
+        return;
+      }
+      const payload =
+        parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
+      const type = typeof payload.type === 'string' ? payload.type : '';
+      if (type === 'ping') {
+        reply({ type: 'pong', serverTime: new Date().toISOString() });
+        return;
+      }
+      if (type === 'status') {
+        reply({
+          type: 'status',
+          clients: serverRef?.pendingWebSockets ?? wsClients,
+          auditSubscribers: serverRef?.subscriberCount('audit') ?? 0,
+          pendingRequests: serverRef?.pendingRequests ?? 0,
+          connectedAt: ws.data?.connectedAt ?? null,
+          development: serverRef?.development ?? false,
+          serverUrl: serverRef?.url.origin ?? null,
+          subscriptions: [...ws.subscriptions],
+          serverTime: new Date().toISOString(),
+        });
+        return;
+      }
+      if (
+        (type === 'subscribe' || type === 'unsubscribe') &&
+        typeof payload.channel === 'string' &&
+        /^[a-z0-9_-]{1,32}$/i.test(payload.channel)
+      ) {
+        if (type === 'subscribe') ws.subscribe(payload.channel);
+        else ws.unsubscribe(payload.channel);
+        reply({
+          type: type + 'd',
+          channel: payload.channel,
+          subscriptions: [...ws.subscriptions],
+        });
+        return;
+      }
+      if (type === 'unsubscribe_all') {
+        const removed = [...ws.subscriptions];
+        for (const topic of removed) ws.unsubscribe(topic);
+        reply({
+          type: 'unsubscribed_all',
+          removed,
+          subscriptions: [...ws.subscriptions],
+        });
+        return;
+      }
+      reply({ type: 'error', error: 'unknown_message' });
+    },
+    drain(ws) {
+      // Resume incoming frames once TCP write buffer drains (Bun 1.5 WebSocket backpressure)
+      ws.resume();
+    },
+    error(error, ws) {
+      // Bun 1.5 WebSocket error callback: resume if paused and log socket-scoped context.
+      const subs = ws ? [...ws.subscriptions].join(',') || 'none' : 'none';
+      const msg = error instanceof Error ? error.message : String(error);
+      console.warn(
+        `[miniapp-ws] socket error (subs=${subs}, ip=${ws?.data?.remoteIp ?? 'unknown'}): ${msg}`,
+      );
+      ws?.resume();
+    },
+    close(ws) {
+      for (const topic of ws.subscriptions) ws.unsubscribe(topic);
+      wsClients = Math.max(0, wsClients - 1);
+    },
+  };
+
   const httpServer = Bun.serve(
     defineMiniAppServeOptions({
       ...(options.unix
@@ -3447,115 +3638,13 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
           extraHeaders: corsHeaders,
         });
       },
-      websocket: {
-        data: {} as MiniAppWsClientData,
-        idleTimeout: 120,
-        perMessageDeflate: true,
-        sendPings: true,
-        maxPayloadLength: 64 * 1024,
-        backpressureLimit: 256 * 1024,
-        closeOnBackpressureLimit: false,
-        open(ws) {
-          wsClients += 1;
-          ws.subscribe('audit');
-          const status = ws.send(
-            JSON.stringify({
-              type: 'connected',
-              channel: 'audit',
-              subscriptions: [...ws.subscriptions],
-              clients: serverRef?.pendingWebSockets ?? wsClients,
-              auditSubscribers: serverRef?.subscriberCount('audit') ?? 0,
-              connectedAt: ws.data?.connectedAt ?? null,
-              development: serverRef?.development ?? false,
-              serverUrl: serverRef?.url.origin ?? null,
-              serverTime: new Date().toISOString(),
-            }),
-          );
-          if (status === -1) ws.pause();
-        },
-        message(ws, message) {
-          const reply = (body: Record<string, unknown>): void => {
-            const status = ws.send(JSON.stringify(body));
-            if (status === -1) ws.pause();
-          };
-          let parsed: unknown;
-          try {
-            parsed = JSON.parse(String(message));
-          } catch {
-            reply({ type: 'error', error: 'invalid_json' });
-            return;
-          }
-          const payload =
-            parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
-          const type = typeof payload.type === 'string' ? payload.type : '';
-          if (type === 'ping') {
-            reply({ type: 'pong', serverTime: new Date().toISOString() });
-            return;
-          }
-          if (type === 'status') {
-            reply({
-              type: 'status',
-              clients: serverRef?.pendingWebSockets ?? wsClients,
-              auditSubscribers: serverRef?.subscriberCount('audit') ?? 0,
-              pendingRequests: serverRef?.pendingRequests ?? 0,
-              connectedAt: ws.data?.connectedAt ?? null,
-              development: serverRef?.development ?? false,
-              serverUrl: serverRef?.url.origin ?? null,
-              subscriptions: [...ws.subscriptions],
-              serverTime: new Date().toISOString(),
-            });
-            return;
-          }
-          if (
-            (type === 'subscribe' || type === 'unsubscribe') &&
-            typeof payload.channel === 'string' &&
-            /^[a-z0-9_-]{1,32}$/i.test(payload.channel)
-          ) {
-            if (type === 'subscribe') ws.subscribe(payload.channel);
-            else ws.unsubscribe(payload.channel);
-            reply({
-              type: type + 'd',
-              channel: payload.channel,
-              subscriptions: [...ws.subscriptions],
-            });
-            return;
-          }
-          if (type === 'unsubscribe_all') {
-            const removed = [...ws.subscriptions];
-            for (const topic of removed) ws.unsubscribe(topic);
-            reply({
-              type: 'unsubscribed_all',
-              removed,
-              subscriptions: [...ws.subscriptions],
-            });
-            return;
-          }
-          reply({ type: 'error', error: 'unknown_message' });
-        },
-        drain(ws) {
-          // Resume incoming frames once TCP write buffer drains (Bun 1.5 WebSocket backpressure)
-          ws.resume();
-        },
-        error(error, ws) {
-          // Bun 1.5 WebSocket error callback: resume if paused and log socket-scoped context.
-          const subs = ws ? [...ws.subscriptions].join(',') || 'none' : 'none';
-          const msg = error instanceof Error ? error.message : String(error);
-          console.warn(
-            `[miniapp-ws] socket error (subs=${subs}, ip=${ws?.data?.remoteIp ?? 'unknown'}): ${msg}`,
-          );
-          ws?.resume();
-        },
-        close(ws) {
-          for (const topic of ws.subscriptions) ws.unsubscribe(topic);
-          wsClients = Math.max(0, wsClients - 1);
-        },
-      },
+      websocket: websocketConfig,
     }),
   );
   serverRef = httpServer;
   runtimeOptions.port = httpServer.port;
   reloadStaticRoutes = () => {
-    httpServer.reload({ routes: buildRoutes() });
+    httpServer.reload({ routes: buildRoutes(), websocket: websocketConfig });
   };
   broadcastEvent = (payload) => {
     broadcastMiniAppEvent(httpServer, payload);

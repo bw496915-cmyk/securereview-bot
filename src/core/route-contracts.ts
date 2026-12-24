@@ -5,11 +5,10 @@
  * Zero internal imports: this module must stay a leaf so the module graph
  * keeps dependencyCycles = 0.
  *
- * Bun 1.5's URLPattern rejects inline alternation groups such as
- * `:ext(png|webp|jpg|jpeg)`, and non-greedy `:domain.:ext` captures are wrong
- * for multi-dot hostnames (`example.co.uk.webp`). The domain badge route is
- * therefore captured as one `:file` segment and split at the last dot in the
- * parser, with the extension allowlist as the single source of truth.
+ * Non-greedy `:domain.:ext` captures are wrong for multi-dot hostnames
+ * (`example.co.uk.webp`). The domain badge route is therefore captured as one
+ * `:file` segment and split at the last dot in the parser, with the extension
+ * allowlist as the single source of truth.
  */
 
 export type BrandImageExt = 'png' | 'webp' | 'jpg' | 'jpeg' | 'ico';

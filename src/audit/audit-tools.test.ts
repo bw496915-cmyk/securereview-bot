@@ -14,6 +14,7 @@ import {
   isLiveNetworkAllowedForContext,
   toolInvocationRequiresLiveNetwork,
 } from '../tools/live-network-policy.ts';
+import { optInt } from '../tools/shared.ts';
 import {
   AUDIT_TOOL_DEFINITIONS,
   getAuditToolDefinition,
@@ -1791,5 +1792,18 @@ describe('codebase_insights audit tool', () => {
     await expect(
       callAuditTool('codebase_insights', { section: 'invalid' }, { store }),
     ).rejects.toThrow(AuditToolInputError);
+  });
+});
+
+describe('optInt strict integer validation', () => {
+  test('accepts integers and empty fallbacks, rejects non-integer floats', () => {
+    expect(optInt({}, 'limit', 1, 100, 20)).toBe(20);
+    expect(optInt({ limit: '' }, 'limit', 1, 100, 20)).toBe(20);
+    expect(optInt({ limit: 5 }, 'limit', 1, 100, 20)).toBe(5);
+    expect(optInt({ limit: '5' }, 'limit', 1, 100, 20)).toBe(5);
+    expect(() => optInt({ limit: 1.5 }, 'limit', 1, 100, 20)).toThrow(AuditToolInputError);
+    expect(() => optInt({ limit: '2.5' }, 'limit', 1, 100, 20)).toThrow(AuditToolInputError);
+    expect(() => optInt({ limit: 0 }, 'limit', 1, 100, 20)).toThrow(AuditToolInputError);
+    expect(() => optInt({ limit: 101 }, 'limit', 1, 100, 20)).toThrow(AuditToolInputError);
   });
 });
