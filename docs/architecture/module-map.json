@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 4932479
+        "bytes": 4953632
       }
     },
     "metafileEdgeSummary": {
@@ -29,12 +29,12 @@
     "modules": 328,
     "sourceModules": 210,
     "testModules": 118,
-    "totalExportedSymbols": 1820,
+    "totalExportedSymbols": 1822,
     "localFunctions": 781,
     "classes": 10,
-    "interfaces": 461,
+    "interfaces": 462,
     "typeAliases": 140,
-    "constExports": 159,
+    "constExports": 160,
     "brandedTypes": 19,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 0,
@@ -5695,7 +5695,7 @@
       "path": "src/audit/audit-tool-definitions.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 1180,
+      "lineCount": 1181,
       "isTest": false,
       "exportNames": [
         "AUDIT_TOOL_DEFINITIONS",
@@ -5756,7 +5756,7 @@
       "fanIn": 7,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 146985,
+      "bundledBytes": 147552,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -10068,7 +10068,7 @@
       "path": "src/audit/load.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 670,
+      "lineCount": 676,
       "isTest": false,
       "exportNames": [
         "LoadedInput",
@@ -10105,7 +10105,7 @@
       "fanIn": 7,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 60907,
+      "bundledBytes": 61591,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/core/coerce"
@@ -10328,7 +10328,7 @@
       "path": "src/audit/manager-tools-contract.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 367,
+      "lineCount": 400,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -10353,7 +10353,7 @@
       "path": "src/audit/manager-tools-contract.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1648,
+      "lineCount": 1759,
       "isTest": false,
       "exportNames": [
         "CONTRACT_VERSION",
@@ -10370,6 +10370,7 @@
         "MANAGER_TOOLS_ID_LOOKUP_REGEX",
         "MANAGER_TOOLS_INT32_MAX",
         "MANAGER_TOOLS_PERMISSION_KEYS",
+        "MANAGER_TOOLS_PLAYER_SIGNAL_CONTRACT",
         "MANAGER_TOOLS_ROUTES",
         "MANAGER_TOOLS_SESSION_FIELDS",
         "ManagerToolsApiLayerContract",
@@ -10386,6 +10387,7 @@
         "ManagerToolsSessionFieldContract",
         "ManagerToolsSessionPayloadFields",
         "ManagerToolsSessionSummary",
+        "ManagerToolsSignalContractEntry",
         "ManagerToolsStoredSessionLike",
         "ManagerToolsWagerIdBatch",
         "ManagerToolsWagerIdBatchSummary",
@@ -10476,6 +10478,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "MANAGER_TOOLS_PLAYER_SIGNAL_CONTRACT",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
           "name": "MANAGER_TOOLS_ROUTES",
           "kind": "const",
           "isTypeOnly": false
@@ -10552,6 +10559,11 @@
         },
         {
           "name": "ManagerToolsSessionSummary",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ManagerToolsSignalContractEntry",
           "kind": "interface",
           "isTypeOnly": true
         },
@@ -10650,7 +10662,7 @@
       "fanIn": 6,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 129042,
+      "bundledBytes": 148944,
       "metafileStaticDeps": [
         "src/audit/ganchrow-flavors"
       ],
@@ -20952,7 +20964,7 @@
       "path": "src/mcp/audit-server.test.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 387,
+      "lineCount": 388,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -20982,7 +20994,7 @@
       "path": "src/mcp/audit-server.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 361,
+      "lineCount": 368,
       "isTest": false,
       "exportNames": [
         "AUDIT_MCP_RESOURCES",

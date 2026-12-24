@@ -1382,6 +1382,102 @@ export const MANAGER_TOOLS_BUNDLE_PROVENANCE = {
 } as const;
 
 /* ------------------------------------------------------------------------- */
+/* Player / risk signal semantics (verified against static bundle)           */
+/* ------------------------------------------------------------------------- */
+
+export interface ManagerToolsSignalContractEntry {
+  readonly signal: string;
+  readonly verdict: string;
+  readonly detail: string;
+  readonly evidence?: string;
+}
+
+/**
+ * Corrections and verified semantics for Manager Tools bet/player risk fields.
+ * These are the fields the SPA reads directly; any server-side scoring formula
+ * (e.g. how `ev` is produced) is not implemented in the client bundle.
+ */
+export const MANAGER_TOOLS_PLAYER_SIGNAL_CONTRACT: readonly ManagerToolsSignalContractEntry[] = [
+  {
+    signal: 'fVal / fVal_new',
+    verdict: 'Price fields, not an EV formula',
+    detail:
+      'fVal is the original/opening price and fVal_new is the final price. The host module computes toWinAmount = betAmount * (parseFloat(fVal_new) - 1) and labels them "original price" (fVal) vs "final price" (fVal_new). The local audit CLV view treats fVal -> fVal_new as a price-movement proxy, not true closing-line CLV for live bets.',
+    evidence:
+      'JsModules-Despxt7p.js: toWinAmount = b * (parseFloat(t.fVal_new) - 1); createBetGroupText original/final price',
+  },
+  {
+    signal: 'ev / evRisk',
+    verdict: 'Server-supplied bet-row fields; no client EV calculation from fVal/fVal_new',
+    detail:
+      'The client reads ev and evRisk from each bet row, rescales both by exchangeRate (evRisk = parseFloat(evRisk/exchangeRate); ev = parseFloat(ev/exchangeRate) when evRisk is present), and sums them in bet summaries/lastBets. There is no client rule that turns a negative ev into a "beat closing line" or automated-bot verdict.',
+    evidence:
+      'JsModules-Despxt7p.js normalizeBet; main Usn graded/pending summaries; lastBets gradedBets.ev/evRisk',
+  },
+  {
+    signal: 'marketStyleId',
+    verdict: 'Market template field; no marketStyleId=9 arbitrage alert',
+    detail:
+      'The host reads ms from betDetails (falling back to marketTemplatesById[marketId].marketStyleId). The only client special-case is [87, 633].includes(marketStyleId) ? 10 : 100 for player-prop line figure scaling; the string "arbitrage" does not occur in any manager-tools asset. Odd/Even is marketId 9 (label "Odd or Even") / local market-registry behavior 9, not marketStyleId 9.',
+    evidence:
+      'main Hsn = e => [87,633].includes(e.marketStyleId) ? 10 : 100; no "arbitrage" literal in assets',
+  },
+  {
+    signal: 'behavior',
+    verdict: 'Market-template metadata, not per-wager player behavior',
+    detail:
+      'behavior is read from marketTemplatesById[id].behavior and used for market naming/line formatting; local market-registry maps behavior codes (e.g. 9 = odd/even, 74/87 = player props) for settlement, not player behavioral fingerprinting.',
+    evidence:
+      'JsModules-Despxt7p.js getMarketName/isMarketWithFigure; src/audit/market-registry.ts behavior table',
+  },
+  {
+    signal: 'isSuspectedBot / ipAddress',
+    verdict: 'Confirmed player/bet-row fields',
+    detail:
+      'The SPA maps isSuspectedBot onto player/bet rows (UI treats e.isSuspectedBot === "1"; mark-not-suspected sends { userId, notSuspectedBot: true }) and displays ipAddress in the IP Address column/player card. These are server-provided flags/values.',
+    evidence:
+      'main player object {agent, ipAddress, partnerUserID, partnerName, profile, isSuspectedBot}; free-bets-user-list mark-not-suspected mutation',
+  },
+  {
+    signal: 'delay',
+    verdict: 'No wager-level delay field; throttling is group/profile liveDelay + Bot Delay policy',
+    detail:
+      'No bet-row delay field exists in the manager-tools bet mapping; delay-shaped fields in bundle/assets are React scheduler/UI delays. Throttling/config lives in group/profile liveDelay and the botDelay policy endpoints (groups/botDelay/index.php: policy, enforce, override, clearOverride, clearTag, exempt, clear); blockManager maps propName liveDelay to form label "delay".',
+    evidence:
+      'host/main bet mapping has no delay field; blockManager liveDelay form; plive-contracts Bot Delay section',
+  },
+  {
+    signal: 'Ticker / wager-server',
+    verdict: 'wager-server literal absent',
+    detail:
+      'No "wager-server" string occurs in main bundle, host chunk, vendor or 21 components. Ticker links point to https://live-action-baalmface.ganchrow.com/#!/games/-1?subscribedEvents= and /login; realtime transport is wss://pandora.ganchrow.com (staging spandora).',
+    evidence: '0 matches across 24 JS/HTML recon assets; ticker component endpoints',
+  },
+  {
+    signal: 'Brand theme switch',
+    verdict: 'common.partner <= 120 selects gs vs linepros theme class',
+    detail:
+      'Bundle code: const bwt = e => Number(e) <= 120; className = `manager-tools--common partner-${common.partner} ${bwt(common.partner) ? "gs" : "linepros"}`. It uses common.partner (from /api/v3/manager-tools/common/), not partnerId, and is a branding theme switch only. Both analyzed channels are LinePros products.',
+    evidence: 'main bundle bwt/Swt around <=120; /api/v3/manager-tools/common/ fetch',
+  },
+  {
+    signal: 'Data service',
+    verdict: 'LpDataService active provider is WebSocket only',
+    detail:
+      'lp-data-service vendor is identical across both hosts; main initializes the shared worker with environment production and context { flavor, partnerId, flow: "manager-tools" }. The worker initializes the WebSocket provider (prod wss://pandora.ganchrow.com); HTTP https://p<flavor>.ganchrow.com and diffusion templates exist in vendor but are not initialized by this app.',
+    evidence: 'lp-data-service.iife.js identical hash; main b7e buildContext; w7e service setup',
+  },
+  {
+    signal: 'platform-rollup.ts',
+    verdict: 'tickets/legs/wagers segmentation confirmed; issue-concentration explanation unproven',
+    detail:
+      'PlatformRollupRow segments gslive tickets only (legs/wagers null), gsbuilder tickets+legs (wagers null) and fantasy402 wagers only (tickets/legs null), with overlap/inclusion-exclusion grand total and issuesPer1k denominator wagers for fantasy402 vs tickets otherwise. The statement that issues concentrate in automated Fantasy402 wagers vs complex Ganchrow tickets is an inference not encoded or proven by platform-rollup.',
+    evidence:
+      'src/audit/platform-rollup.ts (commit 2b85598; 3 tests); no per-domain issue concentration field',
+  },
+];
+
+/* ------------------------------------------------------------------------- */
 /* Contract report builder (for MCP tool output)                             */
 /* ------------------------------------------------------------------------- */
 
@@ -1394,6 +1490,7 @@ export const MANAGER_TOOLS_CONTRACT_TOPICS = [
   'routes',
   'components',
   'id_lookup',
+  'player_signals',
   'versioning',
   'inventory',
   'provenance',
@@ -1620,6 +1717,20 @@ export function buildManagerToolsContractReport(
       ...(options.wagerIds !== undefined
         ? { wagerIds: classifyManagerToolsWagerIds(options.wagerIds) }
         : {}),
+    };
+  }
+
+  if (include('player_signals')) {
+    report.playerSignals = {
+      signals: MANAGER_TOOLS_PLAYER_SIGNAL_CONTRACT,
+      corrections: [
+        'fVal/fVal_new are original vs final price fields; the client does not compute EV or a beat-closing-line verdict from them.',
+        'ev/evRisk are server-supplied bet-row fields normalized by exchangeRate; negative ev is not a client bot rule.',
+        'marketStyleId is a market-template/betDetails field; only [87,633] has a player-prop figure-scaling special case, not marketStyleId 9 arbitrage alerts.',
+        'behavior is market-template metadata (local market-registry behavior 9 = odd/even, not a player fingerprint).',
+        'No wager-server literal exists; realtime WebSocket host is wss://pandora.ganchrow.com.',
+        'Branding uses common.partner <= 120 -> gs theme class vs linepros; it is a theme switch, not channel naming.',
+      ],
     };
   }
 

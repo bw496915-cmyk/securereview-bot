@@ -9,9 +9,9 @@
 | Metric | Value |
 | --- | --- |
 | Modules scanned | 328 (210 source, 118 test) |
-| Exported symbols (incl. re-exports) | 1820 |
+| Exported symbols (incl. re-exports) | 1822 |
 | Local exported functions / classes | 781 functions · 10 classes |
-| Exported interfaces / type aliases / consts | 461 · 140 · 159 |
+| Exported interfaces / type aliases / consts | 462 · 140 · 160 |
 | Nominal branded types (Brand<T, Tag>) | 19 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **0** |
@@ -249,9 +249,9 @@ _None._
 | `src/audit/linkage.ts` | 720 | f:4 · I:5 · T:1 (total 10) | 7 / 3 | — |
 | `src/audit/live-events.test.ts` | 98 | — (total 0) | 0 / 1 | — |
 | `src/audit/live-events.ts` | 141 | f:3 · I:3 · T:3 · K:1 (total 10) | 2 / 1 | — |
-| `src/audit/load.ts` | 670 | f:2 · I:1 (total 3) | 7 / 2 | — |
-| `src/audit/manager-tools-contract.test.ts` | 367 | — (total 0) | 0 / 2 | — |
-| `src/audit/manager-tools-contract.ts` | 1648 | f:13 · I:16 · T:2 · K:16 (total 47) | 6 / 1 | — |
+| `src/audit/load.ts` | 676 | f:2 · I:1 (total 3) | 7 / 2 | — |
+| `src/audit/manager-tools-contract.test.ts` | 400 | — (total 0) | 0 / 2 | — |
+| `src/audit/manager-tools-contract.ts` | 1759 | f:13 · I:17 · T:2 · K:17 (total 49) | 6 / 1 | — |
 | `src/audit/manager-tools-contracts.ts` | 150 | K:1 (total 1) | 1 / 0 | — |
 | `src/audit/manager-tools-supplement.test.ts` | 333 | — (total 0) | 0 / 1 | — |
 | `src/audit/manager-tools-supplement.ts` | 473 | f:11 · I:9 · T:2 (total 22) | 4 / 1 | `PartnerRatingTrancheRow`, `extractPartnerRatingTranches` |
@@ -330,7 +330,7 @@ _None._
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
-| `src/audit/audit-tool-definitions.ts` | 1180 | f:1 · I:2 · T:2 · K:3 (total 8) | 7 / 0 | — |
+| `src/audit/audit-tool-definitions.ts` | 1181 | f:1 · I:2 · T:2 · K:3 (total 8) | 7 / 0 | — |
 | `src/audit/audit-tools.test.ts` | 1617 | — (total 0) | 0 / 8 | — |
 | `src/audit/audit-tools.ts` | 1460 | f:11 · R:11 (total 22) | 17 / 18 | — |
 | `src/audit/brand-candidates.ts` | 366 | f:3 · I:5 · T:1 · K:1 (total 10) | 4 / 4 | `BRAND_CANDIDATE_COLUMNS`, `BrandCandidateReport`, `BrandCandidateRow` … (+6) |
@@ -568,8 +568,8 @@ _None._
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
 | `src/mcp/__fixtures__/mcp-stdio-fixture.ts` | 97 | — (total 0) | 0 / 0 | — |
-| `src/mcp/audit-server.test.ts` | 387 | — (total 0) | 0 / 3 | — |
-| `src/mcp/audit-server.ts` | 361 | f:3 · I:2 · K:3 (total 8) | 2 / 6 | `startAuditMcpStdioServer` |
+| `src/mcp/audit-server.test.ts` | 388 | — (total 0) | 0 / 3 | — |
+| `src/mcp/audit-server.ts` | 368 | f:3 · I:2 · K:3 (total 8) | 2 / 6 | `startAuditMcpStdioServer` |
 | `src/mcp/cli.ts` | 521 | f:2 · I:1 (total 3) | 5 / 4 | — |
 | `src/mcp/client.ts` | 1003 | f:34 · C:1 · I:7 · T:2 · K:1 (total 45) | 11 / 2 | `readDeepWikiContents` |
 | `src/mcp/cloudflare-audit.ts` | 1020 | f:10 · I:10 · T:1 · K:3 (total 24) | 7 / 3 | — |

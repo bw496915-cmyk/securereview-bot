@@ -18,6 +18,7 @@ import {
   MANAGER_TOOLS_CONTRACT_TOPICS,
   MANAGER_TOOLS_FEATURE_GATES,
   MANAGER_TOOLS_PERMISSION_KEYS,
+  MANAGER_TOOLS_PLAYER_SIGNAL_CONTRACT,
   MANAGER_TOOLS_ROUTES,
   MANAGER_TOOLS_SESSION_FIELDS,
   parseManagerToolsBulkGradingId,
@@ -362,5 +363,34 @@ describe('manager-tools feature gates, inventory & batch helpers', () => {
       { store: {} as never, mcpEnv: {} },
     )) as { idLookup: { wagerIds: { summary: { total: number; groupOnly: number } } } };
     expect(result.idLookup.wagerIds.summary).toMatchObject({ total: 3, groupOnly: 1 });
+  });
+});
+
+describe('manager-tools player signal contract', () => {
+  test('exposes player signal semantics topic and corrections', async () => {
+    expect(MANAGER_TOOLS_CONTRACT_TOPICS).toContain('player_signals');
+    expect(MANAGER_TOOLS_PLAYER_SIGNAL_CONTRACT.length).toBeGreaterThanOrEqual(10);
+    const signals = MANAGER_TOOLS_PLAYER_SIGNAL_CONTRACT.map((s) => s.signal);
+    expect(signals).toContain('fVal / fVal_new');
+    expect(signals).toContain('ev / evRisk');
+    expect(signals).toContain('marketStyleId');
+    expect(signals).toContain('behavior');
+    expect(signals).toContain('platform-rollup.ts');
+
+    const report = buildManagerToolsContractReport({ topic: 'player_signals' });
+    const playerSignals = report.playerSignals as {
+      signals: unknown[];
+      corrections: string[];
+    };
+    expect(playerSignals.signals).toHaveLength(MANAGER_TOOLS_PLAYER_SIGNAL_CONTRACT.length);
+    expect(playerSignals.corrections.join(' ')).toContain('wager-server');
+    expect(playerSignals.corrections.join(' ')).toContain('marketStyleId');
+
+    const result = (await callAuditTool(
+      'manager_tools_contract',
+      { topic: 'player_signals' },
+      { store: {} as never, mcpEnv: {} },
+    )) as { playerSignals?: { signals: unknown[] } };
+    expect(result.playerSignals?.signals).toHaveLength(MANAGER_TOOLS_PLAYER_SIGNAL_CONTRACT.length);
   });
 });
