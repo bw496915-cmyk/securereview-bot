@@ -6,6 +6,7 @@ describe('extracted audit tool registry', () => {
   test('registers extracted tool families and leaves remaining tools to the facade', async () => {
     expect(Object.keys(EXTRACTED_TOOL_HANDLERS).sort()).toEqual([
       'connection_health',
+      'data_inventory',
       'ip_lookup',
       'manager_tools_contract',
       'wager_issues',

@@ -366,6 +366,106 @@ export const MANAGER_TOOLS_PERMISSION_KEYS: readonly string[] = [
   'users/users-list',
 ];
 
+export interface ManagerToolsFeatureGate {
+  readonly feature: string;
+  readonly permissionKey: string;
+  readonly route?: string;
+  readonly note?: string;
+}
+
+/**
+ * Administrative capability presets mapped to the permission key that gates them.
+ * `route` is the hash-router path when the feature is a menu screen. Flavor/beta
+ * guards listed in the route matrix still apply on top of these permission checks.
+ */
+export const MANAGER_TOOLS_FEATURE_GATES: readonly ManagerToolsFeatureGate[] = [
+  { feature: 'find_player', permissionKey: 'users/find-user', route: 'users/find' },
+  {
+    feature: 'find_player_beta',
+    permissionKey: 'users/find-user',
+    route: 'users/find-beta',
+    note: 'also gated by partner preference useManagerToolsBeta',
+  },
+  { feature: 'players_list', permissionKey: 'users/users-list', route: 'users/list' },
+  { feature: 'user_groups_profiles', permissionKey: 'users/user-groups', route: 'users/profiles' },
+  { feature: 'free_bets', permissionKey: 'users/free-bets', route: 'users/free-bets' },
+  { feature: 'circle_templates_view', permissionKey: 'users/circle-templates/view' },
+  { feature: 'circle_templates_apply', permissionKey: 'events/circle-templates/apply' },
+  { feature: 'featured_bets', permissionKey: 'users/featured-bets', route: 'users/featured-bets' },
+  {
+    feature: 'fixed_odds_parlays',
+    permissionKey: 'users/fixed-odds-parlays',
+    route: 'users/fixed-odds-parlays',
+  },
+  {
+    feature: 'fixed_odds_teasers',
+    permissionKey: 'users/fixed-odds-teasers',
+    route: 'users/fixed-odds-teasers',
+  },
+  {
+    feature: 'partner_rating_tranches',
+    permissionKey: 'users/partner-rating-tranches',
+    route: 'users/partner-rating-tranches',
+  },
+  { feature: 'last_bets', permissionKey: 'events/last-bets', route: 'events/bet-history' },
+  { feature: 'live_events', permissionKey: 'events/live-events', route: 'events/live' },
+  { feature: 'finished_events', permissionKey: 'events/finished-events', route: 'events/finished' },
+  {
+    feature: 'finished_events_no_result',
+    permissionKey: 'events/finished-events-no-result',
+    route: 'events/no-result',
+  },
+  {
+    feature: 'unremittable_bets',
+    permissionKey: 'events/unremittable',
+    route: 'events/unremittable',
+  },
+  {
+    feature: 'ungraded_exotics',
+    permissionKey: 'events/ungraded-exotics',
+    route: 'events/exotics',
+  },
+  { feature: 'line_history', permissionKey: 'events/lines-history', route: 'events/line-history' },
+  { feature: 'summary_report', permissionKey: 'reports/summary-report', route: 'reports/summary' },
+  { feature: 'events_report', permissionKey: 'reports/events-report', route: 'reports/events' },
+  { feature: 'users_report', permissionKey: 'reports/users-report', route: 'reports/users' },
+  {
+    feature: 'open_bet_report',
+    permissionKey: 'reports/open-bet-report',
+    route: 'reports/open-bets',
+  },
+  {
+    feature: 'weekly_players_report',
+    permissionKey: 'reports/weekly-players',
+    route: 'reports/weekly-players',
+  },
+  { feature: 'wager_ticker', permissionKey: 'tools/ticker', route: 'tools/ticker' },
+  { feature: 'view_old_lines', permissionKey: 'tools/lines', route: 'tools/lines' },
+  { feature: 'partner_preferences', permissionKey: 'partner', route: 'partner-preferences' },
+  {
+    feature: 'protected_partner_preferences',
+    permissionKey: 'partner/protected',
+    route: 'partner-preferences/protected',
+  },
+  {
+    feature: 'partner_preference_config',
+    permissionKey: 'partner/preference-config',
+    route: 'partner-preferences/config',
+  },
+  { feature: 'global_profile_settings_create', permissionKey: 'global/profile-settings/create' },
+  { feature: 'translations', permissionKey: 'translations', route: 'translations' },
+  { feature: 'line_sets', permissionKey: 'line-sets', route: 'line-sets' },
+  { feature: 'ticket_writer', permissionKey: 'ticket-writer', route: 'ticket-writer' },
+];
+
+export function evaluateManagerToolsFeatureAccess(permissions: unknown): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  for (const gate of MANAGER_TOOLS_FEATURE_GATES) {
+    out[gate.feature] = evaluateManagerToolsPermission(permissions, gate.permissionKey).allowed;
+  }
+  return out;
+}
+
 export interface ManagerToolsPermissionEvaluation {
   readonly key: string;
   readonly allowed: boolean;
@@ -473,6 +573,565 @@ export function countManagerToolsPermissions(permissions: unknown): number | nul
   return count;
 }
 
+/* Admin route permission matrix (static recon of index-Cq04sl2S.js; identical on both channels). */
+
+export interface ManagerToolsRouteContract {
+  readonly route: string;
+  readonly key: string;
+  readonly title: string;
+  readonly permissionKeys: readonly string[];
+  readonly permissionExpression: string;
+  readonly conditionalFlags: readonly string[];
+}
+
+/**
+ * Menu route gates. `permissionKeys` are the literal arguments to `isPermittedResource`
+ * (`e("...")` in the permission expression); `conditionalFlags` records the remaining
+ * one-letter guards in the bundle expression (e.g. beta preference, prematch flavor)
+ * without guessing their server-side values.
+ */
+export const MANAGER_TOOLS_ROUTES: readonly ManagerToolsRouteContract[] = [
+  {
+    route: 'users/find',
+    key: 'find-user',
+    title: 'Find Player',
+    permissionKeys: ['users/find-user'],
+    permissionExpression: 'e("users/find-user")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'users/find-beta',
+    key: 'find-user-beta',
+    title: 'Find Player (beta)',
+    permissionKeys: ['users/find-user'],
+    permissionExpression: 'i&&e("users/find-user")',
+    conditionalFlags: ['i'],
+  },
+  {
+    route: 'users/list',
+    key: 'users-list',
+    title: 'List Players',
+    permissionKeys: ['users/users-list'],
+    permissionExpression: 'e("users/users-list")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'users/profiles',
+    key: 'profiles',
+    title: 'Profiles',
+    permissionKeys: ['users/user-groups'],
+    permissionExpression: 'e("users/user-groups")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'users/free-bets',
+    key: 'free-bets',
+    title: 'Free bets',
+    permissionKeys: ['users/free-bets'],
+    permissionExpression: 'e("users/free-bets")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'users/manage-circles',
+    key: 'manage-circles',
+    title: 'Manage circles',
+    permissionKeys: ['users/circle-templates/view', 'users/circle-templates/update'],
+    permissionExpression: 'e("users/circle-templates/view")||e("users/circle-templates/update")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'users/featured-bets',
+    key: 'featured-bets',
+    title: 'Featured bets',
+    permissionKeys: ['users/featured-bets'],
+    permissionExpression: 'e("users/featured-bets")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'users/fixed-odds-parlays',
+    key: 'fixed-odds-parlays',
+    title: 'Fixed Odds Parlays',
+    permissionKeys: ['users/fixed-odds-parlays'],
+    permissionExpression: 'o&&e("users/fixed-odds-parlays")',
+    conditionalFlags: ['o'],
+  },
+  {
+    route: 'users/fixed-odds-teasers',
+    key: 'fixed-odds-teasers',
+    title: 'Fixed Odds Teasers',
+    permissionKeys: ['users/fixed-odds-teasers'],
+    permissionExpression: 'o&&e("users/fixed-odds-teasers")',
+    conditionalFlags: ['o'],
+  },
+  {
+    route: 'users/partner-rating-tranches',
+    key: 'partner-rating-tranches',
+    title: 'Partner rating tranches',
+    permissionKeys: ['users/partner-rating-tranches'],
+    permissionExpression: 'o&&e("users/partner-rating-tranches")',
+    conditionalFlags: ['o'],
+  },
+  {
+    route: 'users/external-limits',
+    key: 'external-limits',
+    title: 'External Limits',
+    permissionKeys: ['users/user-groups', 'users/external-limits'],
+    permissionExpression: 'e("users/user-groups")&&e("users/external-limits")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'users/player-ratings',
+    key: 'player-ratings',
+    title: 'Player Ratings',
+    permissionKeys: ['users/user-groups', 'users/player-ratings'],
+    permissionExpression: 'o&&e("users/user-groups")&&e("users/player-ratings")',
+    conditionalFlags: ['o'],
+  },
+  {
+    route: 'events/bet-history',
+    key: 'bet-history',
+    title: 'Last bets',
+    permissionKeys: ['events/last-bets'],
+    permissionExpression: 'e("events/last-bets")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'events/live',
+    key: 'live',
+    title: 'Live events',
+    permissionKeys: ['events/live-events'],
+    permissionExpression: 'e("events/live-events")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'events/no-result',
+    key: 'no-result',
+    title: 'Finished events no result',
+    permissionKeys: ['events/finished-events-no-result'],
+    permissionExpression: 'e("events/finished-events-no-result")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'events/finished',
+    key: 'finished',
+    title: 'All graded events',
+    permissionKeys: ['events/finished-events'],
+    permissionExpression: 'e("events/finished-events")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'events/unremittable',
+    key: 'unremittable',
+    title: 'Unremittable bets',
+    permissionKeys: ['events/unremittable'],
+    permissionExpression: 'e("events/unremittable")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'events/exotics',
+    key: 'exotics',
+    title: 'Exotics',
+    permissionKeys: ['events/ungraded-exotics'],
+    permissionExpression: 'e("events/ungraded-exotics")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'events/line-history',
+    key: 'lines-history',
+    title: 'Line history',
+    permissionKeys: ['events/lines-history'],
+    permissionExpression: 'o&&e("events/lines-history")',
+    conditionalFlags: ['o'],
+  },
+  {
+    route: 'events/circle-events',
+    key: 'circle-events',
+    title: 'Circle events',
+    permissionKeys: ['events/circle-templates/apply'],
+    permissionExpression: 'e("events/circle-templates/apply")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'reports/summary',
+    key: 'summary',
+    title: 'Summary',
+    permissionKeys: ['reports/summary-report'],
+    permissionExpression: 'e("reports/summary-report")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'reports/events',
+    key: 'events',
+    title: 'Event',
+    permissionKeys: ['reports/events-report'],
+    permissionExpression: 'e("reports/events-report")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'reports/users',
+    key: 'users',
+    title: 'Player',
+    permissionKeys: ['reports/users-report'],
+    permissionExpression: 'e("reports/users-report")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'reports/open-bets',
+    key: 'open-bets',
+    title: 'Open bet',
+    permissionKeys: ['reports/open-bet-report'],
+    permissionExpression: 'e("reports/open-bet-report")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'reports/summary-ev',
+    key: 'summary-ev',
+    title: 'Summary EV',
+    permissionKeys: ['reports/summary-ev-report'],
+    permissionExpression: 'o&&e("reports/summary-ev-report")',
+    conditionalFlags: ['o'],
+  },
+  {
+    route: 'reports/events-ev',
+    key: 'events-ev',
+    title: 'Event EV',
+    permissionKeys: ['reports/events-ev-report'],
+    permissionExpression: 'o&&e("reports/events-ev-report")',
+    conditionalFlags: ['o'],
+  },
+  {
+    route: 'reports/users-ev',
+    key: 'users-ev',
+    title: 'Player EV',
+    permissionKeys: ['reports/users-ev-report'],
+    permissionExpression: 'o&&e("reports/users-ev-report")',
+    conditionalFlags: ['o'],
+  },
+  {
+    route: 'reports/bettor',
+    key: 'bettor',
+    title: 'Bettor',
+    permissionKeys: ['reports/summary-report', 'reports/bettor-report'],
+    permissionExpression: 'e("reports/summary-report")||e("reports/bettor-report")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'reports/weekly-players',
+    key: 'weekly-players',
+    title: 'Weekly players',
+    permissionKeys: ['reports/weekly-players'],
+    permissionExpression: 'e("reports/weekly-players")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'tools/ticker',
+    key: 'wager-ticker',
+    title: 'Wager ticker',
+    permissionKeys: ['tools/ticker'],
+    permissionExpression: 'e("tools/ticker")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'tools/lines',
+    key: 'view-old-lines',
+    title: 'View old lines',
+    permissionKeys: ['tools/lines'],
+    permissionExpression: 'e("tools/lines")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'logs/activity',
+    key: 'activity-log',
+    title: 'Activity log',
+    permissionKeys: [],
+    permissionExpression: 'n',
+    conditionalFlags: ['n'],
+  },
+  {
+    route: 'ticket-writer',
+    key: 'ticket-writer',
+    title: 'Show ticket writer',
+    permissionKeys: [],
+    permissionExpression: '!0',
+    conditionalFlags: [],
+  },
+  {
+    route: 'line-sets',
+    key: 'line-sets',
+    title: 'Manage',
+    permissionKeys: [],
+    permissionExpression: '!0',
+    conditionalFlags: [],
+  },
+  {
+    route: 'translations',
+    key: 'translations-service',
+    title: 'Translations',
+    permissionKeys: [],
+    permissionExpression: '!0',
+    conditionalFlags: [],
+  },
+  {
+    route: 'partner-preferences',
+    key: 'partner-preferences',
+    title: 'Partner Preferences',
+    permissionKeys: ['partner'],
+    permissionExpression: 'e("partner")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'partner-preferences/protected',
+    key: 'partner-preferences/protected',
+    title: 'Protected Partner Preferences',
+    permissionKeys: ['partner/protected'],
+    permissionExpression: 'e("partner/protected")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'partner-preferences/list',
+    key: 'partner-preferences/list',
+    title: 'Preferences by Partner',
+    permissionKeys: ['partner/protected'],
+    permissionExpression: 'e("partner/protected")',
+    conditionalFlags: [],
+  },
+  {
+    route: 'partner-preferences/config',
+    key: 'partner-preferences/config',
+    title: 'Preference Configuration',
+    permissionKeys: ['partner/preference-config'],
+    permissionExpression: 'e("partner/preference-config")',
+    conditionalFlags: [],
+  },
+];
+
+/* Component micro-app inventory (21 html-importer components; identical on both channels). */
+
+export interface ManagerToolsComponentContract {
+  readonly name: string;
+  readonly modules: readonly string[];
+  readonly endpoints: readonly string[];
+  readonly actions: readonly string[];
+}
+
+export const MANAGER_TOOLS_COMPONENTS: readonly ManagerToolsComponentContract[] = [
+  {
+    name: 'lines',
+    modules: ['lines', 'lines-blob', 'line-row', 'lines-controller'],
+    endpoints: ['/live/#!/event/'],
+    actions: [],
+  },
+  {
+    name: 'ticker',
+    modules: [
+      'ticker',
+      'ticker-connector',
+      'ticker-controller',
+      'player-highlight-modal-content',
+      'wager-counter',
+      'html5-notifier',
+    ],
+    endpoints: [
+      '/login',
+      'https://live-action-baalmface.ganchrow.com/#!/games/-1?subscribedEvents=',
+    ],
+    actions: [],
+  },
+  {
+    name: 'blockManager',
+    modules: [
+      'agent-selector-controller',
+      'block-manager',
+      'block-manager-controller',
+      'block-section',
+      'block-section-with-group',
+    ],
+    endpoints: [
+      '/manager-tools/agents/?name=',
+      '/manager-tools/block/?group=',
+      '/manager-tools/groups/',
+    ],
+    actions: [],
+  },
+  {
+    name: 'usersList',
+    modules: ['users-list', 'users-list-controller'],
+    endpoints: ['/manager-tools/agents/index.php', '/manager-tools/usersList/'],
+    actions: [],
+  },
+  {
+    name: 'unremittable',
+    modules: ['unremittable-controller', 'unremittable'],
+    endpoints: ['/manager-tools/unremittable/'],
+    actions: [],
+  },
+  {
+    name: 'ungradedExotics',
+    modules: [
+      'ungraded-exotics-controller',
+      'results-modal-content',
+      'player-prop-results-modal-content',
+      'matchup-list-modal-content',
+      'contest-list-modal-content',
+      'contest-modal-content',
+      'overs-modal-content',
+      'dead-heat-modal-content',
+      'ungraded-exotics',
+    ],
+    endpoints: [
+      '/manager-tools/ungradedExotics/',
+      '/manager-tools/ungradedExotics/completeList/',
+      '/manager-tools/ungradedExotics/contests/',
+      '/manager-tools/ungradedExotics/deadHeat/',
+      '/manager-tools/ungradedExotics/matchupListWinners/',
+      '/manager-tools/ungradedExotics/overs/',
+      '/manager-tools/ungradedExotics/playerPropResults/',
+      '/manager-tools/ungradedExotics/results/',
+    ],
+    actions: [],
+  },
+  {
+    name: 'liveEvents',
+    modules: [
+      'live-events-controller',
+      'regrade-modal-content',
+      'manage-market-modal-content',
+      'event-log-modal-content',
+      'live-events',
+    ],
+    endpoints: ['/manager-tools/liveEvents/'],
+    actions: [
+      'add-message',
+      'block-event',
+      'block-events',
+      'blocked-markets',
+      'cancel-event',
+      'event-coefficients',
+      'finish-event',
+      'finished',
+      'finished-no-results',
+      'inactivate-event',
+      'regrade-event',
+      'save-scores',
+      'show-log',
+      'toggle-halftime',
+      'unfinish-event',
+      'ungrade-event',
+    ],
+  },
+  {
+    name: 'vigViewer',
+    modules: ['vig-viewer', 'vig-viewer-controller'],
+    endpoints: ['/manager-tools/vigs/'],
+    actions: [],
+  },
+  {
+    name: 'groupSle',
+    modules: ['group-sle-manager', 'group-sle-controller'],
+    endpoints: ['/manager-tools/groups/'],
+    actions: [],
+  },
+  {
+    name: 'lastBets',
+    modules: ['last-bets-requestor', 'last-bets-controller'],
+    endpoints: ['/manager-tools/ajax.php'],
+    actions: ['getBetLogEntries'],
+  },
+  {
+    name: 'ewLines',
+    modules: ['ew-lines-controller', 'ew-lines'],
+    endpoints: ['/manager-tools/eventsWarehouse/'],
+    actions: [],
+  },
+  {
+    name: 'ticketWriter',
+    modules: ['ticker-writer-controller', 'ticket-writer-requestor'],
+    endpoints: [
+      '/live?logout=true&skin=ticket-writer&admin=true',
+      '/manager-tools/ticketWriter/index.php',
+      '/manager-tools/users/index.php',
+    ],
+    actions: ['getPartnerUserBalances'],
+  },
+  {
+    name: 'freeBets',
+    modules: ['free-bets-requestor', 'free-bets-controller'],
+    endpoints: ['/manager-tools/freeBets/index.php'],
+    actions: ['disable', 'edit', 'enable'],
+  },
+  { name: 'freeBetEditor', modules: ['free-bet-editor'], endpoints: [], actions: [] },
+  {
+    name: 'freeBetsUserList',
+    modules: ['free-bets-user-list-requestor', 'free-bets-user-list'],
+    endpoints: [
+      '/manager-tools/agents/index.php',
+      '/manager-tools/freeBets/users/index.php',
+      '/manager-tools/usersList/index.php',
+    ],
+    actions: [],
+  },
+  {
+    name: 'circleTemplateList',
+    modules: ['circle-template-requestor', 'circle-template-list'],
+    endpoints: ['/manager-tools/circleTemplates/index.php'],
+    actions: ['apply', 'remove'],
+  },
+  { name: 'circleTemplateEditor', modules: ['circle-template-editor'], endpoints: [], actions: [] },
+  {
+    name: 'circleTemplateApplier',
+    modules: ['circle-template-applier'],
+    endpoints: [],
+    actions: [],
+  },
+  {
+    name: 'lineSets',
+    modules: ['line-set-requestor', 'line-set-controller'],
+    endpoints: ['/manager-tools/lineSets/index.php'],
+    actions: [],
+  },
+  {
+    name: 'featuredBets',
+    modules: ['featured-bets-controller', 'featured-bets-requestor'],
+    endpoints: ['/manager-tools/featuredBets/'],
+    actions: ['disable'],
+  },
+  { name: 'featuredBetEditor', modules: ['featured-bet-editor'], endpoints: [], actions: [] },
+];
+
+/* Static API surface summary (ajax.php is a normal JSON POST multiplexer, not long-poll). */
+
+export const MANAGER_TOOLS_API_ENDPOINTS: readonly string[] = [
+  '/manager-tools/ajax.php',
+  '/manager-tools/eventsWarehouse/getLines.php',
+  '/manager-tools/fixedOddsParlays/index.php',
+  '/manager-tools/groups/botDelay/index.php',
+  '/manager-tools/groups/index.php',
+  '/manager-tools/partnerPreferences/index.php',
+  '/manager-tools/partnerPreferences/protected/index.php',
+  '/manager-tools/playerRatings/index.php',
+  '/manager-tools/reports/periods/index.php',
+  '/manager-tools/translations/v2/getByKey/index.php',
+  '/manager-tools/translations/v2/index.php',
+];
+
+export const MANAGER_TOOLS_AJAX_ACTIONS: readonly string[] = [
+  'getBetReport',
+  'getBetsByIds',
+  'addBetLogEntries',
+  'changeBetResult',
+  'getBetLog',
+  'getEventLog',
+  'deleteBetNote',
+  'modifyTicketNumber',
+  'removeOpenSpots',
+  'getEventsFinishedWithNoResult',
+  'logout',
+  'getLeagueDeclarations',
+  'getStatIds',
+  'getMarketTemplates',
+  'getMarketIdsByCategory',
+];
+
 /* ------------------------------------------------------------------------- */
 /* Wager / bet ID rules                                                      */
 /* ------------------------------------------------------------------------- */
@@ -527,6 +1186,56 @@ export function classifyManagerToolsWagerIdLookup(raw: unknown): ManagerToolsWag
     note: exceedsInt32
       ? 'ID exceeds 2,147,483,647: client queries betGroupId only.'
       : 'ID fits signed 32-bit range: client queries betGroupId and betId together.',
+  };
+}
+
+export interface ManagerToolsWagerIdBatchSummary {
+  readonly total: number;
+  readonly lookupCandidates: number;
+  readonly nonCandidates: number;
+  readonly groupOnly: number;
+  readonly betOrGroup: number;
+  readonly candidateDigitLengthCounts: Readonly<Record<string, number>>;
+  readonly nonCandidateLengthCounts: Readonly<Record<string, number>>;
+}
+
+export interface ManagerToolsWagerIdBatch {
+  readonly items: readonly ManagerToolsWagerIdLookup[];
+  readonly summary: ManagerToolsWagerIdBatchSummary;
+}
+
+/** Batch Find Player (beta) lookup classification with digit-length distribution. */
+export function classifyManagerToolsWagerIds(
+  rawValues: readonly unknown[],
+): ManagerToolsWagerIdBatch {
+  const items = rawValues.map((raw) => classifyManagerToolsWagerIdLookup(raw));
+  let lookupCandidates = 0;
+  let groupOnly = 0;
+  let betOrGroup = 0;
+  const candidateDigitLengthCounts: Record<string, number> = {};
+  const nonCandidateLengthCounts: Record<string, number> = {};
+  for (const item of items) {
+    const lenKey = String(item.trimmed.length);
+    if (item.isLookupCandidate) {
+      lookupCandidates += 1;
+      candidateDigitLengthCounts[lenKey] = (candidateDigitLengthCounts[lenKey] ?? 0) + 1;
+      if (item.exceedsInt32) groupOnly += 1;
+      else betOrGroup += 1;
+    } else {
+      nonCandidateLengthCounts[lenKey] = (nonCandidateLengthCounts[lenKey] ?? 0) + 1;
+    }
+  }
+  return {
+    items,
+    summary: {
+      total: items.length,
+      lookupCandidates,
+      nonCandidates: items.length - lookupCandidates,
+      groupOnly,
+      betOrGroup,
+      candidateDigitLengthCounts,
+      nonCandidateLengthCounts,
+    },
   };
 }
 
@@ -682,8 +1391,11 @@ export const MANAGER_TOOLS_CONTRACT_TOPICS = [
   'session',
   'headers',
   'permissions',
+  'routes',
+  'components',
   'id_lookup',
   'versioning',
+  'inventory',
   'provenance',
 ] as const;
 
@@ -697,7 +1409,9 @@ export interface ManagerToolsContractReportOptions {
   readonly topic?: ManagerToolsContractTopic;
   readonly domain?: GanchrowDomainId | 'all';
   readonly permissionKey?: string;
+  readonly permissionKeys?: readonly string[];
   readonly wagerId?: string;
+  readonly wagerIds?: readonly string[];
   readonly storedSessions?: Partial<
     Record<GanchrowDomainId, ManagerToolsContractStoredSession | null>
   >;
@@ -768,25 +1482,57 @@ export function buildManagerToolsContractReport(
         permissionCount: countManagerToolsPermissions(session?.permissions ?? null),
       };
     });
+    const featureAccess = domains.map((domain) => {
+      const session = options.storedSessions?.[domain] ?? null;
+      const permissions = session?.permissions;
+      return {
+        domain,
+        channel: formatManagerToolsChannelLabel(domain),
+        available: Boolean(session) && permissions !== undefined,
+        features: permissions === undefined ? null : evaluateManagerToolsFeatureAccess(permissions),
+      };
+    });
     const permissionKey = options.permissionKey;
     const evals = permissionKey
       ? domains.map((domain) => {
           const session = options.storedSessions?.[domain] ?? null;
-          if (!session) {
+          if (!session || session.permissions === undefined) {
             return {
               domain,
               channel: formatManagerToolsChannelLabel(domain),
               key: permissionKey,
               allowed: null,
-              reason: 'no-stored-session',
+              reason: session ? 'no-captured-permissions' : 'no-stored-session',
               note: 'Run manager_tools_session action=probe (with credentials) or action=check to persist session permissions.',
             };
           }
           return {
             domain,
             channel: formatManagerToolsChannelLabel(domain),
-            ...evaluateManagerToolsPermission(session.permissions ?? null, permissionKey),
+            ...evaluateManagerToolsPermission(session.permissions, permissionKey),
           };
+        })
+      : null;
+    const permissionKeys = options.permissionKeys ?? [];
+    const keyEvals = permissionKeys.length
+      ? domains.flatMap((domain) => {
+          const session = options.storedSessions?.[domain] ?? null;
+          return permissionKeys.map((key) => {
+            if (!session || session.permissions === undefined) {
+              return {
+                domain,
+                channel: formatManagerToolsChannelLabel(domain),
+                key,
+                allowed: null,
+                reason: session ? 'no-captured-permissions' : 'no-stored-session',
+              };
+            }
+            return {
+              domain,
+              channel: formatManagerToolsChannelLabel(domain),
+              ...evaluateManagerToolsPermission(session.permissions, key),
+            };
+          });
         })
       : null;
     report.permissions = {
@@ -804,8 +1550,44 @@ export function buildManagerToolsContractReport(
       sessionLogins:
         'permissions === null or "" is used as staff/full-access sentinel by several SPA gates',
       keys: MANAGER_TOOLS_PERMISSION_KEYS,
+      featureGates: MANAGER_TOOLS_FEATURE_GATES,
       storedSessionStatus: storedStatus,
+      featureAccess,
       ...(permissionKey ? { permissionKey, evaluation: evals } : {}),
+      ...(keyEvals ? { permissionKeys, permissionKeysEvaluation: keyEvals } : {}),
+    };
+  }
+
+  if (include('routes')) {
+    report.routes = {
+      count: MANAGER_TOOLS_ROUTES.length,
+      menuEntries: MANAGER_TOOLS_ROUTES,
+      notes: [
+        'permissionKeys are literal isPermittedResource("...") arguments in the bundle permission expression.',
+        'conditionalFlags are one-letter bundle guards outside e("...") (e.g. beta preference / prematch flavor); server-side values remain runtime.',
+        'logs/activity uses custom expression "n"; ticket-writer/line-sets/translations menu entries use "!0" while their permission keys are tracked separately.',
+      ],
+    };
+  }
+
+  if (include('components')) {
+    report.components = {
+      count: MANAGER_TOOLS_COMPONENTS.length,
+      moduleCount: MANAGER_TOOLS_COMPONENTS.reduce((sum, c) => sum + c.modules.length, 0),
+      components: MANAGER_TOOLS_COMPONENTS,
+    };
+  }
+
+  if (include('inventory')) {
+    report.inventory = {
+      staticCounts: MANAGER_TOOLS_BUNDLE_PROVENANCE.staticCounts,
+      apiEndpoints: MANAGER_TOOLS_API_ENDPOINTS,
+      ajaxActions: MANAGER_TOOLS_AJAX_ACTIONS,
+      routeCount: MANAGER_TOOLS_ROUTES.length,
+      componentCount: MANAGER_TOOLS_COMPONENTS.length,
+      permissionKeyCount: MANAGER_TOOLS_PERMISSION_KEYS.length,
+      featureGateCount: MANAGER_TOOLS_FEATURE_GATES.length,
+      note: 'ajaxActions is a curated list; localized/placeholder action labels from the bundle are excluded.',
     };
   }
 
@@ -834,6 +1616,9 @@ export function buildManagerToolsContractReport(
       ],
       ...(options.wagerId !== undefined
         ? { wagerId: classifyManagerToolsWagerIdLookup(options.wagerId) }
+        : {}),
+      ...(options.wagerIds !== undefined
+        ? { wagerIds: classifyManagerToolsWagerIds(options.wagerIds) }
         : {}),
     };
   }

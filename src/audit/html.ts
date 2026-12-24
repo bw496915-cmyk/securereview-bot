@@ -7076,25 +7076,27 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     '</section>',
 
     '<section id="clv"><h2>CLV and price movement</h2>',
-    '<p class="muted">' +
-      (clvReport
-        ? 'Price snapshots: ' +
-          clvReport.summary.snapshots +
-          ' · matched legs: ' +
-          clvReport.summary.matchedLegs +
-          ' / ' +
-          clvReport.summary.legsConsidered +
-          ' (' +
-          htmlEscape(percent(clvReport.summary.coverageRate)) +
-          ') · average CLV: ' +
-          htmlEscape(percent(clvReport.summary.averageClv)) +
-          ' · positive CLV rate: ' +
-          htmlEscape(percent(clvReport.summary.positiveClvRate)) +
-          ' · implied-probability fallback rows: ' +
-          clvReport.summary.impliedFallbackRows +
-          '.'
-        : 'No CLV report.') +
-      '</p>',
+    clvReport && clvReport.summary.snapshots === 0
+      ? '<p class="section-desc"><b>CLV unavailable:</b> no price snapshots were supplied. Add <code>price-snapshots.json</code> (or event logs, from which snapshots can be derived) to populate closing-line CLV and coverage. The table below is an opening-to-accepted price-movement proxy, not closing-line CLV.</p>'
+      : '<p class="muted">' +
+        (clvReport
+          ? 'Price snapshots: ' +
+            clvReport.summary.snapshots +
+            ' · matched legs: ' +
+            clvReport.summary.matchedLegs +
+            ' / ' +
+            clvReport.summary.legsConsidered +
+            ' (' +
+            htmlEscape(percent(clvReport.summary.coverageRate)) +
+            ') · average CLV: ' +
+            htmlEscape(percent(clvReport.summary.averageClv)) +
+            ' · positive CLV rate: ' +
+            htmlEscape(percent(clvReport.summary.positiveClvRate)) +
+            ' · implied-probability fallback rows: ' +
+            clvReport.summary.impliedFallbackRows +
+            '.'
+          : 'No CLV report.') +
+        '</p>',
     '<p class="muted">Price-movement proxy uses opening odds fVal and accepted odds fVal_new. It is not a true closing-line CLV measurement for live bets.</p>',
     renderTable(
       'tbl-price-movement',

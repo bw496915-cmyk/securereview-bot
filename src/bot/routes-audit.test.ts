@@ -226,4 +226,56 @@ describe('webapp.ts Bun.serve routing audit checklist (test.extend)', () => {
     expect(((await errRes.json()) as { error: string }).error).toBe('boom');
     expect(errRes.headers.get('access-control-allow-origin')).toBe('*');
   });
+
+  test('serves GET /api/data-inventory and GET /api/manager-tools/contract with API guard and 405 on POST', async ({
+    live,
+  }) => {
+    const authHeaders = { 'x-api-key': live.apiKey };
+
+    const invUnauth = await fetch(live.baseUrl + '/api/data-inventory');
+    expect(invUnauth.status).toBe(401);
+
+    const invPost = await fetch(live.baseUrl + '/api/data-inventory', {
+      method: 'POST',
+      headers: authHeaders,
+    });
+    expect(invPost.status).toBe(405);
+
+    const invRes = await fetch(live.baseUrl + '/api/data-inventory?includeSessions=true', {
+      headers: authHeaders,
+    });
+    expect(invRes.status).toBe(200);
+    const invJson = (await invRes.json()) as {
+      intake?: unknown[];
+      reports?: { exists: boolean };
+      freshness?: { coherent: boolean };
+      sessions?: unknown[];
+    };
+    expect(Array.isArray(invJson.intake)).toBe(true);
+    expect(typeof invJson.reports?.exists).toBe('boolean');
+    expect(typeof invJson.freshness?.coherent).toBe('boolean');
+    expect(Array.isArray(invJson.sessions)).toBe(true);
+
+    const mtUnauth = await fetch(live.baseUrl + '/api/manager-tools/contract');
+    expect(mtUnauth.status).toBe(401);
+
+    const mtPost = await fetch(live.baseUrl + '/api/manager-tools/contract', {
+      method: 'POST',
+      headers: authHeaders,
+    });
+    expect(mtPost.status).toBe(405);
+
+    const mtRes = await fetch(live.baseUrl + '/api/manager-tools/contract?topic=channels', {
+      headers: authHeaders,
+    });
+    expect(mtRes.status).toBe(200);
+    const mtJson = (await mtRes.json()) as {
+      contractVersion?: number;
+      version?: number;
+      channels?: Array<{ domain: string; channel: string }>;
+    };
+    expect(mtJson.contractVersion ?? mtJson.version).toBe(1);
+    expect(Array.isArray(mtJson.channels)).toBe(true);
+    expect(mtJson.channels?.length).toBeGreaterThanOrEqual(2);
+  });
 });

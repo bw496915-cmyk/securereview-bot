@@ -7,7 +7,7 @@
     <meta name="application-name" content="Securereview Audit Bot" />
     <meta
       name="description"
-      content="Live WebSocket status, audit bundle download, and brand surface console for Securereview Audit Bot."
+      content="Live WebSocket status, platform rollup, data inventory, Manager Tools contract, and MCP tool catalog for Securereview Audit Bot."
     />
     <meta name="theme-color" content="#141820" />
     <meta name="color-scheme" content="dark light" />
@@ -114,7 +114,7 @@
       }
       body {
         margin: 0;
-        padding: 28px;
+        padding: 24px;
         background: var(--bg);
         color: var(--text);
         font:
@@ -123,7 +123,7 @@
           sans-serif;
       }
       .wrap {
-        max-width: 860px;
+        max-width: 1120px;
         margin: 0 auto;
       }
       .card {
@@ -132,6 +132,19 @@
         border-radius: 14px;
         padding: 18px;
         margin-bottom: 14px;
+      }
+      .card-head {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
+      }
+      .card-title {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 700;
       }
       .row {
         display: flex;
@@ -148,32 +161,73 @@
         background: var(--surface-2);
         color: var(--text);
         border: 1px solid var(--border);
+        white-space: nowrap;
       }
       .pill[data-state] {
         color: var(--_state-fg);
         background: var(--_state-bg);
         border-color: var(--_state-border);
       }
-      .theme-toggle {
+      .theme-toggle,
+      .action-btn {
         appearance: none;
-        margin-left: auto;
         background: var(--surface-2);
         border: 1px solid var(--border);
         color: var(--text);
-        border-radius: 999px;
-        padding: 5px 11px;
-        font-size: 12px;
+        border-radius: 8px;
+        padding: 6px 12px;
+        font-size: 12.5px;
         font-weight: 600;
         cursor: pointer;
         white-space: nowrap;
       }
-      .theme-toggle:hover {
+      .theme-toggle {
+        margin-left: auto;
+        border-radius: 999px;
+        padding: 5px 11px;
+        font-size: 12px;
+      }
+      .theme-toggle:hover,
+      .action-btn:hover {
         border-color: var(--accent);
         color: var(--accent);
       }
-      .theme-toggle:focus-visible {
+      .theme-toggle:focus-visible,
+      .action-btn:focus-visible,
+      .key-input:focus-visible {
         outline: 2px solid var(--accent);
         outline-offset: 2px;
+      }
+      .auth-bar {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border);
+      }
+      .key-input {
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        color: var(--text);
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 12.5px;
+        min-width: 210px;
+      }
+      .hint {
+        color: var(--muted);
+        font-size: 12.5px;
+        margin: 0;
+      }
+      .notice {
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 12px;
+        color: var(--muted);
+        font-size: 13px;
       }
       a.btn {
         display: inline-block;
@@ -189,6 +243,68 @@
       a.btn:hover {
         border-color: var(--accent);
       }
+      .table-wrap {
+        width: 100%;
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--border);
+        white-space: nowrap;
+      }
+      th {
+        color: var(--muted);
+        font-weight: 600;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+      td.num,
+      th.num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      tr.is-subtotal td {
+        background: var(--surface-2);
+        font-weight: 600;
+      }
+      tr.is-total td {
+        background: var(--surface-2);
+        font-weight: 700;
+        border-top: 2px solid var(--border);
+      }
+      .tool-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 10px;
+      }
+      .tool-item {
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 12px;
+      }
+      .tool-name {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px;
+        font-weight: 700;
+        color: var(--accent);
+        margin-bottom: 4px;
+        word-break: break-word;
+      }
+      .tool-desc {
+        font-size: 12px;
+        color: var(--muted);
+        line-height: 1.4;
+        margin: 0;
+      }
       pre {
         background: var(--surface-2);
         border: 1px solid var(--border);
@@ -197,6 +313,13 @@
         overflow-x: auto;
         font-size: 12px;
         color: var(--text);
+        margin: 0;
+      }
+      .warn-list {
+        margin: 10px 0 0;
+        padding-left: 18px;
+        color: var(--warn-fg);
+        font-size: 12.5px;
       }
       @media (max-width: 640px) {
         body {
@@ -204,6 +327,10 @@
         }
         .theme-toggle {
           margin-left: 0;
+        }
+        .key-input {
+          min-width: 0;
+          width: 100%;
         }
       }
     </style>
@@ -215,6 +342,7 @@
           <h1 style="margin: 0; font-size: 22px">Securereview Live Status</h1>
           <span class="pill" data-state="muted" id="ws-badge">Connecting…</span>
           <span class="pill" data-state="info" id="env-badge">Bun 1.5 HTML Route</span>
+          <span class="pill" data-state="muted" id="data-badge">Loading panels…</span>
           <button
             type="button"
             class="theme-toggle"
@@ -227,9 +355,8 @@
           </button>
         </div>
         <p style="color: var(--muted); margin: 8px 0 12px">
-          Served via native Bun 1.5 HTML import (<code
-            >import statusPage from './status-page.html'</code
-          >) with automatic TS/CSS bundling and production minification.
+          Live ops console for Buckeye platform rollups, data intake &amp; snapshot freshness,
+          LinePros Manager Tools contract, and the <code>audit-bot</code> MCP catalog.
         </p>
         <div class="row">
           <a class="btn" href="/">Mini App</a>
@@ -237,7 +364,67 @@
           <a class="btn" href="/reports/latest.zip">Download ZIP Bundle</a>
           <a class="btn" href="/brand/showcase">Brand Showcase</a>
         </div>
+        <div class="auth-bar">
+          <label for="api-key-input" class="hint">API key (session only):</label>
+          <input
+            id="api-key-input"
+            class="key-input"
+            type="password"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Optional X-API-Key"
+          />
+          <button type="button" class="action-btn" id="save-key-btn">Apply &amp; Refresh</button>
+          <button type="button" class="action-btn" id="clear-key-btn">Clear Key</button>
+          <button type="button" class="action-btn" id="refresh-btn">Refresh Panels</button>
+          <span class="hint" id="auth-note">Uses same-origin session cookie or ?api_key=.</span>
+        </div>
       </div>
+
+      <section class="card" id="card-rollup">
+        <div class="card-head">
+          <h2 class="card-title">Platform Rollup (Buckeye: Ganchrow vs Fantasy402)</h2>
+          <div class="row" id="rollup-pills">
+            <span class="pill" data-state="muted">Loading…</span>
+          </div>
+        </div>
+        <div id="rollup-body" class="notice">Loading platform rollup…</div>
+      </section>
+
+      <section class="card" id="card-inventory">
+        <div class="card-head">
+          <h2 class="card-title">Data &amp; Report Inventory</h2>
+          <div class="row" id="inventory-pills">
+            <span class="pill" data-state="muted">Loading…</span>
+          </div>
+        </div>
+        <div id="inventory-body" class="notice">Loading data inventory…</div>
+      </section>
+
+      <section class="card" id="card-mt">
+        <div class="card-head">
+          <h2 class="card-title">Manager Tools Channels &amp; Contract</h2>
+          <div class="row" id="mt-pills">
+            <span class="pill" data-state="muted">Loading…</span>
+          </div>
+        </div>
+        <div id="mt-body" class="notice">Loading Manager Tools channels &amp; contract…</div>
+      </section>
+
+      <section class="card" id="card-mcp">
+        <div class="card-head">
+          <h2 class="card-title">MCP Tool Catalog (<code>audit-bot</code>)</h2>
+          <div class="row" id="mcp-pills">
+            <span class="pill" data-state="muted">Loading…</span>
+          </div>
+        </div>
+        <p class="hint" style="margin-bottom: 10px">
+          Antigravity stdio server: <code>audit-bot</code> →
+          <code>bun --cwd apps/my-app audit-mcp-server.ts</code>
+        </p>
+        <div id="mcp-body" class="notice">Loading MCP tool catalog…</div>
+      </section>
+
       <div class="card">
         <h2 style="margin: 0 0 8px; font-size: 16px">
           Live WebSocket (<code>/ws</code> + <code>ws.subscriptions</code>)

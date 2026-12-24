@@ -90,16 +90,50 @@ describe('Audit MCP JSON-RPC request handler', () => {
     });
   });
 
+  test('advertises and serves Manager Tools contract resources', async () => {
+    const store = await handlerInit();
+    const h = createAuditMcpRequestHandler({ getStore: () => store, env: {} });
+    const init = await h.handleMessage(rpc(20, 'initialize', { protocolVersion: '2025-11-25' }));
+    const caps = (init!.result as { capabilities: Record<string, unknown> }).capabilities;
+    expect(caps).toMatchObject({ resources: { listChanged: false } });
+
+    const listed = await h.handleMessage(rpc(21, 'resources/list', {}));
+    const resources = (listed!.result as { resources: Array<{ uri: string }> }).resources;
+    expect(resources.length).toBeGreaterThanOrEqual(10);
+    expect(resources.map((r) => r.uri)).toContain('linepros-manager-tools://contract');
+    expect(resources.map((r) => r.uri)).toContain('linepros-manager-tools://routes');
+
+    const read = await h.handleMessage(
+      rpc(22, 'resources/read', { uri: 'linepros-manager-tools://routes' }),
+    );
+    const contents = (read!.result as { contents: Array<{ mimeType: string; text: string }> })
+      .contents;
+    expect(contents[0]?.mimeType).toBe('application/json');
+    const parsed = JSON.parse(contents[0]?.text ?? '{}') as {
+      tool: string;
+      topic: string;
+      routes: { count: number };
+    };
+    expect(parsed).toMatchObject({ tool: 'manager_tools_contract', topic: 'routes' });
+    expect(parsed.routes.count).toBe(39);
+
+    const missing = await h.handleMessage(
+      rpc(23, 'resources/read', { uri: 'linepros-manager-tools://nope' }),
+    );
+    expect(missing).toMatchObject({ error: { code: -32602 } });
+  });
+
   test('lists and calls tools via MCP envelopes, returning structuredContent and isError on failures', async () => {
     const store = await handlerInit();
     const h = createAuditMcpRequestHandler({ getStore: () => store, env: {} });
 
     const listed = await h.handleMessage(rpc(10, 'tools/list', {}));
     const tools = (listed!.result as { tools: unknown[] }).tools;
-    expect(tools).toHaveLength(15);
+    expect(tools).toHaveLength(16);
     expect((tools as Array<{ name: string }>).map((t) => t.name)).toContain(
       'manager_tools_contract',
     );
+    expect((tools as Array<{ name: string }>).map((t) => t.name)).toContain('data_inventory');
 
     const called = await h.handleMessage(
       rpc(11, 'tools/call', {

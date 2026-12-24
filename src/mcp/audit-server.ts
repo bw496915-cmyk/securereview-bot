@@ -4,6 +4,10 @@ import type { Readable, Writable } from 'node:stream';
 
 import { AUDIT_TOOL_DEFINITIONS } from '../audit/audit-tool-definitions.ts';
 import { callAuditTool } from '../audit/audit-tools.ts';
+import {
+  buildManagerToolsContractReport,
+  type ManagerToolsContractTopic,
+} from '../audit/manager-tools-contract.ts';
 import { routeBotMessage } from '../bot/audit-handlers.ts';
 import { type AuditBotStore, loadAuditBotStore } from '../bot/store.ts';
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
@@ -27,10 +31,97 @@ export const AUDIT_MCP_SERVER_INSTRUCTIONS = [
   'audit_policy for policy presets, custom tier/sample thresholds, and customer tier-change simulation;',
   'lookalikes (required domain gslive|gsbuilder) for domain-separated sharp lookalikes, pattern variants, ring exclusion, and attributions;',
   'manager_tools_session for LinePros Manager Tools (LinePros Live plive/plive.sportswidgets.pro, LinePros Props & SGP ppm/ppm.sportswidgets.pro): status, check (checkSession), probe, live_meta, permissions (nested path evaluation), registry, profiles, apply_plan;',
-  'manager_tools_contract for the verified static Manager Tools contract: channel map, signin/session schema, header seams (never echo x-gsid with GSID cookie), nested permission semantics, wager/bet ID lookup rules, API versioning, and bundle provenance;',
+  'manager_tools_contract for the verified static Manager Tools contract: channel map, signin/session schema, header seams (never echo x-gsid with GSID cookie), nested permission semantics + 32 feature gates, 39-route permission matrix, 21-component inventory, wager/bet ID lookup rules with batch classification, API versioning, and bundle provenance;',
+  'data_inventory for intake directory counts/sizes, latest report snapshot freshness/skew, Buckeye platform rollup, and safe Manager Tools session readiness (no secrets);',
   'and telegram_command to run any read-only Telegram bot slash command through the real bot router.',
+  'MCP resources also expose the contract as JSON under linepros-manager-tools://{contract,channels,session,headers,permissions,routes,components,id-lookup,versioning,inventory,provenance}.',
   'All tools are read-only. Never assume live feed timestamps without checking loadedAt/asOf freshness. Report channel names as LinePros Live and LinePros Props & SGP (gslive/gsbuilder are internal domain ids).',
 ].join(' ');
+
+const RESOURCE_TOPICS: readonly {
+  uri: string;
+  name: string;
+  description: string;
+  topic: ManagerToolsContractTopic;
+}[] = [
+  {
+    uri: 'linepros-manager-tools://contract',
+    name: 'LinePros Manager Tools full contract',
+    description: 'Verified Manager Tools contract report (all topics, JSON).',
+    topic: 'all',
+  },
+  {
+    uri: 'linepros-manager-tools://channels',
+    name: 'LinePros Manager Tools channels',
+    description: 'Canonical channel labels, hosts, flavors, aliases and theme rule.',
+    topic: 'channels',
+  },
+  {
+    uri: 'linepros-manager-tools://session',
+    name: 'LinePros Manager Tools session schema',
+    description: 'Signin/checkSession response fields, envelope and local persistence rules.',
+    topic: 'session',
+  },
+  {
+    uri: 'linepros-manager-tools://headers',
+    name: 'LinePros Manager Tools header seams',
+    description: 'Frontend axios vs host requestor vs MCP header/cookie rules.',
+    topic: 'headers',
+  },
+  {
+    uri: 'linepros-manager-tools://permissions',
+    name: 'LinePros Manager Tools permissions',
+    description: 'Nested permission traversal, 41 known keys and feature gate presets.',
+    topic: 'permissions',
+  },
+  {
+    uri: 'linepros-manager-tools://routes',
+    name: 'LinePros Manager Tools route matrix',
+    description: '39 menu routes with permission keys and bundle expressions.',
+    topic: 'routes',
+  },
+  {
+    uri: 'linepros-manager-tools://components',
+    name: 'LinePros Manager Tools component inventory',
+    description: '21 html-importer components with modules, endpoints and actions.',
+    topic: 'components',
+  },
+  {
+    uri: 'linepros-manager-tools://id-lookup',
+    name: 'LinePros Manager Tools ID lookup rules',
+    description: 'Find Player (beta) ID length/INT32 rules and bulk grading parser.',
+    topic: 'id_lookup',
+  },
+  {
+    uri: 'linepros-manager-tools://versioning',
+    name: 'LinePros Manager Tools API versioning',
+    description: 'v3 auth-only endpoints, module-versioned paths, unversioned CRUD, ajax.php.',
+    topic: 'versioning',
+  },
+  {
+    uri: 'linepros-manager-tools://inventory',
+    name: 'LinePros Manager Tools static inventory',
+    description: 'Static counts, API endpoints and curated ajax.php action list.',
+    topic: 'inventory',
+  },
+  {
+    uri: 'linepros-manager-tools://provenance',
+    name: 'LinePros Manager Tools bundle provenance',
+    description: 'Latest entry hash/chunks, static counts and audit workspace artifacts.',
+    topic: 'provenance',
+  },
+];
+
+export const AUDIT_MCP_RESOURCES = RESOURCE_TOPICS.map(({ uri, name, description }) => ({
+  uri,
+  name,
+  description,
+  mimeType: 'application/json',
+}));
+
+const RESOURCE_TOPIC_BY_URI: ReadonlyMap<string, ManagerToolsContractTopic> = new Map(
+  RESOURCE_TOPICS.map((r) => [r.uri, r.topic]),
+);
 
 export interface AuditMcpServerOptions {
   outDir?: string;
@@ -128,7 +219,10 @@ export function createAuditMcpRequestHandler(options: AuditMcpServerOptions = {}
           typeof params.protocolVersion === 'string' ? params.protocolVersion : '2025-03-26';
         return okResponse(id, {
           protocolVersion: clientProtocol,
-          capabilities: { tools: { listChanged: false } },
+          capabilities: {
+            tools: { listChanged: false },
+            resources: { listChanged: false },
+          },
           serverInfo: AUDIT_MCP_SERVER_INFO,
           instructions: AUDIT_MCP_SERVER_INSTRUCTIONS,
         });
@@ -140,6 +234,25 @@ export function createAuditMcpRequestHandler(options: AuditMcpServerOptions = {}
         return errorResponse(id, -32601, 'Method not found: server/discover');
       case 'tools/list':
         return okResponse(id, { tools: AUDIT_TOOL_DEFINITIONS });
+      case 'resources/list':
+        return okResponse(id, { resources: AUDIT_MCP_RESOURCES });
+      case 'resources/read': {
+        const uri = typeof params.uri === 'string' ? params.uri : '';
+        const topic = RESOURCE_TOPIC_BY_URI.get(uri);
+        if (!topic) {
+          return errorResponse(id, -32602, `Unknown resource: ${uri || '(missing uri)'}`);
+        }
+        const report = buildManagerToolsContractReport({ topic });
+        return okResponse(id, {
+          contents: [
+            {
+              uri,
+              mimeType: 'application/json',
+              text: JSON.stringify(report, null, 2),
+            },
+          ],
+        });
+      }
       case 'tools/call': {
         const name = typeof params.name === 'string' ? params.name : '';
         if (!name)

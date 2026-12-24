@@ -1,0 +1,105 @@
+import { resolve } from 'node:path';
+
+import { buildDataInventory, type DataInventoryReport } from '../audit/data-inventory.ts';
+import type { AuditBotStore } from '../bot/store.ts';
+import {
+  getManagerToolsAuthStatusAsync,
+  type ManagerToolsAuthStatus,
+} from '../mcp/manager-tools-session.ts';
+import type { McpEnv } from '../mcp/types.ts';
+import { optBool, optInt, optNum } from './shared.ts';
+
+export interface DataInventorySessionSummary {
+  readonly domain: ManagerToolsAuthStatus['domain'];
+  readonly channel: ManagerToolsAuthStatus['channel'];
+  readonly host: ManagerToolsAuthStatus['host'];
+  readonly status: ManagerToolsAuthStatus['status'];
+  readonly authMode: ManagerToolsAuthStatus['authMode'];
+  readonly hasCredentials: boolean;
+  readonly hasStoredSession: boolean;
+  readonly partner: string | null;
+  readonly hasPermissions: boolean;
+  readonly permissionCount: number | null;
+  readonly hasLineSetObfuscated: boolean;
+  readonly marketsFilterBySportSports: number | null;
+  readonly sessionUpdatedAt: string | null;
+}
+
+export interface DataInventoryToolResult extends DataInventoryReport {
+  readonly sessions: DataInventorySessionSummary[] | null;
+}
+
+export interface DataInventoryQueryOptions {
+  readonly mcpEnv?: McpEnv;
+  readonly rootDir?: string;
+  readonly dataDir?: string;
+  readonly reportsDir?: string;
+  readonly nowMs?: number;
+}
+
+function summarizeSessionStatus(status: ManagerToolsAuthStatus): DataInventorySessionSummary {
+  return {
+    domain: status.domain,
+    channel: status.channel,
+    host: status.host,
+    status: status.status,
+    authMode: status.authMode,
+    hasCredentials: status.hasCredentials,
+    hasStoredSession: status.hasStoredSession,
+    partner: status.partner,
+    hasPermissions: status.hasPermissions,
+    permissionCount: status.permissionCount,
+    hasLineSetObfuscated: status.hasLineSetObfuscated,
+    marketsFilterBySportSports: status.marketsFilterBySportSports,
+    sessionUpdatedAt: status.sessionUpdatedAt,
+  };
+}
+
+/**
+ * Read-only MCP/CLI/API query for intake directory inventory, report snapshot freshness,
+ * optional Buckeye platform rollup, and Manager Tools session readiness (no secrets).
+ */
+export async function queryDataInventory(
+  store: AuditBotStore,
+  input: Record<string, unknown> = {},
+  options: DataInventoryQueryOptions = {},
+): Promise<DataInventoryToolResult> {
+  const includeRollup = optBool(input, 'includeRollup', true);
+  const includeSessions = optBool(input, 'includeSessions', true);
+  const staleAfterHours = optNum(input, 'staleAfterHours', 0.1, 720, 24) ?? 24;
+  const maxDepth = optInt(input, 'maxDepth', 1, 8, 4);
+
+  const rootDir = options.rootDir ? resolve(options.rootDir) : resolve(process.cwd());
+  const reportsDir = options.reportsDir
+    ? resolve(options.reportsDir)
+    : store.outDir
+      ? resolve(store.outDir)
+      : undefined;
+  const runSummary =
+    store.runSummary && Object.keys(store.runSummary).length > 0 ? store.runSummary : null;
+  const env = options.mcpEnv ?? process.env;
+
+  const [report, sessionStatuses] = await Promise.all([
+    buildDataInventory({
+      rootDir,
+      dataDir: options.dataDir,
+      reportsDir,
+      nowMs: options.nowMs,
+      staleAfterSec: Math.round(staleAfterHours * 3600),
+      maxDepth,
+      includeRollup,
+      runSummary,
+    }),
+    includeSessions
+      ? Promise.all([
+          getManagerToolsAuthStatusAsync('gslive', env),
+          getManagerToolsAuthStatusAsync('gsbuilder', env),
+        ])
+      : Promise.resolve(null),
+  ]);
+
+  return {
+    ...report,
+    sessions: sessionStatuses ? sessionStatuses.map(summarizeSessionStatus) : null,
+  };
+}

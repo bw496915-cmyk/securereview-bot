@@ -24,6 +24,7 @@ import {
   optInt,
   optNum,
   optStr,
+  optStringArray,
   str,
   toolPolicy,
 } from '../tools/shared.ts';
@@ -40,6 +41,7 @@ import { queryLookalikesTool } from './lookalikes-tool.ts';
 import type { IncludeLookalikesOptions } from './lookalikes-tool.ts';
 import {
   countManagerToolsPermissions,
+  evaluateManagerToolsFeatureAccess,
   evaluateManagerToolsPermission,
   formatManagerToolsChannelLabel,
   MANAGER_TOOLS_PERMISSION_KEYS,
@@ -1248,12 +1250,14 @@ export async function queryManagerToolsSession(
   }
   if (action === 'permissions') {
     const permissionKey = optStr(input, 'permissionKey', 200);
+    const permissionKeys = optStringArray(input, 'permissionKeys', 50, 200);
+    const requestedKeys = [...(permissionKey ? [permissionKey] : []), ...(permissionKeys ?? [])];
     const stored = await readAllStoredManagerToolsSessions(env);
     const results = domains.map((domain) => {
       const session = stored[domain] ?? null;
       const permissions = session?.permissions;
       const channel = formatManagerToolsChannelLabel(domain);
-      if (!session || !permissions) {
+      if (!session || permissions === undefined) {
         return {
           domain,
           channel,
@@ -1268,6 +1272,12 @@ export async function queryManagerToolsSession(
                 note: 'Run manager_tools_session action=check (or probe with sign-in credentials) to capture the signin payload permissions object.',
               }
             : null,
+          evaluations: requestedKeys.map((key) => ({
+            key,
+            allowed: null,
+            reason: session ? 'no-captured-permissions' : 'no-stored-session',
+          })),
+          featureAccess: null,
           allowedKeys: [],
         };
       }
@@ -1280,6 +1290,8 @@ export async function queryManagerToolsSession(
         evaluation: permissionKey
           ? evaluateManagerToolsPermission(permissions, permissionKey)
           : null,
+        evaluations: requestedKeys.map((key) => evaluateManagerToolsPermission(permissions, key)),
+        featureAccess: evaluateManagerToolsFeatureAccess(permissions),
         allowedKeys: MANAGER_TOOLS_PERMISSION_KEYS.filter(
           (key) => evaluateManagerToolsPermission(permissions, key).allowed,
         ),
@@ -1288,10 +1300,11 @@ export async function queryManagerToolsSession(
     return {
       action,
       permissionKey: permissionKey ?? null,
-      ...(permissionKey
+      permissionKeys: permissionKeys ?? null,
+      ...(requestedKeys.length > 0
         ? {}
         : {
-            note: 'Pass permissionKey (e.g. "users/find-user") to evaluate one path; allowedKeys lists all known permission keys granted by the cached session.',
+            note: 'Pass permissionKey or permissionKeys (e.g. ["users/find-user","events/last-bets"]) to evaluate paths; featureAccess maps admin capability presets, and allowedKeys lists all 41 known keys granted by the cached session.',
           }),
       results,
     };

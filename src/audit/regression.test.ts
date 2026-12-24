@@ -162,6 +162,31 @@ describe('loader and export contract', () => {
     expect(loaded.files.bundles).toEqual([]);
   });
 
+  test('infers report window from canonical bets-all wrapper while merging bet files', async () => {
+    const canonicalDir = await mkdtemp(join(tmpdir(), 'audit-canonical-'));
+    try {
+      await writeFile(
+        join(canonicalDir, 'bets-all-118-log.json'),
+        JSON.stringify({ from: 100, to: 200, r: { bets: [makeTicket(1, true)] } }),
+      );
+      await writeFile(
+        join(canonicalDir, 'bets-pre7-118-log.json'),
+        JSON.stringify({ from: 50, to: 99, r: { bets: [makeTicket(2, true)] } }),
+      );
+      await writeFile(
+        join(canonicalDir, 'events-wide-118.json'),
+        JSON.stringify([{ eventId: 'E1', sport: 'Soccer', league: 'Test League' }]),
+      );
+
+      const loaded = await loadInput(canonicalDir);
+      expect(loaded.files.bets).toEqual(['bets-all-118-log.json', 'bets-pre7-118-log.json']);
+      expect(loaded.rawBets).toHaveLength(2);
+      expect(loaded.source).toEqual({ fromUnix: 100, toUnix: 200 });
+    } finally {
+      await rm(canonicalDir, { recursive: true, force: true });
+    }
+  });
+
   test('loads a single collector bundle', async () => {
     const loaded = await loadInput(bundleDir);
     expect(loaded.rawBets).toHaveLength(20);

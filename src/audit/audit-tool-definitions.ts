@@ -1016,6 +1016,13 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
           description:
             'Optional permission path for action=permissions, e.g. "users/find-user" (split on "/" and traversed as a nested object).',
         },
+        permissionKeys: {
+          type: 'array',
+          maxItems: 50,
+          items: { type: 'string', maxLength: 200 },
+          description:
+            'Optional batch permission paths for action=permissions; returns per-key evaluations plus featureAccess capability presets.',
+        },
         limit: LIMIT_PROP(25, 200),
       },
       [],
@@ -1031,7 +1038,7 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
   {
     name: 'manager_tools_contract',
     description:
-      'Read-only verified contract for LinePros Manager Tools (LinePros Live plive.sportswidgets.pro / LinePros Props & SGP ppm.sportswidgets.pro): channel/domain mapping (canonical labels + legacy internal ids), signin/session response schema (ganchrowSessionId, nested kebab-case permissions, partner, FLAVOR, lineSetObfuscated, marketsFilterBySport, tickerUrl, agentName), header seams (frontend bundle has no x-gsid; host requestor sends x-gs-session; MCP rotates x-gs-session/x-pfeed and must never echo x-gsid with a GSID cookie), nested permission path evaluation, wager/bet ID lookup rules (/^\\d{4,15}$/, > 2147483647 => betGroupId only), API versioning layers, and latest static bundle provenance. Optionally evaluates permissionKey against cached session permissions or classifies wagerId.',
+      'Read-only verified contract for LinePros Manager Tools (LinePros Live plive.sportswidgets.pro / LinePros Props & SGP ppm.sportswidgets.pro): channel/domain mapping (canonical labels + legacy internal ids), signin/session response schema (ganchrowSessionId, nested kebab-case permissions, partner, FLAVOR, lineSetObfuscated, marketsFilterBySport, tickerUrl, agentName), header seams (frontend bundle has no x-gsid; host requestor sends x-gs-session; MCP rotates x-gs-session/x-pfeed and must never echo x-gsid with a GSID cookie), nested permission path evaluation + 32 admin feature gates, 39-route permission matrix, 21-component inventory, wager/bet ID lookup rules (/^\\d{4,15}$/, > 2147483647 => betGroupId only) with batch digit-length distribution, API versioning layers, and latest static bundle provenance. Optionally evaluates permissionKey/permissionKeys against cached session permissions or classifies wagerId/wagerIds.',
     inputSchema: objSchema(
       {
         topic: {
@@ -1042,8 +1049,11 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
             'session',
             'headers',
             'permissions',
+            'routes',
+            'components',
             'id_lookup',
             'versioning',
+            'inventory',
             'provenance',
           ],
           default: 'all',
@@ -1062,10 +1072,24 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
           description:
             'Optional permission path to evaluate against stored session permissions, e.g. "users/find-user".',
         },
+        permissionKeys: {
+          type: 'array',
+          maxItems: 50,
+          items: { type: 'string', maxLength: 200 },
+          description:
+            'Optional batch of permission paths to evaluate against stored session permissions.',
+        },
         wagerId: {
           type: 'string',
           maxLength: 60,
           description: 'Optional wager/bet ID to classify under Find Player (beta) lookup rules.',
+        },
+        wagerIds: {
+          type: 'array',
+          maxItems: 100,
+          items: { type: 'string', maxLength: 60 },
+          description:
+            'Optional batch of wager/bet IDs to classify with digit-length and INT32-threshold distribution.',
         },
       },
       [],
@@ -1099,6 +1123,49 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
     }),
     annotations: {
       title: 'Codebase Branding, Function Conflict & Slow-Pattern Insights',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'data_inventory',
+    description:
+      'Read-only data management & report inventory across intake directories (data/gslive, data/ppm, data/fantasy402, data/brand), latest report artifacts (reports/audit/latest), snapshot freshness/skew, optional Buckeye platform rollup, and safe Manager Tools session readiness metadata (never exposes cookies, tokens, session IDs, or passwords).',
+    inputSchema: objSchema(
+      {
+        includeRollup: {
+          type: 'boolean',
+          default: true,
+          description:
+            'Include Buckeye platform rollup derived from run_summary.json (default true).',
+        },
+        includeSessions: {
+          type: 'boolean',
+          default: true,
+          description: 'Include safe Manager Tools session readiness summaries (default true).',
+        },
+        staleAfterHours: {
+          type: 'number',
+          minimum: 0.1,
+          maximum: 720,
+          default: 24,
+          description:
+            'Mark directories stale when newest file exceeds this age in hours (default 24).',
+        },
+        maxDepth: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 8,
+          default: 4,
+          description: 'Maximum recursive scan depth inside each directory (default 4, range 1-8).',
+        },
+      },
+      [],
+    ),
+    annotations: {
+      title: 'Data Intake & Report Snapshot Inventory',
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,

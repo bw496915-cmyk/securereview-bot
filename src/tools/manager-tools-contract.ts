@@ -6,7 +6,7 @@ import {
 } from '../audit/manager-tools-contract.ts';
 import { readAllStoredManagerToolsSessions } from '../mcp/manager-tools-session.ts';
 import type { McpEnv } from '../mcp/types.ts';
-import { optEnum, optStr } from './shared.ts';
+import { optEnum, optStr, optStringArray } from './shared.ts';
 import { AuditToolInputError } from './types.ts';
 
 export interface ManagerToolsContractQueryOptions {
@@ -16,7 +16,7 @@ export interface ManagerToolsContractQueryOptions {
 /**
  * Read-only MCP/CLI query for the verified LinePros Manager Tools contract.
  * Static contract data comes from `src/audit/manager-tools-contract.ts`; optional
- * `permissionKey` evaluation uses permissions cached from the local session file.
+ * permission evaluation uses permissions cached from the local session file.
  */
 export async function queryManagerToolsContract(
   input: Record<string, unknown> = {},
@@ -36,14 +36,18 @@ export async function queryManagerToolsContract(
     );
   }
   const permissionKey = optStr(input, 'permissionKey', 200);
+  const permissionKeys = optStringArray(input, 'permissionKeys', 50, 200);
   const wagerId = optStr(input, 'wagerId', 60);
+  const wagerIds = optStringArray(input, 'wagerIds', 100, 60);
   const env = options.mcpEnv ?? process.env;
-  const stored = permissionKey ? await readAllStoredManagerToolsSessions(env) : {};
+  const stored = await readAllStoredManagerToolsSessions(env);
   return buildManagerToolsContractReport({
     topic,
     domain: domainScope,
     permissionKey,
+    permissionKeys,
     wagerId,
+    wagerIds,
     storedSessions: {
       gslive: stored.gslive ?? null,
       gsbuilder: stored.gsbuilder ?? null,

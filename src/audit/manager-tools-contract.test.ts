@@ -4,13 +4,21 @@ import { callAuditTool } from './audit-tools.ts';
 import {
   buildManagerToolsContractReport,
   classifyManagerToolsWagerIdLookup,
+  classifyManagerToolsWagerIds,
   CONTRACT_VERSION,
   countManagerToolsPermissions,
+  evaluateManagerToolsFeatureAccess,
   evaluateManagerToolsPermission,
   extractManagerToolsSessionFields,
   getManagerToolsChannelContract,
+  MANAGER_TOOLS_AJAX_ACTIONS,
+  MANAGER_TOOLS_API_ENDPOINTS,
   MANAGER_TOOLS_BUNDLE_PROVENANCE,
+  MANAGER_TOOLS_COMPONENTS,
+  MANAGER_TOOLS_CONTRACT_TOPICS,
+  MANAGER_TOOLS_FEATURE_GATES,
   MANAGER_TOOLS_PERMISSION_KEYS,
+  MANAGER_TOOLS_ROUTES,
   MANAGER_TOOLS_SESSION_FIELDS,
   parseManagerToolsBulkGradingId,
   resolveManagerToolsDomain,
@@ -235,5 +243,124 @@ describe('manager-tools contract report & session parsing', () => {
     expect(result.channelsInScope).toEqual(['LinePros Props & SGP']);
     expect(result.idLookup).toBeTruthy();
     expect(result.headers).toBeUndefined();
+  });
+});
+
+describe('manager-tools feature gates, inventory & batch helpers', () => {
+  test('maps admin capability presets to nested permissions', () => {
+    expect(MANAGER_TOOLS_FEATURE_GATES.length).toBeGreaterThanOrEqual(30);
+    const access = evaluateManagerToolsFeatureAccess({
+      users: { 'find-user': true },
+      events: { 'last-bets': 1 },
+      reports: { 'summary-report': '1' },
+    });
+    expect(access.find_player).toBe(true);
+    expect(access.last_bets).toBe(true);
+    expect(access.summary_report).toBe(true);
+    expect(access.live_events).toBe(false);
+    expect(access.ticket_writer).toBe(false);
+    expect(evaluateManagerToolsFeatureAccess({}).find_player).toBe(true);
+  });
+
+  test('classifies batches of wager IDs with digit-length and INT32 distribution', () => {
+    const batch = classifyManagerToolsWagerIds([
+      '1234',
+      '2147483648',
+      '123',
+      '1234567890123456',
+      'b00123',
+    ]);
+    expect(batch.summary).toMatchObject({
+      total: 5,
+      lookupCandidates: 2,
+      nonCandidates: 3,
+      groupOnly: 1,
+      betOrGroup: 1,
+      candidateDigitLengthCounts: { '4': 1, '10': 1 },
+    });
+    expect(batch.items[1]).toMatchObject({ exceedsInt32: true, queryKeys: ['betGroupId'] });
+  });
+
+  test('exposes route matrix, component inventory and static API inventory', () => {
+    expect(MANAGER_TOOLS_ROUTES).toHaveLength(39);
+    expect(MANAGER_TOOLS_COMPONENTS).toHaveLength(21);
+    expect(MANAGER_TOOLS_COMPONENTS.reduce((n, c) => n + c.modules.length, 0)).toBe(57);
+    const beta = MANAGER_TOOLS_ROUTES.find((r) => r.route === 'users/find-beta');
+    expect(beta).toMatchObject({
+      permissionKeys: ['users/find-user'],
+      conditionalFlags: ['i'],
+    });
+    const activity = MANAGER_TOOLS_ROUTES.find((r) => r.route === 'logs/activity');
+    expect(activity?.conditionalFlags).toEqual(['n']);
+    const liveEvents = MANAGER_TOOLS_COMPONENTS.find((c) => c.name === 'liveEvents');
+    expect(liveEvents?.actions).toHaveLength(16);
+    expect(MANAGER_TOOLS_API_ENDPOINTS).toContain('/manager-tools/ajax.php');
+    expect(MANAGER_TOOLS_AJAX_ACTIONS).toContain('getBetReport');
+    expect(MANAGER_TOOLS_CONTRACT_TOPICS).toContain('routes');
+    expect(MANAGER_TOOLS_CONTRACT_TOPICS).toContain('inventory');
+  });
+
+  test('reports routes/components/inventory topics, batch permissions and featureAccess', async () => {
+    const routesReport = buildManagerToolsContractReport({ topic: 'routes' });
+    expect((routesReport.routes as { count: number }).count).toBe(39);
+    expect(routesReport.components).toBeUndefined();
+
+    const componentsReport = buildManagerToolsContractReport({ topic: 'components' });
+    expect(componentsReport.components).toMatchObject({ count: 21, moduleCount: 57 });
+
+    const inventoryReport = buildManagerToolsContractReport({ topic: 'inventory' });
+    const inventory = inventoryReport.inventory as {
+      apiEndpoints: string[];
+      ajaxActions: string[];
+      featureGateCount: number;
+    };
+    expect(inventory.apiEndpoints).toContain('/manager-tools/ajax.php');
+    expect(inventory.ajaxActions).toContain('changeBetResult');
+    expect(inventory.featureGateCount).toBe(MANAGER_TOOLS_FEATURE_GATES.length);
+
+    const permsReport = buildManagerToolsContractReport({
+      topic: 'permissions',
+      permissionKeys: ['users/find-user', 'events/last-bets'],
+      storedSessions: {
+        gslive: {
+          permissions: { users: { 'find-user': true }, events: { 'last-bets': '1' } },
+        },
+        gsbuilder: null,
+      },
+    });
+    const permissions = permsReport.permissions as {
+      permissionKeysEvaluation: Array<{ domain: string; key: string; allowed: boolean | null }>;
+      featureAccess: Array<{
+        domain: string;
+        available: boolean;
+        features: Record<string, boolean> | null;
+      }>;
+    };
+    const keyEvals = permissions.permissionKeysEvaluation;
+    expect(keyEvals).toHaveLength(4);
+    expect(
+      keyEvals.find((e) => e.domain === 'gslive' && e.key === 'users/find-user'),
+    ).toMatchObject({ allowed: true });
+    expect(
+      keyEvals.find((e) => e.domain === 'gslive' && e.key === 'events/last-bets'),
+    ).toMatchObject({ allowed: true });
+    expect(
+      keyEvals.find((e) => e.domain === 'gsbuilder' && e.key === 'users/find-user'),
+    ).toMatchObject({ allowed: null });
+    expect(permissions.featureAccess[0]).toMatchObject({ domain: 'gslive', available: true });
+    expect(permissions.featureAccess[0]?.features?.find_player).toBe(true);
+    expect(permissions.featureAccess[0]?.features?.live_events).toBe(false);
+    expect(permissions.featureAccess[1]).toMatchObject({
+      domain: 'gsbuilder',
+      available: false,
+      features: null,
+    });
+
+    const result = (await callAuditTool(
+      'manager_tools_contract',
+      { topic: 'id_lookup', wagerIds: ['1234', '2147483648', 'bad'] },
+      { store: {} as never, mcpEnv: {} },
+    )) as { idLookup: { wagerIds: { summary: { total: number; groupOnly: number } } } };
+    expect(result.idLookup.wagerIds.summary).toMatchObject({ total: 3, groupOnly: 1 });
   });
 });

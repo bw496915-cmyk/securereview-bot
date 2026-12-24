@@ -547,17 +547,32 @@ describe('manager-tools automated sign-in & session management', () => {
     const { queryManagerToolsSession } = await import('../audit/audit-tools.ts');
     const permissionsResult = await queryManagerToolsSession(
       {} as never,
-      { action: 'permissions', domain: 'plive', permissionKey: 'users/find-user' },
+      {
+        action: 'permissions',
+        domain: 'plive',
+        permissionKey: 'users/find-user',
+        permissionKeys: ['events/last-bets'],
+      },
       { mcpEnv: env },
     );
     const results = permissionsResult.results as Array<{
       domain: string;
       channel: string;
       evaluation: { allowed: boolean };
+      evaluations: Array<{ key: string; allowed: boolean }>;
+      featureAccess: Record<string, boolean>;
       allowedKeys: string[];
     }>;
     expect(results[0]).toMatchObject({ domain: 'gslive', channel: 'LinePros Live' });
     expect(results[0]?.evaluation.allowed).toBe(true);
+    expect(results[0]?.evaluations.find((entry) => entry.key === 'users/find-user')?.allowed).toBe(
+      true,
+    );
+    expect(results[0]?.evaluations.find((entry) => entry.key === 'events/last-bets')?.allowed).toBe(
+      false,
+    );
+    expect(results[0]?.featureAccess.find_player).toBe(true);
+    expect(results[0]?.featureAccess.live_events).toBe(false);
     expect(results[0]?.allowedKeys).toContain('users/find-user');
     expect(results[0]?.allowedKeys).not.toContain('users/missing');
   });

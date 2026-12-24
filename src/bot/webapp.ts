@@ -1231,6 +1231,10 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       const action = (url.searchParams.get('action') ?? 'status').trim().toLowerCase();
       const domain = (url.searchParams.get('domain') ?? 'all').trim().toLowerCase();
       const permissionKey = (url.searchParams.get('permissionKey') ?? '').trim();
+      const permissionKeys = (url.searchParams.get('permissionKeys') ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       const limitRaw = Number(url.searchParams.get('limit') ?? 25);
       const limit = Number.isFinite(limitRaw)
         ? Math.min(200, Math.max(1, Math.floor(limitRaw)))
@@ -1243,9 +1247,67 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
             domain,
             limit,
             ...(permissionKey ? { permissionKey } : {}),
+            ...(permissionKeys.length ? { permissionKeys } : {}),
           },
           { store, mcpEnv: options.mcpEnv, fetch: options.mcpFetch, routeBot: routeBotMessage },
         );
+        return json({ updatedAt: store.snapshotUpdatedAt, ...(result as Record<string, unknown>) });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (error instanceof AuditToolInputError) return json({ error: message }, 400);
+        return json({ error: message }, 500);
+      }
+    }
+
+    if (pathname === '/api/manager-tools/contract' && req.method === 'GET') {
+      const topic = (url.searchParams.get('topic') ?? 'all').trim().toLowerCase();
+      const domain = (url.searchParams.get('domain') ?? 'all').trim().toLowerCase();
+      const permissionKey = (url.searchParams.get('permissionKey') ?? '').trim();
+      const permissionKeys = (url.searchParams.get('permissionKeys') ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const wagerId = (url.searchParams.get('wagerId') ?? '').trim();
+      const wagerIds = (url.searchParams.get('wagerIds') ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      try {
+        const result = await callAuditTool(
+          'manager_tools_contract',
+          {
+            topic,
+            domain,
+            ...(permissionKey ? { permissionKey } : {}),
+            ...(permissionKeys.length ? { permissionKeys } : {}),
+            ...(wagerId ? { wagerId } : {}),
+            ...(wagerIds.length ? { wagerIds } : {}),
+          },
+          { store, mcpEnv: options.mcpEnv, fetch: options.mcpFetch, routeBot: routeBotMessage },
+        );
+        return json({ updatedAt: store.snapshotUpdatedAt, ...(result as Record<string, unknown>) });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (error instanceof AuditToolInputError) return json({ error: message }, 400);
+        return json({ error: message }, 500);
+      }
+    }
+
+    if (pathname === '/api/data-inventory' && req.method === 'GET') {
+      const staleParam = url.searchParams.get('staleAfterHours')?.trim();
+      const includeRollupParam = url.searchParams.get('includeRollup')?.trim();
+      const includeSessionsParam = url.searchParams.get('includeSessions')?.trim();
+      const toolInput: Record<string, unknown> = {};
+      if (staleParam) toolInput.staleAfterHours = Number(staleParam);
+      if (includeRollupParam) toolInput.includeRollup = includeRollupParam;
+      if (includeSessionsParam) toolInput.includeSessions = includeSessionsParam;
+      try {
+        const result = await callAuditTool('data_inventory', toolInput, {
+          store,
+          mcpEnv: options.mcpEnv,
+          fetch: options.mcpFetch,
+          routeBot: routeBotMessage,
+        });
         return json({ updatedAt: store.snapshotUpdatedAt, ...(result as Record<string, unknown>) });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -2325,7 +2387,9 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
     '/api/fantasy402': getOnly,
     '/api/winners': getOnly,
     '/api/slices': getOnly,
+    '/api/data-inventory': getOnly,
     '/api/manager-tools': getOnly,
+    '/api/manager-tools/contract': getOnly,
     '/api/lookalikes': getOnly,
     '/api/profiling': getOnly,
     '/api/customers': getOnly,

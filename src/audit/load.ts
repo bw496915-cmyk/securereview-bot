@@ -384,9 +384,10 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
     files
       .filter((file) => /^system-?players-.*\.json$/i.test(file))
       .sort((a, b) => a.localeCompare(b))[0];
-  const betFiles = files
+  const allBetFiles = files
     .filter((file) => /^bets-.*\.json$/i.test(file))
     .sort((a, b) => a.localeCompare(b));
+  const betFiles = allBetFiles;
 
   if (bundleFiles.length === 0 && betFiles.length === 0) {
     throw new Error(
@@ -536,12 +537,30 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
     });
   }
 
+  let inferredFromUnix: number | null = null;
+  let inferredToUnix: number | null = null;
+  let canonicalFromUnix: number | null = null;
+  let canonicalToUnix: number | null = null;
+
   for (const file of betFiles) {
     const path = join(dataDir, file);
     const { info, payload } = await Promise.allKeyed({
       info: stat(path),
       payload: Bun.file(path).json() as Promise<unknown>,
     });
+    if (isRecord(payload)) {
+      const canonical = /^bets-all(?:-.*)?\.json$/i.test(file);
+      if (typeof payload.from === 'number' && Number.isFinite(payload.from)) {
+        if (canonical) canonicalFromUnix = payload.from;
+        inferredFromUnix =
+          inferredFromUnix === null ? payload.from : Math.min(inferredFromUnix, payload.from);
+      }
+      if (typeof payload.to === 'number' && Number.isFinite(payload.to)) {
+        if (canonical) canonicalToUnix = payload.to;
+        inferredToUnix =
+          inferredToUnix === null ? payload.to : Math.max(inferredToUnix, payload.to);
+      }
+    }
     const rows = extractBets(payload, betDropCounter);
     const accepted = acceptRows(rows);
     betFileStats.push({
@@ -551,6 +570,18 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
       modifiedAt: info.mtime.toISOString(),
     });
   }
+
+  const resolvedSource: CollectorSource | null =
+    source !== null
+      ? source
+      : canonicalFromUnix !== null && canonicalToUnix !== null
+        ? { fromUnix: canonicalFromUnix, toUnix: canonicalToUnix }
+        : inferredFromUnix !== null || inferredToUnix !== null
+          ? {
+              ...(inferredFromUnix !== null ? { fromUnix: inferredFromUnix } : {}),
+              ...(inferredToUnix !== null ? { toUnix: inferredToUnix } : {}),
+            }
+          : null;
 
   const bundlePriceSnapshots =
     [...bundles].reverse().find((bundle) => bundle.priceSnapshots.length > 0)?.priceSnapshots ?? [];
@@ -585,7 +616,7 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
     eventsEvReport,
     summaryEvReport,
     reportErrors,
-    source,
+    source: resolvedSource,
     files: {
       bets: betFiles,
       events: eventsFile ?? bundleFiles[0] ?? 'bundle',

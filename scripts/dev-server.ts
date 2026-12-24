@@ -8,7 +8,7 @@ import {
   loadWatchlist,
   saveWatchlist,
 } from '../src/bot/store.ts';
-import { createMiniAppFetchHandler } from '../src/bot/webapp.ts';
+import { buildLocalSessionCookie, createMiniAppFetchHandler } from '../src/bot/webapp.ts';
 import { DASHBOARD_COMPILED_CSS } from '../src/core/compiled-css.generated.ts';
 import { buildBrandingShowcaseHtml } from './build-branding-showcase.ts';
 import { GENERATED_CSS_REL_PATH, renderCompiledCssModule } from './build-css.ts';
@@ -311,9 +311,29 @@ const devHandler = async (req: Request, server: Bun.Server<undefined>): Promise<
       url.pathname.endsWith('/') ||
       url.pathname.endsWith('.html') ||
       url.pathname === '/brand/showcase');
+  const accept = (req.headers.get('accept') ?? '').toLowerCase();
+  const isReportHtmlNavigation =
+    req.method === 'GET' &&
+    url.pathname.startsWith('/reports/') &&
+    (url.pathname.endsWith('.html') ||
+      accept.includes('text/html') ||
+      (req.headers.get('sec-fetch-mode') ?? '').toLowerCase() === 'navigate');
   let upstreamReq = req;
-  if (wantsHtml && req.headers.has('accept-encoding')) {
-    const reqHeaders = new Headers(req.headers);
+  if (isReportHtmlNavigation && apiKey) {
+    const sessionPair = buildLocalSessionCookie(apiKey).toString().split(';')[0]!;
+    const reqHeaders = new Headers(upstreamReq.headers);
+    const priorCookies = (reqHeaders.get('cookie') ?? '')
+      .split(';')
+      .map((part) => part.trim())
+      .filter((part) => part && !part.startsWith('miniapp_session='));
+    reqHeaders.set(
+      'cookie',
+      priorCookies.length > 0 ? priorCookies.join('; ') + '; ' + sessionPair : sessionPair,
+    );
+    upstreamReq = new Request(req.url, { method: req.method, headers: reqHeaders });
+  }
+  if (wantsHtml && upstreamReq.headers.has('accept-encoding')) {
+    const reqHeaders = new Headers(upstreamReq.headers);
     reqHeaders.delete('accept-encoding');
     upstreamReq = new Request(req.url, { method: req.method, headers: reqHeaders });
   }
@@ -338,6 +358,9 @@ const devHandler = async (req: Request, server: Bun.Server<undefined>): Promise<
   headers.delete('accept-ranges');
   headers.delete('etag');
   headers.set('cache-control', 'no-store');
+  if (isReportHtmlNavigation && apiKey) {
+    headers.append('set-cookie', buildLocalSessionCookie(apiKey).toString());
+  }
   patchDevCsp(headers);
   return new Response(html, { status: res.status, headers });
 };

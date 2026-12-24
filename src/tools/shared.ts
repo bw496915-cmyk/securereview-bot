@@ -23,6 +23,35 @@ export function optStr(
   return text || undefined;
 }
 
+export function optStringArray(
+  args: Record<string, unknown>,
+  key: string,
+  maxItems = 100,
+  maxLength = 200,
+): string[] | undefined {
+  const raw = args[key];
+  if (raw === undefined || raw === null) return undefined;
+  if (!Array.isArray(raw)) {
+    throw new AuditToolInputError(`"${key}" must be an array of strings`);
+  }
+  if (raw.length > maxItems) {
+    throw new AuditToolInputError(`"${key}" exceeds ${maxItems} items`);
+  }
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string' && typeof item !== 'number') {
+      throw new AuditToolInputError(`"${key}" entries must be strings`);
+    }
+    const text = String(item).trim();
+    if (!text) throw new AuditToolInputError(`"${key}" entries must be non-empty`);
+    if (text.length > maxLength) {
+      throw new AuditToolInputError(`"${key}" entry exceeds ${maxLength} characters`);
+    }
+    out.push(text);
+  }
+  return out;
+}
+
 export function optEnum(
   args: Record<string, unknown>,
   key: string,
