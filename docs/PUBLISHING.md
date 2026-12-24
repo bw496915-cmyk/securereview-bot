@@ -64,7 +64,9 @@ The mock registry was a local HTTP server that logged every request's `method`, 
    curl -sI -H "Authorization: token $GITHUB_TOKEN" https://api.github.com/user | grep -i '^x-oauth-scopes:'
    ```
 
-   It must contain `write:packages`.
+   It must contain `write:packages`. That is a **GitHub token scope** required by GitHub Packages
+   for publishing (a GitHub registry rule, not a Bun setting and not something the Bun docs
+   specify). Bun only handles the registry URL and token configuration.
 
    Alternatively use `.npmrc` credentials instead of bunfig/GITHUB_TOKEN:
 
