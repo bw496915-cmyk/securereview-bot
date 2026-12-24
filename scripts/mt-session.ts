@@ -1,4 +1,5 @@
 import {
+  checkManagerToolsSession,
   clearStoredManagerToolsSession,
   getManagerToolsAuthStatusAsync,
   type ManagerToolsDomain,
@@ -15,6 +16,7 @@ import {
  * Usage:
  *   bun scripts/mt-session.ts status [--domain=gslive|gsbuilder|all]
  *   bun scripts/mt-session.ts login  [--domain=gslive|gsbuilder|all]
+ *   bun scripts/mt-session.ts check  [--domain=gslive|gsbuilder|all]
  *   bun scripts/mt-session.ts probe  [--domain=gslive|gsbuilder|all]
  *   bun scripts/mt-session.ts logout [--domain=gslive|gsbuilder|all]
  */
@@ -39,6 +41,10 @@ if (action === 'status') {
   const results = await Promise.all(domains.map((d) => signInManagerTools(d)));
   console.log(JSON.stringify({ action, results }, null, 2));
   if (results.some((r) => !r.ok)) process.exit(1);
+} else if (action === 'check') {
+  const checks = await Promise.all(domains.map((d) => checkManagerToolsSession(d)));
+  console.log(JSON.stringify({ action, checks }, null, 2));
+  if (checks.some((c) => !c.authenticated)) process.exit(1);
 } else if (action === 'probe') {
   const probes = await Promise.all(
     domains.map((d) => probeManagerToolsSession(d, { autoRefresh: true })),
@@ -50,7 +56,7 @@ if (action === 'status') {
   console.log(JSON.stringify({ action: 'logout', cleared: domainArg }, null, 2));
 } else {
   console.error(
-    `Unknown action: ${action}\nUsage: bun scripts/mt-session.ts <status|login|probe|logout> [--domain=gslive|gsbuilder|all]`,
+    `Unknown action: ${action}\nUsage: bun scripts/mt-session.ts <status|login|check|probe|logout> [--domain=gslive|gsbuilder|all]`,
   );
   process.exit(1);
 }

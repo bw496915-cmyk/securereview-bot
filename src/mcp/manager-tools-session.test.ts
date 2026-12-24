@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
+  checkManagerToolsSession,
   clearStoredManagerToolsSession,
   ensureManagerToolsSession,
   fetchManagerToolsJson,
@@ -420,5 +421,81 @@ describe('manager-tools automated sign-in & session management', () => {
     });
     expect(res.ok).toBe(true);
     expect(sawXgsidWithCookie).toBe(false);
+  });
+
+  test('falls back x-gs-session to ganchrowSessionId matching JsModules requestor', async () => {
+    const sessionFile = await makeTempSessionFile();
+    const env = {
+      MANAGER_TOOLS_SESSION_FILE: sessionFile,
+      GSLIVE_MT_USERNAME: 'u',
+      GSLIVE_MT_PASSWORD: 'p',
+    };
+    const sentGsSessions: Array<string | null> = [];
+    const fakeFetch = asFetch((input, init) => {
+      if (urlOf(input).endsWith('/api/v3/manager-tools/signin/')) {
+        const headers = new Headers({ 'content-type': 'text/html; charset=UTF-8' });
+        headers.append('set-cookie', 'GSID=cookie-1; Path=/; HttpOnly');
+        return Promise.resolve(
+          new Response(JSON.stringify({ ganchrowSessionId: 'gs-sess-from-json', FLAVOR: 'live' }), {
+            status: 200,
+            headers,
+          }),
+        );
+      }
+      sentGsSessions.push(new Headers(init?.headers).get('x-gs-session'));
+      return Promise.resolve(
+        new Response('[{"id":"118"}]', {
+          status: 200,
+          headers: { 'content-type': 'text/html; charset=UTF-8' },
+        }),
+      );
+    });
+
+    const login = await signInManagerTools('gslive', { env, fetch: fakeFetch });
+    expect(login.ok).toBe(true);
+    const res = await fetchManagerToolsJson('gslive', '/manager-tools/partnerConfig/', {
+      env,
+      fetch: fakeFetch,
+    });
+    expect(res.ok).toBe(true);
+    expect(sentGsSessions).toEqual(['gs-sess-from-json']);
+  });
+
+  test('checkManagerToolsSession posts { checkSession: true } and handles valid & empty 200', async () => {
+    const sessionFile = await makeTempSessionFile();
+    const env = {
+      MANAGER_TOOLS_SESSION_FILE: sessionFile,
+      GSLIVE_MT_COOKIE: 'GSID=existing-cookie',
+    };
+    let sawBody: unknown = null;
+    const validFetch = asFetch(async (_input, init) => {
+      sawBody = JSON.parse(typeof init?.body === 'string' ? init.body : '{}');
+      await Promise.resolve();
+      return new Response(
+        JSON.stringify({
+          ganchrowSessionId: 'checked-sess',
+          FLAVOR: 'live',
+          tickerUrl: 'https://ganchrow.com/live-wager-server',
+        }),
+        { status: 200, headers: { 'content-type': 'text/html; charset=UTF-8' } },
+      );
+    });
+    const ok = await checkManagerToolsSession('gslive', { env, fetch: validFetch });
+    expect(sawBody).toEqual({ checkSession: true });
+    expect(ok.authenticated).toBe(true);
+    expect(ok.flavor).toBe('live');
+    expect(ok.accountRole).toBe('staff');
+    expect(ok.hasSessionId).toBe(true);
+    const stored = await readStoredManagerToolsSession('gslive', env);
+    expect(stored?.gsSession).toBe('checked-sess');
+
+    const emptyFetch = asFetch(() =>
+      Promise.resolve(
+        new Response('', { status: 200, headers: { 'content-type': 'text/html; charset=UTF-8' } }),
+      ),
+    );
+    const expired = await checkManagerToolsSession('gslive', { env, fetch: emptyFetch });
+    expect(expired.authenticated).toBe(false);
+    expect(expired.error).toContain('empty body');
   });
 });

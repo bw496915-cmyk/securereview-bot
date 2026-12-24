@@ -307,7 +307,8 @@ export function buildManagerToolsAuthHeaders(
   ])?.value;
   return buildHeadersFromSources(cookie, token, {
     sessionId: storedSession?.sessionId ?? null,
-    gsSession: storedSession?.gsSession ?? null,
+    // Matches JsModules-Despxt7p.js requestor: `"x-gs-session": window.managerTools.ganchrowSessionId`.
+    gsSession: storedSession?.gsSession ?? storedSession?.sessionId ?? null,
     pfeed: storedSession?.pfeed ?? envPfeed ?? null,
   });
 }
@@ -508,7 +509,9 @@ export async function signInManagerTools(
         username: creds.username,
         ...(cookie ? { cookie } : sessionId ? { cookie: `GSID=${sessionId}` } : {}),
         ...(sessionId ? { sessionId } : {}),
-        ...(customHeaders.gsSession ? { gsSession: customHeaders.gsSession } : {}),
+        ...(customHeaders.gsSession || sessionId
+          ? { gsSession: customHeaders.gsSession ?? sessionId }
+          : {}),
         ...(customHeaders.pfeed ? { pfeed: customHeaders.pfeed } : {}),
         ...(flavor ? { flavor } : {}),
         ...(tickerUrl ? { tickerUrl } : {}),
@@ -548,6 +551,156 @@ export async function signInManagerTools(
     return await task;
   } finally {
     inFlightSignIns.delete(flightKey);
+  }
+}
+
+export interface CheckSessionResult {
+  domain: ManagerToolsDomain;
+  authenticated: boolean;
+  httpStatus: number | null;
+  flavor: string | null;
+  accountRole: 'agent' | 'staff' | null;
+  tickerUrl: string | null;
+  hasSessionId: boolean;
+  updatedAt: string | null;
+  error: string | null;
+}
+
+/**
+ * Validates and refreshes the stored Manager Tools session using upstream's exact
+ * `POST /api/v3/manager-tools/signin/` `{ checkSession: true }` contract
+ * (confirmed in both `index-Cq04sl2S.js` and `index-CYul3X2D.js`).
+ */
+export async function checkManagerToolsSession(
+  domain: ManagerToolsDomain,
+  options: { env?: McpEnv; fetch?: typeof fetch; timeoutMs?: number } = {},
+): Promise<CheckSessionResult> {
+  const env = options.env ?? process.env;
+  const stored = await readStoredManagerToolsSession(domain, env);
+  const status = getManagerToolsAuthStatus(domain, env, stored);
+  const headers = buildManagerToolsAuthHeaders(domain, env, stored);
+  if (!headers) {
+    return {
+      domain,
+      authenticated: false,
+      httpStatus: null,
+      flavor: null,
+      accountRole: null,
+      tickerUrl: null,
+      hasSessionId: false,
+      updatedAt: null,
+      error: `No session configured. Set ${status.cookieEnv} or run login for ${domain}.`,
+    };
+  }
+  const fetchImpl = options.fetch ?? fetch;
+  const signinUrl = `${status.origin}${GANCHROW_DOMAINS[domain].signinPath}`;
+  try {
+    const res = await fetchImpl(signinUrl, {
+      method: 'POST',
+      headers: {
+        ...headers,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ checkSession: true }),
+      redirect: 'manual',
+      signal: AbortSignal.timeout(options.timeoutMs ?? 10_000),
+    });
+    const text = await res.text().catch(() => '');
+    let parsed: unknown = null;
+    try {
+      parsed = text.trim() ? (JSON.parse(text) as unknown) : null;
+    } catch {
+      parsed = null;
+    }
+    if (res.status === 401 || !res.ok || !text.trim() || !isRecord(parsed)) {
+      return {
+        domain,
+        authenticated: false,
+        httpStatus: res.status,
+        flavor: null,
+        accountRole: null,
+        tickerUrl: null,
+        hasSessionId: false,
+        updatedAt: null,
+        error:
+          extractEnvelopeError(parsed) ??
+          `Session check returned HTTP ${res.status}${!text.trim() ? ' (empty body — signed out)' : ''}.`,
+      };
+    }
+    if (Number(parsed.e) === 1) {
+      return {
+        domain,
+        authenticated: false,
+        httpStatus: res.status,
+        flavor: null,
+        accountRole: null,
+        tickerUrl: null,
+        hasSessionId: false,
+        updatedAt: null,
+        error: extractEnvelopeError(parsed) ?? `Session rejected by ${status.host}.`,
+      };
+    }
+    const cookie = extractCookieHeader(res.headers);
+    const customHeaders = extractGanchrowHeaders(res.headers);
+    const dataObj = isRecord(parsed.r) ? parsed.r : parsed;
+    const sessionId =
+      customHeaders.gsid ??
+      (typeof dataObj.ganchrowSessionId === 'string'
+        ? dataObj.ganchrowSessionId.trim() || undefined
+        : stored?.sessionId);
+    const rawFlavor =
+      typeof dataObj.FLAVOR === 'string'
+        ? dataObj.FLAVOR
+        : typeof dataObj.flavor === 'string'
+          ? dataObj.flavor
+          : stored?.flavor;
+    const flavor = rawFlavor?.trim() || undefined;
+    const tickerUrl =
+      typeof dataObj.tickerUrl === 'string'
+        ? dataObj.tickerUrl.trim() || undefined
+        : stored?.tickerUrl;
+    const hasAgentName =
+      typeof dataObj.agentName === 'string' && dataObj.agentName.trim().length > 0;
+    const accountRole: 'agent' | 'staff' = hasAgentName ? 'agent' : 'staff';
+    const gsSession = customHeaders.gsSession ?? sessionId ?? stored?.gsSession;
+    const updatedAt = new Date().toISOString();
+    const nextSession: StoredManagerToolsSession = {
+      ...(stored ?? { domain, origin: status.origin, updatedAt }),
+      domain,
+      origin: status.origin,
+      updatedAt,
+      ...(cookie ? { cookie } : stored?.cookie ? { cookie: stored.cookie } : {}),
+      ...(sessionId ? { sessionId } : {}),
+      ...(gsSession ? { gsSession } : {}),
+      ...(customHeaders.pfeed ? { pfeed: customHeaders.pfeed } : {}),
+      ...(flavor ? { flavor } : {}),
+      ...(tickerUrl ? { tickerUrl } : {}),
+      accountRole,
+    };
+    await writeStoredManagerToolsSession(nextSession, env);
+    return {
+      domain,
+      authenticated: true,
+      httpStatus: res.status,
+      flavor: flavor ?? null,
+      accountRole,
+      tickerUrl: tickerUrl ?? null,
+      hasSessionId: Boolean(sessionId),
+      updatedAt,
+      error: null,
+    };
+  } catch (error) {
+    return {
+      domain,
+      authenticated: false,
+      httpStatus: null,
+      flavor: null,
+      accountRole: null,
+      tickerUrl: null,
+      hasSessionId: false,
+      updatedAt: null,
+      error: `Session check failed for ${status.host}: ${error instanceof Error ? error.message : String(error)}`,
+    };
   }
 }
 
