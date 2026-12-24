@@ -277,9 +277,9 @@ _None._
 | `src/audit/mt-collector.ts` | 463 | f:2 · I:3 · K:2 (total 7) | 1 / 3 | — |
 | `src/audit/mt-reports.test.ts` | 425 | — (total 0) | 0 / 8 | — |
 | `src/audit/mt-reports.ts` | 672 | f:3 · I:11 · T:2 (total 16) | 2 / 2 | — |
-| `src/audit/normalize.ts` | 671 | f:6 · I:2 (total 8) | 10 / 2 | — |
+| `src/audit/normalize.ts` | 671 | f:6 · I:2 (total 8) | 11 / 2 | — |
 | `src/audit/pattern-scope-regression.test.ts` | 680 | — (total 0) | 0 / 9 | — |
-| `src/audit/patterns.ts` | 884 | f:5 · I:4 · T:1 (total 10) | 5 / 4 | — |
+| `src/audit/patterns.ts` | 884 | f:5 · I:4 · T:1 (total 10) | 6 / 4 | — |
 | `src/audit/platform-rollup.test.ts` | 188 | — (total 0) | 0 / 1 | — |
 | `src/audit/platform-rollup.ts` | 397 | f:1 · I:5 · T:2 (total 8) | 9 / 2 | — |
 | `src/audit/ppm-html.ts` | 2535 | f:2 (total 2) | 2 / 7 | — |
@@ -296,19 +296,19 @@ _None._
 | `src/audit/reconciliation-basis.ts` | 33 | f:2 · T:1 · K:1 (total 4) | 3 / 0 | — |
 | `src/audit/reconciliation-diagnostics.ts` | 219 | f:1 · I:1 · R:1 (total 3) | 2 / 1 | — |
 | `src/audit/regression.test.ts` | 440 | — (total 0) | 0 / 3 | — |
-| `src/audit/replay.ts` | 375 | f:1 · I:6 (total 7) | 3 / 4 | — |
+| `src/audit/replay.ts` | 375 | f:1 · I:6 (total 7) | 4 / 4 | — |
 | `src/audit/report.ts` | 2305 | f:1 · I:1 (total 2) | 4 / 13 | — |
 | `src/audit/run-summary-diff.test.ts` | 182 | — (total 0) | 0 / 2 | — |
 | `src/audit/run-summary-diff.ts` | 162 | f:7 · I:2 (total 9) | 3 / 1 | — |
 | `src/audit/run.ts` | 705 | f:1 (total 1) | 9 / 30 | — |
-| `src/audit/scoring.ts` | 534 | f:5 · I:1 · T:1 (total 7) | 18 / 1 | — |
+| `src/audit/scoring.ts` | 534 | f:5 · I:1 · T:1 (total 7) | 19 / 1 | — |
 | `src/audit/semantic-tokens.test.ts` | 252 | — (total 0) | 0 / 6 | — |
 | `src/audit/settlement-oracle.ts` | 695 | f:1 · I:4 (total 5) | 4 / 0 | — |
 | `src/audit/settlement-slice-fix.test.ts` | 227 | — (total 0) | 0 / 4 | — |
 | `src/audit/source-coverage.test.ts` | 552 | — (total 0) | 0 / 1 | — |
 | `src/audit/source-coverage.ts` | 1240 | f:10 · I:14 · T:6 · K:11 (total 41) | 6 / 1 | — |
 | `src/audit/sport-league.ts` | 63 | f:3 · K:1 (total 4) | 3 / 0 | — |
-| `src/audit/stage-timings.test.ts` | 94 | — (total 0) | 0 / 2 | — |
+| `src/audit/stage-timings.test.ts` | 175 | — (total 0) | 0 / 2 | — |
 | `src/audit/statistics.ts` | 177 | f:3 · I:1 (total 4) | 2 / 2 | — |
 | `src/audit/summary-reconciliation.ts` | 257 | f:1 · I:2 (total 3) | 2 / 1 | — |
 | `src/audit/system-players.test.ts` | 705 | — (total 0) | 0 / 7 | — |
@@ -378,7 +378,7 @@ _None._
 | `scripts/audit-manager-tools-components.ts` | 99 | — (total 0) | 0 / 1 | — |
 | `scripts/bench-profile-json-codec.ts` | 160 | — (total 0) | 0 / 3 | — |
 | `scripts/benchmark-timer.test.ts` | 54 | — (total 0) | 0 / 1 | — |
-| `scripts/benchmark.ts` | 377 | f:3 · I:1 · T:1 · K:1 · R:2 (total 8) | 1 / 7 | `startMonotonicTimer` |
+| `scripts/benchmark.ts` | 483 | f:3 · I:1 · T:1 · K:1 · R:2 (total 8) | 1 / 11 | `startMonotonicTimer` |
 | `scripts/build-branding-showcase.test.ts` | 226 | — (total 0) | 0 / 1 | — |
 | `scripts/build-branding-showcase.ts` | 1612 | f:9 · I:1 · T:1 · K:2 · R:2 (total 15) | 2 / 8 | `BRANDING_ARTIFACT_NAMES`, `BRANDING_ZIP_ENTRY_MTIME_MS`, `BrandingManifest` … (+10) |
 | `scripts/build-css.ts` | 87 | f:1 · K:2 (total 3) | 2 / 1 | — |
