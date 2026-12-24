@@ -23,6 +23,12 @@ The mock registry was a local HTTP server that logged every request's `method`, 
 | unset `$GITHUB_TOKEN`                                                                                       | bunfig `token = "$GITHUB_TOKEN"`, env unset                         | Bun warns `registry token references unset variable $GITHUB_TOKEN, ignoring credential`; no literal credential is sent; command still fails |
 | `bun pm whoami` with `NPM_CONFIG_REGISTRY` + `NPM_CONFIG_TOKEN`                                             | env-only default registry                                           | `GET /-/whoami`, `Authorization: Bearer dummy-token`                                                                                        |
 
+| `.npmrc`: `@scope:registry=<mock>` + `//127.0.0.1:<port>/:_authToken=dummy-token`, no bunfig | `bun publish ./pkg.tgz` | `PUT ...`, `Authorization: Bearer dummy-token`, exit 0 |
+| `.npmrc` `_authToken` + `bun publish --registry <mock>` | no bunfig token | `PUT ...`, `Authorization: Bearer dummy-token`, exit 0 — `.npmrc` credentials survive a `--registry` override |
+| bunfig scoped URL with no token + `.npmrc` `_authToken` for that registry | `bun publish ./pkg.tgz` | `PUT ...`, `Authorization: Bearer dummy-token`, exit 0 |
+| bunfig `token = "$GITHUB_TOKEN"` with env unset + `.npmrc` `_authToken` | `bun publish ./pkg.tgz` | Bun warns about the unset variable, then falls back to `.npmrc` and publishes (`Bearer dummy-token`) |
+| `.npmrc` with default `registry=<mock>` + `_authToken`, `bun pm whoami` | no bunfig | `GET /-/whoami`, `Authorization: Bearer dummy-token` |
+
 ## Runbook when `write:packages` is available
 
 1. Add the scope (interactive, token owner only):
@@ -60,6 +66,17 @@ The mock registry was a local HTTP server that logged every request's `method`, 
 
    It must contain `write:packages`.
 
+   Alternatively use `.npmrc` credentials instead of bunfig/GITHUB_TOKEN:
+
+   ```ini
+   # ~/.npmrc — do not commit; the value can also reference an env var
+   @brendadeeznuts1111:registry=https://npm.pkg.github.com/
+   //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
+   ```
+
+   With `.npmrc` credentials the token survives a `--registry` override; with a scoped bunfig
+   token it does not. Do not configure both with different values.
+
 6. Bump the version to `0.1.0-alpha.0` in `package.json`, then check the tarball and publish.
    **Do not pass `--registry` when publishing with the scoped bunfig token** — in Bun 1.5.0 it
    overrides the bunfig credential and causes `missing authentication`. The scoped registry URL
@@ -90,6 +107,10 @@ NPM_CONFIG_REGISTRY=https://npm.pkg.github.com NPM_CONFIG_TOKEN="$GITHUB_TOKEN" 
 or the Bun-named pair `BUN_CONFIG_REGISTRY` / `BUN_CONFIG_TOKEN`. Both pairs worked for `whoami`
 against the mock; neither is a substitute for the scoped bunfig token on `bun publish`. Do not
 permanently point the default registry at GitHub Packages just for `whoami`.
+
+The token preflight (`scripts/preflight-publish.ts`) accepts either a real `GITHUB_TOKEN` or the
+presence of an `.npmrc` credential file without reading or printing its contents. A missing token
+and a missing `.npmrc` still exits `1` before any network call.
 
 ## Bun install docs quirks that affect consumers / CI
 

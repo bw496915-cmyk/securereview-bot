@@ -1,30 +1,63 @@
 #!/usr/bin/env bun
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
 export interface PublishPreflightResult {
   readonly ok: boolean;
   readonly message: string;
 }
 
+export interface PublishPreflightOptions {
+  /** Override candidate .npmrc paths (tests pass [] to keep the environment deterministic). */
+  readonly npmrcPaths?: readonly string[];
+}
+
+function defaultNpmrcPaths(env: Readonly<Record<string, string | undefined>>): string[] {
+  const paths = new Set<string>();
+  const configured = env.NPM_CONFIG_USERCONFIG?.trim();
+  if (configured) paths.add(configured);
+  const home = env.HOME?.trim() || env.USERPROFILE?.trim() || homedir();
+  paths.add(join(home, '.npmrc'));
+  paths.add(join(process.cwd(), '.npmrc'));
+  return [...paths];
+}
+
 /**
  * Fail before `bun publish` hits the network when the registry token is missing or was left as
  * the literal bunfig placeholder. Bun warns and drops an unset `$GITHUB_TOKEN`, but the publish
- * error that follows is easy to misread as a scope problem.
+ * error that follows is easy to misread as a scope problem. Bun also supports `.npmrc` registry
+ * credentials; if an .npmrc exists we allow the run without reading or printing its contents.
  */
 export function checkGithubPublishToken(
   env?: Readonly<Record<string, string | undefined>>,
+  options: PublishPreflightOptions = {},
 ): PublishPreflightResult {
-  const token = (env ?? process.env).GITHUB_TOKEN?.trim() ?? '';
-  if (!token || token === '$GITHUB_TOKEN' || token.startsWith('$') || token.length < 10) {
+  const resolvedEnv = env ?? process.env;
+  const token = resolvedEnv.GITHUB_TOKEN?.trim() ?? '';
+  if (token && token !== '$GITHUB_TOKEN' && !token.startsWith('$') && token.length >= 10) {
+    return { ok: true, message: 'preflight: GITHUB_TOKEN is present' };
+  }
+  const npmrc = (options.npmrcPaths ?? defaultNpmrcPaths(resolvedEnv)).find((path) =>
+    existsSync(path),
+  );
+  if (npmrc) {
     return {
-      ok: false,
+      ok: true,
       message:
-        'error: GITHUB_TOKEN is unset or is a literal $GITHUB_TOKEN.\n' +
-        '  Run: gh auth refresh -h github.com -s write:packages\n' +
-        '  Then: $env:GITHUB_TOKEN = (gh auth token)   # PowerShell\n' +
-        '  Or:   export GITHUB_TOKEN=$(gh auth token)  # bash\n' +
-        '  Confirm the token includes the write:packages scope before publishing.',
+        'preflight: GITHUB_TOKEN is unset; .npmrc exists, relying on its registry credentials (not inspected)',
     };
   }
-  return { ok: true, message: 'preflight: GITHUB_TOKEN is present' };
+  return {
+    ok: false,
+    message:
+      'error: GITHUB_TOKEN is unset or is a literal $GITHUB_TOKEN, and no .npmrc credential fallback was found.\n' +
+      '  Run: gh auth refresh -h github.com -s write:packages\n' +
+      '  Then: $env:GITHUB_TOKEN = (gh auth token)   # PowerShell\n' +
+      '  Or:   export GITHUB_TOKEN=$(gh auth token)  # bash\n' +
+      '  Or use a .npmrc with //npm.pkg.github.com/:_authToken=...\n' +
+      '  Confirm the token includes the write:packages scope before publishing.',
+  };
 }
 
 if (import.meta.main) {
