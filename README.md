@@ -102,26 +102,26 @@ The raw bet records should contain at least: `id`, `betGroupId`, `partnerUserID`
 Run a one-off audit against the exported data:
 
 ```bash
-bun run audit -- --data-dir "C:\Users\bobby\Downloads" --out-dir "reports/audit/latest"
+bun run audit -- --data-dir "data/gslive" --out-dir "reports/audit/latest"
 ```
 
 Or invoke the CLI directly:
 
 ```bash
-bun audit-cli.ts --data-dir "C:\Users\bobby\Downloads" --out-dir "reports/audit/latest"
+bun audit-cli.ts --data-dir "data/gslive" --out-dir "reports/audit/latest"
 ```
 
 Refresh the snapshot with automatic export-directory discovery and a PPM preservation check (previous `ppm_summary.json` is compared against the new one; exits non-zero on hard regressions, or with `--strict-ppm` on any tracked PPM metric change):
 
 ```bash
 bun run audit:refresh
-# or: bun run audit:refresh -- --data-dir "C:\Users\bobby\Downloads" --strict-ppm
+# or: bun run audit:refresh -- --data-dir "data/gslive" --strict-ppm
 ```
 
 Watch the export directory and rerun automatically when any `bets-*.json`, metadata, or events file changes:
 
 ```bash
-bun run audit:watch -- --data-dir "C:\Users\bobby\Downloads" --out-dir "reports/audit/latest"
+bun run audit:watch -- --data-dir "data/gslive" --out-dir "reports/audit/latest"
 ```
 
 Optional flags:
