@@ -32,9 +32,9 @@
       "baseline": 3.71,
       "maxBudget": 30
     },
-    "snapshotPredictP50Ms": {
-      "baseline": 43.31,
-      "maxBudget": 129
+    "replayAndPredictionMs": {
+      "baseline": 40.59,
+      "maxBudget": 55
     }
   }
 }

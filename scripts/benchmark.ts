@@ -9,7 +9,18 @@ import { loadAuditBotStore } from '../src/bot/store.ts';
 import { elapsedMsSince, startMonotonicTimer } from '../src/core/monotonic-timer.ts';
 const AUDIT_CONS = AUDIT_POLICIES.conservative;
 import { queryLookalikesTool } from '../src/audit/lookalikes-tool.ts';
-import { runSnapshotPredictions, type SnapshotFeatureRow } from '../src/audit/predictor.ts';
+import { buildMarketContext, normalizeTickets } from '../src/audit/normalize.ts';
+import { buildPlayerPatterns, type PlayerPatternRow } from '../src/audit/patterns.ts';
+import { runSnapshotPredictions } from '../src/audit/predictor.ts';
+import { runReplay } from '../src/audit/replay.ts';
+import { scorePlayers } from '../src/audit/scoring.ts';
+import type {
+  EventRecord,
+  NormalizedTicket,
+  PlayerScore,
+  RawBet,
+  ReportingMetadata,
+} from '../src/audit/types.ts';
 import { buildAuditExportBundle } from '../src/bot/export-bundle.ts';
 
 export interface BenchResults {
@@ -20,7 +31,7 @@ export interface BenchResults {
   lookalikesP50Ms: number;
   policySimMs: number;
   zipBundleMs: number;
-  snapshotPredictP50Ms: number;
+  replayAndPredictionMs: number;
   peakRssMb: number;
 }
 
@@ -34,7 +45,7 @@ export const GATED_METRICS: readonly MetricKey[] = [
   'lookalikesP50Ms',
   'policySimMs',
   'zipBundleMs',
-  'snapshotPredictP50Ms',
+  'replayAndPredictionMs',
 ];
 
 function makeLeg(i: number): ProfileLeg {
@@ -191,6 +202,116 @@ function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
+function makePrng(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+interface ReplayBenchFixture {
+  tickets: NormalizedTicket[];
+  playerScores: PlayerScore[];
+  playerPatterns: PlayerPatternRow[];
+}
+
+function buildReplayBenchFixture(count = 1_200, seed = 0x5eed1500): ReplayBenchFixture {
+  const rand = makePrng(seed);
+  const metadata: ReportingMetadata = {
+    currency: 'USD',
+    marketTemplatesById: {
+      '5': { description: 'Total', category: 'Main Lines' },
+      '6': { description: 'Spread', category: 'Main Lines' },
+    },
+    eventsMetadata: {
+      sports: { '1': { n: 'Soccer' }, '2': { n: 'Basketball' } },
+    },
+  };
+  const events: EventRecord[] = Array.from({ length: 16 }, (_, idx) => ({
+    eventId: `E${idx}`,
+    sport: idx % 2 === 0 ? 'Soccer' : 'Basketball',
+    league: 'Bench League',
+    isMajorLeague: idx % 3 === 0,
+  }));
+  const marketContext = buildMarketContext(metadata, new Map(events.map((e) => [e.eventId, e])));
+  const playerSkill = Array.from({ length: 64 }, () => (rand() - 0.5) * 1.4);
+  const baseSec = Math.floor(Date.UTC(2026, 11, 13, 5, 0, 0) / 1000);
+  const rawBets: RawBet[] = [];
+
+  for (let i = 0; i < count; i += 1) {
+    const playerIdx = i % 64;
+    const f0 = rand() * 2 - 1;
+    const f1 = rand() * 2 - 1;
+    const f2 = rand() * 2 - 1;
+    const f3 = rand() * 2 - 1;
+    const logit = playerSkill[playerIdx]! + 0.8 * f0 - 0.5 * f1 + 0.3 * f2 - 0.2 * f3;
+    const prob = 1 / (1 + Math.exp(-logit));
+    const won = rand() < prob;
+    const stake = 50 + Math.floor(rand() * 450);
+    const americanOdds = -120 + Math.floor(rand() * 60);
+    const decimalOdds = round2(1 + 100 / Math.abs(americanOdds));
+    const toWin = round2(stake * (decimalOdds - 1));
+    const result = won ? toWin : -stake;
+    const logSec = baseSec + i * 720;
+    const calcSec = logSec + 120;
+    const eventStartSec = i % 3 !== 0 ? logSec - 600 : logSec + 600;
+    const ticketId = `BT${i}`;
+    rawBets.push({
+      id: `BL${i}`,
+      betGroupId: ticketId,
+      sequenceNumber: '1',
+      partnerUserID: `PLR${String(playerIdx).padStart(3, '0')}`,
+      userID: String(1000 + playerIdx),
+      profile: `PROFILE_${playerIdx % 6}`,
+      agent: `AG${playerIdx % 8}`,
+      sID: String(1 + (i % 2)),
+      lID: '10',
+      eID: `E${i % 16}`,
+      team1: 'Home',
+      team2: 'Away',
+      period: 'm',
+      bet: String(stake),
+      betDetails: JSON.stringify({ m: i % 2 === 0 ? 5 : 6, k: 1 }),
+      fVal: String(decimalOdds),
+      fVal_new: String(decimalOdds),
+      isWin: won ? '1' : '0',
+      logTime: String(logSec),
+      eventStartTime: String(eventStartSec),
+      state: '2',
+      calcTime: String(calcSec),
+      resultTime: String(calcSec),
+      currency: 'USD',
+      ticketNumber: ticketId,
+      result: String(result),
+      reversedCredit: null,
+      rrSizeMap: '1',
+      betGroupFinalOdds: String(decimalOdds),
+      betGroupToWin: String(toWin),
+      type: '0',
+      betGroupResult: String(result),
+      marketTypeCategory: 'Main Lines',
+      freeBetDetails: null,
+      ifBet: null,
+      teaserName: null,
+      openParlay: null,
+      openSpots: null,
+    });
+  }
+
+  const tickets = normalizeTickets(rawBets, marketContext);
+  const playerScores = scorePlayers(tickets, {
+    dataDir: 'unused',
+    outDir: 'unused',
+    minTicketsForPlayer: 5,
+    minTicketsForMarket: 10,
+  });
+  const playerPatterns = buildPlayerPatterns(tickets, playerScores);
+  return { tickets, playerScores, playerPatterns };
+}
+
 export async function runBenchmarks(): Promise<BenchResults> {
   const { dir, legs } = await buildBenchStoreDir();
   try {
@@ -252,46 +373,31 @@ export async function runBenchmarks(): Promise<BenchResults> {
       11,
     );
     const zipBundleMs = await benchMedian(() => buildAuditExportBundle(store), 7);
-    const benchSnapshots: SnapshotFeatureRow[] = [];
-    for (let c = 0; c < 6; c += 1) {
-      const cutoffIso = `2026-12-${String(10 + c).padStart(2, '0')}T00:00:00.000Z`;
-      for (let p = 0; p < 200; p += 1) {
-        const signal = (p % 10) / 10;
-        const positive = signal + (c % 2) * 0.1 >= 0.6 ? 1 : 0;
-        benchSnapshots.push({
-          cutoffIso,
-          playerId: `P${p}`,
-          userId: String(p),
-          agent: 'AG1',
-          severity: positive ? 'medium' : 'none',
-          tickets: 10 + (p % 25),
-          risk: 1000 + p * 10,
-          profit: positive ? 250 : -180,
-          roi: signal - 0.3,
-          winZ: signal * 2.5 - 0.5,
-          profitZ: signal * 2.2 - 0.4,
-          cusumWinRatio: 0.5 + signal,
-          cusumProfitRatio: 0.4 + signal,
-          avgOdds: 1.9,
-          liveShare: 0.6,
-          parlayShare: 0.1,
-          topMarketShare: 0.5,
-          stakeHhi: 0.25,
-          longestWinStreak: 2 + (p % 5),
-          patterns: positive ? 'steam;sharp_timing' : 'recreational',
-          futureTickets: 8,
-          futureRisk: 800,
-          futureProfit: positive ? 120 : -90,
-          futureRoi: positive ? 0.15 : -0.11,
-          futurePositive: positive,
-          observable: true,
-        });
-      }
-    }
-    const snapshotPredictP50Ms = await benchMedian(
-      () => runSnapshotPredictions(benchSnapshots, [], []),
-      5,
+    const replayFixture = buildReplayBenchFixture(1_200, 0x5eed1500);
+    const sanityReplay = runReplay(replayFixture.tickets, { minTickets: 5 });
+    const sanityPred = runSnapshotPredictions(
+      sanityReplay.snapshots,
+      replayFixture.playerPatterns,
+      replayFixture.playerScores,
     );
+    if (
+      sanityReplay.events.length < 4 ||
+      sanityReplay.snapshots.length === 0 ||
+      sanityPred.backtestSummary.testInstances === 0
+    ) {
+      throw new Error(
+        `Degenerate replay benchmark fixture: cutoffs=${sanityReplay.events.length}, snapshots=${sanityReplay.snapshots.length}, testInstances=${sanityPred.backtestSummary.testInstances}`,
+      );
+    }
+    const replayAndPredictionMs = await benchMedian(() => {
+      const replayed = runReplay(replayFixture.tickets, { minTickets: 5 });
+      const predicted = runSnapshotPredictions(
+        replayed.snapshots,
+        replayFixture.playerPatterns,
+        replayFixture.playerScores,
+      );
+      return predicted.backtestSummary.auc;
+    }, 7);
 
     return {
       storeLoadMs,
@@ -301,7 +407,7 @@ export async function runBenchmarks(): Promise<BenchResults> {
       lookalikesP50Ms,
       policySimMs,
       zipBundleMs,
-      snapshotPredictP50Ms,
+      replayAndPredictionMs,
       peakRssMb: Math.round(process.memoryUsage().rss / (1024 * 1024)),
     };
   } finally {
