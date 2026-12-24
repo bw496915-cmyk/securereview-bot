@@ -227,6 +227,25 @@ auth is the path verified for this package.
 - `BUN_OPTIONS` prepends arguments to every Bun invocation; check it is unset in CI before
   publishing so it cannot alter the `bun publish` invocation.
 
+## bunx and consumer validation notes
+
+- `bin/securereview.ts` starts with `#!/usr/bin/env bun`, so `bunx` runs it with Bun via its
+  shebang; `--bun` is not required. Tarballs produced by `bun pm pack` mark the bin executable
+  (`-rwxrwxrwx package/bin/securereview.ts` in our inspection), so macOS/Linux execute-permission
+  checks pass for installed packages. From a raw git checkout, run `bun bin/securereview.ts` or
+  `chmod +x` first.
+- `bunx securereview …` uses a locally installed package first. A versioned spec such as
+  `bunx @brendadeeznuts1111/securereview-audit@0.1.0-alpha.0 …` **does not use the local package** —
+  that is the registry/fresh-machine validation. Because this package has one bin, both the
+  package-name form and `bunx -p @brendadeeznuts1111/securereview-audit@0.1.0-alpha.0 securereview …`
+  dispatch it.
+- `bunx` checks the registry for newer versions about once a day; `…@latest` checks on every run.
+  If the registry returns 5xx/429/408 it warns and runs the cached version. A brand-new machine
+  with no cache must reach the private registry successfully.
+- Useful flags: `--cwd <dir>` (set working directory), `--env-file <file>` (load env),
+  `--no-install` (never fetch). Do not pass `--trust`: it runs lifecycle scripts of the package and
+  all dependencies; this package has none, so it is unnecessary.
+
 ## Bun install docs quirks that affect consumers / CI
 
 - Bun's `bun publish` docs explicitly support `NPM_CONFIG_TOKEN` for CI. Our mock verified
