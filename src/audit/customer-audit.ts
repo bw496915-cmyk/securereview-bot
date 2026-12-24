@@ -20,6 +20,13 @@ import {
 import { getF402FlagCounts } from './fantasy402.ts';
 import { round2 } from './math.ts';
 
+/**
+ * customer-patterns is produced on a 15-minute cadence. A snapshot older than one hour
+ * is not "current behaviour": its styles/CLV/sharp-axis/ring fields must not add score
+ * or emit rules until a fresh snapshot is loaded (fail closed).
+ */
+const CUSTOMER_PATTERNS_MAX_AGE_MS = 60 * 60_000;
+
 export interface Fantasy402CustomerAuditSlice {
   summary: { asOf: string };
   players: Array<{
@@ -442,6 +449,17 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
     const id = str(r.customerId).toUpperCase();
     if (id) cpById.set(id, r);
   }
+  const cpGeneratedAt = input.customerPatterns?.generatedAt ?? null;
+  const cpGeneratedMs = cpGeneratedAt ? Date.parse(cpGeneratedAt) : Number.NaN;
+  const cpAgeDays =
+    cpGeneratedAt && Number.isFinite(cpGeneratedMs)
+      ? Math.round(((Date.now() - cpGeneratedMs) / 86_400_000) * 100) / 100
+      : null;
+  const cpStale =
+    Boolean(input.customerPatterns) &&
+    (!Number.isFinite(cpGeneratedMs) || Date.now() - cpGeneratedMs > CUSTOMER_PATTERNS_MAX_AGE_MS);
+  // Missing snapshot ⇒ nothing to score. Stale snapshot ⇒ same (fail closed).
+  const cpScorable = Boolean(input.customerPatterns) && !cpStale;
 
   // Customer IDs flagged inside resolved fantasy402 opposite-side flags
   const oppositeAcrossIds = new Set<string>();
@@ -491,7 +509,7 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
     const styles =
       cp && Array.isArray(cp.styles) ? cp.styles.map((s) => str(s)).filter(Boolean) : [];
     const stylesJoined = styles.join(';');
-    const cpRing = str(cp?.ringClusterId);
+    const cpRing = cpScorable ? str(cp?.ringClusterId) : '';
     const gsRing = str(bet?.ringClusterId) || str(pat?.ringClusterId);
 
     const gsSeverity = gs ? str(gs.severity, 'none') : 'absent';
@@ -518,10 +536,12 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
     const cpHasHold = Boolean(cp && cp.holdPct !== null && cp.holdPct !== undefined);
     const cpQ = cp ? cpQualityById.get(key) : undefined;
     const isSharpStyle =
-      styles.includes('closing_line_sharp') ||
-      styles.includes('key_number_buyer') ||
-      styles.includes('football_key_number_discipline');
-    const clvSharp = isSharpStyle || (cpClvBps !== '' && num(cpClvBps) >= 300 && cpSharpAxis >= 50);
+      cpScorable &&
+      (styles.includes('closing_line_sharp') ||
+        styles.includes('key_number_buyer') ||
+        styles.includes('football_key_number_discipline'));
+    const clvSharp =
+      isSharpStyle || (cpScorable && cpClvBps !== '' && num(cpClvBps) >= 300 && cpSharpAxis >= 50);
 
     const domainsCount = (gs ? 1 : 0) + (ppm ? 1 : 0) + (f402 ? 1 : 0);
 
@@ -719,17 +739,8 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
     if (r.tier in byTier) byTier[r.tier as keyof typeof byTier] += 1;
   }
 
-  const genAt = input.customerPatterns?.generatedAt ?? null;
+  const genAt = cpGeneratedAt;
   const upAt = input.customerPatterns?.uploadedAt ?? null;
-  let cpAgeDays: number | null = null;
-  let cpStale = false;
-  if (genAt) {
-    const ms = Date.parse(genAt);
-    if (Number.isFinite(ms)) {
-      cpAgeDays = Math.round(((Date.now() - ms) / 86_400_000) * 100) / 100;
-      cpStale = Date.now() - ms > 60 * 60_000;
-    }
-  }
 
   const sourceWarnings: string[] = [];
   if (!input.customerPatterns) {
@@ -738,7 +749,7 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
     );
   } else if (cpStale) {
     sourceWarnings.push(
-      `customer-patterns snapshot generated ${genAt ?? 'n/a'}${cpAgeDays !== null ? ` (~${cpAgeDays.toFixed(1)} days ago)` : ''} — styles, CLV and sharp scores reflect that historical window, NOT live today. Producer job for customer-patterns/latest.json is stale in R2 SLA audit.`,
+      `customer-patterns snapshot generated ${genAt ?? 'n/a'}${cpAgeDays !== null ? ` (~${cpAgeDays.toFixed(1)} days ago)` : ''} — styles, CLV and sharp scores reflect that historical window, NOT live today. Stale-derived closing_line_sharp and pattern-side ring_cluster_member scoring are suppressed until a fresh snapshot is loaded (producer job for customer-patterns/latest.json is stale in R2 SLA audit).`,
     );
   }
   for (const w of cpQuality.warnings) sourceWarnings.push(w);

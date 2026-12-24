@@ -28,7 +28,7 @@ afterEach(async () => {
   }
 });
 
-async function buildPopulatedStore(): Promise<{
+async function buildPopulatedStore(options: { patternAgeDays?: number } = {}): Promise<{
   store: AuditBotStore;
   outDir: string;
   cacheDir: string;
@@ -134,8 +134,8 @@ async function buildPopulatedStore(): Promise<{
   });
 
   const customerPatterns = {
-    generatedAt: new Date(Date.now() - 6 * 86400_000).toISOString(),
-    uploadedAt: new Date(Date.now() - 6 * 86400_000).toISOString(),
+    generatedAt: new Date(Date.now() - (options.patternAgeDays ?? 0) * 86_400_000).toISOString(),
+    uploadedAt: new Date(Date.now() - (options.patternAgeDays ?? 0) * 86_400_000).toISOString(),
     windowDays: 30,
     rowCount: 2,
     rows: [
@@ -193,7 +193,7 @@ describe('customer audit bot, Mini App and MCP integration', () => {
       miniAppApiKey: 'k123',
     });
     expect(overview.text).toContain('Customer Audit (Cross-Book)');
-    expect(overview.text).toContain('STALE');
+    expect(overview.text).not.toContain('STALE');
     const webAppUrls = (overview.replyMarkup?.inline_keyboard ?? [])
       .flat()
       .map((b) => b.web_app?.url ?? '')
@@ -285,6 +285,24 @@ describe('customer audit bot, Mini App and MCP integration', () => {
         .flat()
         .some((b) => b.callback_data === 'cmd:customers'),
     ).toBe(true);
+  });
+
+  test('stale customer-patterns are surfaced as STALE and do not score sharp/ring rules', async () => {
+    const { store } = await buildPopulatedStore({ patternAgeDays: 6 });
+    const overview = routeBotMessage('/customers', store, {
+      miniAppUrl: 'https://mini.example.test',
+      miniAppApiKey: 'k123',
+    });
+    expect(overview.text).toContain('STALE');
+    expect(store.customerAuditSummary?.customerPatternsStale).toBe(true);
+    expect(store.customerAuditSummary?.sourceWarnings.join(' ')).toContain(
+      'scoring are suppressed until a fresh snapshot is loaded',
+    );
+    const sharpRow = store.customerAuditById.get('SHARP_X');
+    expect(sharpRow?.rules ?? '').not.toContain('closing_line_sharp');
+    expect(sharpRow?.rules ?? '').not.toContain('ring_cluster_member');
+    // Historical style/CLV context is retained on the row.
+    expect(sharpRow?.cpStyles ?? '').toContain('closing_line_sharp');
   });
 
   test('group Q&A intents route customer audit questions properly', async () => {

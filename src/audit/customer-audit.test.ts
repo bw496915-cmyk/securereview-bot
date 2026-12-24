@@ -192,10 +192,10 @@ describe('customer-audit rule engine', () => {
   });
 
   test('sharp CLV, ring cluster, unthrottled flow, opposite-side, clone/replay and profile rules work together', () => {
-    const oldGen = new Date(Date.now() - 8 * 24 * 3600 * 1000).toISOString();
+    const freshGen = new Date().toISOString();
     const cp: CustomerPatternsCache = {
-      generatedAt: oldGen,
-      uploadedAt: oldGen,
+      generatedAt: freshGen,
+      uploadedAt: freshGen,
       windowDays: 30,
       rowCount: 3,
       rows: [
@@ -297,10 +297,50 @@ describe('customer-audit rule engine', () => {
     const clone = byId.get('CLONE1')!;
     expect(clone.rules.split(';')).toContain('f402_clone_or_replay');
 
-    // Stale customer-patterns source is explicitly flagged with warning and generation timestamp
+    // Fresh customer-patterns source is scored and not flagged as stale.
+    expect(report.summary.customerPatternsStale).toBe(false);
+    expect(report.summary.customerPatternsGeneratedAt).toBe(freshGen);
+    expect(report.summary.sourceWarnings.join(' ')).not.toContain('NOT live today');
+  });
+
+  test('stale customer-patterns fail closed: context is kept but sharp/CLV/ring points are suppressed', () => {
+    const oldGen = new Date(Date.now() - 8 * 24 * 3600 * 1000).toISOString();
+    const cp: CustomerPatternsCache = {
+      generatedAt: oldGen,
+      uploadedAt: oldGen,
+      windowDays: 30,
+      rowCount: 1,
+      rows: [
+        {
+          customerId: 'STALE1',
+          agentId: 'MA1',
+          styles: ['closing_line_sharp'],
+          sharpAxisScore: 88,
+          clvBps: 450,
+          ringClusterId: 'ring-stale',
+        },
+      ],
+    };
+    const report = buildCustomerAuditReport(
+      baseInput({
+        customerPatterns: cp,
+        gsBetlog: new Map([['STALE1', { throttleStatus: 'unthrottled_sharp' }]]),
+      }),
+    );
+    const row = report.rows.find((r) => r.customerId === 'STALE1')!;
+    const rules = row.rules.split(';');
+    expect(rules).not.toContain('closing_line_sharp');
+    expect(rules).not.toContain('ring_cluster_member');
+    expect(rules).not.toContain('cross_domain_unthrottled');
+    // The historical values remain visible on the row as context.
+    expect(row.cpStyles).toBe('closing_line_sharp');
+    expect(row.cpSharpAxis).toBe(88);
+    expect(row.cpClvBps).toBe(450);
     expect(report.summary.customerPatternsStale).toBe(true);
     expect(report.summary.customerPatternsGeneratedAt).toBe(oldGen);
-    expect(report.summary.sourceWarnings.join(' ')).toContain('NOT live today');
+    const warnings = report.summary.sourceWarnings.join(' ');
+    expect(warnings).toContain('NOT live today');
+    expect(warnings).toContain('scoring are suppressed until a fresh snapshot is loaded');
   });
 
   test('wagers-by-state quality notes are surfaced as review context, not proven misgrades', () => {
