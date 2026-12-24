@@ -427,7 +427,7 @@ describe('customer-audit rule engine', () => {
       }),
     );
     await writeCustomerAuditOutputs(outDir, report);
-    expect(existsSync(join(outDir, 'customer_audit_summary.json'))).toBe(true);
+    expect(existsSync(join(outDir, 'customer-audit-summary.json'))).toBe(true);
     expect(existsSync(join(outDir, 'customer_audit.csv'))).toBe(true);
     expect(existsSync(join(outDir, 'customer_audit', 'index.html'))).toBe(true);
     expect(existsSync(join(outDir, 'customer_brand_ratings.csv'))).toBe(true);

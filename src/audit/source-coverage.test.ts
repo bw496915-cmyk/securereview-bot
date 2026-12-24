@@ -3,8 +3,12 @@ import { describe, expect, test } from 'bun:test';
 import type { HarvestProfile } from './profiling-data.ts';
 import {
   buildSourceCoverage,
+  deriveStaleThresholdHours,
+  FEED_THRESHOLDS,
+  MIN_STALE_THRESHOLD_HOURS,
   normalizeSourceCoverageReport,
   parseCoverageTimestampMs,
+  resolveFeedThresholds,
   withProfileCoverage,
 } from './source-coverage.ts';
 
@@ -160,6 +164,73 @@ describe('source coverage', () => {
     expect(report.warnings.join('\n')).toContain('gsLive bets: stale');
     expect(report.warnings.join('\n')).toContain('gsBuilder / PPM bets: stale');
     expect(report.scoring.status).toBe('suppressed');
+  });
+
+  test('declares threshold config with rationale and cadence-derived formula', () => {
+    expect(FEED_THRESHOLDS.customerProfiles).toMatchObject({
+      upstreamCadenceSec: 600,
+      missedRefreshesBeforeStale: 6,
+      staleThresholdHours: 1,
+    });
+    expect(FEED_THRESHOLDS.wagersByState.staleThresholdHours).toBe(1);
+    expect(FEED_THRESHOLDS.customerProfiles.rationale).toContain('Same 10-min R2 cycle');
+    expect(FEED_THRESHOLDS.gslive.upstreamCadenceSec).toBeNull();
+    for (const config of Object.values(FEED_THRESHOLDS)) {
+      expect(config.rationale.length).toBeGreaterThan(0);
+      if (config.upstreamCadenceSec === null) continue;
+      expect(
+        deriveStaleThresholdHours(config.upstreamCadenceSec, config.missedRefreshesBeforeStale),
+      ).toBe(config.staleThresholdHours);
+    }
+    const resolved = resolveFeedThresholds({ CUSTOMER_AUDIT_REFRESH_MS: '300000' });
+    expect(resolved.customerProfiles).toMatchObject({
+      upstreamCadenceSec: 300,
+      missedRefreshesBeforeStale: 6,
+      staleThresholdHours: 0.5,
+      rationale: FEED_THRESHOLDS.customerProfiles.rationale,
+    });
+    expect(resolved.fantasy402).toEqual(FEED_THRESHOLDS.fantasy402);
+
+    // A tiny override clamps to the assertion floor instead of rounding to 0.
+    const floored = resolveFeedThresholds({ CUSTOMER_AUDIT_REFRESH_MS: '1' });
+    expect(floored.customerProfiles.staleThresholdHours).toBe(MIN_STALE_THRESHOLD_HOURS);
+    expect(floored.customerPatterns.staleThresholdHours).toBe(MIN_STALE_THRESHOLD_HOURS);
+    expect(floored.wagersByState.staleThresholdHours).toBe(MIN_STALE_THRESHOLD_HOURS);
+    expect(
+      deriveStaleThresholdHours(
+        floored.customerProfiles.upstreamCadenceSec ?? 0,
+        floored.customerProfiles.missedRefreshesBeforeStale,
+      ),
+    ).toBe(MIN_STALE_THRESHOLD_HOURS);
+  });
+
+  test('customerProfiles older than 1h fails closed as stale', () => {
+    const nowMs = Date.parse('2026-12-24T04:36:00.000Z');
+    const report = buildSourceCoverage({
+      nowMs,
+      env: {},
+      gsLive: {
+        logTimes: ['2026-12-24T04:30:00.000Z'],
+        priceSnapshots: 0,
+        eventLogs: 0,
+        betLogs: 0,
+        activityLogs: 0,
+        systemPlayers: 0,
+        collectorBundles: 0,
+      },
+      gsBuilder: { betTimes: ['2026-12-24T04:30:00.000Z'] },
+      customerPatterns: { generatedAt: '2026-12-24T04:30:00.000Z', windowDays: 30 },
+      customerProfiles: { generatedAt: '2026-12-24T02:36:00.000Z' },
+      fantasy402: { asOf: '2026-12-24T04:30:00.000Z' },
+      wagersByState: { capturedAt: '2026-12-24T04:30:00.000Z' },
+      auditRows: [],
+      harvestRows: [],
+    });
+    const profiles = report.feedMap.customerProfiles;
+    expect(profiles?.status).toBe('stale');
+    expect(profiles?.ageHours).toBe(2);
+    expect(profiles?.staleThresholdHours).toBe(1);
+    expect(report.staleFeeds).toContain('customerProfiles');
   });
 
   test('derives R2 stale thresholds from CUSTOMER_AUDIT_REFRESH_MS and flips feeds at the boundary', () => {
@@ -355,6 +426,60 @@ describe('source coverage', () => {
     expect(final.profiles).toEqual(report.profiles);
     expect(final.scoring).toEqual(report.scoring);
     expect(final.warnings.join('\n')).toContain('Profiles sparse');
+  });
+
+  test('profileFallback preserves audit-universe fields but uses live harvest fill metrics', () => {
+    const previousHarvest = Array.from({ length: 10 }, (_, index) =>
+      fullHarvest({ customerId: 'A' + index, lifetimeNetUsd: 100 }),
+    );
+    const auditRows = [
+      { customerId: 'A0', inGsLive: true, inGsBuilder: false, inF402Live: false },
+      { customerId: 'A1', inGsLive: true, inGsBuilder: false, inF402Live: false },
+      { customerId: 'A2', inGsLive: false, inGsBuilder: true, inF402Live: false },
+    ];
+    const baseInput = {
+      nowMs: NOW_MS,
+      gsLive: {
+        logTimes: ['2026-12-24T04:30:00.000Z'],
+        priceSnapshots: 1,
+        eventLogs: 0,
+        betLogs: 0,
+        activityLogs: 0,
+        systemPlayers: 0,
+        collectorBundles: 0,
+      },
+      gsBuilder: { betTimes: ['2026-12-24T04:30:00.000Z'] },
+      customerPatterns: { generatedAt: '2026-12-24T04:30:00.000Z', windowDays: 30 },
+      fantasy402: { asOf: '2026-12-24T04:30:00.000Z' },
+      wagersByState: { capturedAt: '2026-12-24T04:30:00.000Z' },
+    };
+    const previous = buildSourceCoverage({
+      ...baseInput,
+      customerProfiles: { generatedAt: '2026-12-24T04:30:00.000Z', rows: previousHarvest },
+      auditRows,
+      harvestRows: previousHarvest,
+    });
+    const sparseHarvest = [
+      fullHarvest({ customerId: 'A0', lifetimeNetUsd: 100 }),
+      ...Array.from({ length: 10 }, (_, index) => fullHarvest({ customerId: 'Z' + index })),
+    ];
+    const live = buildSourceCoverage({
+      ...baseInput,
+      customerProfiles: { generatedAt: '2026-12-24T04:30:00.000Z', rows: sparseHarvest },
+      profileFallback: previous.profiles,
+      auditRows: [],
+      harvestRows: sparseHarvest,
+    });
+    expect(live.profiles).toMatchObject({
+      harvestProfiles: 11,
+      lifetimeNetNonZero: 1,
+      auditUniverse: 3,
+      profilesMatched: 3,
+      matchRatePct: 100,
+    });
+    expect(live.profiles.missingByDomain).toEqual(previous.profiles.missingByDomain);
+    expect(live.scoring.reasons.join('\n')).toContain('lifetimeNet fill 9.1% (1/11)');
+    expect(live.scoring.suppressedRules).toContain('lifetime_profitability_signals');
   });
 
   test('normalizes legacy sourceCoverage reports into the v1 feedMap/capabilities shape', () => {

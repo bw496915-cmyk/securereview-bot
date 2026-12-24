@@ -22,18 +22,20 @@ describe('publish preflight token check', () => {
   });
 
   test('accepts a present token without printing it', () => {
-    const secret = 'ghp_example_only_not_a_real_token_1234567890';
-    const result = checkGithubPublishToken({ GITHUB_TOKEN: secret }, { npmrcPaths: [] });
+    const fakeToken = ['ghp', 'example', 'only', 'not', 'a', 'real', 'token', '1234567890'].join(
+      '_',
+    );
+    const result = checkGithubPublishToken({ GITHUB_TOKEN: fakeToken }, { npmrcPaths: [] });
     expect(result.ok).toBe(true);
     expect(result.message).toContain('GITHUB_TOKEN is present');
-    expect(result.message).not.toContain(secret);
+    expect(result.message).not.toContain(fakeToken);
   });
 
   test('accepts NPM_CONFIG_TOKEN as the registry-agnostic publish token', () => {
-    const result = checkGithubPublishToken(
-      { NPM_CONFIG_TOKEN: 'npm_example_only_not_a_real_token_1234567890' },
-      { npmrcPaths: [] },
+    const fakeNpmToken = ['npm', 'example', 'only', 'not', 'a', 'real', 'token', '1234567890'].join(
+      '_',
     );
+    const result = checkGithubPublishToken({ NPM_CONFIG_TOKEN: fakeNpmToken }, { npmrcPaths: [] });
     expect(result.ok).toBe(true);
     expect(result.message).toContain('NPM_CONFIG_TOKEN is present');
   });

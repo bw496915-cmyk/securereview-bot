@@ -37,7 +37,7 @@ export interface DataInventoryTotals {
 export interface DataInventoryOptions {
   readonly rootDir?: string;
   readonly dataDir?: string;
-  /** Explicit gsLive export directory (e.g. AUDIT_DATA_DIR / runSummary.dataDir). Defaults to <dataDir>/gslive. */
+  /** Explicit gsLive export directory (e.g. AUDIT_GSLIVE_DIR, legacy AUDIT_DATA_DIR, / runSummary.dataDir). Defaults to <dataDir>/gslive. */
   readonly gsLiveDir?: string;
   readonly reportsDir?: string;
   readonly nowMs?: number;

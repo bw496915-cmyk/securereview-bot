@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, stat, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { resolveAuditPaths } from '../core/audit-paths.ts';
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
-import { resolvePpmDirEnv } from '../core/env-aliases.ts';
 import type { CustomerPatternsCache } from './customer-audit.ts';
 import { isAuditDomainBundleFile } from './domains.ts';
 import { detectFantasy402MoneyUnit } from './fantasy402.ts';
@@ -516,6 +516,8 @@ export interface ProfilingPathOptions {
   fantasy402Dir?: string;
   outDir?: string;
   env?: Record<string, string | undefined>;
+  /** Workspace root override for deterministic tests; defaults to the package root. */
+  rootDir?: string;
 }
 
 export function resolveProfilingPaths(options: ProfilingPathOptions = {}): {
@@ -528,16 +530,21 @@ export function resolveProfilingPaths(options: ProfilingPathOptions = {}): {
   const meta = import.meta as { dir?: string; dirname?: string; url?: string };
   const baseDir =
     meta.dir ?? meta.dirname ?? (meta.url ? dirname(fileURLToPath(meta.url)) : process.cwd());
-  const root = join(baseDir, '..', '..');
+  const paths = resolveAuditPaths({
+    rootDir: options.rootDir ? resolve(options.rootDir) : join(baseDir, '..', '..'),
+    env,
+    flags: {
+      dataDir: options.dataDir,
+      ppmDir: options.ppmDir,
+      fantasy402Dir: options.fantasy402Dir,
+      outDir: options.outDir,
+    },
+  });
   return {
-    dataDir: options.dataDir ?? env.AUDIT_DATA_DIR?.trim() ?? join(root, 'data', 'raw'),
-    ppmDir: options.ppmDir ?? resolvePpmDirEnv(env).dir ?? join(root, 'data', 'ppm'),
-    fantasy402Dir:
-      options.fantasy402Dir ??
-      env.AUDIT_FANTASY402_DIR?.trim() ??
-      env.FANTASY402_DIR?.trim() ??
-      join(root, 'data', 'fantasy402'),
-    outDir: options.outDir ?? env.AUDIT_OUT_DIR?.trim() ?? join(root, 'reports', 'audit', 'latest'),
+    dataDir: paths.gsLiveDir,
+    ppmDir: paths.ppmDir,
+    fantasy402Dir: paths.fantasy402Dir,
+    outDir: paths.outDir,
   };
 }
 
@@ -640,8 +647,15 @@ export async function readCachedHarvest(
   outDir: string,
 ): Promise<CustomerProfilesHarvestCacheFile | null> {
   // Prefer the kebab-case cache; fall back to the pre-rename underscore file for one cycle.
-  for (const path of [harvestCachePath(outDir), legacyHarvestCachePath(outDir)]) {
+  const canonical = harvestCachePath(outDir);
+  const legacy = legacyHarvestCachePath(outDir);
+  for (const path of [canonical, legacy]) {
     if (!(await Bun.file(path).exists())) continue;
+    if (path === legacy) {
+      console.warn(
+        `warning: ${LEGACY_HARVEST_CACHE_FILENAME} is deprecated; rename it to ${HARVEST_CACHE_FILENAME}.`,
+      );
+    }
     try {
       const parsed = (await Bun.file(path).json()) as CustomerProfilesHarvestCacheFile;
       if (!isRecord(parsed) || !Array.isArray(parsed.rows)) return null;

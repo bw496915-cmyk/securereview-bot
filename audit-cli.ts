@@ -23,6 +23,7 @@ import {
 } from './src/audit/run-summary-diff.ts';
 import { runAudit } from './src/audit/run.ts';
 import type { AuditOptions } from './src/audit/types.ts';
+import { resolveAuditPaths } from './src/core/audit-paths.ts';
 import { formatCliLatencyBlock } from './src/core/diagnostics-telemetry-format.ts';
 import { getRuntimeTelemetrySnapshot } from './src/core/runtime-telemetry.ts';
 import { runMcpCli } from './src/mcp/cli.ts';
@@ -117,9 +118,9 @@ export function helpText(): string {
     '       bun audit-cli.ts deps [--root <dir>] [--json] [--check] [--strict] [--no-pm] [--live-audit]',
     '',
     'Options:',
-    '  --data-dir <path>       Directory containing gsLive bets-*.json, mt-meta.json, events-*.json',
-    '  --out-dir <path>        Output directory (default: reports/audit)',
-    '  --gsbuilder-dir <path>  Optional directory containing gsBuilder (PPM) bet-report*.csv exports (default: data/ppm if present)',
+    '  --data-dir <path>       Directory containing gsLive bets-*.json, mt-meta.json, events-*.json (default: data/gslive)',
+    '  --out-dir <path>        Output directory (default: reports/audit/latest)',
+    '  --gsbuilder-dir <path>  Optional directory containing gsBuilder (PPM) bet-report*.csv exports (default: data/ppm)',
     '  --ppm-dir <path>        Backward-compatible alias for --gsbuilder-dir',
     '  --fantasy402-dir <path> Directory with fantasy402 live-bundle.json or live-wagers/kpis JSON (default: data/fantasy402)',
     '  --f402-dir <path>       Backward-compatible alias for --fantasy402-dir',
@@ -163,7 +164,7 @@ export function helpText(): string {
     '  profile --mode <top|multi|clv|ev|latency|slippage>  List canonical player leaderboard',
     '',
     'Examples:',
-    '  bun audit-cli.ts --data-dir "C:\\Users\\bobby\\Downloads" --out-dir "reports/audit/latest"',
+    '  bun audit-cli.ts --data-dir "data/gslive" --out-dir "reports/audit/latest"',
     '  bun audit-cli.ts new-domain gspoker --label "gsPoker" --host poker.sportswidgets.pro',
     '',
   ].join('\n');
@@ -565,26 +566,34 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
     return 0;
   }
 
-  const dataDir = resolve(parsed.options.dataDir ?? resolve(WORKSPACE_ROOT, 'data', 'raw'));
-  const requestedBuilderDir = parsed.options.gsBuilderDir ?? parsed.options.ppmDir;
-  const defaultPpmDir =
-    requestedBuilderDir !== undefined
-      ? resolve(requestedBuilderDir)
-      : dataDir.includes('betting-audit-test-')
-        ? undefined
-        : resolve(WORKSPACE_ROOT, 'data', 'ppm');
-
-  const requestedF402Dir = parsed.options.fantasy402Dir;
+  const cliCwd = process.cwd();
+  const resolveFlag = (value: string | undefined): string | undefined =>
+    value === undefined ? undefined : resolve(cliCwd, value);
+  const resolvedPaths = resolveAuditPaths({
+    rootDir: WORKSPACE_ROOT,
+    env: process.env,
+    flags: {
+      dataDir: resolveFlag(parsed.options.dataDir),
+      gsBuilderDir: resolveFlag(parsed.options.gsBuilderDir),
+      ppmDir: resolveFlag(parsed.options.ppmDir),
+      fantasy402Dir: resolveFlag(parsed.options.fantasy402Dir),
+      outDir: resolveFlag(parsed.options.outDir),
+    },
+  });
+  const dataDir = resolvedPaths.gsLiveDir;
+  const isTempTestRun =
+    dataDir.includes('betting-audit-test-') &&
+    parsed.options.gsBuilderDir === undefined &&
+    parsed.options.ppmDir === undefined;
+  const defaultPpmDir = isTempTestRun ? undefined : resolvedPaths.ppmDir;
   const defaultF402Dir =
-    requestedF402Dir !== undefined
-      ? resolve(requestedF402Dir)
-      : dataDir.includes('betting-audit-test-')
-        ? undefined
-        : resolve(WORKSPACE_ROOT, 'data', 'fantasy402');
+    dataDir.includes('betting-audit-test-') && parsed.options.fantasy402Dir === undefined
+      ? undefined
+      : resolvedPaths.fantasy402Dir;
 
   const options = createAuditOptions({
     dataDir,
-    outDir: resolve(parsed.options.outDir ?? resolve(WORKSPACE_ROOT, 'reports', 'audit')),
+    outDir: resolvedPaths.outDir,
     gsBuilderDir: defaultPpmDir,
     ppmDir: defaultPpmDir,
     fantasy402Dir: defaultF402Dir,

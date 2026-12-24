@@ -31,7 +31,7 @@
   "scripts": {
     "dev": "bun --hot bot-cli.ts",
     "start": "bun bot-cli.ts",
-    "test": "bun scripts/test.ts",
+    "test": "bun --no-env-file scripts/test.ts",
     "test:coverage": "bun test --coverage --coverage-reporter=text --coverage-reporter=lcov && bun scripts/check-coverage.ts",
     "test:aot": "bun test --aot --path-ignore-patterns=src/core/static-glob.test.ts",
     "typecheck": "bun check --no-script",

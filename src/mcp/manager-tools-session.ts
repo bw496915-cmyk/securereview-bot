@@ -884,7 +884,14 @@ export async function ensureManagerToolsSession(
 export async function fetchManagerToolsJson(
   domain: ManagerToolsDomain,
   path: string,
-  options: { env?: McpEnv; fetch?: typeof fetch; timeoutMs?: number; autoRefresh?: boolean } = {},
+  options: {
+    env?: McpEnv;
+    fetch?: typeof fetch;
+    timeoutMs?: number;
+    autoRefresh?: boolean;
+    method?: 'GET' | 'POST';
+    body?: unknown;
+  } = {},
 ): Promise<{
   ok: boolean;
   authExpired: boolean;
@@ -899,6 +906,9 @@ export async function fetchManagerToolsJson(
   const cleanPath = path.startsWith('/') ? path : '/' + path;
   const fetchImpl = options.fetch ?? fetch;
   const creds = getManagerToolsCredentials(domain, env);
+  const method = options.method ?? 'GET';
+  const serializedBody =
+    method === 'POST' && options.body !== undefined ? JSON.stringify(options.body) : undefined;
 
   const attempt = async (allowRetry: boolean, alreadyRefreshed: boolean) => {
     const stored = await readStoredManagerToolsSession(domain, env);
@@ -943,9 +953,12 @@ export async function fetchManagerToolsJson(
     }
 
     try {
+      const requestHeaders =
+        method === 'POST' ? { ...headers, 'content-type': 'application/json' } : headers;
       const res = await fetchImpl(url, {
-        method: 'GET',
-        headers,
+        method,
+        headers: requestHeaders,
+        ...(serializedBody !== undefined ? { body: serializedBody } : {}),
         redirect: 'manual',
         signal: AbortSignal.timeout(options.timeoutMs ?? 10_000),
       });

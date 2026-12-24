@@ -113,11 +113,27 @@ function minMaxTime(tickets: readonly NormalizedTicket[]): {
   };
 }
 
+function roundMs(ms: number): number {
+  return Math.round(ms * 10) / 10;
+}
+
 export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
+  const runStartedAt = performance.now();
+  const stageTimingsMs: Record<string, number> = {};
+  let stageStartedAt = runStartedAt;
+  const markStage = (name: string): void => {
+    const now = performance.now();
+    stageTimingsMs[name] = roundMs(now - stageStartedAt);
+    stageStartedAt = now;
+  };
+
   const loaded = await loadInput(options.dataDir);
+  markStage('loadInput');
+
   const context = buildMarketContext(loaded.metadata, loaded.eventMap);
   const allTickets = normalizeTickets(loaded.rawBets, context);
   const tickets = allTickets.filter((ticket) => ticketInWindow(ticket, options.from, options.to));
+  markStage('normalize');
 
   const settlementOracle = runSettlementOracle(tickets);
   const ticketsById = new Map(tickets.map((ticket) => [ticket.ticketId, ticket]));
@@ -153,6 +169,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     ...runExtendedAudits(tickets, loaded.eventMap),
     ...oracleMismatchIssues,
   ];
+  markStage('oracleAndAudits');
   const playerScores = scorePlayers(tickets, options);
   const marketScores = scoreMarketSegments(tickets, options);
   const playerEvidence = buildPlayerEvidence(tickets, playerScores);
@@ -167,6 +184,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
   const oddsBuckets = buildOddsBucketBreakdown(tickets, playerScores);
   const accountLinkage = buildAccountLinkage(tickets, playerScores);
   const linkageReport = buildLinkageReport(tickets, playerScores, options.minTicketsForPlayer);
+  markStage('scoringAndForensics');
   const reconciliationDiagnostics =
     reportFrom !== undefined && reportTo !== undefined && loaded.usersReport.length > 0
       ? diagnoseReconciliation(tickets, loaded.usersReport, reportFrom, reportTo)
@@ -184,6 +202,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
   const patternCatalog = buildPatternCatalog(playerPatterns);
   const patternArchetypes = buildPatternArchetypes(playerPatterns);
   const patternCooccurrence = buildPatternCooccurrence(playerPatterns);
+  markStage('reconciliationAndPatterns');
   const replay = runReplay(tickets, { minTickets: options.minTicketsForPlayer });
   const prediction = runPatternPredictions(playerPatterns, replay.alerts);
   const snapshotPrediction = runSnapshotPredictions(replay.snapshots, playerPatterns, playerScores);
@@ -191,6 +210,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     loaded.metadata.marketTemplatesById ?? {},
     settlementOracle.summary.byMarket,
   );
+  markStage('replayAndPrediction');
   const clvReport = buildClvReport(tickets, loaded.priceSnapshots);
   const priceMovement = buildPriceMovementProxy(tickets, playerScores);
   const gsBuilderDir = options.gsBuilderDir ?? options.ppmDir;
@@ -212,6 +232,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
           ppmLoaded.sourceMode,
         )
       : null;
+  markStage('clvAndPpm');
   const microstructureReport = buildMicrostructureReport(
     tickets,
     playerScores,
@@ -226,6 +247,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     ppmReport,
     microstructureReport,
   );
+  markStage('microstructureAndBetlogs');
   const fantasy402Bundle = options.fantasy402Dir
     ? await loadFantasy402Bundle(options.fantasy402Dir)
     : null;
@@ -364,6 +386,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     customerAuditReport.rows,
     cachedHarvest?.rows ?? [],
   );
+  markStage('fantasy402AndCustomerAudit');
   const fromLabel = options.from
     ? new Date(options.from * 1000).toISOString().slice(0, 16)
     : 'start';
@@ -414,6 +437,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
   });
   const profilingReport = buildProfilingReport(profilingDataset);
   const dossierCount = playerScores.filter((score) => score.severity !== 'none').length;
+  markStage('winnersAndProfiling');
 
   const issueCounts: Record<string, number> = {};
   for (const item of issues) issueCounts[item.code] = (issueCounts[item.code] ?? 0) + 1;
@@ -626,6 +650,9 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
   summary.dataCompletenessScorePct = dataCompleteness.scorePct;
   summary.dataCompletenessCritical = dataCompleteness.counts.critical;
   summary.dataCompletenessWarn = dataCompleteness.counts.warn;
+  markStage('completeness');
+  summary.stageTimingsMs = stageTimingsMs;
+  summary.totalDurationMs = roundMs(performance.now() - runStartedAt);
 
   const outputs: AuditOutputs = {
     metadata: loaded.metadata,

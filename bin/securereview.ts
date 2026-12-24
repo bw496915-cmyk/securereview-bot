@@ -6,20 +6,22 @@ function usage(): void {
   console.log(`securereview <command>
 
 Commands:
-  data status [--json]    Source coverage table
-  data verify             Exit 0 only when required feeds are fresh
-  data verify --strict    Also require all core feeds, CLV and allowed scoring
+  data status [--json] [--verbose]
+                          Live source coverage vs stored snapshot
+  data verify             Exit 0 only when all live core feeds are fresh
+  data verify --strict    Also require available CLV and allowed scoring
   data rebuild            Rebuild audit artifacts from existing inputs
   data collect f402       Refresh Fantasy402 feed
   data collect r2         Refresh R2-derived feeds
-  data watch              Rebuild when local inputs change (--collect f402|r2 to fetch too)
+  data watch [--interval-min <n>] [--once] [--collect f402|r2|gslive|gsbuilder]
+                          Rebuild when local inputs change; --collect also fetches that feed
   data where              Print export steps for gsLive and PPM
   version                 Print version
   help                    Show this help
 
 Environment:
-  AUDIT_DATA_DIR          gsLive bet files (bets-*.json, bundles)
-  AUDIT_GSBUILDER_DIR     PPM exports (bet-report_*.csv, ppm-bets-*.csv)
+  AUDIT_GSLIVE_DIR        gsLive bet files (bets-*.json, bundles; legacy: AUDIT_DATA_DIR)
+  AUDIT_PPM_DIR           PPM exports (bet-report_*.csv, ppm-bets-*.csv; legacy: AUDIT_GSBUILDER_DIR)
   AUDIT_FANTASY402_DIR    F402 exports (default: data/fantasy402)
   AUDIT_OUT_DIR           Report output dir (default: reports/audit/latest)
 `);

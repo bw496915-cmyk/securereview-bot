@@ -9,6 +9,7 @@ import type {
   SourceCoverageStatus,
 } from '../audit/source-coverage.ts';
 import {
+  diffCoverageReports,
   formatCoverageLines,
   loadCoverage,
   parseCollectArgs,
@@ -94,22 +95,22 @@ function coverageFixture(
       coversReportWindow: false,
     }),
     feed('customerProfiles', 'customer-profiles', 'fresh', {
-      latestRecordAt: '2026-12-24T00:27:02.227Z',
-      ageHours: 4.4,
-      staleThresholdHours: 24,
-      coverageSource: 'customerProfiles.generatedAt',
+      latestRecordAt: '2026-12-24T04:30:00.000Z',
+      ageHours: 0.1,
+      staleThresholdHours: 1,
+      coverageSource: 'customerProfiles.harvest.generatedAt',
     }),
     feed('fantasy402.live', 'Fantasy402 live ticker', 'fresh', {
       latestRecordAt: '2026-12-24T04:32:58.000Z',
       ageHours: 0.1,
       staleThresholdHours: 1,
-      coverageSource: 'fantasy402.asOf',
+      coverageSource: 'fantasy402.bundle.asOf',
     }),
     feed('wagersByState', 'wagers-by-state (R2)', wbs, {
       latestRecordAt: '2026-12-24T04:00:30.000Z',
       ageHours: 0.6,
-      staleThresholdHours: 2,
-      coverageSource: 'wagersByState.capturedAt',
+      staleThresholdHours: 1,
+      coverageSource: 'wagersByState.json.capturedAt',
     }),
   ];
   const staleFeeds = feeds.filter((f) => f.status === 'stale').map((f) => f.id);
@@ -224,6 +225,132 @@ function captureIo(): {
   };
 }
 
+interface LiveFixtureTimes {
+  gsLive: string;
+  ppm: string;
+  customerPatterns: string;
+  customerProfiles: string;
+  fantasy402: string;
+  wagersByState: string;
+}
+
+const STALE_LIVE_TIMES: LiveFixtureTimes = {
+  gsLive: '2026-12-22T01:58:30.000Z',
+  ppm: '2026-12-20T21:04:57.000Z',
+  customerPatterns: '2026-12-15T22:15:18.796Z',
+  customerProfiles: '2026-12-24T04:30:00.000Z',
+  fantasy402: '2026-12-24T04:32:58.000Z',
+  wagersByState: '2026-12-24T02:00:00.000Z',
+};
+
+const FRESH_LIVE_TIMES: LiveFixtureTimes = {
+  gsLive: '2026-12-24T04:30:00.000Z',
+  ppm: '2026-12-24T04:30:00.000Z',
+  customerPatterns: '2026-12-24T04:30:00.000Z',
+  customerProfiles: '2026-12-24T04:30:00.000Z',
+  fantasy402: '2026-12-24T04:30:00.000Z',
+  wagersByState: '2026-12-24T04:30:00.000Z',
+};
+
+function ppmCsvTime(iso: string): string {
+  const date = new Date(iso);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())} ${pad(date.getUTCMonth() + 1)}/${pad(date.getUTCDate())}/${date.getUTCFullYear()}`;
+}
+
+async function writeLiveFixture(
+  root: string,
+  outDir: string,
+  times: LiveFixtureTimes = STALE_LIVE_TIMES,
+): Promise<void> {
+  const gsLiveDir = join(root, 'data', 'gslive');
+  const ppmDir = join(root, 'data', 'ppm');
+  const f402Dir = join(root, 'data', 'fantasy402');
+  await mkdir(gsLiveDir, { recursive: true });
+  await mkdir(ppmDir, { recursive: true });
+  await mkdir(f402Dir, { recursive: true });
+  await writeFile(
+    join(gsLiveDir, 'bets-1.json'),
+    JSON.stringify({
+      r: {
+        bets: [
+          {
+            id: 'B1',
+            betGroupId: 'G1',
+            partnerUserID: 'P1',
+            logTime: times.gsLive,
+          },
+        ],
+      },
+    }),
+    'utf8',
+  );
+  await writeFile(join(gsLiveDir, 'events.json'), JSON.stringify({ events: [] }), 'utf8');
+  await writeFile(
+    join(ppmDir, 'bet-report-1.csv'),
+    [
+      'Id,Bet Time,Player,Agent,Profile,Event Id,Sport / League,Event Details,Type,Market,Market Id,Period,Side,Figure,Risk,To Win,Result,EV,Bet price,Grade Time,State,Accept Type,Bet Group,Ticket,Partner',
+      `L1,${ppmCsvTime(times.ppm)},P1,AG,,E1,Basketball / NBA,A vs B,straight,MONEYLINE,M1,FULL,GAME,A,10,10,0,0,-110,,win,normal,G1,T1,P`,
+    ].join('\n'),
+    'utf8',
+  );
+  await writeFile(
+    join(f402Dir, 'customer-patterns.json'),
+    JSON.stringify({
+      generatedAt: times.customerPatterns,
+      windowDays: 30,
+      rows: [],
+    }),
+    'utf8',
+  );
+  await writeFile(
+    join(f402Dir, 'wagers-by-state.json'),
+    JSON.stringify({
+      capturedAt: times.wagersByState,
+      window: {
+        observedStart: times.wagersByState,
+        observedEnd: times.wagersByState,
+      },
+    }),
+    'utf8',
+  );
+  await writeFile(
+    join(f402Dir, 'live-bundle.json'),
+    JSON.stringify({
+      version: 1,
+      fetchedAt: times.fantasy402,
+      sourceUrl: 'fixture://fantasy402',
+      liveWagers: {
+        freshness: { asOf: times.fantasy402 },
+        provenance: { source: 'fixture' },
+        wagers: [
+          {
+            wagerNumber: 'W1',
+            customerId: 'P1',
+            insertedAt: times.fantasy402,
+            amountWagered: 100,
+            toWinAmount: 100,
+            legs: [],
+          },
+        ],
+      },
+      liveBets: {},
+      kpis: {},
+    }),
+    'utf8',
+  );
+  await writeFile(
+    join(outDir, 'customer-profiles-harvest.json'),
+    JSON.stringify({
+      fetchedAt: times.customerProfiles,
+      generatedAt: times.customerProfiles,
+      sourceKey: 'fixture://profiles',
+      rows: [],
+    }),
+    'utf8',
+  );
+}
+
 async function withTempCoverage(
   report: SourceCoverageReport | null,
   run: (outDir: string, cwd: string) => Promise<void>,
@@ -326,49 +453,123 @@ describe('data CLI verification', () => {
     expect(text).toContain('Source coverage: STALE');
     expect(text).toContain('[STALE  ] gsLive bets');
     expect(text).toContain('latest 2026-12-22T01:58:30.000Z');
-    expect(text).toContain('CLV: UNAVAILABLE — no price snapshots / event logs');
+    expect(text).toContain('CLV: UNAVAILABLE');
+    expect(text).toContain('no price snapshots / event logs');
     expect(text).toContain('Profiles: 2238/4785 matched (46.8%)');
     expect(text).toContain('lifetimeNet fill 49/2620');
     expect(text).toContain('unmeasured placeholders, not $0');
     expect(text).toContain('does not reach report window end');
   });
+
+  test('formats threshold rationale with --verbose', () => {
+    const text = formatCoverageLines(coverageFixture(), {
+      verbose: true,
+      env: {},
+    }).join('\n');
+    expect(text).toContain('Feed              Status   Threshold  Cadence  Missed  Rationale');
+    expect(text).toContain('customerProfiles');
+    expect(text).toContain('10min');
+    expect(text).toContain('Same 10-min R2 cycle');
+    expect(text).toContain('Manual browser export');
+  });
+
+  test('diffCoverageReports flags stale snapshots and per-feed status changes', () => {
+    const stored = coverageFixture();
+    const live = {
+      ...stored,
+      generatedAt: new Date(FIXTURE_NOW_MS).toISOString(),
+      feeds: stored.feeds.map((f) =>
+        f.id === 'gsLive.bets' ? { ...f, status: 'fresh' as const } : f,
+      ),
+    };
+    const diff = diffCoverageReports(live, stored, {
+      nowMs: FIXTURE_NOW_MS + 3 * 3_600_000,
+      env: {},
+    });
+    expect(diff.snapshotTooOld).toBe(true);
+    expect(diff.snapshotAgeHours).toBeCloseTo(3, 5);
+    expect(diff.feedsDiffering).toContainEqual({
+      feedKey: 'gslive',
+      storedStatus: 'stale',
+      liveStatus: 'fresh',
+      storedLatest: '2026-12-22T01:58:30.000Z',
+      liveLatest: '2026-12-22T01:58:30.000Z',
+    });
+    expect(diffCoverageReports(live, null, { nowMs: FIXTURE_NOW_MS }).snapshotTooOld).toBe(true);
+  });
 });
 
 describe('runDataCommand', () => {
-  test('status --json returns source coverage and status text mentions stale feeds', async () => {
+  test('status --json returns live coverage plus diff against stored snapshot', async () => {
     await withTempCoverage(coverageFixture(), async (outDir, cwd) => {
+      await writeLiveFixture(cwd, outDir);
       const jsonCapture = captureIo();
       const jsonCode = await runDataCommand(['status', '--json'], {
         cwd,
         env: { AUDIT_OUT_DIR: outDir },
         io: jsonCapture.io,
+        nowMs: FIXTURE_NOW_MS,
       });
       expect(jsonCode).toBe(0);
-      const parsed = JSON.parse(jsonCapture.out.join('\n')) as SourceCoverageReport;
-      expect(parsed.status).toBe('stale');
-      expect(parsed.feeds.find((f) => f.id === 'gsLive.bets')?.latestRecordAt).toBe(
+      const parsed = JSON.parse(jsonCapture.out.join('\n')) as {
+        schemaVersion: number;
+        live: SourceCoverageReport;
+        stored: SourceCoverageReport;
+        diff: { snapshotTooOld: boolean; feedsDiffering: unknown[] };
+      };
+      expect(parsed.schemaVersion).toBe(1);
+      expect(parsed.live.status).toBe('stale');
+      expect(parsed.live.feeds.find((f) => f.id === 'gsLive.bets')?.latestRecordAt).toBe(
         '2026-12-22T01:58:30.000Z',
       );
+      expect(parsed.stored.status).toBe('stale');
+      expect(parsed.diff.snapshotTooOld).toBe(false);
+      expect(parsed.diff.feedsDiffering).toEqual([]);
 
       const textCapture = captureIo();
-      const textCode = await runDataCommand(['status', '--out-dir', outDir], {
+      const textCode = await runDataCommand(['status', '--out-dir', outDir, '--json'], {
         cwd,
         env: {},
         io: textCapture.io,
+        nowMs: FIXTURE_NOW_MS,
       });
       expect(textCode).toBe(0);
-      expect(textCapture.out.join('\n')).toContain('Source coverage: STALE');
-      expect(textCapture.out.join('\n')).toContain('CLV: UNAVAILABLE');
+      expect(textCapture.out.join('\n')).toContain('"schemaVersion": 1');
+
+      const prettyCapture = captureIo();
+      await runDataCommand(['status', '--out-dir', outDir], {
+        cwd,
+        env: {},
+        io: prettyCapture.io,
+        nowMs: FIXTURE_NOW_MS,
+      });
+      expect(prettyCapture.out.join('\n')).toContain('Source coverage: STALE');
+      expect(prettyCapture.out.join('\n')).toContain('Stored snapshot vs live:');
+      expect(prettyCapture.out.join('\n')).toContain(
+        'No feed status differs from stored snapshot.',
+      );
+
+      const verboseCapture = captureIo();
+      await runDataCommand(['status', '--verbose'], {
+        cwd,
+        env: { AUDIT_OUT_DIR: outDir },
+        io: verboseCapture.io,
+        nowMs: FIXTURE_NOW_MS,
+      });
+      expect(verboseCapture.out.join('\n')).toContain('Feed              Status   Threshold');
+      expect(verboseCapture.out.join('\n')).toContain('Same 10-min R2 cycle');
     });
   });
 
-  test('verify exits 1 on stale required feeds and 0 once all required feeds are fresh', async () => {
+  test('verify exits 1 on stale live feeds and 0 once all required feeds are fresh', async () => {
     await withTempCoverage(coverageFixture(), async (outDir, cwd) => {
+      await writeLiveFixture(cwd, outDir, STALE_LIVE_TIMES);
       const staleCapture = captureIo();
       const staleCode = await runDataCommand(['verify'], {
         cwd,
         env: { AUDIT_OUT_DIR: outDir },
         io: staleCapture.io,
+        nowMs: FIXTURE_NOW_MS,
       });
       expect(staleCode).toBe(1);
       expect(staleCapture.err.join('\n')).toContain('Verify failed');
@@ -383,22 +584,119 @@ describe('runDataCommand', () => {
       });
       const freshCovered: SourceCoverageReport = {
         ...freshReport,
-        generatedAt: new Date().toISOString(),
+        generatedAt: new Date(FIXTURE_NOW_MS).toISOString(),
         feeds: freshReport.feeds.map((f) => ({ ...f, coversReportWindow: true })),
       };
       await writeFile(
         join(outDir, 'run_summary.json'),
-        JSON.stringify({ generatedAt: '2026-12-24T04:36:00.000Z', sourceCoverage: freshCovered }),
+        JSON.stringify({
+          generatedAt: new Date(FIXTURE_NOW_MS).toISOString(),
+          sourceCoverage: freshCovered,
+        }),
         'utf8',
       );
+      await writeLiveFixture(cwd, outDir, FRESH_LIVE_TIMES);
       const freshCapture = captureIo();
       const freshCode = await runDataCommand(['verify', '--json'], {
         cwd,
         env: { AUDIT_OUT_DIR: outDir },
         io: freshCapture.io,
+        nowMs: FIXTURE_NOW_MS,
       });
       expect(freshCode).toBe(0);
       expect(JSON.parse(freshCapture.out.join('\n'))).toMatchObject({ ok: true, failures: [] });
+
+      await writeFile(
+        join(outDir, 'customer-profiles-harvest.json'),
+        JSON.stringify({
+          fetchedAt: '2026-12-24T02:36:00.000Z',
+          generatedAt: '2026-12-24T02:36:00.000Z',
+          sourceKey: 'fixture://profiles',
+          rows: [],
+        }),
+        'utf8',
+      );
+      const profilesCapture = captureIo();
+      const profilesCode = await runDataCommand(['verify'], {
+        cwd,
+        env: { AUDIT_OUT_DIR: outDir },
+        io: profilesCapture.io,
+        nowMs: FIXTURE_NOW_MS,
+      });
+      expect(profilesCode).toBe(1);
+      expect(profilesCapture.err.join('\n')).toContain('customerProfiles: stale');
+    });
+  });
+
+  test('verify fails when live feeds diverge from a fresh stored snapshot or snapshot is stale', async () => {
+    await withTempCoverage(coverageFixture(), async (outDir, cwd) => {
+      const freshReport = coverageFixture({
+        'gsLive.bets': 'fresh',
+        'gsBuilder.bets': 'fresh',
+        customerPatterns: 'fresh',
+        wagersByState: 'fresh',
+      });
+      const freshCovered: SourceCoverageReport = {
+        ...freshReport,
+        generatedAt: new Date(FIXTURE_NOW_MS).toISOString(),
+        feeds: freshReport.feeds.map((f) => ({ ...f, coversReportWindow: true })),
+      };
+      await writeFile(
+        join(outDir, 'run_summary.json'),
+        JSON.stringify({
+          generatedAt: new Date(FIXTURE_NOW_MS).toISOString(),
+          sourceCoverage: freshCovered,
+        }),
+        'utf8',
+      );
+      await writeLiveFixture(cwd, outDir, STALE_LIVE_TIMES);
+      const divergeCapture = captureIo();
+      const divergeCode = await runDataCommand(['verify', '--json'], {
+        cwd,
+        env: { AUDIT_OUT_DIR: outDir },
+        io: divergeCapture.io,
+        nowMs: FIXTURE_NOW_MS,
+      });
+      expect(divergeCode).toBe(1);
+      const diverge = JSON.parse(divergeCapture.out.join('\n')) as {
+        ok: boolean;
+        failures: string[];
+        diff: ReturnType<typeof diffCoverageReports>;
+      };
+      expect(diverge.ok).toBe(false);
+      expect(diverge.failures.join('\n')).toContain('gsLive.bets: stale');
+      expect(diverge.diff.feedsDiffering).toContainEqual({
+        feedKey: 'gslive',
+        storedStatus: 'fresh',
+        liveStatus: 'stale',
+        storedLatest: '2026-12-22T01:58:30.000Z',
+        liveLatest: '2026-12-22T01:58:30.000Z',
+      });
+
+      const oldCovered = {
+        ...freshCovered,
+        generatedAt: new Date(FIXTURE_NOW_MS - 3 * 3_600_000).toISOString(),
+      };
+      await writeFile(
+        join(outDir, 'run_summary.json'),
+        JSON.stringify({
+          generatedAt: new Date(FIXTURE_NOW_MS - 3 * 3_600_000).toISOString(),
+          sourceCoverage: oldCovered,
+        }),
+        'utf8',
+      );
+      await writeLiveFixture(cwd, outDir, FRESH_LIVE_TIMES);
+      const staleCapture = captureIo();
+      const staleCode = await runDataCommand(['verify', '--json'], {
+        cwd,
+        env: { AUDIT_OUT_DIR: outDir },
+        io: staleCapture.io,
+        nowMs: FIXTURE_NOW_MS,
+      });
+      expect(staleCode).toBe(1);
+      const stale = JSON.parse(staleCapture.out.join('\n')) as { failures: string[] };
+      expect(stale.failures.join('\n')).toContain('sourceCoverage snapshot is 3.0h old');
+      expect(stale.failures.join('\n')).toContain('exceeding the tightest required threshold 1h');
     });
   });
 
@@ -440,25 +738,35 @@ describe('runDataCommand', () => {
     expect(text).toContain('ppm-bets-*.csv');
     expect(text).toContain('AUDIT_GSBUILDER_DIR');
     expect(text).toContain('AUDIT_PPM_DIR');
+    expect(text).toContain('AUDIT_GSLIVE_DIR');
+    expect(text).toContain('AUDIT_DATA_DIR');
     expect(text).toContain('AUDIT_OUT_DIR');
   });
 
-  test('warns on the legacy PPM env alias and prefers the canonical name', async () => {
+  test('warns on legacy env aliases and prefers canonical names', async () => {
     const legacy = captureIo();
     const legacyCode = await runDataCommand(['help'], {
-      env: { AUDIT_GSBUILDER_DIR: '/legacy/ppm' },
+      env: { AUDIT_GSBUILDER_DIR: '/legacy/ppm', AUDIT_DATA_DIR: '/legacy/gslive' },
       io: legacy.io,
     });
     expect(legacyCode).toBe(0);
     expect(legacy.err.join('\n')).toContain('AUDIT_GSBUILDER_DIR is deprecated');
     expect(legacy.err.join('\n')).toContain('AUDIT_PPM_DIR');
+    expect(legacy.err.join('\n')).toContain('AUDIT_DATA_DIR is deprecated');
+    expect(legacy.err.join('\n')).toContain('AUDIT_GSLIVE_DIR');
 
     const canonical = captureIo();
     await runDataCommand(['help'], {
-      env: { AUDIT_PPM_DIR: '/canonical/ppm', AUDIT_GSBUILDER_DIR: '/legacy/ppm' },
+      env: {
+        AUDIT_PPM_DIR: '/canonical/ppm',
+        AUDIT_GSBUILDER_DIR: '/legacy/ppm',
+        AUDIT_GSLIVE_DIR: '/canonical/gslive',
+        AUDIT_DATA_DIR: '/legacy/gslive',
+      },
       io: canonical.io,
     });
     expect(canonical.err.join('\n')).toContain('Both AUDIT_PPM_DIR and legacy AUDIT_GSBUILDER_DIR');
+    expect(canonical.err.join('\n')).toContain('Both AUDIT_GSLIVE_DIR and legacy AUDIT_DATA_DIR');
   });
 
   test('watch --once reports status without rebuilding when no input is newer', async () => {
@@ -494,6 +802,92 @@ describe('runDataCommand', () => {
       flagArgs: ['--out-dir', '/tmp/out'],
       noRebuild: false,
     });
+    expect(parseCollectArgs(['gslive', '--no-rebuild'])).toEqual({
+      target: 'gslive',
+      flagArgs: ['--no-rebuild'],
+      noRebuild: true,
+    });
+    expect(parseCollectArgs(['gsbuilder'])).toEqual({
+      target: 'gsbuilder',
+      flagArgs: [],
+      noRebuild: false,
+    });
+    expect(
+      parseCollectArgs([
+        'gslive',
+        '--from',
+        '2026-12-20T00:00:00Z',
+        '--to',
+        '2026-12-24T00:00:00Z',
+        '--partner-id',
+        '118',
+        '--max-log-bets',
+        '50',
+        '--max-event-logs',
+        '20',
+      ]),
+    ).toEqual({
+      target: 'gslive',
+      flagArgs: [
+        '--from',
+        '2026-12-20T00:00:00Z',
+        '--to',
+        '2026-12-24T00:00:00Z',
+        '--partner-id',
+        '118',
+        '--max-log-bets',
+        '50',
+        '--max-event-logs',
+        '20',
+      ],
+      noRebuild: false,
+    });
     expect(parseCollectArgs(['bogus'])).toBeNull();
+    expect(parseCollectArgs(['--out-dir', 'r2'])).toBeNull();
+    expect(parseCollectArgs(['f402', '--data-dir', 'gslive'])).toEqual({
+      target: 'f402',
+      flagArgs: ['--data-dir', 'gslive'],
+      noRebuild: false,
+    });
+  });
+
+  test('watch rejects unknown --collect targets and lists gslive/gsbuilder', async () => {
+    const capture = captureIo();
+    const code = await runDataCommand(['watch', '--once', '--collect', 'bogus'], {
+      env: {},
+      io: capture.io,
+    });
+    expect(code).toBe(1);
+    expect(capture.err.join('\n')).toContain('--collect must be f402, r2, gslive, or gsbuilder');
+  });
+
+  test('watch rejects --collect without a target value', async () => {
+    const capture = captureIo();
+    const code = await runDataCommand(['watch', '--once', '--collect'], {
+      env: {},
+      io: capture.io,
+    });
+    expect(code).toBe(1);
+    expect(capture.err.join('\n')).toContain('--collect must be f402, r2, gslive, or gsbuilder');
+  });
+
+  test('collect gslive validates flag values before making network calls', async () => {
+    const badFrom = captureIo();
+    expect(
+      await runDataCommand(['collect', 'gslive', '--from', 'not-a-date', '--no-rebuild'], {
+        env: {},
+        io: badFrom.io,
+      }),
+    ).toBe(1);
+    expect(badFrom.err.join('\n')).toContain('Invalid --from timestamp');
+
+    const badLogs = captureIo();
+    expect(
+      await runDataCommand(['collect', 'gsbuilder', '--max-log-bets', '-1', '--no-rebuild'], {
+        env: {},
+        io: badLogs.io,
+      }),
+    ).toBe(1);
+    expect(badLogs.err.join('\n')).toContain('--max-log-bets must be a non-negative integer');
   });
 });

@@ -2,6 +2,7 @@
 import { resolve } from 'node:path';
 
 import { buildDataInventory, type DataInventoryReport } from '../src/audit/data-inventory.ts';
+import { resolveAuditPaths } from '../src/core/audit-paths.ts';
 import {
   getManagerToolsAuthStatusAsync,
   type ManagerToolsAuthStatus,
@@ -196,6 +197,68 @@ function printTextReport(output: CliOutput): void {
   }
 }
 
+async function runInventoryCli(args: CliArgs): Promise<void> {
+  const rootDir = resolve(import.meta.dirname, '..');
+  const resolvedPaths = resolveAuditPaths({
+    rootDir,
+    env: process.env,
+    flags: { reportsDir: args.reportsDir },
+  });
+  // Explicit --data-dir is a data root; do not let an env gsLive override split the inventory.
+  const envGsLiveDir =
+    resolvedPaths.sources.gsLive === 'env' ||
+    resolvedPaths.sources.gsLive === 'legacy-env' ||
+    resolvedPaths.sources.gsLive === 'legacy-dir'
+      ? resolvedPaths.gsLiveDir
+      : undefined;
+  const gsLiveDir = args.dataDir === undefined ? envGsLiveDir : undefined;
+  const [report, rawSessions] = await Promise.all([
+    buildDataInventory({
+      rootDir,
+      dataDir: args.dataDir,
+      gsLiveDir,
+      reportsDir: resolvedPaths.outDir,
+      staleAfterSec: Math.round(args.staleAfterHours * 3600),
+      includeRollup: args.includeRollup,
+    }),
+    args.includeSessions
+      ? Promise.all([
+          getManagerToolsAuthStatusAsync('gslive'),
+          getManagerToolsAuthStatusAsync('gsbuilder'),
+        ])
+      : Promise.resolve(null),
+  ]);
+
+  const sessions: SafeSessionSummary[] | null = rawSessions
+    ? rawSessions.map((s) => ({
+        domain: s.domain,
+        channel: s.channel,
+        host: s.host,
+        status: s.status,
+        authMode: s.authMode,
+        hasCredentials: s.hasCredentials,
+        hasStoredSession: s.hasStoredSession,
+        partner: s.partner,
+        permissionCount: s.permissionCount,
+        sessionUpdatedAt: s.sessionUpdatedAt,
+      }))
+    : null;
+
+  const output: CliOutput = { ...report, sessions };
+  if (args.json) {
+    console.log(JSON.stringify(output, null, 2));
+  } else {
+    printTextReport(output);
+  }
+
+  // Source coverage is the freshness authority; artifact mtime coherence is debug only.
+  if (!output.reports.exists || output.sourceCoverage?.status !== 'fresh') {
+    process.exitCode = 1;
+  } else {
+    process.exitCode = 0;
+  }
+}
+
 if (import.meta.main) {
   for (const sig of ['SIGINT', 'SIGTERM'] as const) {
     process.on(sig, () => {
@@ -214,50 +277,7 @@ if (import.meta.main) {
 
   if (args) {
     try {
-      const [report, rawSessions] = await Promise.all([
-        buildDataInventory({
-          rootDir: resolve(import.meta.dirname, '..'),
-          dataDir: args.dataDir,
-          reportsDir: args.reportsDir,
-          staleAfterSec: Math.round(args.staleAfterHours * 3600),
-          includeRollup: args.includeRollup,
-        }),
-        args.includeSessions
-          ? Promise.all([
-              getManagerToolsAuthStatusAsync('gslive'),
-              getManagerToolsAuthStatusAsync('gsbuilder'),
-            ])
-          : Promise.resolve(null),
-      ]);
-
-      const sessions: SafeSessionSummary[] | null = rawSessions
-        ? rawSessions.map((s) => ({
-            domain: s.domain,
-            channel: s.channel,
-            host: s.host,
-            status: s.status,
-            authMode: s.authMode,
-            hasCredentials: s.hasCredentials,
-            hasStoredSession: s.hasStoredSession,
-            partner: s.partner,
-            permissionCount: s.permissionCount,
-            sessionUpdatedAt: s.sessionUpdatedAt,
-          }))
-        : null;
-
-      const output: CliOutput = { ...report, sessions };
-      if (args.json) {
-        console.log(JSON.stringify(output, null, 2));
-      } else {
-        printTextReport(output);
-      }
-
-      // Source coverage is the freshness authority; artifact mtime coherence is debug only.
-      if (!output.reports.exists || output.sourceCoverage?.status !== 'fresh') {
-        process.exitCode = 1;
-      } else {
-        process.exitCode = 0;
-      }
+      await runInventoryCli(args);
     } catch (error) {
       console.error(`error: ${error instanceof Error ? error.message : String(error)}`);
       process.exitCode = 2;

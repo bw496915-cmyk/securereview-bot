@@ -58,15 +58,24 @@ import {
 } from './src/bot/store.ts';
 import { createTunnelSupervisor, shouldAcceptChat } from './src/bot/tunnel-supervisor.ts';
 import { broadcastMiniAppEvent, startMiniAppServer } from './src/bot/webapp.ts';
+import { resolveAuditPaths } from './src/core/audit-paths.ts';
 import { installCrashGuard, safeHandler } from './src/core/crash-guard.ts';
-import { resolvePpmDirEnv } from './src/core/env-aliases.ts';
+import {
+  createTrackedCronRegistry,
+  msToCron,
+  writeRuntimeTelemetrySnapshot,
+} from './src/core/cron-scheduler.ts';
 import {
   buildLoopbackOrigin,
   DEFAULT_MINIAPP_HOST,
   DEFAULT_MINIAPP_PORT,
   resolveConfiguredPort,
 } from './src/core/route-contracts.ts';
-import { ensureRuntimeTelemetry } from './src/core/runtime-telemetry.ts';
+import {
+  createEmptyTelemetrySnapshot,
+  ensureRuntimeTelemetry,
+  getRuntimeTelemetrySnapshot,
+} from './src/core/runtime-telemetry.ts';
 import {
   defaultConnectionAuditReportPath,
   runCloudflareConnectionAudit,
@@ -315,14 +324,17 @@ async function main(): Promise<void> {
   console.log(
     '[poller-lock] Acquired single-instance Telegram poller lock (pid ' + process.pid + ')',
   );
-  const dataDir = process.env.AUDIT_DATA_DIR?.trim() || 'C:\\Users\\bobby\\Downloads';
-  const outDir =
-    process.env.AUDIT_OUT_DIR?.trim() || join(import.meta.dirname, 'reports', 'audit', 'latest');
-  const ppmDir = resolvePpmDirEnv(process.env).dir || join(import.meta.dirname, 'data', 'ppm');
-  const f402Dir =
-    process.env.AUDIT_FANTASY402_DIR?.trim() ||
-    process.env.FANTASY402_DIR?.trim() ||
-    join(import.meta.dirname, 'data', 'fantasy402');
+  const auditPaths = resolveAuditPaths({
+    rootDir: import.meta.dirname,
+    env: process.env,
+  });
+  for (const warn of auditPaths.warnings) {
+    console.warn(`warning: ${warn}`);
+  }
+  const dataDir = auditPaths.gsLiveDir;
+  const outDir = auditPaths.outDir;
+  const ppmDir = auditPaths.ppmDir;
+  const f402Dir = auditPaths.fantasy402Dir;
   const f402BridgeUrl = process.env.FANTASY402_BRIDGE_URL?.trim() || undefined;
   const f402RefreshMs = Number(process.env.FANTASY402_REFRESH_MS ?? 60_000);
   const watchlistPath =
@@ -483,11 +495,42 @@ async function main(): Promise<void> {
     }
   };
 
+  const cronRegistry = createTrackedCronRegistry({
+    onUpdate: () => {
+      void persistTelemetry();
+    },
+    onFailureStreak: (entry) =>
+      console.error(
+        `[cron] ${entry.id} failed ${entry.consecutiveFailures}x consecutively: ${entry.lastError ?? 'unknown'}`,
+      ),
+  });
+
+  const persistTelemetry = async (): Promise<void> => {
+    try {
+      const mem = process.memoryUsage();
+      await writeRuntimeTelemetrySnapshot(outDir, {
+        schemaVersion: 1,
+        updatedAt: new Date().toISOString(),
+        pid: process.pid,
+        source: 'bot-cli',
+        diagnostics: getRuntimeTelemetrySnapshot() ?? createEmptyTelemetrySnapshot(),
+        crons: cronRegistry.snapshot(),
+        memory: {
+          rssMb: Math.round((mem.rss / (1024 * 1024)) * 10) / 10,
+          heapUsedMb: Math.round((mem.heapUsed / (1024 * 1024)) * 10) / 10,
+        },
+      });
+    } catch {
+      // Best-effort telemetry persistence.
+    }
+  };
+
   const server = startMiniAppServer({
     port: miniAppPort,
     hostname: process.env.MINIAPP_HOST?.trim() || DEFAULT_MINIAPP_HOST,
     getStore: () => store,
     getWatchlist: () => watchlist,
+    getCronStatus: () => cronRegistry.snapshot(),
     addWatch: async (id) => {
       watchlist = await saveWatchlist(watchlistPath, [...watchlist, id]);
       return watchlist;
@@ -595,11 +638,6 @@ async function main(): Promise<void> {
   });
   tunnelSupervisor.start(120_000);
 
-  const msToCron = (ms: number): string => {
-    const mins = Math.max(1, Math.min(59, Math.round(ms / 60_000)));
-    return mins === 1 ? '* * * * *' : `*/${mins} * * * *`;
-  };
-
   if (f402RefreshMs > 0) {
     void refreshFantasy402Live().catch((err) => {
       console.error(
@@ -610,9 +648,12 @@ async function main(): Promise<void> {
     const f402CronExpr = process.env.F402_REFRESH_CRON?.trim() || msToCron(f402RefreshMs);
     const f402Job = Bun.cron(
       f402CronExpr,
-      safeHandler('cron:f402', async () => {
-        await refreshFantasy402Live();
-      }),
+      safeHandler(
+        'cron:f402',
+        cronRegistry.register('cron:f402', f402CronExpr, async () => {
+          await refreshFantasy402Live();
+        }),
+      ),
     );
     f402Job.unref();
   }
@@ -629,9 +670,12 @@ async function main(): Promise<void> {
       process.env.CUSTOMER_AUDIT_REFRESH_CRON?.trim() || msToCron(customerAuditRefreshMs);
     const caJob = Bun.cron(
       caCronExpr,
-      safeHandler('cron:customer-audit', async () => {
-        await refreshCustomerAuditLive();
-      }),
+      safeHandler(
+        'cron:customer-audit',
+        cronRegistry.register('cron:customer-audit', caCronExpr, async () => {
+          await refreshCustomerAuditLive();
+        }),
+      ),
     );
     caJob.unref();
   }
@@ -640,37 +684,41 @@ async function main(): Promise<void> {
     const autoCronExpr = process.env.AUTO_REFRESH_CRON?.trim() || msToCron(autoRefreshMs);
     const autoAuditJob = Bun.cron(
       autoCronExpr,
-      safeHandler('cron:auto-audit', async () => {
-        if (auditRunning) return;
-        const fp = await fingerprintWorkspaceInputs(dataDir, ppmDir).catch(() => '');
-        if (!fp || fp === lastFingerprint) return;
-        lastFingerprint = fp;
-        try {
-          await runAuditAndReload();
-          lastAutoRunAt = new Date().toISOString();
-          if (subscribers.size > 0) {
-            const digest = routeBotMessage('/digest', store, {
-              miniAppUrl,
-              miniAppApiKey,
-              watchlist,
-            });
-            for (const subChatId of subscribers) {
-              await client
-                .sendMessage(
-                  subChatId,
-                  '🔔 <b>Automated Audit Refresh Detected Updated Exports</b>\n\n' + digest.text,
-                  { parseMode: 'HTML', replyMarkup: digest.replyMarkup },
-                )
-                .catch(() => {});
+      safeHandler(
+        'cron:auto-audit',
+        cronRegistry.register('cron:auto-audit', autoCronExpr, async () => {
+          if (auditRunning) return;
+          const fp = await fingerprintWorkspaceInputs(dataDir, ppmDir).catch(() => '');
+          if (!fp || fp === lastFingerprint) return;
+          lastFingerprint = fp;
+          try {
+            await runAuditAndReload();
+            lastAutoRunAt = new Date().toISOString();
+            if (subscribers.size > 0) {
+              const digest = routeBotMessage('/digest', store, {
+                miniAppUrl,
+                miniAppApiKey,
+                watchlist,
+              });
+              for (const subChatId of subscribers) {
+                await client
+                  .sendMessage(
+                    subChatId,
+                    '🔔 <b>Automated Audit Refresh Detected Updated Exports</b>\n\n' + digest.text,
+                    { parseMode: 'HTML', replyMarkup: digest.replyMarkup },
+                  )
+                  .catch(() => {});
+              }
             }
+          } catch (err) {
+            console.error(
+              'Auto-refresh audit failed:',
+              err instanceof Error ? err.message : String(err),
+            );
+            throw err;
           }
-        } catch (err) {
-          console.error(
-            'Auto-refresh audit failed:',
-            err instanceof Error ? err.message : String(err),
-          );
-        }
-      }),
+        }),
+      ),
     );
     autoAuditJob.unref();
   }

@@ -8,7 +8,7 @@
  *   bun run audit:refresh
  *
  * Options:
- *   --data-dir <path>        gsLive export directory (default: AUDIT_DATA_DIR, else first candidate with inputs)
+ *   --data-dir <path>        gsLive export directory (default: AUDIT_GSLIVE_DIR, legacy AUDIT_DATA_DIR, else first candidate with inputs)
  *   --out-dir <path>         Report output directory (default: reports/audit/latest)
  *   --ppm-dir <path>         gsBuilder/PPM directory (default: AUDIT_PPM_DIR, legacy AUDIT_GSBUILDER_DIR, data/ppm)
  *   --f402-dir <path>        Fantasy402 directory (default: AUDIT_FANTASY402_DIR / FANTASY402_DIR / data/fantasy402)
@@ -17,14 +17,18 @@
  *   --help, -h               Show help
  */
 import { existsSync, readdirSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { createAuditOptions } from '../src/audit/config.ts';
 import { snapshotPreviousRunSummary } from '../src/audit/run-summary-diff.ts';
 import { runAudit } from '../src/audit/run.ts';
+import { resolveAuditPaths } from '../src/core/audit-paths.ts';
 import { isPlainRecord } from '../src/core/coerce.ts';
-import { ppmDirEnvWarning, resolvePpmDirEnv } from '../src/core/env-aliases.ts';
+import {
+  gsLiveDirEnvWarning,
+  ppmDirEnvWarning,
+  resolveGsLiveDirEnv,
+} from '../src/core/env-aliases.ts';
 import { elapsedMsSince, startMonotonicTimer } from '../src/core/monotonic-timer.ts';
 
 export const PPM_PRESERVATION_FIELDS = [
@@ -112,15 +116,10 @@ export function resolveRefreshDataDir(
   const explicit = options.explicit?.trim();
   if (explicit) return resolve(explicit);
   const env = options.env ?? process.env;
-  const fromEnv = env.AUDIT_DATA_DIR?.trim();
-  if (fromEnv) return resolve(fromEnv);
   const root = options.rootDir ?? resolve(import.meta.dirname, '..');
-  const home = options.homeDir ?? homedir();
-  const candidates = [
-    join(root, 'data', 'raw'),
-    join(root, 'data', 'gslive'),
-    join(home, 'Downloads'),
-  ];
+  const fromEnv = resolveGsLiveDirEnv(env).dir;
+  if (fromEnv) return resolve(root, fromEnv);
+  const candidates = [join(root, 'data', 'gslive'), join(root, 'data', 'raw')];
   for (const candidate of candidates) {
     if (hasAuditInputs(candidate)) return resolve(candidate);
   }
@@ -192,18 +191,30 @@ export async function refreshAuditSnapshot(
     rootDir,
     homeDir: options.homeDir,
   });
-  const outDir = resolve(options.outDir ?? join(rootDir, 'reports', 'audit', 'latest'));
+  const resolvedPaths = resolveAuditPaths({
+    rootDir,
+    env,
+    flags: {
+      outDir: options.outDir,
+      ppmDir: options.ppmDir,
+      fantasy402Dir: options.f402Dir,
+    },
+  });
+  const outDir = resolvedPaths.outDir;
   const ppmDirRaw =
-    options.ppmDir ??
-    resolvePpmDirEnv(env).dir ??
-    (existsSync(join(rootDir, 'data', 'ppm')) ? join(rootDir, 'data', 'ppm') : undefined);
+    resolvedPaths.sources.ppm === 'flag' ||
+    resolvedPaths.sources.ppm === 'env' ||
+    resolvedPaths.sources.ppm === 'legacy-env' ||
+    existsSync(resolvedPaths.ppmDir)
+      ? resolvedPaths.ppmDir
+      : undefined;
   const f402DirRaw =
-    options.f402Dir ??
-    env.AUDIT_FANTASY402_DIR?.trim() ??
-    env.FANTASY402_DIR?.trim() ??
-    (existsSync(join(rootDir, 'data', 'fantasy402'))
-      ? join(rootDir, 'data', 'fantasy402')
-      : undefined);
+    resolvedPaths.sources.fantasy402 === 'flag' ||
+    resolvedPaths.sources.fantasy402 === 'env' ||
+    resolvedPaths.sources.fantasy402 === 'legacy-env' ||
+    existsSync(resolvedPaths.fantasy402Dir)
+      ? resolvedPaths.fantasy402Dir
+      : undefined;
   const ppmDir = ppmDirRaw ? resolve(ppmDirRaw) : null;
   const f402Dir = f402DirRaw ? resolve(f402DirRaw) : null;
 
@@ -307,7 +318,7 @@ export function refreshHelpText(): string {
     '       bun run audit:refresh',
     '',
     'Options:',
-    '  --data-dir <path>   gsLive export directory (default: AUDIT_DATA_DIR, else first candidate with inputs)',
+    '  --data-dir <path>   gsLive export directory (default: AUDIT_GSLIVE_DIR, legacy AUDIT_DATA_DIR, else first candidate with inputs)',
     '  --out-dir <path>    Report output directory (default: reports/audit/latest)',
     '  --ppm-dir <path>    gsBuilder/PPM directory (default: AUDIT_PPM_DIR, legacy AUDIT_GSBUILDER_DIR, data/ppm)',
     '  --f402-dir <path>   Fantasy402 directory (default: AUDIT_FANTASY402_DIR / FANTASY402_DIR / data/fantasy402)',
@@ -325,6 +336,8 @@ export interface RefreshCliIo {
 export interface RefreshCliOptions {
   env?: Readonly<Record<string, string | undefined>>;
   cwd?: string;
+  /** Default-root override for relative/env data paths; defaults to cwd. */
+  rootDir?: string;
   io?: RefreshCliIo;
 }
 
@@ -347,15 +360,24 @@ export async function runRefreshAuditSnapshot(
     return 0;
   }
   const cwd = options.cwd ?? process.cwd();
-  const envWarning = ppmDirEnvWarning(options.env ?? process.env);
-  if (envWarning) io.err(`warning: ${envWarning}`);
+  const rootDir = options.rootDir ?? cwd;
+  for (const envWarning of [
+    gsLiveDirEnvWarning(options.env ?? process.env),
+    ppmDirEnvWarning(options.env ?? process.env),
+  ]) {
+    if (envWarning) io.err(`warning: ${envWarning}`);
+  }
   try {
     const result = await refreshAuditSnapshot({
       dataDir: resolveCliPath(cwd, argValue(argv, '--data-dir')),
       outDir: resolveCliPath(cwd, argValue(argv, '--out-dir')),
-      ppmDir: resolveCliPath(cwd, argValue(argv, '--ppm-dir')),
-      f402Dir: resolveCliPath(cwd, argValue(argv, '--f402-dir')),
+      ppmDir: resolveCliPath(cwd, argValue(argv, '--ppm-dir') ?? argValue(argv, '--gsbuilder-dir')),
+      f402Dir: resolveCliPath(
+        cwd,
+        argValue(argv, '--f402-dir') ?? argValue(argv, '--fantasy402-dir'),
+      ),
       env: options.env,
+      rootDir,
       strictPpm: argv.includes('--strict-ppm'),
       json: argv.includes('--json'),
     });

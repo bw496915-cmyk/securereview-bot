@@ -3,7 +3,9 @@ import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type { AuditBotStore } from '../bot/store.ts';
 import { loadMiniAppFixtureStore } from '../test-support/test-store.ts';
+import { queryDataInventory } from '../tools/data-inventory.ts';
 import { callAuditTool } from './audit-tools.ts';
 import { buildDataInventory } from './data-inventory.ts';
 import { buildSourceCoverage } from './source-coverage.ts';
@@ -273,6 +275,28 @@ describe('data-inventory', () => {
         report.warnings.some((w) => w.includes('Source coverage: gsBuilder / PPM bets: stale')),
       ).toBe(true);
       expect(report.warnings.some((w) => w.includes('Stale directory: gsLive'))).toBe(false);
+    });
+  });
+
+  test('data_inventory MCP tool honors options.dataDir for the gsLive intake row', async () => {
+    await withTempWorkspace(async (root) => {
+      const dataDir = join(root, 'custom-data');
+      await mkdir(join(dataDir, 'gslive'), { recursive: true });
+      await writeFile(join(dataDir, 'gslive', 'bets-1.json'), '{}', 'utf8');
+      const report = await queryDataInventory(
+        { outDir: join(root, 'reports'), runSummary: {} } as unknown as AuditBotStore,
+        { includeSessions: false, includeRollup: false },
+        {
+          rootDir: join(root, 'unrelated-root'),
+          dataDir,
+          reportsDir: join(root, 'reports'),
+          mcpEnv: {},
+          nowMs: Date.parse('2026-12-24T00:00:00.000Z'),
+        },
+      );
+      const gsRow = report.intake.find((row) => row.id === 'gslive');
+      expect(gsRow?.path).toBe(join(dataDir, 'gslive'));
+      expect(gsRow?.fileCount).toBe(1);
     });
   });
 

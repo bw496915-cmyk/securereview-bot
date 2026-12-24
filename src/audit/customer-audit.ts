@@ -1499,6 +1499,17 @@ ${Object.entries(CUSTOMER_RULE_INFO)
 </body></html>`;
 }
 
+export const CUSTOMER_AUDIT_SUMMARY_FILENAME = 'customer-audit-summary.json';
+export const LEGACY_CUSTOMER_AUDIT_SUMMARY_FILENAME = 'customer_audit_summary.json';
+
+export function customerAuditSummaryPath(outDir: string): string {
+  return join(outDir, CUSTOMER_AUDIT_SUMMARY_FILENAME);
+}
+
+export function legacyCustomerAuditSummaryPath(outDir: string): string {
+  return join(outDir, LEGACY_CUSTOMER_AUDIT_SUMMARY_FILENAME);
+}
+
 export async function writeCustomerAuditOutputs(
   outDir: string,
   report: CustomerAuditReport,
@@ -1511,7 +1522,7 @@ export async function writeCustomerAuditOutputs(
   await Promise.all([
     recordWriterGuard(outDir, writer, options?.stamp),
     writeTextAtomic(
-      join(outDir, 'customer_audit_summary.json'),
+      customerAuditSummaryPath(outDir),
       JSON.stringify(report.summary, null, 2) + '\n',
     ),
     writeTextAtomic(join(outDir, 'customer_audit.csv'), toCsv(CUSTOMER_AUDIT_COLUMNS, report.rows)),

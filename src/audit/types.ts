@@ -680,4 +680,6 @@ export interface AuditRunSummary {
   issueCounts: Record<string, number>;
   /** Source-record coverage (actual latest records), separate from artifact rebuild mtimes. */
   sourceCoverage?: SourceCoverageReport;
+  stageTimingsMs?: Record<string, number>;
+  totalDurationMs?: number;
 }

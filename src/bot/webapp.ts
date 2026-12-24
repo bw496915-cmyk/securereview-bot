@@ -46,6 +46,7 @@ import { baseStemOf } from '../audit/profiling-data.ts';
 import { WINNER_DIMENSION_LABELS } from '../audit/winner-breakdowns.ts';
 import { sha256Hex } from '../core/artifact-provenance.ts';
 import { escapeHtmlBasic } from '../core/coerce.ts';
+import type { CronJobLedgerEntry } from '../core/cron-scheduler.ts';
 import { resolvePpmDirEnv } from '../core/env-aliases.ts';
 import {
   buildLoopbackOrigin,
@@ -55,6 +56,10 @@ import {
   resolveConfiguredPort,
   ROUTE_PATTERNS,
 } from '../core/route-contracts.ts';
+import {
+  createEmptyTelemetrySnapshot,
+  getRuntimeTelemetrySnapshot,
+} from '../core/runtime-telemetry.ts';
 import {
   askDeepWiki,
   callBookdeskOpsTool,
@@ -948,6 +953,7 @@ export interface MiniAppServerOptions {
   getAuditSubscriberCount?: () => number;
   getServerDevelopment?: () => boolean;
   getServerUrl?: () => string | null;
+  getCronStatus?: () => CronJobLedgerEntry[];
 }
 
 export type MiniAppFetchHandlerOptions = Omit<MiniAppServerOptions, 'port' | 'hostname'> & {
@@ -1128,6 +1134,22 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         sourceCoverage,
         domainSkew,
         freshness,
+      });
+    },
+    '/api/telemetry': (_req, _url) => {
+      const store = options.getStore();
+      const mem = process.memoryUsage();
+      return json({
+        ok: true,
+        serverTime: new Date().toISOString(),
+        diagnostics: getRuntimeTelemetrySnapshot() ?? createEmptyTelemetrySnapshot(),
+        crons: options.getCronStatus?.() ?? [],
+        stageTimingsMs: store.runSummary.stageTimingsMs ?? null,
+        totalDurationMs: store.runSummary.totalDurationMs ?? null,
+        memory: {
+          rssMb: Math.round((mem.rss / (1024 * 1024)) * 10) / 10,
+          heapUsedMb: Math.round((mem.heapUsed / (1024 * 1024)) * 10) / 10,
+        },
       });
     },
     '/api/export-bundle': async (_req, _url) => {
@@ -3469,6 +3491,7 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
     '/status': statusPage,
     '/api/connections': directGetOnly(exactGetRoutes['/api/connections']!),
     '/api/health': directGetOnly(exactGetRoutes['/api/health']!),
+    '/api/telemetry': directGetOnly(exactGetRoutes['/api/telemetry']!),
     '/api/export-bundle': directGetOnly(exactGetRoutes['/api/export-bundle']!, { timeoutSec: 0 }),
     '/api/domains': directGetOnly(exactGetRoutes['/api/domains']!),
     '/api/brand-coverage': directGetOnly(exactGetRoutes['/api/brand-coverage']!),

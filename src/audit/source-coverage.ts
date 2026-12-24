@@ -178,6 +178,21 @@ export interface SourceCoverageInput {
   } | null;
   auditRows?: readonly SourceCoveragePresenceRow[];
   harvestRows?: readonly HarvestProfile[];
+  /** Optional audit-universe snapshot preserved when live coverage cannot recompute audit rows; harvest fill metrics still come from harvestRows. */
+  profileFallback?: ProfileFillCoverage;
+}
+
+export type FeedKey = CanonicalFeedKey;
+
+export interface FeedThresholdConfig {
+  readonly feedKey: FeedKey;
+  /** Seconds between upstream refreshes; null = manual/unknown cadence. */
+  readonly upstreamCadenceSec: number | null;
+  /** How many refresh cycles may be missed before fail-closed. */
+  readonly missedRefreshesBeforeStale: number;
+  readonly staleThresholdHours: number;
+  /** Human-readable justification, shown in `data status --verbose`. */
+  readonly rationale: string;
 }
 
 const HOUR_MS = 3_600_000;
@@ -186,9 +201,85 @@ const REPORT_WINDOW_TOLERANCE_MS = 60 * 60_000;
 export const PROFILE_MATCH_MIN_PCT = 80;
 export const PROFILE_LIFETIME_FILL_MIN_PCT = 10;
 
+export function deriveStaleThresholdHours(
+  upstreamCadenceSec: number,
+  missedRefreshesBeforeStale: number,
+): number {
+  return Math.round(((upstreamCadenceSec * missedRefreshesBeforeStale) / 3600) * 100) / 100;
+}
+
+/**
+ * Stale thresholds carry their own rationale. Cadence-derived feeds assert
+ * `upstreamCadenceSec × missedRefreshesBeforeStale / 3600 === staleThresholdHours`;
+ * manual exports declare a policy value with `upstreamCadenceSec: null`.
+ */
+export const FEED_THRESHOLDS: Readonly<Record<FeedKey, FeedThresholdConfig>> = {
+  gslive: {
+    feedKey: 'gslive',
+    upstreamCadenceSec: null,
+    missedRefreshesBeforeStale: 0,
+    staleThresholdHours: 6,
+    rationale: 'Manual browser export; 6h tolerates a slow business day before fail-closed.',
+  },
+  ppm: {
+    feedKey: 'ppm',
+    upstreamCadenceSec: null,
+    missedRefreshesBeforeStale: 0,
+    staleThresholdHours: 6,
+    rationale: 'Manual Manager Tools export; 6h policy.',
+  },
+  customerPatterns: {
+    feedKey: 'customerPatterns',
+    upstreamCadenceSec: 600,
+    missedRefreshesBeforeStale: 6,
+    staleThresholdHours: 1,
+    rationale: 'R2 refresh every 10 min; 6 missed cycles = 1h.',
+  },
+  customerProfiles: {
+    feedKey: 'customerProfiles',
+    upstreamCadenceSec: 600,
+    missedRefreshesBeforeStale: 6,
+    staleThresholdHours: 1,
+    rationale: 'Same 10-min R2 cycle as customerPatterns; 6 missed cycles = 1h.',
+  },
+  fantasy402: {
+    feedKey: 'fantasy402',
+    upstreamCadenceSec: 60,
+    missedRefreshesBeforeStale: 60,
+    staleThresholdHours: 1,
+    rationale: 'Live ticker refreshes every 60s; 60 missed cycles = 1h tolerance.',
+  },
+  wagersByState: {
+    feedKey: 'wagersByState',
+    upstreamCadenceSec: 600,
+    missedRefreshesBeforeStale: 6,
+    staleThresholdHours: 1,
+    rationale: '10-min R2 cycle; 6 missed cycles = 1h.',
+  },
+};
+
+for (const config of Object.values(FEED_THRESHOLDS)) {
+  if (config.upstreamCadenceSec === null) continue;
+  const derived = deriveStaleThresholdHours(
+    config.upstreamCadenceSec,
+    config.missedRefreshesBeforeStale,
+  );
+  if (Math.abs(derived - config.staleThresholdHours) > 0.01) {
+    throw new Error(
+      `${config.feedKey}: staleThresholdHours=${config.staleThresholdHours} != derived ${derived}`,
+    );
+  }
+}
+
 /** R2 customer caches are refreshed by the bot on CUSTOMER_AUDIT_REFRESH_MS (default 10 min). */
-export const DEFAULT_R2_REFRESH_MS = 10 * 60_000;
-export const R2_MISSED_REFRESHES_BEFORE_STALE = 6;
+export const DEFAULT_R2_REFRESH_MS =
+  (FEED_THRESHOLDS.customerPatterns.upstreamCadenceSec ?? 600) * 1000;
+export const R2_MISSED_REFRESHES_BEFORE_STALE =
+  FEED_THRESHOLDS.customerPatterns.missedRefreshesBeforeStale;
+export const STREAM_STALE_THRESHOLD_HOURS = 6;
+export const CLV_STALE_THRESHOLD_HOURS = 24;
+/** Derived thresholds never round below the assertion precision (0.01h = 36s). */
+export const MIN_STALE_THRESHOLD_HOURS = 0.01;
 
 export interface SourceCoverageThresholds {
   readonly gsLiveBets: number;
@@ -202,27 +293,47 @@ export interface SourceCoverageThresholds {
 }
 
 /**
- * R2 feed thresholds follow CUSTOMER_AUDIT_REFRESH_MS × missed refreshes
- * (10 min × 6 = 1 h by default). If the refresh cadence changes, the coverage
- * threshold moves with it instead of silently misreporting freshness.
- * Manual exports (gsLive/PPM) and the F402 ticker keep policy thresholds.
+ * Resolve the per-feed threshold config from env. R2 feeds follow
+ * CUSTOMER_AUDIT_REFRESH_MS × missed refreshes (10 min × 6 = 1 h by default);
+ * manual exports and the F402 ticker keep their declared policy thresholds.
  */
+export function resolveFeedThresholds(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): Readonly<Record<FeedKey, FeedThresholdConfig>> {
+  const raw = Number(env.CUSTOMER_AUDIT_REFRESH_MS);
+  const cadenceMs = Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_R2_REFRESH_MS;
+  // Never let a tiny override round the derived threshold below the assertion floor.
+  const minCadenceSec = (MIN_STALE_THRESHOLD_HOURS * 3600) / R2_MISSED_REFRESHES_BEFORE_STALE;
+  const r2CadenceSec = Math.max(cadenceMs / 1000, minCadenceSec);
+  const r2Hours = deriveStaleThresholdHours(r2CadenceSec, R2_MISSED_REFRESHES_BEFORE_STALE);
+  const withCadence = (base: FeedThresholdConfig, thresholdHours: number): FeedThresholdConfig => ({
+    ...base,
+    upstreamCadenceSec: r2CadenceSec,
+    staleThresholdHours: thresholdHours,
+  });
+  return {
+    gslive: FEED_THRESHOLDS.gslive,
+    ppm: FEED_THRESHOLDS.ppm,
+    customerPatterns: withCadence(FEED_THRESHOLDS.customerPatterns, r2Hours),
+    customerProfiles: withCadence(FEED_THRESHOLDS.customerProfiles, r2Hours),
+    fantasy402: FEED_THRESHOLDS.fantasy402,
+    wagersByState: withCadence(FEED_THRESHOLDS.wagersByState, r2Hours),
+  };
+}
+
 export function resolveSourceCoverageThresholds(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): SourceCoverageThresholds {
-  const raw = Number(env.CUSTOMER_AUDIT_REFRESH_MS);
-  const cadenceMs = Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_R2_REFRESH_MS;
-  const r2Hours =
-    Math.round(((cadenceMs * R2_MISSED_REFRESHES_BEFORE_STALE) / HOUR_MS) * 100) / 100;
+  const feedThresholds = resolveFeedThresholds(env);
   return {
-    gsLiveBets: 6,
-    gsBuilderBets: 6,
-    customerPatterns: r2Hours,
-    customerProfiles: r2Hours,
-    fantasy402Live: 1,
-    wagersByState: r2Hours,
-    stream: 6,
-    clv: 24,
+    gsLiveBets: feedThresholds.gslive.staleThresholdHours,
+    gsBuilderBets: feedThresholds.ppm.staleThresholdHours,
+    customerPatterns: feedThresholds.customerPatterns.staleThresholdHours,
+    customerProfiles: feedThresholds.customerProfiles.staleThresholdHours,
+    fantasy402Live: feedThresholds.fantasy402.staleThresholdHours,
+    wagersByState: feedThresholds.wagersByState.staleThresholdHours,
+    stream: STREAM_STALE_THRESHOLD_HOURS,
+    clv: CLV_STALE_THRESHOLD_HOURS,
   };
 }
 
@@ -846,7 +957,16 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
     .filter((id) => coreIds.has(id));
 
   const profilesSource = input.harvestRows ?? input.customerProfiles?.rows ?? [];
-  const profiles = computeProfileFillCoverage(input.auditRows ?? [], profilesSource);
+  const liveProfiles = computeProfileFillCoverage(input.auditRows ?? [], profilesSource);
+  const profiles = input.profileFallback
+    ? {
+        ...liveProfiles,
+        auditUniverse: input.profileFallback.auditUniverse,
+        profilesMatched: input.profileFallback.profilesMatched,
+        matchRatePct: input.profileFallback.matchRatePct,
+        missingByDomain: input.profileFallback.missingByDomain,
+      }
+    : liveProfiles;
   const matchedLegs =
     typeof input.clvMatchedLegs === 'number' && Number.isFinite(input.clvMatchedLegs)
       ? input.clvMatchedLegs

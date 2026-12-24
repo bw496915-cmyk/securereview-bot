@@ -1823,7 +1823,7 @@ const EXPORT_MAP: Record<string, { file: string; label: string }> = {
   },
   'customer-audit': { file: 'customer_audit.csv', label: 'Cross-Domain Customer Audit CSV' },
   'customer-audit-summary': {
-    file: 'customer_audit_summary.json',
+    file: 'customer-audit-summary.json',
     label: 'Customer Audit Summary JSON',
   },
   'customer-audit-html': {
@@ -1926,7 +1926,11 @@ function handleExport(store: AuditBotStore, arg: string): BotResponse {
       replyMarkup: { inline_keyboard: buttons },
     };
   }
-  const fullPath = join(store.outDir, entry.file);
+  const canonicalPath = join(store.outDir, entry.file);
+  const fullPath =
+    !existsSync(canonicalPath) && key === 'customer-audit-summary'
+      ? join(store.outDir, 'customer_audit_summary.json')
+      : canonicalPath;
   if (!existsSync(fullPath)) {
     return {
       parseMode: 'HTML',

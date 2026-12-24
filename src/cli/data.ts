@@ -1,15 +1,20 @@
 import { existsSync } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 
 import { runRefreshAuditSnapshot } from '../../scripts/refresh-audit-snapshot.ts';
+import { computeLiveSourceCoverage } from '../audit/live-coverage.ts';
 import {
+  FEED_THRESHOLDS,
+  type FeedKey,
   normalizeSourceCoverageReport,
+  resolveFeedThresholds,
   type SourceCoverageFeed,
   type SourceCoverageReport,
   type SourceCoverageStatus,
 } from '../audit/source-coverage.ts';
-import { ppmDirEnvWarning, resolvePpmDirEnv } from '../core/env-aliases.ts';
+import { resolveAuditPaths } from '../core/audit-paths.ts';
+import { gsLiveDirEnvWarning, ppmDirEnvWarning } from '../core/env-aliases.ts';
 
 export interface DataCliIo {
   out: (line: string) => void;
@@ -20,6 +25,8 @@ export interface DataCliOptions {
   env?: Readonly<Record<string, string | undefined>>;
   cwd?: string;
   io?: DataCliIo;
+  /** Clock override for deterministic tests and diagnostics. */
+  nowMs?: number;
 }
 
 export interface CliPaths {
@@ -50,20 +57,72 @@ export interface CoverageVerifyOptions {
   strict?: boolean;
   /** Clock used for the stored-snapshot age check (tests pass a fixed timestamp). */
   nowMs?: number;
+  /** Stored snapshot whose age is checked; defaults to `report`. */
+  snapshot?: SourceCoverageReport | null;
+  /** Environment for threshold resolution (tests pass explicit env). */
+  env?: Readonly<Record<string, string | undefined>>;
 }
 
+export interface CoverageDiffFeed {
+  feedKey: string;
+  storedStatus: SourceCoverageStatus | 'absent';
+  liveStatus: SourceCoverageStatus;
+  storedLatest: string | null;
+  liveLatest: string | null;
+}
+
+export interface CoverageDiff {
+  snapshotGeneratedAt: string | null;
+  snapshotAgeHours: number | null;
+  snapshotTooOld: boolean;
+  feedsDiffering: CoverageDiffFeed[];
+}
+
+export type CollectTarget = 'f402' | 'r2' | 'gslive' | 'gsbuilder';
+
 export interface CollectCliArgs {
-  target: 'f402' | 'r2';
+  target: CollectTarget;
   /** All arguments except the target, preserving flag values such as `--out-dir <path>`. */
   flagArgs: string[];
   noRebuild: boolean;
 }
 
+function isCollectTarget(value: string): value is CollectTarget {
+  return value === 'f402' || value === 'r2' || value === 'gslive' || value === 'gsbuilder';
+}
+
+const COLLECT_VALUE_FLAGS = new Set([
+  '--out-dir',
+  '--data-dir',
+  '--ppm-dir',
+  '--gsbuilder-dir',
+  '--fantasy402-dir',
+  '--f402-dir',
+  '--from',
+  '--to',
+  '--partner-id',
+  '--max-log-bets',
+  '--max-event-logs',
+]);
+
 export function parseCollectArgs(args: readonly string[]): CollectCliArgs | null {
-  const targetIndex = args.findIndex((arg) => arg === 'f402' || arg === 'r2');
-  if (targetIndex < 0) return null;
+  let target: CollectTarget | undefined;
+  let targetIndex = -1;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i]!;
+    if (arg === '--no-rebuild') continue;
+    if (COLLECT_VALUE_FLAGS.has(arg)) {
+      i += 1;
+      continue;
+    }
+    if (arg.startsWith('--')) continue;
+    if (!isCollectTarget(arg) || target !== undefined) return null;
+    target = arg;
+    targetIndex = i;
+  }
+  if (target === undefined || targetIndex < 0) return null;
   return {
-    target: args[targetIndex] as 'f402' | 'r2',
+    target,
     flagArgs: args.filter((_, index) => index !== targetIndex),
     noRebuild: args.includes('--no-rebuild'),
   };
@@ -107,40 +166,47 @@ export function hasFlag(args: readonly string[], name: string): boolean {
   return args.some((arg) => arg === name || arg.startsWith(name + '='));
 }
 
-function firstExistingDir(candidates: readonly (string | undefined)[]): string | undefined {
-  for (const candidate of candidates) {
-    if (candidate && existsSync(candidate)) return resolve(candidate);
-  }
-  return undefined;
-}
-
 export function resolveCliPaths(
   args: readonly string[],
   env: Readonly<Record<string, string | undefined>>,
   cwd: string,
 ): CliPaths {
-  const outFlag = readFlag(args, '--out-dir') ?? readFlag(args, '--reports-dir');
-  const outDir = resolve(
-    outFlag ?? env.AUDIT_OUT_DIR?.trim() ?? join(cwd, 'reports', 'audit', 'latest'),
-  );
-  const dataFlag = readFlag(args, '--data-dir');
-  const dataEnv = env.AUDIT_DATA_DIR?.trim();
+  const paths = resolveAuditPaths({
+    rootDir: cwd,
+    env,
+    flags: {
+      outDir: readFlag(args, '--out-dir'),
+      reportsDir: readFlag(args, '--reports-dir'),
+      dataDir: readFlag(args, '--data-dir'),
+      ppmDir: readFlag(args, '--ppm-dir'),
+      gsBuilderDir: readFlag(args, '--gsbuilder-dir'),
+      fantasy402Dir: readFlag(args, '--fantasy402-dir'),
+      f402Dir: readFlag(args, '--f402-dir'),
+    },
+  });
   const dataDir =
-    dataFlag || dataEnv
-      ? resolve(dataFlag ?? dataEnv!)
-      : firstExistingDir([join(cwd, 'data', 'gslive'), join(cwd, 'data', 'raw')]);
-  const ppmFlag = readFlag(args, '--ppm-dir') ?? readFlag(args, '--gsbuilder-dir');
-  const ppmEnv = resolvePpmDirEnv(env).dir;
+    paths.sources.gsLive === 'flag' ||
+    paths.sources.gsLive === 'env' ||
+    paths.sources.gsLive === 'legacy-env' ||
+    existsSync(paths.gsLiveDir)
+      ? paths.gsLiveDir
+      : undefined;
   const ppmDir =
-    ppmFlag || ppmEnv
-      ? resolve(ppmFlag ?? ppmEnv!)
-      : firstExistingDir([join(cwd, 'data', 'ppm'), join(cwd, 'data', 'gsbuilder')]);
-  const f402Flag = readFlag(args, '--f402-dir') ?? readFlag(args, '--fantasy402-dir');
-  const f402Env = env.AUDIT_FANTASY402_DIR?.trim() ?? env.FANTASY402_DIR?.trim();
-  const f402Dir = resolve(f402Flag ?? f402Env ?? join(cwd, 'data', 'fantasy402'));
+    paths.sources.ppm === 'flag' ||
+    paths.sources.ppm === 'env' ||
+    paths.sources.ppm === 'legacy-env' ||
+    existsSync(paths.ppmDir)
+      ? paths.ppmDir
+      : undefined;
+  const f402Dir = paths.fantasy402Dir;
   const f402DirForRefresh =
-    f402Flag || f402Env ? f402Dir : existsSync(f402Dir) ? f402Dir : undefined;
-  return { cwd, outDir, dataDir, ppmDir, f402Dir, f402DirForRefresh };
+    paths.sources.fantasy402 === 'flag' ||
+    paths.sources.fantasy402 === 'env' ||
+    paths.sources.fantasy402 === 'legacy-env' ||
+    existsSync(f402Dir)
+      ? f402Dir
+      : undefined;
+  return { cwd, outDir: paths.outDir, dataDir, ppmDir, f402Dir, f402DirForRefresh };
 }
 
 export async function loadCoverage(outDir: string): Promise<LoadedCoverage> {
@@ -179,6 +245,9 @@ export function verifyCoverage(
   const warnings: string[] = [];
   const nowMs = options.nowMs ?? Date.now();
   const feedById = new Map(report.feeds.map((feed) => [feed.id, feed]));
+  for (const [key, feed] of Object.entries(report.feedMap ?? {})) {
+    if (!feedById.has(feed.id)) feedById.set(key, feed);
+  }
   for (const id of requiredIds) {
     const feed = feedById.get(id);
     if (!feed) {
@@ -200,19 +269,21 @@ export function verifyCoverage(
   // A fresh-looking feed table is only as current as the stored run_summary snapshot.
   // Clamp to the tightest required threshold so a cron calling plain `verify` cannot read
   // green from an hours-old snapshot.
-  const snapshotMs = Date.parse(report.generatedAt);
+  const snapshotReport = options.snapshot ?? report;
+  const snapshotGeneratedAt = snapshotReport.generatedAt;
+  const snapshotMs = Date.parse(snapshotGeneratedAt);
   const requiredThresholds = requiredIds
     .map((id) => feedById.get(id)?.staleThresholdHours)
     .filter((hours): hours is number => typeof hours === 'number' && Number.isFinite(hours));
   if (!Number.isFinite(snapshotMs)) {
-    failures.push(`sourceCoverage snapshot has invalid generatedAt: ${report.generatedAt}`);
+    failures.push(`sourceCoverage snapshot has invalid generatedAt: ${snapshotGeneratedAt}`);
   } else if (requiredThresholds.length > 0) {
     const tightestHours = Math.min(...requiredThresholds);
     const snapshotAgeHours = Math.max(0, (nowMs - snapshotMs) / 3_600_000);
     if (snapshotAgeHours > tightestHours) {
       failures.push(
-        `sourceCoverage snapshot is ${snapshotAgeHours.toFixed(1)}h old (generated ${report.generatedAt}), ` +
-          `exceeding the tightest required threshold ${tightestHours}h — rebuild the audit to refresh coverage`,
+        `sourceCoverage snapshot is ${snapshotAgeHours.toFixed(1)}h old (generated ${snapshotGeneratedAt}), ` +
+          `exceeding the tightest required threshold ${tightestHours}h - rebuild the audit to refresh coverage`,
       );
     }
   }
@@ -254,9 +325,106 @@ function coreFeeds(report: SourceCoverageReport): SourceCoverageFeed[] {
   return report.feeds.filter((feed) => (CORE_FEED_IDS as readonly string[]).includes(feed.id));
 }
 
+function formatCadence(seconds: number | null): string {
+  if (seconds === null) return 'manual';
+  if (seconds % 3600 === 0) return `${seconds / 3600}h`;
+  if (seconds % 60 === 0) return `${seconds / 60}min`;
+  return `${seconds}s`;
+}
+
+export function formatThresholdRationaleLines(
+  report: SourceCoverageReport,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string[] {
+  const configs = resolveFeedThresholds(env);
+  const lines = ['  Feed              Status   Threshold  Cadence  Missed  Rationale'];
+  for (const feedKey of Object.keys(FEED_THRESHOLDS) as FeedKey[]) {
+    const config = configs[feedKey];
+    const feed = report.feedMap?.[feedKey] ?? report.feeds.find((item) => item.feedKey === feedKey);
+    const threshold = feed?.staleThresholdHours ?? config.staleThresholdHours;
+    const status = (feed?.status ?? 'missing').toUpperCase();
+    const cadence = formatCadence(config.upstreamCadenceSec);
+    const missed =
+      config.upstreamCadenceSec === null ? '-' : String(config.missedRefreshesBeforeStale);
+    lines.push(
+      `  ${feedKey.padEnd(17)} ${status.padEnd(8)} ${`${threshold.toFixed(1)}h`.padEnd(10)} ` +
+        `${cadence.padEnd(8)} ${missed.padEnd(6)} ${config.rationale}`,
+    );
+  }
+  return lines;
+}
+
+export function diffCoverageReports(
+  live: SourceCoverageReport,
+  stored: SourceCoverageReport | null,
+  options: { nowMs?: number; env?: Readonly<Record<string, string | undefined>> } = {},
+): CoverageDiff {
+  const nowMs = options.nowMs ?? Date.now();
+  const env = options.env ?? process.env;
+  const configs = resolveFeedThresholds(env);
+  const minThreshold = Math.min(
+    ...Object.values(configs).map((config) => config.staleThresholdHours),
+  );
+  const storedGeneratedAt = stored?.generatedAt ?? null;
+  const storedAt = storedGeneratedAt ? Date.parse(storedGeneratedAt) : Number.NaN;
+  const snapshotAgeHours = Number.isFinite(storedAt)
+    ? Math.max(0, (nowMs - storedAt) / 3_600_000)
+    : null;
+  const snapshotTooOld =
+    !stored || !Number.isFinite(storedAt) || snapshotAgeHours === null
+      ? true
+      : snapshotAgeHours > minThreshold;
+  const feedsDiffering: CoverageDiffFeed[] = [];
+  if (stored) {
+    for (const key of Object.keys(FEED_THRESHOLDS) as FeedKey[]) {
+      const liveFeed = live.feedMap?.[key] ?? live.feeds.find((feed) => feed.feedKey === key);
+      const storedFeed = stored.feedMap?.[key] ?? stored.feeds.find((feed) => feed.feedKey === key);
+      const storedStatus = storedFeed?.status ?? 'absent';
+      const liveStatus = liveFeed?.status ?? 'missing';
+      if (storedStatus === liveStatus) continue;
+      feedsDiffering.push({
+        feedKey: key,
+        storedStatus,
+        liveStatus,
+        storedLatest: storedFeed?.latestRecordAt ?? null,
+        liveLatest: liveFeed?.latestRecordAt ?? null,
+      });
+    }
+  }
+  return {
+    snapshotGeneratedAt: storedGeneratedAt,
+    snapshotAgeHours,
+    snapshotTooOld,
+    feedsDiffering,
+  };
+}
+
+async function computeLiveForCli(
+  paths: CliPaths,
+  stored: SourceCoverageReport,
+  env: Readonly<Record<string, string | undefined>>,
+  nowMs?: number,
+): Promise<SourceCoverageReport> {
+  return computeLiveSourceCoverage({
+    dataDir: paths.dataDir,
+    ppmDir: paths.ppmDir,
+    fantasy402Dir: paths.f402DirForRefresh,
+    outDir: paths.outDir,
+    reportWindow: stored.reportWindow,
+    env,
+    nowMs,
+    profileFallback: stored.profiles,
+  });
+}
+
 export function formatCoverageLines(
   report: SourceCoverageReport,
-  meta: { runGeneratedAt?: string | null; outDir?: string } = {},
+  meta: {
+    runGeneratedAt?: string | null;
+    outDir?: string;
+    verbose?: boolean;
+    env?: Readonly<Record<string, string | undefined>>;
+  } = {},
 ): string[] {
   const lines: string[] = [];
   lines.push(
@@ -309,20 +477,28 @@ export function formatCoverageLines(
     lines.push('  Warnings:');
     for (const warning of report.warnings) lines.push(`    - ${warning}`);
   }
+  if (meta.verbose) {
+    lines.push(...formatThresholdRationaleLines(report, meta.env ?? process.env));
+  }
   return lines;
 }
 
 function printUsage(io: DataCliIo): void {
   io.out(`securereview data <subcommand>
 
-  status [--json] [--out-dir <path>]   Show source coverage from the latest run_summary
+  status [--json] [--verbose] [--out-dir <path>]
+                                        Show live source coverage vs the stored run_summary snapshot
   verify [--json] [--strict] [--out-dir <path>]
-                                        Exit 0 only when required feeds are fresh;
-                                        --strict requires all core feeds, CLV and allowed scoring
+                                        Exit 0 only when all live core feeds are fresh and the stored
+                                        snapshot is current; --strict also requires CLV and allowed scoring
   rebuild [refresh flags]              Refresh reports/audit/latest from local inputs
   collect f402 [--no-rebuild]          Fetch the Fantasy402 live bundle, then rebuild
   collect r2 [--no-rebuild]            Fetch R2 customer-patterns/wagers-by-state (+profiles), then rebuild
-  watch [--interval-min <n>] [--once] [--collect f402|r2]
+  collect gslive [--from <ts>] [--to <ts>] [--partner-id <n>] [--max-log-bets <n>] [--max-event-logs <n>] [--no-rebuild]
+                                        Fetch agent-safe gsLive Manager Tools bundle, then rebuild
+  collect gsbuilder [--from <ts>] [--to <ts>] [--partner-id <n>] [--max-log-bets <n>] [--max-event-logs <n>] [--no-rebuild]
+                                        Fetch agent-safe gsBuilder/PPM Manager Tools bundle, then rebuild
+  watch [--interval-min <n>] [--once] [--collect f402|r2|gslive|gsbuilder]
                                         Rebuild when local input files are newer; with --collect
                                         also refresh that external feed each tick
   where                                Print gsLive/PPM export steps and environment variables`);
@@ -333,18 +509,59 @@ async function cmdStatus(
   io: DataCliIo,
   env: Readonly<Record<string, string | undefined>>,
   cwd: string,
+  nowMs?: number,
 ): Promise<number> {
   const paths = resolveCliPaths(args, env, cwd);
   try {
     const loaded = await loadCoverage(paths.outDir);
+    const live = await computeLiveForCli(paths, loaded.report, env, nowMs);
+    const diff = diffCoverageReports(live, loaded.report, { env, nowMs });
     if (hasFlag(args, '--json')) {
-      io.out(JSON.stringify(loaded.report, null, 2));
+      io.out(
+        JSON.stringify(
+          {
+            schemaVersion: live.schemaVersion,
+            live,
+            diff,
+            stored: loaded.report,
+          },
+          null,
+          2,
+        ),
+      );
+      return 0;
+    }
+    for (const line of formatCoverageLines(live, {
+      outDir: loaded.outDir,
+      verbose: hasFlag(args, '--verbose') || hasFlag(args, '-v'),
+      env,
+    })) {
+      io.out(line);
+    }
+    io.out('\nStored snapshot vs live:');
+    if (diff.snapshotGeneratedAt) {
+      io.out(
+        `  Stored snapshot: ${diff.snapshotGeneratedAt}` +
+          (diff.snapshotAgeHours !== null ? ` (${ageText(diff.snapshotAgeHours)} old)` : ''),
+      );
+    }
+    if (diff.snapshotTooOld) {
+      io.out(
+        `  WARNING: run_summary.sourceCoverage is ${
+          diff.snapshotAgeHours?.toFixed(1) ?? '?'
+        }h old (tightest threshold ${Math.min(
+          ...Object.values(resolveFeedThresholds(env)).map((config) => config.staleThresholdHours),
+        )}h); rerun \`securereview data rebuild\`.`,
+      );
+    }
+    if (diff.feedsDiffering.length === 0) {
+      io.out('  No feed status differs from stored snapshot.');
     } else {
-      for (const line of formatCoverageLines(loaded.report, {
-        runGeneratedAt: loaded.runGeneratedAt,
-        outDir: loaded.outDir,
-      })) {
-        io.out(line);
+      for (const row of diff.feedsDiffering) {
+        io.out(
+          `  ${row.feedKey}: stored=${row.storedStatus} (${row.storedLatest ?? '-'}) -> ` +
+            `live=${row.liveStatus} (${row.liveLatest ?? '-'})`,
+        );
       }
     }
     return 0;
@@ -359,21 +576,29 @@ async function cmdVerify(
   io: DataCliIo,
   env: Readonly<Record<string, string | undefined>>,
   cwd: string,
+  nowMs?: number,
 ): Promise<number> {
   const paths = resolveCliPaths(args, env, cwd);
   try {
     const loaded = await loadCoverage(paths.outDir);
+    const live = await computeLiveForCli(paths, loaded.report, env, nowMs);
+    const diff = diffCoverageReports(live, loaded.report, { env, nowMs });
     const strict = hasFlag(args, '--strict');
-    const result = verifyCoverage(loaded.report, REQUIRED_COVERAGE_FEEDS, { strict });
+    const result = verifyCoverage(live, CORE_FEED_IDS, {
+      strict,
+      snapshot: loaded.report,
+      env,
+      nowMs,
+    });
     if (hasFlag(args, '--json')) {
-      io.out(JSON.stringify({ ...result, strict, outDir: loaded.outDir }, null, 2));
+      io.out(JSON.stringify({ ...result, strict, outDir: loaded.outDir, live, diff }, null, 2));
     } else {
       for (const warning of result.warnings) io.err(`warning: ${warning}`);
       if (result.ok) {
         io.out(
           strict
-            ? `Strict verify passed: all core feeds fresh, CLV available, scoring allowed (snapshot ${loaded.runGeneratedAt ?? '—'})`
-            : `All required feeds fresh: ${REQUIRED_COVERAGE_FEEDS.join(', ')} (snapshot ${loaded.runGeneratedAt ?? '—'})`,
+            ? `Strict verify passed: all core feeds fresh, CLV available, scoring allowed (snapshot ${loaded.runGeneratedAt ?? '-'})`
+            : `All core feeds fresh: ${CORE_FEED_IDS.join(', ')} (snapshot ${loaded.runGeneratedAt ?? '-'})`,
         );
       } else {
         io.err(`Verify failed (${loaded.outDir}):`);
@@ -390,14 +615,10 @@ async function cmdVerify(
 function appendRefreshFlags(args: string[], paths: CliPaths): void {
   if (!hasFlag(args, '--out-dir')) args.push('--out-dir', paths.outDir);
   if (!hasFlag(args, '--data-dir') && paths.dataDir) args.push('--data-dir', paths.dataDir);
-  if (!hasFlag(args, '--ppm-dir') && !hasFlag(args, '--gsbuilder-dir') && paths.ppmDir) {
+  if (!hasFlag(args, '--ppm-dir') && paths.ppmDir) {
     args.push('--ppm-dir', paths.ppmDir);
   }
-  if (
-    !hasFlag(args, '--f402-dir') &&
-    !hasFlag(args, '--fantasy402-dir') &&
-    paths.f402DirForRefresh
-  ) {
+  if (!hasFlag(args, '--f402-dir') && paths.f402DirForRefresh) {
     args.push('--f402-dir', paths.f402DirForRefresh);
   }
 }
@@ -423,6 +644,35 @@ async function cmdRebuild(
   return runRefresh(paths, args, io, env);
 }
 
+function parseTimestampFlag(raw: string | undefined, label: string): number | undefined {
+  if (raw === undefined) return undefined;
+  const trimmed = raw.trim();
+  if (/^\d+(\.\d+)?$/.test(trimmed)) return Math.floor(Number(trimmed));
+  const millis = Date.parse(trimmed);
+  if (!Number.isFinite(millis)) {
+    throw new TypeError(`Invalid ${label} timestamp: ${raw}`);
+  }
+  return Math.floor(millis / 1000);
+}
+
+function parseNonNegIntFlag(raw: string | undefined, label: string): number | undefined {
+  if (raw === undefined) return undefined;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 0) {
+    throw new Error(`${label} must be a non-negative integer (got ${raw})`);
+  }
+  return value;
+}
+
+function parsePositiveIntFlag(raw: string | undefined, label: string): number | undefined {
+  if (raw === undefined) return undefined;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new Error(`${label} must be a positive integer (got ${raw})`);
+  }
+  return value;
+}
+
 async function cmdCollect(
   args: readonly string[],
   io: DataCliIo,
@@ -431,11 +681,12 @@ async function cmdCollect(
 ): Promise<number> {
   const parsed = parseCollectArgs(args);
   if (!parsed) {
-    io.err('Usage: securereview data collect <f402|r2> [--no-rebuild]');
+    io.err('Usage: securereview data collect <f402|r2|gslive|gsbuilder> [--no-rebuild]');
     return 1;
   }
   const { target, flagArgs, noRebuild } = parsed;
   const paths = resolveCliPaths(flagArgs, env, cwd);
+  let refreshPaths = paths;
   try {
     if (target === 'f402') {
       const { fetchFantasy402Bundle, saveFantasy402Bundle } =
@@ -444,7 +695,7 @@ async function cmdCollect(
       const bundle = await fetchFantasy402Bundle({ env, timeoutMs: 15_000 });
       const saved = await saveFantasy402Bundle(paths.f402Dir, bundle);
       io.out(`Saved Fantasy402 bundle: ${saved}`);
-    } else {
+    } else if (target === 'r2') {
       const { fetchCustomerAuditCachesFromMcp, saveCustomerAuditCaches } =
         await import('../audit/customer-audit.ts');
       const { fetchCustomerProfilesHarvest } = await import('../audit/profiling-engine.ts');
@@ -471,10 +722,51 @@ async function cmdCollect(
           }); continuing with patterns/wagers caches`,
         );
       }
+    } else {
+      const fromUnix = parseTimestampFlag(readFlag(flagArgs, '--from'), '--from');
+      const toUnix = parseTimestampFlag(readFlag(flagArgs, '--to'), '--to');
+      const maxLogBets = parseNonNegIntFlag(readFlag(flagArgs, '--max-log-bets'), '--max-log-bets');
+      const maxEventLogs = parseNonNegIntFlag(
+        readFlag(flagArgs, '--max-event-logs'),
+        '--max-event-logs',
+      );
+      const partnerId = parsePositiveIntFlag(readFlag(flagArgs, '--partner-id'), '--partner-id');
+      const resolvedDefaults = resolveAuditPaths({ rootDir: cwd, env });
+      const targetDir =
+        target === 'gslive'
+          ? (paths.dataDir ?? resolvedDefaults.gsLiveDir)
+          : (paths.ppmDir ?? resolvedDefaults.ppmDir);
+      const { collectManagerToolsDomain, saveManagerToolsBundle } =
+        await import('../audit/mt-collector.ts');
+      io.out(`Fetching ${target} Manager Tools bundle (agent-ok endpoints only)...`);
+      const bundle = await collectManagerToolsDomain(target, {
+        env,
+        timeoutMs: 20_000,
+        fromUnix,
+        toUnix,
+        partnerId,
+        maxLogBets,
+        maxEventLogs,
+        onProgress: (msg) => io.out(`  ${msg}`),
+      });
+      const saved = await saveManagerToolsBundle(
+        targetDir,
+        target,
+        bundle as unknown as Record<string, unknown>,
+        bundle.source.collectedAt,
+      );
+      const errorCount = Object.keys(bundle.reportErrors).length;
+      io.out(
+        `Saved ${target} bundle: ${saved} ` +
+          `(bets=${bundle.bets.length}, betLogs=${Object.keys(bundle.betLogs).length}, ` +
+          `eventLogs=${Object.keys(bundle.eventLogs).length}, reportErrors=${errorCount})`,
+      );
+      refreshPaths =
+        target === 'gslive' ? { ...paths, dataDir: targetDir } : { ...paths, ppmDir: targetDir };
     }
     if (noRebuild) return 0;
     io.out('Refreshing audit snapshot...');
-    return runRefresh(paths, [], io, env);
+    return runRefresh(refreshPaths, [], io, env);
   } catch (error) {
     io.err(error instanceof Error ? error.message : String(error));
     return 1;
@@ -487,10 +779,14 @@ async function newestInputMtime(paths: CliPaths): Promise<number> {
     {
       dir: paths.dataDir,
       pattern:
-        /^(bets-.*\.json|events-.*\.json|users-.*\.json|summary-.*\.json|gslive-audit-bundle-.*\.json|mt-meta\.json|metadata\.json|price-snapshots.*\.json)$/i,
+        /^(bets-.*\.json|events(?:-.*)?\.json|users(?:-.*)?\.json|summary(?:-.*)?\.json|gslive-audit-bundle-.*\.json|mt-meta\.json|metadata\.json|price-snapshots.*\.json|bet-?logs?(?:-.*)?\.json|event-?logs?(?:-.*)?\.json|activity-?logs?(?:-.*)?\.json|system-?players?(?:-.*)?\.json)$/i,
     },
     { dir: paths.ppmDir, pattern: /\.csv$/i },
     { dir: paths.f402Dir, pattern: /\.json$/i },
+    {
+      dir: paths.outDir,
+      pattern: /^customer[-_]profiles[-_]harvest\.json$/i,
+    },
   ];
   for (const { dir, pattern } of dirs) {
     if (!dir) continue;
@@ -526,13 +822,15 @@ async function cmdWatch(
     io.err('--interval-min must be a positive number');
     return 1;
   }
+  const hasCollect = hasFlag(args, '--collect');
   const collectTarget = readFlag(args, '--collect');
-  if (collectTarget !== undefined && collectTarget !== 'f402' && collectTarget !== 'r2') {
-    io.err('--collect must be f402 or r2');
+  if (hasCollect && (collectTarget === undefined || !isCollectTarget(collectTarget))) {
+    io.err('--collect must be f402, r2, gslive, or gsbuilder');
     return 1;
   }
   const once = hasFlag(args, '--once');
   let stopping = false;
+  let lastErrorCode = 0;
   const stop = (): void => {
     stopping = true;
   };
@@ -542,13 +840,21 @@ async function cmdWatch(
     while (!stopping) {
       if (collectTarget) {
         io.out(`Collecting ${collectTarget} before checking source coverage...`);
-        const collectCode = await cmdCollect(
-          [collectTarget, '--out-dir', paths.outDir, '--f402-dir', paths.f402Dir],
-          io,
-          env,
-          cwd,
-        );
-        if (collectCode !== 0) io.err(`collect ${collectTarget} exited with code ${collectCode}`);
+        const collectArgs = [
+          collectTarget,
+          '--out-dir',
+          paths.outDir,
+          '--f402-dir',
+          paths.f402Dir,
+          '--no-rebuild',
+        ];
+        if (paths.dataDir) collectArgs.push('--data-dir', paths.dataDir);
+        if (paths.ppmDir) collectArgs.push('--ppm-dir', paths.ppmDir);
+        const collectCode = await cmdCollect(collectArgs, io, env, cwd);
+        if (collectCode !== 0) {
+          io.err(`collect ${collectTarget} exited with code ${collectCode}`);
+          lastErrorCode = collectCode;
+        }
       }
       let report: SourceCoverageReport | null = null;
       try {
@@ -571,7 +877,10 @@ async function cmdWatch(
       if (inputMtime > summaryMtime) {
         io.out('Newer input files detected - rebuilding audit snapshot...');
         const code = await runRefresh(paths, [], io, env);
-        if (code !== 0) io.err(`Refresh exited with code ${code}`);
+        if (code !== 0) {
+          io.err(`Refresh exited with code ${code}`);
+          lastErrorCode = code;
+        }
       } else {
         io.out(
           'No newer local input files. Stale upstream feeds need their collectors (data where); this watcher only rebuilds.',
@@ -583,7 +892,7 @@ async function cmdWatch(
         await Bun.sleep(Math.min(500, waitUntil - Date.now()));
       }
     }
-    return 0;
+    return once ? lastErrorCode : 0;
   } finally {
     process.off('SIGINT', stop);
     process.off('SIGTERM', stop);
@@ -594,7 +903,8 @@ function cmdWhere(io: DataCliIo): number {
   io.out(`gsLive (requires an authenticated Manager Tools browser tab — no headless collector):
   1. Open the gsLive Manager Tools page while logged in.
   2. Paste scripts/gslive-collect.browser.js into DevTools Console and run it.
-  3. Save the downloaded gslive-audit-bundle-*.json (or bets-*.json) into AUDIT_DATA_DIR.
+  3. Save the downloaded gslive-audit-bundle-*.json (or bets-*.json) into AUDIT_GSLIVE_DIR
+     (default: data/gslive; legacy AUDIT_DATA_DIR still accepted).
   4. Rebuild and check: securereview data rebuild && securereview data status --json
 
 gsBuilder / PPM (Manager Tools exports — CSV, not JSON):
@@ -612,7 +922,8 @@ Fantasy402 live ticker:
   securereview data collect f402
 
 Environment (never commit secrets):
-  AUDIT_DATA_DIR, AUDIT_PPM_DIR (legacy: AUDIT_GSBUILDER_DIR), AUDIT_FANTASY402_DIR, AUDIT_OUT_DIR`);
+  AUDIT_GSLIVE_DIR (legacy: AUDIT_DATA_DIR), AUDIT_PPM_DIR (legacy: AUDIT_GSBUILDER_DIR),
+  AUDIT_FANTASY402_DIR, AUDIT_OUT_DIR`);
   return 0;
 }
 
@@ -625,13 +936,14 @@ export async function runDataCommand(
   const cwd = options.cwd ?? process.cwd();
   const sub = args[0];
   const rest = args.slice(1);
-  const envWarning = ppmDirEnvWarning(env);
-  if (envWarning) io.err(`warning: ${envWarning}`);
+  for (const envWarning of [gsLiveDirEnvWarning(env), ppmDirEnvWarning(env)]) {
+    if (envWarning) io.err(`warning: ${envWarning}`);
+  }
   switch (sub) {
     case 'status':
-      return cmdStatus(rest, io, env, cwd);
+      return cmdStatus(rest, io, env, cwd, options.nowMs);
     case 'verify':
-      return cmdVerify(rest, io, env, cwd);
+      return cmdVerify(rest, io, env, cwd, options.nowMs);
     case 'rebuild':
       return cmdRebuild(rest, io, env, cwd);
     case 'collect':

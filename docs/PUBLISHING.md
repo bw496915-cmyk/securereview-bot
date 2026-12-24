@@ -219,6 +219,7 @@ auth is the path verified for this package.
   bun --print 'Boolean(process.env.NPM_CONFIG_TOKEN)'
   bun --print 'Object.keys(process.env).filter(k => /TOKEN|AUDIT_|NPM_CONFIG/.test(k)).join(",")'
   ```
+
 - Do not set `BUN_CONFIG_VERBOSE_FETCH=curl`/`1` in a publish job: its documented purpose is to
   log request headers (which can include `Authorization`) and response headers. Use the local
   mock registry logs for auth debugging.

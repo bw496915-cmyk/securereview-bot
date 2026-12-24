@@ -27,17 +27,28 @@ describe('customer profiles harvest cache filename', () => {
       expect(harvestCachePath(root)).toBe(join(root, 'customer-profiles-harvest.json'));
       expect(await Bun.file(harvestCachePath(root)).exists()).toBe(true);
       expect(await Bun.file(legacyHarvestCachePath(root)).exists()).toBe(false);
-      expect(await readCachedHarvest(root)).toEqual(cache);
+      const warnings: string[] = [];
+      const originalWarn = console.warn;
+      console.warn = (...args: unknown[]) => {
+        warnings.push(args.map(String).join(' '));
+      };
+      try {
+        expect(await readCachedHarvest(root)).toEqual(cache);
+        expect(warnings).toEqual([]);
 
-      const legacyDir = join(root, 'legacy-only');
-      await mkdir(legacyDir, { recursive: true });
-      await writeFile(
-        join(legacyDir, LEGACY_HARVEST_CACHE_FILENAME),
-        JSON.stringify(cache),
-        'utf8',
-      );
-      expect(await Bun.file(join(legacyDir, HARVEST_CACHE_FILENAME)).exists()).toBe(false);
-      expect(await readCachedHarvest(legacyDir)).toEqual(cache);
+        const legacyDir = join(root, 'legacy-only');
+        await mkdir(legacyDir, { recursive: true });
+        await writeFile(
+          join(legacyDir, LEGACY_HARVEST_CACHE_FILENAME),
+          JSON.stringify(cache),
+          'utf8',
+        );
+        expect(await Bun.file(join(legacyDir, HARVEST_CACHE_FILENAME)).exists()).toBe(false);
+        expect(await readCachedHarvest(legacyDir)).toEqual(cache);
+        expect(warnings.join('\n')).toContain('customer_profiles_harvest.json is deprecated');
+      } finally {
+        console.warn = originalWarn;
+      }
     } finally {
       await rm(root, { recursive: true, force: true });
     }

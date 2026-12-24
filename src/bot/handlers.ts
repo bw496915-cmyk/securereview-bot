@@ -2784,7 +2784,7 @@ export class SecurityAuditBot {
     if (!this.config.dataDir) {
       await this.client.sendMessage(
         chatId,
-        '⚠️ <code>AUDIT_DATA_DIR</code> is not configured for live re-runs.',
+        '⚠️ <code>AUDIT_GSLIVE_DIR</code> (legacy <code>AUDIT_DATA_DIR</code>) is not configured for live re-runs.',
       );
       return;
     }

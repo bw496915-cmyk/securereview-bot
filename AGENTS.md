@@ -11,10 +11,12 @@ wager data, so routine checks must stay local and metadata-only.
   `bun run bot:configure`, `bun run bot:avatar`, or another server/tunnel command
   during routine checks. They can poll Telegram, start the Mini App/tunnel, take
   locks, write runtime data, or make live network calls.
-- Never read or print `.env` values, `data/miniapp-api-key.txt`,
+- Never print `.env` secret values or read/print `data/miniapp-api-key.txt`,
   `data/mt-sessions.json`, or other credential/session/secret files.
-  `.env.example` is the only env file suitable for inspecting variable names
-  and placeholders.
+  `.env.example` is the default file for inspecting variable names and
+  placeholders; targeted, non-echoing updates to non-secret `.env` config
+  keys (e.g., `AUDIT_*`, `MINIAPP_HOST`, `MINIAPP_PORT`) are allowed only
+  when explicitly requested by the user and without printing secret values.
 - Do not read `data/` or `reports/` or run `bun run audit` against real
   customer data during routine checks. Only inspect `data/` or `reports/` (or
   run offline `bun run audit`) when the user explicitly asks, and report

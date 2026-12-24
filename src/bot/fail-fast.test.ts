@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -28,23 +28,29 @@ describe('fail-fast data loading and portable explicit defaults (no silent fallb
     expect(store.outDir).toBe(dir);
   });
 
-  test('default dataDir is portable data/raw, and explicit env paths are respected without silent swap', () => {
-    const paths = resolveProfilingPaths({ env: {} });
-    expect(paths.dataDir.endsWith(join('data', 'raw'))).toBe(true);
+  test('default dataDir is portable data/gslive, and explicit env paths are respected without silent swap', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'bot-config-root-'));
+    tempDirs.push(root);
+
+    const paths = resolveProfilingPaths({ env: {}, rootDir: root });
+    expect(paths.dataDir).toBe(join(root, 'data', 'gslive'));
     expect(paths.dataDir).not.toContain('Downloads');
 
-    const prev = process.env.AUDIT_DATA_DIR;
-    try {
-      delete process.env.AUDIT_DATA_DIR;
-      expect(loadBotConfig().dataDir.endsWith(join('data', 'raw'))).toBe(true);
+    expect(loadBotConfig({ env: {}, rootDir: root }).dataDir).toBe(join(root, 'data', 'gslive'));
 
-      const explicit = join(tmpdir(), 'explicit-nonexistent-input-dir-987');
-      process.env.AUDIT_DATA_DIR = explicit;
-      // Must NOT silently fall back to another folder just because explicit dir doesn't exist yet.
-      expect(loadBotConfig().dataDir).toBe(explicit);
-    } finally {
-      if (prev === undefined) delete process.env.AUDIT_DATA_DIR;
-      else process.env.AUDIT_DATA_DIR = prev;
-    }
+    const explicit = join(tmpdir(), 'explicit-nonexistent-input-dir-987');
+    // Must NOT silently fall back to another folder just because explicit dir doesn't exist yet.
+    expect(loadBotConfig({ env: { AUDIT_GSLIVE_DIR: explicit }, rootDir: root }).dataDir).toBe(
+      explicit,
+    );
+
+    // Legacy data/raw remains a fallback only when canonical data/gslive is absent.
+    await mkdir(join(root, 'data', 'raw'), { recursive: true });
+    expect(resolveProfilingPaths({ env: {}, rootDir: root }).dataDir).toBe(
+      join(root, 'data', 'raw'),
+    );
+    expect(loadBotConfig({ env: {}, rootDir: root }).dataDir).toBe(join(root, 'data', 'raw'));
+    await mkdir(join(root, 'data', 'gslive'), { recursive: true });
+    expect(loadBotConfig({ env: {}, rootDir: root }).dataDir).toBe(join(root, 'data', 'gslive'));
   });
 });

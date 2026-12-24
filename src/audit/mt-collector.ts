@@ -1,0 +1,462 @@
+import { mkdir, rename, unlink } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import { coerceText, isPlainRecord as isRecord } from '../core/coerce.ts';
+import { fetchManagerToolsJson, type ManagerToolsDomain } from '../mcp/manager-tools-session.ts';
+import { MANAGER_TOOLS_RBAC_ENDPOINTS } from './data-completeness.ts';
+
+export const AGENT_OK_ENDPOINT_IDS: readonly string[] = MANAGER_TOOLS_RBAC_ENDPOINTS.filter(
+  (entry) => entry.access === 'agent-ok',
+).map((entry) => entry.id);
+
+export const BLOCKED_AGENT_ENDPOINT_IDS: readonly string[] = MANAGER_TOOLS_RBAC_ENDPOINTS.filter(
+  (entry) => entry.access !== 'agent-ok',
+).map((entry) => entry.id);
+
+const DEFAULT_PARTNER_ID = 118;
+const DEFAULT_LOOKBACK_DAYS = 7;
+const DEFAULT_DATE_FILTER_BYS = ['calcTime', 'logTime'] as const;
+const DEFAULT_MAX_LOG_BETS = 250;
+const DEFAULT_MAX_EVENT_LOGS = 80;
+const DEFAULT_LOG_CONCURRENCY = 4;
+const MIN_SPLIT_SPAN_SECONDS = 7200;
+const RETRIABLE_SPLIT_STATUSES = new Set([413, 500, 502, 503, 504]);
+const RETRIABLE_SPLIT_MESSAGE_RE = /HTTP (50[0234]|413)\b|tooMuchData|timeout|aborted/i;
+
+const REPORT_SPECS = [
+  { key: 'events', kind: 'events-report' },
+  { key: 'users', kind: 'users-report' },
+  { key: 'summary', kind: 'summary-report' },
+  { key: 'openBets', kind: 'open-bet-report' },
+  { key: 'bettorReport', kind: 'bettor-report' },
+  { key: 'eventsEv', kind: 'events-ev-report' },
+  { key: 'usersEv', kind: 'users-ev-report' },
+  { key: 'summaryEv', kind: 'summary-ev-report' },
+  { key: 'vigsReport', kind: 'vigs-report' },
+] as const;
+
+type ReportCollectorKey = (typeof REPORT_SPECS)[number]['key'];
+
+export interface ManagerToolsCollectOptions {
+  env?: Readonly<Record<string, string | undefined>>;
+  fetch?: typeof fetch;
+  timeoutMs?: number;
+  fromUnix?: number;
+  toUnix?: number;
+  partnerId?: number;
+  dateFilterBys?: readonly string[];
+  maxLogBets?: number;
+  maxEventLogs?: number;
+  logConcurrency?: number;
+  maxBetChunks?: number;
+  onProgress?: (message: string) => void;
+  nowIso?: string;
+}
+
+export interface ManagerToolsCollectorSource {
+  collectorVersion: 'mt-collector-v1';
+  domain: ManagerToolsDomain;
+  fromUnix: number;
+  toUnix: number;
+  partnerId: number;
+  agentOnlyRbac: true;
+  collectedAt: string;
+}
+
+export interface ManagerToolsCollectorBundle {
+  flavor: ManagerToolsDomain;
+  metadata: null;
+  events: unknown;
+  users: unknown;
+  summary: unknown;
+  openBets: unknown;
+  bettorReport: unknown;
+  eventsEv: unknown;
+  usersEv: unknown;
+  summaryEv: unknown;
+  vigsReport: unknown;
+  groupSettings: unknown;
+  partnerConfig: unknown;
+  reportPeriods: unknown;
+  betLogs: Record<string, unknown[]>;
+  eventLogs: Record<string, unknown[]>;
+  priceSnapshots: unknown[];
+  reportErrors: Record<string, string>;
+  bets: Record<string, unknown>[];
+  source: ManagerToolsCollectorSource;
+}
+
+async function runPool<T>(
+  items: readonly T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<void>,
+): Promise<void> {
+  const limit = Math.max(1, Math.min(12, Math.floor(concurrency)));
+  let cursor = 0;
+  const runners: Promise<void>[] = [];
+  for (let i = 0; i < Math.min(limit, items.length); i += 1) {
+    runners.push(
+      (async () => {
+        while (cursor < items.length) {
+          const index = cursor;
+          cursor += 1;
+          await worker(items[index]!, index);
+        }
+      })(),
+    );
+  }
+  await Promise.all(runners);
+}
+
+function resolvePartnerId(requested: number | undefined, partnerConfig: unknown): number {
+  if (typeof requested === 'number' && Number.isFinite(requested) && requested > 0) {
+    return Math.floor(requested);
+  }
+  if (Array.isArray(partnerConfig) && partnerConfig.length > 0 && isRecord(partnerConfig[0])) {
+    const parsed = Number(partnerConfig[0].id);
+    if (Number.isFinite(parsed) && parsed > 0) return Math.floor(parsed);
+  }
+  return DEFAULT_PARTNER_ID;
+}
+
+function extractBetRowsFromResponse(data: unknown): Record<string, unknown>[] {
+  if (isRecord(data) && isRecord(data.r) && Array.isArray(data.r.bets)) {
+    return data.r.bets.filter(isRecord);
+  }
+  if (isRecord(data) && Array.isArray(data.bets)) {
+    return data.bets.filter(isRecord);
+  }
+  throw new Error('Unexpected getBetReport response shape (expected { r: { bets: [...] } })');
+}
+
+function scoreBetPriority(row: Record<string, unknown>): number {
+  let score = 0;
+  if (coerceText(row.manualLogExists) === '1') score += 520;
+  if (typeof row.adminUser === 'string' && row.adminUser.trim() !== '') score += 500;
+  if (Number(row.reversedCredit ?? 0) > 0) score += 420;
+  if (coerceText(row.isWin) === '-2') score += 360;
+  const state = coerceText(row.state);
+  if (state === '-1' || state === '3') score += 310;
+  if (coerceText(row.isSuspectedBot) === '1') score += 260;
+  const delay = Number(row.delay ?? 0);
+  if (delay >= 15) score += 230;
+  else if (delay >= 10) score += 150;
+  if (Number(row.bet ?? 0) >= 250) score += 110;
+  return score;
+}
+
+function formatBundleStamp(nowIso: string): string {
+  const date = new Date(nowIso);
+  if (!Number.isFinite(date.getTime())) {
+    throw new TypeError(`Invalid timestamp for bundle filename: ${nowIso}`);
+  }
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return (
+    `${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}-` +
+    `${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}${pad(date.getUTCSeconds())}`
+  );
+}
+
+/**
+ * Collects an agent-RBAC-safe Manager Tools bundle for `gslive` or `gsbuilder`
+ * using only `agent-ok` endpoints (`partnerConfig`, `groupSettings`, `reportPeriods`,
+ * date-windowed `reports/?kind=...`, and `POST /manager-tools/ajax.php` for
+ * `getBetReport`, `getBetLog`, and `getEventLog`).
+ *
+ * Strictly never calls any `agent-403` or `staff-only` endpoint.
+ */
+export async function collectManagerToolsDomain(
+  domain: ManagerToolsDomain,
+  options: ManagerToolsCollectOptions = {},
+): Promise<ManagerToolsCollectorBundle> {
+  const nowIso = options.nowIso ?? new Date().toISOString();
+  const nowMs = Date.parse(nowIso);
+  if (!Number.isFinite(nowMs)) {
+    throw new TypeError(`Invalid nowIso timestamp: ${nowIso}`);
+  }
+  const toUnix =
+    options.toUnix !== undefined ? Math.floor(options.toUnix) : Math.floor(nowMs / 1000);
+  const fromUnix =
+    options.fromUnix !== undefined
+      ? Math.floor(options.fromUnix)
+      : toUnix - DEFAULT_LOOKBACK_DAYS * 86_400;
+  if (!Number.isFinite(fromUnix) || !Number.isFinite(toUnix) || toUnix < fromUnix) {
+    throw new Error(`Invalid time window: fromUnix=${fromUnix}, toUnix=${toUnix}`);
+  }
+
+  const maxLogBets = Math.max(0, Math.floor(options.maxLogBets ?? DEFAULT_MAX_LOG_BETS));
+  const maxEventLogs = Math.max(0, Math.floor(options.maxEventLogs ?? DEFAULT_MAX_EVENT_LOGS));
+  const maxBetChunks = Math.max(1, Math.floor(options.maxBetChunks ?? 16));
+  const progress = options.onProgress;
+  const logConcurrency = Math.max(
+    1,
+    Math.min(12, Math.floor(options.logConcurrency ?? DEFAULT_LOG_CONCURRENCY)),
+  );
+  const dateFilterBys =
+    options.dateFilterBys && options.dateFilterBys.length > 0
+      ? options.dateFilterBys
+      : DEFAULT_DATE_FILTER_BYS;
+
+  const reqOpts = {
+    env: options.env,
+    fetch: options.fetch,
+    timeoutMs: options.timeoutMs,
+  };
+
+  const reportErrors: Record<string, string> = {};
+
+  // Initial auth probe on agent-ok partnerConfig; fail fast if auth expired.
+  const partnerConfigRes = await fetchManagerToolsJson(
+    domain,
+    '/manager-tools/partnerConfig/',
+    reqOpts,
+  );
+  if (!partnerConfigRes.ok && partnerConfigRes.authExpired) {
+    throw new Error(
+      partnerConfigRes.error ?? `Manager Tools authentication expired for ${domain}.`,
+    );
+  }
+  if (!partnerConfigRes.ok) {
+    reportErrors.partnerConfig =
+      partnerConfigRes.error ?? `HTTP ${partnerConfigRes.httpStatus ?? 'unknown'}`;
+  }
+  const partnerConfig = partnerConfigRes.ok ? partnerConfigRes.data : null;
+  const partnerId = resolvePartnerId(options.partnerId, partnerConfig);
+  progress?.(
+    `partnerConfig: ${partnerConfigRes.ok ? 'ok' : `err (${partnerConfigRes.httpStatus ?? 'unknown'})`} partnerId=${partnerId}`,
+  );
+
+  // Remaining standalone agent-ok GET metadata endpoints.
+  const [groupSettingsRes, reportPeriodsRes] = await Promise.all([
+    fetchManagerToolsJson(domain, '/manager-tools/groups/settings/', reqOpts),
+    fetchManagerToolsJson(domain, '/manager-tools/reports/periods/index.php', reqOpts),
+  ]);
+  if (!groupSettingsRes.ok) {
+    reportErrors.groupSettings =
+      groupSettingsRes.error ?? `HTTP ${groupSettingsRes.httpStatus ?? 'unknown'}`;
+  }
+  if (!reportPeriodsRes.ok) {
+    reportErrors.reportPeriods =
+      reportPeriodsRes.error ?? `HTTP ${reportPeriodsRes.httpStatus ?? 'unknown'}`;
+  }
+  const groupSettings = groupSettingsRes.ok ? groupSettingsRes.data : null;
+  const reportPeriods = reportPeriodsRes.ok ? reportPeriodsRes.data : null;
+  progress?.(
+    `metadata: groupSettings=${groupSettingsRes.ok ? 'ok' : 'err'}, reportPeriods=${reportPeriodsRes.ok ? 'ok' : 'err'}`,
+  );
+
+  // Date-windowed agent-ok reports via GET /manager-tools/reports/?kind=<kebab-case>&...
+  const reportResults: Partial<Record<ReportCollectorKey, unknown>> = {};
+  let reportsOk = 0;
+  await Promise.all(
+    REPORT_SPECS.map(async ({ key, kind }) => {
+      const query = new URLSearchParams({
+        kind,
+        partnerId: String(partnerId),
+        from: String(fromUnix),
+        to: String(toUnix),
+      });
+      const res = await fetchManagerToolsJson(
+        domain,
+        `/manager-tools/reports/?${query.toString()}`,
+        reqOpts,
+      );
+      if (res.ok) {
+        reportResults[key] = res.data;
+        reportsOk += 1;
+      } else {
+        reportErrors[key] = res.error ?? `HTTP ${res.httpStatus ?? 'unknown'}`;
+        reportResults[key] = null;
+      }
+    }),
+  );
+  progress?.(`reports: ${reportsOk}/${REPORT_SPECS.length} ok`);
+
+  // Settled bets via POST /manager-tools/ajax.php { action: 'getBetReport', ... } with half-window split fallback.
+  let chunksUsed = 0;
+  const fetchBetRange = async (
+    startUnix: number,
+    endUnix: number,
+    dateFilterBy: string,
+  ): Promise<Record<string, unknown>[]> => {
+    if (chunksUsed >= maxBetChunks) {
+      throw new Error(`Exceeded maxBetChunks budget (${maxBetChunks})`);
+    }
+    chunksUsed += 1;
+    const res = await fetchManagerToolsJson(domain, '/manager-tools/ajax.php', {
+      ...reqOpts,
+      method: 'POST',
+      body: {
+        action: 'getBetReport',
+        partnerIds: [partnerId],
+        from: startUnix,
+        to: endUnix,
+        dateFilterBy,
+      },
+    });
+    if (res.ok) {
+      return extractBetRowsFromResponse(res.data);
+    }
+    const errMsg = res.error ?? `HTTP ${res.httpStatus ?? 'unknown'}`;
+    const retriable =
+      (res.httpStatus !== null && RETRIABLE_SPLIT_STATUSES.has(res.httpStatus)) ||
+      RETRIABLE_SPLIT_MESSAGE_RE.test(errMsg);
+    const span = endUnix - startUnix + 1;
+    if (!retriable || span <= MIN_SPLIT_SPAN_SECONDS || chunksUsed + 2 > maxBetChunks) {
+      throw new Error(errMsg);
+    }
+    const mid = startUnix + Math.floor((endUnix - startUnix) / 2);
+    const left = await fetchBetRange(startUnix, mid, dateFilterBy);
+    const right = await fetchBetRange(mid + 1, endUnix, dateFilterBy);
+    return left.concat(right);
+  };
+
+  const betsById = new Map<string, Record<string, unknown>>();
+  for (const basis of dateFilterBys) {
+    try {
+      const rows = await fetchBetRange(fromUnix, toUnix, basis);
+      for (const row of rows) {
+        const id = coerceText(row.id);
+        if (!id) continue;
+        betsById.set(id, row);
+      }
+      progress?.(
+        `getBetReport(${basis}): ${rows.length} rows (unique=${betsById.size}, chunks=${chunksUsed}/${maxBetChunks})`,
+      );
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      reportErrors[`getBetReport:${basis}`] = msg;
+      progress?.(`getBetReport(${basis}): err (${msg.slice(0, 120)})`);
+    }
+  }
+  const bets = [...betsById.values()];
+
+  // Deep logs via POST /manager-tools/ajax.php (getBetLog & getEventLog) with bounded concurrency.
+  const betLogs: Record<string, unknown[]> = {};
+  const eventLogs: Record<string, unknown[]> = {};
+
+  if (maxLogBets > 0 || maxEventLogs > 0) {
+    const rankedBets = bets
+      .filter((row) => coerceText(row.id) !== '')
+      .map((row) => ({ row, score: scoreBetPriority(row), stake: Number(row.bet ?? 0) }))
+      .sort((a, b) => b.score - a.score || b.stake - a.stake)
+      .map((entry) => entry.row);
+
+    const logCandidates = rankedBets.slice(0, maxLogBets);
+    await runPool(logCandidates, logConcurrency, async (row) => {
+      const betId = coerceText(row.id);
+      const res = await fetchManagerToolsJson(domain, '/manager-tools/ajax.php', {
+        ...reqOpts,
+        method: 'POST',
+        body: {
+          action: 'getBetLog',
+          betId,
+          partnerId,
+        },
+      });
+      if (!res.ok) {
+        reportErrors[`betLog:${betId}`] = res.error ?? `HTTP ${res.httpStatus ?? 'unknown'}`;
+        return;
+      }
+      if (isRecord(res.data) && Array.isArray(res.data.r)) {
+        betLogs[betId] = res.data.r;
+      }
+    });
+
+    const seenBuckets = new Set<string>();
+    const eventCandidates: Record<string, unknown>[] = [];
+    const eventPool = maxLogBets > 0 ? logCandidates : rankedBets;
+    for (const row of eventPool) {
+      if (eventCandidates.length >= maxEventLogs) break;
+      const eId = coerceText(row.eID);
+      if (!eId) continue;
+      const logTimeNum = Number(row.logTime);
+      if (!Number.isFinite(logTimeNum)) continue;
+      const bucket = `${eId}:${Math.floor(logTimeNum / 120)}`;
+      if (seenBuckets.has(bucket)) continue;
+      seenBuckets.add(bucket);
+      eventCandidates.push(row);
+    }
+
+    await runPool(eventCandidates, logConcurrency, async (row) => {
+      const betId = coerceText(row.id);
+      const res = await fetchManagerToolsJson(domain, '/manager-tools/ajax.php', {
+        ...reqOpts,
+        method: 'POST',
+        body: {
+          action: 'getEventLog',
+          betId,
+          eventId: coerceText(row.eID),
+          logTime: coerceText(row.logTime),
+        },
+      });
+      if (!res.ok) {
+        reportErrors[`eventLog:${betId}`] = res.error ?? `HTTP ${res.httpStatus ?? 'unknown'}`;
+        return;
+      }
+      if (isRecord(res.data) && Array.isArray(res.data.r)) {
+        eventLogs[betId] = res.data.r;
+      }
+    });
+    progress?.(
+      `logs: betLogs=${Object.keys(betLogs).length}/${logCandidates.length}, eventLogs=${Object.keys(eventLogs).length}/${eventCandidates.length}`,
+    );
+  }
+
+  return {
+    flavor: domain,
+    metadata: null,
+    events: reportResults.events ?? null,
+    users: reportResults.users ?? null,
+    summary: reportResults.summary ?? null,
+    openBets: reportResults.openBets ?? null,
+    bettorReport: reportResults.bettorReport ?? null,
+    eventsEv: reportResults.eventsEv ?? null,
+    usersEv: reportResults.usersEv ?? null,
+    summaryEv: reportResults.summaryEv ?? null,
+    vigsReport: reportResults.vigsReport ?? null,
+    groupSettings,
+    partnerConfig,
+    reportPeriods,
+    betLogs,
+    eventLogs,
+    priceSnapshots: [],
+    reportErrors,
+    bets,
+    source: {
+      collectorVersion: 'mt-collector-v1',
+      domain,
+      fromUnix,
+      toUnix,
+      partnerId,
+      agentOnlyRbac: true,
+      collectedAt: nowIso,
+    },
+  };
+}
+
+/**
+ * Atomically writes a collected Manager Tools bundle to
+ * `gslive-audit-bundle-<YYYYMMDD-HHMMSS>.json` or
+ * `gsbuilder-audit-bundle-<YYYYMMDD-HHMMSS>.json`.
+ */
+export async function saveManagerToolsBundle(
+  targetDir: string,
+  domain: ManagerToolsDomain,
+  bundle: Record<string, unknown>,
+  nowIso?: string,
+): Promise<string> {
+  await mkdir(targetDir, { recursive: true });
+  const prefix = domain === 'gsbuilder' ? 'gsbuilder-audit-bundle-' : 'gslive-audit-bundle-';
+  const stamp = formatBundleStamp(nowIso ?? new Date().toISOString());
+  const targetPath = join(targetDir, `${prefix}${stamp}.json`);
+  const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
+  try {
+    await Bun.write(tmpPath, JSON.stringify(bundle));
+    await rename(tmpPath, targetPath);
+    return targetPath;
+  } catch (error) {
+    await unlink(tmpPath).catch(() => undefined);
+    throw error;
+  }
+}

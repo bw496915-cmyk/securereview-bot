@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { buildDataCompletenessAudit } from '../audit/data-completeness.ts';
 import { buildDataInventory, type DataInventoryReport } from '../audit/data-inventory.ts';
 import type { AuditBotStore } from '../bot/store.ts';
+import { resolveAuditPaths } from '../core/audit-paths.ts';
 import {
   getManagerToolsAuthStatusAsync,
   type ManagerToolsAuthStatus,
@@ -80,12 +81,28 @@ export async function queryDataInventory(
   const runSummary =
     store.runSummary && Object.keys(store.runSummary).length > 0 ? store.runSummary : null;
   const env = options.mcpEnv ?? process.env;
+  const resolvedPaths = resolveAuditPaths({
+    rootDir,
+    env,
+    flags: {
+      gsLiveDir: options.gsLiveDir,
+      reportsDir: options.reportsDir,
+    },
+  });
   const runSummaryDataDir =
     runSummary && typeof runSummary.dataDir === 'string' && runSummary.dataDir.trim()
       ? runSummary.dataDir.trim()
       : '';
   const gsLiveDir =
-    options.gsLiveDir ?? (env.AUDIT_DATA_DIR?.trim() || runSummaryDataDir || undefined);
+    options.gsLiveDir ??
+    (resolvedPaths.sources.gsLive === 'env' || resolvedPaths.sources.gsLive === 'legacy-env'
+      ? resolvedPaths.gsLiveDir
+      : runSummaryDataDir ||
+        (options.dataDir !== undefined
+          ? undefined
+          : resolvedPaths.sources.gsLive === 'legacy-dir'
+            ? resolvedPaths.gsLiveDir
+            : undefined));
 
   const { report, sessionStatuses } = await Promise.allKeyed({
     report: buildDataInventory({

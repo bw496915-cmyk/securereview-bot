@@ -7,7 +7,7 @@ import type { AuditOutputs } from '../audit/report.ts';
 import { writeAuditOutputs } from '../audit/report.ts';
 import { runAudit } from '../audit/run.ts';
 import type { AuditOptions } from '../audit/types.ts';
-import { ppmDirEnvWarning, resolvePpmDirEnv } from '../core/env-aliases.ts';
+import { resolveAuditPaths } from '../core/audit-paths.ts';
 
 export interface BotAuditConfig {
   dataDir: string;
@@ -37,12 +37,6 @@ function parseOptionalUnix(value: string | undefined): number | undefined {
   return Math.floor(millis / 1000);
 }
 
-function defaultDataDir(): string {
-  const fromEnv = process.env.AUDIT_DATA_DIR?.trim();
-  if (fromEnv) return resolve(fromEnv);
-  return resolve(import.meta.dirname, '..', '..', 'data', 'raw');
-}
-
 function parseNonNegative(value: string | undefined, fallback: number): number {
   if (value === undefined || value.trim() === '') return fallback;
   const parsed = Number(value);
@@ -61,48 +55,50 @@ function parseChatIds(...values: Array<string | undefined>): string[] {
   return ids;
 }
 
-function defaultGsBuilderDir(): string | undefined {
-  const envWarning = ppmDirEnvWarning(process.env);
-  if (envWarning) console.warn(`warning: ${envWarning}`);
-  const fromEnv = resolvePpmDirEnv(process.env).dir;
-  if (fromEnv) return resolve(fromEnv);
-  const builderDefault = join(import.meta.dirname, '..', '..', 'data', 'gsbuilder');
-  if (existsSync(builderDefault)) return resolve(builderDefault);
-  const ppmDefault = join(import.meta.dirname, '..', '..', 'data', 'ppm');
-  return existsSync(ppmDefault) ? resolve(ppmDefault) : undefined;
+export interface BotAuditConfigOptions {
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly rootDir?: string;
 }
 
-export function loadBotConfig(): BotAuditConfig {
-  const gsBuilderDir = defaultGsBuilderDir();
+export function loadBotConfig(options: BotAuditConfigOptions = {}): BotAuditConfig {
+  const env = options.env ?? process.env;
+  const paths = resolveAuditPaths({
+    rootDir: options.rootDir ?? resolve(import.meta.dirname, '..', '..'),
+    env,
+  });
+  for (const warn of paths.warnings) {
+    console.warn(`warning: ${warn}`);
+  }
+  const gsBuilderDir =
+    paths.sources.ppm === 'flag' ||
+    paths.sources.ppm === 'env' ||
+    paths.sources.ppm === 'legacy-env' ||
+    existsSync(paths.ppmDir)
+      ? paths.ppmDir
+      : undefined;
   return {
-    dataDir: defaultDataDir(),
-    outDir: resolve(
-      process.env.AUDIT_OUT_DIR ||
-        join(import.meta.dirname, '..', '..', 'reports', 'audit', 'latest'),
-    ),
+    dataDir: paths.gsLiveDir,
+    outDir: paths.outDir,
     gsBuilderDir,
     ppmDir: gsBuilderDir,
-    reportFrom: parseOptionalUnix(process.env.AUDIT_REPORT_FROM),
-    reportTo: parseOptionalUnix(process.env.AUDIT_REPORT_TO),
-    minTicketsForPlayer: Number(process.env.AUDIT_MIN_TICKETS_FOR_PLAYER ?? 10),
-    minTicketsForMarket: Number(process.env.AUDIT_MIN_TICKETS_FOR_MARKET ?? 20),
-    cacheTtlMs: Number(process.env.TELEGRAM_BOT_CACHE_TTL_MS ?? 5 * 60_000),
+    reportFrom: parseOptionalUnix(env.AUDIT_REPORT_FROM),
+    reportTo: parseOptionalUnix(env.AUDIT_REPORT_TO),
+    minTicketsForPlayer: Number(env.AUDIT_MIN_TICKETS_FOR_PLAYER ?? 10),
+    minTicketsForMarket: Number(env.AUDIT_MIN_TICKETS_FOR_MARKET ?? 20),
+    cacheTtlMs: Number(env.TELEGRAM_BOT_CACHE_TTL_MS ?? 5 * 60_000),
     autoRefreshMs: parseNonNegative(
-      process.env.AUDIT_AUTO_REFRESH_MS ?? process.env.TELEGRAM_BOT_AUTO_REFRESH_MS,
+      env.AUDIT_AUTO_REFRESH_MS ?? env.TELEGRAM_BOT_AUTO_REFRESH_MS,
       60_000,
     ),
     miniappUrl:
       (
-        process.env.TELEGRAM_MINIAPP_URL?.trim() ||
-        process.env.MINIAPP_PUBLIC_URL?.trim() ||
-        process.env.MINIAPP_URL?.trim() ||
-        process.env.TELEGRAM_WEBAPP_URL?.trim() ||
+        env.TELEGRAM_MINIAPP_URL?.trim() ||
+        env.MINIAPP_PUBLIC_URL?.trim() ||
+        env.MINIAPP_URL?.trim() ||
+        env.TELEGRAM_WEBAPP_URL?.trim() ||
         null
       )?.replace(/\/+$/, '') ?? null,
-    alertChatIds: parseChatIds(
-      process.env.TELEGRAM_ALERT_CHAT_IDS,
-      process.env.TELEGRAM_ALLOWED_CHAT_IDS,
-    ),
+    alertChatIds: parseChatIds(env.TELEGRAM_ALERT_CHAT_IDS, env.TELEGRAM_ALLOWED_CHAT_IDS),
   };
 }
 

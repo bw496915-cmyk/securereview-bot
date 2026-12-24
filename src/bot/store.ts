@@ -4,9 +4,11 @@ import { dirname, join } from 'node:path';
 
 import {
   buildCustomerAuditReport,
+  CUSTOMER_AUDIT_SUMMARY_FILENAME,
   type CustomerAuditReport,
   type CustomerAuditSummary,
   type CustomerPatternsCache,
+  LEGACY_CUSTOMER_AUDIT_SUMMARY_FILENAME,
 } from '../audit/customer-audit.ts';
 import {
   AUDIT_DOMAIN_ADAPTER_LIST,
@@ -632,10 +634,15 @@ export async function loadAuditBotStore(outDir: string): Promise<AuditBotStore> 
     fantasy402Players: readCsvIfExists(join(outDir, 'fantasy402_players.csv')),
     fantasy402Flags: readCsvIfExists(join(outDir, 'fantasy402_flags.csv')),
     crossDomainConnections: readCsvIfExists(join(outDir, 'cross_domain_connections.csv')),
-    customerAuditSummaryRaw: readJsonIfExists<CustomerAuditSummary | null>(
-      join(outDir, 'customer_audit_summary.json'),
-      null,
-    ),
+    customerAuditSummaryRaw:
+      readJsonIfExists<CustomerAuditSummary | null>(
+        join(outDir, CUSTOMER_AUDIT_SUMMARY_FILENAME),
+        null,
+      ) ??
+      readJsonIfExists<CustomerAuditSummary | null>(
+        join(outDir, LEGACY_CUSTOMER_AUDIT_SUMMARY_FILENAME),
+        null,
+      ),
     customerAuditRows: readCsvIfExists(join(outDir, 'customer_audit.csv')),
     winnerBreakdownSummary: readJsonIfExists<WinnerBreakdownSummary | null>(
       join(outDir, 'winner_breakdowns_summary.json'),

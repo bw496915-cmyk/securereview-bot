@@ -70,12 +70,13 @@ describe('refresh-audit-snapshot helpers', () => {
           homeDir: fakeHome,
         }),
       ).toBe(join(root, 'env-dir'));
-
-      await mkdir(join(root, 'data', 'gslive'), { recursive: true });
-      await writeFile(join(root, 'data', 'gslive', 'bets-all-118-log.json'), '{}', 'utf8');
-      expect(resolveRefreshDataDir({ env: {}, rootDir: root, homeDir: fakeHome })).toBe(
-        join(root, 'data', 'gslive'),
-      );
+      expect(
+        resolveRefreshDataDir({
+          env: { AUDIT_GSLIVE_DIR: 'relative-gslive' },
+          rootDir: root,
+          homeDir: fakeHome,
+        }),
+      ).toBe(join(root, 'relative-gslive'));
 
       await mkdir(join(root, 'data', 'raw'), { recursive: true });
       await writeFile(join(root, 'data', 'raw', 'bets-day1.json'), '{}', 'utf8');
@@ -83,12 +84,18 @@ describe('refresh-audit-snapshot helpers', () => {
         join(root, 'data', 'raw'),
       );
 
+      await mkdir(join(root, 'data', 'gslive'), { recursive: true });
+      await writeFile(join(root, 'data', 'gslive', 'bets-all-118-log.json'), '{}', 'utf8');
+      expect(resolveRefreshDataDir({ env: {}, rootDir: root, homeDir: fakeHome })).toBe(
+        join(root, 'data', 'gslive'),
+      );
+
       await mkdir(join(fakeHome, 'Downloads'), { recursive: true });
       await writeFile(join(fakeHome, 'Downloads', 'bets-all.json'), '{}', 'utf8');
       const root2 = await mkdtemp(join(tmpdir(), 'refresh-audit-paths2-'));
       try {
         expect(resolveRefreshDataDir({ env: {}, rootDir: root2, homeDir: fakeHome })).toBe(
-          join(fakeHome, 'Downloads'),
+          join(root2, 'data', 'gslive'),
         );
       } finally {
         await rm(root2, { recursive: true, force: true });

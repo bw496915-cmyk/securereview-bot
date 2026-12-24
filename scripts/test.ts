@@ -45,7 +45,7 @@ for (let i = 0; i < argv.length; i++) {
   passthrough.push(a);
 }
 
-const proc = Bun.spawn([process.execPath, 'test', ...passthrough], {
+const proc = Bun.spawn([process.execPath, '--no-env-file', 'test', ...passthrough], {
   stdio: ['inherit', 'inherit', 'inherit'],
 });
 process.exit(await proc.exited);

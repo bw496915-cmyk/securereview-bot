@@ -25,8 +25,12 @@ export const TRACKED_REPORT_FILES = [
   'run_summary.json',
   'player_scores.csv',
   'fantasy402_summary.json',
-  'customer_audit_summary.json',
+  'customer-audit-summary.json',
 ] as const;
+
+const LEGACY_REPORT_FILE_ALIASES: Readonly<Record<string, string>> = {
+  'customer-audit-summary.json': 'customer_audit_summary.json',
+};
 
 export function computeSnapshotFreshness(
   outDir: string,
@@ -35,8 +39,11 @@ export function computeSnapshotFreshness(
   const nowMs = options.nowMs ?? Date.now();
   const thresholdSec = options.thresholdSec ?? 1800;
   const raw = TRACKED_REPORT_FILES.map((file) => {
-    const full = outDir ? join(outDir, file) : '';
-    if (!full || !existsSync(full)) return { file, mtimeMs: null as number | null };
+    if (!outDir) return { file, mtimeMs: null as number | null };
+    const canonical = join(outDir, file);
+    const legacy = LEGACY_REPORT_FILE_ALIASES[file];
+    const full = !existsSync(canonical) && legacy ? join(outDir, legacy) : canonical;
+    if (!existsSync(full)) return { file, mtimeMs: null as number | null };
     try {
       return { file, mtimeMs: statSync(full).mtimeMs };
     } catch {

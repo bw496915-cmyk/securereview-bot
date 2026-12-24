@@ -577,6 +577,98 @@ describe('manager-tools automated sign-in & session management', () => {
     expect(results[0]?.allowedKeys).not.toContain('users/missing');
   });
 
+  test('fetchManagerToolsJson supports POST JSON body with auth refresh and preserves 403 separation', async () => {
+    const sessionFile = await makeTempSessionFile();
+    const env = {
+      MANAGER_TOOLS_SESSION_FILE: sessionFile,
+      GSLIVE_MT_COOKIE: 'GSID=stale-post-cookie',
+      GSLIVE_MT_USERNAME: 'post-user',
+      GSLIVE_MT_PASSWORD: 'pw',
+    };
+    const seen: Array<{
+      method: string;
+      contentType: string | null;
+      body: unknown;
+      cookie: string | null;
+    }> = [];
+    let ajaxCalls = 0;
+    const fakeFetch = asFetch((input, init) => {
+      const url = urlOf(input);
+      if (url.endsWith('/api/v3/manager-tools/signin/')) {
+        const headers = new Headers({ 'content-type': 'text/html; charset=UTF-8' });
+        headers.append('set-cookie', 'GSID=fresh-post-cookie; Path=/; HttpOnly');
+        return Promise.resolve(
+          new Response(JSON.stringify({ ganchrowSessionId: 'gs-post-1', FLAVOR: 'live' }), {
+            status: 200,
+            headers,
+          }),
+        );
+      }
+      const reqHeaders = new Headers(init?.headers);
+      const parsedBody =
+        typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
+      seen.push({
+        method: init?.method ?? 'GET',
+        contentType: reqHeaders.get('content-type'),
+        body: parsedBody,
+        cookie: reqHeaders.get('cookie'),
+      });
+      ajaxCalls += 1;
+      if (ajaxCalls === 1) {
+        return Promise.resolve(new Response('Unauthorized', { status: 401 }));
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ r: { bets: [{ id: 'B1' }] } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+    });
+
+    const payload = { action: 'getBetReport', partnerIds: [118], from: 100, to: 200 };
+    const res = await fetchManagerToolsJson('gslive', '/manager-tools/ajax.php', {
+      env,
+      fetch: fakeFetch,
+      method: 'POST',
+      body: payload,
+    });
+    expect(res.ok).toBe(true);
+    expect(res.refreshed).toBe(true);
+    expect(res.data).toEqual({ r: { bets: [{ id: 'B1' }] } });
+    expect(seen).toHaveLength(2);
+    expect(seen[0]).toEqual({
+      method: 'POST',
+      contentType: 'application/json',
+      body: payload,
+      cookie: 'GSID=stale-post-cookie',
+    });
+    expect(seen[1]).toEqual({
+      method: 'POST',
+      contentType: 'application/json',
+      body: payload,
+      cookie: 'GSID=fresh-post-cookie',
+    });
+
+    const forbiddenFetch = asFetch(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ e: 1, r: [], d: 'Denied' }), {
+          status: 403,
+          headers: { 'content-type': 'application/json' },
+        }),
+      ),
+    );
+    const denied = await fetchManagerToolsJson('gslive', '/manager-tools/ajax.php', {
+      env,
+      fetch: forbiddenFetch,
+      method: 'POST',
+      body: { action: 'getBetLog', betId: 'B1', partnerId: 118 },
+    });
+    expect(denied.ok).toBe(false);
+    expect(denied.permissionDenied).toBe(true);
+    expect(denied.authExpired).toBe(false);
+    expect(denied.error).toBe('Denied');
+  });
+
   test('corrupt session store is rejected instead of being treated as empty or overwritten', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'mt-session-corrupt-'));
     try {

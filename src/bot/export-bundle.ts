@@ -12,7 +12,7 @@ export const BUNDLE_CANDIDATE_FILES: readonly string[] = [
   'slice_breakdowns.csv',
   'player_scores.csv',
   'customer_audit.csv',
-  'customer_audit_summary.json',
+  'customer-audit-summary.json',
   'customer_brand_ratings.csv',
   'brand_coverage.json',
   'brand_candidates.csv',
@@ -36,7 +36,12 @@ export async function buildAuditExportBundle(store: AuditBotStore): Promise<Audi
   const missing: string[] = [];
 
   for (const rel of BUNDLE_CANDIDATE_FILES) {
-    const full = join(store.outDir, rel);
+    const canonical = join(store.outDir, rel);
+    const legacy =
+      rel === 'customer-audit-summary.json'
+        ? join(store.outDir, 'customer_audit_summary.json')
+        : null;
+    const full = !existsSync(canonical) && legacy && existsSync(legacy) ? legacy : canonical;
     if (!existsSync(full)) {
       missing.push(rel);
       continue;
