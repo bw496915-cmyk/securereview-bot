@@ -517,6 +517,7 @@ export interface AuditDomainRollupEntry {
 export interface GsliveDomainRollup extends AuditDomainRollupEntry {
   id: 'gslive';
   tickets: number;
+  legs: number;
   settledTickets: number;
   scoredTickets: number;
   scoredPlayers: number;
@@ -535,6 +536,7 @@ export interface GsbuilderDomainRollup extends AuditDomainRollupEntry {
   tickets: number;
   players: number;
   overlapPlayers: number;
+  gsliveFlaggedOverlap: number;
   positiveEvLegs: number;
   sharpCandidates: number;
   coBetLinks: number;
@@ -653,6 +655,11 @@ export interface AuditRunSummary {
   fantasy402Customers?: number;
   fantasy402Flags?: number;
   crossDomainMultiDomainPlayers?: number;
+  gsLiveAndGsBuilderFlaggedOverlap?: number;
+  crossDomainUniqueFlaggedPlayers?: number;
+  dataCompletenessScorePct?: number;
+  dataCompletenessCritical?: number;
+  dataCompletenessWarn?: number;
   customerAuditCustomers?: number;
   customerAuditHighCount?: number;
   profilingLegs?: number;

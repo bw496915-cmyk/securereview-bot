@@ -15,6 +15,7 @@ import { buildBrandCandidateReport, writeBrandCoverageOutputs } from './brand-ca
 import type { ClvReport, ClvRow, PriceMovementRow } from './clv.ts';
 import { toCsv } from './csv.ts';
 import { type CustomerAuditReport, writeCustomerAuditOutputs } from './customer-audit.ts';
+import type { DataCompletenessReport } from './data-completeness.ts';
 import { buildDictionaryAudit, type DictionaryAuditReport } from './dictionary-audit.ts';
 import { getDomainAdapter } from './domains.ts';
 import type { AgentSummaryRow, PlayerEvidenceRow } from './evidence.ts';
@@ -128,6 +129,7 @@ export interface AuditOutputs {
   profilingReport?: ProfilingReport;
   microstructureReport?: MicrostructureReport;
   betlogMetaReport?: BetlogMetaReport;
+  dataCompleteness?: DataCompletenessReport;
   dictionaryAudit?: DictionaryAuditReport;
   metadata?: ReportingMetadata;
 }
@@ -2205,6 +2207,14 @@ export async function writeAuditOutputs(outputs: AuditOutputs): Promise<void> {
           writeTextAtomic(
             join(summary.outDir, 'domains_summary.json'),
             JSON.stringify(summary.domains, null, 2) + '\n',
+          ),
+        ]
+      : []),
+    ...(outputs.dataCompleteness
+      ? [
+          writeTextAtomic(
+            join(summary.outDir, 'data_completeness.json'),
+            JSON.stringify(outputs.dataCompleteness, null, 2) + '\n',
           ),
         ]
       : []),

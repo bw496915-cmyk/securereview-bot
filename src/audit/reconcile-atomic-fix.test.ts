@@ -74,6 +74,18 @@ describe('reconciliation gate and dropped bet rows', () => {
     expect(outputs.summary.droppedBetRows).toBe(2);
     expect(outputs.summary.reconciliationGatePassed).toBe(false);
     expect(outputs.summary.reconciliationGateReason).toContain('not run');
+    expect(outputs.summary.domains?.gslive.legs).toBe(1);
+    expect(outputs.summary.domains?.gsbuilder.gsliveFlaggedOverlap).toBe(0);
+    expect(outputs.summary.domains?.fantasy402.legs).toBe(0);
+    expect(outputs.summary.gsLiveAndGsBuilderFlaggedOverlap).toBe(0);
+    expect(outputs.summary.crossDomainUniqueFlaggedPlayers).toBe(0);
+    expect(outputs.dataCompleteness?.counts.total).toBe(8);
+    expect(outputs.summary.dataCompletenessScorePct).toBe(outputs.dataCompleteness?.scorePct);
+    const writtenCompleteness = JSON.parse(
+      await readFile(join(outDir, 'data_completeness.json'), 'utf8'),
+    ) as { scorePct: number; counts: { total: number } };
+    expect(writtenCompleteness.counts.total).toBe(8);
+    expect(writtenCompleteness.scorePct).toBe(outputs.dataCompleteness!.scorePct);
   });
 
   test('blocks gate when ALL bet rows failed schema even with report metadata present', async () => {

@@ -13,6 +13,7 @@ import { groupDomainsByPlatform } from './domains.ts';
  */
 
 export type FlaggedCountMode = 'unique' | 'sum_upper_bound';
+export type SettledDataScope = 'settled' | 'open_only' | 'mixed';
 
 export interface PlatformDomainMetrics {
   readonly domainId: string;
@@ -57,6 +58,7 @@ export interface PlatformRollupRow {
   readonly isSubtotal: boolean;
   readonly isGrandTotal: boolean;
   readonly settledData: boolean;
+  readonly settledDataScope: SettledDataScope;
   readonly tickets: number | null;
   readonly legs: number | null;
   readonly wagers: number | null;
@@ -65,6 +67,7 @@ export interface PlatformRollupRow {
   readonly flaggedCountMode: FlaggedCountMode;
   readonly issues: number;
   readonly legsPerTicket: number | null;
+  readonly legsPerWager: number | null;
   readonly flaggedRateBps: number | null;
   readonly issuesPer1k: number | null;
 }
@@ -88,9 +91,13 @@ function readOptionalNum(rec: Record<string, unknown>, key: string): number | nu
   return typeof val === 'number' && Number.isFinite(val) ? val : null;
 }
 
+function computeRatio2dp(numerator: number | null, denominator: number | null): number | null {
+  if (numerator === null || denominator === null || denominator <= 0) return null;
+  return Math.round((numerator / denominator) * 100) / 100;
+}
+
 function computeLegsPerTicket(legs: number | null, tickets: number | null): number | null {
-  if (legs === null || tickets === null || tickets <= 0) return null;
-  return Math.round((legs / tickets) * 100) / 100;
+  return computeRatio2dp(legs, tickets);
 }
 
 function computeFlaggedRateBps(flagged: number, players: number | null): number | null {
@@ -109,6 +116,7 @@ function extractDomainMetrics(
   platformFlavor: PlatformFlavor | null,
   settledDataAvailable: boolean,
   rawDomain: unknown,
+  root: Record<string, unknown>,
 ): PlatformDomainMetrics {
   const rec = isPlainRecord(rawDomain) ? rawDomain : {};
   if (domainId === 'gslive') {
@@ -118,7 +126,7 @@ function extractDomainMetrics(
       platformFlavor,
       settledDataAvailable,
       tickets: readNum(rec, 'tickets'),
-      legs: null,
+      legs: readOptionalNum(rec, 'legs') ?? readOptionalNum(root, 'rawLegs'),
       wagers: null,
       players: readNum(rec, 'scoredPlayers'),
       flagged: readNum(rec, 'playerAlerts'),
@@ -145,7 +153,7 @@ function extractDomainMetrics(
     platformFlavor,
     settledDataAvailable,
     tickets: null,
-    legs: null,
+    legs: readOptionalNum(rec, 'legs'),
     wagers: readNum(rec, 'wagers'),
     players: readNum(rec, 'customers'),
     flagged: readNum(rec, 'flaggedCustomers'),
@@ -157,6 +165,7 @@ function summarizePlatform(
   platform: Platform,
   specs: ReturnType<typeof groupDomainsByPlatform>[Platform],
   domainsRec: Record<string, unknown>,
+  root: Record<string, unknown>,
   gsLiveAndGsBuilderFlagged: number | null,
 ): PlatformRollupSummary {
   const domains: PlatformDomainMetrics[] = [];
@@ -181,6 +190,7 @@ function summarizePlatform(
       spec.platformFlavor ?? null,
       settled,
       domainsRec[spec.id],
+      root,
     );
     domains.push(metrics);
 
@@ -195,7 +205,7 @@ function summarizePlatform(
   let flaggedCountMode: FlaggedCountMode = 'unique';
   if (platform === 'ganchrow' && domains.length > 1) {
     if (gsLiveAndGsBuilderFlagged !== null) {
-      flagged = flaggedSum - gsLiveAndGsBuilderFlagged;
+      flagged = Math.max(0, flaggedSum - gsLiveAndGsBuilderFlagged);
       flaggedCountMode = 'unique';
     } else {
       flaggedCountMode = 'sum_upper_bound';
@@ -230,6 +240,7 @@ function buildRowsForPlatform(
       isSubtotal: false,
       isGrandTotal: false,
       settledData: d.settledDataAvailable,
+      settledDataScope: d.settledDataAvailable ? 'settled' : 'open_only',
       tickets: d.tickets,
       legs: d.legs,
       wagers: d.wagers,
@@ -238,6 +249,7 @@ function buildRowsForPlatform(
       flaggedCountMode: 'unique',
       issues: d.issues,
       legsPerTicket: computeLegsPerTicket(d.legs, d.tickets),
+      legsPerWager: d.domainId === 'fantasy402' ? computeRatio2dp(d.legs, d.wagers) : null,
       flaggedRateBps: computeFlaggedRateBps(d.flagged, d.players),
       issuesPer1k: computeIssuesPer1k(d.issues, volumeDenom),
     };
@@ -252,6 +264,13 @@ function buildRowsForPlatform(
       }
     }
     const allDomainsHaveLegs = summary.domains.every((d) => d.legs !== null);
+    const allSettled = summary.domains.every((d) => d.settledDataAvailable);
+    const noneSettled = summary.domains.every((d) => !d.settledDataAvailable);
+    const settledDataScope: SettledDataScope = allSettled
+      ? 'settled'
+      : noneSettled
+        ? 'open_only'
+        : 'mixed';
     rows.push({
       platform: summary.platform,
       domain: '',
@@ -259,6 +278,7 @@ function buildRowsForPlatform(
       isSubtotal: true,
       isGrandTotal: false,
       settledData: summary.hasSettledData,
+      settledDataScope,
       tickets: summary.tickets,
       legs: summary.legs,
       wagers: null,
@@ -269,6 +289,7 @@ function buildRowsForPlatform(
       legsPerTicket: allDomainsHaveLegs
         ? computeLegsPerTicket(summary.legs, summary.tickets)
         : null,
+      legsPerWager: null,
       flaggedRateBps: computeFlaggedRateBps(summary.flagged, uniquePlayers),
       issuesPer1k: computeIssuesPer1k(summary.issues, summary.tickets),
     });
@@ -307,12 +328,14 @@ export function buildPlatformRollup(runSummary: unknown): BuckeyePlatformRollup 
     'ganchrow',
     grouped.ganchrow,
     domainsRec,
+    root,
     gsLiveAndGsBuilderFlagged,
   );
   const fantasy402 = summarizePlatform(
     'fantasy402',
     grouped.fantasy402,
     domainsRec,
+    root,
     gsLiveAndGsBuilderFlagged,
   );
 
@@ -327,8 +350,16 @@ export function buildPlatformRollup(runSummary: unknown): BuckeyePlatformRollup 
     overlap.fantasy402AndGsLive -
     overlap.fantasy402AndGsBuilder +
     overlap.threeWayPlayers;
-  const totalFlagged = ganchrow.flagged + fantasy402.flagged;
+  const uniqueAllFlagged = readOptionalNum(root, 'crossDomainUniqueFlaggedPlayers');
+  const totalFlagged =
+    uniqueAllFlagged !== null ? uniqueAllFlagged : ganchrow.flagged + fantasy402.flagged;
   const totalIssues = ganchrow.issues + fantasy402.issues;
+  const grandTotalSettledScope: SettledDataScope =
+    ganchrow.hasSettledData && fantasy402.hasSettledData
+      ? 'settled'
+      : !ganchrow.hasSettledData && !fantasy402.hasSettledData
+        ? 'open_only'
+        : 'mixed';
   const grandTotal: PlatformRollupRow = {
     platform: 'all',
     domain: '',
@@ -336,14 +367,16 @@ export function buildPlatformRollup(runSummary: unknown): BuckeyePlatformRollup 
     isSubtotal: false,
     isGrandTotal: true,
     settledData: false,
+    settledDataScope: grandTotalSettledScope,
     tickets: ganchrow.tickets,
-    legs: ganchrow.legs,
+    legs: ganchrow.legs + fantasy402.legs,
     wagers: fantasy402.wagers,
     players: allUniquePlayers,
     flagged: totalFlagged,
-    flaggedCountMode: 'sum_upper_bound',
+    flaggedCountMode: uniqueAllFlagged !== null ? 'unique' : 'sum_upper_bound',
     issues: totalIssues,
     legsPerTicket: null,
+    legsPerWager: null,
     flaggedRateBps: computeFlaggedRateBps(totalFlagged, allUniquePlayers),
     issuesPer1k: null,
   };

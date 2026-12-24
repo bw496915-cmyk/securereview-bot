@@ -15,6 +15,7 @@ import {
   querySliceAnalytics,
 } from '../audit/audit-tools.ts';
 import { createCachedAuditZipResponder } from '../audit/bun-native.ts';
+import { buildDataCompletenessAudit } from '../audit/data-completeness.ts';
 import {
   getStaticAppLogoPng,
   getStaticFaviconIco,
@@ -1148,6 +1149,15 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         tabs: AUDIT_DOMAIN_TABS,
         brand: APP_BRAND_VIEW,
         platformRollup: buildPlatformRollup(store.runSummary),
+        dataCompleteness: buildDataCompletenessAudit({
+          runSummary: store.runSummary,
+          ppmSummary: store.ppmSummary,
+          betlogSummary: store.betlogSummary,
+          fantasy402Summary: store.fantasy402Summary,
+          crossDomainSummary: store.crossDomainSummary,
+          customerAuditSummary: store.customerAuditSummary,
+          profilingSummary: store.profilingSummary,
+        }),
         domains: AUDIT_DOMAIN_LIST.map((spec) => {
           const adapter = getDomainAdapter(spec.id);
           const brand = AUDIT_DOMAIN_BRANDING[spec.id];

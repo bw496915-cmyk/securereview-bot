@@ -120,6 +120,7 @@ describe('data-inventory', () => {
       expect(report.warnings.some((w) => w.includes('Source coverage unavailable'))).toBe(true);
       expect(report.sourceCoverage).toBeNull();
       expect(report.artifactCoherence).toEqual(report.freshness);
+      expect(report.dataCompleteness?.counts.total).toBe(8);
     });
   });
 
@@ -313,6 +314,11 @@ describe('data-inventory', () => {
       expect(serialized).not.toContain('SUPER_SECRET_LINESET');
 
       const typed = result as {
+        platformRollup: { grandTotal: { settledDataScope: string } } | null;
+        dataCompleteness: {
+          counts: { total: number };
+          traderActionsCoverage: { mode: string };
+        } | null;
         sessions: Array<{
           domain: string;
           status: string;
@@ -321,6 +327,10 @@ describe('data-inventory', () => {
           permissionCount: number | null;
         }>;
       };
+      expect(typed.platformRollup).not.toBeNull();
+      expect(typed.platformRollup?.grandTotal.settledDataScope).toBe('mixed');
+      expect(typed.dataCompleteness?.counts.total).toBe(8);
+      expect(typed.dataCompleteness?.traderActionsCoverage.mode).toBeDefined();
       const gslive = typed.sessions.find((s) => s.domain === 'gslive');
       expect(gslive).toMatchObject({
         domain: 'gslive',

@@ -1,3 +1,4 @@
+import { isPlainRecord } from '../../core/coerce.ts';
 import { round2 } from '../math.ts';
 import { isScorableTicket } from '../scoring.ts';
 import {
@@ -128,6 +129,7 @@ export const gsliveAdapter = {
   ],
   rollupKeys: [
     'tickets',
+    'legs',
     'settledTickets',
     'scoredTickets',
     'scoredPlayers',
@@ -190,6 +192,7 @@ export const gsliveAdapter = {
       })),
   rollup: (context) => ({
     tickets: context.tickets.length,
+    legs: context.tickets.reduce((sum, ticket) => sum + ticket.legs.length, 0),
     settledTickets: context.tickets.filter(
       (ticket) =>
         ticket.settlement === 'win' ||
@@ -211,17 +214,28 @@ export const gsliveAdapter = {
     settlementCoverageRate: context.settlementSummary.coverageRate,
     settlementMismatches: context.settlementSummary.mismatches,
   }),
-  snapshotRollup: (context) => ({
-    tickets: recordNumber(context.runSummary, 'tickets'),
-    settledTickets: recordNumber(context.runSummary, 'settledTickets'),
-    scoredTickets: recordNumber(context.runSummary, 'scoredTickets'),
-    scoredPlayers: recordNumber(context.runSummary, 'scoredPlayers'),
-    playerAlerts: recordNumber(context.runSummary, 'playerAlerts'),
-    dossierCount: recordNumber(context.runSummary, 'dossierCount'),
-    deterministicIssues: recordNumber(context.runSummary, 'deterministicIssues'),
-    pricingExceptions: recordNumber(context.runSummary, 'pricingExceptions'),
-    linkageClusters: context.linkageClusterCount,
-    settlementCoverageRate: recordNumber(context.settlementSummary, 'coverageRate'),
-    settlementMismatches: recordNumber(context.settlementSummary, 'mismatches'),
-  }),
+  snapshotRollup: (context) => {
+    const domainsRec = isPlainRecord(context.runSummary.domains)
+      ? context.runSummary.domains
+      : null;
+    const gsLiveRec = domainsRec && isPlainRecord(domainsRec.gslive) ? domainsRec.gslive : null;
+    const explicitLegs =
+      gsLiveRec && typeof gsLiveRec.legs === 'number' && Number.isFinite(gsLiveRec.legs)
+        ? gsLiveRec.legs
+        : null;
+    return {
+      tickets: recordNumber(context.runSummary, 'tickets'),
+      legs: explicitLegs ?? recordNumber(context.runSummary, 'rawLegs'),
+      settledTickets: recordNumber(context.runSummary, 'settledTickets'),
+      scoredTickets: recordNumber(context.runSummary, 'scoredTickets'),
+      scoredPlayers: recordNumber(context.runSummary, 'scoredPlayers'),
+      playerAlerts: recordNumber(context.runSummary, 'playerAlerts'),
+      dossierCount: recordNumber(context.runSummary, 'dossierCount'),
+      deterministicIssues: recordNumber(context.runSummary, 'deterministicIssues'),
+      pricingExceptions: recordNumber(context.runSummary, 'pricingExceptions'),
+      linkageClusters: context.linkageClusterCount,
+      settlementCoverageRate: recordNumber(context.settlementSummary, 'coverageRate'),
+      settlementMismatches: recordNumber(context.settlementSummary, 'mismatches'),
+    };
+  },
 } as const satisfies DomainAdapter<'gslive'>;

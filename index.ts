@@ -86,5 +86,25 @@ export {
   diffAuditRunSummaries,
   writeAuditRunDiff,
 } from './src/audit/audit-diff.ts';
+export { buildPlatformRollup } from './src/audit/platform-rollup.ts';
+export type {
+  BuckeyePlatformRollup,
+  FlaggedCountMode,
+  PlatformDomainMetrics,
+  PlatformOverlapSummary,
+  PlatformRollupRow,
+  PlatformRollupSummary,
+  SettledDataScope,
+} from './src/audit/platform-rollup.ts';
+export { buildDataCompletenessAudit } from './src/audit/data-completeness.ts';
+export type {
+  CompletenessCategory,
+  CompletenessStatus,
+  DataCompletenessCheck,
+  DataCompletenessCounts,
+  DataCompletenessInput,
+  DataCompletenessReport,
+  TraderActionsCoverage,
+} from './src/audit/data-completeness.ts';
 export { getEnabledBuildFeatures, isDebugAuditEnabled } from './src/core/build-features.ts';
 export type { BuildFeatureFlagsSnapshot } from './src/core/build-features.ts';

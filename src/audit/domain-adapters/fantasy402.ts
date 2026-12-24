@@ -161,6 +161,7 @@ export const fantasy402Adapter = {
   ],
   rollupKeys: [
     'wagers',
+    'legs',
     'countedWagers',
     'openRisk',
     'customers',
@@ -259,6 +260,7 @@ export const fantasy402Adapter = {
     const s = context.fantasy402Report?.summary;
     return {
       wagers: s?.wagers ?? 0,
+      legs: s?.legs ?? 0,
       countedWagers: s?.countedWagers ?? 0,
       openRisk: s?.openRisk ?? 0,
       customers: s?.customers ?? 0,
@@ -285,6 +287,7 @@ export const fantasy402Adapter = {
     const s = context.fantasy402Summary ?? {};
     return {
       wagers: recordNumber(s, 'wagers'),
+      legs: recordNumber(s, 'legs'),
       countedWagers: recordNumber(s, 'countedWagers'),
       openRisk: recordNumber(s, 'openRisk'),
       customers: recordNumber(s, 'customers'),

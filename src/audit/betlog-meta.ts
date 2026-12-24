@@ -1366,7 +1366,13 @@ export function buildBetlogMetaReport(
         (row.marketSetLegs > 0 ? ', audit market-set (ms=1) shades' : '') +
         (row.suppTriggerShare >= 0.4 ? ', enforce strict danger-zone hold' : '') +
         (ppm && (ppm.positiveEvLegs >= 3 || ppm.profit >= 300)
-          ? ', and cap PPM props (+EV $' + round(ppm.evSum, 0) + ').'
+          ? ppm.evSum > 0
+            ? ', and cap PPM props (+EV +$' + round(ppm.evSum, 0) + ').'
+            : ', and cap PPM props (' +
+              ppm.positiveEvLegs +
+              ' +EV legs, net EV ' +
+              (ppm.evSum < 0 ? '-$' + Math.abs(round(ppm.evSum, 0)) : '$0') +
+              ').'
           : '.'),
       sortScore:
         (urgency === 'immediate' ? 3500 : urgency === 'high' ? 2000 : 800) +
@@ -1386,6 +1392,10 @@ export function buildBetlogMetaReport(
       continue;
     }
     const dedPeers = [...(ppmDedIpPeers.get(ppm.playerId) ?? [])];
+    const gsMeta = playerMetaMap.get(ppm.playerId);
+    const gsMicro = microByPlayer.get(ppm.playerId);
+    const gsCollar = gsMicro?.lastOfferedLimit || gsMicro?.avgOfferedLimit || 0;
+    const ppmAlreadyCustom = (ppm.primaryProfile ?? '').startsWith('PLAYER_');
     const urgency: TraderActionRow['urgency'] =
       ppm.severity === 'high' || (ppm.evSum >= 50 && ppm.profit >= 2000) ? 'high' : 'review';
     rawActions.push({
@@ -1396,11 +1406,11 @@ export function buildBetlogMetaReport(
       linkedAccounts: dedPeers.length > 0 ? dedPeers.join(';') : ppm.sameAgentPeers,
       vulnerability:
         ppm.positiveEvLegs >= 5 ? 'ppm_positive_ev_prop_hunter' : 'ppm_statistical_sharp',
-      gsliveProfile: playerMetaMap.get(ppm.playerId)?.primaryProfile ?? 'not_in_gslive',
+      gsliveProfile: gsMeta?.primaryProfile ?? 'not_in_gslive',
       ppmProfile: ppm.primaryProfile || 'AGENT_*',
-      currentCollar: round(ppm.avgStake * 1.5, 2),
-      currentDelaySec: ppm.maxDelaySec ?? 0,
-      maxLimitShare: 0,
+      currentCollar: gsCollar > 0 ? round(gsCollar, 2) : round(ppm.avgStake * 1.5, 2),
+      currentDelaySec: (ppm.maxDelaySec ?? 0) > 0 ? ppm.maxDelaySec! : (gsMeta?.maxDelaySec ?? 0),
+      maxLimitShare: gsMicro ? round(gsMicro.maxLimitShare, 4) : 0,
       gsliveProfit: round(ppm.gsliveProfit, 2),
       ppmProfit: round(ppm.profit, 2),
       ppmEvSum: round(ppm.evSum, 2),
@@ -1408,11 +1418,13 @@ export function buildBetlogMetaReport(
       recommendedCollar: '$25–$50 prop cap',
       recommendedDelaySec: '12s pre-match / live',
       recommendedActionSpec:
-        'Assign PLAYER_' +
-        ppm.playerId +
-        ' on PPM (currently ' +
-        (ppm.primaryProfile || 'agent sheet') +
-        '), cap [' +
+        (ppmAlreadyCustom
+          ? 'Tighten ' + ppm.primaryProfile + ' override on PPM, cap ['
+          : 'Assign PLAYER_' +
+            ppm.playerId +
+            ' on PPM (currently ' +
+            (ppm.primaryProfile || 'agent sheet') +
+            '), cap [') +
         ppm.topMarketId +
         '] ' +
         ppm.topMarket +

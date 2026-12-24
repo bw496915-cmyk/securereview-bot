@@ -408,7 +408,7 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
   {
     name: 'overview',
     description:
-      'Summarize the loaded sportsbook audit snapshot: freshness timestamps, per-domain KPIs (gsLive, gsBuilder/PPM, Fantasy402), customer-audit tiers and top rules, winner-breakdown domain cards, signal counts by category, and backend bridge/oracle/R2 health flags. Start here to orient an investigation.',
+      'Summarize the loaded sportsbook audit snapshot: freshness timestamps, per-domain KPIs (gsLive, gsBuilder/PPM, Fantasy402), Buckeye platformRollup (with settledDataScope, leg counts, legsPerWager, and deduplicated flagged overlap), 8-check dataCompleteness audit (with traderActionsCoverage), customer-audit tiers and top rules, winner-breakdown domain cards, signal counts by category, and backend bridge/oracle/R2 health flags. Start here to orient an investigation.',
     inputSchema: objSchema({
       includeRules: {
         type: 'boolean',
@@ -1164,7 +1164,7 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
   {
     name: 'data_inventory',
     description:
-      'Read-only data management & report inventory across intake directories (data/gslive, data/ppm, data/fantasy402, data/brand), latest report artifacts (reports/audit/latest), snapshot freshness/skew, optional Buckeye platform rollup, and safe Manager Tools session readiness metadata (never exposes cookies, tokens, session IDs, or passwords).',
+      'Read-only data management & report inventory across intake directories (data/gslive, data/ppm, data/fantasy402, data/brand), latest report artifacts (reports/audit/latest), snapshot freshness/skew, optional Buckeye platform rollup (settledDataScope, per-domain legs, legsPerWager, deduplicated flagged overlap), 8-check dataCompleteness audit (traderActionsCoverage, CLV/reconciliation/bridge/pattern gaps), and safe Manager Tools session readiness metadata (never exposes cookies, tokens, session IDs, or passwords).',
     inputSchema: objSchema(
       {
         includeRollup: {

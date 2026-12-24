@@ -911,6 +911,18 @@ describe('Audit tool definitions and executors', () => {
     expect(ba.connectionAuditGeneratedAt).toBe('2026-12-22T00:00:00Z');
     const ov = r1.customerAudit as Record<string, unknown>;
     expect(ov.totalCustomers).toBe(5);
+    const rollup = r1.platformRollup as {
+      rows: unknown[];
+      grandTotal: { settledDataScope: string };
+    };
+    expect(rollup.rows.length).toBeGreaterThan(0);
+    expect(rollup.grandTotal.settledDataScope).toBe('mixed');
+    const comp = r1.dataCompleteness as {
+      counts: { total: number };
+      traderActionsCoverage: { mode: string };
+    };
+    expect(comp.counts.total).toBe(8);
+    expect(comp.traderActionsCoverage.mode).toBeDefined();
     const emptyConn = queryOverview(makeStore(), {});
     expect(
       (emptyConn.backendHealth as Record<string, unknown>).connectionAuditGeneratedAt,

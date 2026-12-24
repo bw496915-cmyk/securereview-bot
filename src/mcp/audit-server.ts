@@ -20,7 +20,7 @@ export const AUDIT_MCP_SERVER_INFO = {
 
 export const AUDIT_MCP_SERVER_INSTRUCTIONS = [
   'Read-only sportsbook & Telegram audit tools for @securereview_bot.',
-  'Start with overview to check snapshot freshness and domain KPIs.',
+  'Start with overview to check snapshot freshness, domain KPIs, platformRollup, and dataCompleteness (traderActionsCoverage).',
   'Use customer_base and winners for customer-base triage and winner/hold audits;',
   'channel_domain for per-domain and per-channel breakdowns (writer/qualification/profile channels);',
   'wager_issues for past_posting, sharp_copy, ip_match, slow_feed and system_error findings (with code explanations);',
@@ -32,7 +32,7 @@ export const AUDIT_MCP_SERVER_INSTRUCTIONS = [
   'lookalikes (required domain gslive|gsbuilder) for domain-separated sharp lookalikes, pattern variants, ring exclusion, and attributions;',
   'manager_tools_session for LinePros Manager Tools (LinePros Live plive/plive.sportswidgets.pro, LinePros Props & SGP ppm/ppm.sportswidgets.pro): status, check (checkSession), probe, live_meta, permissions (nested path evaluation), registry, profiles, apply_plan;',
   'manager_tools_contract for the verified static Manager Tools contract: channel map, signin/session schema, header seams (never echo x-gsid with GSID cookie), nested permission semantics + 32 feature gates, 39-route permission matrix, 21-component inventory, wager/bet ID lookup rules with batch classification, player/risk signal semantics (fVal/fVal_new, ev/evRisk, marketStyleId, behavior, isSuspectedBot, ipAddress, delay, ticker, platform-rollup), customer management & SLE semantics (usersList profile fields, profile kinds, playerRatings, groupSle flags, eventCoefficients/rfc6902), lp_data_service wire contract (Socket.IO events, 18 room templates, LpTopicEnvelope/RFC6902 cache policy, gsLiveCfg keys), API versioning, and bundle provenance;',
-  'data_inventory for intake directory counts/sizes, latest report snapshot freshness/skew, Buckeye platform rollup, and safe Manager Tools session readiness (no secrets);',
+  'data_inventory for intake directory counts/sizes, latest report snapshot freshness/skew, Buckeye platform rollup (settledDataScope, legs, deduplicated flagged overlap), 8-check dataCompleteness audit (traderActionsCoverage), and safe Manager Tools session readiness (no secrets);',
   'and telegram_command to run any read-only Telegram bot slash command through the real bot router.',
   'MCP resources also expose the contract as JSON under linepros-manager-tools://{contract,channels,session,headers,permissions,routes,components,id-lookup,player-signals,customer-management,lp-data-service,versioning,inventory,provenance}.',
   'All tools are read-only. Tools carrying networkAccess:"live-opt-in" (connection_health live=true, manager_tools_session check|probe|live_meta) perform explicit live network I/O; every other call reads local snapshot files. AUDIT_TOOLS_LIVE_NETWORK=off rejects those live invocations while cached/local reads keep working. Never assume live feed timestamps without checking loadedAt/asOf freshness. Report channel names as LinePros Live and LinePros Props & SGP (gslive/gsbuilder are internal domain ids).',

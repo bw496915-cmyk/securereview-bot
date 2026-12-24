@@ -455,6 +455,7 @@ export interface PpmSummary {
   events: number;
   players: number;
   gsliveOverlapPlayers: number;
+  gsliveFlaggedOverlap?: number;
   risk: number;
   playerProfit: number;
   positiveEvLegs: number;
@@ -2667,6 +2668,11 @@ export function buildPpmReport(
     evidencePlays: topCoBetEvidence.length,
   };
 
+  const gsliveFlaggedOverlap = sharpPlayers.filter((p) => {
+    const s = gsMap.get(p.playerId)?.severity;
+    return s === 'low' || s === 'medium' || s === 'high';
+  }).length;
+
   return {
     summary: {
       files: fileCount,
@@ -2675,6 +2681,7 @@ export function buildPpmReport(
       events: events.length,
       players: players.length,
       gsliveOverlapPlayers,
+      gsliveFlaggedOverlap,
       risk: round(totalRisk, 2),
       playerProfit: round(totalProfit, 3),
       positiveEvLegs: totalPosEvLegs,

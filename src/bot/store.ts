@@ -27,6 +27,7 @@ import {
   refreshF402OpenWinnerSlicesInStore,
   type WinnerBreakdownSummary,
 } from '../audit/winner-breakdowns.ts';
+import { isPlainRecord } from '../core/coerce.ts';
 import type { ConnectionAuditReport } from '../mcp/cloudflare-audit.ts';
 
 export type CsvRecord = Record<string, string>;
@@ -172,6 +173,41 @@ export function applyFantasy402Report(store: AuditBotStore, report: Fantasy402Re
   });
   if (rollups.fantasy402) {
     store.domainsSummary.fantasy402 = rollups.fantasy402;
+    const prevDomains = isPlainRecord(store.runSummary.domains) ? store.runSummary.domains : {};
+    store.runSummary.domains = { ...prevDomains, fantasy402: rollups.fantasy402 };
+  }
+  store.runSummary.fantasy402Wagers = report.summary.wagers;
+  store.runSummary.fantasy402Customers = report.summary.customers;
+  store.runSummary.fantasy402Flags = report.summary.flagsCount;
+  store.runSummary.crossDomainMultiDomainPlayers = report.crossDomain.overlap.multiDomainPlayers;
+  if (
+    store.playerScores.length > 0 ||
+    store.ppmPlayers.length > 0 ||
+    store.runSummary.crossDomainUniqueFlaggedPlayers !== undefined
+  ) {
+    const unionFlagged = new Set<string>();
+    for (const row of store.playerScores) {
+      const sev = (row.severity ?? '').trim().toLowerCase();
+      if (sev === 'high' || sev === 'medium' || sev === 'low') {
+        const id = (row.playerId ?? '').trim().toUpperCase();
+        if (id) unionFlagged.add(id);
+      }
+    }
+    const ppmSource = store.ppmPlayers.length > 0 ? store.ppmPlayers : store.ppmSharps;
+    for (const row of ppmSource) {
+      const sev = (row.severity ?? 'none').trim().toLowerCase();
+      if (sev !== 'none' && sev !== '') {
+        const id = (row.playerId ?? '').trim().toUpperCase();
+        if (id) unionFlagged.add(id);
+      }
+    }
+    for (const p of report.players) {
+      if (p.customerFlagsCount > 0) {
+        const id = p.playerId.trim().toUpperCase();
+        if (id) unionFlagged.add(id);
+      }
+    }
+    store.runSummary.crossDomainUniqueFlaggedPlayers = unionFlagged.size;
   }
   if (Array.isArray(store.winnerBreakdownRows) && store.winnerBreakdownRows.length > 0) {
     refreshF402OpenWinnerSlicesInStore(store);

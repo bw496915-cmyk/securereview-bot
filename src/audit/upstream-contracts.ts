@@ -42,6 +42,7 @@ export {
   type PlatformOverlapSummary,
   type PlatformRollupRow,
   type PlatformRollupSummary,
+  type SettledDataScope,
 } from './platform-rollup.ts';
 
 export {

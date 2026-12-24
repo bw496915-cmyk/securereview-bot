@@ -90,6 +90,92 @@ describe('buildPlatformRollup (Buckeye: Ganchrow vs Fantasy402)', () => {
     expect(rollup.ganchrow.flagged).toBe(25);
   });
 
+  test('computes legs/ticket and unique flagged totals when modern rollup fields are emitted', () => {
+    const rollup = buildPlatformRollup({
+      gsLiveAndGsBuilderFlaggedOverlap: 5,
+      crossDomainUniqueFlaggedPlayers: 101,
+      domains: {
+        gslive: {
+          tickets: 45393,
+          legs: 50294,
+          scoredPlayers: 3144,
+          playerAlerts: 10,
+          deterministicIssues: 323,
+        },
+        gsbuilder: {
+          tickets: 22256,
+          legs: 49838,
+          players: 2303,
+          overlapPlayers: 1402,
+          gsliveFlaggedOverlap: 5,
+          sharpCandidates: 77,
+          issues: 466,
+        },
+        fantasy402: {
+          wagers: 339,
+          legs: 489,
+          customers: 154,
+          flaggedCustomers: 19,
+          flagsCount: 33,
+          overlapGsLive: 116,
+          overlapGsBuilder: 54,
+          overlapPlayers: 48,
+        },
+      },
+    });
+
+    const gsLiveRow = rollup.rows.find((r) => r.domain === 'gslive')!;
+    const subtotal = rollup.rows.find((r) => r.platform === 'ganchrow' && r.isSubtotal)!;
+    const f402Row = rollup.rows.find((r) => r.domain === 'fantasy402')!;
+    const grandTotal = rollup.grandTotal;
+
+    expect(gsLiveRow.legs).toBe(50294);
+    expect(gsLiveRow.legsPerTicket).toBe(1.11);
+    expect(gsLiveRow.settledDataScope).toBe('settled');
+    expect(gsLiveRow.legsPerWager).toBeNull();
+    expect(subtotal.legs).toBe(100132);
+    expect(subtotal.legsPerTicket).toBe(1.48);
+    expect(subtotal.settledDataScope).toBe('settled');
+    expect(subtotal.legsPerWager).toBeNull();
+    expect(subtotal.flagged).toBe(82);
+    expect(subtotal.flaggedCountMode).toBe('unique');
+    expect(f402Row.legs).toBe(489);
+    expect(f402Row.legsPerTicket).toBeNull();
+    expect(f402Row.legsPerWager).toBe(1.44);
+    expect(f402Row.settledDataScope).toBe('open_only');
+    expect(grandTotal.legs).toBe(100621);
+    expect(grandTotal.flagged).toBe(101);
+    expect(grandTotal.flaggedCountMode).toBe('unique');
+    expect(grandTotal.legsPerTicket).toBeNull();
+    expect(grandTotal.legsPerWager).toBeNull();
+    expect(grandTotal.settledDataScope).toBe('mixed');
+  });
+
+  test('falls back to rawLegs for gslive legs when domains.gslive.legs is absent', () => {
+    const rollup = buildPlatformRollup({
+      rawLegs: 120,
+      domains: {
+        gslive: { tickets: 100, scoredPlayers: 40, playerAlerts: 2, deterministicIssues: 1 },
+        gsbuilder: {
+          tickets: 50,
+          legs: 90,
+          players: 30,
+          overlapPlayers: 10,
+          sharpCandidates: 4,
+          issues: 2,
+        },
+        fantasy402: { wagers: 5, customers: 4, flaggedCustomers: 1, flagsCount: 1 },
+      },
+    });
+
+    const gsLiveRow = rollup.rows.find((r) => r.domain === 'gslive')!;
+    const subtotal = rollup.rows.find((r) => r.platform === 'ganchrow' && r.isSubtotal)!;
+    expect(gsLiveRow.legs).toBe(120);
+    expect(gsLiveRow.legsPerTicket).toBe(1.2);
+    expect(subtotal.legs).toBe(210);
+    expect(subtotal.legsPerTicket).toBe(1.4);
+  });
+
   test('handles null/empty runSummary safely with zeroed totals and null rates', () => {
     const empty = buildPlatformRollup(null);
     expect(empty.ganchrow.tickets).toBe(0);

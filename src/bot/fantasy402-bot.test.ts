@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { buildFantasy402Report, emptyFantasy402PeerContext } from '../audit/fantasy402.ts';
+import { buildPlatformRollup } from '../audit/platform-rollup.ts';
 import type { ConnectionAuditReport } from '../mcp/cloudflare-audit.ts';
 import { HAS_AUDIT_SNAPSHOT, loadTestStore } from '../test-support/test-store.ts';
 import { BOT_COMMANDS, routeBotCallback, routeBotMessage } from './audit-handlers.ts';
@@ -453,5 +454,60 @@ describe('MCP Telegram commands for Cloudflare & BookDeskOps', () => {
     } finally {
       await srv.stop(true);
     }
+  });
+
+  test('applyFantasy402Report syncs store.runSummary so buildPlatformRollup reflects live refresh', async () => {
+    const store = await loadTestStore();
+    store.runSummary = {
+      rawLegs: 100,
+      crossDomainUniqueFlaggedPlayers: 1,
+      domains: {
+        gslive: {
+          id: 'gslive',
+          label: 'gsLive',
+          managerToolsOrigin: 'https://plive.sportswidgets.pro',
+          tickets: 80,
+          legs: 100,
+          scoredPlayers: 10,
+          playerAlerts: 1,
+          deterministicIssues: 2,
+        },
+        gsbuilder: {
+          id: 'gsbuilder',
+          label: 'gsBuilder',
+          managerToolsOrigin: 'https://ppm.sportswidgets.pro',
+          tickets: 20,
+          legs: 40,
+          players: 5,
+          overlapPlayers: 2,
+          gsliveFlaggedOverlap: 1,
+          sharpCandidates: 1,
+          issues: 1,
+        },
+      },
+    };
+    store.playerScores = [{ playerId: 'SHARED1', severity: 'high' }];
+    store.ppmPlayers = [{ playerId: 'SHARED1', severity: 'medium' }];
+    store.ppmSharps = [{ playerId: 'SHARED1', severity: 'medium' }];
+
+    const report = syntheticReportWithSoloPlayer();
+    applyFantasy402Report(store, report);
+
+    const rollup = buildPlatformRollup(store.runSummary);
+    const f402Row = rollup.rows.find((r) => r.domain === 'fantasy402')!;
+    expect(store.runSummary.fantasy402Wagers).toBe(report.summary.wagers);
+    expect(store.runSummary.fantasy402Customers).toBe(report.summary.customers);
+    expect(store.runSummary.fantasy402Flags).toBe(report.summary.flagsCount);
+    expect(store.runSummary.crossDomainMultiDomainPlayers).toBe(
+      report.crossDomain.overlap.multiDomainPlayers,
+    );
+    expect(f402Row.wagers).toBe(report.summary.wagers);
+    expect(f402Row.legs).toBe(report.summary.legs);
+    expect(f402Row.players).toBe(report.summary.customers);
+    expect(rollup.grandTotal.legs).toBe(140 + report.summary.legs);
+    expect(rollup.grandTotal.flaggedCountMode).toBe('unique');
+    expect(rollup.grandTotal.flagged).toBe(
+      1 + report.players.filter((p) => p.customerFlagsCount > 0).length,
+    );
   });
 });

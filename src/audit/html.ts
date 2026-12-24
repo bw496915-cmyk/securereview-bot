@@ -7,6 +7,7 @@ import { buildBrandCandidateReport } from './brand-candidates.ts';
 import { deriveAuditWindowSec } from './branded.ts';
 import type { ClvReport, PriceMovementRow } from './clv.ts';
 import type { CustomerAuditReport } from './customer-audit.ts';
+import { buildDataCompletenessAudit, type DataCompletenessReport } from './data-completeness.ts';
 import type { DictionaryAuditReport } from './dictionary-audit.ts';
 import {
   APP_BRAND_VIEW,
@@ -174,6 +175,7 @@ export interface HtmlReportData {
   profilingReport?: ProfilingReport;
   microstructureReport?: MicrostructureReport;
   betlogMetaReport?: BetlogMetaReport;
+  dataCompleteness?: DataCompletenessReport;
   dictionaryAudit?: DictionaryAuditReport;
 }
 
@@ -3294,8 +3296,20 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     profilingReport,
     microstructureReport,
     betlogMetaReport,
+    dataCompleteness: rawDataCompleteness,
     dictionaryAudit,
   } = outputs;
+  const dataCompleteness =
+    rawDataCompleteness ??
+    buildDataCompletenessAudit({
+      runSummary: summary,
+      ppmSummary: ppmReport?.summary,
+      betlogSummary: betlogMetaReport?.summary,
+      fantasy402Summary: fantasy402Report?.summary,
+      crossDomainSummary: fantasy402Report?.crossDomain,
+      customerAuditSummary: customerAuditReport?.summary,
+      profilingSummary: profilingReport?.summary,
+    });
 
   const playerAlerts = playerScores.filter(
     (score) => score.severity === 'high' || score.severity === 'medium' || score.severity === 'low',
@@ -5034,11 +5048,21 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
                   ? '<span class="pill">' + htmlEscape(r.flavor) + '</span>'
                   : '<span class="muted">—</span>',
               }),
-              cell(r.settledData ? 'yes' : 'no', {
-                rawHtml: r.settledData
-                  ? '<span class="badge state-pill" data-state="ok">yes</span>'
-                  : '<span class="badge state-pill" data-state="muted">open-only</span>',
-              }),
+              cell(
+                r.settledDataScope === 'settled'
+                  ? 'yes'
+                  : r.settledDataScope === 'mixed'
+                    ? 'mixed'
+                    : 'open-only',
+                {
+                  rawHtml:
+                    r.settledDataScope === 'settled'
+                      ? '<span class="badge state-pill" data-state="ok">yes</span>'
+                      : r.settledDataScope === 'mixed'
+                        ? '<span class="badge state-pill" data-state="warn" title="Settled on Ganchrow (gsLive/gsBuilder); open-only on Fantasy402">mixed</span>'
+                        : '<span class="badge state-pill" data-state="muted">open-only</span>',
+                },
+              ),
               cell(fmtOptInt(r.tickets), { numeric: true, sortValue: r.tickets ?? -1 }),
               cell(fmtOptInt(r.legs), { numeric: true, sortValue: r.legs ?? -1 }),
               cell(fmtOptInt(r.wagers), { numeric: true, sortValue: r.wagers ?? -1 }),
@@ -5054,6 +5078,14 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
               cell(r.legsPerTicket !== null ? r.legsPerTicket.toFixed(2) : '—', {
                 numeric: true,
                 sortValue: r.legsPerTicket ?? -1,
+                ...(r.legsPerTicket === null && r.legsPerWager !== null
+                  ? {
+                      rawHtml:
+                        '<span class="muted" title="Fantasy402 reports wagers rather than tickets">— (' +
+                        r.legsPerWager.toFixed(2) +
+                        '/wgr)</span>',
+                    }
+                  : {}),
               }),
               cell(r.flaggedRateBps !== null ? String(r.flaggedRateBps) : '—', {
                 numeric: true,
@@ -5083,9 +5115,15 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
             '<h3 style="margin-top:18px">Platform rollup (Buckeye: Ganchrow vs Fantasy402)</h3>',
             '<p class="section-desc">Strict platform/domain/flavor and volume-unit separation. Unique player subtotals use inclusion–exclusion (<code>gsLive+gsBuilder overlap=' +
               rollup.overlap.gsLiveAndGsBuilder.toLocaleString('en-US') +
-              '</code>, <code>3-way=' +
+              '</code>' +
+              (rollup.overlap.gsLiveAndGsBuilderFlagged !== null
+                ? ', <code>flagged overlap=' +
+                  rollup.overlap.gsLiveAndGsBuilderFlagged.toLocaleString('en-US') +
+                  '</code>'
+                : '') +
+              ', <code>3-way=' +
               rollup.overlap.threeWayPlayers.toLocaleString('en-US') +
-              '</code>). <code>legsPerTicket</code> is omitted whenever any component domain lacks leg counts.</p>',
+              '</code>). <code>legsPerTicket</code> is computed when all component domains report ticket and leg counts, and omitted for wager-only or mixed-unit totals.</p>',
             renderTable(
               'tbl-platform-rollup',
               [
@@ -5106,6 +5144,59 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
               ],
               rollupRows,
               { emptyText: 'No platform rollup rows.' },
+            ),
+            '<h3 id="data-completeness" style="margin-top:18px">Pipeline data completeness audit (score ' +
+              dataCompleteness.scorePct +
+              '% · ' +
+              dataCompleteness.counts.critical +
+              ' critical · ' +
+              dataCompleteness.counts.warn +
+              ' warn · ' +
+              dataCompleteness.counts.ok +
+              ' ok)</h3>',
+            renderTable(
+              'tbl-data-completeness',
+              [
+                { label: 'Status' },
+                { label: 'Domain' },
+                { label: 'Category' },
+                { label: 'Check' },
+                { label: 'Observed Metric' },
+                { label: 'Pipeline Impact' },
+                { label: 'Remediation' },
+              ],
+              dataCompleteness.checks.map((c) => {
+                const state =
+                  c.status === 'ok'
+                    ? 'ok'
+                    : c.status === 'critical'
+                      ? 'danger'
+                      : c.status === 'warn'
+                        ? 'warn'
+                        : 'muted';
+                return {
+                  attrs: { 'data-completeness-status': c.status },
+                  cells: [
+                    cell(c.status, {
+                      rawHtml:
+                        '<span class="badge state-pill" data-state="' +
+                        state +
+                        '">' +
+                        htmlEscape(c.status) +
+                        '</span>',
+                    }),
+                    cell(c.domain, { rawHtml: '<code>' + htmlEscape(c.domain) + '</code>' }),
+                    cell(c.category, {
+                      rawHtml: '<span class="pill">' + htmlEscape(c.category) + '</span>',
+                    }),
+                    cell(c.label),
+                    cell(c.observed, { rawHtml: '<code>' + htmlEscape(c.observed) + '</code>' }),
+                    cell(c.impact),
+                    cell(c.remediation),
+                  ],
+                };
+              }),
+              { emptyText: 'No data completeness checks.' },
             ),
             '</section>',
           ];
@@ -6716,6 +6807,19 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
                       ' targets · ' +
                       bSum.immediateActionCount +
                       ' immediate)</h3>',
+                    ...(dataCompleteness.traderActionsCoverage.mode === 'standalone_metadata_only'
+                      ? [
+                          '<div class="note-banner" data-trader-coverage="standalone" style="margin:8px 0 12px;padding:10px 12px;border:1px solid var(--warn);border-radius:8px;background:rgba(245,158,11,0.08);font-size:12px">' +
+                            '<b>Standalone metadata coverage</b> — missing deep feeds: <code>' +
+                            htmlEscape(
+                              dataCompleteness.traderActionsCoverage.missingFeeds.join(', ') ||
+                                'none',
+                            ) +
+                            '</code>. ' +
+                            htmlEscape(dataCompleteness.traderActionsCoverage.note) +
+                            '</div>',
+                        ]
+                      : []),
                     '<div class="toolbar">' +
                       '<input type="search" class="search-input" data-search-for="tbl-trader-actions" placeholder="Search ring, player, agent, profile, vulnerability, action spec…">' +
                       '<div class="filter-group" data-filter-for="tbl-trader-actions" data-filter-attr="data-urgency">' +

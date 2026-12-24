@@ -5,6 +5,7 @@ import { buildBetlogMetaReport } from './betlog-meta.ts';
 import { runDeterministicAudits } from './checks.ts';
 import { buildClvReport, buildPriceMovementProxy } from './clv.ts';
 import { buildCustomerAuditReport, loadCustomerAuditCaches } from './customer-audit.ts';
+import { buildDataCompletenessAudit } from './data-completeness.ts';
 import { buildDomainRollups } from './domains.ts';
 import { buildAgentSummary, buildPlayerEvidence } from './evidence.ts';
 import { runExtendedAudits } from './extra-checks.ts';
@@ -408,6 +409,31 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
   const issueCounts: Record<string, number> = {};
   for (const item of issues) issueCounts[item.code] = (issueCounts[item.code] ?? 0) + 1;
 
+  const gsAlertPlayerIds = new Set(
+    playerScores
+      .filter((s) => s.severity === 'high' || s.severity === 'medium' || s.severity === 'low')
+      .map((s) => s.playerId.trim().toUpperCase())
+      .filter(Boolean),
+  );
+  const ppmSharpPlayerIds = new Set(
+    (ppmReport?.sharpPlayers ?? []).map((p) => p.playerId.trim().toUpperCase()).filter(Boolean),
+  );
+  const f402FlaggedPlayerIds = new Set(
+    fantasy402Report.players
+      .filter((p) => p.customerFlagsCount > 0)
+      .map((p) => p.playerId.trim().toUpperCase())
+      .filter(Boolean),
+  );
+  let gsLiveAndGsBuilderFlaggedOverlap = 0;
+  for (const id of gsAlertPlayerIds) {
+    if (ppmSharpPlayerIds.has(id)) gsLiveAndGsBuilderFlaggedOverlap += 1;
+  }
+  const crossDomainUniqueFlaggedPlayers = new Set([
+    ...gsAlertPlayerIds,
+    ...ppmSharpPlayerIds,
+    ...f402FlaggedPlayerIds,
+  ]).size;
+
   const summary: AuditRunSummary = {
     generatedAt: new Date().toISOString(),
     dataDir: options.dataDir,
@@ -551,6 +577,8 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     fantasy402Customers: fantasy402Report.summary.customers,
     fantasy402Flags: fantasy402Report.summary.flagsCount,
     crossDomainMultiDomainPlayers: fantasy402Report.crossDomain.overlap.multiDomainPlayers,
+    gsLiveAndGsBuilderFlaggedOverlap,
+    crossDomainUniqueFlaggedPlayers,
     customerAuditCustomers: customerAuditReport.summary.totalCustomers,
     customerAuditHighCount: customerAuditReport.summary.byTier.high,
     profilingLegs: profilingReport.summary.legs,
@@ -575,6 +603,20 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     issueCounts,
     sourceCoverage,
   };
+
+  const dataCompleteness = buildDataCompletenessAudit({
+    runSummary: summary,
+    ppmSummary: ppmReport?.summary,
+    betlogSummary: betlogMetaReport.summary,
+    fantasy402Summary: fantasy402Report.summary,
+    crossDomainSummary: fantasy402Report.crossDomain,
+    customerAuditSummary: customerAuditReport.summary,
+    profilingSummary: profilingReport.summary,
+    nowIso: summary.generatedAt,
+  });
+  summary.dataCompletenessScorePct = dataCompleteness.scorePct;
+  summary.dataCompletenessCritical = dataCompleteness.counts.critical;
+  summary.dataCompletenessWarn = dataCompleteness.counts.warn;
 
   const outputs: AuditOutputs = {
     metadata: loaded.metadata,
@@ -619,6 +661,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     profilingReport,
     microstructureReport,
     betlogMetaReport,
+    dataCompleteness,
   };
   await writeAuditOutputs(outputs);
   return outputs;

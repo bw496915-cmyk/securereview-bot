@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 
+import { buildDataCompletenessAudit } from '../audit/data-completeness.ts';
 import { buildDataInventory, type DataInventoryReport } from '../audit/data-inventory.ts';
 import type { AuditBotStore } from '../bot/store.ts';
 import {
@@ -106,8 +107,23 @@ export async function queryDataInventory(
       : Promise.resolve(null),
   });
 
+  const enrichedDataCompleteness =
+    includeRollup && runSummary
+      ? buildDataCompletenessAudit({
+          runSummary,
+          ppmSummary: store.ppmSummary,
+          betlogSummary: store.betlogSummary,
+          fantasy402Summary: store.fantasy402Summary,
+          crossDomainSummary: store.crossDomainSummary,
+          customerAuditSummary: store.customerAuditSummary,
+          profilingSummary: store.profilingSummary,
+          nowIso: options.nowMs !== undefined ? new Date(options.nowMs).toISOString() : undefined,
+        })
+      : null;
+
   return {
     ...report,
+    dataCompleteness: enrichedDataCompleteness ?? report.dataCompleteness,
     sessions: sessionStatuses ? sessionStatuses.map(summarizeSessionStatus) : null,
   };
 }

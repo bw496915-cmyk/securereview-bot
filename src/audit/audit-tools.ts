@@ -36,6 +36,7 @@ import { type AuditToolContext, AuditToolInputError, type BotRouterFn } from '..
 import { AUDIT_TOOL_DEFINITIONS, getAuditToolDefinition } from './audit-tool-definitions.ts';
 import { parseCodebaseInsightsOptions, queryCodebaseInsights } from './codebase-insights.ts';
 import { CUSTOMER_RULE_INFO } from './customer-audit.ts';
+import { buildDataCompletenessAudit } from './data-completeness.ts';
 import {
   AUDIT_DOMAIN_ADAPTER_LIST,
   getDomainAdapterByCommand,
@@ -51,6 +52,7 @@ import {
   MANAGER_TOOLS_PERMISSION_KEYS,
   resolveManagerToolsDomainScope,
 } from './manager-tools-contract.ts';
+import { buildPlatformRollup } from './platform-rollup.ts';
 import { AUDIT_POLICIES, simulatePolicyOnCustomers, tierForScore } from './policy.ts';
 import { buildCrossDomainPlayerProfile, resolveProfileIdentity } from './profiling-engine.ts';
 import {
@@ -655,6 +657,16 @@ export function queryOverview(
       sourceWarnings,
     },
     domains: store.domainsSummary,
+    platformRollup: buildPlatformRollup(store.runSummary),
+    dataCompleteness: buildDataCompletenessAudit({
+      runSummary: store.runSummary,
+      ppmSummary: store.ppmSummary,
+      betlogSummary: store.betlogSummary,
+      fantasy402Summary: store.fantasy402Summary,
+      crossDomainSummary: store.crossDomainSummary,
+      customerAuditSummary: store.customerAuditSummary,
+      profilingSummary: store.profilingSummary,
+    }),
     customerAudit: s
       ? {
           totalCustomers: s.totalCustomers,

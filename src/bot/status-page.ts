@@ -252,6 +252,7 @@ interface RollupRow {
   flavor: string | null;
   isSubtotal: boolean;
   isGrandTotal: boolean;
+  settledDataScope?: string;
   tickets: number | null;
   legs: number | null;
   wagers: number | null;
@@ -260,6 +261,8 @@ interface RollupRow {
   flaggedCountMode: string;
   issues: number;
   legsPerTicket: number | null;
+  legsPerWager?: number | null;
+  flaggedRateBps?: number | null;
 }
 
 interface DomainCatalogEntry {
@@ -285,6 +288,11 @@ interface DomainsResponse {
   platformRollup?: {
     rows?: RollupRow[];
     ganchrow?: { flaggedCountMode?: string };
+    grandTotal?: { flaggedCountMode?: string };
+  };
+  dataCompleteness?: {
+    scorePct: number;
+    counts: { critical: number; warn: number; ok: number; total: number };
   };
 }
 
@@ -544,11 +552,24 @@ function renderRollup(res: FetchOutcome<DomainsResponse>): boolean {
   }
   const rows = res.data.platformRollup?.rows ?? [];
   const mode = res.data.platformRollup?.ganchrow?.flaggedCountMode ?? 'unknown';
+  const grandMode = res.data.platformRollup?.grandTotal?.flaggedCountMode ?? 'unknown';
+  const completeness = res.data.dataCompleteness;
   if (rollupPills) {
-    rollupPills.replaceChildren(
+    const pills: DomEl[] = [
       makePill(`${rows.length} rows`, 'info'),
-      makePill(`flagged: ${mode}`, mode === 'unique' ? 'success' : 'muted'),
-    );
+      makePill(`ganchrow: ${mode}`, mode === 'unique' ? 'success' : 'muted'),
+      makePill(`all: ${grandMode}`, grandMode === 'unique' ? 'success' : 'muted'),
+    ];
+    if (completeness) {
+      const tone =
+        completeness.counts.critical > 0
+          ? 'danger'
+          : completeness.counts.warn > 0
+            ? 'warn'
+            : 'success';
+      pills.push(makePill(`completeness: ${completeness.scorePct}%`, tone));
+    }
+    rollupPills.replaceChildren(...pills);
   }
   if (!rollupBody) return false;
   if (rows.length === 0) {
@@ -561,11 +582,13 @@ function renderRollup(res: FetchOutcome<DomainsResponse>): boolean {
       { label: 'Platform' },
       { label: 'Domain' },
       { label: 'Flavor' },
+      { label: 'Settled' },
       { label: 'Tickets', numeric: true },
       { label: 'Legs', numeric: true },
       { label: 'Wagers', numeric: true },
       { label: 'Players', numeric: true },
       { label: 'Flagged', numeric: true },
+      { label: 'Flag bps', numeric: true },
       { label: 'Issues', numeric: true },
       { label: 'Legs/Tkt', numeric: true },
     ],
@@ -573,15 +596,42 @@ function renderRollup(res: FetchOutcome<DomainsResponse>): boolean {
       className: r.isGrandTotal ? 'is-total' : r.isSubtotal ? 'is-subtotal' : undefined,
       cells: [
         { text: r.platform },
-        { text: r.domain },
+        {
+          text: r.isGrandTotal ? 'all (3-way deduped)' : r.isSubtotal ? 'subtotal' : r.domain,
+        },
         { text: r.flavor ?? '—' },
+        {
+          text:
+            r.settledDataScope === 'settled'
+              ? 'yes'
+              : r.settledDataScope === 'mixed'
+                ? 'mixed'
+                : r.settledDataScope === 'open_only'
+                  ? 'open-only'
+                  : '—',
+        },
         { text: fmtInt(r.tickets), numeric: true },
         { text: fmtInt(r.legs), numeric: true },
         { text: fmtInt(r.wagers), numeric: true },
         { text: fmtInt(r.players), numeric: true },
         { text: fmtInt(r.flagged), numeric: true },
+        {
+          text:
+            r.flaggedRateBps === null || r.flaggedRateBps === undefined
+              ? '—'
+              : String(r.flaggedRateBps),
+          numeric: true,
+        },
         { text: fmtInt(r.issues), numeric: true },
-        { text: r.legsPerTicket === null ? '—' : r.legsPerTicket.toFixed(2), numeric: true },
+        {
+          text:
+            r.legsPerTicket !== null
+              ? r.legsPerTicket.toFixed(2)
+              : r.legsPerWager !== null && r.legsPerWager !== undefined
+                ? `— (${r.legsPerWager.toFixed(2)}/wgr)`
+                : '—',
+          numeric: true,
+        },
       ],
     })),
   );

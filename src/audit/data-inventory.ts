@@ -1,6 +1,7 @@
 import { readdir, stat } from 'node:fs/promises';
 import { extname, join, relative, resolve } from 'node:path';
 
+import { buildDataCompletenessAudit, type DataCompletenessReport } from './data-completeness.ts';
 import { computeSnapshotFreshness, type SnapshotFreshness } from './freshness.ts';
 import { type BuckeyePlatformRollup, buildPlatformRollup } from './platform-rollup.ts';
 import type { SourceCoverageReport } from './source-coverage.ts';
@@ -60,6 +61,7 @@ export interface DataInventoryReport {
   /** @deprecated alias of artifactCoherence; do not use as source freshness. */
   readonly freshness: SnapshotFreshness;
   readonly platformRollup: BuckeyePlatformRollup | null;
+  readonly dataCompleteness: DataCompletenessReport | null;
   readonly warnings: string[];
 }
 
@@ -312,6 +314,7 @@ export async function buildDataInventory(
   const freshness = computeSnapshotFreshness(reportsDir, { nowMs });
 
   let platformRollup: BuckeyePlatformRollup | null = null;
+  let dataCompleteness: DataCompletenessReport | null = null;
   let summary: Record<string, unknown> | null = null;
   if (includeRollup) {
     const provided =
@@ -319,6 +322,10 @@ export async function buildDataInventory(
     summary = provided ?? (await readRunSummaryFromDisk(reportsDir));
     if (summary && Object.keys(summary).length > 0) {
       platformRollup = buildPlatformRollup(summary);
+      dataCompleteness = buildDataCompletenessAudit({
+        runSummary: summary,
+        nowIso: new Date(nowMs).toISOString(),
+      });
     }
   } else if (options.runSummary && Object.keys(options.runSummary).length > 0) {
     summary = options.runSummary;
@@ -386,6 +393,7 @@ export async function buildDataInventory(
     sourceCoverage,
     freshness,
     platformRollup,
+    dataCompleteness,
     warnings,
   };
 }
