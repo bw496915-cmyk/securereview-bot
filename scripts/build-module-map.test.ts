@@ -7,6 +7,7 @@ import {
   classifyImports,
   classifyModuleSymbols,
   collectMetafileLocalEdges,
+  evaluateModuleMapInvariants,
   extractTypeOnlyExportNames,
   findCaseInsensitiveCollisions,
   findCycles,
@@ -357,5 +358,27 @@ describe('collectMetafileLocalEdges (Bun.BuildMetafile)', () => {
       { fromId: 'src/core/a', toId: 'src/core/b', kind: 'dynamic' },
       { fromId: 'src/core/a', toId: 'src/core/b', kind: 'static' },
     ]);
+  });
+});
+
+describe('evaluateModuleMapInvariants', () => {
+  test('passes when case-insensitive collisions and dependency cycles are both 0', () => {
+    expect(
+      evaluateModuleMapInvariants({ caseInsensitiveCollisions: 0, dependencyCycles: 0 }),
+    ).toEqual({ ok: true, violations: [] });
+  });
+
+  test('fails on case-insensitive collisions, dependency cycles, or both', () => {
+    const c = evaluateModuleMapInvariants({ caseInsensitiveCollisions: 1, dependencyCycles: 0 });
+    expect(c.ok).toBe(false);
+    expect(c.violations).toEqual(['caseInsensitiveCollisions=1 (expected 0)']);
+
+    const d = evaluateModuleMapInvariants({ caseInsensitiveCollisions: 0, dependencyCycles: 2 });
+    expect(d.ok).toBe(false);
+    expect(d.violations).toEqual(['dependencyCycles=2 (expected 0)']);
+
+    const both = evaluateModuleMapInvariants({ caseInsensitiveCollisions: 1, dependencyCycles: 2 });
+    expect(both.ok).toBe(false);
+    expect(both.violations).toHaveLength(2);
   });
 });

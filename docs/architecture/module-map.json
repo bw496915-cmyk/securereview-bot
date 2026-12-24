@@ -29,8 +29,8 @@
     "modules": 324,
     "sourceModules": 207,
     "testModules": 117,
-    "totalExportedSymbols": 1790,
-    "localFunctions": 772,
+    "totalExportedSymbols": 1791,
+    "localFunctions": 773,
     "classes": 10,
     "interfaces": 447,
     "typeAliases": 139,
@@ -3434,7 +3434,7 @@
       "path": "scripts/build-module-map.test.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 362,
+      "lineCount": 385,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -3461,7 +3461,7 @@
       "path": "scripts/build-module-map.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 1394,
+      "lineCount": 1413,
       "isTest": false,
       "exportNames": [
         "ArtifactKind",
@@ -3483,6 +3483,7 @@
         "classifyImports",
         "classifyModuleSymbols",
         "collectMetafileLocalEdges",
+        "evaluateModuleMapInvariants",
         "extractTypeOnlyExportNames",
         "findCaseInsensitiveCollisions",
         "findCycles",
@@ -3593,6 +3594,11 @@
         },
         {
           "name": "collectMetafileLocalEdges",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "evaluateModuleMapInvariants",
           "kind": "function",
           "isTypeOnly": false
         },

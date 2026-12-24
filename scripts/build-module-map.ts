@@ -1337,10 +1337,23 @@ export async function generateModuleMap(
   return { modules: rawRecords, summary, files: artifactFiles };
 }
 
+export function evaluateModuleMapInvariants(
+  summary: Pick<MapSummary, 'caseInsensitiveCollisions' | 'dependencyCycles'>,
+): { ok: boolean; violations: string[] } {
+  const violations: string[] = [];
+  if (summary.caseInsensitiveCollisions > 0) {
+    violations.push(`caseInsensitiveCollisions=${summary.caseInsensitiveCollisions} (expected 0)`);
+  }
+  if (summary.dependencyCycles > 0) {
+    violations.push(`dependencyCycles=${summary.dependencyCycles} (expected 0)`);
+  }
+  return { ok: violations.length === 0, violations };
+}
+
 export async function checkModuleMapDrift(
   rootDir: string,
-): Promise<{ ok: boolean; diverging: string[] }> {
-  const { files } = await generateModuleMap(rootDir, { write: false });
+): Promise<{ ok: boolean; diverging: string[]; summary: MapSummary }> {
+  const { files, summary } = await generateModuleMap(rootDir, { write: false });
   const dir = join(rootDir, 'docs', 'architecture');
   const diverging: string[] = [];
   for (const [name, expectedBytes] of Object.entries(files)) {
@@ -1353,7 +1366,7 @@ export async function checkModuleMapDrift(
     const memHash = sha256Hex(expectedBytes);
     if (diskHash !== memHash) diverging.push(name);
   }
-  return { ok: diverging.length === 0, diverging };
+  return { ok: diverging.length === 0, diverging, summary };
 }
 
 if (import.meta.main) {
@@ -1382,9 +1395,15 @@ if (import.meta.main) {
       }
       process.exit(1);
     }
-    console.log(
-      'Module map drift check PASS: 4 artifacts match in-memory hashes (mtimes untouched).',
-    );
+    const invariants = evaluateModuleMapInvariants(drift.summary);
+    if (!invariants.ok) {
+      console.error('Module map invariant failure: ' + invariants.violations.join(', '));
+      process.exitCode = 1;
+    } else {
+      console.log(
+        'Module map drift check PASS: 4 artifacts match in-memory hashes (mtimes untouched), 0 case collisions, 0 dependency cycles.',
+      );
+    }
   } else {
     const { summary } = await generateModuleMap(rootDir);
     console.log('Module map + manifest written to docs/architecture/');

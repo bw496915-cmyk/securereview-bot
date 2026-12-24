@@ -9,8 +9,8 @@
 | Metric | Value |
 | --- | --- |
 | Modules scanned | 324 (207 source, 117 test) |
-| Exported symbols (incl. re-exports) | 1790 |
-| Local exported functions / classes | 772 functions · 10 classes |
+| Exported symbols (incl. re-exports) | 1791 |
+| Local exported functions / classes | 773 functions · 10 classes |
 | Exported interfaces / type aliases / consts | 447 · 139 · 153 |
 | Nominal branded types (Brand<T, Tag>) | 19 |
 | Visual branding / palette symbols | 21 |
@@ -350,8 +350,8 @@ _None._
 | `scripts/build-branding-showcase.test.ts` | 61 | — (total 0) | 0 / 1 | — |
 | `scripts/build-branding-showcase.ts` | 1064 | f:2 · R:2 (total 4) | 2 / 7 | `buildBrandingShowcaseHtml`, `checkBrandingShowcaseDrift` |
 | `scripts/build-css.ts` | 87 | f:1 · K:2 (total 3) | 2 / 1 | — |
-| `scripts/build-module-map.test.ts` | 362 | — (total 0) | 0 / 1 | — |
-| `scripts/build-module-map.ts` | 1394 | f:20 · I:9 · T:6 (total 35) | 2 / 4 | `ArtifactKind`, `ArtifactKindSummary`, `isExecutableJsArtifact` … (+1) |
+| `scripts/build-module-map.test.ts` | 385 | — (total 0) | 0 / 1 | — |
+| `scripts/build-module-map.ts` | 1413 | f:21 · I:9 · T:6 (total 36) | 2 / 4 | `ArtifactKind`, `ArtifactKindSummary`, `isExecutableJsArtifact` … (+1) |
 | `scripts/build.test.ts` | 305 | — (total 0) | 0 / 1 | — |
 | `scripts/build.ts` | 599 | f:4 · I:6 · T:1 · K:2 (total 13) | 1 / 2 | `BuildArtifactSummary` |
 | `scripts/bun-v1.5-build-advanced-showcase.test.ts` | 39 | — (total 0) | 0 / 1 | — |
