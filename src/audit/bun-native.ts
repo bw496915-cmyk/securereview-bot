@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { normalize, resolve, sep } from 'node:path';
 
@@ -38,11 +37,18 @@ export async function buildAuditZipBundle(
   const baseDir = resolve(outDir);
   const entries: Record<string, ReturnType<typeof Bun.file>> = {};
   const includedFiles: string[] = [];
-  for (const name of files) {
-    const resolved = safeBundleTarget(baseDir, name);
-    if (!resolved || !existsSync(resolved.fullPath)) continue;
-    entries[resolved.safeName] = Bun.file(resolved.fullPath);
-    includedFiles.push(resolved.safeName);
+  const resolvedFiles = await Promise.all(
+    files.map(async (name) => {
+      const resolved = safeBundleTarget(baseDir, name);
+      if (!resolved) return null;
+      const file = Bun.file(resolved.fullPath);
+      return (await file.exists()) ? { safeName: resolved.safeName, file } : null;
+    }),
+  );
+  for (const item of resolvedFiles) {
+    if (!item) continue;
+    entries[item.safeName] = item.file;
+    includedFiles.push(item.safeName);
   }
   const archive = new Bun.Archive(entries, { format: 'zip' });
   const bytes = await archive.bytes();
@@ -80,13 +86,16 @@ export function createCachedAuditZipResponder(files: readonly string[] = DEFAULT
 
   return async function serveAuditZip(req: Request, outDir: string): Promise<Response> {
     const baseDir = resolve(outDir);
-    const fpParts: string[] = [];
-    for (const name of files) {
-      const resolved = safeBundleTarget(baseDir, name);
-      if (!resolved || !existsSync(resolved.fullPath)) continue;
-      const info = await stat(resolved.fullPath);
-      fpParts.push(`${resolved.safeName}:${info.mtimeMs}:${info.size}`);
-    }
+    const fpParts = (
+      await Promise.all(
+        files.map(async (name) => {
+          const resolved = safeBundleTarget(baseDir, name);
+          if (!resolved) return null;
+          const info = await stat(resolved.fullPath).catch(() => null);
+          return info ? `${resolved.safeName}:${info.mtimeMs}:${info.size}` : null;
+        }),
+      )
+    ).filter((part): part is string => part !== null);
     const fingerprint = `${baseDir}|${fpParts.join('|')}`;
 
     if (!cached || cached.fingerprint !== fingerprint) {

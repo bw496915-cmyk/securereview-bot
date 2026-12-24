@@ -2461,7 +2461,8 @@ export function buildManagerToolsContractReport(
   };
 
   if (include('channels')) {
-    report.channels = MANAGER_TOOLS_CHANNEL_CONTRACTS.filter((c) => domains.includes(c.domain)).map(
+    const domainSet = new Set(domains);
+    report.channels = MANAGER_TOOLS_CHANNEL_CONTRACTS.filter((c) => domainSet.has(c.domain)).map(
       (c) => ({
         ...c,
         internalDomainId: c.domain,

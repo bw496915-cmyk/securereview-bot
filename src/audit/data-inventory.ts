@@ -115,33 +115,39 @@ async function walkDirectory(
   } catch {
     return;
   }
+  const childDirs: string[] = [];
+  const childFiles: Array<{ name: string; fullPath: string }> = [];
   for (const entry of entries) {
     // Skip dotfiles/hidden entries (.git, .env*, .secret*, etc.) without opening them.
     if (entry.name.startsWith('.')) continue;
     const fullPath = join(currentDir, entry.name);
     if (entry.isDirectory()) {
       acc.dirCount += 1;
-      if (depth < maxDepth) {
-        await walkDirectory(baseDir, fullPath, depth + 1, maxDepth, acc);
-      }
+      if (depth < maxDepth) childDirs.push(fullPath);
       continue;
     }
-    if (!entry.isFile()) continue;
-    let info;
-    try {
-      info = await stat(fullPath);
-    } catch {
-      continue;
-    }
-    acc.fileCount += 1;
-    acc.totalBytes += info.size;
-    const ext = extensionKey(entry.name);
-    acc.byExtension.set(ext, (acc.byExtension.get(ext) ?? 0) + 1);
-    if (acc.newestMtimeMs === null || info.mtimeMs > acc.newestMtimeMs) {
-      acc.newestMtimeMs = info.mtimeMs;
-      acc.newestFile = relative(baseDir, fullPath).replace(/\\/g, '/');
-    }
+    if (entry.isFile()) childFiles.push({ name: entry.name, fullPath });
   }
+  await Promise.all([
+    ...childDirs.map((dir) => walkDirectory(baseDir, dir, depth + 1, maxDepth, acc)),
+    ...childFiles.map(async ({ name, fullPath }) => {
+      const info = await stat(fullPath).catch(() => null);
+      if (!info) return;
+      acc.fileCount += 1;
+      acc.totalBytes += info.size;
+      const ext = extensionKey(name);
+      acc.byExtension.set(ext, (acc.byExtension.get(ext) ?? 0) + 1);
+      const rel = relative(baseDir, fullPath).replace(/\\/g, '/');
+      if (
+        acc.newestMtimeMs === null ||
+        info.mtimeMs > acc.newestMtimeMs ||
+        (info.mtimeMs === acc.newestMtimeMs && rel < (acc.newestFile ?? ''))
+      ) {
+        acc.newestMtimeMs = info.mtimeMs;
+        acc.newestFile = rel;
+      }
+    }),
+  ]);
 }
 
 export async function scanDirectoryInventory(input: {

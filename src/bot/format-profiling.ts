@@ -400,7 +400,12 @@ function renderProfileComparison(store: AuditBotStore, rawArgs: string): BotResp
     .join('\n');
   const agentSets = built.filter((b) => b.res.profile).map((b) => b.res.agents);
   const commonAgents =
-    agentSets.length > 1 ? agentSets.reduce((acc, set) => acc.filter((a) => set.includes(a))) : [];
+    agentSets.length > 1
+      ? agentSets.reduce((acc, set) => {
+          const allowed = new Set(set);
+          return acc.filter((a) => allowed.has(a));
+        })
+      : [];
   const lines = [
     '⚖️ <b>Cross-Domain Profile Comparison</b> (' +
       (includeSiblings ? 'merged siblings' : 'EXACT handles') +

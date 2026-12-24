@@ -159,16 +159,22 @@ export async function getCachedDomainBrandLogoFromRedis(
 export async function cacheDomainBrandLogosInRedis(
   options: BrandLogoRedisOptions = {},
 ): Promise<DomainBrandLogoSeedResult[]> {
-  const results: DomainBrandLogoSeedResult[] = [];
-  for (const adapter of AUDIT_DOMAIN_ADAPTER_LIST) {
+  const targets = AUDIT_DOMAIN_ADAPTER_LIST.flatMap((adapter) => {
     const domain = adapter.spec.id;
     const bytes = getStaticDomainBadgePng(domain)?.bytes;
-    if (!bytes) continue;
+    if (!bytes) return [];
     const { key, field } = brandLogoRedisLocation(domain, options);
-    const cached = await cacheBrandLogoInRedis(bytes, { ...options, domain });
-    results.push({ domain, key, field, bytes: bytes.byteLength, cached });
-  }
-  return results;
+    return [{ domain, bytes, key, field }];
+  });
+  return Promise.all(
+    targets.map(async ({ domain, bytes, key, field }) => ({
+      domain,
+      key,
+      field,
+      bytes: bytes.byteLength,
+      cached: await cacheBrandLogoInRedis(bytes, { ...options, domain }),
+    })),
+  );
 }
 
 export const seedDomainBrandLogosInRedis = cacheDomainBrandLogosInRedis;
