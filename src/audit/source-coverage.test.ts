@@ -1,0 +1,290 @@
+import { describe, expect, test } from 'bun:test';
+
+import type { HarvestProfile } from './profiling-data.ts';
+import {
+  buildSourceCoverage,
+  parseCoverageTimestampMs,
+  withProfileCoverage,
+} from './source-coverage.ts';
+
+const NOW_MS = Date.parse('2026-12-24T04:36:00.000Z');
+
+function fullHarvest(overrides: Partial<HarvestProfile>): HarvestProfile {
+  return {
+    customerId: 'X',
+    agentId: 'AGENT',
+    masterAgent: '',
+    contextType: 'CASUAL_SMALL_STAKER',
+    status: 'Active',
+    measuredClvBps: null,
+    rawClvBps: 0,
+    sharpScore: 0,
+    measuredDelaySec: null,
+    wagerLimitUsd: 0,
+    lifetimeVolumeUsd: 0,
+    lifetimeNetUsd: 0,
+    holdPct: 0,
+    churnHazard: 0,
+    ipSubnet: '',
+    sampleTickets: 0,
+    sampleRiskUsd: 0,
+    sampleNetUsd: 0,
+    openPositions: 0,
+    openRiskUsd: 0,
+    byLeague: [],
+    byMarket: [],
+    byChannel: [],
+    flags: [],
+    ...overrides,
+  };
+}
+
+describe('source coverage', () => {
+  test('uses max record timestamps, reports per-feed status/age/source, and flags window shortfalls', () => {
+    const report = buildSourceCoverage({
+      nowMs: NOW_MS,
+      reportWindow: { from: '2026-12-06T02:00:00.000Z', to: '2026-12-22T01:15:00.000Z' },
+      gsLive: {
+        logTimes: ['2026-12-22T01:58:30.000Z', '2026-12-06T05:00:03.000Z'],
+        priceSnapshots: 0,
+        eventLogs: 0,
+        betLogs: 0,
+        activityLogs: 0,
+        systemPlayers: 0,
+        collectorBundles: 0,
+        artifactMtime: '2026-12-22T02:05:00.000Z',
+      },
+      gsBuilder: {
+        betTimes: ['2026-12-20T21:04:57.000Z'],
+        artifactMtime: '2026-12-22T03:05:56.000Z',
+      },
+      customerPatterns: {
+        generatedAt: '2026-12-15T22:15:18.796Z',
+        windowDays: 30,
+        artifactMtime: '2026-12-24T04:20:00.000Z',
+      },
+      customerProfiles: {
+        generatedAt: '2026-12-24T00:27:02.227Z',
+        artifactMtime: '2026-12-24T00:27:05.000Z',
+      },
+      fantasy402: {
+        asOf: '2026-12-24T04:32:58.000Z',
+        source: 'live:/cloud/api/Manager/getBetTicker@2026-12-24T04:32:58.000Z',
+        artifactMtime: '2026-12-24T04:33:00.000Z',
+        windowFrom: '2026-12-23T23:10:00.000Z',
+        windowTo: '2026-12-24T04:31:00.000Z',
+      },
+      wagersByState: {
+        capturedAt: '2026-12-24T04:00:30.000Z',
+        artifactMtime: '2026-12-24T04:02:00.000Z',
+        windowFrom: '2026-12-17T04:00:00.000Z',
+        windowTo: '2026-12-24T04:00:30.000Z',
+      },
+      auditRows: [],
+      harvestRows: [],
+    });
+
+    const byId = new Map(report.feeds.map((f) => [f.id, f]));
+    expect(byId.get('gsLive.bets')).toMatchObject({
+      status: 'stale',
+      latestRecordAt: '2026-12-22T01:58:30.000Z',
+      artifactMtime: '2026-12-22T02:05:00.000Z',
+      coverageSource: 'gsLive.bets.maxLogTime',
+      windowTo: '2026-12-22T01:58:30.000Z',
+      coversReportWindow: true,
+    });
+    expect(byId.get('gsLive.bets')?.ageHours).toBeGreaterThan(50);
+    expect(byId.get('gsLive.bets')?.ageHours).toBeLessThan(51);
+    expect(byId.get('gsBuilder.bets')).toMatchObject({
+      status: 'stale',
+      latestRecordAt: '2026-12-20T21:04:57.000Z',
+      artifactMtime: '2026-12-22T03:05:56.000Z',
+      coverageSource: 'PPM.bet-report.maxTimestamp',
+      coversReportWindow: false,
+    });
+    expect(byId.get('gsBuilder.bets')?.ageHours).toBeGreaterThan(79);
+    expect(byId.get('customerPatterns')).toMatchObject({
+      status: 'stale',
+      latestRecordAt: '2026-12-15T22:15:18.796Z',
+      artifactMtime: '2026-12-24T04:20:00.000Z',
+      coverageSource: 'customerPatterns.generatedAt',
+      coversReportWindow: false,
+    });
+    expect(byId.get('customerProfiles')?.status).toBe('fresh');
+    expect(byId.get('customerProfiles')?.artifactMtime).toBe('2026-12-24T00:27:05.000Z');
+    expect(byId.get('customerProfiles')?.coverageSource).toBe('customerProfiles.generatedAt');
+    expect(byId.get('fantasy402.live')).toMatchObject({
+      status: 'fresh',
+      artifactMtime: '2026-12-24T04:33:00.000Z',
+      windowFrom: '2026-12-23T23:10:00.000Z',
+      windowTo: '2026-12-24T04:31:00.000Z',
+    });
+    expect(byId.get('fantasy402.live')?.detail).toContain(
+      'live:/cloud/api/Manager/getBetTicker@2026-12-24T04:32:58.000Z',
+    );
+    expect(byId.get('wagersByState')).toMatchObject({
+      status: 'fresh',
+      artifactMtime: '2026-12-24T04:02:00.000Z',
+      windowFrom: '2026-12-17T04:00:00.000Z',
+      windowTo: '2026-12-24T04:00:30.000Z',
+    });
+
+    expect(report.status).toBe('stale');
+    expect(report.staleFeeds).toContain('gsLive.bets');
+    expect(report.staleFeeds).toContain('gsBuilder.bets');
+    expect(report.staleFeeds).toContain('customerPatterns');
+    expect(report.sourceWindowShortfalls).toContain('gsBuilder.bets');
+    expect(report.sourceWindowShortfalls).toContain('customerPatterns');
+    expect(report.warnings.join('\n')).toContain('gsLive bets: stale');
+    expect(report.warnings.join('\n')).toContain('gsBuilder / PPM bets: stale');
+    expect(report.scoring.status).toBe('suppressed');
+  });
+
+  test('zero price snapshots / event logs reports CLV as unavailable and flags missing streams', () => {
+    const report = buildSourceCoverage({
+      nowMs: NOW_MS,
+      gsLive: {
+        logTimes: ['2026-12-22T01:58:30.000Z'],
+        priceSnapshots: 0,
+        eventLogs: 0,
+        betLogs: 0,
+        activityLogs: 0,
+        systemPlayers: 0,
+        collectorBundles: 0,
+      },
+      gsBuilder: { betTimes: ['2026-12-20T21:04:57.000Z'] },
+      customerPatterns: { generatedAt: '2026-12-15T22:15:18.796Z', windowDays: 30 },
+      customerProfiles: { generatedAt: '2026-12-24T00:27:02.227Z' },
+      fantasy402: { asOf: '2026-12-24T04:32:58.000Z' },
+      wagersByState: { capturedAt: '2026-12-24T04:00:30.000Z' },
+      auditRows: [],
+      harvestRows: [],
+    });
+
+    expect(report.clv).toMatchObject({
+      status: 'missing',
+      available: false,
+      priceSnapshots: 0,
+      eventLogs: 0,
+    });
+    expect(report.clv.message).toContain('no price snapshots / event logs');
+    expect(report.missingStreams).toMatchObject({
+      priceSnapshots: 0,
+      eventLogs: 0,
+      betLogs: 0,
+      activityLogs: 0,
+      systemPlayers: 0,
+      collectorBundle: 0,
+    });
+    expect(report.missingStreams.missing).toContain('priceSnapshots');
+    expect(report.missingStreams.missing).toContain('eventLogs');
+    expect(report.missingStreams.missing).toContain('betLogs');
+    expect(report.missingStreams.missing).toContain('activityLogs');
+    expect(report.missingStreams.missing).toContain('systemPlayers');
+    expect(report.missingStreams.missing).toContain('collectorBundle');
+    for (const id of [
+      'stream.priceSnapshots',
+      'stream.eventLogs',
+      'stream.betLogs',
+      'stream.activityLogs',
+      'stream.systemPlayers',
+      'stream.collectorBundle',
+    ]) {
+      expect(report.feeds.find((f) => f.id === id)?.status).toBe('missing');
+    }
+    const warning = report.warnings.join('\n');
+    expect(warning).toContain('CLV unavailable: no price snapshots / event logs');
+    expect(warning).toContain('Missing gsLive streams');
+  });
+
+  test('sparse profile fill is reported; zero lifetime fields are unmeasured placeholders', () => {
+    const harvest = [
+      fullHarvest({
+        customerId: 'A',
+        lifetimeNetUsd: 100,
+        measuredClvBps: 250,
+        sharpScore: 55,
+      }),
+      ...Array.from({ length: 10 }, (_, index) => fullHarvest({ customerId: 'Z' + (index + 1) })),
+    ];
+    const auditRows = [
+      { customerId: 'A', inGsLive: true, inGsBuilder: false, inF402Live: false },
+      { customerId: 'C', inGsLive: true, inGsBuilder: false, inF402Live: false },
+      { customerId: 'D', inGsLive: false, inGsBuilder: true, inF402Live: false },
+      { customerId: 'E', inGsLive: true, inGsBuilder: true, inF402Live: false },
+      { customerId: 'F', inGsLive: false, inGsBuilder: false, inF402Live: true },
+      { customerId: 'G', inGsLive: false, inGsBuilder: false, inF402Live: false },
+      { customerId: 'H', inGsLive: true, inGsBuilder: false, inF402Live: true },
+    ];
+    const report = buildSourceCoverage({
+      nowMs: NOW_MS,
+      gsLive: {
+        logTimes: ['2026-12-24T04:30:00.000Z'],
+        priceSnapshots: 1,
+        eventLogs: 0,
+        betLogs: 0,
+        activityLogs: 0,
+        systemPlayers: 0,
+        collectorBundles: 0,
+      },
+      gsBuilder: { betTimes: ['2026-12-24T04:30:00.000Z'] },
+      customerPatterns: { generatedAt: '2026-12-24T04:30:00.000Z', windowDays: 30 },
+      customerProfiles: { generatedAt: '2026-12-24T04:30:00.000Z', rows: harvest },
+      fantasy402: { asOf: '2026-12-24T04:30:00.000Z' },
+      wagersByState: { capturedAt: '2026-12-24T04:30:00.000Z' },
+      auditRows,
+      harvestRows: harvest,
+    });
+
+    expect(report.profiles).toMatchObject({
+      harvestProfiles: 11,
+      auditUniverse: 7,
+      profilesMatched: 1,
+      matchRatePct: 14.3,
+      lifetimeNetNonZero: 1,
+      lifetimeVolumeNonZero: 0,
+      measuredClvBpsNonZero: 1,
+      sharpScoreNonZero: 1,
+      measuredDelaySecNonZero: 0,
+      wagerLimitUsdNonZero: 0,
+      lifetimeFieldsAreUnmeasuredPlaceholders: true,
+    });
+    expect(report.profiles.missingByDomain).toEqual({
+      gsLiveOnly: 1,
+      gsBuilderOnly: 1,
+      both: 1,
+      f402Only: 1,
+      noDomain: 1,
+      f402PlusOther: 1,
+    });
+    expect(report.warnings.join('\n')).toContain(
+      'Profiles sparse: 1/7 audit customers have a harvest profile (14.3%)',
+    );
+    expect(report.warnings.join('\n')).toContain('lifetimeNet fill 1/11');
+    expect(report.warnings.join('\n')).toContain('lifetimeVolume 0/11');
+    expect(report.warnings.join('\n')).toContain('unmeasured placeholders, not $0');
+    expect(report.scoring.status).toBe('suppressed');
+    expect(report.scoring.reasons.join('\n')).toContain('below the 80% threshold');
+    expect(report.scoring.reasons.join('\n')).toContain('lifetimeNet fill');
+    expect(report.scoring.suppressedRules).toContain('profile_derived_signals');
+    expect(report.scoring.suppressedRules).toContain('lifetime_profitability_signals');
+
+    const final = withProfileCoverage(report, auditRows, harvest);
+    expect(final.profiles).toEqual(report.profiles);
+    expect(final.scoring).toEqual(report.scoring);
+    expect(final.warnings.join('\n')).toContain('Profiles sparse');
+  });
+
+  test('parseCoverageTimestampMs handles epoch seconds, numeric strings, ISO and Date-only values', () => {
+    expect(parseCoverageTimestampMs(1797904710)).toBe(Date.parse('2026-12-22T01:58:30.000Z'));
+    expect(parseCoverageTimestampMs('1797904710')).toBe(Date.parse('2026-12-22T01:58:30.000Z'));
+    expect(parseCoverageTimestampMs('2026-12-22T01:58:30.000Z')).toBe(
+      Date.parse('2026-12-22T01:58:30.000Z'),
+    );
+    expect(parseCoverageTimestampMs('2026-12-22 01:58:30')).toBe(
+      Date.parse('2026-12-22T01:58:30.000Z'),
+    );
+    expect(parseCoverageTimestampMs('')).toBeNull();
+    expect(parseCoverageTimestampMs(null)).toBeNull();
+  });
+});

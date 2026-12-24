@@ -389,4 +389,74 @@ describe('Bun-native streaming JSONL toolkit', () => {
     expect(parseJsonlBytes(enc.encode('1\n2\n'), { chunkParser: spy })).toEqual([1, 2]);
     expect(parserCalls).toBe(1);
   });
+
+  test('rejects whitespace-only blank lines and reports exact physical lines without partial malformed records', async () => {
+    const enc = new TextEncoder();
+    const toStream = (bytes: Uint8Array) =>
+      new ReadableStream<Uint8Array>({
+        start(c) {
+          c.enqueue(bytes);
+          c.close();
+        },
+      });
+    const collectStream = async (
+      bytes: Uint8Array,
+      opts?: Parameters<typeof readJsonlFromStream>[1],
+    ) => {
+      const out: unknown[] = [];
+      for await (const v of readJsonlFromStream(toStream(bytes), opts)) out.push(v);
+      return out;
+    };
+
+    const whitespaceBlank = enc.encode('{"a":1}\n   \n\t\r\n{"b":2}\n');
+    expect(() => parseJsonlBytes(whitespaceBlank)).toThrow('Blank JSONL line');
+    expect(parseJsonlBytes(whitespaceBlank, { allowBlankLines: true })).toEqual([
+      { a: 1 },
+      { b: 2 },
+    ]);
+    await expect(collectStream(whitespaceBlank)).rejects.toThrow('Blank JSONL line');
+    expect(await collectStream(whitespaceBlank, { allowBlankLines: true })).toEqual([
+      { a: 1 },
+      { b: 2 },
+    ]);
+
+    const concat = enc.encode('{"a":1}\n{"b":2}{"c":3}\n');
+    const partial: unknown[] = [];
+    let firstErr: unknown;
+    try {
+      for await (const v of readJsonlFromStream(toStream(concat))) partial.push(v);
+    } catch (err) {
+      firstErr = err;
+    }
+    expect(partial).toEqual([{ a: 1 }]);
+    expect(firstErr).toBeInstanceOf(Error);
+    expect((firstErr as Error).message).toContain('line 2');
+    expect((firstErr as Error).cause).toBeInstanceOf(SyntaxError);
+    expect(() => parseJsonlBytes(concat)).toThrow('line 2');
+
+    // Multi-value line followed by a blank line must not fool values.length === lines fast path.
+    expect(() => parseJsonlBytes(enc.encode('{"a":1}{"b":2}\n\n'))).toThrow('line 1');
+    expect(() =>
+      parseJsonlBytes(enc.encode('{"a":1}{"b":2}\n\n'), { allowBlankLines: true }),
+    ).toThrow('line 1');
+
+    const firstLineConcat = enc.encode('{"a":1}{"b":2}\n');
+    const firstLineValues: unknown[] = [];
+    let firstLineErr: unknown;
+    try {
+      for await (const v of readJsonlFromStream(toStream(firstLineConcat))) firstLineValues.push(v);
+    } catch (err) {
+      firstLineErr = err;
+    }
+    expect(firstLineValues).toEqual([]);
+    expect((firstLineErr as Error).message).toContain('line 1');
+    expect(() => parseJsonlBytes(firstLineConcat)).toThrow('line 1');
+
+    expect(() =>
+      parseJsonlBytes(enc.encode('{"a":1}\n\n{"a":2}\n'), {
+        allowBlankLines: true,
+        guard: (v) => (v as { a?: number }).a !== 2,
+      }),
+    ).toThrow('line 3');
+  });
 });

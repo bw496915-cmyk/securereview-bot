@@ -293,6 +293,17 @@ export interface CustomerAuditBuildInput {
   gsBetlog: ReadonlyMap<string, object>;
   gsPatterns: ReadonlyMap<string, object>;
   gsBuilderPlayers: ReadonlyMap<string, object>;
+  /**
+   * Source-coverage gate supplied by the audit runner. Defaults to all feeds
+   * fresh so direct callers/tests keep their existing semantics; the runner
+   * passes the actual per-feed coverage status so stale feeds cannot score.
+   */
+  coverageGate?: {
+    gsLive?: boolean;
+    gsBuilder?: boolean;
+    f402?: boolean;
+    customerPatterns?: boolean;
+  };
 }
 
 function str(v: unknown, fallback = ''): string {
@@ -458,8 +469,14 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
   const cpStale =
     Boolean(input.customerPatterns) &&
     (!Number.isFinite(cpGeneratedMs) || Date.now() - cpGeneratedMs > CUSTOMER_PATTERNS_MAX_AGE_MS);
+  const gate = {
+    gsLive: input.coverageGate?.gsLive !== false,
+    gsBuilder: input.coverageGate?.gsBuilder !== false,
+    f402: input.coverageGate?.f402 !== false,
+    customerPatterns: input.coverageGate?.customerPatterns !== false,
+  };
   // Missing snapshot ⇒ nothing to score. Stale snapshot ⇒ same (fail closed).
-  const cpScorable = Boolean(input.customerPatterns) && !cpStale;
+  const cpScorable = Boolean(input.customerPatterns) && !cpStale && gate.customerPatterns;
 
   // Customer IDs flagged inside resolved fantasy402 opposite-side flags
   const oppositeAcrossIds = new Set<string>();
@@ -554,17 +571,21 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
       reasonParts.push(reason);
     };
 
-    if (f402Alert + f402Blocked > 0 && !gsFlagged && !ppmFlagged) {
-      if (gs || ppm) {
+    if (gate.f402 && f402Alert + f402Blocked > 0 && !gsFlagged && !ppmFlagged) {
+      const cleanOnGs = gate.gsLive && Boolean(gs);
+      const cleanOnPpm = gate.gsBuilder && Boolean(ppm);
+      if (cleanOnGs || cleanOnPpm) {
         // Cross-book blind spot: ACTIVE on gsLive/gsBuilder and unflagged there, yet book risk flags on F402.
         const strong = f402Blocked > 0 || f402Alert >= 3;
-        const activeOn = [gs ? 'gsLive' : '', ppm ? 'gsBuilder' : ''].filter(Boolean).join(' & ');
+        const activeOn = [cleanOnGs ? 'gsLive' : '', cleanOnPpm ? 'gsBuilder' : '']
+          .filter(Boolean)
+          .join(' & ');
         addRule(
           'book_alert_clean_elsewhere',
           strong ? 30 : 18,
           `F402 ALERT/BLOCKED routing (${f402Alert} alert / ${f402Blocked} blocked tix), active & unflagged on ${activeOn}`,
         );
-      } else {
+      } else if (!gs && !ppm && gate.gsLive && gate.gsBuilder) {
         // Mis-scope guard: absent from gsLive/gsBuilder != proven clean on them. Track separately at context weight.
         addRule(
           'f402_alert_only_unlinked',
@@ -574,7 +595,10 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
       }
     }
 
-    const flaggedDomains = (gsFlagged ? 1 : 0) + (ppmFlagged ? 1 : 0) + (f402Flagged ? 1 : 0);
+    const flaggedDomains =
+      (gate.gsLive && gsFlagged ? 1 : 0) +
+      (gate.gsBuilder && ppmFlagged ? 1 : 0) +
+      (gate.f402 && f402Flagged ? 1 : 0);
     if (flaggedDomains >= 2) {
       addRule(
         'cross_domain_flagged',
@@ -591,18 +615,23 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
       );
     }
 
-    if (cpRing || gsRing) {
-      const combo = clvSharp || gsFlagged || ppmFlagged || f402Flagged;
+    const gsRingGated = gate.gsLive ? gsRing : '';
+    if (cpRing || gsRingGated) {
+      const combo =
+        clvSharp ||
+        (gate.gsLive && gsFlagged) ||
+        (gate.gsBuilder && ppmFlagged) ||
+        (gate.f402 && f402Flagged);
       addRule(
         'ring_cluster_member',
         14 + (combo ? 6 : 0),
-        `Ring/cluster member (${[cpRing, gsRing].filter(Boolean).join(', ')})${combo ? ' + flagged/sharp overlap' : ''}`,
+        `Ring/cluster member (${[cpRing, gsRingGated].filter(Boolean).join(', ')})${combo ? ' + flagged/sharp overlap' : ''}`,
       );
     }
 
     if (
-      (clvSharp || gsSeverity === 'high' || gsSeverity === 'medium') &&
-      (gsThrottle === 'unthrottled_sharp' || f402CrossWriter >= 2)
+      (clvSharp || (gate.gsLive && (gsSeverity === 'high' || gsSeverity === 'medium'))) &&
+      ((gate.gsLive && gsThrottle === 'unthrottled_sharp') || (gate.f402 && f402CrossWriter >= 2))
     ) {
       addRule(
         'cross_domain_unthrottled',
@@ -611,7 +640,7 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
       );
     }
 
-    if (oppositeAcrossIds.has(key) || oppositeSameIds.has(key)) {
+    if (gate.f402 && (oppositeAcrossIds.has(key) || oppositeSameIds.has(key))) {
       addRule(
         'f402_opposite_side_flags',
         oppositeAcrossIds.has(key) ? 26 : 18,
@@ -626,7 +655,7 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
       : [];
     const hasClone = f402RuleList.includes('clone_bet');
     const hasReplay = f402RuleList.includes('batch_replay');
-    if (hasClone || hasReplay) {
+    if (gate.f402 && (hasClone || hasReplay)) {
       addRule(
         'f402_clone_or_replay',
         hasClone && hasReplay ? 26 : 18,
@@ -634,7 +663,7 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
       );
     }
 
-    if (gsProfileSwitched === 'true' || gsSuppRejected >= 8 || gsRegrades >= 12) {
+    if (gate.gsLive && (gsProfileSwitched === 'true' || gsSuppRejected >= 8 || gsRegrades >= 12)) {
       addRule(
         'settlement_or_profile_anomaly',
         14,
@@ -642,7 +671,7 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
       );
     }
 
-    if (gs && gsFlagged) {
+    if (gate.gsLive && gs && gsFlagged) {
       const pts =
         gsSeverity === 'high' ? 24 : gsSeverity === 'medium' ? 16 : gsSeverity === 'low' ? 10 : 6;
       addRule(
@@ -653,7 +682,7 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
     }
 
     const ppmChannels = ppm ? str(ppm.qualificationChannels) : '';
-    if (ppmChannels.split(';').includes('ev_hunter')) {
+    if (gate.gsBuilder && ppmChannels.split(';').includes('ev_hunter')) {
       addRule(
         'ev_hunter_ppm',
         10,

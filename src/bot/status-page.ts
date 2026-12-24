@@ -326,6 +326,11 @@ interface InventoryResponse {
   intake?: InventoryRow[];
   reports?: InventoryRow;
   freshness?: InventoryFreshness;
+  artifactCoherence?: InventoryFreshness;
+  sourceCoverage?: {
+    status?: string;
+    feeds?: Array<{ id?: string; status?: string }>;
+  } | null;
   warnings?: string[];
 }
 
@@ -707,23 +712,47 @@ function renderInventory(res: FetchOutcome<InventoryResponse>): boolean {
     return res.unauthorized;
   }
   const totals = res.data.totals;
-  const fresh = res.data.freshness;
+  // `freshness`/`artifactCoherence` are rebuild-mtime checks only. Source coverage is the
+  // authority for data freshness; never label artifact coherence as "Freshness OK".
+  const fresh = res.data.artifactCoherence ?? res.data.freshness;
+  const coverage = res.data.sourceCoverage ?? null;
+  const coverageStatus = coverage?.status ?? 'not computed';
+  const coverageFeeds = Array.isArray(coverage?.feeds) ? coverage.feeds : [];
+  const feedByDirectory: Record<string, string> = {
+    gslive: 'gsLive.bets',
+    ppm: 'gsBuilder.bets',
+    fantasy402: 'fantasy402.live',
+  };
+  const directoryStatus = (row: InventoryRow): string => {
+    const feedId = feedByDirectory[row.id];
+    if (feedId) {
+      const feed = coverageFeeds.find((f) => f.id === feedId);
+      if (feed?.status) return feed.status;
+    }
+    return !row.exists ? 'missing' : 'listed';
+  };
   const allRows: InventoryRow[] = [
     ...(res.data.intake ?? []),
     ...(res.data.reports ? [res.data.reports] : []),
   ];
   if (inventoryPills) {
     const pills: DomEl[] = [];
+    pills.push(
+      makePill(
+        'Source coverage: ' + coverageStatus,
+        coverageStatus === 'fresh' ? 'success' : coverageStatus === 'stale' ? 'warn' : 'danger',
+      ),
+    );
     if (fresh) {
       const missing = !fresh.coherent && !fresh.batchUpdatedAt;
       pills.push(
         makePill(
           fresh.coherent
-            ? 'Freshness OK'
+            ? 'Artifacts rebuilt coherently'
             : missing
               ? 'Snapshot Missing'
-              : `Snapshot Stale${fresh.batchAgeSec ? ' · ' + fmtAge(fresh.batchAgeSec) : ''}`,
-          fresh.coherent ? 'success' : 'warn',
+              : `Artifact rebuild skew ${fresh.maxSkewSec}s`,
+          fresh.coherent ? 'info' : 'warn',
         ),
       );
     }
@@ -754,7 +783,7 @@ function renderInventory(res: FetchOutcome<InventoryResponse>): boolean {
         cells: [
           { text: row.label },
           { text: row.kind },
-          { text: !row.exists ? 'missing' : row.stale ? 'stale' : 'ok' },
+          { text: directoryStatus(row) },
           { text: fmtInt(row.fileCount), numeric: true },
           { text: fmtBytes(row.totalBytes), numeric: true },
           { text: row.newestFile ?? '—' },

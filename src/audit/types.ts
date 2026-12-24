@@ -1,4 +1,5 @@
 import type { AuditDomainId } from './domains.ts';
+import type { SourceCoverageReport } from './source-coverage.ts';
 
 export interface RawBet {
   id: string;
@@ -551,6 +552,7 @@ export interface AuditDomainRollup {
 export interface AuditRunSummary {
   generatedAt: string;
   dataDir: string;
+  ppmDir?: string;
   outDir: string;
   inputFiles: {
     bets: string[];
@@ -661,4 +663,6 @@ export interface AuditRunSummary {
   profilingHarvestProfiles?: number;
   domains?: AuditDomainRollup;
   issueCounts: Record<string, number>;
+  /** Source-record coverage (actual latest records), separate from artifact rebuild mtimes. */
+  sourceCoverage?: SourceCoverageReport;
 }

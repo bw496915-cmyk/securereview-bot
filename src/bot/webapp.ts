@@ -32,8 +32,13 @@ import {
   managerToolsBetHistoryUrl,
   normalizeAuditDomain,
 } from '../audit/domains.ts';
-import { computeSnapshotFreshness, detectPerDomainSnapshotSkew } from '../audit/freshness.ts';
-import { safeFileName } from '../audit/html.ts';
+import {
+  computeSnapshotFreshness,
+  detectPerDomainSnapshotSkew,
+  type DomainSnapshotSkewInput,
+  type DomainSnapshotSkewReport,
+} from '../audit/freshness.ts';
+import { safeFileName, sanitizeDisplaySourcePath } from '../audit/html.ts';
 import { buildPlatformRollup } from '../audit/platform-rollup.ts';
 import { resolveAuditPolicy, tierForScore } from '../audit/policy.ts';
 import { baseStemOf } from '../audit/profiling-data.ts';
@@ -329,6 +334,46 @@ function parseQueryEnum<T extends string>(
 
 function queryEnumError(error: string): Response {
   return json({ error }, 400);
+}
+
+/** Builds the per-domain snapshot coherence report shared by `/api/summary` and `/api/health`. */
+function buildDomainSkewReport(store: AuditBotStore): DomainSnapshotSkewReport {
+  const s = store.runSummary;
+  const p = store.ppmSummary;
+  const gsLiveTs =
+    typeof s.generatedAt === 'string' ? s.generatedAt : (store.snapshotUpdatedAt ?? null);
+  const gsBuilderTs = typeof p.generatedAt === 'string' ? p.generatedAt : gsLiveTs;
+  const f402Ts =
+    typeof store.fantasy402Summary?.asOf === 'string' ? store.fantasy402Summary.asOf : null;
+  const customerTs =
+    typeof store.customerAuditSummary?.generatedAt === 'string'
+      ? store.customerAuditSummary.generatedAt
+      : null;
+  const gsLiveSource =
+    typeof s.dataDir === 'string' && s.dataDir.trim()
+      ? sanitizeDisplaySourcePath(s.dataDir)
+      : 'gsLive batch';
+  const ppmDirRaw =
+    typeof s.ppmDir === 'string' && s.ppmDir.trim()
+      ? s.ppmDir
+      : process.env.AUDIT_GSBUILDER_DIR?.trim() || process.env.AUDIT_PPM_DIR?.trim() || 'data/ppm';
+  const gsBuilderSource = sanitizeDisplaySourcePath(ppmDirRaw);
+  const f402Source =
+    typeof store.fantasy402Summary?.source === 'string' && store.fantasy402Summary.source.trim()
+      ? store.fantasy402Summary.source.trim()
+      : 'Fantasy402 live bridge';
+  const customerSource =
+    'customer-patterns/latest.json + wagers-by-state/latest.json + fantasy402 live';
+  const domainSnapshots: DomainSnapshotSkewInput[] = [
+    { domain: 'gslive', capturedAt: gsLiveTs, source: gsLiveSource },
+    { domain: 'gsbuilder', capturedAt: gsBuilderTs, source: gsBuilderSource },
+    { domain: 'fantasy402', capturedAt: f402Ts, source: f402Source },
+    { domain: 'customeraudit', capturedAt: customerTs, source: customerSource },
+  ].filter((row) => typeof row.capturedAt === 'string' && row.capturedAt.trim() !== '');
+  return detectPerDomainSnapshotSkew(domainSnapshots, {
+    expectedDomains: ['gslive', 'gsbuilder', 'fantasy402', 'customeraudit'],
+    thresholdSec: 1800,
+  });
 }
 
 /** Strict bounded-integer query parsing: empty means default, anything non-integer/out-of-range is 400. */
@@ -1041,12 +1086,28 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     },
     '/api/health': (_req, _url) => {
       const store = options.getStore();
-      const freshness = computeSnapshotFreshness(store.outDir);
-      const dataStatus = freshness.coherent
-        ? 'fresh'
-        : freshness.batchUpdatedAt === null
-          ? 'missing'
-          : 'stale';
+      const domainSkew = buildDomainSkewReport(store);
+      const outDir =
+        typeof store.runSummary.outDir === 'string' && store.runSummary.outDir.trim()
+          ? store.runSummary.outDir
+          : store.outDir;
+      const freshness = computeSnapshotFreshness(outDir);
+      const sourceCoverage =
+        store.runSummary.sourceCoverage && typeof store.runSummary.sourceCoverage === 'object'
+          ? store.runSummary.sourceCoverage
+          : null;
+      const sourceStatus =
+        sourceCoverage && typeof (sourceCoverage as { status?: unknown }).status === 'string'
+          ? (sourceCoverage as { status: string }).status
+          : null;
+      const dataStatus: 'fresh' | 'missing' | 'stale' =
+        sourceStatus === 'fresh' || sourceStatus === 'missing' || sourceStatus === 'stale'
+          ? sourceStatus
+          : freshness.coherent
+            ? 'fresh'
+            : freshness.batchUpdatedAt === null
+              ? 'missing'
+              : 'stale';
       return json({
         ok: true,
         loadedAt: store.loadedAt,
@@ -1054,6 +1115,16 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         ppmDossiers: store.ppmSharps.length,
         stale: dataStatus !== 'fresh',
         dataStatus,
+        // Artifact mtime coherence must not mask stale source records.
+        coherent:
+          domainSkew.coherent &&
+          freshness.coherent &&
+          sourceStatus !== null &&
+          sourceStatus === 'fresh',
+        artifactCoherent: freshness.coherent,
+        artifactCoherence: freshness,
+        sourceCoverage,
+        domainSkew,
         freshness,
       });
     },
@@ -1231,24 +1302,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       const dedicatedIpLinks = store.ppmCoBetLinks.filter(
         (r) => r.ipCrossRefStatus === 'dedicated_ip_match',
       ).length;
-      const gsLiveTs =
-        typeof s.generatedAt === 'string' ? s.generatedAt : (store.snapshotUpdatedAt ?? null);
-      const gsBuilderTs = typeof p.generatedAt === 'string' ? p.generatedAt : gsLiveTs;
-      const f402Ts =
-        typeof store.fantasy402Summary?.asOf === 'string' ? store.fantasy402Summary.asOf : null;
-      const customerTs =
-        typeof store.customerAuditSummary?.generatedAt === 'string'
-          ? store.customerAuditSummary.generatedAt
-          : null;
-      const domainSkew = detectPerDomainSnapshotSkew(
-        {
-          gslive: gsLiveTs,
-          gsbuilder: gsBuilderTs,
-          fantasy402: f402Ts,
-          customerAudit: customerTs,
-        },
-        { expectedDomains: ['gslive', 'gsbuilder', 'fantasy402'], thresholdSec: 1800 },
-      );
+      const domainSkew = buildDomainSkewReport(store);
       let brandCoverage: unknown = store.customerAuditSummary?.byDomain ?? null;
       try {
         const file = Bun.file(resolve(store.outDir, 'brand_coverage.json'));
@@ -1259,13 +1313,19 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       } catch {
         // Keep summary available even if brand artifacts are mid-write.
       }
+      const artifactCoherence = computeSnapshotFreshness(
+        typeof s.outDir === 'string' && s.outDir.trim() ? s.outDir : store.outDir,
+      );
       return json({
         domainSkew,
         brandMap: allBrandMapFields(),
         brandCoverage,
         loadedAt: store.loadedAt,
         updatedAt: store.snapshotUpdatedAt,
-        freshness: computeSnapshotFreshness(typeof s.outDir === 'string' ? s.outDir : ''),
+        artifactCoherence,
+        freshness: artifactCoherence,
+        sourceCoverage:
+          s.sourceCoverage && typeof s.sourceCoverage === 'object' ? s.sourceCoverage : null,
         gsTickets: numVal(s.tickets),
         gsPlayers: numVal(s.scoredPlayers),
         gsAlerts: numVal(s.playerAlerts),
@@ -1610,11 +1670,8 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         );
       }
       const anchor = (url.searchParams.get('anchor') ?? '').trim();
-      const anchorPlayerId = (
-        url.searchParams.get('anchorPlayerId') ??
-        url.searchParams.get('playerId') ??
-        anchor
-      ).trim();
+      const anchorPlayerId = (url.searchParams.get('anchorPlayerId') ?? anchor).trim();
+      const focusPlayerId = (url.searchParams.get('playerId') ?? anchor).trim();
       const unflaggedResult = parseQueryBool(url, 'unflaggedOnly', domain === 'gslive');
       if (!unflaggedResult.ok) return queryEnumError(unflaggedResult.error);
       const unflaggedOnly = unflaggedResult.value;
@@ -1629,7 +1686,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         const result = queryLookalikes(store, {
           domain,
           ...(anchorPlayerId ? { anchorPlayerId } : {}),
-          ...(anchor ? { playerId: anchor } : {}),
+          ...(focusPlayerId ? { playerId: focusPlayerId } : {}),
           unflaggedOnly,
           minTickets,
           limit,

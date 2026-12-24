@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { loadMiniAppFixtureStore } from '../test-support/test-store.ts';
 import { callAuditTool } from './audit-tools.ts';
 import { buildDataInventory } from './data-inventory.ts';
+import { buildSourceCoverage } from './source-coverage.ts';
 
 async function withTempWorkspace(run: (root: string) => Promise<void>): Promise<void> {
   const root = await mkdtemp(join(tmpdir(), 'sr-data-inventory-'));
@@ -116,9 +117,9 @@ describe('data-inventory', () => {
       expect(report.totals.staleDirectories).toBe(1);
       expect(report.platformRollup?.ganchrow.tickets).toBe(15);
       expect(report.platformRollup?.ganchrow.legs).toBe(12);
-      expect(
-        report.warnings.some((w) => w.includes('Stale directory: gsBuilder (PPM) Intake')),
-      ).toBe(true);
+      expect(report.warnings.some((w) => w.includes('Source coverage unavailable'))).toBe(true);
+      expect(report.sourceCoverage).toBeNull();
+      expect(report.artifactCoherence).toEqual(report.freshness);
     });
   });
 
@@ -174,6 +175,99 @@ describe('data-inventory', () => {
         report.warnings.some((w) => w.includes('Stale embedded snapshot: customer-patterns.json')),
       ).toBe(true);
       expect(report.warnings.some((w) => w.includes('differs from last run dataDir'))).toBe(false);
+    });
+  });
+
+  test('sourceCoverage stays stale when artifacts are rebuilt together and ignores a newer Downloads file', async () => {
+    await withTempWorkspace(async (root) => {
+      const dataDir = join(root, 'data');
+      const reportsDir = join(root, 'reports', 'audit', 'latest');
+      const gsLiveDir = join(root, 'Downloads');
+      await mkdir(join(gsLiveDir, 'Desktop'), { recursive: true });
+      await mkdir(join(dataDir, 'fantasy402'), { recursive: true });
+      await mkdir(join(dataDir, 'gslive'), { recursive: true });
+      await mkdir(join(dataDir, 'ppm'), { recursive: true });
+      await mkdir(reportsDir, { recursive: true });
+      const nowMs = Date.parse('2026-12-24T04:36:00.000Z');
+
+      // A fresh irrelevant file (desktop.ini) and freshly rebuilt report artifacts must NOT
+      // make old source records look current.
+      const desktopIni = join(gsLiveDir, 'Desktop', 'desktop.ini');
+      await writeFile(desktopIni, 'irrelevant', 'utf8');
+      await utimes(desktopIni, nowMs / 1000, nowMs / 1000);
+      const oldBetFile = join(gsLiveDir, 'bets-all-118-log.json');
+      await writeFile(
+        oldBetFile,
+        JSON.stringify({ r: { bets: [{ logTime: '2026-12-22T01:58:30.000Z' }] } }),
+        'utf8',
+      );
+      await utimes(oldBetFile, (nowMs - 50 * 3600_000) / 1000, (nowMs - 50 * 3600_000) / 1000);
+
+      const coverage = buildSourceCoverage({
+        nowMs,
+        reportWindow: { from: '2026-12-06T02:00:00.000Z', to: '2026-12-22T01:15:00.000Z' },
+        gsLive: {
+          logTimes: ['2026-12-22T01:58:30.000Z'],
+          priceSnapshots: 0,
+          eventLogs: 0,
+          betLogs: 0,
+          activityLogs: 0,
+          systemPlayers: 0,
+          collectorBundles: 0,
+        },
+        gsBuilder: { betTimes: ['2026-12-20T21:04:57.000Z'] },
+        customerPatterns: { generatedAt: '2026-12-15T22:15:18.796Z', windowDays: 30 },
+        customerProfiles: { generatedAt: '2026-12-24T00:27:02.227Z' },
+        fantasy402: { asOf: '2026-12-24T04:32:58.000Z' },
+        wagersByState: { capturedAt: '2026-12-24T04:00:30.000Z' },
+        auditRows: [],
+        harvestRows: [],
+      });
+      expect(coverage.status).toBe('stale');
+
+      const runSummary = { sourceCoverage: coverage, dataDir: gsLiveDir };
+      for (const file of [
+        'run_summary.json',
+        'player_scores.csv',
+        'fantasy402_summary.json',
+        'customer_audit_summary.json',
+      ]) {
+        const path = join(reportsDir, file);
+        await writeFile(path, JSON.stringify(runSummary), 'utf8');
+        await utimes(path, nowMs / 1000, nowMs / 1000);
+      }
+
+      const report = await buildDataInventory({
+        rootDir: root,
+        dataDir,
+        gsLiveDir,
+        reportsDir,
+        nowMs,
+      });
+
+      // Artifact mtimes are coherent (all rewritten together), but source coverage is stale.
+      expect(report.artifactCoherence.coherent).toBe(true);
+      expect(report.freshness.coherent).toBe(true);
+      expect(report.sourceCoverage?.status).toBe('stale');
+      const gsFeed = report.sourceCoverage?.feeds.find((f) => f.id === 'gsLive.bets');
+      expect(gsFeed).toMatchObject({
+        status: 'stale',
+        latestRecordAt: '2026-12-22T01:58:30.000Z',
+        coverageSource: 'gsLive.bets.maxLogTime',
+        staleThresholdHours: 6,
+      });
+      expect(gsFeed?.windowTo).toBe('2026-12-22T01:58:30.000Z');
+      expect(gsFeed?.artifactMtime).not.toBe(desktopIni);
+      const ppmFeed = report.sourceCoverage?.feeds.find((f) => f.id === 'gsBuilder.bets');
+      expect(ppmFeed?.status).toBe('stale');
+      expect(ppmFeed?.latestRecordAt).toBe('2026-12-20T21:04:57.000Z');
+      expect(report.warnings.some((w) => w.includes('Source coverage: gsLive bets: stale'))).toBe(
+        true,
+      );
+      expect(
+        report.warnings.some((w) => w.includes('Source coverage: gsBuilder / PPM bets: stale')),
+      ).toBe(true);
+      expect(report.warnings.some((w) => w.includes('Stale directory: gsLive'))).toBe(false);
     });
   });
 

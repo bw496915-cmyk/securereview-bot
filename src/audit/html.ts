@@ -4809,6 +4809,59 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
       ].join('')
     : '';
 
+  const scov = summary.sourceCoverage;
+  const scovFeeds = scov
+    ? scov.feeds.filter(
+        (f) => f.status !== 'fresh' && !f.id.startsWith('stream.') && f.id !== 'clv',
+      )
+    : [];
+  const coverageBits: string[] = [];
+  if (scov) {
+    for (const f of scovFeeds) {
+      coverageBits.push(
+        f.label +
+          ' ' +
+          f.status +
+          (f.ageHours !== null
+            ? ' (' + f.ageHours.toFixed(1) + 'h old, window ends ' + (f.windowTo ?? 'n/a') + ')'
+            : ''),
+      );
+    }
+    if (!scov.clv.available) {
+      coverageBits.push(
+        'CLV unavailable: ' +
+          scov.clv.message +
+          ' (priceSnapshots=' +
+          scov.clv.priceSnapshots +
+          ', eventLogs=' +
+          scov.clv.eventLogs +
+          ')',
+      );
+    }
+    coverageBits.push(
+      'profiles ' +
+        scov.profiles.profilesMatched +
+        '/' +
+        scov.profiles.auditUniverse +
+        ' matched' +
+        (scov.profiles.matchRatePct !== null
+          ? ' (' + scov.profiles.matchRatePct.toFixed(1) + '%)'
+          : '') +
+        ', lifetimeNet fill ' +
+        scov.profiles.lifetimeNetNonZero +
+        '/' +
+        scov.profiles.harvestProfiles,
+    );
+  } else {
+    coverageBits.push('not computed — rerun the audit');
+  }
+  const coverageBanner =
+    '<p class="section-desc"><b>Source coverage ' +
+    htmlEscape(scov ? scov.status : 'missing') +
+    ':</b> ' +
+    htmlEscape(coverageBits.join(' · ')) +
+    ' <span class="muted">(computed from raw record timestamps, not artifact mtimes)</span></p>';
+
   return pageShell('Betting Integrity & Pricing Audit', topbar, [
     '<header class="hero">',
     '<div class="hero-top">' +
@@ -4837,6 +4890,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
       '<a class="btn-ghost" href="/brand/showcase">Brand Spec</a>' +
       '</div></div>',
     '<div class="hero-domains">' + heroDomainCards + '</div>',
+    coverageBanner,
     '<details class="exports-drawer">' +
       '<summary>Raw CSV &amp; JSON Artifacts (' +
       csvFiles.length +
@@ -7078,7 +7132,15 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
 
     '<section id="clv"><h2>CLV and price movement</h2>',
     clvReport && clvReport.summary.snapshots === 0
-      ? '<p class="section-desc"><b>CLV unavailable:</b> no price snapshots were supplied. Add <code>price-snapshots.json</code> (or event logs, from which snapshots can be derived) to populate closing-line CLV and coverage. The table below is an opening-to-accepted price-movement proxy, not closing-line CLV.</p>'
+      ? '<p class="section-desc"><b>CLV unavailable:</b> no price snapshots / event logs were supplied' +
+        (scov
+          ? ' (priceSnapshots=' +
+            scov.clv.priceSnapshots +
+            ', eventLogs=' +
+            scov.clv.eventLogs +
+            '; zero coverage is not zero CLV)'
+          : '') +
+        '. Add <code>price-snapshots.json</code> or event logs to populate closing-line CLV. The table below is an opening-to-accepted price-movement proxy, not closing-line CLV.</p>'
       : '<p class="muted">' +
         (clvReport
           ? 'Price snapshots: ' +

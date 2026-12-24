@@ -3,6 +3,7 @@ import { extname, join, relative, resolve } from 'node:path';
 
 import { computeSnapshotFreshness, type SnapshotFreshness } from './freshness.ts';
 import { type BuckeyePlatformRollup, buildPlatformRollup } from './platform-rollup.ts';
+import type { SourceCoverageReport } from './source-coverage.ts';
 
 export type InventoryDirectoryKind = 'intake' | 'reports';
 
@@ -52,6 +53,11 @@ export interface DataInventoryReport {
   readonly totals: DataInventoryTotals;
   readonly intake: DirectoryInventoryRow[];
   readonly reports: DirectoryInventoryRow;
+  /** Artifact mtimes only: detects mixed rebuilds. NOT source freshness. */
+  readonly artifactCoherence: SnapshotFreshness;
+  /** Source-record coverage computed during the audit run (latest actual records). */
+  readonly sourceCoverage: SourceCoverageReport | null;
+  /** @deprecated alias of artifactCoherence; do not use as source freshness. */
   readonly freshness: SnapshotFreshness;
   readonly platformRollup: BuckeyePlatformRollup | null;
   readonly warnings: string[];
@@ -325,9 +331,6 @@ export async function buildDataInventory(
       warnings.push(`Missing directory: ${row.label} (${row.path})`);
     } else if (row.fileCount === 0) {
       warnings.push(`Empty directory: ${row.label} (${row.path})`);
-    } else if (row.stale && row.ageSec !== null) {
-      const ageHours = (row.ageSec / 3600).toFixed(1);
-      warnings.push(`Stale directory: ${row.label} (newest file ${ageHours}h old)`);
     }
   }
   const runSummaryDataDir =
@@ -346,8 +349,21 @@ export async function buildDataInventory(
   if (!freshness.coherent) {
     warnings.push(
       freshness.batchUpdatedAt === null
-        ? 'Report snapshot freshness is incoherent: run_summary.json is missing'
-        : `Report snapshot freshness is incoherent: max skew ${freshness.maxSkewSec}s exceeds ${freshness.thresholdSec}s or snapshot is older than ${freshness.thresholdSec}s`,
+        ? 'Artifact rebuild coherence: run_summary.json is missing'
+        : `Artifact rebuild coherence: max skew ${freshness.maxSkewSec}s exceeds ${freshness.thresholdSec}s or the batch was built more than ${freshness.thresholdSec}s ago — this measures rebuild mtimes only, not source data freshness`,
+    );
+  }
+
+  const sourceCoverageCandidate = summary?.sourceCoverage;
+  const sourceCoverage =
+    isPlainRecord(sourceCoverageCandidate) && Array.isArray(sourceCoverageCandidate.feeds)
+      ? (sourceCoverageCandidate as unknown as SourceCoverageReport)
+      : null;
+  if (sourceCoverage) {
+    for (const warning of sourceCoverage.warnings) warnings.push(`Source coverage: ${warning}`);
+  } else {
+    warnings.push(
+      'Source coverage unavailable: run_summary.json has no sourceCoverage; rerun the audit to compute it from raw records',
     );
   }
 
@@ -366,6 +382,8 @@ export async function buildDataInventory(
     },
     intake,
     reports,
+    artifactCoherence: freshness,
+    sourceCoverage,
     freshness,
     platformRollup,
     warnings,

@@ -1,3 +1,6 @@
+import { readdir, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+
 import { buildBetlogMetaReport } from './betlog-meta.ts';
 import { runDeterministicAudits } from './checks.ts';
 import { buildClvReport, buildPriceMovementProxy } from './clv.ts';
@@ -26,6 +29,7 @@ import { buildPpmReport, loadPpmLegs } from './ppm.ts';
 import { runPatternPredictions, runSnapshotPredictions } from './predictor.ts';
 import {
   fingerprintProfilingSources,
+  harvestCachePath,
   readCachedHarvest,
   resolveProfilingPaths,
 } from './profiling-data.ts';
@@ -36,6 +40,7 @@ import { runReplay } from './replay.ts';
 import { type AuditOutputs, writeAuditOutputs } from './report.ts';
 import { isScorableTicket, scoreMarketSegments, scorePlayers } from './scoring.ts';
 import { runSettlementOracle } from './settlement-oracle.ts';
+import { buildSourceCoverage, withProfileCoverage } from './source-coverage.ts';
 import { buildPlayerStatistics } from './statistics.ts';
 import { reconcileSummaryReport } from './summary-reconciliation.ts';
 import type { AuditOptions, AuditRunSummary, NormalizedTicket } from './types.ts';
@@ -46,6 +51,37 @@ function within(value: number | null, from?: number, to?: number): boolean {
   if (from !== undefined && value < from) return false;
   if (to !== undefined && value > to) return false;
   return true;
+}
+
+async function fileMtimeIso(path: string): Promise<string | null> {
+  try {
+    const info = await stat(path);
+    return info.isFile() ? info.mtime.toISOString() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function fantasy402BundleMtimeIso(dir: string | undefined): Promise<string | null> {
+  if (!dir) return null;
+  const liveBundle = await fileMtimeIso(join(dir, 'live-bundle.json'));
+  if (liveBundle) return liveBundle;
+  const files = await readdir(dir).catch(() => [] as string[]);
+  const bundles = files
+    .filter((name) => /^(?:fantasy402|f402)-bundle-.*\.json$/i.test(name))
+    .sort((a, b) => a.localeCompare(b));
+  for (let i = bundles.length - 1; i >= 0; i -= 1) {
+    const mtime = await fileMtimeIso(join(dir, bundles[i]!));
+    if (mtime) return mtime;
+  }
+  return null;
+}
+
+function parseWagerInsertedAtMs(value: string): number | null {
+  const text = value.trim();
+  if (!text) return null;
+  const ms = Date.parse(text.replace(' ', 'T'));
+  return Number.isFinite(ms) ? ms : null;
 }
 
 function ticketInWindow(ticket: NormalizedTicket, from?: number, to?: number): boolean {
@@ -201,6 +237,108 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
   const customerAuditCaches = options.fantasy402Dir
     ? await loadCustomerAuditCaches(options.fantasy402Dir)
     : { customerPatterns: null, wagersByState: null };
+  const cachedHarvest = await readCachedHarvest(options.outDir).catch(() => null);
+  const windowTimes = minMaxTime(tickets);
+  let f402WindowFromMs: number | null = null;
+  let f402WindowToMs: number | null = null;
+  for (const wager of fantasy402Report.wagers) {
+    const ms = parseWagerInsertedAtMs(wager.insertedAt);
+    if (ms === null) continue;
+    if (f402WindowFromMs === null || ms < f402WindowFromMs) f402WindowFromMs = ms;
+    if (f402WindowToMs === null || ms > f402WindowToMs) f402WindowToMs = ms;
+  }
+  const wbsWindowRaw =
+    customerAuditCaches.wagersByState?.window &&
+    typeof customerAuditCaches.wagersByState.window === 'object'
+      ? (customerAuditCaches.wagersByState.window as Record<string, unknown>)
+      : null;
+  const wbsWindowFrom =
+    typeof wbsWindowRaw?.observedStart === 'string'
+      ? wbsWindowRaw.observedStart
+      : typeof wbsWindowRaw?.from === 'string'
+        ? wbsWindowRaw.from
+        : null;
+  const wbsWindowTo =
+    typeof wbsWindowRaw?.observedEnd === 'string'
+      ? wbsWindowRaw.observedEnd
+      : typeof wbsWindowRaw?.to === 'string'
+        ? wbsWindowRaw.to
+        : null;
+  const [cpMtime, profilesMtime, f402Mtime, wbsMtime] = await Promise.all([
+    options.fantasy402Dir
+      ? fileMtimeIso(join(options.fantasy402Dir, 'customer-patterns.json'))
+      : null,
+    fileMtimeIso(harvestCachePath(options.outDir)),
+    fantasy402BundleMtimeIso(options.fantasy402Dir),
+    options.fantasy402Dir
+      ? fileMtimeIso(join(options.fantasy402Dir, 'wagers-by-state.json'))
+      : null,
+  ]);
+  const coverageBase = buildSourceCoverage({
+    reportWindow: windowTimes,
+    gsLive: {
+      logTimes: loaded.rawBets.map((bet) => bet.logTime),
+      priceSnapshots: loaded.priceSnapshots.length,
+      eventLogs: Object.keys(loaded.eventLogs).length,
+      betLogs: Object.keys(loaded.betLogs).length,
+      activityLogs: loaded.activityLog.length,
+      systemPlayers: loaded.systemPlayers.length,
+      collectorBundles: loaded.files.bundles.length,
+      artifactMtime: loaded.betFileStats.reduce<string | null>(
+        (latest, file) => (latest === null || file.modifiedAt > latest ? file.modifiedAt : latest),
+        null,
+      ),
+    },
+    gsBuilder: {
+      betTimes: ppmLoaded.legs.map((leg) => leg.betTime),
+      artifactMtime: ppmLoaded.artifactMtime ?? null,
+    },
+    customerPatterns: customerAuditCaches.customerPatterns
+      ? {
+          generatedAt: customerAuditCaches.customerPatterns.generatedAt,
+          windowDays: customerAuditCaches.customerPatterns.windowDays,
+          artifactMtime: cpMtime,
+        }
+      : null,
+    customerProfiles: cachedHarvest
+      ? {
+          generatedAt: cachedHarvest.generatedAt,
+          rows: cachedHarvest.rows,
+          artifactMtime: profilesMtime,
+        }
+      : null,
+    fantasy402: {
+      asOf: fantasy402Report.summary.asOf,
+      source: fantasy402Report.summary.source,
+      artifactMtime: f402Mtime,
+      windowFrom: f402WindowFromMs !== null ? new Date(f402WindowFromMs).toISOString() : null,
+      windowTo: f402WindowToMs !== null ? new Date(f402WindowToMs).toISOString() : null,
+    },
+    wagersByState: customerAuditCaches.wagersByState
+      ? {
+          capturedAt:
+            typeof customerAuditCaches.wagersByState.capturedAt === 'string'
+              ? customerAuditCaches.wagersByState.capturedAt
+              : null,
+          artifactMtime: wbsMtime,
+          windowFrom: wbsWindowFrom,
+          windowTo: wbsWindowTo,
+        }
+      : null,
+    harvestRows: cachedHarvest?.rows ?? [],
+    auditRows: [],
+  });
+  const feedUsable = (id: string): boolean => {
+    const feed = coverageBase.feeds.find((f) => f.id === id);
+    // A feed that is fresh but ends before the report window does not cover the claim.
+    return Boolean(feed && feed.status === 'fresh' && feed.coversReportWindow !== false);
+  };
+  const coverageGate = {
+    gsLive: feedUsable('gsLive.bets'),
+    gsBuilder: feedUsable('gsBuilder.bets'),
+    f402: feedUsable('fantasy402.live'),
+    customerPatterns: feedUsable('customerPatterns'),
+  };
   const customerAuditReport = buildCustomerAuditReport({
     customerPatterns: customerAuditCaches.customerPatterns,
     wagersByState: customerAuditCaches.wagersByState,
@@ -209,7 +347,13 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     gsBetlog: new Map(betlogMetaReport.players.map((p) => [p.playerId.toUpperCase(), p])),
     gsPatterns: new Map(playerPatterns.map((p) => [p.playerId.toUpperCase(), p])),
     gsBuilderPlayers: new Map((ppmReport?.players ?? []).map((p) => [p.playerId.toUpperCase(), p])),
+    coverageGate,
   });
+  const sourceCoverage = withProfileCoverage(
+    coverageBase,
+    customerAuditReport.rows,
+    cachedHarvest?.rows ?? [],
+  );
   const fromLabel = options.from
     ? new Date(options.from * 1000).toISOString().slice(0, 16)
     : 'start';
@@ -235,7 +379,6 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     options.from ?? null,
     options.to ?? null,
   ).catch(() => '');
-  const cachedHarvest = await readCachedHarvest(options.outDir).catch(() => null);
   const profilingDataset = buildProfilingDataset({
     gsTickets: tickets,
     ppmLegs: ppmLoaded.legs,
@@ -253,15 +396,14 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
       : null,
     fingerprint: profilingFingerprint,
     window: {
-      fromSec: options.from ?? null,
-      toSec: options.to ?? null,
-      fromIso: options.from ? new Date(options.from * 1000).toISOString() : null,
-      toIso: options.to ? new Date(options.to * 1000).toISOString() : null,
+      fromSec: windowTimes.from ? Math.floor(Date.parse(windowTimes.from) / 1000) : null,
+      toSec: windowTimes.to ? Math.floor(Date.parse(windowTimes.to) / 1000) : null,
+      fromIso: windowTimes.from,
+      toIso: windowTimes.to,
     },
   });
   const profilingReport = buildProfilingReport(profilingDataset);
   const dossierCount = playerScores.filter((score) => score.severity !== 'none').length;
-  const windowTimes = minMaxTime(tickets);
 
   const issueCounts: Record<string, number> = {};
   for (const item of issues) issueCounts[item.code] = (issueCounts[item.code] ?? 0) + 1;
@@ -269,6 +411,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
   const summary: AuditRunSummary = {
     generatedAt: new Date().toISOString(),
     dataDir: options.dataDir,
+    ppmDir: gsBuilderDir,
     outDir: options.outDir,
     inputFiles: {
       bets: loaded.files.bets,
@@ -430,6 +573,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
       options,
     }),
     issueCounts,
+    sourceCoverage,
   };
 
   const outputs: AuditOutputs = {

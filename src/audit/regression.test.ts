@@ -369,6 +369,9 @@ describe('integrated audit run', () => {
     const outputs = await runAudit(options);
     expect(outputs.summary.tickets).toBe(20);
     expect(outputs.summary.analysisFrom).toBe('2026-12-13T05:00:00.000Z');
+    expect(outputs.profilingReport?.summary.window.fromIso).toBe('2026-12-13T05:00:00.000Z');
+    expect(outputs.profilingReport?.summary.window.toIso).not.toBeNull();
+    expect(outputs.summary.sourceCoverage?.status).toBeDefined();
   });
 });
 

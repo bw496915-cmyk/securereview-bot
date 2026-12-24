@@ -53,24 +53,133 @@ export interface JsonlWriteReceipt {
 
 const NEWLINE = 0x0a;
 const EMPTY_BYTES = new Uint8Array(0);
-const NL_NL = new Uint8Array([10, 10]);
-const NL_CR_NL = new Uint8Array([10, 13, 10]);
 const BLANK_LINE_ERROR = 'Blank JSONL line encountered (set allowBlankLines to skip blank lines)';
 
 function isAsciiJsonlWs(code: number): boolean {
   return code === 10 || code === 13 || code === 32 || code === 9;
 }
 
-function hasBlankLineInBytes(bytes: Uint8Array, limit: number, stripBom = true): boolean {
-  let start = 0;
-  if (stripBom && limit >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
-    start = 3;
+function hasBlankOrWhitespaceLine(bytes: Uint8Array, start: number, end: number): boolean {
+  let pos = start;
+  if (pos + 3 <= end && bytes[pos] === 0xef && bytes[pos + 1] === 0xbb && bytes[pos + 2] === 0xbf) {
+    pos += 3;
   }
-  if (start >= limit) return false;
-  if (bytes[start] === 10) return true;
-  if (start + 1 < limit && bytes[start] === 13 && bytes[start + 1] === 10) return true;
-  const view = Buffer.from(bytes.buffer, bytes.byteOffset + start, limit - start);
-  return view.includes(NL_NL) || view.includes(NL_CR_NL);
+  while (pos < end) {
+    const nl = bytes.indexOf(NEWLINE, pos);
+    const lineEnd = nl >= 0 && nl < end ? nl : end;
+    let hasContent = false;
+    for (let i = pos; i < lineEnd; i += 1) {
+      if (!isAsciiJsonlWs(bytes[i]!)) {
+        hasContent = true;
+        break;
+      }
+    }
+    if (!hasContent) return true;
+    if (nl < 0 || nl >= end) break;
+    pos = nl + 1;
+  }
+  return false;
+}
+
+interface JsonlParseState {
+  lineNo: number;
+  count: number;
+}
+
+function lineCountInRange(bytes: Uint8Array, start: number, end: number): number {
+  let lines = 0;
+  let pos = start;
+  while (pos < end) {
+    const nl = bytes.indexOf(NEWLINE, pos);
+    lines++;
+    if (nl < 0 || nl >= end) break;
+    pos = nl + 1;
+  }
+  return lines;
+}
+
+function checkJsonlRecord(
+  parsed: unknown,
+  options: JsonlReadOptions,
+  state: JsonlParseState,
+): void {
+  if (options.guard && !options.guard(parsed)) {
+    throw new Error(
+      `JSONL line ${state.lineNo} failed record guard${options.guardName ? ` (${options.guardName})` : ''}`,
+    );
+  }
+  state.count++;
+  if (options.maxRecords !== undefined && state.count > options.maxRecords) {
+    throw new Error(
+      `JSONL record count exceeds maxRecords=${options.maxRecords} (stopped at line ${state.lineNo})`,
+    );
+  }
+}
+
+/** Line-by-line strict path: enforces one physical JSONL line per record and exact line numbers. */
+function* parseJsonlPhysicalLines(
+  bytes: Uint8Array,
+  start: number,
+  end: number,
+  options: JsonlReadOptions,
+  state: JsonlParseState,
+  parseChunk: JsonlChunkParser,
+): Generator<unknown> {
+  const allowBlankLines = options.allowBlankLines ?? false;
+  let pos = start;
+  while (pos < end) {
+    const nl = bytes.indexOf(NEWLINE, pos);
+    const lineEnd = nl >= 0 && nl < end ? nl + 1 : end;
+    const res = parseChunk(bytes, pos, lineEnd);
+    state.lineNo++;
+    if (res.error) {
+      throw new Error(`Invalid JSON on JSONL line ${state.lineNo}`, { cause: res.error });
+    }
+    if (!res.done) {
+      throw new Error(`Invalid JSON on JSONL line ${state.lineNo}`, {
+        cause: new SyntaxError('Incomplete JSONL record'),
+      });
+    }
+    if (res.values.length === 0) {
+      if (!allowBlankLines) throw new Error(BLANK_LINE_ERROR);
+    } else if (res.values.length === 1) {
+      const parsed = res.values[0];
+      checkJsonlRecord(parsed, options, state);
+      yield parsed;
+    } else {
+      throw new Error(`Invalid JSON on JSONL line ${state.lineNo}`, {
+        cause: new SyntaxError('Multiple JSON values on one JSONL line'),
+      });
+    }
+    pos = lineEnd;
+  }
+}
+
+/**
+ * Batch-validate complete lines with the configured chunk parser first for the common well-formed
+ * case, then fall back to physical line-by-line parsing so corrupt, blank, or multi-value lines
+ * never emit a partial record and errors report the exact physical line number.
+ */
+function* parseJsonlSegment(
+  bytes: Uint8Array,
+  end: number,
+  options: JsonlReadOptions,
+  state: JsonlParseState,
+  parseChunk: JsonlChunkParser,
+): Generator<unknown> {
+  const res = parseChunk(bytes, 0, end);
+  if (!res.error && res.done) {
+    const lines = lineCountInRange(bytes, 0, end);
+    if (res.values.length === lines && !hasBlankOrWhitespaceLine(bytes, 0, end)) {
+      for (const parsed of res.values) {
+        state.lineNo++;
+        checkJsonlRecord(parsed, options, state);
+        yield parsed;
+      }
+      return;
+    }
+  }
+  yield* parseJsonlPhysicalLines(bytes, 0, end, options, state, parseChunk);
 }
 
 /**
@@ -194,56 +303,8 @@ export async function* readJsonlFromStream(
   const parseChunk = options.chunkParser ?? defaultJsonlChunkParser;
   const strictUtf8 = options.strictUtf8 ?? true;
   const decoder = strictUtf8 ? new TextDecoder('utf-8', { fatal: true }) : null;
-  const allowBlankLines = options.allowBlankLines ?? false;
-  const maxRecords = options.maxRecords;
   let buf: Uint8Array<ArrayBufferLike> = EMPTY_BYTES;
-  let lineNo = 0;
-  let count = 0;
-  let isFirstSegment = true;
-
-  function* parseSlice(slice: Uint8Array, end: number, isFinal: boolean): Generator<unknown> {
-    const res = parseChunk(slice, 0, end);
-    if (!allowBlankLines) {
-      let prefixEnd = end;
-      if (res.error || !res.done) {
-        let p = res.read;
-        while (p < end && isAsciiJsonlWs(slice[p]!)) p++;
-        prefixEnd = p;
-      }
-      if (hasBlankLineInBytes(slice, prefixEnd, isFirstSegment)) {
-        throw new Error(BLANK_LINE_ERROR);
-      }
-    }
-    isFirstSegment = false;
-    for (const parsed of res.values) {
-      lineNo++;
-      if (options.guard && !options.guard(parsed)) {
-        throw new Error(
-          `JSONL line ${lineNo} failed record guard${options.guardName ? ` (${options.guardName})` : ''}`,
-        );
-      }
-      count++;
-      if (maxRecords !== undefined && count > maxRecords) {
-        throw new Error(
-          `JSONL record count exceeds maxRecords=${maxRecords} (stopped at line ${lineNo})`,
-        );
-      }
-      yield parsed;
-    }
-    if (res.error) {
-      throw new Error(`Invalid JSON on JSONL line ${lineNo + 1}`, { cause: res.error });
-    }
-    if (!res.done) {
-      throw new Error(`Invalid JSON on JSONL line ${lineNo + 1}`, {
-        cause: new SyntaxError('Incomplete JSONL record'),
-      });
-    }
-    if (isFinal && res.values.length === 0) {
-      throw new Error(`Invalid JSON on JSONL line ${lineNo + 1}`, {
-        cause: new SyntaxError('Unexpected end of JSON input'),
-      });
-    }
-  }
+  const state: JsonlParseState = { lineNo: 0, count: 0 };
 
   for await (const chunk of stream) {
     if (chunk.byteLength === 0) continue;
@@ -251,7 +312,9 @@ export async function* readJsonlFromStream(
       try {
         decoder.decode(chunk, { stream: true });
       } catch (err) {
-        throw new Error(`Invalid UTF-8 in JSONL stream near line ${lineNo + 1}`, { cause: err });
+        throw new Error(`Invalid UTF-8 in JSONL stream near line ${state.lineNo + 1}`, {
+          cause: err,
+        });
       }
     }
     if (buf.byteLength === 0) {
@@ -265,7 +328,7 @@ export async function* readJsonlFromStream(
     const lastNl = buf.lastIndexOf(NEWLINE);
     if (lastNl === -1) continue;
     const end = lastNl + 1;
-    yield* parseSlice(buf, end, false);
+    yield* parseJsonlSegment(buf, end, options, state, parseChunk);
     // Advance past the consumed '\n' (not res.read, which stops before '\n' in Bun 1.5).
     buf = end === buf.byteLength ? EMPTY_BYTES : buf.subarray(end);
   }
@@ -291,7 +354,7 @@ export async function* readJsonlFromStream(
       const eof = new Uint8Array(buf.byteLength + 1);
       eof.set(buf, 0);
       eof[buf.byteLength] = NEWLINE;
-      yield* parseSlice(eof, eof.byteLength, true);
+      yield* parseJsonlSegment(eof, eof.byteLength, options, state, parseChunk);
     }
   }
 }
@@ -317,42 +380,12 @@ export function parseJsonlBytes<T = unknown>(
       throw new Error('Invalid UTF-8 in JSONL buffer', { cause: err });
     }
   }
-  const res = parseChunk(bytes, start, end);
-  const allowBlankLines = options.allowBlankLines ?? false;
-  if (!allowBlankLines) {
-    let prefixEnd = view.byteLength;
-    if (res.error || !res.done) {
-      let p = Math.max(0, res.read - start);
-      while (p < view.byteLength && isAsciiJsonlWs(view[p]!)) p++;
-      prefixEnd = p;
-    }
-    if (hasBlankLineInBytes(view, prefixEnd)) {
-      throw new Error(BLANK_LINE_ERROR);
-    }
+  const state: JsonlParseState = { lineNo: 0, count: 0 };
+  const out: T[] = [];
+  for (const value of parseJsonlSegment(view, view.byteLength, options, state, parseChunk)) {
+    out.push(value as T);
   }
-  const maxRecords = options.maxRecords;
-  for (let i = 0; i < res.values.length; i++) {
-    const lineNo = i + 1;
-    if (options.guard && !options.guard(res.values[i])) {
-      throw new Error(
-        `JSONL line ${lineNo} failed record guard${options.guardName ? ` (${options.guardName})` : ''}`,
-      );
-    }
-    if (maxRecords !== undefined && lineNo > maxRecords) {
-      throw new Error(
-        `JSONL record count exceeds maxRecords=${maxRecords} (stopped at line ${lineNo})`,
-      );
-    }
-  }
-  if (res.error) {
-    throw new Error(`Invalid JSON on JSONL line ${res.values.length + 1}`, { cause: res.error });
-  }
-  if (!res.done) {
-    throw new Error(`Invalid JSON on JSONL line ${res.values.length + 1}`, {
-      cause: new SyntaxError('Incomplete or invalid JSONL record at end of input'),
-    });
-  }
-  return res.values as T[];
+  return out;
 }
 
 export async function* readJsonl(

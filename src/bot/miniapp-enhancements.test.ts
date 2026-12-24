@@ -84,6 +84,9 @@ describe('Mini App auth bootstrap, live UI and domain skew', () => {
     expect(html).toContain('live-pill');
     expect(html).toContain('new WebSocket');
     expect(html).toContain('renderFreshness');
+    expect(html).toContain('Source coverage');
+    expect(html).toContain('sourceCoverage');
+    expect(html).toContain('artifactCoherence');
     expect((await handler(new Request('http://localhost/api/summary'))).status).toBe(401);
     expect(
       (
@@ -103,7 +106,12 @@ describe('Mini App auth bootstrap, live UI and domain skew', () => {
     const body = (await res.json()) as {
       domainSkew?: { expectedDomains: string[]; domains: unknown[] };
     };
-    expect(body.domainSkew?.expectedDomains).toEqual(['gslive', 'gsbuilder', 'fantasy402']);
+    expect(body.domainSkew?.expectedDomains).toEqual([
+      'gslive',
+      'gsbuilder',
+      'fantasy402',
+      'customeraudit',
+    ]);
     expect(Array.isArray(body.domainSkew?.domains)).toBe(true);
   });
 

@@ -343,6 +343,51 @@ describe('customer-audit rule engine', () => {
     expect(warnings).toContain('scoring are suppressed until a fresh snapshot is loaded');
   });
 
+  test('coverageGate suppresses feed-derived scoring even when the snapshot itself is fresh', () => {
+    const freshGen = new Date().toISOString();
+    const cp: CustomerPatternsCache = {
+      generatedAt: freshGen,
+      uploadedAt: freshGen,
+      windowDays: 30,
+      rowCount: 1,
+      rows: [
+        {
+          customerId: 'GATED1',
+          agentId: 'MA1',
+          styles: ['closing_line_sharp'],
+          sharpAxisScore: 88,
+          clvBps: 450,
+          ringClusterId: 'ring-gated',
+        },
+      ],
+    };
+    const report = buildCustomerAuditReport(
+      baseInput({
+        customerPatterns: cp,
+        gsBetlog: new Map([
+          [
+            'GATED1',
+            {
+              throttleStatus: 'unthrottled_sharp',
+              profileSwitched: true,
+              suppRejectedLegs: 0,
+              regradeClawbackLegs: 0,
+              ringClusterId: 'gs-ring-gated',
+            },
+          ],
+        ]),
+        coverageGate: { gsLive: false, gsBuilder: false, f402: false, customerPatterns: false },
+      }),
+    );
+    const row = report.rows.find((r) => r.customerId === 'GATED1')!;
+    const rules = row.rules.split(';');
+    expect(rules).not.toContain('closing_line_sharp');
+    expect(rules).not.toContain('ring_cluster_member');
+    expect(rules).not.toContain('cross_domain_unthrottled');
+    expect(rules).not.toContain('settlement_or_profile_anomaly');
+    expect(report.summary.customerPatternsStale).toBe(false);
+  });
+
   test('wagers-by-state quality notes are surfaced as review context, not proven misgrades', () => {
     const report = buildCustomerAuditReport(
       baseInput({

@@ -879,13 +879,16 @@ export async function loadPpmLegs(ppmDir: string | undefined): Promise<{
   legs: PpmLeg[];
   files: number;
   officialReport: PpmOfficialReportSnapshot | null;
+  artifactMtime: string | null;
 }> {
-  if (!ppmDir) return { legs: [], files: 0, officialReport: null };
+  if (!ppmDir) return { legs: [], files: 0, officialReport: null, artifactMtime: null };
   try {
     const info = await stat(ppmDir);
-    if (!info.isDirectory()) return { legs: [], files: 0, officialReport: null };
+    if (!info.isDirectory()) {
+      return { legs: [], files: 0, officialReport: null, artifactMtime: null };
+    }
   } catch {
-    return { legs: [], files: 0, officialReport: null };
+    return { legs: [], files: 0, officialReport: null, artifactMtime: null };
   }
   const entries = await readdir(ppmDir, { withFileTypes: true });
   const fileNames = entries.filter((entry) => entry.isFile()).map((entry) => entry.name);
@@ -896,6 +899,17 @@ export async function loadPpmLegs(ppmDir: string | undefined): Promise<{
     .filter((name) => /^ppm-bets-.*\.csv$/i.test(name))
     .sort((a, b) => a.localeCompare(b));
   const allBetCsvs = [...baseBetCsvs, ...extendedBetCsvs];
+  const betFileStats = await Promise.all(
+    allBetCsvs.map(async (file) => stat(join(ppmDir, file)).catch(() => null)),
+  );
+  const artifactMtime =
+    betFileStats
+      .filter((info): info is NonNullable<typeof info> => info !== null)
+      .reduce<string | null>(
+        (latest, info) =>
+          latest === null || info.mtime.toISOString() > latest ? info.mtime.toISOString() : latest,
+        null,
+      ) ?? null;
 
   const byId = new Map<string, PpmLeg>();
   const betCsvTexts = await Promise.all(
@@ -929,7 +943,12 @@ export async function loadPpmLegs(ppmDir: string | undefined): Promise<{
   });
   const officialReport = parseOfficialReports(playersCsv, eventsCsv, summaryCsv, openBetsCsv);
 
-  return { legs: [...byId.values()], files: allBetCsvs.length, officialReport };
+  return {
+    legs: [...byId.values()],
+    files: allBetCsvs.length,
+    officialReport,
+    artifactMtime,
+  };
 }
 
 function topKey(map: Map<string, number>, fallback = 'UNKNOWN'): string {

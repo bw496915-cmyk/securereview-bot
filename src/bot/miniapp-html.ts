@@ -545,26 +545,48 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
     const el = document.getElementById('ov-freshness');
     if (!el) return;
     const sk = d && d.domainSkew;
-    const fr = d && d.freshness;
-    if (!sk && !fr) { el.innerHTML = ''; return; }
-    const bad = Boolean((sk && sk.skewed) || (fr && fr.coherent === false));
+    const sc = d && d.sourceCoverage;
+    const fr = d && (d.artifactCoherence || d.freshness);
+    if (!sk && !fr && !sc) { el.innerHTML = ''; return; }
+    const bad = Boolean(sc && sc.status && sc.status !== 'fresh');
     const bits = [];
-    if (sk && sk.skewed) {
-      bits.push('⚠️ <b>Snapshot skew detected</b> — max spread <b>' + fmtDelta(sk.maxSkewSec) + '</b>' +
-        ((sk.missingDomains && sk.missingDomains.length) ? ' · missing: ' + esc(sk.missingDomains.join(', ')) : '') +
-        ((sk.invalidDomains && sk.invalidDomains.length) ? ' · invalid: ' + esc(sk.invalidDomains.join(', ')) : ''));
-    } else if (sk) {
-      bits.push('✓ <b>Per-domain snapshots aligned</b> — max spread ' + fmtDelta(sk.maxSkewSec));
+    const fmtAgeH = function (h) { if (h === null || h === undefined) return 'n/a'; return h >= 48 ? (h / 24).toFixed(1) + 'd' : Number(h).toFixed(1) + 'h'; };
+    if (sc) {
+      if (sc.status === 'fresh') bits.push('✓ <b>Source coverage fresh</b>');
+      else bits.push('⚠️ <b>Source coverage ' + esc(sc.status || 'unknown') + '</b> — inputs do not cover now');
+      const feeds = Array.isArray(sc.feeds) ? sc.feeds.filter(function (f) { return f && f.status !== 'fresh' && String(f.id || '').indexOf('stream.') !== 0 && f.id !== 'clv'; }) : [];
+      feeds.forEach(function (f) {
+        bits.push('<b>' + esc(f.label || f.id) + '</b> ' + esc(f.status || 'missing') + (f.ageHours !== null && f.ageHours !== undefined ? ' · ' + fmtAgeH(f.ageHours) + ' old' : '') + (f.windowTo ? ' · window ends ' + esc(String(f.windowTo).slice(0, 16).replace('T', ' ')) + 'Z' : ''));
+      });
+      if (sc.clv && sc.clv.available === false) bits.push('CLV unavailable: ' + esc(sc.clv.message || 'no price snapshots / event logs') + ' · priceSnapshots=' + esc(String(sc.clv.priceSnapshots)) + ' · eventLogs=' + esc(String(sc.clv.eventLogs)));
+      const p = sc.profiles;
+      if (p) bits.push('Profiles ' + esc(String(p.profilesMatched)) + '/' + esc(String(p.auditUniverse)) + (p.matchRatePct !== null && p.matchRatePct !== undefined ? ' (' + esc(String(p.matchRatePct)) + '%)' : '') + ' · lifetimeNet ' + esc(String(p.lifetimeNetNonZero)) + '/' + esc(String(p.harvestProfiles)) + ' · lifetimeVolume ' + esc(String(p.lifetimeVolumeNonZero)) + '/' + esc(String(p.harvestProfiles)) + ' · CLV fill ' + esc(String(p.measuredClvBpsNonZero)) + '/' + esc(String(p.harvestProfiles)));
+      const ms = sc.missingStreams && Array.isArray(sc.missingStreams.missing) ? sc.missingStreams.missing : [];
+      if (ms.length) bits.push('Missing streams: ' + esc(ms.join(', ')));
+    } else {
+      bits.push('Source coverage not computed — rerun the audit');
     }
-    if (fr && fr.coherent === false && !(sk && sk.skewed)) {
-      bits.push('⚠️ Snapshot file spread <b>' + fmtDelta(fr.maxSkewSec) + '</b> exceeds threshold');
+    if (fr) {
+      const missingFiles = Array.isArray(fr.artifacts)
+        ? fr.artifacts.filter(function (a) { return !a.present; }).map(function (a) { return esc(a.file); }).join(', ')
+        : '';
+      bits.push('<span class="meta">Artifact rebuild: ' + (fr.coherent === false ? 'mixed' : 'coherent') +
+        ' (max spread ' + fmtDelta(fr.maxSkewSec) +
+        (fr.batchAgeSec !== null && fr.batchAgeSec !== undefined ? ', batch age ' + fr.batchAgeSec + 's' : '') + ')' +
+        (missingFiles ? ' · missing: ' + missingFiles : '') + ' — mtimes only, not source freshness</span>');
+    }
+    if (sk && sk.domains && sk.domains.length) {
+      bits.push('<span class="meta">Domain snapshot timestamps: max spread ' + fmtDelta(sk.maxSkewSec) + ' (informational)</span>');
     }
     const labels = { customeraudit: 'Customer Audit' };
     domainBrandList().forEach((d) => { labels[d.id] = d.label; });
     const rows = ((sk && sk.domains) || []).map(function (row) {
-      const cap = row.capturedAt ? new Date(row.capturedAt).toLocaleString() : 'missing';
+      const cap = row.capturedAt ? new Date(row.capturedAt).toLocaleString() : 'invalid/missing';
       const skew = row.skewVsNewestSec === null || row.skewVsNewestSec === undefined ? '' : ' (' + fmtDelta(row.skewVsNewestSec) + ')';
-      return '<span class="fresh-pill"><b>' + esc(labels[row.domain] || row.domain) + '</b> ' + esc(cap) + esc(skew) + '</span>';
+      const stale = row.stale ? ' <span class="pill pill-warn">stale</span>' : '';
+      const srcAttr = row.source ? ' title="Source: ' + esc(row.source) + '"' : '';
+      const src = row.source ? '<span class="meta" style="display:block;overflow-wrap:anywhere">' + esc(row.source) + '</span>' : '';
+      return '<span class="fresh-pill"' + srcAttr + '><b>' + esc(labels[row.domain] || row.domain) + '</b> ' + esc(cap) + esc(skew) + stale + src + '</span>';
     }).join('');
     el.innerHTML = '<div class="fresh-banner ' + (bad ? 'warn' : 'ok') + '"><div>' + bits.join(' · ') + '</div>' +
       (rows ? '<div class="fresh-grid">' + rows + '</div>' : '') + '</div>';

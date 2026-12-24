@@ -270,6 +270,19 @@ export function buildCustomerAuditFromStore(
     return Number.isFinite(x) ? x : 0;
   };
   const asOfRaw = store.fantasy402Summary.asOf;
+  const rawCoverage = store.runSummary.sourceCoverage as
+    { feeds?: Array<{ id?: unknown; status?: unknown }> } | undefined;
+  const rawFeeds = Array.isArray(rawCoverage?.feeds) ? rawCoverage.feeds : null;
+  const feedFresh = (id: string): boolean =>
+    Boolean(rawFeeds?.some((f) => f?.id === id && f.status === 'fresh'));
+  const coverageGate = rawFeeds
+    ? {
+        gsLive: feedFresh('gsLive.bets'),
+        gsBuilder: feedFresh('gsBuilder.bets'),
+        f402: feedFresh('fantasy402.live'),
+        customerPatterns: feedFresh('customerPatterns'),
+      }
+    : undefined;
   return buildCustomerAuditReport({
     customerPatterns,
     wagersByState,
@@ -301,6 +314,7 @@ export function buildCustomerAuditFromStore(
     gsBetlog: toMap(store.playerBetlogMeta),
     gsPatterns: toMap(store.playerPatterns),
     gsBuilderPlayers: toMap(store.ppmPlayers),
+    ...(coverageGate ? { coverageGate } : {}),
   });
 }
 

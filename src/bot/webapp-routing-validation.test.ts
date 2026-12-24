@@ -197,6 +197,126 @@ describe('Mini App HTTP query validation (400s)', () => {
     expect(((await emptySiblingsRes.json()) as { includeSiblings?: boolean }).includeSiblings).toBe(
       false,
     );
+
+    for (const query of [
+      'domain=gslive&playerId=TOWN111',
+      'domain=gslive&anchor=TOWN111',
+      'domain=gslive&anchorPlayerId=OTHER111&playerId=TOWN111',
+    ]) {
+      const res = await handler(
+        new Request('http://local/api/lookalikes?' + query, { headers: AUTH }),
+      );
+      expect({ query, status: res.status }).toEqual({ query, status: 200 });
+      const body = (await res.json()) as {
+        anchorPlayerId?: string | null;
+        explanation?: { playerId?: string } | null;
+        anchor?: { playerId?: string } | null;
+      };
+      expect(body.anchorPlayerId).toBe(
+        query.includes('anchorPlayerId=OTHER111') ? 'OTHER111' : 'TOWN111',
+      );
+      expect(body.explanation?.playerId).toBe('TOWN111');
+      expect(body.anchor?.playerId).toBe('TOWN111');
+    }
+  });
+});
+
+describe('Mini App /api/summary domain skew metadata', () => {
+  test('populates per-domain sources and requires customeraudit completeness', async () => {
+    const base = await loadMiniAppFixtureStore();
+    const now = new Date().toISOString();
+    const customerAuditSummary =
+      base.customerAuditSummary ??
+      ({ generatedAt: now } as NonNullable<typeof base.customerAuditSummary>);
+    const store = {
+      ...base,
+      loadedAt: now,
+      snapshotUpdatedAt: now,
+      runSummary: {
+        ...base.runSummary,
+        generatedAt: now,
+        dataDir: 'C:\\Users\\bobby\\Downloads',
+        ppmDir: 'C:\\Users\\bobby\\dev\\apps\\my-app\\data\\ppm',
+      },
+      fantasy402Summary: {
+        ...base.fantasy402Summary,
+        asOf: now,
+        source: 'live:/cloud/api/Manager/getBetTicker@' + now,
+      },
+      customerAuditSummary: { ...customerAuditSummary, generatedAt: now },
+    };
+    const handler = createMiniAppFetchHandler({
+      getStore: () => store,
+      getWatchlist: () => [],
+      addWatch: (id: string) => Promise.resolve([id]),
+      removeWatch: () => Promise.resolve([]),
+      runAuditAndReload: () => Promise.resolve(),
+      apiKey: API_KEY,
+    });
+    const res = await handler(new Request('http://local/api/summary', { headers: AUTH }));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      domainSkew?: {
+        domains?: Array<{ domain: string; source?: string }>;
+        expectedDomains?: string[];
+        missingDomains?: string[];
+        skewed?: boolean;
+      };
+    };
+    expect(body.domainSkew?.expectedDomains).toEqual([
+      'gslive',
+      'gsbuilder',
+      'fantasy402',
+      'customeraudit',
+    ]);
+    expect(body.domainSkew?.missingDomains).toEqual([]);
+    expect(body.domainSkew?.skewed).toBe(false);
+    const sources = Object.fromEntries(
+      (body.domainSkew?.domains ?? []).map((row) => [row.domain, row.source]),
+    );
+    expect(sources.gslive).toBe('~/Downloads');
+    expect(sources.gsbuilder).toBe('~/dev/apps/my-app/data/ppm');
+    expect(sources.fantasy402).toBe('live:/cloud/api/Manager/getBetTicker@' + now);
+    expect(sources.customeraudit).toBe(
+      'customer-patterns/latest.json + wagers-by-state/latest.json + fantasy402 live',
+    );
+
+    const healthRes = await handler(new Request('http://local/api/health', { headers: AUTH }));
+    expect(healthRes.status).toBe(200);
+    const healthBody = (await healthRes.json()) as {
+      coherent?: boolean;
+      freshness?: { artifacts?: unknown[] };
+      domainSkew?: {
+        expectedDomains?: string[];
+        domains?: Array<{ domain: string; source?: string }>;
+      };
+    };
+    expect(healthBody.domainSkew?.expectedDomains).toEqual([
+      'gslive',
+      'gsbuilder',
+      'fantasy402',
+      'customeraudit',
+    ]);
+    expect(Array.isArray(healthBody.domainSkew?.domains)).toBe(true);
+    expect(typeof healthBody.coherent).toBe('boolean');
+    expect(Array.isArray(healthBody.freshness?.artifacts)).toBe(true);
+
+    const missingHandler = createMiniAppFetchHandler({
+      getStore: () => ({ ...store, customerAuditSummary: null }),
+      getWatchlist: () => [],
+      addWatch: (id: string) => Promise.resolve([id]),
+      removeWatch: () => Promise.resolve([]),
+      runAuditAndReload: () => Promise.resolve(),
+      apiKey: API_KEY,
+    });
+    const missingRes = await missingHandler(
+      new Request('http://local/api/summary', { headers: AUTH }),
+    );
+    const missingBody = (await missingRes.json()) as {
+      domainSkew?: { missingDomains?: string[]; skewed?: boolean };
+    };
+    expect(missingBody.domainSkew?.missingDomains).toEqual(['customeraudit']);
+    expect(missingBody.domainSkew?.skewed).toBe(true);
   });
 });
 

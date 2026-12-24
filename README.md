@@ -356,9 +356,22 @@ The pipeline checks for:
 - opening-to-final odds movement greater than 100%;
 - missing event metadata and missing settled timestamps.
 
+### Source coverage vs artifact rebuild coherence
+
+`run_summary.json` carries a `sourceCoverage` section computed from **raw record timestamps**, never from file mtimes or the newest file in the intake directory:
+
+- Feeds: `gsLive.bets` (max raw bet `logTime`), `gsBuilder.bets` (max PPM leg `betTime`), `customerPatterns.generatedAt`, `customerProfiles.generatedAt`, `fantasy402.live` `asOf`, and `wagersByState.capturedAt`. Each feed reports `status` (`fresh | stale | missing`), `latestRecordAt`, `ageHours`, `staleThresholdHours`, `artifactMtime` (debug only), `coverageSource`, `windowFrom`/`windowTo`, and `coversReportWindow`.
+- `profiles`: `profilesMatched` / `auditUniverse` with match rate, non-zero fill counts (`lifetimeNetNonZero`, `lifetimeVolumeNonZero`, `measuredClvBpsNonZero`, `measuredDelaySecNonZero`, `wagerLimitUsdNonZero`), and `missingByDomain`. Zero lifetime fields are **unmeasured placeholders**, not `$0`.
+- `missingStreams`: counts/flags for `priceSnapshots`, `eventLogs`, `betLogs`, `activityLogs`, `systemPlayers`, and `collectorBundle`.
+- `clv`: when `priceSnapshots=0` and `eventLogs=0`, status is `missing` and the message is `no price snapshots / event logs`; the report says CLV is unavailable instead of implying zero CLV.
+- `/api/summary` returns `sourceCoverage` plus `artifactCoherence` (mtime spread of rebuilt report files; `freshness` remains as a deprecated alias). The Mini App shows both; only `sourceCoverage` drives stale/missing banners and fail-closed scoring.
+- Fail-closed: stale/missing customer-patterns suppress `closing_line_sharp` and pattern-side ring rules; stale gsLive/gsBuilder suppress rules derived from those feeds; F402 flags require fresh F402; stale feeds are recorded in `sourceCoverage.scoring.reasons`. Source window shortfalls (a feed ending before the report window) are also reported.
+
+`/api/data-inventory` exposes the same `sourceCoverage` (loaded from `run_summary.json`) and `artifactCoherence`. A rebuild from old inputs can therefore have `artifactCoherence.coherent: true` while `sourceCoverage.status: "stale"`.
+
 ### Current limitations and next data requirements
 
-- The break-even odds null is not a true no-vig fair-value model. To measure genuine closing-line value, add timestamped pre-bet and closing line snapshots from the pricing feed.
+- The break-even odds null is not a true no-vig fair-value model. To measure genuine closing-line value, add timestamped pre-bet and closing line snapshots from the pricing feed. When `priceSnapshots=0` and `eventLogs=0`, `sourceCoverage.clv` reports `unavailable: no price snapshots / event logs` rather than zero CLV.
 - Settlement checks use the exported outcome flags. To catch grading mistakes independently, ingest official event scores/market definitions and reconstruct expected settlement from the line and market rules.
 - The watcher reacts to exported files. `scripts/gslive-collect.browser.js` provides the authenticated browser-side collector; scheduling it requires an authenticated browser session or a server-side credential/session bridge.
 
