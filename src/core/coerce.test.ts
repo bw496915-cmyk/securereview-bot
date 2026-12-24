@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 
-import { escapeHtmlBasic, isPlainRecord, toFiniteNumber } from './coerce.ts';
+import {
+  coerceText,
+  escapeHtmlBasic,
+  escapeHtmlFull,
+  isPlainRecord,
+  toFiniteNumber,
+} from './coerce.ts';
 
 describe('shared coercion helpers (exact consolidated semantics)', () => {
   test('toFiniteNumber matches Number(v ?? 0) with non-finite -> 0', () => {
@@ -19,6 +25,28 @@ describe('shared coercion helpers (exact consolidated semantics)', () => {
     expect(isPlainRecord([1, 2])).toBe(false);
     expect(isPlainRecord('str')).toBe(false);
     expect(isPlainRecord(undefined)).toBe(false);
+  });
+
+  test('coerceText matches display/CSV string coercion including circular fallback', () => {
+    expect(coerceText(null)).toBe('');
+    expect(coerceText(undefined)).toBe('');
+    expect(coerceText('x')).toBe('x');
+    expect(coerceText(12)).toBe('12');
+    expect(coerceText(false)).toBe('false');
+    expect(coerceText(12n)).toBe('12');
+    expect(coerceText({ a: 1 })).toBe('{"a":1}');
+    const circular: { self?: unknown } = {};
+    circular.self = circular;
+    expect(coerceText(circular)).toBe('');
+  });
+
+  test('escapeHtmlFull escapes quotes and attributes while preserving coerceText semantics', () => {
+    expect(escapeHtmlFull('<tag a="x">&\'')).toBe('&lt;tag a=&quot;x&quot;&gt;&amp;&#x27;');
+    expect(escapeHtmlFull(null)).toBe('');
+    expect(escapeHtmlFull(undefined)).toBe('');
+    expect(escapeHtmlFull(42)).toBe('42');
+    expect(escapeHtmlFull({ a: 1 })).toBe('{&quot;a&quot;:1}');
+    expect(escapeHtmlFull('normal text')).toBe('normal text');
   });
 
   test('escapeHtmlBasic escapes &<> without trimming and leaves quotes unescaped', () => {

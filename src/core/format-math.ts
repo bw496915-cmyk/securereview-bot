@@ -58,6 +58,10 @@ export function formatMoney(value: number, options: MoneyFormatOptions = {}): st
  * Formats a percentage value (ratio by default: `0.125` -> `'12.5%'`).
  * Returns `'—'` for `null` or non-finite inputs and never outputs `-0.0%`.
  */
+export function formatSignedMoney(value: number): string {
+  return formatMoney(value, { signed: true });
+}
+
 export function formatPct(
   value: number | null | undefined,
   options: PctFormatOptions = {},

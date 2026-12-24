@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 
-import { formatMoney as money, formatPct as pct, median } from './format-math.ts';
+import {
+  formatMoney as money,
+  formatPct as pct,
+  formatSignedMoney,
+  median,
+} from './format-math.ts';
 
 describe('format-math leaf module', () => {
   test('money formats positive, negative, -0, NaN, Infinity, commas, signed, and decimals', () => {
@@ -16,6 +21,14 @@ describe('format-math leaf module', () => {
     expect(money(-0, { decimals: 2 })).toBe('$0.00');
     expect(money(Number.NaN)).toBe('—');
     expect(money(Number.POSITIVE_INFINITY)).toBe('—');
+  });
+
+  test('formatSignedMoney delegates to formatMoney signed semantics', () => {
+    expect(formatSignedMoney(12)).toBe('+$12');
+    expect(formatSignedMoney(-12)).toBe('-$12');
+    expect(formatSignedMoney(0)).toBe('$0');
+    expect(formatSignedMoney(-0)).toBe('$0');
+    expect(formatSignedMoney(Number.NaN)).toBe('—');
   });
 
   test('pct handles ratio/points, signed, -0, precision, null, and non-finite inputs', () => {

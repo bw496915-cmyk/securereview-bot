@@ -165,6 +165,8 @@ describe('import.meta.glob (Bun.ImportMetaGlobOptions) helpers and semantics', (
     expect(sortedGlobKeys(negatedGlob)).toEqual(['./__glob_fixtures__/alpha.ts']);
   });
 
+  // Excluded from the `test:aot` lane: Bun 1.5 AOT currently resolves
+  // import.meta.glob query "?url" to module text instead of a URL path.
   test('query "?raw" imports file text and "?url" imports its path via default export', () => {
     const rawText = rawQueryGlob['./__glob_fixtures__/alpha.ts'] ?? '';
     expect(rawText).toContain('export const FIXTURE_TAG_ALPHA');

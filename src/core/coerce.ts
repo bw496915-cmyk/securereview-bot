@@ -22,3 +22,29 @@ export function escapeHtmlBasic(value: unknown): string {
         : '';
   return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
+
+/**
+ * Coerces arbitrary values to a display/CSV string: nullish -> '', primitives -> String,
+ * objects -> JSON, and unserializable values -> ''.
+ */
+export function coerceText(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
+    return String(value);
+  }
+  try {
+    return JSON.stringify(value) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Full attribute-safe HTML escaping powered by Bun.escapeHTML.
+ * Applies coerceText first so object/null/primitive semantics stay consistent
+ * with the rest of the display helpers. Unlike escapeHtmlBasic, quotes are escaped.
+ */
+export function escapeHtmlFull(value: unknown): string {
+  return Bun.escapeHTML(coerceText(value));
+}
