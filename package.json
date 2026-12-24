@@ -9,6 +9,7 @@
     "securereview": "./bin/securereview.ts"
   },
   "files": [
+    "index.ts",
     "bin/",
     "src/",
     "scripts/data-inventory.ts",

@@ -8,6 +8,7 @@ interface PackageJson {
   name?: string;
   version?: string;
   private?: boolean;
+  module?: string;
   bin?: Record<string, string>;
   files?: string[];
   publishConfig?: { registry?: string; access?: string };
@@ -15,7 +16,7 @@ interface PackageJson {
 }
 
 describe('securereview package metadata', () => {
-  test('declares the scoped package, securereview bin, whitelist and private registry', async () => {
+  test('declares the scoped package, securereview bin, whitelist, access and gate', async () => {
     const pkg = JSON.parse(await readFile(join(REPO_ROOT, 'package.json'), 'utf8')) as PackageJson;
     expect(pkg.name).toBe('@brendadeeznuts1111/securereview-audit');
     expect(pkg.version).toBeTruthy();
@@ -23,11 +24,12 @@ describe('securereview package metadata', () => {
     expect(pkg.bin?.securereview).toBe('./bin/securereview.ts');
     expect(pkg.files).toContain('bin/');
     expect(pkg.files).toContain('src/');
+    expect(pkg.module).toBe('index.ts');
+    expect(pkg.files).toContain('index.ts');
     expect(pkg.files).toContain('scripts/refresh-audit-snapshot.ts');
-    expect(pkg.publishConfig).toMatchObject({
-      registry: 'https://npm.pkg.github.com',
-      access: 'restricted',
-    });
+    expect(pkg.publishConfig).toEqual({ access: 'restricted' });
+    expect(pkg.scripts?.prepublishOnly).toContain('scripts/preflight-publish.ts');
+    expect(pkg.scripts?.prepublishOnly).toContain('typecheck');
     expect(pkg.scripts?.data).toBe('bun bin/securereview.ts data');
     expect(pkg.scripts?.['collect:f402']).toContain('data collect f402');
     expect(pkg.scripts?.['collect:r2']).toContain('data collect r2');
@@ -44,6 +46,7 @@ describe('securereview package metadata', () => {
     const output = result.stdout.toString();
     expect(result.exitCode).toBe(0);
     expect(output).toContain('bin/securereview.ts');
+    expect(output).toContain('index.ts');
     expect(output).toContain('src/cli/data.ts');
     expect(output).toContain('scripts/refresh-audit-snapshot.ts');
     expect(output).toMatch(/brendadeeznuts1111-securereview-audit-.*\.tgz/);
