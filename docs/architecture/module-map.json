@@ -29,12 +29,12 @@
     "modules": 355,
     "sourceModules": 222,
     "testModules": 133,
-    "totalExportedSymbols": 2044,
-    "localFunctions": 872,
+    "totalExportedSymbols": 2048,
+    "localFunctions": 873,
     "classes": 13,
-    "interfaces": 500,
-    "typeAliases": 173,
-    "constExports": 211,
+    "interfaces": 501,
+    "typeAliases": 174,
+    "constExports": 212,
     "brandedTypes": 19,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 0,
@@ -22079,7 +22079,7 @@
       "path": "src/core/jsonl.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 228,
+      "lineCount": 393,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -22106,15 +22106,19 @@
       "path": "src/core/jsonl.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 337,
+      "lineCount": 440,
       "isTest": false,
       "exportNames": [
         "JSONL_MIME",
         "JsonlByteParseOptions",
+        "JsonlChunkParseResult",
+        "JsonlChunkParser",
         "JsonlReadOptions",
         "JsonlWriteReceipt",
         "createLineSplitter",
+        "defaultJsonlChunkParser",
         "parseJsonlBytes",
+        "parseJsonlChunkFallback",
         "readJsonl",
         "readJsonlAll",
         "readJsonlFromStream",
@@ -22129,6 +22133,16 @@
         {
           "name": "JsonlByteParseOptions",
           "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "JsonlChunkParseResult",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "JsonlChunkParser",
+          "kind": "type",
           "isTypeOnly": true
         },
         {
@@ -22147,7 +22161,17 @@
           "isTypeOnly": false
         },
         {
+          "name": "defaultJsonlChunkParser",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
           "name": "parseJsonlBytes",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseJsonlChunkFallback",
           "kind": "function",
           "isTypeOnly": false
         },
