@@ -1,4 +1,4 @@
-import { median } from '../core/format-math.ts';
+import { formatEpochSecIso as isoTime, median } from '../core/format-math.ts';
 import { buildLinkageReport, classifySharedIp } from './linkage.ts';
 import { safeDivide } from './math.ts';
 import { isScorableTicket } from './scoring.ts';
@@ -92,11 +92,6 @@ function severityRank(severity: string): number {
   if (severity === 'low') return 2;
   if (severity === 'watch') return 3;
   return 4;
-}
-
-function isoTime(seconds: number | null): string {
-  if (seconds === null || !Number.isFinite(seconds)) return '';
-  return new Date(seconds * 1000).toISOString();
 }
 
 function oddsBucket(odds: number): (typeof BUCKETS)[number] {

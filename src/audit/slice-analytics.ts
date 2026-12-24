@@ -1,4 +1,4 @@
-import { round2 } from './math.ts';
+import { round, round2 } from './math.ts';
 import type { ProfileDomain, ProfileLeg } from './profiling-data.ts';
 import { baseStemOf } from './profiling-data.ts';
 
@@ -153,10 +153,6 @@ function round4(n: number): number {
   return Math.round(n * 10000) / 10000;
 }
 
-function round3(n: number): number {
-  return Math.round(n * 1000) / 1000;
-}
-
 function sortValOf(r: SliceBreakdownRow, sortBy: string): number | null {
   switch (sortBy) {
     case 'netUsd':
@@ -190,7 +186,7 @@ export function medianOf(values: readonly number[]): number | null {
   s.sort();
   const mid = Math.floor(s.length / 2);
   const v = s.length % 2 === 0 ? (s[mid - 1]! + s[mid]!) / 2 : s[mid]!;
-  return round3(v);
+  return round(v, 3);
 }
 
 export function percentileOf(values: readonly number[], p: number): number | null {
@@ -198,7 +194,7 @@ export function percentileOf(values: readonly number[], p: number): number | nul
   const s = Float64Array.from(values);
   s.sort();
   const idx = Math.min(s.length - 1, Math.max(0, Math.ceil((p / 100) * s.length) - 1));
-  return round3(s[idx]!);
+  return round(s[idx]!, 3);
 }
 
 function safeDiv(n: number, d: number): number | null {
@@ -589,16 +585,17 @@ export function aggregateSlices(
     const latMedian =
       latLen === 0
         ? null
-        : round3(
+        : round(
             latLen % 2 === 0
               ? (latSorted[latLen / 2 - 1]! + latSorted[latLen / 2]!) / 2
               : latSorted[Math.floor(latLen / 2)]!,
+            3,
           );
     const latP90 =
       latLen === 0
         ? null
-        : round3(latSorted[Math.min(latLen - 1, Math.max(0, Math.ceil(0.9 * latLen) - 1))]!);
-    const latMax = latLen ? round3(latSorted[latLen - 1]!) : null;
+        : round(latSorted[Math.min(latLen - 1, Math.max(0, Math.ceil(0.9 * latLen) - 1))]!, 3);
+    const latMax = latLen ? round(latSorted[latLen - 1]!, 3) : null;
 
     return {
       dimension: args.dimension,
@@ -622,7 +619,7 @@ export function aggregateSlices(
       roi: acc.risk > 0 ? round4(acc.net / acc.risk) : null,
       bookHoldPct: acc.risk > 0 ? round4((-acc.net / acc.risk) * 100) : null,
       avgOdds: acc.oddsVals.length
-        ? round3(acc.oddsVals.reduce((a, b) => a + b, 0) / acc.oddsVals.length)
+        ? round(acc.oddsVals.reduce((a, b) => a + b, 0) / acc.oddsVals.length, 3)
         : null,
       byDomain: {
         gslive: {
@@ -674,7 +671,7 @@ export function aggregateSlices(
       nonOmegaCount: acc.nonOmega,
       medianGradeAfterResultSec: medianOf(acc.gradeVals),
       negativeGradeLagCount: acc.negGrade,
-      betToGradeMedianHours: b2gMed !== null ? round3(b2gMed) : null,
+      betToGradeMedianHours: b2gMed !== null ? round(b2gMed, 3) : null,
       topPlayers,
     };
   };
@@ -827,7 +824,7 @@ export function summarizeLatency(legs: readonly ProfileLeg[]): LatencySummary {
     latencySampleLegs: lat.length,
     medianAcceptSec: medianOf(lat),
     p90AcceptSec: percentileOf(lat, 90),
-    maxAcceptSec: lat.length ? round3(Math.max(...lat)) : null,
+    maxAcceptSec: lat.length ? round(Math.max(...lat), 3) : null,
     medianDelaySec: medianOf(delays),
     medianAcceptMinusDelaySec: medianOf(deltas),
     overrun5sCount: over5,

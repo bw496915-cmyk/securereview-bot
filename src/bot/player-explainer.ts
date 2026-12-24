@@ -1,7 +1,11 @@
 import type { AuditDomainId } from '../audit/domains.ts';
 import { getF402FlagCounts } from '../audit/fantasy402.ts';
 import { toFiniteNumber as num } from '../core/coerce.ts';
-import { formatMoney as money, formatPct as pct } from '../core/format-math.ts';
+import {
+  formatMoney as money,
+  formatPct as pct,
+  formatSignedMoney as moneySigned,
+} from '../core/format-math.ts';
 import type { AuditBotStore, CsvRecord } from './store.ts';
 
 export interface FlagReasonItem {
@@ -93,12 +97,6 @@ const PATTERN_LABELS: Record<string, string> = {
   stake_escalation: 'Stake escalation',
   high_velocity: 'High velocity',
 };
-
-function moneySigned(v: number): string {
-  if (v > 0.005) return '+' + money(v);
-  if (v < -0.005) return money(v);
-  return '$0';
-}
 
 function fmtOddsChance(p: number): string {
   if (!(p > 0) || p >= 0.05) return '';

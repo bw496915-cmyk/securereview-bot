@@ -1,3 +1,4 @@
+import { formatEpochSecIso as isoTime } from '../core/format-math.ts';
 import { safeDivide } from './math.ts';
 import { buildPlayerPatterns } from './patterns.ts';
 import { isScorableTicket, scorePlayers } from './scoring.ts';
@@ -101,10 +102,6 @@ export interface ReplayResult {
   alerts: ReplayAlertRow[];
   snapshots: ReplaySnapshotRow[];
   summary: ReplaySummary;
-}
-
-function isoTime(seconds: number): string {
-  return new Date(seconds * 1000).toISOString();
 }
 
 function settledAt(ticket: NormalizedTicket): number | null {

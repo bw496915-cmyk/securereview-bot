@@ -62,6 +62,15 @@ export function formatSignedMoney(value: number): string {
   return formatMoney(value, { signed: true });
 }
 
+/**
+ * Formats epoch seconds as an ISO-8601 UTC timestamp.
+ * Returns `''` for `null`, `undefined`, or non-finite inputs.
+ */
+export function formatEpochSecIso(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return '';
+  return new Date(seconds * 1000).toISOString();
+}
+
 export function formatPct(
   value: number | null | undefined,
   options: PctFormatOptions = {},

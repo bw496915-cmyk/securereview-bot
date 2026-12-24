@@ -13,7 +13,11 @@ import {
   normalizeAuditDomain,
 } from '../audit/domains.ts';
 import { escapeHtmlBasic as esc, escapeHtmlFull } from '../core/coerce.ts';
-import { formatMoney as money, formatPct as pct } from '../core/format-math.ts';
+import {
+  formatMoney as money,
+  formatPct as pct,
+  formatSignedMoney as moneySigned,
+} from '../core/format-math.ts';
 import { resolveMiniAppLocalOrigin } from '../core/route-contracts.ts';
 import type {
   BotDocument,
@@ -73,12 +77,6 @@ export { BOT_COMMANDS } from './commands.ts';
 function numVal(v: unknown): number {
   const n = Number(v ?? 0);
   return Number.isFinite(n) ? n : 0;
-}
-
-function moneySigned(v: number): string {
-  if (v > 0.005) return '+' + money(v);
-  if (v < -0.005) return money(v);
-  return '$0';
 }
 
 function fmtDelta(secStr: string | undefined): string {

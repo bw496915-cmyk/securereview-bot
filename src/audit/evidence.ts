@@ -1,3 +1,4 @@
+import { formatEpochSecIso as isoTime } from '../core/format-math.ts';
 import { safeDivide } from './math.ts';
 import { isScorableTicket } from './scoring.ts';
 import type { NormalizedTicket, PlayerScore } from './types.ts';
@@ -55,11 +56,6 @@ export interface AgentSummaryRow {
   profitZ: number;
   flaggedPlayers: number;
   topFlaggedPlayer: string;
-}
-
-function isoTime(seconds: number | null): string {
-  if (seconds === null || !Number.isFinite(seconds)) return '';
-  return new Date(seconds * 1000).toISOString();
 }
 
 function isFlagged(score: PlayerScore): boolean {

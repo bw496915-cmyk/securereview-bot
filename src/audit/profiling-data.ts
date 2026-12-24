@@ -8,7 +8,7 @@ import type { CustomerPatternsCache } from './customer-audit.ts';
 import { isAuditDomainBundleFile } from './domains.ts';
 import { detectFantasy402MoneyUnit } from './fantasy402.ts';
 import { resolveMarketKind } from './market-registry.ts';
-import { round2 } from './math.ts';
+import { round, round2 } from './math.ts';
 import { americanToDecimal, type PpmLeg } from './ppm.ts';
 import type { MarketTemplate, NormalizedTicket } from './types.ts';
 
@@ -173,10 +173,6 @@ function fin0(v: unknown): number {
   return fin(v) ?? 0;
 }
 
-function round3(n: number): number {
-  return Math.round(n * 1000) / 1000;
-}
-
 function gsOutcome(isWin: string, state: string, settlement: string): LegOutcome {
   if (isWin === '1') return 'win';
   if (isWin === '0') return 'loss';
@@ -223,26 +219,26 @@ export function gsLiveTicketsToProfileLegs(tickets: readonly NormalizedTicket[])
         period: leg.period,
         canonicalPeriod: canonicalPeriodOf(leg.period, leg.periodGroup),
         periodGroup: leg.periodGroup || 'UNKNOWN',
-        odds: round3(odds),
-        openingOdds: round3(openingOdds),
+        odds: round(odds, 3),
+        openingOdds: round(openingOdds, 3),
         outcome: gsOutcome(leg.isWin, leg.state, t.settlement),
         riskUsd: round2(bet / legCount),
-        netUsd: round3(net / legCount),
+        netUsd: round(net / legCount, 3),
         riskBasis: 'ticket_pro_rata',
         evUsd: null,
         uncorrelatedOdds: 0,
         acceptLatencySec:
           leg.acceptLatencySeconds !== null && Number.isFinite(leg.acceptLatencySeconds)
-            ? round3(leg.acceptLatencySeconds)
+            ? round(leg.acceptLatencySeconds, 3)
             : null,
-        configuredDelaySec: Number.isFinite(leg.delay) ? round3(leg.delay) : null,
+        configuredDelaySec: Number.isFinite(leg.delay) ? round(leg.delay, 3) : null,
         acceptCode: leg.accept,
         acceptAnyMove: leg.accept === '2',
         supplementalState: leg.supplementalConfirmationState,
         feedSource: leg.feedSource,
         gradeAfterResultSec:
           leg.gradeLatencySeconds !== null && Number.isFinite(leg.gradeLatencySeconds)
-            ? round3(leg.gradeLatencySeconds)
+            ? round(leg.gradeLatencySeconds, 3)
             : null,
         betToGradeSec: null,
         live: leg.live,
@@ -313,22 +309,22 @@ export function ppmLegsToProfileLegs(
           : leg.period.toLowerCase().includes('half')
             ? 'HALF'
             : 'PERIOD',
-      odds: round3(odds),
+      odds: round(odds, 3),
       openingOdds: 0,
       outcome,
       riskUsd: round2(fin0(leg.risk)),
-      netUsd: round3(fin0(leg.result)),
+      netUsd: round(fin0(leg.result), 3),
       riskBasis: 'leg',
-      evUsd: Number.isFinite(leg.ev) ? round3(leg.ev) : null,
-      uncorrelatedOdds: round3(uncorr),
+      evUsd: Number.isFinite(leg.ev) ? round(leg.ev, 3) : null,
+      uncorrelatedOdds: round(uncorr, 3),
       acceptLatencySec: null,
-      configuredDelaySec: delay !== null ? round3(delay) : null,
+      configuredDelaySec: delay !== null ? round(delay, 3) : null,
       acceptCode: leg.acceptType,
       acceptAnyMove: false,
       supplementalState: '',
       feedSource: '',
       gradeAfterResultSec: null,
-      betToGradeSec: betToGrade !== null ? round3(betToGrade) : null,
+      betToGradeSec: betToGrade !== null ? round(betToGrade, 3) : null,
       live: false,
       ipAddress: leg.ipAddress ?? '',
       timestamp: leg.betTime,
@@ -396,7 +392,7 @@ export function f402BundleToProfileLegs(bundle: unknown): ProfileLeg[] {
             : period.toLowerCase().includes('half')
               ? 'HALF'
               : 'PERIOD',
-        odds: round3(f402OddsFromText(str(l.pick) || pickText)),
+        odds: round(f402OddsFromText(str(l.pick) || pickText), 3),
         openingOdds: 0,
         outcome: 'pending',
         riskUsd: round2(wagerRiskUsd / count),

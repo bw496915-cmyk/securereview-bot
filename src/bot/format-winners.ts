@@ -1,14 +1,8 @@
 import { WINNER_DIMENSION_LABELS } from '../audit/winner-breakdowns.ts';
 import { escapeHtmlBasic as esc, toFiniteNumber as num } from '../core/coerce.ts';
-import { formatMoney as money } from '../core/format-math.ts';
+import { formatMoney as money, formatSignedMoney as moneySigned } from '../core/format-math.ts';
 import type { BotResponse, BotRouteContext, InlineButton } from './bot-types.ts';
 import type { AuditBotStore, CsvRecord } from './store.ts';
-
-function moneySigned(v: number): string {
-  if (v > 0.5) return '+' + money(v);
-  if (v < -0.5) return '-' + money(Math.abs(v));
-  return '$0';
-}
 
 function pctDec(v: unknown): string {
   if (v === '' || v === null || v === undefined) return '—';

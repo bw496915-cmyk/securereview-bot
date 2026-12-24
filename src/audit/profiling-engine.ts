@@ -5,7 +5,7 @@ import { buildClvReport, type ClvRow } from './clv.ts';
 import { type CustomerPatternsCache, loadCustomerAuditCaches } from './customer-audit.ts';
 import { type Fantasy402Bundle, loadFantasy402Bundle } from './fantasy402.ts';
 import { loadInput } from './load.ts';
-import { round2 } from './math.ts';
+import { round, round2 } from './math.ts';
 import { buildMarketContext, normalizeTickets } from './normalize.ts';
 import { loadPpmLegs, type PpmLeg } from './ppm.ts';
 import {
@@ -270,9 +270,6 @@ export interface ProfilingReport {
 
 const SETTLED = new Set(['win', 'loss', 'push', 'cashout', 'other']);
 
-function round3(n: number): number {
-  return Math.round(n * 1000) / 1000;
-}
 function round4(n: number): number {
   return Math.round(n * 10000) / 10000;
 }
@@ -769,7 +766,7 @@ function domainSummaryFor(
     playerNetUsd: round2(net),
     roi: risk > 0 ? round4(net / risk) : null,
     bookHoldPct: risk > 0 ? round4((-net / risk) * 100) : null,
-    avgOdds: odds.length ? round3(odds.reduce((a, b) => a + b, 0) / odds.length) : null,
+    avgOdds: odds.length ? round(odds.reduce((a, b) => a + b, 0) / odds.length, 3) : null,
     latency: summarizeLatency(mine),
     price: summarizePriceValue(mine, pipelineClvByBetId),
   };
@@ -929,7 +926,7 @@ function buildPlayerProfileFromLegs(
     playerNetUsd: round2(net),
     roi: risk > 0 ? round4(net / risk) : null,
     bookHoldPct: risk > 0 ? round4((-net / risk) * 100) : null,
-    avgOdds: odds.length ? round3(odds.reduce((a, b) => a + b, 0) / odds.length) : null,
+    avgOdds: odds.length ? round(odds.reduce((a, b) => a + b, 0) / odds.length, 3) : null,
     gsLatency: summarizeLatency(gsLegs),
     ppmLatency: summarizeLatency(ppmLegs),
     f402Latency: summarizeLatency(f402Legs),

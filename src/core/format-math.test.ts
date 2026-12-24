@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
+  formatEpochSecIso,
   formatMoney as money,
   formatPct as pct,
   formatSignedMoney,
@@ -29,6 +30,15 @@ describe('format-math leaf module', () => {
     expect(formatSignedMoney(0)).toBe('$0');
     expect(formatSignedMoney(-0)).toBe('$0');
     expect(formatSignedMoney(Number.NaN)).toBe('—');
+  });
+
+  test('formatEpochSecIso converts epoch seconds to UTC ISO strings', () => {
+    expect(formatEpochSecIso(0)).toBe('1970-01-01T00:00:00.000Z');
+    expect(formatEpochSecIso(1_700_000_000)).toBe('2023-11-14T22:13:20.000Z');
+    expect(formatEpochSecIso(null)).toBe('');
+    expect(formatEpochSecIso(undefined)).toBe('');
+    expect(formatEpochSecIso(Number.NaN)).toBe('');
+    expect(formatEpochSecIso(Number.POSITIVE_INFINITY)).toBe('');
   });
 
   test('pct handles ratio/points, signed, -0, precision, null, and non-finite inputs', () => {

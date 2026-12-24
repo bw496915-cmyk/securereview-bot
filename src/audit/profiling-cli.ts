@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 
 import { loadAuditBotStore } from '../bot/store.ts';
-import { formatMoney as money } from '../core/format-math.ts';
+import { formatMoney as money, formatSignedMoney as moneySigned } from '../core/format-math.ts';
 import { queryPlayerProfile, querySliceAnalytics } from './audit-tools.ts';
 import { explainWhySharp, findSharpLookalikes } from './lookalikes.ts';
 import type { CrossDomainPlayerProfile } from './profiling-engine.ts';
@@ -18,12 +18,6 @@ function requireVal(argv: readonly string[], idx: number, flag: string): string 
   const v = argv[idx + 1];
   if (v === undefined) throw new Error(`Missing value for ${flag}`);
   return v;
-}
-
-function moneySigned(v: number): string {
-  if (v > 0.005) return '+' + money(v);
-  if (v < -0.005) return money(v);
-  return '$0';
 }
 
 export function profileRowToJson(row: Record<string, string>): Record<string, unknown> {
