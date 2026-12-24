@@ -223,6 +223,8 @@ export interface ResolvedDomainBranding extends Omit<
   readonly managerToolsHost: string;
   readonly managerToolsOrigin: string;
   readonly managerToolsUrl: string;
+  /** Verified upstream product/channel label from Manager Tools contracts. */
+  readonly upstreamProduct?: string;
   readonly bundlePrefix: string;
   readonly legacyBundlePrefixes: readonly string[];
   readonly dossierDir: string;
@@ -255,6 +257,8 @@ export interface AuditDomainSpec<Id extends string = string> {
   readonly managerToolsHost: string;
   readonly managerToolsOrigin: string;
   readonly managerToolsUrl: string;
+  /** Upstream product/channel label (e.g. LinePros Live, LinePros Props & SGP). */
+  readonly upstreamProduct?: string;
   readonly bundlePrefix: string;
   readonly legacyBundlePrefixes: readonly string[];
   readonly dossierDir: string;

@@ -899,10 +899,8 @@ export function buildDictionaryAudit(input: DictionaryAuditInput): DictionaryAud
     const canonicals = sortedUnique(kindCanonical.get(kind) ?? []);
     const isF402 = kind.startsWith('f402_');
     const casingConflict =
-      isF402 && canonicals.some((value) => value.toUpperCase() === kind.toUpperCase()) === false
-        ? false
-        : isF402 &&
-          canonicals.some((value) => value !== kind && value.toUpperCase() === kind.toUpperCase());
+      isF402 &&
+      canonicals.some((value) => value !== kind && value.toUpperCase() === kind.toUpperCase());
     let status: DictionaryStatus = isF402 ? 'domain-specific' : 'canonical';
     if (canonicals.length > 1) status = 'conflict';
     if (casingConflict) status = 'conflict';

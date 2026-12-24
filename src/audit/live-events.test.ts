@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 
-import { asCountryId, normalizeLiveEventRow, parseLiveEventState } from './live-events.ts';
+import {
+  asCountryId,
+  normalizeLiveEventRow,
+  parseLiveEventState,
+  summarizeLiveEvents,
+} from './live-events.ts';
 
 describe('liveEvents lifecycle state and metadata normalizer', () => {
   test('maps all 4 liveEvents lifecycle states (0..3) and button gates distinctly from bet rows', () => {
@@ -67,6 +72,14 @@ describe('liveEvents lifecycle state and metadata normalizer', () => {
       leagueName: 'Premier League',
       state: parseLiveEventState(0),
       isAdminBlocked: false,
+      team1: null,
+      team2: null,
+      startTimeSec: null,
+      finishTimeSec: null,
+      wagerCount: null,
+      halftime: false,
+      templateNames: [],
+      awaitingResults: false,
     });
 
     const upper = normalizeLiveEventRow(
@@ -93,5 +106,65 @@ describe('liveEvents lifecycle state and metadata normalizer', () => {
     expect(normalizeLiveEventRow(null)).toBeNull();
     expect(normalizeLiveEventRow({ sId: 1, state: 0 })).toBeNull();
     expect(normalizeLiveEventRow({ id: '   ', state: 0 })).toBeNull();
+  });
+
+  test('normalizes extended liveEvents fields and summarizes states/backlogs', () => {
+    const active = normalizeLiveEventRow({
+      id: 7001,
+      sId: 2,
+      lId: 200,
+      state: 0,
+      team1: 'Lakers',
+      team2: 'Celtics',
+      startTime: 1798000000000,
+      wagerCount: '42',
+      halftime: '1',
+      templateNames: 'Sharp NBA, Low Delay',
+    });
+    const awaiting = normalizeLiveEventRow({
+      id: 7002,
+      sId: 1,
+      state: 3,
+      finishTime: 1798007200,
+      wagerCount: 18,
+      results: '',
+      isAdminBlocked: true,
+    });
+    const graded = normalizeLiveEventRow({
+      id: 7003,
+      sId: 1,
+      state: 3,
+      wagerCount: 5,
+      results: '2-1',
+      templateNames: ['Soccer Core'],
+    });
+    expect(active).toMatchObject({
+      team1: 'Lakers',
+      team2: 'Celtics',
+      startTimeSec: 1798000000,
+      wagerCount: 42,
+      halftime: true,
+      templateNames: ['Sharp NBA', 'Low Delay'],
+      awaitingResults: false,
+    });
+    expect(awaiting?.awaitingResults).toBe(true);
+    expect(graded?.awaitingResults).toBe(false);
+
+    const rows = [active, awaiting, graded].filter((r) => r !== null);
+    expect(summarizeLiveEvents(rows)).toEqual({
+      total: 3,
+      byState: {
+        bettable: 1,
+        blocked: 0,
+        not_bettable: 0,
+        finished: 2,
+        unknown: 0,
+      },
+      adminBlockedCount: 1,
+      awaitingResultsCount: 1,
+      halftimeCount: 1,
+      circledEventCount: 2,
+      totalWagerCount: 65,
+    });
   });
 });

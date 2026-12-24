@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -575,5 +575,26 @@ describe('manager-tools automated sign-in & session management', () => {
     expect(results[0]?.featureAccess.live_events).toBe(false);
     expect(results[0]?.allowedKeys).toContain('users/find-user');
     expect(results[0]?.allowedKeys).not.toContain('users/missing');
+  });
+
+  test('corrupt session store is rejected instead of being treated as empty or overwritten', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'mt-session-corrupt-'));
+    try {
+      const sessionFile = join(dir, 'mt-sessions.json');
+      const corrupt = '{"gslive": {"origin": "https://plive.sportswidgets.pro"';
+      await writeFile(sessionFile, corrupt, 'utf8');
+      const env = { MANAGER_TOOLS_SESSION_FILE: sessionFile };
+      const { clearStoredManagerToolsSession, readAllStoredManagerToolsSessions } =
+        await import('./manager-tools-session.ts');
+      await expect(readAllStoredManagerToolsSessions(env)).rejects.toThrow(
+        'Corrupt Manager Tools session store',
+      );
+      await expect(clearStoredManagerToolsSession('gslive', env)).rejects.toThrow(
+        'Corrupt Manager Tools session store',
+      );
+      expect(await Bun.file(sessionFile).text()).toBe(corrupt);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -1,0 +1,341 @@
+#!/usr/bin/env bun
+/**
+ * Refresh reports/audit/latest from the active gsLive export directory and verify that PPM
+ * (gsBuilder) results were preserved across the run.
+ *
+ * Usage:
+ *   bun scripts/refresh-audit-snapshot.ts [options]
+ *   bun run audit:refresh
+ *
+ * Options:
+ *   --data-dir <path>        gsLive export directory (default: AUDIT_DATA_DIR, else first candidate with inputs)
+ *   --out-dir <path>         Report output directory (default: reports/audit/latest)
+ *   --ppm-dir <path>         gsBuilder/PPM directory (default: AUDIT_GSBUILDER_DIR / AUDIT_PPM_DIR / data/ppm)
+ *   --f402-dir <path>        Fantasy402 directory (default: AUDIT_FANTASY402_DIR / FANTASY402_DIR / data/fantasy402)
+ *   --strict-ppm             Exit non-zero if any tracked PPM metric differs from the previous snapshot
+ *   --json                   Print machine-readable JSON instead of human text
+ *   --help, -h               Show help
+ */
+import { existsSync, readdirSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+import { createAuditOptions } from '../src/audit/config.ts';
+import { snapshotPreviousRunSummary } from '../src/audit/run-summary-diff.ts';
+import { runAudit } from '../src/audit/run.ts';
+import { isPlainRecord } from '../src/core/coerce.ts';
+
+export const PPM_PRESERVATION_FIELDS = [
+  'legs',
+  'tickets',
+  'players',
+  'positiveEvLegs',
+  'sharpCandidates',
+  'issues',
+  'coBetLinks',
+  'dedicatedIpLinks',
+  'enriched50ColLegs',
+  'canceledLegs',
+  'rejectedLegs',
+  'reversedCreditLegs',
+] as const;
+
+export type PpmPreservationField = (typeof PPM_PRESERVATION_FIELDS)[number];
+export type PpmSnapshot = Partial<Record<PpmPreservationField, number>>;
+
+export interface PpmPreservationComparison {
+  status: 'no_prior_snapshot' | 'preserved' | 'changed';
+  preserved: boolean;
+  before: PpmSnapshot | null;
+  after: PpmSnapshot;
+  changedFields: Array<{ field: PpmPreservationField; before: number; after: number }>;
+  regressedFields: PpmPreservationField[];
+}
+
+export function extractPpmSnapshot(summary: unknown): PpmSnapshot {
+  if (!isPlainRecord(summary)) return {};
+  const out: PpmSnapshot = {};
+  for (const field of PPM_PRESERVATION_FIELDS) {
+    const value = summary[field];
+    if (typeof value === 'number' && Number.isFinite(value)) out[field] = value;
+  }
+  return out;
+}
+
+export function comparePpmSnapshots(
+  before: PpmSnapshot | null,
+  after: PpmSnapshot,
+): PpmPreservationComparison {
+  if (!before) {
+    return {
+      status: 'no_prior_snapshot',
+      preserved: true,
+      before: null,
+      after,
+      changedFields: [],
+      regressedFields: [],
+    };
+  }
+  const changedFields: PpmPreservationComparison['changedFields'] = [];
+  const regressedFields: PpmPreservationField[] = [];
+  for (const field of PPM_PRESERVATION_FIELDS) {
+    const prev = before[field];
+    const next = after[field];
+    if (prev === undefined && next === undefined) continue;
+    const prevValue = prev ?? 0;
+    const nextValue = next ?? 0;
+    if (prevValue !== nextValue) {
+      changedFields.push({ field, before: prevValue, after: nextValue });
+    }
+    if (prevValue > 0 && nextValue === 0) regressedFields.push(field);
+  }
+  return {
+    status: changedFields.length === 0 ? 'preserved' : 'changed',
+    preserved: changedFields.length === 0,
+    before,
+    after,
+    changedFields,
+    regressedFields,
+  };
+}
+
+export function resolveRefreshDataDir(
+  options: {
+    explicit?: string;
+    env?: Record<string, string | undefined>;
+    rootDir?: string;
+    homeDir?: string;
+  } = {},
+): string {
+  const explicit = options.explicit?.trim();
+  if (explicit) return resolve(explicit);
+  const env = options.env ?? process.env;
+  const fromEnv = env.AUDIT_DATA_DIR?.trim();
+  if (fromEnv) return resolve(fromEnv);
+  const root = options.rootDir ?? resolve(import.meta.dirname, '..');
+  const home = options.homeDir ?? homedir();
+  const candidates = [
+    join(root, 'data', 'raw'),
+    join(root, 'data', 'gslive'),
+    join(home, 'Downloads'),
+  ];
+  for (const candidate of candidates) {
+    if (hasAuditInputs(candidate)) return resolve(candidate);
+  }
+  return resolve(candidates[0]!);
+}
+
+function hasAuditInputs(dir: string): boolean {
+  if (!existsSync(dir)) return false;
+  try {
+    const names = readdirSync(dir);
+    return names.some(
+      (name) =>
+        /^bets-.*\.json$/i.test(name) ||
+        /^events-.*\.json$/i.test(name) ||
+        /bundle.*\.json$/i.test(name),
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function readJsonIfExists(path: string): Promise<Record<string, unknown> | null> {
+  try {
+    const raw = await readFile(path, 'utf8');
+    const parsed: unknown = JSON.parse(raw);
+    return isPlainRecord(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface RefreshAuditSnapshotOptions {
+  dataDir?: string;
+  outDir?: string;
+  ppmDir?: string;
+  f402Dir?: string;
+  env?: Record<string, string | undefined>;
+  rootDir?: string;
+  homeDir?: string;
+  json?: boolean;
+  strictPpm?: boolean;
+}
+
+export interface RefreshAuditSnapshotResult {
+  dataDir: string;
+  outDir: string;
+  ppmDir: string | null;
+  f402Dir: string | null;
+  summary: Record<string, unknown>;
+  ppm: PpmPreservationComparison;
+  exitCode: number;
+}
+
+export async function refreshAuditSnapshot(
+  options: RefreshAuditSnapshotOptions = {},
+): Promise<RefreshAuditSnapshotResult> {
+  const env = options.env ?? process.env;
+  const rootDir = options.rootDir ?? resolve(import.meta.dirname, '..');
+  const dataDir = resolveRefreshDataDir({
+    explicit: options.dataDir,
+    env,
+    rootDir,
+    homeDir: options.homeDir,
+  });
+  const outDir = resolve(options.outDir ?? join(rootDir, 'reports', 'audit', 'latest'));
+  const ppmDirRaw =
+    options.ppmDir ??
+    env.AUDIT_GSBUILDER_DIR?.trim() ??
+    env.AUDIT_PPM_DIR?.trim() ??
+    (existsSync(join(rootDir, 'data', 'ppm')) ? join(rootDir, 'data', 'ppm') : undefined);
+  const f402DirRaw =
+    options.f402Dir ??
+    env.AUDIT_FANTASY402_DIR?.trim() ??
+    env.FANTASY402_DIR?.trim() ??
+    (existsSync(join(rootDir, 'data', 'fantasy402'))
+      ? join(rootDir, 'data', 'fantasy402')
+      : undefined);
+  const ppmDir = ppmDirRaw ? resolve(ppmDirRaw) : null;
+  const f402Dir = f402DirRaw ? resolve(f402DirRaw) : null;
+
+  const beforePpmSummary = await readJsonIfExists(join(outDir, 'ppm_summary.json'));
+  const before = beforePpmSummary ? extractPpmSnapshot(beforePpmSummary) : null;
+
+  await snapshotPreviousRunSummary(outDir);
+  const outputs = await runAudit(
+    createAuditOptions({
+      dataDir,
+      outDir,
+      ...(ppmDir ? { gsBuilderDir: ppmDir, ppmDir } : {}),
+      ...(f402Dir ? { fantasy402Dir: f402Dir } : {}),
+    }),
+  );
+
+  const afterPpmSummary = await readJsonIfExists(join(outDir, 'ppm_summary.json'));
+  const after = afterPpmSummary
+    ? extractPpmSnapshot(afterPpmSummary)
+    : extractPpmSnapshot(outputs.ppmReport?.summary);
+  const ppm = comparePpmSnapshots(before, after);
+  const hardRegression = ppm.regressedFields.length > 0;
+  const exitCode = hardRegression || (options.strictPpm && !ppm.preserved) ? 1 : 0;
+
+  return {
+    dataDir,
+    outDir,
+    ppmDir,
+    f402Dir,
+    summary: outputs.summary as unknown as Record<string, unknown>,
+    ppm,
+    exitCode,
+  };
+}
+
+export function formatRefreshResult(result: RefreshAuditSnapshotResult): string {
+  const lines: string[] = [];
+  lines.push('Audit snapshot refreshed');
+  lines.push('  dataDir: ' + result.dataDir);
+  lines.push('  outDir: ' + result.outDir);
+  const s = result.summary;
+  const num = (key: string) => (typeof s[key] === 'number' ? String(s[key]) : 'n/a');
+  lines.push(
+    '  tickets: ' +
+      num('tickets') +
+      ' | settled: ' +
+      num('settledTickets') +
+      ' | scored: ' +
+      num('scoredTickets') +
+      ' | issues: ' +
+      num('deterministicIssues'),
+  );
+  const ppm = result.ppm;
+  lines.push(
+    '  PPM preservation: ' +
+      ppm.status +
+      (ppm.preserved ? '' : ' (changed)') +
+      ' | sharpCandidates=' +
+      (ppm.after.sharpCandidates ?? 'n/a') +
+      ' coBetLinks=' +
+      (ppm.after.coBetLinks ?? 'n/a') +
+      ' issues=' +
+      (ppm.after.issues ?? 'n/a') +
+      ' legs=' +
+      (ppm.after.legs ?? 'n/a'),
+  );
+  if (ppm.before) {
+    lines.push(
+      '  PPM before: sharpCandidates=' +
+        (ppm.before.sharpCandidates ?? 'n/a') +
+        ' coBetLinks=' +
+        (ppm.before.coBetLinks ?? 'n/a') +
+        ' issues=' +
+        (ppm.before.issues ?? 'n/a') +
+        ' legs=' +
+        (ppm.before.legs ?? 'n/a'),
+    );
+  }
+  for (const change of ppm.changedFields) {
+    lines.push(`  PPM changed: ${change.field} ${change.before} -> ${change.after}`);
+  }
+  if (ppm.regressedFields.length > 0) {
+    lines.push('  PPM regression: ' + ppm.regressedFields.join(', '));
+  }
+  return lines.join('\n');
+}
+
+function argValue(argv: readonly string[], flag: string): string | undefined {
+  const eq = argv.find((arg) => arg.startsWith(flag + '='));
+  if (eq) return eq.slice(flag.length + 1);
+  const idx = argv.indexOf(flag);
+  return idx >= 0 ? argv[idx + 1] : undefined;
+}
+
+export function helpText(): string {
+  return [
+    'Usage: bun scripts/refresh-audit-snapshot.ts [options]',
+    '       bun run audit:refresh',
+    '',
+    'Options:',
+    '  --data-dir <path>   gsLive export directory (default: AUDIT_DATA_DIR, else first candidate with inputs)',
+    '  --out-dir <path>    Report output directory (default: reports/audit/latest)',
+    '  --ppm-dir <path>    gsBuilder/PPM directory (default: AUDIT_GSBUILDER_DIR / AUDIT_PPM_DIR / data/ppm)',
+    '  --f402-dir <path>   Fantasy402 directory (default: AUDIT_FANTASY402_DIR / FANTASY402_DIR / data/fantasy402)',
+    '  --strict-ppm        Exit non-zero if any tracked PPM metric differs from the previous snapshot',
+    '  --json              Print machine-readable JSON',
+    '  --help, -h          Show help',
+  ].join('\n');
+}
+
+export async function runCli(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
+  if (argv.includes('--help') || argv.includes('-h')) {
+    console.log(helpText());
+    return 0;
+  }
+  const result = await refreshAuditSnapshot({
+    dataDir: argValue(argv, '--data-dir'),
+    outDir: argValue(argv, '--out-dir'),
+    ppmDir: argValue(argv, '--ppm-dir'),
+    f402Dir: argValue(argv, '--f402-dir'),
+    strictPpm: argv.includes('--strict-ppm'),
+    json: argv.includes('--json'),
+  });
+  if (argv.includes('--json')) {
+    console.log(JSON.stringify(result, null, 2));
+  } else {
+    console.log(formatRefreshResult(result));
+  }
+  return result.exitCode;
+}
+
+if (import.meta.main) {
+  runCli().then(
+    (code) => {
+      if (code !== 0) process.exitCode = code;
+    },
+    (error: unknown) => {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exitCode = 1;
+    },
+  );
+}

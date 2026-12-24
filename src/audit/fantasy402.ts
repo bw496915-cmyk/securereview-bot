@@ -407,7 +407,38 @@ export function emptyFantasy402PeerContext(): Fantasy402PeerContext {
   };
 }
 
-function normalizeWager(raw: Record<string, unknown>): Fantasy402WagerRow | null {
+export type Fantasy402MoneyUnit = 'cents' | 'dollars';
+
+/**
+ * Detect whether F402 ticker amounts are cents (legacy/current) or dollars.
+ * An explicit per-wager/bundle `amountUnit`/`currencyUnit` wins; otherwise a book whose
+ * amounts never reach 1000 units is treated as dollars so small dollar tickets are not
+ * divided by 100 into pennies.
+ */
+export function detectFantasy402MoneyUnit(rawWagers: readonly unknown[]): Fantasy402MoneyUnit {
+  let maxAmount = 0;
+  for (const item of rawWagers) {
+    if (!isRecord(item)) continue;
+    const unitRaw =
+      item.amountUnit ?? item.currencyUnit ?? item.moneyUnit ?? item.units ?? undefined;
+    if (typeof unitRaw === 'string' && unitRaw.trim()) {
+      const unit = unitRaw.trim().toLowerCase();
+      if (unit === 'dollars' || unit === 'dollar' || unit === 'usd') return 'dollars';
+      if (unit === 'cents' || unit === 'cent') return 'cents';
+    }
+    for (const key of ['amountWagered', 'toWinAmount', 'volumeAmount']) {
+      const value = Number(item[key]);
+      if (Number.isFinite(value) && value > maxAmount) maxAmount = value;
+    }
+  }
+  return maxAmount >= 1000 ? 'cents' : 'dollars';
+}
+
+function normalizeWager(
+  raw: Record<string, unknown>,
+  moneyUnit: Fantasy402MoneyUnit = 'cents',
+): Fantasy402WagerRow | null {
+  const divisor = moneyUnit === 'cents' ? 100 : 1;
   const wagerNumber = str(raw.wagerNumber);
   const customerId = str(raw.customerId) || str(raw.login);
   if (!wagerNumber && !customerId) return null;
@@ -421,11 +452,11 @@ function normalizeWager(raw: Record<string, unknown>): Fantasy402WagerRow | null
   return {
     wagerNumber,
     playerId: customerId,
-    agent: str(raw.agentLogin) || str(raw.agentId) || '—',
-    wagerType: str(raw.wagerType) || str(raw.descCode) || '—',
-    risk: round2(num(raw.amountWagered) / 100),
-    toWin: round2(num(raw.toWinAmount) / 100),
-    volume: round2(num(raw.volumeAmount) / 100),
+    agent: str(raw.agentLogin) || str(raw.agentId) || '-',
+    wagerType: str(raw.wagerType) || str(raw.descCode) || '-',
+    risk: round2(num(raw.amountWagered) / divisor),
+    toWin: round2(num(raw.toWinAmount) / divisor),
+    volume: round2(num(raw.volumeAmount) / divisor),
     writer: (str(raw.writer) || str(raw.ticketWriter) || 'unknown').toLowerCase(),
     legsCount: legs.length || num(raw.legsCount) || 1,
     sport: sports.slice(0, 3).join('/') + (sports.length > 3 ? ` +${sports.length - 3}` : ''),
@@ -458,10 +489,12 @@ export function buildFantasy402Report(
   const liveBetsRaw = bundle ? asRecord(bundle.liveBets) : {};
   const kpisRaw = bundle ? asRecord(bundle.kpis) : {};
 
+  const rawWagers = asArray(liveWagersRaw.wagers).filter(isRecord);
+  const moneyUnit = detectFantasy402MoneyUnit(rawWagers);
   const wagers: Fantasy402WagerRow[] = [];
   const seenWagers = new Set<string>();
-  for (const item of asArray(liveWagersRaw.wagers).filter(isRecord)) {
-    const row = normalizeWager(item);
+  for (const item of rawWagers) {
+    const row = normalizeWager(item, moneyUnit);
     if (!row) continue;
     const dedupeKey = row.wagerNumber || `${row.playerId}:${row.insertedAt}:${row.risk}`;
     if (seenWagers.has(dedupeKey)) continue;

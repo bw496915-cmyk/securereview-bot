@@ -33,6 +33,7 @@ export interface DataInventoryQueryOptions {
   readonly mcpEnv?: McpEnv;
   readonly rootDir?: string;
   readonly dataDir?: string;
+  readonly gsLiveDir?: string;
   readonly reportsDir?: string;
   readonly nowMs?: number;
 }
@@ -78,11 +79,18 @@ export async function queryDataInventory(
   const runSummary =
     store.runSummary && Object.keys(store.runSummary).length > 0 ? store.runSummary : null;
   const env = options.mcpEnv ?? process.env;
+  const runSummaryDataDir =
+    runSummary && typeof runSummary.dataDir === 'string' && runSummary.dataDir.trim()
+      ? runSummary.dataDir.trim()
+      : '';
+  const gsLiveDir =
+    options.gsLiveDir ?? (env.AUDIT_DATA_DIR?.trim() || runSummaryDataDir || undefined);
 
   const [report, sessionStatuses] = await Promise.all([
     buildDataInventory({
       rootDir,
       dataDir: options.dataDir,
+      gsLiveDir,
       reportsDir,
       nowMs: options.nowMs,
       staleAfterSec: Math.round(staleAfterHours * 3600),

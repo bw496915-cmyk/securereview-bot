@@ -53,6 +53,8 @@ export interface CloudflareInventory {
   tunnels: CloudflareInventoryTunnel[];
   accessApps: CloudflareInventoryAccessApp[];
   pagesProjects: Array<{ name: string; subdomain: string; domains: string[] }>;
+  /** Sub-endpoints that failed while building this inventory (empty sections are not authoritative). */
+  warnings?: string[];
 }
 
 export interface ConnectionFinding {
@@ -557,7 +559,17 @@ export function analyzeCloudflareConnections(input: AnalyzeConnectionsInput): Co
 
     const isOpsHost = OPS_HOST_PREFIX_RE.test(p.host);
     const coveredByAccess = accessHosts.has(p.host);
-    if (isOpsHost && !coveredByAccess && p.httpStatus >= 200 && p.httpStatus < 400) {
+    const accessInventoryAuthoritative =
+      Boolean(inventory) &&
+      !(inventory?.warnings ?? []).some((warning) => warning.includes('access/apps'));
+    // Never claim a host is unprotected when inventory was unavailable or the Access app fetch failed.
+    if (
+      isOpsHost &&
+      accessInventoryAuthoritative &&
+      !coveredByAccess &&
+      p.httpStatus >= 200 &&
+      p.httpStatus < 400
+    ) {
       push({
         id: `open-ops-${p.host}`,
         category: 'access',
@@ -658,6 +670,7 @@ function buildMcpInventoryCode(accountId?: string): string {
   return `async () => {
   const accId = ${accLiteral} || accountId;
   const req = (path, query) => cloudflare.request({ method: 'GET', path, query });
+  const warnings = [];
   const zonesRes = await req('/zones', { per_page: 50 });
   const zones = zonesRes.result || [];
   const dnsRecords = [];
@@ -667,11 +680,11 @@ function buildMcpInventoryCode(accountId?: string): string {
       dnsRecords.push({ zone: z.name, type: r.type, name: r.name, content: r.content, proxied: Boolean(r.proxied) });
     }
   }
-  const wdRes = await req('/accounts/' + accId + '/workers/domains').catch(() => ({ result: [] }));
-  const tunRes = await req('/accounts/' + accId + '/cfd_tunnel').catch(() => ({ result: [] }));
+  const wdRes = await req('/accounts/' + accId + '/workers/domains').catch(() => { warnings.push('workers/domains'); return { result: [] }; });
+  const tunRes = await req('/accounts/' + accId + '/cfd_tunnel').catch(() => { warnings.push('cfd_tunnel'); return { result: [] }; });
   const tunnels = [];
   for (const t of (tunRes.result || [])) {
-    const cfg = await req('/accounts/' + accId + '/cfd_tunnel/' + t.id + '/configurations').catch(() => null);
+    const cfg = await req('/accounts/' + accId + '/cfd_tunnel/' + t.id + '/configurations').catch(() => { warnings.push('cfd_tunnel/configurations'); return null; });
     const ingress = ((cfg && cfg.result && cfg.result.config && cfg.result.config.ingress) || []).map((r) => {
       const ac = (r.originRequest && r.originRequest.access) || null;
       const rawAud = ac ? ac.audTag : undefined;
@@ -680,12 +693,12 @@ function buildMcpInventoryCode(accountId?: string): string {
     });
     tunnels.push({ id: t.id, name: t.name, status: t.status, ingress });
   }
-  const appsRes = await req('/accounts/' + accId + '/access/apps', { per_page: 100 }).catch(() => ({ result: [] }));
+  const appsRes = await req('/accounts/' + accId + '/access/apps', { per_page: 100 }).catch(() => { warnings.push('access/apps'); return { result: [] }; });
   const accessApps = (appsRes.result || []).map((a) => ({
     id: a.id, name: a.name, domain: a.domain || '', type: a.type || '', aud: a.aud || '',
     policies: (a.policies || []).map((p) => ({ name: p.name, decision: p.decision })),
   }));
-  const pagesRes = await req('/accounts/' + accId + '/pages/projects').catch(() => ({ result: [] }));
+  const pagesRes = await req('/accounts/' + accId + '/pages/projects').catch(() => { warnings.push('pages/projects'); return { result: [] }; });
   const pagesProjects = (pagesRes.result || []).map((p) => ({ name: p.name, subdomain: p.subdomain, domains: p.domains || [] }));
   return {
     fetchedAt: new Date().toISOString(),
@@ -697,6 +710,7 @@ function buildMcpInventoryCode(accountId?: string): string {
     tunnels,
     accessApps,
     pagesProjects,
+    warnings,
   };
 }`;
 }
@@ -758,16 +772,25 @@ export async function fetchCloudflareInventoryViaRest(options: {
   const resultArray = (env: Record<string, unknown>): Record<string, unknown>[] =>
     Array.isArray(env.result) ? env.result.filter(isRecord) : [];
 
+  const warnings: string[] = [];
   const { zonesEnv, wdEnv, tunEnv, appsEnv, pagesEnv } = await Promise.allKeyed({
     zonesEnv: request('/zones', { per_page: 50 }),
-    wdEnv: request(`/accounts/${options.accountId}/workers/domains`).catch(() => ({ result: [] })),
-    tunEnv: request(`/accounts/${options.accountId}/cfd_tunnel`).catch(() => ({ result: [] })),
-    appsEnv: request(`/accounts/${options.accountId}/access/apps`, { per_page: 100 }).catch(() => ({
-      result: [],
-    })),
-    pagesEnv: request(`/accounts/${options.accountId}/pages/projects`).catch(() => ({
-      result: [],
-    })),
+    wdEnv: request(`/accounts/${options.accountId}/workers/domains`).catch(() => {
+      warnings.push('workers/domains');
+      return { result: [] };
+    }),
+    tunEnv: request(`/accounts/${options.accountId}/cfd_tunnel`).catch(() => {
+      warnings.push('cfd_tunnel');
+      return { result: [] };
+    }),
+    appsEnv: request(`/accounts/${options.accountId}/access/apps`, { per_page: 100 }).catch(() => {
+      warnings.push('access/apps');
+      return { result: [] };
+    }),
+    pagesEnv: request(`/accounts/${options.accountId}/pages/projects`).catch(() => {
+      warnings.push('pages/projects');
+      return { result: [] };
+    }),
   });
 
   const zones = resultArray(zonesEnv).map((z) => ({
@@ -792,7 +815,10 @@ export async function fetchCloudflareInventoryViaRest(options: {
   for (const t of resultArray(tunEnv)) {
     const cfgEnv = await request(
       `/accounts/${options.accountId}/cfd_tunnel/${strOf(t.id)}/configurations`,
-    ).catch(() => null);
+    ).catch(() => {
+      warnings.push('cfd_tunnel/configurations');
+      return null;
+    });
     const cfgResult = cfgEnv && isRecord(cfgEnv.result) ? cfgEnv.result : {};
     const config: Record<string, unknown> = isRecord(cfgResult.config) ? cfgResult.config : {};
     const ingressRaw = Array.isArray(config.ingress) ? config.ingress.filter(isRecord) : [];
@@ -853,6 +879,7 @@ export async function fetchCloudflareInventoryViaRest(options: {
         ? p.domains.filter((d): d is string => typeof d === 'string')
         : [],
     })),
+    ...(warnings.length > 0 ? { warnings: [...new Set(warnings)] } : {}),
   };
 }
 

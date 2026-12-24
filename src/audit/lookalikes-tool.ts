@@ -480,7 +480,6 @@ export function queryLookalikesTool(
 
       const baseFlags = new Set<string>(flagSet(field(row, 'flags')));
       for (const f of patternFlagsFor(store, key, undefined)) baseFlags.add(f);
-      if (profit > 0) baseFlags.add('profit_above_break_even');
       if (excludeSingleWinDependent && baseFlags.has('single_win_dependent')) continue;
 
       const groups = flagSet(field(row, 'userGroupIds') ?? field(row, 'userGroups'));

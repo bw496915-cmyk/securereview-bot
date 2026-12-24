@@ -20,6 +20,7 @@ import {
   getDomainAdapterByCommand,
   normalizeAuditDomain,
 } from './domains.ts';
+import { getManagerToolsChannelContract } from './manager-tools-contract.ts';
 
 describe('domain adapter registry', () => {
   test('exposes adapter metadata, views, metrics and bot configuration', () => {
@@ -43,10 +44,26 @@ describe('domain adapter registry', () => {
     expect(detectDomainInText('show plive live alerts')).toBe('gslive');
     expect(AUDIT_DOMAINS.gsbuilder.managerToolsHost).toBe('ppm.sportswidgets.pro');
     expect(normalizeAuditDomain('buckeye')).toBe('fantasy402');
+    expect(normalizeAuditDomain('buckeye pph')).toBe('fantasy402');
+    expect(normalizeAuditDomain('linepros props & sgp')).toBe('gsbuilder');
+    expect(normalizeAuditDomain('props-sgp')).toBe('gsbuilder');
+    expect(normalizeAuditDomain('linepros live')).toBe('gslive');
+    expect(AUDIT_DOMAINS.gslive.upstreamProduct).toBe('LinePros Live');
+    expect(AUDIT_DOMAINS.gsbuilder.upstreamProduct).toBe('LinePros Props & SGP');
     expect(detectDomainInText('show f402 flags')).toBe('fantasy402');
     expect(getDomainAdapter('fantasy402')?.playerUrl?.('KYM242')).toBe(
       'https://fantasy402.com/manager.html?player=KYM242',
     );
+  });
+
+  test('keeps Manager Tools domain specs aligned with verified upstream channel contracts', () => {
+    for (const domain of ['gslive', 'gsbuilder'] as const) {
+      const spec = AUDIT_DOMAINS[domain];
+      const upstream = getManagerToolsChannelContract(domain);
+      expect(spec.managerToolsHost).toBe(upstream.host);
+      expect(spec.managerToolsOrigin).toBe(upstream.origin);
+      expect(spec.upstreamProduct).toBe(upstream.channel);
+    }
   });
 });
 

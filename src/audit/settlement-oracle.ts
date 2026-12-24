@@ -69,6 +69,7 @@ function classifyNonScoreResult(rawResult: string): string | null {
   if (/manually graded/i.test(rawResult)) return 'manually_graded';
   if (/no action/i.test(rawResult)) return 'no_action';
   if (/early wager cashout/i.test(rawResult)) return 'early_wager_cashout';
+  if (/dead[\s_-]?heat/i.test(rawResult)) return 'dead_heat';
   if (/in the money/i.test(rawResult)) return 'in_the_money';
   if (/out of the money/i.test(rawResult)) return 'out_of_the_money';
   return null;
@@ -77,7 +78,9 @@ function classifyNonScoreResult(rawResult: string): string | null {
 function parseScore(leg: NormalizedLeg): ParsedScore | null {
   const raw = leg.eventResult.trim();
   if (!raw) return null;
-  if (/settled directly|confirmation failed|no action|early wager cashout/i.test(raw)) {
+  if (
+    /settled directly|confirmation failed|no action|early wager cashout|dead[\s_-]?heat/i.test(raw)
+  ) {
     return null;
   }
   if (/in the money|out of the money/i.test(raw)) {
@@ -99,7 +102,13 @@ function parseScore(leg: NormalizedLeg): ParsedScore | null {
       return { team1: sum1, team2: sum2, points1: sum1, points2: sum2, segments };
     }
     const pair = segments[0] ?? [0, 0];
-    return { team1: pair[0], team2: pair[1], points1: pair[0], points2: pair[1], segments: [] };
+    return {
+      team1: pair[0],
+      team2: pair[1],
+      points1: pair[0],
+      points2: pair[1],
+      segments: [pair],
+    };
   }
 
   const first = Number(leading[1]);
@@ -293,6 +302,16 @@ function settleSpreadLine(
   return settleLineAdjusted(diff + line, line, selectionKey);
 }
 
+function exactSelectionMatches(
+  selectionKey: string,
+  valuesMatch: boolean,
+): 'win' | 'loss' | 'unsupported' {
+  const key = selectionKey.trim();
+  if (key === '' || key === '1') return valuesMatch ? 'win' : 'loss';
+  if (key === '2') return valuesMatch ? 'loss' : 'win';
+  return 'unsupported';
+}
+
 function expectedOutcome(
   leg: NormalizedLeg,
   score: ParsedScore,
@@ -319,6 +338,7 @@ function expectedOutcome(
     const raw = leg.eventResult.trim().toLowerCase();
     if (/^in the money \(1st place\)$/.test(raw)) return 'win';
     if (/^out of the money$/.test(raw)) return 'loss';
+    if (/^in the money\b/.test(raw)) return 'loss';
     return 'unsupported';
   }
 
@@ -329,6 +349,7 @@ function expectedOutcome(
   if (marketId === '2') {
     if (selectionIndex === 1) return outcome === 1 || outcome === 3 ? 'win' : 'loss';
     if (selectionIndex === 2) return outcome === 2 || outcome === 3 ? 'win' : 'loss';
+    if (selectionIndex === 3) return outcome !== 3 ? 'win' : 'loss';
     return 'unsupported';
   }
   if (marketId === '3' || marketId === '4') {
@@ -358,11 +379,13 @@ function expectedOutcome(
   }
   if (marketId === '10') {
     if (!Number.isFinite(line)) return 'unsupported';
-    return Math.abs(aggregatePair[0] + aggregatePair[1] - line) < 1e-9 ? 'win' : 'loss';
+    const matches = Math.abs(aggregatePair[0] + aggregatePair[1] - line) < 1e-9;
+    return exactSelectionMatches(selectionKey, matches);
   }
   if (marketId === '11') {
     if (!Number.isFinite(line)) return 'unsupported';
-    return Math.round(score.team2 - score.team1) === Math.round(line) ? 'win' : 'loss';
+    const margin = Math.round(outcomePair[1] - outcomePair[0]);
+    return exactSelectionMatches(selectionKey, margin === Math.round(line));
   }
   if (marketId === '16') {
     if (!Number.isFinite(line)) return 'unsupported';
@@ -387,25 +410,28 @@ function expectedOutcome(
     const inRange = high === 0 ? margin >= low : margin >= low && margin <= high;
     return winner === side && inRange ? 'win' : 'loss';
   }
-  if (marketId === '13') {
+  if (marketId === '12' || marketId === '13') {
     if (!Number.isFinite(line)) return 'unsupported';
-    return Math.abs(aggregatePair[1] - line) < 1e-9 ? 'win' : 'loss';
+    const teamTotal = marketId === '12' ? aggregatePair[0] : aggregatePair[1];
+    return exactSelectionMatches(selectionKey, Math.abs(teamTotal - line) < 1e-9);
+  }
+  if (marketId === '14' || marketId === '15') {
+    if (selectionIndex !== 1 && selectionIndex !== 2) return 'unsupported';
+    const teamTotal = marketId === '14' ? aggregatePair[0] : aggregatePair[1];
+    const odd = Math.abs(teamTotal % 2) > 0.5;
+    return (selectionIndex === 1 && odd) || (selectionIndex === 2 && !odd) ? 'win' : 'loss';
   }
   if (marketId === '17') {
     if (score.segments.length < 2) return 'unsupported';
-    const half1 =
-      score.segments.length === 2
-        ? (score.segments[0]?.[0] ?? 0)
-        : (score.segments[0]?.[0] ?? 0) + (score.segments[1]?.[0] ?? 0);
-    const half2 =
-      score.segments.length === 2
-        ? (score.segments[0]?.[1] ?? 0)
-        : (score.segments[0]?.[1] ?? 0) + (score.segments[1]?.[1] ?? 0);
+    const halfSize = score.segments.length >= 4 ? Math.floor(score.segments.length / 2) : 1;
+    const halfSegments = score.segments.slice(0, halfSize);
+    const half1 = halfSegments.reduce((sum, item) => sum + item[0], 0);
+    const half2 = halfSegments.reduce((sum, item) => sum + item[1], 0);
     const full1 = score.segments.reduce((sum, item) => sum + item[0], 0);
     const full2 = score.segments.reduce((sum, item) => sum + item[1], 0);
     const label = (code: 1 | 2 | 3): string => (code === 3 ? 'X' : String(code));
     const predicted = label(outcomeCode(half1, half2)) + '/' + label(outcomeCode(full1, full2));
-    const descriptor = leg.descriptor.trim();
+    const descriptor = leg.descriptor.trim().toUpperCase();
     if (!descriptor) return 'unsupported';
     return descriptor === predicted ? 'win' : 'loss';
   }
@@ -455,6 +481,10 @@ function expectedOutcome(
     const orMore = descriptor.match(/^(\d+)\s+or\s+more$/i);
     if (orMore) {
       return total >= Number(orMore[1]) ? 'win' : 'loss';
+    }
+    const orLess = descriptor.match(/^(\d+)\s+or\s+(?:less|fewer)$/i);
+    if (orLess) {
+      return total <= Number(orLess[1]) ? 'win' : 'loss';
     }
     return 'unsupported';
   }
@@ -578,7 +608,13 @@ export function runSettlementOracle(tickets: readonly NormalizedTicket[]): Settl
       let actual: 'win' | 'loss' | 'push';
       if (isVoidToken) {
         expected = 'push';
-        actual = 'push';
+        const voidActual =
+          leg.isWin === '-1' || leg.isWin === '-2' ? 'push' : actualOutcome(leg.isWin);
+        if (voidActual === null) {
+          recordSkip(market, 'void_or_ungraded_is_win');
+          continue;
+        }
+        actual = voidActual;
       } else {
         const graded = actualOutcome(leg.isWin);
         if (graded === null) {

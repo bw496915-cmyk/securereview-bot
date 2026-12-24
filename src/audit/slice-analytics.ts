@@ -217,8 +217,11 @@ export function customerClvMaps(rows: readonly Record<string, unknown>[]): {
   const byStem = new Map<string, number[]>();
   for (const r of rows) {
     const id = strOf(r.customerId).trim().toUpperCase();
-    const clv = Number(r.clvBps);
-    if (!id || !Number.isFinite(clv)) continue;
+    if (!id) continue;
+    const clvRaw = r.clvBps;
+    if (clvRaw === null || clvRaw === undefined || clvRaw === '') continue;
+    const clv = Number(clvRaw);
+    if (!Number.isFinite(clv)) continue;
     byId.set(id, clv);
     const stem = baseStemOf(id);
     if (stem) {

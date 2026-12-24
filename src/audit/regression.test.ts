@@ -187,6 +187,39 @@ describe('loader and export contract', () => {
     }
   });
 
+  test('normalizes string/millisecond bet wrappers and unions multiple canonical windows', async () => {
+    const edgeDir = await mkdtemp(join(tmpdir(), 'audit-window-edge-'));
+    try {
+      await writeFile(
+        join(edgeDir, 'bets-all-a.json'),
+        JSON.stringify({
+          from: 1_700_000_000_000,
+          to: 1_700_000_100_000,
+          r: { bets: [makeTicket(1, true)] },
+        }),
+      );
+      await writeFile(
+        join(edgeDir, 'bets-all-b.json'),
+        JSON.stringify({
+          from: '1700000050',
+          to: '1700000200',
+          r: { bets: [makeTicket(2, true)] },
+        }),
+      );
+      await writeFile(
+        join(edgeDir, 'events-wide-118.json'),
+        JSON.stringify([{ eventId: 'E1', sport: 'Soccer', league: 'Test League' }]),
+      );
+
+      const loaded = await loadInput(edgeDir);
+      expect(loaded.files.bets).toEqual(['bets-all-a.json', 'bets-all-b.json']);
+      expect(loaded.rawBets).toHaveLength(2);
+      expect(loaded.source).toEqual({ fromUnix: 1_700_000_000, toUnix: 1_700_000_200 });
+    } finally {
+      await rm(edgeDir, { recursive: true, force: true });
+    }
+  });
+
   test('loads a single collector bundle', async () => {
     const loaded = await loadInput(bundleDir);
     expect(loaded.rawBets).toHaveLength(20);

@@ -467,6 +467,29 @@ export function checkSupplementalAndFeedSignals(ticket: NormalizedTicket): Audit
         ),
       );
     }
+    if (leg.supplementalMarginSeconds !== null && leg.supplementalMarginSeconds < 0) {
+      issues.push(
+        makeIssue(
+          ticket,
+          leg,
+          'high',
+          'SGP_STALE_CORRELATION',
+          'Wager was accepted after supplementalConfirmation.windowEndTime; correlation/confirmation data may have been stale.',
+          {
+            supplementalMarginSec: Math.round(leg.supplementalMarginSeconds * 100) / 100,
+            supplementalWindowEndMs: leg.supplementalWindowEndMs,
+            acceptTime: leg.acceptTimeIso,
+            acceptLatencySec: leg.acceptLatencySeconds,
+            delay: leg.delay,
+            state: ticket.state,
+            confirmationState: leg.supplementalConfirmationState,
+            isWin: leg.isWin,
+            bet: ticket.bet,
+            groupResult: ticket.groupResult,
+          },
+        ),
+      );
+    }
     if (leg.timeUntilScore !== null && leg.timeUntilScore >= 0 && leg.timeUntilScore <= 15) {
       issues.push(
         makeIssue(

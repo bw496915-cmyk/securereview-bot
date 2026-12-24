@@ -1,12 +1,16 @@
 import { describe, expect, test } from 'bun:test';
 
 import { callAuditTool } from './audit-tools.ts';
+import { MANAGER_TOOLS_COMPONENT_LOGIC_CONTRACTS } from './manager-tools-component-logic.ts';
 import {
   buildManagerToolsContractReport,
+  classifyManagerToolsTickerWagerSize,
+  classifyManagerToolsUnremittableRetryState,
   classifyManagerToolsWagerIdLookup,
   classifyManagerToolsWagerIds,
   CONTRACT_VERSION,
   countManagerToolsPermissions,
+  decodeManagerToolsBinaryFigure,
   evaluateManagerToolsFeatureAccess,
   evaluateManagerToolsPermission,
   extractManagerToolsSessionFields,
@@ -22,6 +26,7 @@ import {
   MANAGER_TOOLS_CUSTOMER_MANAGEMENT_CONTRACT,
   MANAGER_TOOLS_FEATURE_GATES,
   MANAGER_TOOLS_GROUP_SLE_FIELDS,
+  MANAGER_TOOLS_LIVE_EVENTS_CONTRACT,
   MANAGER_TOOLS_MARKET_CATEGORIES,
   MANAGER_TOOLS_PERMISSION_KEYS,
   MANAGER_TOOLS_PLAYER_SIGNAL_CONTRACT,
@@ -29,8 +34,12 @@ import {
   MANAGER_TOOLS_ROUTES,
   MANAGER_TOOLS_SESSION_FIELDS,
   MANAGER_TOOLS_SGP_CLASSIFICATION_CONTRACT,
+  MANAGER_TOOLS_UNGRADED_EXOTICS_CONTRACT,
+  MANAGER_TOOLS_UNREMITTABLE_CONTRACT,
+  MANAGER_TOOLS_UNREMITTABLE_PAUSED_SENTINEL,
   MANAGER_TOOLS_WAGER_STATE_LIFECYCLE,
   MANAGER_TOOLS_WAGER_TICKER_CONTRACT,
+  normalizeManagerToolsUnremittableRow,
   parseManagerToolsBulkGradingId,
   resolveManagerToolsDomain,
   resolveManagerToolsDomainScope,
@@ -252,6 +261,9 @@ describe('manager-tools contract report & session parsing', () => {
     )) as Record<string, unknown>;
     expect(result.domain).toBe('gsbuilder');
     expect(result.channelsInScope).toEqual(['LinePros Props & SGP']);
+    const tickerSessionField = MANAGER_TOOLS_SESSION_FIELDS.find((f) => f.field === 'tickerUrl');
+    expect(tickerSessionField).toMatchObject({ inFrontendBundle: true });
+    expect(tickerSessionField?.clientUse).toContain('/subscribe');
     expect(result.idLookup).toBeTruthy();
     expect(result.headers).toBeUndefined();
   });
@@ -318,6 +330,9 @@ describe('manager-tools feature gates, inventory & batch helpers', () => {
 
     const componentsReport = buildManagerToolsContractReport({ topic: 'components' });
     expect(componentsReport.components).toMatchObject({ count: 21, moduleCount: 57 });
+    expect(
+      (componentsReport.components as { logicContracts: unknown[] }).logicContracts,
+    ).toHaveLength(MANAGER_TOOLS_COMPONENT_LOGIC_CONTRACTS.length);
 
     const inventoryReport = buildManagerToolsContractReport({ topic: 'inventory' });
     const inventory = inventoryReport.inventory as {
@@ -386,6 +401,10 @@ describe('manager-tools player signal contract', () => {
     expect(signals).toContain('marketStyleId');
     expect(signals).toContain('behavior');
     expect(signals).toContain('platform-rollup.ts');
+    expect(signals).toContain('acceptTime / logTime / delay');
+    expect(signals).toContain('supplementalConfirmation.windowEndTime');
+    expect(signals).toContain('logDetails / eventResult game clock');
+    expect(signals).toContain('tickerConnector / tickerController / rotation');
 
     const report = buildManagerToolsContractReport({ topic: 'player_signals' });
     const playerSignals = report.playerSignals as {
@@ -478,6 +497,51 @@ describe('manager-tools wager type, Group SLE and SGP contract', () => {
   test('encodes verified wager ticker contract and checkForManualLine helper', () => {
     expect(MANAGER_TOOLS_WAGER_TICKER_CONTRACT.columns).toHaveLength(19);
     expect(MANAGER_TOOLS_WAGER_TICKER_CONTRACT.manualLineWagerType).toBe(1155);
+    expect(MANAGER_TOOLS_WAGER_TICKER_CONTRACT.transport).toMatchObject({
+      module: 'ticker-connector',
+      protocol: 'EventSource',
+      urlField: 'signin.tickerUrl',
+      withCredentials: true,
+    });
+    expect(MANAGER_TOOLS_WAGER_TICKER_CONTRACT.storageKey).toBe('manager-tools-ticker');
+    expect(MANAGER_TOOLS_WAGER_TICKER_CONTRACT.staleBatchCutoffHours).toBe(4.32);
+    expect(MANAGER_TOOLS_WAGER_TICKER_CONTRACT.largeWagerThresholds).toMatchObject({
+      largeHouseRisk: 200,
+      veryLargeHouseRisk: 500,
+    });
+    expect(MANAGER_TOOLS_WAGER_TICKER_CONTRACT.burstCounter).toMatchObject({
+      module: 'wager-counter',
+      classifier: '[rotation, misc.offer_id, side].join(":")',
+      maxConcurrentNotifications: 10,
+    });
+
+    expect(
+      classifyManagerToolsTickerWagerSize({ results: [-250, 100], misc: { xRate: 1 } }),
+    ).toEqual({
+      houseRisk: 250,
+      tier: 'large',
+      isLarge: true,
+      isVeryLarge: false,
+    });
+    expect(classifyManagerToolsTickerWagerSize({ results: [-1000], misc: { xRate: 2 } })).toEqual({
+      houseRisk: 500,
+      tier: 'very_large',
+      isLarge: true,
+      isVeryLarge: true,
+    });
+    expect(classifyManagerToolsTickerWagerSize({ results: [-50], misc: { xRate: 1 } })).toEqual({
+      houseRisk: 50,
+      tier: 'normal',
+      isLarge: false,
+      isVeryLarge: false,
+    });
+    expect(classifyManagerToolsTickerWagerSize({ results: [] })).toEqual({
+      houseRisk: null,
+      tier: 'unknown',
+      isLarge: false,
+      isVeryLarge: false,
+    });
+
     const caveats = MANAGER_TOOLS_WAGER_TICKER_CONTRACT.consoleCaveats.join(' ');
     expect(caveats).toContain('tickerController');
     expect(caveats).toContain('misc.startTime');
@@ -496,6 +560,144 @@ describe('manager-tools wager type, Group SLE and SGP contract', () => {
     ).toBe(false);
     expect(isManagerToolsManualLineWager({ hasManualLine: false, wagertype: 100 })).toBe(false);
     expect(isManagerToolsManualLineWager(null)).toBe(false);
+  });
+
+  test('maps ungradedExotics endpoints, modal dispatch, and binary figure decoding', () => {
+    expect(MANAGER_TOOLS_UNGRADED_EXOTICS_CONTRACT.readOnlyEndpoints).toHaveLength(4);
+    expect(MANAGER_TOOLS_UNGRADED_EXOTICS_CONTRACT.readOnlyEndpoints.map((e) => e.path)).toContain(
+      '/manager-tools/outcomes/',
+    );
+    expect(MANAGER_TOOLS_UNGRADED_EXOTICS_CONTRACT.mutatingEndpoints).toHaveLength(7);
+    expect(MANAGER_TOOLS_UNGRADED_EXOTICS_CONTRACT.modalDispatchOrder).toHaveLength(5);
+
+    expect(decodeManagerToolsBinaryFigure(0)).toMatchObject({ high: 0, low: 0, sign: 0 });
+    expect(decodeManagerToolsBinaryFigure((3 << 16) | 1)).toMatchObject({
+      high: 3,
+      low: 1,
+      sign: 1,
+      scaledPlayerPropLine: null,
+      contestantId: null,
+    });
+    expect(decodeManagerToolsBinaryFigure(-((7 << 16) | 10))).toMatchObject({
+      high: -7,
+      low: -10,
+      sign: -1,
+    });
+    expect(
+      decodeManagerToolsBinaryFigure((255 << 16) | 42, { isPlayerProp: true, marketId: 87 }),
+    ).toMatchObject({
+      scaledPlayerPropLine: 25.5,
+      contestantId: 42,
+    });
+    expect(
+      decodeManagerToolsBinaryFigure((255 << 16) | 42, { isPlayerProp: true, marketId: 900 }),
+    ).toMatchObject({
+      scaledPlayerPropLine: 2.55,
+      contestantId: 42,
+    });
+
+    const cmReport = buildManagerToolsContractReport({ topic: 'customer_management' }) as {
+      customerManagement?: {
+        ungradedExotics?: {
+          readOnlyEndpoints: readonly unknown[];
+          mutatingEndpoints: readonly unknown[];
+          modalDispatchOrder: readonly unknown[];
+        };
+      };
+    };
+    expect(cmReport.customerManagement?.ungradedExotics?.readOnlyEndpoints).toHaveLength(4);
+    expect(cmReport.customerManagement?.ungradedExotics?.mutatingEndpoints).toHaveLength(7);
+    expect(cmReport.customerManagement?.ungradedExotics?.modalDispatchOrder).toHaveLength(5);
+  });
+
+  test('maps unremittable remittance queue contract, retry states, and row normalizer', () => {
+    expect(MANAGER_TOOLS_UNREMITTABLE_CONTRACT.columns).toHaveLength(10);
+    expect(MANAGER_TOOLS_UNREMITTABLE_CONTRACT.mutatingEndpoint.actions).toEqual([
+      'retry',
+      'delete',
+      'pause',
+    ]);
+    const comp = MANAGER_TOOLS_COMPONENTS.find((c) => c.name === 'unremittable');
+    expect(comp?.actions).toEqual(['retry', 'delete', 'pause']);
+
+    expect(classifyManagerToolsUnremittableRetryState(1000, 1000)).toBe('queued');
+    expect(
+      classifyManagerToolsUnremittableRetryState(MANAGER_TOOLS_UNREMITTABLE_PAUSED_SENTINEL, 1000),
+    ).toBe('paused');
+    expect(classifyManagerToolsUnremittableRetryState(2000, 1000)).toBe('scheduled');
+    expect(classifyManagerToolsUnremittableRetryState('invalid', 1000)).toBe('unknown');
+
+    const normalized = normalizeManagerToolsUnremittableRow(
+      {
+        betId: '987654',
+        partnerID: 118,
+        retryAfter: MANAGER_TOOLS_UNREMITTABLE_PAUSED_SENTINEL,
+        requestsToPartner: 4,
+        betDetails: JSON.stringify({
+          ticketNumber: 'T-100',
+          partnerUserId: 'P1',
+          betAmount: 50,
+          resultAmount: 95,
+          gameStartTime: 1700000000,
+        }),
+      },
+      1000,
+    );
+    expect(normalized).toMatchObject({
+      betId: '987654',
+      ticketNumber: 'T-100',
+      partnerUserId: 'P1',
+      partnerId: '118',
+      betAmount: 50,
+      resultAmount: 95,
+      gameStartTimeSec: 1700000000,
+      retryState: 'paused',
+      requestsToPartner: 4,
+    });
+
+    const malformed = normalizeManagerToolsUnremittableRow(
+      {
+        betId: '123',
+        retryAfter: 500,
+        betDetails: '{not-valid-json',
+      },
+      1000,
+    );
+    expect(malformed).toMatchObject({
+      betId: '123',
+      ticketNumber: null,
+      retryState: 'queued',
+    });
+
+    const cmReport = buildManagerToolsContractReport({ topic: 'customer_management' }) as {
+      customerManagement?: { unremittable?: { columns: readonly string[] } };
+    };
+    expect(cmReport.customerManagement?.unremittable?.columns).toHaveLength(10);
+  });
+
+  test('maps liveEvents contract, read-only vs mutating actions, and permissions', () => {
+    expect(MANAGER_TOOLS_LIVE_EVENTS_CONTRACT.columns).toHaveLength(18);
+    expect(MANAGER_TOOLS_LIVE_EVENTS_CONTRACT.readOnlyActions).toHaveLength(6);
+    expect(MANAGER_TOOLS_LIVE_EVENTS_CONTRACT.mutatingActions).toHaveLength(12);
+    expect(MANAGER_TOOLS_LIVE_EVENTS_CONTRACT.autoRefreshMs).toBe(30_000);
+    expect(MANAGER_TOOLS_LIVE_EVENTS_CONTRACT.permissionKeys).toEqual([
+      'events/live-events',
+      'events/finished-events',
+      'events/finished-events-no-result',
+    ]);
+
+    const cmReport = buildManagerToolsContractReport({ topic: 'customer_management' }) as {
+      customerManagement?: {
+        liveEvents?: {
+          readOnlyActions: readonly unknown[];
+          mutatingActions: readonly unknown[];
+          columns: readonly unknown[];
+        };
+      };
+    };
+    expect(cmReport.customerManagement?.liveEvents?.readOnlyActions).toHaveLength(6);
+    expect(cmReport.customerManagement?.liveEvents?.mutatingActions).toHaveLength(12);
+    expect(cmReport.customerManagement?.liveEvents?.columns).toHaveLength(18);
   });
 });
 

@@ -33,6 +33,8 @@ export interface DataInventoryTotals {
 export interface DataInventoryOptions {
   readonly rootDir?: string;
   readonly dataDir?: string;
+  /** Explicit gsLive export directory (e.g. AUDIT_DATA_DIR / runSummary.dataDir). Defaults to <dataDir>/gslive. */
+  readonly gsLiveDir?: string;
   readonly reportsDir?: string;
   readonly nowMs?: number;
   readonly staleAfterSec?: number;
@@ -219,11 +221,40 @@ async function readRunSummaryFromDisk(reportsDir: string): Promise<Record<string
   }
 }
 
+async function embeddedSnapshotWarnings(
+  inputDir: string,
+  nowMs: number,
+  staleAfterSec: number,
+): Promise<string[]> {
+  const warnings: string[] = [];
+  const files = ['customer-patterns.json', 'wagers-by-state.json'];
+  for (const file of files) {
+    try {
+      const raw = await readFile(join(inputDir, file), 'utf8');
+      const parsed: unknown = JSON.parse(raw);
+      if (!isPlainRecord(parsed)) continue;
+      const tsRaw = parsed.generatedAt ?? parsed.capturedAt ?? parsed.uploadedAt ?? parsed.asOf;
+      const tsMs = typeof tsRaw === 'string' ? Date.parse(tsRaw) : Number.NaN;
+      if (!Number.isFinite(tsMs)) continue;
+      const ageSec = Math.max(0, Math.round((nowMs - tsMs) / 1000));
+      if (ageSec > staleAfterSec) {
+        warnings.push(
+          `Stale embedded snapshot: ${file} ${file === 'customer-patterns.json' ? 'generatedAt' : 'capturedAt'} ${new Date(tsMs).toISOString()} (${(ageSec / 3600).toFixed(1)}h old) — file mtime can look fresh while payload is stale.`,
+        );
+      }
+    } catch {
+      // Optional sidecar snapshot; absence or parse failure is handled by the caller's directory scan.
+    }
+  }
+  return warnings;
+}
+
 export async function buildDataInventory(
   options: DataInventoryOptions = {},
 ): Promise<DataInventoryReport> {
   const rootDir = resolve(options.rootDir ?? process.cwd());
   const dataDir = resolve(options.dataDir ?? join(rootDir, 'data'));
+  const gsLiveDir = resolve(options.gsLiveDir ?? join(dataDir, 'gslive'));
   const reportsDir = resolve(options.reportsDir ?? join(rootDir, 'reports', 'audit', 'latest'));
   const nowMs = options.nowMs ?? Date.now();
   const staleAfterSec =
@@ -245,7 +276,7 @@ export async function buildDataInventory(
           id: spec.id,
           label: spec.label,
           kind: 'intake',
-          path: join(dataDir, spec.subDir),
+          path: spec.id === 'gslive' ? gsLiveDir : join(dataDir, spec.subDir),
           nowMs,
           staleAfterSec,
           maxDepth,
@@ -266,13 +297,16 @@ export async function buildDataInventory(
   const freshness = computeSnapshotFreshness(reportsDir, { nowMs });
 
   let platformRollup: BuckeyePlatformRollup | null = null;
+  let summary: Record<string, unknown> | null = null;
   if (includeRollup) {
     const provided =
       options.runSummary && Object.keys(options.runSummary).length > 0 ? options.runSummary : null;
-    const summary = provided ?? (await readRunSummaryFromDisk(reportsDir));
+    summary = provided ?? (await readRunSummaryFromDisk(reportsDir));
     if (summary && Object.keys(summary).length > 0) {
       platformRollup = buildPlatformRollup(summary);
     }
+  } else if (options.runSummary && Object.keys(options.runSummary).length > 0) {
+    summary = options.runSummary;
   }
 
   const allDirs = [...intake, reports];
@@ -280,16 +314,31 @@ export async function buildDataInventory(
   for (const row of allDirs) {
     if (!row.exists) {
       warnings.push(`Missing directory: ${row.label} (${row.path})`);
+    } else if (row.fileCount === 0) {
+      warnings.push(`Empty directory: ${row.label} (${row.path})`);
     } else if (row.stale && row.ageSec !== null) {
       const ageHours = (row.ageSec / 3600).toFixed(1);
       warnings.push(`Stale directory: ${row.label} (newest file ${ageHours}h old)`);
     }
   }
+  const runSummaryDataDir =
+    summary && typeof summary.dataDir === 'string' && summary.dataDir.trim()
+      ? resolve(summary.dataDir.trim())
+      : null;
+  if (runSummaryDataDir && runSummaryDataDir !== gsLiveDir) {
+    warnings.push(
+      `Inventory gsLive directory (${gsLiveDir}) differs from last run dataDir (${runSummaryDataDir}) — intake counts may not reflect the audited snapshot.`,
+    );
+  }
+  const fantasy402Row = intake.find((row) => row.id === 'fantasy402');
+  if (fantasy402Row?.exists) {
+    warnings.push(...(await embeddedSnapshotWarnings(fantasy402Row.path, nowMs, staleAfterSec)));
+  }
   if (!freshness.coherent) {
     warnings.push(
       freshness.batchUpdatedAt === null
         ? 'Report snapshot freshness is incoherent: run_summary.json is missing'
-        : `Report snapshot freshness is incoherent: max skew ${freshness.maxSkewSec}s exceeds ${freshness.thresholdSec}s`,
+        : `Report snapshot freshness is incoherent: max skew ${freshness.maxSkewSec}s exceeds ${freshness.thresholdSec}s or snapshot is older than ${freshness.thresholdSec}s`,
     );
   }
 

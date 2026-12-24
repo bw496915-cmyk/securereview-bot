@@ -82,9 +82,39 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
   const allTickets = normalizeTickets(loaded.rawBets, context);
   const tickets = allTickets.filter((ticket) => ticketInWindow(ticket, options.from, options.to));
 
+  const settlementOracle = runSettlementOracle(tickets);
+  const ticketsById = new Map(tickets.map((ticket) => [ticket.ticketId, ticket]));
+  const oracleMismatchIssues = settlementOracle.rows
+    .filter((row) => row.status === 'mismatch')
+    .map((row) => {
+      const ticket = ticketsById.get(row.ticketId);
+      const leg = ticket?.legs.find((item) => item.betId === row.betId);
+      return {
+        ticketId: row.ticketId,
+        betId: row.betId,
+        playerId: row.playerId,
+        eventId: row.eventId,
+        sport: row.sport,
+        marketId: row.marketId,
+        marketKind: leg?.marketKind ?? '',
+        market: row.market,
+        severity: 'high' as const,
+        code: 'SETTLEMENT_ORACLE_MISMATCH',
+        message: 'Independent settlement reconstruction disagrees with the book-graded leg result.',
+        evidence: JSON.stringify({
+          expected: row.expected,
+          actual: row.actual,
+          period: row.period,
+          selection: row.selection,
+          line: row.line,
+          eventResult: row.eventResult,
+        }),
+      };
+    });
   const issues = [
     ...runDeterministicAudits(tickets, loaded.eventMap),
     ...runExtendedAudits(tickets, loaded.eventMap),
+    ...oracleMismatchIssues,
   ];
   const playerScores = scorePlayers(tickets, options);
   const marketScores = scoreMarketSegments(tickets, options);
@@ -117,10 +147,9 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
   const patternCatalog = buildPatternCatalog(playerPatterns);
   const patternArchetypes = buildPatternArchetypes(playerPatterns);
   const patternCooccurrence = buildPatternCooccurrence(playerPatterns);
-  const replay = runReplay(tickets);
+  const replay = runReplay(tickets, { minTickets: options.minTicketsForPlayer });
   const prediction = runPatternPredictions(playerPatterns, replay.alerts);
   const snapshotPrediction = runSnapshotPredictions(replay.snapshots, playerPatterns, playerScores);
-  const settlementOracle = runSettlementOracle(tickets);
   const marketRegistry = buildMarketRegistry(
     loaded.metadata.marketTemplatesById ?? {},
     settlementOracle.summary.byMarket,
@@ -313,18 +342,32 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     reconciliationGatePassed:
       reconciliation !== null &&
       summaryReconciliation !== null &&
+      Object.keys(loaded.reportErrors).length === 0 &&
       !(loaded.rawBets.length === 0 && loaded.droppedBetRows > 0) &&
       reconciliation.summary.mismatches === 0 &&
       summaryReconciliation.summary.mismatches === 0,
-    reconciliationGateReason:
-      reconciliation === null || summaryReconciliation === null
-        ? 'reconciliation not run (missing report window or users/summary report)'
-        : loaded.rawBets.length === 0 && loaded.droppedBetRows > 0
-          ? `all bet rows failed schema (${loaded.droppedBetRows} dropped)`
-          : reconciliation.summary.mismatches + summaryReconciliation.summary.mismatches > 0
-            ? `reconciliation mismatches: ${reconciliation.summary.mismatches + summaryReconciliation.summary.mismatches}`
-            : 'ok',
+    reconciliationGateReason: (() => {
+      const reportErrors = Object.keys(loaded.reportErrors);
+      const reportErrorSuffix =
+        reportErrors.length > 0 ? `; collector report errors: ${reportErrors.join(', ')}` : '';
+      if (reconciliation === null || summaryReconciliation === null) {
+        return (
+          'reconciliation not run (missing report window or users/summary report)' +
+          reportErrorSuffix
+        );
+      }
+      if (loaded.rawBets.length === 0 && loaded.droppedBetRows > 0) {
+        return `all bet rows failed schema (${loaded.droppedBetRows} dropped)${reportErrorSuffix}`;
+      }
+      const mismatches =
+        reconciliation.summary.mismatches + summaryReconciliation.summary.mismatches;
+      if (mismatches > 0) {
+        return `reconciliation mismatches: ${mismatches}${reportErrorSuffix}`;
+      }
+      return reportErrors.length > 0 ? `collector report errors: ${reportErrors.join(', ')}` : 'ok';
+    })(),
     droppedBetRows: loaded.droppedBetRows,
+    reportErrors: loaded.reportErrors,
     settlementLegs: settlementOracle.summary.legs,
     settlementCovered: settlementOracle.summary.covered,
     settlementMismatches: settlementOracle.summary.mismatches,

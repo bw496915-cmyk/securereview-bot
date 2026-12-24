@@ -12,6 +12,7 @@ import {
 import {
   buildFantasy402Report,
   cloudflareAccessHeadersFromEnv,
+  detectFantasy402MoneyUnit,
   emptyFantasy402PeerContext,
   type Fantasy402Bundle,
   type Fantasy402PeerContext,
@@ -231,6 +232,31 @@ describe('fantasy402 domain & cross-domain analysis', () => {
     expect(report.flags[1]?.playerIds).toBe('CAROL3');
     expect(report.flags[1]?.severity).toBe('watch');
     expect(report.flags[1]?.code).toBe('clone_bet');
+  });
+
+  test('detects dollar-denominated wagers and preserves explicit cents units', () => {
+    const cents = fixtureBundle();
+    const dollarWagers = ((cents.liveWagers?.wagers as Record<string, unknown>[]) ?? []).map(
+      (w) => ({
+        ...w,
+        amountWagered: Number(w.amountWagered) / 100,
+        toWinAmount: Number(w.toWinAmount) / 100,
+        volumeAmount: Number(w.volumeAmount) / 100,
+      }),
+    );
+    expect(detectFantasy402MoneyUnit(dollarWagers)).toBe('dollars');
+    expect(
+      detectFantasy402MoneyUnit([{ amountWagered: 100, toWinAmount: 90, amountUnit: 'cents' }]),
+    ).toBe('cents');
+    const dollarBundle: Fantasy402Bundle = {
+      ...cents,
+      liveWagers: { ...cents.liveWagers, wagers: dollarWagers },
+    };
+    const report = buildFantasy402Report(dollarBundle, fixturePeers());
+    expect(report.summary.openRisk).toBe(350);
+    expect(report.summary.excludedRisk).toBe(500);
+    expect(report.summary.crossWriterRisk).toBe(250);
+    expect(report.players.find((p) => p.playerId === 'ALICE1')?.openRisk).toBe(100);
   });
 
   test('summarizes bridge gates, R2 freshness, pending liability and cross-domain connections', () => {

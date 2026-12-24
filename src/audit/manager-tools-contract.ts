@@ -16,6 +16,7 @@
 
 import type { GanchrowDomainId, GanchrowFlavor } from './ganchrow-flavors.ts';
 import { GANCHROW_DOMAINS } from './ganchrow-flavors.ts';
+import { MANAGER_TOOLS_COMPONENT_LOGIC_CONTRACTS } from './manager-tools-component-logic.ts';
 
 export const CONTRACT_VERSION = 1 as const;
 
@@ -180,9 +181,10 @@ export const MANAGER_TOOLS_SESSION_FIELDS: readonly ManagerToolsSessionFieldCont
   {
     field: 'tickerUrl',
     type: 'string',
-    clientUse: 'not referenced by current bundle assets (ticker component hardcodes links)',
+    clientUse:
+      'lazy ticker module builds tickerSubscribeUrl = tickerUrl + /subscribe?player_rating=>=0&types=noop&types=wagers and tickerAuthUrl = tickerUrl + /login',
     mcpUse: 'captured by local session sign-in/check parser',
-    inFrontendBundle: false,
+    inFrontendBundle: true,
   },
   {
     field: 'agentName',
@@ -933,6 +935,7 @@ export const MANAGER_TOOLS_COMPONENTS: readonly ManagerToolsComponentContract[] 
     ],
     endpoints: [
       '/login',
+      '/subscribe',
       'https://live-action-baalmface.ganchrow.com/#!/games/-1?subscribedEvents=',
     ],
     actions: [],
@@ -963,7 +966,7 @@ export const MANAGER_TOOLS_COMPONENTS: readonly ManagerToolsComponentContract[] 
     name: 'unremittable',
     modules: ['unremittable-controller', 'unremittable'],
     endpoints: ['/manager-tools/unremittable/'],
-    actions: [],
+    actions: ['retry', 'delete', 'pause'],
   },
   {
     name: 'ungradedExotics',
@@ -1087,7 +1090,7 @@ export const MANAGER_TOOLS_COMPONENTS: readonly ManagerToolsComponentContract[] 
     name: 'lineSets',
     modules: ['line-set-requestor', 'line-set-controller'],
     endpoints: ['/manager-tools/lineSets/index.php'],
-    actions: [],
+    actions: ['getBaalmLineSets', 'addLineSet', 'saveLineSetBaalmStore'],
   },
   {
     name: 'featuredBets',
@@ -1106,6 +1109,7 @@ export const MANAGER_TOOLS_API_ENDPOINTS: readonly string[] = [
   '/manager-tools/fixedOddsParlays/index.php',
   '/manager-tools/groups/botDelay/index.php',
   '/manager-tools/groups/index.php',
+  '/manager-tools/outcomes/',
   '/manager-tools/partnerPreferences/index.php',
   '/manager-tools/partnerPreferences/protected/index.php',
   '/manager-tools/playerRatings/index.php',
@@ -1475,6 +1479,41 @@ export const MANAGER_TOOLS_PLAYER_SIGNAL_CONTRACT: readonly ManagerToolsSignalCo
     evidence:
       'src/audit/platform-rollup.ts (commit 2b85598; 3 tests); no per-domain issue concentration field',
   },
+  {
+    signal: 'acceptTime / logTime / delay',
+    verdict:
+      'Two row schemas: export rows use acceptTime/logTime; live ticker rows use accepted_time milliseconds',
+    detail:
+      'Export bet rows carry acceptTime (local server acceptance time), logTime (Unix log/placement time), delay (configured seconds), eventStartTime, and timeUntilScore; the audit derives acceptLatencySec as acceptTime - logTime with hour-offset normalization. The lazy ticker component uses accepted_time (milliseconds, used with Date.now() windows) plus rotation, side, wager_number, limit_ratio, results and misc.{player,xRate,offer_id,betGroupId,eventId}. Neither schema contains misc.placedTime or misc.startTime.',
+    evidence:
+      'JsModules-Despxt7p.js normalizeBet + shared getBetValues; index-Cq04sl2S.js bet row fields; components/ticker/ticker-bbbf386a8f.min.js',
+  },
+  {
+    signal: 'supplementalConfirmation.windowEndTime',
+    verdict:
+      'Verified staleness boundary; acceptance after windowEndTime is a stale-confirmation signal',
+    detail:
+      'supplementalConfirmation is JSON with state and windowEndTime (milliseconds). The audit computes supplementalMarginSeconds = (windowEndTime - acceptTime) / 1000. A negative margin means the wager was accepted after the confirmation/correlation window expired; this is a staleness/correlation risk signal, not proof of manipulation by itself.',
+    evidence:
+      'JsModules-Despxt7p.js getBetValues supplementalConfirmation {state, windowEndTime}; local normalize.ts',
+  },
+  {
+    signal: 'logDetails / eventResult game clock',
+    verdict: 'logDetails is an admin note; game clock/period come from eventResult JSON',
+    detail:
+      'logDetails is free-text attached to bet logs via addBetLogEntries and is not a placement snapshot. formatResults parses eventResult JSON: score m/s, final e, period gp, game clock t (seconds, formatted mm:ss), update time tu, and manual flag x. Past-posting checks therefore use logTime, acceptTime, eventStartTime, timeUntilScore and result/calc timestamps, not logDetails.',
+    evidence:
+      'JsModules-Despxt7p.js shared.formatResults + addBetLogEntries; index-Cq04sl2S.js bet-log table',
+  },
+  {
+    signal: 'tickerConnector / tickerController / rotation',
+    verdict:
+      'Present in lazy ticker component, not global on window.managerTools and not in main/JsModules chunks',
+    detail:
+      'components/ticker/ticker-bbbf386a8f.min.js defines gsDefine("ticker-connector") with addOnDataCallback(observer) -> observer.addWagerData(wagers) over an EventSource, and TickerController with this.wagers. Ticker rows expose accepted_time (ms), wager_number, rotation, side, figure, limit_ratio, results, feed_source, hasManualLine, wagertype, and misc.{player,xRate,offer_id,betGroupId,eventId,team1,team2,scores,groupName,wagertypeDescription}. The connector/controller are injected into the component and are not exported as window.managerTools.tickerConnector/tickerController, so DevTools snippets using those globals fail. Ticker rows also have no misc.placedTime or misc.startTime; use accepted_time for ticker timing and export logTime/acceptTime/eventStartTime for audit.',
+    evidence:
+      'components/ticker/ticker-bbbf386a8f.min.js gsDefine("ticker-connector") + TickerController; main/JsModules do not contain lazy component symbols',
+  },
 ];
 
 /* ------------------------------------------------------------------------- */
@@ -1662,12 +1701,32 @@ export const MANAGER_TOOLS_WAGER_TICKER_COLUMNS = [
 export const MANAGER_TOOLS_WAGER_TICKER_CONTRACT = {
   componentTag: 'wager-ticker',
   controllerClass: 'TickerController',
+  transport: {
+    module: 'ticker-connector',
+    protocol: 'EventSource',
+    urlField: 'signin.tickerUrl',
+    withCredentials: true,
+  },
+  storageKey: 'manager-tools-ticker',
   manualLineWagerType: MANAGER_TOOLS_MANUAL_LINE_WAGERTYPE,
   manualLineRule: 'Boolean(row.hasManualLine) || Number(row.wagertype ?? row.wagerType) === 1155',
   manualLineCssClass: '-has-manual',
+  largeWagerThresholds: {
+    largeHouseRisk: 200,
+    veryLargeHouseRisk: 500,
+    formula: 'Math.min(...row.results) / -(row.misc?.xRate || 1)',
+    cssClasses: { large: '-large', veryLarge: '-very-large' },
+  },
+  burstCounter: {
+    module: 'wager-counter',
+    classifier: '[rotation, misc.offer_id, side].join(":")',
+    notifierModule: 'html5-notifier',
+    maxConcurrentNotifications: 10,
+  },
   limitRatioFormula: 'Math.round(100 * Math.min(limit_ratio, 1)) + "%"',
   newBetWindowMs: 20_000,
   staleBatchCutoffMs: 15_552_000,
+  staleBatchCutoffHours: 4.32,
   excludeSyntheticRule: '!row.isSynthetic',
   miscFields: ['player', 'eventId', 'team1', 'team2', 'scores', 'xRate', 'offer_id'],
   columns: MANAGER_TOOLS_WAGER_TICKER_COLUMNS,
@@ -1676,8 +1735,56 @@ export const MANAGER_TOOLS_WAGER_TICKER_CONTRACT = {
     'w.misc.startTime does not exist in ticker-bbbf386a8f.min.js; past-post timing checks must use export eventStartTime / timeUntilScore.',
     'Ticker playerId column reads e.data.misc.player via valueGetter; side is a numeric 0-based index passed as side + 1 to formatMarket.',
     'Exclude synthetic rows (!row.isSynthetic) before auditing live ticker batches.',
+    '15552e3 ms is 4.32 hours (not ~18 days); live ticker drops rows older than 4.32h.',
   ],
 } as const;
+
+export interface ManagerToolsTickerWagerSize {
+  readonly houseRisk: number | null;
+  readonly tier: 'very_large' | 'large' | 'normal' | 'unknown';
+  readonly isLarge: boolean;
+  readonly isVeryLarge: boolean;
+}
+
+/**
+ * Mirrors upstream `ticker-bbbf386a8f.min.js` `checkForLargeWager`:
+ * normalizes worst-case leg result against `misc.xRate` (200 = large, 500 = very large).
+ */
+export function classifyManagerToolsTickerWagerSize(
+  row:
+    | {
+        readonly results?: readonly unknown[] | null;
+        readonly misc?: { readonly xRate?: unknown } | null;
+      }
+    | null
+    | undefined,
+): ManagerToolsTickerWagerSize {
+  if (!row || !Array.isArray(row.results)) {
+    return { houseRisk: null, tier: 'unknown', isLarge: false, isVeryLarge: false };
+  }
+  const finiteResults: number[] = [];
+  for (const val of row.results) {
+    const n = Number(val);
+    if (Number.isFinite(n)) finiteResults.push(n);
+  }
+  if (finiteResults.length === 0) {
+    return { houseRisk: null, tier: 'unknown', isLarge: false, isVeryLarge: false };
+  }
+  const rawRate = Number(row.misc?.xRate);
+  const xRate = Number.isFinite(rawRate) && rawRate > 0 ? rawRate : 1;
+  const houseRisk = Math.min(...finiteResults) / -xRate;
+  if (!Number.isFinite(houseRisk)) {
+    return { houseRisk: null, tier: 'unknown', isLarge: false, isVeryLarge: false };
+  }
+  const isVeryLarge = houseRisk >= 500;
+  const isLarge = houseRisk >= 200;
+  return {
+    houseRisk,
+    tier: isVeryLarge ? 'very_large' : isLarge ? 'large' : 'normal',
+    isLarge,
+    isVeryLarge,
+  };
+}
 
 function isTruthyFlag(value: unknown): boolean {
   if (value === true || value === 1) return true;
@@ -1720,6 +1827,409 @@ export function isManagerToolsManualLineWager(
   return code === MANAGER_TOOLS_MANUAL_LINE_WAGERTYPE;
 }
 
+export const MANAGER_TOOLS_UNGRADED_EXOTICS_CONTRACT = {
+  componentName: 'ungradedExotics',
+  bundleFile: 'ungradedExotics-059a462263.min.js',
+  sourceMapHint: 'ungradedExotics-059a462263.min.js.map',
+  modules: [
+    'ungraded-exotics-controller',
+    'results-modal-content',
+    'player-prop-results-modal-content',
+    'matchup-list-modal-content',
+    'contest-list-modal-content',
+    'contest-modal-content',
+    'overs-modal-content',
+    'dead-heat-modal-content',
+    'ungraded-exotics',
+  ],
+  readOnlyEndpoints: [
+    {
+      method: 'GET',
+      path: '/manager-tools/ungradedExotics/',
+      query: ['eventId'],
+      purpose: 'List ungraded exotic offerings and outcome state per event',
+    },
+    {
+      method: 'GET',
+      path: '/manager-tools/ungradedExotics/contests/',
+      query: ['eventId', 'periodId'],
+      purpose: 'List contest participants for an event/period',
+    },
+    {
+      method: 'GET',
+      path: '/manager-tools/ungradedExotics/completeList/',
+      query: ['eventId'],
+      purpose: 'Fetch complete contest offering list',
+    },
+    {
+      method: 'GET',
+      path: '/manager-tools/outcomes/',
+      query: [],
+      purpose: 'Cached outcome ID -> label lookup (JsModules outcomes module)',
+    },
+  ],
+  mutatingEndpoints: [
+    {
+      action: 'gradeExotics',
+      method: 'POST',
+      path: '/manager-tools/ungradedExotics/',
+      bodyKeys: ['outcomes', 'description'],
+    },
+    {
+      action: 'gradeDeadHeat',
+      method: 'POST',
+      path: '/manager-tools/ungradedExotics/deadHeat/',
+      bodyKeys: ['eventId', 'periodId', 'marketId', 'side', 'figure', 'deadHeat'],
+    },
+    {
+      action: 'setContestWinners',
+      method: 'POST',
+      path: '/manager-tools/ungradedExotics/contests/',
+      bodyKeys: ['eventId', 'winners', 'periodId'],
+    },
+    {
+      action: 'gradeExoticResults',
+      method: 'POST',
+      path: '/manager-tools/ungradedExotics/results/',
+      bodyKeys: ['eventId', 'periods', 'statisticId'],
+    },
+    {
+      action: 'gradePlayerPropResults',
+      method: 'POST',
+      path: '/manager-tools/ungradedExotics/playerPropResults/',
+      bodyKeys: ['eventId', 'results'],
+    },
+    {
+      action: 'setMatchupListWinners',
+      method: 'POST',
+      path: '/manager-tools/ungradedExotics/matchupListWinners/',
+      bodyKeys: ['eventId', 'periodId', 'marketId', 'matchupIds'],
+    },
+    {
+      action: 'gradeOvers',
+      method: 'POST',
+      path: '/manager-tools/ungradedExotics/overs/',
+      bodyKeys: ['eventId', 'period', 'side', 'overs'],
+    },
+  ],
+  modalDispatchOrder: [
+    {
+      predicate: 'statIds[market]',
+      opener: '_openStats',
+      endpoint: '/manager-tools/ungradedExotics/results/',
+    },
+    {
+      predicate: 'isOvers(market)',
+      opener: '_openOvers',
+      endpoint: '/manager-tools/ungradedExotics/overs/',
+    },
+    {
+      predicate: 'isSingleOutcomeOfferingList(+market)',
+      opener: '_openOfferingList',
+      endpoint: '/manager-tools/ungradedExotics/matchupListWinners/',
+    },
+    {
+      predicate: 'isRankedContest(market)',
+      opener: '_openContest',
+      endpoint:
+        '/manager-tools/ungradedExotics/contests/ + /manager-tools/ungradedExotics/completeList/',
+    },
+    {
+      predicate: 'isPlayerPropWithFigure(market)',
+      opener: '_openPlayerProps',
+      endpoint: '/manager-tools/ungradedExotics/playerPropResults/',
+    },
+  ],
+  binaryFigurePacking: {
+    formula:
+      'high = ((abs & 0xFFFFFFFF) >> 16) / (factor0 * sign); low = (abs & 0xFFFF) / (factor1 * sign)',
+    playerPropScaleRule: '[87, 633].includes(Number(marketId)) ? 10 : 100',
+    contestantIdMask: 'figure & 0xFFFF (lower 16 bits in player-prop grading)',
+  },
+  auditUses: [
+    'Read-only pending exotic backlog visibility via GET /manager-tools/ungradedExotics/?eventId=',
+    'Explains dead-heat partial payouts (deadHeat [position, ...tiedCounts]) in settlement oracle review',
+    'Decodes binary-packed figure values (exact score, winning margin, tennis game/point, cricket over/runs, player-prop line + contestantId)',
+    'Correlates manual exotic grading paths with MANUALLY_GRADED_SETTLEMENT and ADMIN_MANUAL_INTERVENTION findings',
+  ],
+} as const;
+
+export interface DecodedManagerToolsBinaryFigure {
+  readonly high: number;
+  readonly low: number;
+  readonly sign: 1 | -1 | 0;
+  readonly scaledPlayerPropLine: number | null;
+  readonly contestantId: number | null;
+}
+
+/**
+ * Mirrors upstream `JsModules-Despxt7p.js` `extractBinaryStoredFigure(figure, marketId)`
+ * used by `ungradedExotics-059a462263.min.js` for packed scores, margins, and player props.
+ */
+export function decodeManagerToolsBinaryFigure(
+  figure: number,
+  options: {
+    readonly factor?: number | readonly [number, number];
+    readonly marketId?: number | string | null;
+    readonly isPlayerProp?: boolean;
+  } = {},
+): DecodedManagerToolsBinaryFigure {
+  if (!Number.isFinite(figure) || figure === 0) {
+    return {
+      high: 0,
+      low: 0,
+      sign: 0,
+      scaledPlayerPropLine: options.isPlayerProp ? 0 : null,
+      contestantId: options.isPlayerProp ? 0 : null,
+    };
+  }
+  const sign: 1 | -1 = figure < 0 ? -1 : 1;
+  const abs = Math.abs(figure);
+  const rawHigh = (abs >>> 0) >>> 16;
+  const rawLow = abs & 0xffff;
+  const rawFactor = options.factor;
+  const safeFactor = (v: unknown): number =>
+    typeof v === 'number' && Number.isFinite(v) && v !== 0 ? v : 1;
+  const f0 = Array.isArray(rawFactor) ? safeFactor(rawFactor[0]) : safeFactor(rawFactor);
+  const f1 = Array.isArray(rawFactor) ? safeFactor(rawFactor[1]) : safeFactor(rawFactor);
+  const high = rawHigh / (f0 * sign);
+  const low = rawLow / (f1 * sign);
+  if (options.isPlayerProp) {
+    const mid = Number(options.marketId);
+    const divisor = mid === 87 || mid === 633 ? 10 : 100;
+    return {
+      high,
+      low,
+      sign,
+      scaledPlayerPropLine: high / divisor,
+      contestantId: rawLow,
+    };
+  }
+  return {
+    high,
+    low,
+    sign,
+    scaledPlayerPropLine: null,
+    contestantId: null,
+  };
+}
+
+export const MANAGER_TOOLS_UNREMITTABLE_PAUSED_SENTINEL = 2_147_483_647 as const;
+
+export const MANAGER_TOOLS_UNREMITTABLE_CONTRACT = {
+  componentName: 'unremittable',
+  bundleFile: 'unremittable-83fa50271b.min.js',
+  sourceMapHint: 'unremittable-83fa50271b.min.js.map',
+  customElementTag: 'unremittable-bets',
+  readOnlyEndpoint: {
+    method: 'GET',
+    path: '/manager-tools/unremittable/',
+    purpose: 'List graded bets whose settlement remittance back to the partner wallet failed',
+  },
+  mutatingEndpoint: {
+    method: 'POST',
+    path: '/manager-tools/unremittable/',
+    actions: ['retry', 'delete', 'pause'],
+    bodyKeys: ['action', 'betIds'],
+  },
+  columns: [
+    'ticketNumber',
+    'betId',
+    'partnerUserId',
+    'userId',
+    'betAmount',
+    'resultAmount',
+    'partnerID',
+    'gameStartTime',
+    'retryAfter',
+    'requestsToPartner',
+  ],
+  betDetailsFlattening:
+    'Client parses JSON string row.betDetails and Object.assigns fields onto the row before grid binding',
+  retryAfterSentinels: {
+    queuedRule: 'retryAfter <= nowSec',
+    pausedRule: 'retryAfter >= 2147483647 (INT32_MAX)',
+    scheduledRule: 'otherwise epoch seconds timestamp',
+  },
+} as const;
+
+export type ManagerToolsUnremittableRetryState = 'queued' | 'paused' | 'scheduled' | 'unknown';
+
+export function classifyManagerToolsUnremittableRetryState(
+  retryAfter: unknown,
+  nowSec = Math.floor(Date.now() / 1000),
+): ManagerToolsUnremittableRetryState {
+  let parsed: number | null = null;
+  if (typeof retryAfter === 'number' && Number.isFinite(retryAfter)) {
+    parsed = retryAfter;
+  } else if (typeof retryAfter === 'string' && /^-?\d+(?:\.\d+)?$/.test(retryAfter.trim())) {
+    const n = Number(retryAfter.trim());
+    if (Number.isFinite(n)) parsed = n;
+  }
+  if (parsed === null) return 'unknown';
+  if (parsed >= MANAGER_TOOLS_UNREMITTABLE_PAUSED_SENTINEL) return 'paused';
+  if (parsed <= nowSec) return 'queued';
+  return 'scheduled';
+}
+
+export interface NormalizedManagerToolsUnremittableRow {
+  readonly betId: string | null;
+  readonly ticketNumber: string | null;
+  readonly partnerUserId: string | null;
+  readonly partnerId: string | null;
+  readonly betAmount: number | null;
+  readonly resultAmount: number | null;
+  readonly gameStartTimeSec: number | null;
+  readonly retryAfterSec: number | null;
+  readonly retryState: ManagerToolsUnremittableRetryState;
+  readonly requestsToPartner: number | null;
+}
+
+function readOptionalFiniteNumber(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const n = Number(value.trim());
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+function readOptionalString(value: unknown): string | null {
+  if (typeof value === 'string') {
+    const t = value.trim();
+    return t || null;
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return null;
+}
+
+export function normalizeManagerToolsUnremittableRow(
+  raw: unknown,
+  nowSec = Math.floor(Date.now() / 1000),
+): NormalizedManagerToolsUnremittableRow | null {
+  if (!isPlainObjectRecord(raw)) return null;
+  let merged: Record<string, unknown> = { ...raw };
+  const details = raw.betDetails;
+  if (isPlainObjectRecord(details)) {
+    merged = { ...raw, ...details };
+  } else if (typeof details === 'string' && details.trim() !== '') {
+    try {
+      const parsed: unknown = JSON.parse(details);
+      if (isPlainObjectRecord(parsed)) {
+        merged = { ...raw, ...parsed };
+      }
+    } catch {
+      // Preserve raw row fields even if betDetails contains malformed JSON.
+    }
+  }
+  const retryAfterSec = readOptionalFiniteNumber(merged.retryAfter);
+  return {
+    betId: readOptionalString(merged.betId),
+    ticketNumber: readOptionalString(merged.ticketNumber),
+    partnerUserId: readOptionalString(merged.partnerUserId),
+    partnerId: readOptionalString(merged.partnerID ?? merged.partnerId),
+    betAmount: readOptionalFiniteNumber(merged.betAmount),
+    resultAmount: readOptionalFiniteNumber(merged.resultAmount),
+    gameStartTimeSec: readOptionalFiniteNumber(merged.gameStartTime),
+    retryAfterSec,
+    retryState: classifyManagerToolsUnremittableRetryState(retryAfterSec, nowSec),
+    requestsToPartner: readOptionalFiniteNumber(merged.requestsToPartner),
+  };
+}
+
+export const MANAGER_TOOLS_LIVE_EVENTS_CONTRACT = {
+  componentName: 'liveEvents',
+  bundleFile: 'liveEvents-2f8bec425e.min.js',
+  sourceMapHint: 'liveEvents-2f8bec425e.min.js.map',
+  endpoint: '/manager-tools/liveEvents/',
+  permissionKeys: [
+    'events/live-events',
+    'events/finished-events',
+    'events/finished-events-no-result',
+  ],
+  accessNote:
+    'Staff-level permission required; standard agent sessions receive 403 unless explicitly granted.',
+  autoRefreshMs: 30_000,
+  columns: [
+    'id',
+    'Country',
+    'Sport',
+    'League',
+    'sportLeague',
+    'team1',
+    'team2',
+    'startTime',
+    'finishTime',
+    'currentState',
+    'wagerCount',
+    'actions',
+    'halftime',
+    'status',
+    'blocking',
+    'logs',
+    'results',
+    'templateNames',
+  ],
+  stateLifecycle: [
+    { code: 0, label: 'bettable', cssSuffix: '-event-bettable' },
+    { code: 1, label: 'blocked', cssSuffix: '-event-blocked' },
+    { code: 2, label: 'not_bettable', cssSuffix: '-event-not-bettable' },
+    { code: 3, label: 'finished', cssSuffix: '-event-finished' },
+  ],
+  readOnlyActions: [
+    {
+      method: 'GET',
+      action: null,
+      query: [],
+      purpose: 'List active live events (getLiveEvents)',
+    },
+    {
+      method: 'GET',
+      action: 'finished',
+      query: ['eventId', 'from', 'to'],
+      purpose: 'List finished events in window (getFinishedEvents)',
+    },
+    {
+      method: 'GET',
+      action: 'finished-no-results',
+      query: [],
+      purpose: 'List finished events still awaiting results/grading (getFinishedEventsNoResults)',
+    },
+    {
+      method: 'GET',
+      action: 'blocked-markets',
+      query: ['eventId'],
+      purpose: 'List blocked markets for an event (getBlockedMarkets)',
+    },
+    {
+      method: 'POST',
+      action: 'show-log',
+      bodyKeys: ['eventId', 'action'],
+      purpose: 'Fetch event audit log (showEventLog)',
+    },
+    {
+      method: 'POST',
+      action: 'event-coefficients',
+      bodyKeys: ['eventId', 'action'],
+      purpose: 'Fetch SGP / market correlation coefficients snapshot (getCoefficientsByEventId)',
+    },
+  ],
+  mutatingActions: [
+    { action: 'blocked-markets', bodyKeys: ['eventId', 'blockedMarkets', 'action'] },
+    { action: 'finish-event', bodyKeys: ['eventId', 'action'] },
+    { action: 'inactivate-event', bodyKeys: ['eventId', 'action'] },
+    { action: 'unfinish-event', bodyKeys: ['eventId', 'action'] },
+    { action: 'cancel-event', bodyKeys: ['eventId', 'action'] },
+    { action: 'regrade-event', bodyKeys: ['eventId', 'action'] },
+    { action: 'ungrade-event', bodyKeys: ['eventId', 'action'] },
+    { action: 'toggle-halftime', bodyKeys: ['eventId', 'newHalftime', 'action'] },
+    { action: 'add-message', bodyKeys: ['eventId', 'message', 'action'] },
+    { action: 'block-event', bodyKeys: ['eventId', 'state', 'action'] },
+    { action: 'block-events', bodyKeys: ['eventIds', 'state', 'action'] },
+    { action: 'save-scores', bodyKeys: ['eventId', 'scores', 'isFinished', 'action'] },
+  ],
+} as const;
+
 /* ------------------------------------------------------------------------- */
 /* Customer management, profile/rating & SLE/parlay semantics                */
 /* ------------------------------------------------------------------------- */
@@ -1755,6 +2265,28 @@ export const MANAGER_TOOLS_CUSTOMER_MANAGEMENT_CONTRACT: readonly ManagerToolsSi
       detail:
         'checkForManualLine flags rows when hasManualLine is truthy OR wagertype === 1155 (applies -has-manual CSS class). limit_ratio is capped at 100%, accepted_time is epoch ms (20s new-bet window, 15552000ms stale cutoff), and synthetic rows (!isSynthetic) are filtered out. window.managerTools.tickerController and w.misc.startTime do not exist in the bundle; playerId column reads e.data.misc.player.',
       evidence: 'components/ticker/ticker-bbbf386a8f.min.js checkForManualLine & columnDefs',
+    },
+    {
+      signal: 'ungradedExotics grading workflows & binary figure packing',
+      verdict: 'Confirmed in ungradedExotics-059a462263.min.js + JsModules-Despxt7p.js',
+      detail:
+        '9 gsDefine modules cover 4 read-only GET endpoints (ungradedExotics/, contests/, completeList/, outcomes/) and 7 mutating POST grading endpoints (gradeExotics, gradeDeadHeat, setContestWinners, gradeExoticResults, gradePlayerPropResults, setMatchupListWinners, gradeOvers). Packed figures store high 16 bits = value and low 16 bits = secondary/contestantId, scaled by 10 for markets 87/633 else 100 on player props.',
+      evidence:
+        'components/ungradedExotics/ungradedExotics-059a462263.min.js; extractBinaryStoredFigure',
+    },
+    {
+      signal: 'unremittable partner settlement remittance queue',
+      verdict: 'Confirmed in unremittable-83fa50271b.min.js',
+      detail:
+        'GET /manager-tools/unremittable/ lists graded bets whose settlement callback failed to remit back to the partner wallet (flattens JSON betDetails onto rows). POST accepts { action: "retry" | "delete" | "pause", betIds }. retryAfter <= nowSec is queued, >= 2147483647 (INT32_MAX) is paused.',
+      evidence: 'components/unremittable/unremittable-83fa50271b.min.js',
+    },
+    {
+      signal: 'liveEvents controller actions, read-only queries & SGP coefficients',
+      verdict: 'Confirmed in liveEvents-2f8bec425e.min.js (staff-gated)',
+      detail:
+        'Single /manager-tools/liveEvents/ multiplexer with 6 read-only calls (live, finished, finished-no-results, blocked-markets GET, show-log POST, event-coefficients POST) and 12 mutating POST actions. Event states 0..3 (bettable, blocked, not_bettable, finished) stay isolated from bet-row state codes. Current agent session lacks events/live-events permission.',
+      evidence: 'components/liveEvents/liveEvents-2f8bec425e.min.js',
     },
     {
       signal: 'users-list-controller / usersList',
@@ -2067,6 +2599,9 @@ export function buildManagerToolsContractReport(
       count: MANAGER_TOOLS_COMPONENTS.length,
       moduleCount: MANAGER_TOOLS_COMPONENTS.reduce((sum, c) => sum + c.modules.length, 0),
       components: MANAGER_TOOLS_COMPONENTS,
+      logicContracts: MANAGER_TOOLS_COMPONENT_LOGIC_CONTRACTS,
+      sourceMapNote:
+        'All lazy component bundles reference .min.js.map sourceMappingURLs, but the maps are not served by the live host (404) and are not present in the workspace; logic contracts were verified from minified bundles.',
     };
   }
 
@@ -2138,6 +2673,9 @@ export function buildManagerToolsContractReport(
       groupSleFields: MANAGER_TOOLS_GROUP_SLE_FIELDS,
       sgpClassification: MANAGER_TOOLS_SGP_CLASSIFICATION_CONTRACT,
       wagerTicker: MANAGER_TOOLS_WAGER_TICKER_CONTRACT,
+      ungradedExotics: MANAGER_TOOLS_UNGRADED_EXOTICS_CONTRACT,
+      unremittable: MANAGER_TOOLS_UNREMITTABLE_CONTRACT,
+      liveEvents: MANAGER_TOOLS_LIVE_EVENTS_CONTRACT,
       entries: MANAGER_TOOLS_CUSTOMER_MANAGEMENT_CONTRACT,
       corrections: [
         'Profile kinds in the bundle are agent | custom | line-type | player (labels Agent, Custom, Line Type, Player), not market categories.',

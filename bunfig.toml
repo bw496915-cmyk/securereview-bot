@@ -54,6 +54,7 @@ typeAware = true
 "@typescript-eslint/require-array-sort-compare" = "error"
 
 [test]
+preload = ["./src/test-support/snapshot-serializers.ts"]
 coverageSkipTestFiles = true
 coveragePathIgnorePatterns = ["**/dist/**"]
 

@@ -64,11 +64,13 @@ export {
   asCountryId,
   normalizeLiveEventRow,
   parseLiveEventState,
+  summarizeLiveEvents,
   type LiveEventCountryId,
   type LiveEventStateCode,
   type LiveEventStateInfo,
   type LiveEventStateLabel,
   type LiveEventsMetadataLookup,
+  type LiveEventsSummary,
   type NormalizedLiveEventRow,
 } from './live-events.ts';
 

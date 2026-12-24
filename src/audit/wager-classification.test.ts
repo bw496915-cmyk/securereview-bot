@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 
+import { checkSupplementalAndFeedSignals } from './extra-checks.ts';
 import { buildMarketContext, normalizeTickets } from './normalize.ts';
-import type { RawBet, ReportingMetadata } from './types.ts';
+import type { NormalizedLeg, NormalizedTicket, RawBet, ReportingMetadata } from './types.ts';
 
 function rawLeg(overrides: Partial<RawBet>): RawBet {
   return {
@@ -90,5 +91,41 @@ describe('wager classification normalization', () => {
       context,
     )[0]!;
     expect(straight.betType).toBe('straight');
+  });
+
+  test('flags acceptance after supplementalConfirmation.windowEndTime as stale correlation', () => {
+    const leg = {
+      betId: 'leg-stale',
+      eventId: 'EVENT_1',
+      sportGroup: 'SOCCER',
+      marketId: '5',
+      marketKind: 'total',
+      marketName: 'Total',
+      supplementalConfirmationState: 'ACCEPTED',
+      supplementalMarginSeconds: -2.5,
+      supplementalWindowEndMs: 1_797_138_000_000,
+      acceptTimeIso: '2026-12-12 21:00:02.500',
+      acceptLatencySeconds: 2.5,
+      delay: 5,
+      timeUntilScore: null,
+      adminUser: '',
+      hasManualLine: false,
+      isWin: '0',
+    } as unknown as NormalizedLeg;
+    const ticket = {
+      ticketId: 'ticket-stale',
+      playerId: 'PLAYER_1',
+      state: '2',
+      legCount: 1,
+      bet: 10,
+      groupResult: 10,
+      legs: [leg],
+    } as unknown as NormalizedTicket;
+
+    const issues = checkSupplementalAndFeedSignals(ticket);
+    const stale = issues.find((issue) => issue.code === 'SGP_STALE_CORRELATION');
+    expect(stale).toBeDefined();
+    expect(stale?.severity).toBe('high');
+    expect(stale?.evidence).toContain('"supplementalMarginSec":-2.5');
   });
 });

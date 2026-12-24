@@ -9,8 +9,9 @@ Cross-domain sportsbook integrity and pricing audit engine (`gsLive`, `gsBuilder
 ```bash
 bun install
 
-# Put TELEGRAM_BOT_TOKEN and other secrets in .env (see .env.example — never commit .env)
+# Put TELEGRAM_BOT_TOKEN and other secrets in .env (see .env.example - never commit .env)
 bun run audit -- --data-dir <path-to-gsLive-exports>   # materialize reports/audit/latest
+bun run audit:refresh                                  # auto-detect exports + verify PPM preservation
 bun run bot                                            # Telegram poller + Mini App server (port 8787)
 bun run verify                                         # fmt, lint, typecheck, AOT, coverage tests, build
 ```
@@ -100,6 +101,13 @@ Or invoke the CLI directly:
 
 ```bash
 bun audit-cli.ts --data-dir "C:\Users\bobby\Downloads" --out-dir "reports/audit/latest"
+```
+
+Refresh the snapshot with automatic export-directory discovery and a PPM preservation check (previous `ppm_summary.json` is compared against the new one; exits non-zero on hard regressions, or with `--strict-ppm` on any tracked PPM metric change):
+
+```bash
+bun run audit:refresh
+# or: bun run audit:refresh -- --data-dir "C:\Users\bobby\Downloads" --strict-ppm
 ```
 
 Watch the export directory and rerun automatically when any `bets-*.json`, metadata, or events file changes:

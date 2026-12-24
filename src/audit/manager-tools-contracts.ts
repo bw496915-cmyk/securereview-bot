@@ -1,8 +1,8 @@
 /**
  * Snapshot of Manager Tools `price-display` core market fallback labels.
- * Source: https://plive.sportswidgets.pro/manager-tools/assets/JsModules-BUnlK3QN.js
- * Bundle SHA-256: 5f433693ed4ab8315d179fb1aaf6750621193f43a27b206d7c8dcbea6f377dad
- * The live shell references this chunk via index-DGBPlqq-.js. Fallback labels are keyed by marketId
+ * Source: https://plive.sportswidgets.pro/manager-tools/assets/JsModules-Despxt7p.js
+ * Bundle SHA-256: 2574faffe2ca1f481c7229efecf160d3836e18190bc90f43218a469ed294b037
+ * The live shell references this chunk via index-Cq04sl2S.js. Fallback labels are keyed by marketId
  * and are used by Manager Tools before server marketTemplatesById descriptions.
  *
  * Boundary: this file owns `price-display` fallback market-label constants for `dictionary-audit.ts`.

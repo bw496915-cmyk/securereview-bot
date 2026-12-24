@@ -84,7 +84,11 @@ function categorizeGsIssue(code: string): WagerIssueCategory {
   ) {
     return 'past_posting';
   }
-  if (code === 'ACCEPT_LATENCY_SPIKE' || code === 'SUPPLEMENTAL_CONFIRMATION_MISMATCH') {
+  if (
+    code === 'ACCEPT_LATENCY_SPIKE' ||
+    code === 'SUPPLEMENTAL_CONFIRMATION_MISMATCH' ||
+    code === 'SGP_STALE_CORRELATION'
+  ) {
     return 'slow_feed';
   }
   if (
@@ -647,9 +651,17 @@ export interface WagerIssuesResult {
     count: number;
     label: string;
   }>;
+  byCodeTotal: number;
+  byCodeReturned: number;
   topPlayers: Array<{ playerId: string; count: number; agent: string }>;
+  topPlayersTotal: number;
+  topPlayersReturned: number;
   topIps: Array<{ ip: string; count: number; isKnownRelayOrCgnat: boolean }>;
+  topIpsTotal: number;
+  topIpsReturned: number;
   signalInfo: Record<string, WagerSignalInfo>;
+  signalInfoTotal: number;
+  signalInfoOmitted: number;
   slowFeedContext: SlowFeedContext;
   findings: WagerIssueFinding[];
 }
@@ -926,9 +938,17 @@ export function queryWagerIssues(
     categoryTotals,
     severityCounts,
     byCode,
+    byCodeTotal: byCodeMap.size,
+    byCodeReturned: byCode.length,
     topPlayers,
+    topPlayersTotal: playerCounts.size,
+    topPlayersReturned: topPlayers.length,
     topIps,
+    topIpsTotal: ipCounts.size,
+    topIpsReturned: topIps.length,
     signalInfo: Object.fromEntries(presentCodes),
+    signalInfoTotal: presentCodes.size,
+    signalInfoOmitted: Math.max(0, byCodeMap.size - presentCodes.size),
     slowFeedContext: buildSlowFeedContext(store),
     findings: filtered.slice(0, limit),
   };

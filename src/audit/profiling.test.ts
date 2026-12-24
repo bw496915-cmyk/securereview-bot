@@ -28,7 +28,7 @@ import {
   buildProfilingReport,
 } from './profiling-engine.ts';
 import { writeProfilingOutputs } from './profiling-output.ts';
-import { aggregateSlices, SLICE_DIMENSIONS } from './slice-analytics.ts';
+import { aggregateSlices, customerClvMaps, SLICE_DIMENSIONS } from './slice-analytics.ts';
 import type { NormalizedLeg, NormalizedTicket } from './types.ts';
 
 function makeGsLeg(overrides: Partial<NormalizedLeg> = {}): NormalizedLeg {
@@ -647,5 +647,19 @@ describe('canonical profiling data, 19-dim slices, and cross-domain integration'
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('customerClvMaps null handling', () => {
+  test('treats null/empty clvBps as unmeasured instead of zero', () => {
+    const maps = customerClvMaps([
+      { customerId: 'A_1', clvBps: null },
+      { customerId: 'B_1', clvBps: '' },
+      { customerId: 'C_1', clvBps: '150' },
+      { customerId: 'D_1', clvBps: 0 },
+    ]);
+    expect([...maps.byId.keys()].sort()).toEqual(['C_1', 'D_1']);
+    expect(maps.byId.get('C_1')).toBe(150);
+    expect(maps.byId.get('D_1')).toBe(0);
   });
 });

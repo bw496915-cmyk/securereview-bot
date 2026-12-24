@@ -503,6 +503,40 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     expect(summary.inventorySource).toBe('test');
   });
 
+  test('does not emit critical open-ops findings when Access inventory is missing or incomplete', () => {
+    const opsProbe = {
+      host: 'dashboard.bookdeskops.com',
+      url: 'https://dashboard.bookdeskops.com/',
+      dnsOk: true,
+      httpStatus: 200,
+      cfAccess: false,
+      authChallenge: false,
+      latencyMs: 10,
+    };
+    const noInventory = analyzeCloudflareConnections({
+      inventory: null,
+      probes: [opsProbe],
+      corsOriginHosts: [],
+    });
+    expect(
+      noInventory.some(
+        (f) => f.id === 'open-ops-dashboard.bookdeskops.com' && f.severity === 'critical',
+      ),
+    ).toBe(false);
+
+    const partialInventory = { ...fixtureInventory(), warnings: ['access/apps'] };
+    const partial = analyzeCloudflareConnections({
+      inventory: partialInventory,
+      probes: [opsProbe],
+      corsOriginHosts: [],
+    });
+    expect(
+      partial.some(
+        (f) => f.id === 'open-ops-dashboard.bookdeskops.com' && f.severity === 'critical',
+      ),
+    ).toBe(false);
+  });
+
   test('probes loopback HTTP endpoints for 200, Access redirect, OAuth challenge and NXDOMAIN', async () => {
     const srv = Bun.serve({
       port: 0,
@@ -1079,7 +1113,7 @@ describe('Cloudflare Docs MCP & connection audit', () => {
         ...auditText.io,
         env: {},
         auditTargets: [{ host: 'dashboard.example.test' }],
-        auditInventory: null,
+        auditInventory: fixtureInventory(),
         auditInventoryPath: join(dir, 'missing.json'),
         auditR2Freshness: {
           keys: [

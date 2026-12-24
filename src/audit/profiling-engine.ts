@@ -570,7 +570,11 @@ interface ExtendedLegCache extends CachedLegsEnvelope {
 async function readExtendedLegCache(
   outDir: string,
   fingerprint: string,
-): Promise<{ legs: ProfileLeg[]; pipeline: Map<string, number> } | null> {
+): Promise<{
+  legs: ProfileLeg[];
+  pipeline: Map<string, number>;
+  pipelineClvLegs: PipelineClvLeg[];
+} | null> {
   const path = legsCachePath(outDir);
   if (!existsSync(path)) return null;
   try {
@@ -581,7 +585,19 @@ async function readExtendedLegCache(
     const pipeline = new Map<string, number>(
       Array.isArray(parsed.pipelineClvEntries) ? parsed.pipelineClvEntries : [],
     );
-    return { legs: parsed.legs, pipeline };
+    const pipelineClvLegs = Array.isArray(parsed.pipelineClvLegs)
+      ? parsed.pipelineClvLegs
+      : [...pipeline.entries()].map(([betId, clvBps]) => ({
+          betId,
+          playerId: '',
+          eventId: '',
+          marketId: '',
+          period: '',
+          offeredOdds: 0,
+          closingOdds: 0,
+          clvBps,
+        }));
+    return { legs: parsed.legs, pipeline, pipelineClvLegs };
   } catch {
     return null;
   }
@@ -661,6 +677,7 @@ export async function loadProfilingDataset(
     return datasetFromProfileLegs({
       legs: cachedLegs.legs,
       pipelineClvByBetId: cachedLegs.pipeline,
+      pipelineClvLegs: cachedLegs.pipelineClvLegs,
       customerPatternRows: customerCaches.customerPatterns?.rows ?? [],
       customerPatternsMeta: customerCaches.customerPatterns
         ? {
@@ -706,6 +723,7 @@ export async function loadProfilingDataset(
     builtAt: dataset.builtAt,
     legs: dataset.legs,
     pipelineClvEntries: [...dataset.pipelineClvByBetId.entries()],
+    pipelineClvLegs: dataset.pipelineClvLegs,
   };
   await writeCachedProfileLegs(paths.outDir, envelope).catch(() => undefined);
   return dataset;

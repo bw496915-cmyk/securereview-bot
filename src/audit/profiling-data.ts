@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import type { CustomerPatternsCache } from './customer-audit.ts';
 import { isAuditDomainBundleFile } from './domains.ts';
+import { detectFantasy402MoneyUnit } from './fantasy402.ts';
 import { resolveMarketKind } from './market-registry.ts';
 import { round2 } from './math.ts';
 import { americanToDecimal, type PpmLeg } from './ppm.ts';
@@ -354,13 +355,15 @@ export function f402BundleToProfileLegs(bundle: unknown): ProfileLeg[] {
     return [];
   }
   const out: ProfileLeg[] = [];
+  const moneyUnit = detectFantasy402MoneyUnit(bundle.liveWagers.wagers);
+  const moneyDivisor = moneyUnit === 'cents' ? 100 : 1;
   for (const rawW of bundle.liveWagers.wagers) {
     if (!isRecord(rawW)) continue;
     const w = rawW;
     const betType = str(w.wagerType).trim() || 'UNK';
     const legsArr = Array.isArray(w.legs) ? w.legs.filter(isRecord) : [];
     const count = Math.max(1, legsArr.length);
-    const wagerRiskUsd = fin0(w.amountWagered) / 100;
+    const wagerRiskUsd = fin0(w.amountWagered) / moneyDivisor;
     const tsRaw = str(w.insertedAt).replace(' ', 'T');
     const tsMs = tsRaw ? Date.parse(tsRaw.endsWith('Z') ? tsRaw : tsRaw + 'Z') : Number.NaN;
     const timestamp = Number.isFinite(tsMs) ? Math.floor(tsMs / 1000) : null;
@@ -595,6 +598,7 @@ export interface CachedLegsEnvelope {
   builtAt: string;
   legs: ProfileLeg[];
   pipelineClvEntries?: [string, number][];
+  pipelineClvLegs?: PipelineClvLeg[];
 }
 
 export function legsCachePath(outDir: string): string {

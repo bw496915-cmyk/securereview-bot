@@ -610,6 +610,7 @@ export interface AuditRunSummary {
   reconciliationGatePassed: boolean;
   reconciliationGateReason?: string;
   droppedBetRows?: number;
+  reportErrors?: Record<string, string>;
   settlementLegs: number;
   settlementCovered: number;
   settlementMismatches: number;

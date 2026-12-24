@@ -248,7 +248,7 @@ export function scorePlayers(
       continue;
     }
 
-    let severity: Severity | 'none' = 'none';
+    let severity: Severity | 'none' | 'watch' = 'none';
     if (score.profit > 0) {
       if (maxZ >= 3.5 && minQ <= 0.25 && score.tickets >= 20) {
         severity = 'high';
@@ -260,6 +260,12 @@ export function scorePlayers(
       } else if (maxZ >= 2.5 || score.cusumWinRatio >= 3 || score.cusumProfitRatio >= 3) {
         severity = 'low';
       }
+    } else if (score.tickets >= 20 && score.winZ >= 3.5 && score.winQ <= 0.05) {
+      // Losing/breakeven accounts can still show an impossible win rate when stake sizing
+      // concentrates losses on a few big tickets. Keep them in watch triage instead of dropping
+      // the win-rate signal entirely behind the profit gate.
+      severity = 'watch';
+      flags.push('non_profitable_win_rate_anomaly');
     }
     score.severity = severity;
     if (severity !== 'none') flags.push('statistical_screen');

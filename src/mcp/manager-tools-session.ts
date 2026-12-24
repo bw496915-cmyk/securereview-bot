@@ -1,4 +1,4 @@
-import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
 import { AUDIT_DOMAINS, type AuditDomainId } from '../audit/domains.ts';
@@ -109,60 +109,72 @@ export async function readAllStoredManagerToolsSessions(
   env: McpEnv = process.env,
 ): Promise<Partial<Record<ManagerToolsDomain, StoredManagerToolsSession>>> {
   const filePath = resolveManagerToolsSessionFile(env);
+  let raw: string;
   try {
-    const raw = await readFile(filePath, 'utf8');
-    const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed)) return {};
-    const out: Partial<Record<ManagerToolsDomain, StoredManagerToolsSession>> = {};
-    for (const domain of ['gslive', 'gsbuilder'] as const) {
-      const entry = parsed[domain];
-      if (
-        !isRecord(entry) ||
-        typeof entry.origin !== 'string' ||
-        typeof entry.updatedAt !== 'string'
-      ) {
-        continue;
-      }
-      const contractFields = extractManagerToolsSessionFields(entry);
-      out[domain] = {
-        domain,
-        origin: entry.origin,
-        updatedAt: entry.updatedAt,
-        ...(typeof entry.cookie === 'string' && entry.cookie ? { cookie: entry.cookie } : {}),
-        ...(typeof entry.sessionId === 'string' && entry.sessionId
-          ? { sessionId: entry.sessionId }
-          : {}),
-        ...(typeof entry.gsSession === 'string' && entry.gsSession
-          ? { gsSession: entry.gsSession }
-          : {}),
-        ...(typeof entry.pfeed === 'string' && entry.pfeed ? { pfeed: entry.pfeed } : {}),
-        ...(typeof entry.bearerToken === 'string' && entry.bearerToken
-          ? { bearerToken: entry.bearerToken }
-          : {}),
-        ...(typeof entry.username === 'string' && entry.username
-          ? { username: entry.username }
-          : {}),
-        ...(typeof entry.flavor === 'string' && entry.flavor ? { flavor: entry.flavor } : {}),
-        ...(typeof entry.tickerUrl === 'string' && entry.tickerUrl
-          ? { tickerUrl: entry.tickerUrl }
-          : {}),
-        ...(entry.accountRole === 'agent' || entry.accountRole === 'staff'
-          ? { accountRole: entry.accountRole }
-          : {}),
-        ...(contractFields.partner ? { partner: contractFields.partner } : {}),
-        ...(contractFields.permissions ? { permissions: contractFields.permissions } : {}),
-        ...(contractFields.lineSetObfuscated
-          ? { lineSetObfuscated: contractFields.lineSetObfuscated }
-          : {}),
-        ...(contractFields.marketsFilterBySport
-          ? { marketsFilterBySport: contractFields.marketsFilterBySport }
-          : {}),
-      };
-    }
-    return out;
-  } catch {
-    return {};
+    raw = await readFile(filePath, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
+    throw error;
   }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    throw new Error(
+      `Corrupt Manager Tools session store at ${filePath}: ${error instanceof Error ? error.message : String(error)}. Refusing to treat as empty or overwrite it; repair or remove the file before retrying.`,
+      { cause: error },
+    );
+  }
+  if (!isRecord(parsed)) {
+    throw new Error(
+      `Invalid Manager Tools session store at ${filePath}: expected a JSON object. Refusing to overwrite it.`,
+    );
+  }
+  const out: Partial<Record<ManagerToolsDomain, StoredManagerToolsSession>> = {};
+  for (const domain of ['gslive', 'gsbuilder'] as const) {
+    const entry = parsed[domain];
+    if (
+      !isRecord(entry) ||
+      typeof entry.origin !== 'string' ||
+      typeof entry.updatedAt !== 'string'
+    ) {
+      continue;
+    }
+    const contractFields = extractManagerToolsSessionFields(entry);
+    out[domain] = {
+      domain,
+      origin: entry.origin,
+      updatedAt: entry.updatedAt,
+      ...(typeof entry.cookie === 'string' && entry.cookie ? { cookie: entry.cookie } : {}),
+      ...(typeof entry.sessionId === 'string' && entry.sessionId
+        ? { sessionId: entry.sessionId }
+        : {}),
+      ...(typeof entry.gsSession === 'string' && entry.gsSession
+        ? { gsSession: entry.gsSession }
+        : {}),
+      ...(typeof entry.pfeed === 'string' && entry.pfeed ? { pfeed: entry.pfeed } : {}),
+      ...(typeof entry.bearerToken === 'string' && entry.bearerToken
+        ? { bearerToken: entry.bearerToken }
+        : {}),
+      ...(typeof entry.username === 'string' && entry.username ? { username: entry.username } : {}),
+      ...(typeof entry.flavor === 'string' && entry.flavor ? { flavor: entry.flavor } : {}),
+      ...(typeof entry.tickerUrl === 'string' && entry.tickerUrl
+        ? { tickerUrl: entry.tickerUrl }
+        : {}),
+      ...(entry.accountRole === 'agent' || entry.accountRole === 'staff'
+        ? { accountRole: entry.accountRole }
+        : {}),
+      ...(contractFields.partner ? { partner: contractFields.partner } : {}),
+      ...(contractFields.permissions ? { permissions: contractFields.permissions } : {}),
+      ...(contractFields.lineSetObfuscated
+        ? { lineSetObfuscated: contractFields.lineSetObfuscated }
+        : {}),
+      ...(contractFields.marketsFilterBySport
+        ? { marketsFilterBySport: contractFields.marketsFilterBySport }
+        : {}),
+    };
+  }
+  return out;
 }
 
 export async function readStoredManagerToolsSession(
@@ -173,17 +185,44 @@ export async function readStoredManagerToolsSession(
   return all[domain] ?? null;
 }
 
+let sessionStoreWriteChain: Promise<void> = Promise.resolve();
+
+function enqueueSessionStoreWrite<T>(task: () => Promise<T>): Promise<T> {
+  const next = sessionStoreWriteChain.then(task, task);
+  sessionStoreWriteChain = next.then(
+    () => undefined,
+    () => undefined,
+  );
+  return next;
+}
+
+async function writeSessionsFileAtomic(
+  filePath: string,
+  all: Partial<Record<ManagerToolsDomain, StoredManagerToolsSession>>,
+): Promise<void> {
+  await mkdir(dirname(filePath), { recursive: true });
+  const tempPath = `${filePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
+  try {
+    await writeFile(tempPath, JSON.stringify(all, null, 2) + '\n', {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
+    await rename(tempPath, filePath);
+  } catch (error) {
+    await unlink(tempPath).catch(() => undefined);
+    throw error;
+  }
+}
+
 async function writeStoredManagerToolsSession(
   session: StoredManagerToolsSession,
   env: McpEnv = process.env,
 ): Promise<void> {
   const filePath = resolveManagerToolsSessionFile(env);
-  const all = await readAllStoredManagerToolsSessions(env);
-  all[session.domain] = session;
-  await mkdir(dirname(filePath), { recursive: true });
-  await writeFile(filePath, JSON.stringify(all, null, 2) + '\n', {
-    encoding: 'utf8',
-    mode: 0o600,
+  await enqueueSessionStoreWrite(async () => {
+    const all = await readAllStoredManagerToolsSessions(env);
+    all[session.domain] = session;
+    await writeSessionsFileAtomic(filePath, all);
   });
 }
 
@@ -192,20 +231,18 @@ export async function clearStoredManagerToolsSession(
   env: McpEnv = process.env,
 ): Promise<void> {
   const filePath = resolveManagerToolsSessionFile(env);
-  if (domain === 'all') {
-    await unlink(filePath).catch(() => undefined);
-    return;
-  }
-  const all = await readAllStoredManagerToolsSessions(env);
-  delete all[domain];
-  if (Object.keys(all).length === 0) {
-    await unlink(filePath).catch(() => undefined);
-    return;
-  }
-  await mkdir(dirname(filePath), { recursive: true });
-  await writeFile(filePath, JSON.stringify(all, null, 2) + '\n', {
-    encoding: 'utf8',
-    mode: 0o600,
+  await enqueueSessionStoreWrite(async () => {
+    if (domain === 'all') {
+      await unlink(filePath).catch(() => undefined);
+      return;
+    }
+    const all = await readAllStoredManagerToolsSessions(env);
+    delete all[domain];
+    if (Object.keys(all).length === 0) {
+      await unlink(filePath).catch(() => undefined);
+      return;
+    }
+    await writeSessionsFileAtomic(filePath, all);
   });
 }
 
@@ -1120,22 +1157,22 @@ export function buildManagerToolsApplyPlan(
   store: AuditBotStore,
   limit = 15,
 ): Record<string, unknown> {
-  const immediateActions = store.traderActions
-    .filter((a) => (a.urgency ?? '').toLowerCase() === 'immediate')
-    .slice(0, limit)
-    .map((a) => ({
-      priorityRank: Number(a.priorityRank ?? 0),
-      targetType: a.targetType ?? '',
-      targetId: a.targetId ?? '',
-      agent: a.agent ?? '',
-      linkedAccounts: (a.linkedAccounts ?? '').split(';').filter(Boolean),
-      currentProfile: a.gsliveProfile ?? '',
-      currentCollarUsd: Number(a.currentCollar ?? 0),
-      currentDelaySec: Number(a.currentDelaySec ?? 0),
-      recommendedCollar: a.recommendedCollar ?? '',
-      recommendedDelaySec: a.recommendedDelaySec ?? '',
-      spec: a.recommendedActionSpec ?? '',
-    }));
+  const immediateActionRows = store.traderActions.filter(
+    (a) => (a.urgency ?? '').toLowerCase() === 'immediate',
+  );
+  const immediateActions = immediateActionRows.slice(0, limit).map((a) => ({
+    priorityRank: Number(a.priorityRank ?? 0),
+    targetType: a.targetType ?? '',
+    targetId: a.targetId ?? '',
+    agent: a.agent ?? '',
+    linkedAccounts: (a.linkedAccounts ?? '').split(';').filter(Boolean),
+    currentProfile: a.gsliveProfile ?? '',
+    currentCollarUsd: Number(a.currentCollar ?? 0),
+    currentDelaySec: Number(a.currentDelaySec ?? 0),
+    recommendedCollar: a.recommendedCollar ?? '',
+    recommendedDelaySec: a.recommendedDelaySec ?? '',
+    spec: a.recommendedActionSpec ?? '',
+  }));
 
   const hiddenSharps = findSharpLookalikes(store, {
     unflaggedOnly: true,
@@ -1160,9 +1197,12 @@ export function buildManagerToolsApplyPlan(
     note: 'Read-only dry-run plan derived from trader_action_queue.csv, live lookalike screening, and gsLive Sport/Market ROI slices. Review before applying in Manager Tools.',
     sportPolicyTiers,
     bleedingMarkets,
+    immediateActionsTotal: immediateActionRows.length,
+    immediateActionsReturned: immediateActions.length,
     immediateActionsCount: immediateActions.length,
     immediateActions,
     hiddenSharpLookalikesCount: hiddenSharps.length,
+    hiddenSharpLookalikesReturned: hiddenSharps.length,
     hiddenSharpLookalikes: hiddenSharps,
   };
 }

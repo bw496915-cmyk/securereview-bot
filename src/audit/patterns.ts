@@ -127,6 +127,21 @@ const PATTERN_CATEGORIES: Record<string, PatternCategory> = {
   longshot_hunter: 'price_variance',
   parlay_heavy: 'price_variance',
   single_win_dependent: 'price_variance',
+  win_rate_above_break_even: 'sharp_execution',
+  profit_above_break_even: 'sharp_execution',
+  high_roi: 'sharp_execution',
+  non_profitable: 'price_variance',
+  non_profitable_win_rate_anomaly: 'sharp_execution',
+  persistent_win_streak: 'sharp_execution',
+  persistent_profit_streak: 'sharp_execution',
+  low_sample_hot_start: 'sharp_execution',
+  statistical_screen: 'sharp_execution',
+  statistical_edge: 'sharp_execution',
+  persistent_cusum: 'sharp_execution',
+  positive_ev_hunter: 'sharp_execution',
+  cross_platform_winner: 'sharp_execution',
+  gslive_loser_ppm_sharp: 'sharp_execution',
+  ppm_profile_switched: 'sharp_execution',
 };
 
 export function getPatternCategory(pattern: string): PatternCategory {

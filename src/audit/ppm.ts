@@ -674,35 +674,66 @@ function parseRatioPair(raw: string): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-function mergePpmLeg(base: PpmLeg, next: PpmLeg): PpmLeg {
+function mergePpmLeg(base: PpmLeg, next: PpmLeg, preferNextCore = false): PpmLeg {
   const enrich = Boolean(next.enriched50Col);
+  const core = preferNextCore
+    ? {
+        betGroup: next.betGroup || base.betGroup,
+        ticket: next.ticket || base.ticket,
+        partner: next.partner || base.partner,
+        playerId: next.playerId || base.playerId,
+        agent: next.agent || base.agent,
+        profile: next.profile || base.profile,
+        eventId: next.eventId || base.eventId,
+        sport: next.sport || base.sport,
+        league: next.league || base.league,
+        eventDetails: next.eventDetails || base.eventDetails,
+        type: next.type || base.type,
+        market: next.market !== 'UNKNOWN' ? next.market : base.market,
+        marketId: next.marketId !== 'UNKNOWN' ? next.marketId : base.marketId,
+        period: next.period || base.period,
+        side: next.side || base.side,
+        figure: next.figure || base.figure,
+        risk: next.risk,
+        toWin: next.toWin,
+        result: next.result,
+        ev: next.ev,
+        decimalOdds: next.decimalOdds > 1 ? next.decimalOdds : base.decimalOdds,
+        betTime: next.betTime ?? base.betTime,
+        gradeTime: next.gradeTime ?? base.gradeTime,
+        state: next.state || base.state,
+        acceptType: next.acceptType || base.acceptType,
+      }
+    : {
+        betGroup: base.betGroup,
+        ticket: base.ticket,
+        partner: base.partner,
+        playerId: base.playerId,
+        agent: base.agent,
+        profile: base.profile,
+        eventId: base.eventId,
+        sport: base.sport,
+        league: base.league,
+        eventDetails: base.eventDetails,
+        type: base.type,
+        market: base.market,
+        marketId: base.marketId,
+        period: base.period,
+        side: base.side,
+        figure: base.figure,
+        risk: base.risk,
+        toWin: base.toWin,
+        result: base.result,
+        ev: base.ev,
+        decimalOdds: base.decimalOdds,
+        betTime: base.betTime,
+        gradeTime: base.gradeTime,
+        state: base.state,
+        acceptType: base.acceptType,
+      };
   return {
     id: base.id,
-    betGroup: base.betGroup,
-    ticket: base.ticket,
-    partner: base.partner,
-    playerId: base.playerId,
-    agent: base.agent,
-    profile: base.profile,
-    eventId: base.eventId,
-    sport: base.sport,
-    league: base.league,
-    eventDetails: base.eventDetails,
-    type: base.type,
-    market: base.market,
-    marketId: base.marketId,
-    period: base.period,
-    side: base.side,
-    figure: base.figure,
-    risk: base.risk,
-    toWin: base.toWin,
-    result: base.result,
-    ev: base.ev,
-    decimalOdds: base.decimalOdds,
-    betTime: base.betTime,
-    gradeTime: base.gradeTime,
-    state: base.state,
-    acceptType: base.acceptType,
+    ...core,
     uncorrelatedOdds:
       enrich && next.uncorrelatedOdds !== undefined ? next.uncorrelatedOdds : base.uncorrelatedOdds,
     ipAddress: enrich && next.ipAddress ? next.ipAddress : base.ipAddress,
@@ -873,11 +904,14 @@ export async function loadPpmLegs(ppmDir: string | undefined): Promise<{
   for (let i = 0; i < allBetCsvs.length; i++) {
     const file = allBetCsvs[i]!;
     const isReversedSlice = /reversed-credit/i.test(file);
+    // ppm-bets-* files are newer 50-column snapshots/state slices and override core state/result
+    // fields from the older bet-report*.csv base exports; base-only duplicates keep first row.
+    const preferNextCore = /^ppm-bets-/i.test(file);
     const text = betCsvTexts[i]!;
     for (const leg of parsePpmCsvText(text)) {
       if (isReversedSlice) leg.isReversedCredit = true;
       const existing = byId.get(leg.id);
-      byId.set(leg.id, existing ? mergePpmLeg(existing, leg) : leg);
+      byId.set(leg.id, existing ? mergePpmLeg(existing, leg, preferNextCore) : leg);
     }
   }
 
@@ -1663,6 +1697,27 @@ export function buildPpmReport(
     const row = players[playerIdx];
     if (row) row.winQ = round(fdrQValues[i] ?? 1, 6);
   });
+
+  // Apply Benjamini-Hochberg FDR control to statistical-only qualifications.
+  // PPM pools are large enough that a high q-value means raw-Z evidence is weak; do not
+  // drop the account from triage, but cap high/medium/low claims to watch when q > 0.9.
+  // Players with non-statistical channels (ev_hunter, high_persistent_profit, etc.) keep their severity.
+  const statChannels = new Set(['stat_edge', 'near_threshold_z', 'low_leg_high_z']);
+  for (const row of players) {
+    if (row.severity === 'none' || row.legs < 5) continue;
+    if (row.severity !== 'high' && row.severity !== 'medium' && row.severity !== 'low') continue;
+    if (row.winQ <= 0.9) continue;
+    const channels = row.qualificationChannels.split(';').filter(Boolean);
+    const hasStat = channels.some((c) => statChannels.has(c));
+    const hasNonStat = channels.some((c) => !statChannels.has(c));
+    if (!hasStat || hasNonStat) continue;
+    const oldSeverity = row.severity;
+    row.severity = 'watch';
+    row.qualificationChannels = 'near_threshold_z';
+    const flagList = row.flags.split(';').filter((f) => f && f !== `ppm_${oldSeverity}_screen`);
+    flagList.push('ppm_watch_screen');
+    row.flags = flagList.join(';');
+  }
 
   // Link same-agent sharp PPM & gsLive peers (e.g., KFLATS69/TOWN*, FRANK/J549547*, CAKEJAKE/JKK*, ANTEATER/AE*)
   const notableByAgent = new Map<string, Set<string>>();

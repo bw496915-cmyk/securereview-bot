@@ -68,7 +68,7 @@ const SPECIFIC_RULES: Record<string, MarketRuleDefinition> = {
     ruleFamily: 'moneyline',
     supported: true,
     requires: 'score',
-    notes: 'Double chance; selection 1=team1/draw, 2=team2/draw.',
+    notes: 'Double chance; selection 1=team1/draw, 2=team2/draw, 3=no draw (either team wins).',
   },
   '3': {
     ruleKey: 'two_way',
@@ -124,14 +124,24 @@ const SPECIFIC_RULES: Record<string, MarketRuleDefinition> = {
     ruleFamily: 'exact_score',
     supported: true,
     requires: 'score',
-    notes: 'Exact total points/goals; line is the selected exact total.',
+    notes:
+      'Exact total points/goals; selectionKey 1=exactly, 2=anything but; line is the selected total.',
   },
   '11': {
     ruleKey: 'exact_margin',
     ruleFamily: 'exact_score',
     supported: true,
     requires: 'score',
-    notes: 'Exact margin; k encodes signed team2-minus-team1 margin.',
+    notes:
+      'Exact margin; selectionKey 1=exactly, 2=anything but; k encodes signed team2-minus-team1 margin.',
+  },
+  '30': {
+    ruleKey: 'outright_winner',
+    ruleFamily: 'outright',
+    supported: true,
+    requires: 'settlement_result_token',
+    notes:
+      'Outright winner; eventResult exposes in the money (1st place) / out of the money tokens; other in-the-money places are losses for winner markets.',
   },
   '16': {
     ruleKey: 'exact_score',
@@ -148,12 +158,33 @@ const SPECIFIC_RULES: Record<string, MarketRuleDefinition> = {
     notes:
       'Winning margin band; abs(k)=low<<16 | high, sign selects team1 (negative) or team2 (positive); high=0 means >=low.',
   },
+  '12': {
+    ruleKey: 'exact_team_1_total',
+    ruleFamily: 'exact_score',
+    supported: true,
+    requires: 'score',
+    notes: 'Exact team 1 total; selectionKey 1=exactly, 2=anything but.',
+  },
   '13': {
     ruleKey: 'exact_team_2_total',
     ruleFamily: 'exact_score',
     supported: true,
     requires: 'score',
-    notes: 'Exact team 2 total.',
+    notes: 'Exact team 2 total; selectionKey 1=exactly, 2=anything but.',
+  },
+  '14': {
+    ruleKey: 'odd_even_team_1',
+    ruleFamily: 'parity',
+    supported: true,
+    requires: 'score',
+    notes: 'Team 1 odd/even; selection 1=odd, 2=even.',
+  },
+  '15': {
+    ruleKey: 'odd_even_team_2',
+    ruleFamily: 'parity',
+    supported: true,
+    requires: 'score',
+    notes: 'Team 2 odd/even; selection 1=odd, 2=even.',
   },
   '17': {
     ruleKey: 'halftime_fulltime',

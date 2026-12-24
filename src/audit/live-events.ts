@@ -94,6 +94,66 @@ export interface NormalizedLiveEventRow {
   readonly leagueName: string | null;
   readonly state: LiveEventStateInfo;
   readonly isAdminBlocked: boolean;
+  readonly team1: string | null;
+  readonly team2: string | null;
+  readonly startTimeSec: number | null;
+  readonly finishTimeSec: number | null;
+  readonly wagerCount: number | null;
+  readonly halftime: boolean;
+  readonly templateNames: readonly string[];
+  readonly awaitingResults: boolean;
+}
+
+export interface LiveEventsSummary {
+  readonly total: number;
+  readonly byState: Readonly<Record<LiveEventStateLabel, number>>;
+  readonly adminBlockedCount: number;
+  readonly awaitingResultsCount: number;
+  readonly halftimeCount: number;
+  readonly circledEventCount: number;
+  readonly totalWagerCount: number;
+}
+
+function parseOptionalEpochSec(value: unknown): number | null {
+  let n: number | null = null;
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    n = value;
+  } else if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value.trim());
+    if (Number.isFinite(parsed)) n = parsed;
+  }
+  if (n === null || n <= 0) return null;
+  return n >= 1e12 ? Math.floor(n / 1000) : Math.floor(n);
+}
+
+function parseOptionalLabel(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed || null;
+}
+
+function parseTemplateNames(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value
+      .filter((v): v is string => typeof v === 'string')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  if (typeof value === 'string' && value.trim() !== '') {
+    return value
+      .split(/[,;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+function hasNonEmptyResults(value: unknown): boolean {
+  if (value === null || value === undefined) return false;
+  if (typeof value === 'string') return value.trim() !== '';
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === 'object') return Object.keys(value).length > 0;
+  return false;
 }
 
 function lookupName(
@@ -136,5 +196,47 @@ export function normalizeLiveEventRow(
     leagueName: lookupName(metadata?.leagues, leagueId),
     state,
     isAdminBlocked: raw.isAdminBlocked === true || raw.isAdminBlocked === 1,
+    team1: parseOptionalLabel(raw.team1),
+    team2: parseOptionalLabel(raw.team2),
+    startTimeSec: parseOptionalEpochSec(raw.startTime),
+    finishTimeSec: parseOptionalEpochSec(raw.finishTime),
+    wagerCount: parseStrictNonNegInt(raw.wagerCount),
+    halftime: raw.halftime === true || raw.halftime === 1 || raw.halftime === '1',
+    templateNames: parseTemplateNames(raw.templateNames),
+    awaitingResults: state.code === 3 && !hasNonEmptyResults(raw.results),
+  };
+}
+
+export function summarizeLiveEvents(rows: readonly NormalizedLiveEventRow[]): LiveEventsSummary {
+  const byState: Record<LiveEventStateLabel, number> = {
+    bettable: 0,
+    blocked: 0,
+    not_bettable: 0,
+    finished: 0,
+    unknown: 0,
+  };
+  let adminBlockedCount = 0;
+  let awaitingResultsCount = 0;
+  let halftimeCount = 0;
+  let circledEventCount = 0;
+  let totalWagerCount = 0;
+
+  for (const row of rows) {
+    byState[row.state.label] += 1;
+    if (row.isAdminBlocked) adminBlockedCount += 1;
+    if (row.awaitingResults) awaitingResultsCount += 1;
+    if (row.halftime) halftimeCount += 1;
+    if (row.templateNames.length > 0) circledEventCount += 1;
+    if (row.wagerCount !== null) totalWagerCount += row.wagerCount;
+  }
+
+  return {
+    total: rows.length,
+    byState,
+    adminBlockedCount,
+    awaitingResultsCount,
+    halftimeCount,
+    circledEventCount,
+    totalWagerCount,
   };
 }

@@ -60,12 +60,18 @@ export function computeSnapshotFreshness(
       mtimeMs !== null && batchMtime !== null ? Math.round((mtimeMs - batchMtime) / 1000) : null,
   }));
 
+  const batchAgeSec =
+    batchMtime !== null ? Math.max(0, Math.round((nowMs - batchMtime) / 1000)) : null;
   return {
     maxSkewSec,
-    coherent: batchMtime !== null && maxSkewSec <= thresholdSec,
+    coherent:
+      batchMtime !== null &&
+      maxSkewSec <= thresholdSec &&
+      batchAgeSec !== null &&
+      batchAgeSec <= thresholdSec,
     thresholdSec,
     batchUpdatedAt: batchMtime !== null ? new Date(batchMtime).toISOString() : null,
-    batchAgeSec: batchMtime !== null ? Math.max(0, Math.round((nowMs - batchMtime) / 1000)) : null,
+    batchAgeSec,
     artifacts,
   };
 }

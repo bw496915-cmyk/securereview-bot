@@ -122,6 +122,61 @@ describe('data-inventory', () => {
     });
   });
 
+  test('uses explicit gsLiveDir, warns on empty dirs, stale embedded payloads, and old snapshots', async () => {
+    await withTempWorkspace(async (root) => {
+      const dataDir = join(root, 'data');
+      const reportsDir = join(root, 'reports', 'audit', 'latest');
+      const gsLiveDir = join(root, 'Downloads');
+      await mkdir(join(dataDir, 'fantasy402'), { recursive: true });
+      await mkdir(join(dataDir, 'gslive'), { recursive: true });
+      await mkdir(join(dataDir, 'ppm'), { recursive: true });
+      await mkdir(gsLiveDir, { recursive: true });
+      await mkdir(reportsDir, { recursive: true });
+
+      const nowMs = Date.parse('2026-12-24T00:00:00.000Z');
+      const oldMs = Date.parse('2026-12-15T22:15:18.000Z');
+      const freshMs = Date.parse('2026-12-23T23:50:00.000Z');
+
+      const betFile = join(gsLiveDir, 'bets-all-118-log.json');
+      await writeFile(betFile, '{"bets":[]}', 'utf8');
+      await utimes(betFile, freshMs / 1000, freshMs / 1000);
+
+      const stalePatterns = join(dataDir, 'fantasy402', 'customer-patterns.json');
+      await writeFile(
+        stalePatterns,
+        JSON.stringify({ generatedAt: new Date(oldMs).toISOString() }),
+        'utf8',
+      );
+      await utimes(stalePatterns, freshMs / 1000, freshMs / 1000);
+
+      const summaryPath = join(reportsDir, 'run_summary.json');
+      await writeFile(summaryPath, JSON.stringify({ dataDir: gsLiveDir }), 'utf8');
+      // Old snapshot with internally coherent files must not report coherent=true.
+      const oldSnapshotMs = nowMs - 48 * 3600 * 1000;
+      await utimes(summaryPath, oldSnapshotMs / 1000, oldSnapshotMs / 1000);
+
+      const report = await buildDataInventory({
+        rootDir: root,
+        dataDir,
+        gsLiveDir,
+        reportsDir,
+        nowMs,
+        staleAfterSec: 3600,
+        runSummary: { dataDir: gsLiveDir },
+      });
+
+      const gsRow = report.intake.find((r) => r.id === 'gslive');
+      expect(gsRow?.path).toBe(gsLiveDir);
+      expect(gsRow).toMatchObject({ exists: true, fileCount: 1, stale: false });
+      expect(report.freshness.coherent).toBe(false);
+      expect(report.warnings.some((w) => w.includes('Empty directory: gsBuilder'))).toBe(true);
+      expect(
+        report.warnings.some((w) => w.includes('Stale embedded snapshot: customer-patterns.json')),
+      ).toBe(true);
+      expect(report.warnings.some((w) => w.includes('differs from last run dataDir'))).toBe(false);
+    });
+  });
+
   test('data_inventory MCP tool returns safe session metadata without leaking secrets', async () => {
     await withTempWorkspace(async (root) => {
       const store = await loadMiniAppFixtureStore();

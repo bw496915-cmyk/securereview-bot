@@ -72,13 +72,29 @@ function numeric(value: unknown): number {
   return Number.isFinite(parsed) ? parsed : Number.NaN;
 }
 
+function snapshotTimeMs(value: unknown): number {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value < 1_000_000_000_000 ? value * 1000 : value;
+  }
+  if (typeof value === 'string' && value.trim()) {
+    const asNumber = Number(value);
+    if (Number.isFinite(asNumber)) {
+      return asNumber < 1_000_000_000_000 ? asNumber * 1000 : asNumber;
+    }
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
+}
+
 function selectionOf(leg: NormalizedLeg): string {
-  if (leg.marketId === '5' || leg.marketId === '6') return leg.selectionKey;
-  return String(Math.round(leg.line));
+  if (leg.selectionKey) return leg.selectionKey;
+  if (leg.descriptor) return leg.descriptor;
+  return Number.isFinite(leg.line) ? String(leg.line) : '';
 }
 
 function lineOf(leg: NormalizedLeg): number {
-  return leg.marketId === '5' || leg.marketId === '6' ? leg.line : 0;
+  return Number.isFinite(leg.line) ? leg.line : 0;
 }
 
 function fallbackKey(leg: NormalizedLeg): string {
@@ -93,7 +109,11 @@ export function buildClvReport(
   const byTicketId = new Map<string, PriceSnapshotRow>();
   const byFallback = new Map<string, PriceSnapshotRow>();
 
-  for (const snapshot of snapshots) {
+  // Order by capture time ascending so the latest (closing) snapshot wins on key collisions.
+  const orderedSnapshots = [...snapshots].sort(
+    (a, b) => snapshotTimeMs(a.capturedAt) - snapshotTimeMs(b.capturedAt),
+  );
+  for (const snapshot of orderedSnapshots) {
     if (snapshot.betId) byBetId.set(String(snapshot.betId), snapshot);
     if (snapshot.ticketId) byTicketId.set(String(snapshot.ticketId), snapshot);
     if (snapshot.eventId !== undefined && snapshot.marketId !== undefined) {
@@ -115,11 +135,11 @@ export function buildClvReport(
   for (const ticket of tickets) {
     if (ticket.isFree || ticket.hasReversal || ticket.state !== '2') continue;
     for (const leg of ticket.legs) {
-      legsConsidered += 1;
       if (!(leg.odds > 1)) continue;
+      legsConsidered += 1;
       const snapshot =
         byBetId.get(leg.betId) ??
-        byTicketId.get(ticket.ticketId) ??
+        (ticket.legs.length === 1 ? byTicketId.get(ticket.ticketId) : undefined) ??
         byFallback.get(fallbackKey(leg));
       if (!snapshot) continue;
       const closingOdds = numeric(snapshot.closingOdds ?? snapshot.odds ?? snapshot.price);

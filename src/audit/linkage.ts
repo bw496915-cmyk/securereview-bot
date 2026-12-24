@@ -89,6 +89,11 @@ export interface LinkageReport {
   summary: LinkageSummary;
 }
 
+// Hard sanity caps only; large shared-IP / busy-market groups are often the strongest ring evidence,
+// so keep them well above normal household/office NAT degrees instead of silently skipping them.
+const MAX_SHARED_IP_ACCOUNTS = 200;
+const MAX_LINE_BETS_PER_MARKET = 150;
+
 const RELAY_OR_CGNAT_PREFIXES = [
   '104.28.', // Cloudflare / iCloud Private Relay
   '146.75.', // Fastly / iCloud Private Relay
@@ -271,7 +276,7 @@ export function buildLinkageReport(
 
   // 1. Shared IPs (dedicated vs relay/CGNAT)
   for (const [ip, memberSet] of ipPlayers) {
-    if (memberSet.size < 2 || memberSet.size > 25) continue;
+    if (memberSet.size < 2 || memberSet.size > MAX_SHARED_IP_ACCOUNTS) continue;
     const cls = classifySharedIp(ip, memberSet.size);
     const members = [...memberSet];
     const hasRelevant =
@@ -335,7 +340,7 @@ export function buildLinkageReport(
 
   // 4. Synchronized co-betting (exact eventId|marketId|period|line within <= 180s)
   for (const [lineKey, bets] of lineBets) {
-    if (bets.length < 2 || bets.length > 35) continue;
+    if (bets.length < 2 || bets.length > MAX_LINE_BETS_PER_MARKET) continue;
     const hasFlagged = bets.some((b) =>
       isFlaggedSeverity(nodes.get(b.playerId)?.severity ?? 'none'),
     );
@@ -481,10 +486,7 @@ export function buildLinkageReport(
   };
 
   const clusterEdges = edges.filter(
-    (e) =>
-      e.confidenceScore >= 38 &&
-      e.primarySignal !== 'relay_ip_overlap' &&
-      e.primarySignal !== 'synchronized_cobetting',
+    (e) => e.confidenceScore >= 38 && e.primarySignal !== 'relay_ip_overlap',
   );
   for (const e of clusterEdges) {
     union(e.playerA, e.playerB);

@@ -238,17 +238,55 @@ export async function queryConnectionHealth(
   const r2Fresh = num(f402.r2Fresh);
   const r2Total = num(f402.r2Total);
   const oracleMismatches = num(store.settlementSummary.mismatches);
+  const oracleCoverage = numOrNull(store.settlementSummary.coverageRate);
+  const oracleCoverageLow = oracleCoverage !== null && oracleCoverage < 0.9;
+  const f402VolumeMismatches = num(f402.volumeMismatches);
   const critCount = report ? report.summary.criticalCount : 0;
   const highCount = report ? report.summary.highCount : 0;
+  const runSummary = store.runSummary ?? {};
+  const gatePassed =
+    typeof runSummary.reconciliationGatePassed === 'boolean'
+      ? runSummary.reconciliationGatePassed
+      : null;
+  const gateReason =
+    typeof runSummary.reconciliationGateReason === 'string'
+      ? runSummary.reconciliationGateReason
+      : null;
+  const connectionGeneratedAt = report?.summary.generatedAt ?? null;
+  const connectionGeneratedMs = connectionGeneratedAt
+    ? Date.parse(connectionGeneratedAt)
+    : Number.NaN;
+  const connectionAgeSec = Number.isFinite(connectionGeneratedMs)
+    ? Math.max(0, Math.round((Date.now() - connectionGeneratedMs) / 1000))
+    : null;
+  const connectionStale = !live && connectionAgeSec !== null && connectionAgeSec > 6 * 3600;
 
   const warnings: string[] = [];
+  if (gatePassed === false) {
+    warnings.push(
+      `Local report reconciliation gate failed: ${gateReason ?? 'mismatches detected'} (run_summary.json).`,
+    );
+  }
   if (bridgeJobsTotal > 0 && bridgeJobsOk < bridgeJobsTotal) {
     warnings.push(`Fantasy402 bridge jobs OK ${bridgeJobsOk}/${bridgeJobsTotal}.`);
   }
   if (gatesFail > 0)
     warnings.push(`${gatesFail} reconciliation gate(s) failing on Fantasy402 bridge.`);
+  if (f402VolumeMismatches > 0) {
+    warnings.push(`Fantasy402 bridge volume mismatches: ${f402VolumeMismatches}.`);
+  }
   if (r2Total > 0 && r2Fresh < r2Total) warnings.push(`R2 snapshots fresh ${r2Fresh}/${r2Total}.`);
   if (oracleMismatches > 0) warnings.push(`Settlement oracle mismatches: ${oracleMismatches}.`);
+  if (oracleCoverageLow) {
+    warnings.push(
+      `Settlement oracle coverage is ${(oracleCoverage * 100).toFixed(1)}% (${num(store.settlementSummary.skipped)} legs skipped) — zero mismatches only covers tested legs.`,
+    );
+  }
+  if (connectionStale) {
+    warnings.push(
+      `Cached connection audit is stale (${connectionAgeSec}s old; generated ${connectionGeneratedAt}). Use live=true to refresh.`,
+    );
+  }
   if (store.customerAuditSummary?.customerPatternsStale) {
     warnings.push('customer-patterns snapshot is stale relative to policy window.');
   }
@@ -262,6 +300,10 @@ export async function queryConnectionHealth(
     bridgeJobsOk < bridgeJobsTotal ||
     r2Fresh < r2Total ||
     oracleMismatches > 0 ||
+    oracleCoverageLow ||
+    f402VolumeMismatches > 0 ||
+    gatePassed === false ||
+    connectionStale ||
     Boolean(store.customerAuditSummary?.customerPatternsStale)
   ) {
     verdict = 'degraded';
@@ -270,6 +312,7 @@ export async function queryConnectionHealth(
   return {
     verdict,
     verdictReasons: warnings.slice(0, 10),
+    localReconciliation: { passed: gatePassed, reason: gateReason },
     bridge: {
       jobsOk: bridgeJobsOk,
       jobsTotal: bridgeJobsTotal,
@@ -280,16 +323,22 @@ export async function queryConnectionHealth(
       r2Total,
       asOf: f402.asOf ?? null,
       source: f402.source ?? null,
-      volumeMismatches: num(f402.volumeMismatches),
+      volumeMismatches: f402VolumeMismatches,
     },
     settlementOracle: {
       legs: num(store.settlementSummary.legs),
       covered: num(store.settlementSummary.covered),
       matched: num(store.settlementSummary.matched),
       mismatches: oracleMismatches,
-      coverageRate: numOrNull(store.settlementSummary.coverageRate),
+      coverageRate: oracleCoverage,
+      coverageLow: oracleCoverageLow,
       skipped: num(store.settlementSummary.skipped),
       skippedByReason: store.settlementSummary.skippedByReason ?? {},
+    },
+    connectionAuditFreshness: {
+      generatedAt: connectionGeneratedAt,
+      ageSec: connectionAgeSec,
+      stale: connectionStale,
     },
     gradeLagStates: store.winnerBreakdownSummary?.r2StateRollup
       ? {

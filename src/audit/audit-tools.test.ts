@@ -815,14 +815,15 @@ function richStore(): AuditBotStore {
 }
 
 describe('Audit tool definitions and executors', () => {
-  test('declares 16 unique read-only tools with JSON object schemas', () => {
+  test('declares 16 unique tools with JSON object schemas and accurate read-only hints', () => {
     expect(AUDIT_TOOL_DEFINITIONS).toHaveLength(16);
     const names = new Set(AUDIT_TOOL_DEFINITIONS.map((t) => t.name));
     expect(names.size).toBe(AUDIT_TOOL_DEFINITIONS.length);
+    const operationalMutatingTools = new Set(['connection_health', 'manager_tools_session']);
     for (const t of AUDIT_TOOL_DEFINITIONS) {
       expect(t.description.length).toBeGreaterThan(30);
       expect(t.inputSchema.type).toBe('object');
-      expect(t.annotations.readOnlyHint).toBe(true);
+      expect(t.annotations.readOnlyHint).toBe(!operationalMutatingTools.has(t.name));
       expect(t.annotations.destructiveHint).toBe(false);
       expect(getAuditToolDefinition(t.name)?.name).toBe(t.name);
     }
@@ -852,6 +853,34 @@ describe('Audit tool definitions and executors', () => {
     expect(
       (emptyConn.backendHealth as Record<string, unknown>).connectionAuditGeneratedAt,
     ).toBeNull();
+
+    const gateStore = makeStore({
+      runSummary: {
+        generatedAt: '2026-12-24T00:00:00Z',
+        reconciliationGatePassed: false,
+        reconciliationGateReason: 'reconciliation mismatches: 42',
+        reportErrors: { summary: 'timeout' },
+        clvCoverageRate: 0,
+        settlementCoverageRate: 0.86,
+        settlementSkipped: 6833,
+        registryUnsupportedObservedMarkets: 50,
+        droppedBetRows: 3,
+        duplicateLegsSkipped: 10,
+      },
+    });
+    const gateOverview = queryOverview(gateStore, {});
+    expect(gateOverview.reconciliationGate).toEqual({
+      passed: false,
+      reason: 'reconciliation mismatches: 42',
+    });
+    const dq = gateOverview.dataQuality as Record<string, unknown>;
+    expect(dq.reconciliationGatePassed).toBe(false);
+    expect(dq.reportErrors).toEqual({ summary: 'timeout' });
+    expect(dq.clvCoverageRate).toBe(0);
+    expect(
+      (dq.sourceWarnings as string[]).some((w) => w.includes('Reconciliation gate failed')),
+    ).toBe(true);
+    expect((dq.sourceWarnings as string[]).some((w) => w.includes('summary'))).toBe(true);
   });
 
   test('customer_base filters by tier, rule, agent, query, score, domains and handles empty summary', () => {
@@ -1071,6 +1100,57 @@ describe('Audit tool definitions and executors', () => {
     const gateFail = makeStore({ fantasy402Summary: { gatesFail: 1 } });
     expect((await queryConnectionHealth(gateFail)).verdict).toBe('critical');
 
+    const reconciliationFailed = makeStore({
+      runSummary: {
+        generatedAt: '2026-12-24T00:00:00Z',
+        reconciliationGatePassed: false,
+        reconciliationGateReason: 'reconciliation mismatches: 42',
+      },
+      fantasy402Summary: {
+        bridgeJobsOk: 1,
+        bridgeJobsTotal: 1,
+        gatesFail: 0,
+        r2Fresh: 1,
+        r2Total: 1,
+      },
+      settlementSummary: { mismatches: 0, coverageRate: 1, skipped: 0 },
+      customerAuditSummary: null,
+      winnerBreakdownSummary: null,
+    });
+    const rfHealth = await queryConnectionHealth(reconciliationFailed);
+    expect(rfHealth.verdict).toBe('degraded');
+    expect(rfHealth.localReconciliation).toEqual({
+      passed: false,
+      reason: 'reconciliation mismatches: 42',
+    });
+    expect(
+      (rfHealth.verdictReasons as string[]).some((r) => r.includes('reconciliation gate failed')),
+    ).toBe(true);
+
+    const lowCoverage = makeStore({
+      runSummary: {
+        generatedAt: '2026-12-24T00:00:00Z',
+        reconciliationGatePassed: true,
+      },
+      fantasy402Summary: {
+        bridgeJobsOk: 1,
+        bridgeJobsTotal: 1,
+        gatesFail: 0,
+        r2Fresh: 1,
+        r2Total: 1,
+        volumeMismatches: 0,
+      },
+      settlementSummary: { mismatches: 0, coverageRate: 0.86, skipped: 6833 },
+      customerAuditSummary: null,
+      winnerBreakdownSummary: null,
+    });
+    const lcHealth = await queryConnectionHealth(lowCoverage);
+    expect(lcHealth.verdict).toBe('degraded');
+    expect((lcHealth.settlementOracle as Record<string, unknown>).coverageLow).toBe(true);
+    expect((lcHealth.verdictReasons as string[]).some((r) => r.includes('coverage is 86.0%'))).toBe(
+      true,
+    );
+
     const healthy = makeStore({
       fantasy402Summary: {
         bridgeJobsOk: 1,
@@ -1217,6 +1297,12 @@ describe('Audit tool definitions and executors', () => {
     await expect(
       callAuditTool('overview', [] as unknown as Record<string, unknown>, ctx),
     ).rejects.toThrow('must be a JSON object');
+    await expect(callAuditTool('overview', { includeRule: true }, ctx)).rejects.toThrow(
+      'Unknown argument(s) for overview: includeRule',
+    );
+    await expect(callAuditTool('lookalikes', {}, ctx)).rejects.toThrow(
+      'Missing required argument(s) for lookalikes: domain',
+    );
     expect(() => queryWagerIssues(s, { category: 'bogus' })).toThrow('"category"');
     expect(() => queryWagerIssues(s, { playerId: { a: 1 } as unknown as string })).toThrow(
       'must be a string',

@@ -6,8 +6,12 @@
  * - Mini App / API HTTP tool endpoints (`GET /api/tools`, `POST /api/tools/call`)
  * - Standalone CLI (`audit-tools-cli.ts`) and OpenCode skills under `.opencode/skills/`
  *
- * Every tool is strictly read-only. None of these tools trigger audits, place/modify bets,
- * change bot configuration, send Telegram messages, or mutate watchlists.
+ * Audit/data tools are read-only against sportsbook state. Two operational tools perform
+ * local/auth side effects and therefore advertise readOnlyHint:false:
+ * - connection_health { live:true } probes infrastructure and writes its cached inventory file.
+ * - manager_tools_session { check|probe } signs in, rotates and persists local session state.
+ * None of these tools place/modify bets, change bot configuration, send Telegram messages,
+ * or mutate watchlists.
  */
 
 export type JsonSchemaObject = Record<string, unknown>;
@@ -18,9 +22,9 @@ export interface AuditToolDefinition {
   inputSchema: JsonSchemaObject;
   annotations: {
     title: string;
-    readOnlyHint: true;
+    readOnlyHint: boolean;
     destructiveHint: false;
-    idempotentHint: true;
+    idempotentHint: boolean;
     openWorldHint: boolean;
   };
 }
@@ -138,6 +142,15 @@ export const WAGER_SIGNAL_CATALOG: Record<string, WagerSignalInfo> = {
       'Supplemental confirmation was REJECTED or PENDING, yet leg/ticket settled with non-zero result or complete state.',
     recommendation:
       'Escalate to backend settlement engineering with ticketId, betId, confirmationState and acceptTime; verify supplemental reject queue.',
+  },
+  SGP_STALE_CORRELATION: {
+    label: 'Confirm/correlation window expired before acceptance',
+    meaning:
+      'supplementalConfirmation.windowEndTime was earlier than the derived acceptTime (supplementalMarginSeconds < 0), so the wager was accepted after its confirmation/correlation window.',
+    recommendation:
+      'Verify backend acceptTime, windowEndTime and coefficient refresh timestamps; review whether the leg should have been rejected or repriced using refreshed correlation data.',
+    caveat:
+      'Client/server clock skew or local-time normalization can produce a false negative margin; corroborate with server timestamps before voiding.',
   },
   FEED_PROFILE_LATENCY_PROFILE: {
     label: 'Account/profile latency & feed profile outlier',
@@ -644,9 +657,9 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
     }),
     annotations: {
       title: 'Backend, Bridge & Cloudflare Health',
-      readOnlyHint: true,
+      readOnlyHint: false,
       destructiveHint: false,
-      idempotentHint: true,
+      idempotentHint: false,
       openWorldHint: true,
     },
   },
@@ -799,7 +812,8 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
       },
       playerIds: {
         type: 'array',
-        items: { type: 'string' },
+        maxItems: 50,
+        items: { type: 'string', maxLength: 80 },
         description: 'Batch mode: list of 1-50 player IDs/stems to return full profiles for.',
       },
       mode: {
@@ -1036,9 +1050,9 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
     ),
     annotations: {
       title: 'LinePros Manager Tools Session, Permissions, Live Metadata & Dry-Run Apply Plan',
-      readOnlyHint: true,
+      readOnlyHint: false,
       destructiveHint: false,
-      idempotentHint: true,
+      idempotentHint: false,
       openWorldHint: true,
     },
   },

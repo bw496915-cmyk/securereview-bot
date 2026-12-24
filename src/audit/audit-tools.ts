@@ -184,13 +184,12 @@ export function queryCustomerBase(
   }
 
   const sortedRules = [...ruleCounts.entries()].sort((a, b) => b[1] - a[1]);
+  const ruleInfoEntries = sortedRules.slice(0, 20);
   const ruleInfo = Object.fromEntries(
-    sortedRules
-      .slice(0, 20)
-      .map(([code]) => [
-        code,
-        CUSTOMER_RULE_INFO[code] ?? { label: code, description: 'Custom audit rule code.' },
-      ]),
+    ruleInfoEntries.map(([code]) => [
+      code,
+      CUSTOMER_RULE_INFO[code] ?? { label: code, description: 'Custom audit rule code.' },
+    ]),
   );
   const s = store.customerAuditSummary;
 
@@ -235,7 +234,13 @@ export function queryCustomerBase(
       label: CUSTOMER_RULE_INFO[code]?.label ?? code,
       count,
     })),
+    topRulesTotal: sortedRules.length,
+    topRulesReturned: Math.min(12, sortedRules.length),
     ruleInfo,
+    ruleInfoTotal: ruleInfoEntries.length,
+    ruleInfoAvailable: sortedRules.length,
+    topAgentsTotal: agentStats.size,
+    topAgentsReturned: Math.min(10, agentStats.size),
     topAgentsInMatched: [...agentStats.values()]
       .sort((a, b) => b.high - a.high || b.medium - a.medium || b.total - a.total)
       .slice(0, 10),
@@ -381,15 +386,15 @@ export function queryChannelDomain(
 
   const domains = targets.map((adapter) => {
     const id = adapter.spec.id;
-    const winnerChannels = store.winnerBreakdownRows
-      .filter((r) => {
-        if (str(r.dimension) !== 'channel' || str(r.domain) !== id) return false;
-        if (!channelFilter) return true;
-        return (
-          str(r.channel).toLowerCase().includes(channelFilter) ||
-          str(r.sliceKey).toLowerCase().includes(channelFilter)
-        );
-      })
+    const winnerChannelRows = store.winnerBreakdownRows.filter((r) => {
+      if (str(r.dimension) !== 'channel' || str(r.domain) !== id) return false;
+      if (!channelFilter) return true;
+      return (
+        str(r.channel).toLowerCase().includes(channelFilter) ||
+        str(r.sliceKey).toLowerCase().includes(channelFilter)
+      );
+    });
+    const winnerChannels = winnerChannelRows
       .sort((a, b) => Math.abs(num(b.playerNetUsd)) - Math.abs(num(a.playerNetUsd)))
       .slice(0, limit)
       .map(mapWinnerRow);
@@ -409,6 +414,8 @@ export function queryChannelDomain(
       })),
       stats: { ...store.domainsSummary[id] },
       winnerChannels,
+      winnerChannelsTotal: winnerChannelRows.length,
+      winnerChannelsReturned: winnerChannels.length,
     };
 
     if (id === 'fantasy402') {
@@ -514,10 +521,10 @@ export function queryChannelDomain(
     }
 
     if (id === 'gslive') {
-      base.profileTemplates = store.profileTemplates
-        .filter((p) =>
-          channelFilter ? str(p.profile).toLowerCase().includes(channelFilter) : true,
-        )
+      const profileTemplateRows = store.profileTemplates.filter((p) =>
+        channelFilter ? str(p.profile).toLowerCase().includes(channelFilter) : true,
+      );
+      const profileTemplates = profileTemplateRows
         .sort((a, b) => num(b.playerProfit) - num(a.playerProfit))
         .slice(0, limit)
         .map((p) => ({
@@ -537,25 +544,29 @@ export function queryChannelDomain(
           topWinningPlayer: str(p.topWinningPlayer),
           topWinningProfit: num(p.topWinningProfit),
         }));
-      base.betlogSlices = store.betlogSlices
-        .filter((s) =>
-          channelFilter
-            ? (str(s.sliceKey) + ' ' + str(s.category)).toLowerCase().includes(channelFilter)
-            : true,
-        )
-        .slice(0, limit)
-        .map((s) => ({
-          sliceKey: str(s.sliceKey),
-          category: str(s.category),
-          legs: num(s.legs),
-          players: num(s.players),
-          flaggedPlayers: num(s.flaggedPlayers),
-          risk: num(s.risk),
-          playerProfit: num(s.playerProfit),
-          roi: num(s.roi),
-          avgDelaySec: num(s.avgDelaySec),
-          notes: str(s.notes),
-        }));
+      base.profileTemplates = profileTemplates;
+      base.profileTemplatesTotal = profileTemplateRows.length;
+      base.profileTemplatesReturned = profileTemplates.length;
+      const betlogSliceRows = store.betlogSlices.filter((s) =>
+        channelFilter
+          ? (str(s.sliceKey) + ' ' + str(s.category)).toLowerCase().includes(channelFilter)
+          : true,
+      );
+      const betlogSlices = betlogSliceRows.slice(0, limit).map((s) => ({
+        sliceKey: str(s.sliceKey),
+        category: str(s.category),
+        legs: num(s.legs),
+        players: num(s.players),
+        flaggedPlayers: num(s.flaggedPlayers),
+        risk: num(s.risk),
+        playerProfit: num(s.playerProfit),
+        roi: num(s.roi),
+        avgDelaySec: num(s.avgDelaySec),
+        notes: str(s.notes),
+      }));
+      base.betlogSlices = betlogSlices;
+      base.betlogSlicesTotal = betlogSliceRows.length;
+      base.betlogSlicesReturned = betlogSlices.length;
     }
 
     return base;
@@ -575,6 +586,8 @@ export function queryChannelDomain(
           flags: {
             ...cross.flags,
             topCrossDomainFlagged: cross.flags.topCrossDomainFlagged.slice(0, 10),
+            topCrossDomainFlaggedTotal: cross.flags.topCrossDomainFlagged.length,
+            topCrossDomainFlaggedReturned: Math.min(10, cross.flags.topCrossDomainFlagged.length),
           },
         }
       : null,
@@ -594,11 +607,49 @@ export function queryOverview(
   }
   const s = store.customerAuditSummary;
   const w = store.winnerBreakdownSummary;
+  const runSummary = store.runSummary;
+  const gatePassed =
+    typeof runSummary.reconciliationGatePassed === 'boolean'
+      ? runSummary.reconciliationGatePassed
+      : null;
+  const gateReason =
+    typeof runSummary.reconciliationGateReason === 'string'
+      ? runSummary.reconciliationGateReason
+      : null;
+  const reportErrors =
+    isPlainObject(runSummary.reportErrors) && Object.keys(runSummary.reportErrors).length > 0
+      ? (runSummary.reportErrors as Record<string, string>)
+      : {};
+  const sourceWarnings = [
+    ...new Set([
+      ...(s?.sourceWarnings ?? []),
+      ...(w?.sourceWarnings ?? []),
+      ...(gatePassed === false
+        ? [`Reconciliation gate failed: ${gateReason ?? 'see run_summary.json'}`]
+        : []),
+      ...(Object.keys(reportErrors).length > 0
+        ? [`Collector reported errors: ${Object.keys(reportErrors).join(', ')}`]
+        : []),
+    ]),
+  ];
   return {
     loadedAt: store.loadedAt,
     snapshotUpdatedAt: store.snapshotUpdatedAt,
     reportGeneratedAt: store.runSummary.generatedAt ?? null,
     outDir: store.outDir,
+    reconciliationGate: { passed: gatePassed, reason: gateReason },
+    dataQuality: {
+      reconciliationGatePassed: gatePassed,
+      reconciliationGateReason: gateReason,
+      reportErrors,
+      droppedBetRows: num(runSummary.droppedBetRows),
+      duplicateLegsSkipped: num(runSummary.duplicateLegsSkipped),
+      clvCoverageRate: numOrNull(runSummary.clvCoverageRate),
+      settlementCoverageRate: numOrNull(runSummary.settlementCoverageRate),
+      settlementSkipped: num(runSummary.settlementSkipped),
+      registryUnsupportedObservedMarkets: num(runSummary.registryUnsupportedObservedMarkets),
+      sourceWarnings,
+    },
     domains: store.domainsSummary,
     customerAudit: s
       ? {
@@ -886,12 +937,52 @@ export function querySliceAnalytics(
   }
 
   // Fallback to pre-aggregated slice_breakdowns.csv when profiling_legs.json is not present
-  const csvRows = (store.sliceBreakdownRows ?? []).filter((r) => {
-    if ((r.dimension ?? '') !== dimension) return false;
-    if (scopeDomain !== 'all' && (r.scopeDomain ?? 'all') !== scopeDomain) return false;
-    if (num(r.legs) < minCount) return false;
-    return true;
-  });
+  const unsupportedFilters = [
+    ['playerId', singlePlayerId],
+    ['playerIds', playerIds],
+    ['agent', optStr(input, 'agent', 80)],
+    ['sport', optStr(input, 'sport', 60)],
+    ['subSport', optStr(input, 'subSport', 60)],
+    ['period', optStr(input, 'period', 40)],
+    ['market', optStr(input, 'market', 60)],
+    ['marketKind', optStr(input, 'marketKind', 60)],
+    ['marketId', optStr(input, 'marketId', 40)],
+    ['betType', optStr(input, 'betType', 40)],
+    ['profile', optStr(input, 'profile', 80)],
+  ]
+    .filter(([, value]) => value !== undefined && value !== null && value !== '')
+    .map(([name]) => name);
+  if (unsupportedFilters.length > 0) {
+    throw new AuditToolInputError(
+      `slice_analytics CSV fallback cannot apply filters (${unsupportedFilters.join(', ')}); run /runaudit to materialize profiling_legs.json or omit those filters.`,
+    );
+  }
+  const sortColumn: Record<SliceSortField, string> = {
+    netUsd: 'playerNetUsd',
+    winRate: 'winRate',
+    riskUsd: 'settledRiskUsd',
+    legs: 'legs',
+    latencyP90: 'p90AcceptSec',
+    latencyMedian: 'medianAcceptSec',
+    slippageBps: 'slippageAvgBps',
+    evBps: 'evEdgeBps',
+    clvBps: 'clvBpsAvg',
+    holdPct: 'bookHoldPct',
+  };
+  const csvRows = (store.sliceBreakdownRows ?? [])
+    .filter((r) => {
+      if ((r.dimension ?? '') !== dimension) return false;
+      if (scopeDomain !== 'all' && (r.scopeDomain ?? 'all') !== scopeDomain) return false;
+      if (num(r.legs) < minCount) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      const av = num(a[sortColumn[sortBy]]);
+      const bv = num(b[sortColumn[sortBy]]);
+      const diff = sortOrder === 'asc' ? av - bv : bv - av;
+      if (diff !== 0) return diff;
+      return str(a.label).localeCompare(str(b.label));
+    });
   return {
     source: 'slice_breakdowns_csv_fallback',
     dimension,
@@ -900,6 +991,7 @@ export function querySliceAnalytics(
     sortOrder,
     minCount,
     offset,
+    filtersApplied: ['dimension', 'scopeDomain', 'minCount'],
     returned: Math.min(limit, Math.max(0, csvRows.length - offset)),
     totalSlices: csvRows.length,
     matchedLegs: csvRows.reduce((s, r) => s + num(r.legs), 0),
@@ -1326,9 +1418,10 @@ export async function queryManagerToolsSession(
             fetch: ctx.fetch,
           }),
         ]);
-        const partners = Array.isArray(partnerConfig.data)
-          ? (partnerConfig.data as unknown[]).slice(0, limit)
+        const allPartners = Array.isArray(partnerConfig.data)
+          ? (partnerConfig.data as unknown[])
           : [];
+        const partners = allPartners.slice(0, limit);
         const schemas = Array.isArray(groupSettingSchemas.data)
           ? (groupSettingSchemas.data as unknown[])
           : [];
@@ -1340,7 +1433,8 @@ export async function queryManagerToolsSession(
             httpStatus: partnerConfig.httpStatus,
             authExpired: partnerConfig.authExpired,
             permissionDenied: partnerConfig.permissionDenied,
-            count: partners.length,
+            count: allPartners.length,
+            returned: partners.length,
             partners,
             error: partnerConfig.error,
           },
@@ -1411,7 +1505,8 @@ export async function callAuditTool(
   args: Record<string, unknown> | undefined,
   ctx: AuditToolContext,
 ): Promise<unknown> {
-  if (!getAuditToolDefinition(name)) {
+  const definition = getAuditToolDefinition(name);
+  if (!definition) {
     throw new AuditToolInputError(
       `Unknown audit tool "${name}". Available tools: ${AUDIT_TOOL_DEFINITIONS.map((t) => t.name).join(', ')}`,
     );
@@ -1419,6 +1514,26 @@ export async function callAuditTool(
   const input: Record<string, unknown> = args === undefined ? {} : args;
   if (!isPlainObject(input)) {
     throw new AuditToolInputError('"arguments" must be a JSON object');
+  }
+  const schemaProps = isPlainObject(definition.inputSchema.properties)
+    ? definition.inputSchema.properties
+    : {};
+  const unknownKeys = Object.keys(input).filter((key) => !(key in schemaProps));
+  if (unknownKeys.length > 0) {
+    throw new AuditToolInputError(
+      `Unknown argument(s) for ${name}: ${unknownKeys.join(', ')}. Allowed: ${Object.keys(schemaProps).join(', ') || '(none)'}`,
+    );
+  }
+  const schemaRequired = Array.isArray(definition.inputSchema.required)
+    ? (definition.inputSchema.required as unknown[]).filter(
+        (key): key is string => typeof key === 'string',
+      )
+    : [];
+  const missingKeys = schemaRequired.filter((key) => input[key] === undefined);
+  if (missingKeys.length > 0) {
+    throw new AuditToolInputError(
+      `Missing required argument(s) for ${name}: ${missingKeys.join(', ')}`,
+    );
   }
 
   const extracted = await dispatchExtractedAuditTool(name, ctx, input);

@@ -480,8 +480,8 @@ describe('extended deterministic checks', () => {
           issues: issueRecords,
         },
       },
-    )) as { issues?: Array<{ code: string; category: string }> };
-    expect(res.issues?.[0]).toMatchObject({
+    )) as { findings?: Array<{ code: string; category: string }> };
+    expect(res.findings?.[0]).toMatchObject({
       code: 'MANUAL_LINE_WAGER',
       category: 'other_flags',
     });
@@ -917,6 +917,136 @@ describe('deep forensics and diagnostics', () => {
     if (!voided) throw new Error('missing void ticket');
     const skipped = runSettlementOracle([voided]);
     expect(skipped.summary.skippedByReason.settled_directly).toBe(1);
+
+    const [deadHeat] = normalized([
+      rawBet({
+        id: 'leg-dh',
+        betGroupId: 'ticket-dh',
+        eventResult: 'Dead Heat (2-way tie)',
+        isWin: '1',
+        state: '2',
+        type: '0',
+      }),
+    ]);
+    if (!deadHeat) throw new Error('missing dead heat ticket');
+    const dhResult = runSettlementOracle([deadHeat]);
+    expect(dhResult.summary.skippedByReason.dead_heat).toBe(1);
+    expect(dhResult.summary.mismatches).toBe(0);
+  });
+
+  test('grades exact/anything-but, double chance, outrights and four-segment HT/FT correctly', () => {
+    const exact = [
+      rawBet({
+        id: 'leg-exact-1',
+        betGroupId: 'ticket-exact-1',
+        betDetails: JSON.stringify({ m: 10, k: 3, sk: 1 }),
+        eventResult: '2-1(1-0 1-1)',
+        isWin: '1',
+      }),
+      rawBet({
+        id: 'leg-exact-2',
+        betGroupId: 'ticket-exact-2',
+        betDetails: JSON.stringify({ m: 10, k: 3, sk: 2 }),
+        eventResult: '2-1(1-0 1-1)',
+        isWin: '0',
+      }),
+      rawBet({
+        id: 'leg-exact-3',
+        betGroupId: 'ticket-exact-3',
+        betDetails: JSON.stringify({ m: 10, k: 2, sk: 2 }),
+        eventResult: '2-1(1-0 1-1)',
+        isWin: '1',
+      }),
+    ];
+    const exactResult = runSettlementOracle(normalized(exact));
+    expect(exactResult.summary.covered).toBe(3);
+    expect(exactResult.summary.mismatches).toBe(0);
+
+    const [doubleChance] = normalized([
+      rawBet({
+        id: 'leg-dc',
+        betGroupId: 'ticket-dc',
+        betDetails: JSON.stringify({ m: 2, k: 3, sk: 1 }),
+        eventResult: '2-1(1-0 1-1)',
+        isWin: '1',
+      }),
+    ]);
+    if (!doubleChance) throw new Error('missing double chance');
+    const dc = runSettlementOracle([doubleChance]);
+    expect(dc.summary.covered).toBe(1);
+    expect(dc.summary.mismatches).toBe(0);
+
+    const [outright] = normalized([
+      rawBet({
+        id: 'leg-outright',
+        betGroupId: 'ticket-outright',
+        betDetails: JSON.stringify({ m: 30, k: 100, sk: 1 }),
+        eventResult: 'in the money (1st place)',
+        isWin: '1',
+        marketTypeCategory: 'Outrights',
+      }),
+    ]);
+    if (!outright) throw new Error('missing outright');
+    const outrightResult = runSettlementOracle([outright]);
+    expect(outrightResult.summary.covered).toBe(1);
+    expect(outrightResult.summary.mismatches).toBe(0);
+
+    const [htft] = normalized([
+      rawBet({
+        id: 'leg-htft',
+        betGroupId: 'ticket-htft',
+        betDetails: JSON.stringify({ m: 17, k: 1, sk: 1, d: '1/1' }),
+        eventResult: '30-20(3-3 10-3 7-14 10-0)',
+        isWin: '1',
+        sID: '2',
+        eID: 'E5',
+      }),
+    ]);
+    if (!htft) throw new Error('missing htft');
+    const htftResult = runSettlementOracle([htft]);
+    expect(htftResult.summary.covered).toBe(1);
+    expect(htftResult.summary.mismatches).toBe(0);
+
+    const [h1Exact] = normalized([
+      rawBet({
+        id: 'leg-h1-exact',
+        betGroupId: 'ticket-h1-exact',
+        period: 'h1',
+        betDetails: JSON.stringify({ m: 10, k: 1, sk: 1 }),
+        eventResult: '(0-1 -)',
+        isWin: '1',
+      }),
+    ]);
+    if (!h1Exact) throw new Error('missing h1 exact');
+    const h1 = runSettlementOracle([h1Exact]);
+    expect(h1.summary.covered).toBe(1);
+    expect(h1.summary.mismatches).toBe(0);
+
+    const [voidMismatch] = normalized([
+      rawBet({
+        id: 'leg-void-mismatch',
+        betGroupId: 'ticket-void-mismatch',
+        betDetails: JSON.stringify({ m: 5, k: 2.5, sk: 1 }),
+        eventResult: 'no action',
+        isWin: '1',
+      }),
+    ]);
+    if (!voidMismatch) throw new Error('missing void mismatch');
+    const voidCheck = runSettlementOracle([voidMismatch]);
+    expect(voidCheck.summary.mismatches).toBe(1);
+
+    const [voidMatch] = normalized([
+      rawBet({
+        id: 'leg-void-match',
+        betGroupId: 'ticket-void-match',
+        eventResult: 'no action',
+        isWin: '-2',
+      }),
+    ]);
+    if (!voidMatch) throw new Error('missing void match');
+    const voidOk = runSettlementOracle([voidMatch]);
+    expect(voidOk.summary.covered).toBe(1);
+    expect(voidOk.summary.mismatches).toBe(0);
   });
 
   test('reconstructs extended market kinds from domain metadata', () => {
@@ -1295,6 +1425,14 @@ describe('deep forensics and diagnostics', () => {
     expect(resolveMarketRule('88', templates['88']).requires).toBe('player_stat_feed');
     expect(resolveMarketRule('999', templates['999']).ruleKey).toBe('generic_spread');
     expect(resolveMarketRule('16', undefined).ruleKey).toBe('exact_score');
+    expect(resolveMarketRule('12', undefined)).toMatchObject({
+      ruleKey: 'exact_team_1_total',
+      supported: true,
+    });
+    expect(resolveMarketRule('30', undefined)).toMatchObject({
+      ruleKey: 'outright_winner',
+      supported: true,
+    });
     expect(resolveMarketRule('60', undefined).ruleKey).toBe('winning_margin_band');
     expect(resolveMarketRule('347', templates['347']).ruleKey).toBe(
       'period_or_component_three_way',

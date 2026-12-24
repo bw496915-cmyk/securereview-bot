@@ -109,7 +109,7 @@ function extractBets(payload: unknown, counter?: { count: number }): RawBet[] {
   }
   const flattened: RawBet[] = [];
   for (const value of Object.values(payload)) {
-    if (Array.isArray(value)) flattened.push(...extractBets(value)); // untyped nested arrays: no drop counter
+    if (Array.isArray(value)) flattened.push(...extractBets(value, counter));
   }
   return flattened;
 }
@@ -330,6 +330,36 @@ function extractSource(value: unknown): CollectorSource | null {
   return Object.keys(source).length > 0 ? source : null;
 }
 
+function parseUnixBoundary(value: unknown): number | null {
+  let numeric: number;
+  if (typeof value === 'number') {
+    numeric = value;
+  } else if (typeof value === 'string') {
+    const text = value.trim();
+    if (!text) return null;
+    if (/^\d+(?:\.\d+)?$/.test(text)) {
+      numeric = Number(text);
+    } else {
+      const parsed = Date.parse(text);
+      if (!Number.isFinite(parsed)) return null;
+      numeric = parsed;
+    }
+  } else {
+    return null;
+  }
+  if (!Number.isFinite(numeric) || numeric <= 0) return null;
+  return numeric > 10_000_000_000 ? Math.floor(numeric / 1000) : Math.floor(numeric);
+}
+
+function extendTimeWindow(
+  current: { from: number | null; to: number | null },
+  from: number | null,
+  to: number | null,
+): void {
+  if (from !== null) current.from = current.from === null ? from : Math.min(current.from, from);
+  if (to !== null) current.to = current.to === null ? to : Math.max(current.to, to);
+}
+
 function pickFirst(files: string[], candidates: readonly string[]): string | undefined {
   for (const candidate of candidates) {
     if (files.includes(candidate)) return candidate;
@@ -537,10 +567,8 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
     });
   }
 
-  let inferredFromUnix: number | null = null;
-  let inferredToUnix: number | null = null;
-  let canonicalFromUnix: number | null = null;
-  let canonicalToUnix: number | null = null;
+  const inferredWindow: { from: number | null; to: number | null } = { from: null, to: null };
+  const canonicalWindow: { from: number | null; to: number | null } = { from: null, to: null };
 
   for (const file of betFiles) {
     const path = join(dataDir, file);
@@ -549,16 +577,11 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
       payload: Bun.file(path).json() as Promise<unknown>,
     });
     if (isRecord(payload)) {
-      const canonical = /^bets-all(?:-.*)?\.json$/i.test(file);
-      if (typeof payload.from === 'number' && Number.isFinite(payload.from)) {
-        if (canonical) canonicalFromUnix = payload.from;
-        inferredFromUnix =
-          inferredFromUnix === null ? payload.from : Math.min(inferredFromUnix, payload.from);
-      }
-      if (typeof payload.to === 'number' && Number.isFinite(payload.to)) {
-        if (canonical) canonicalToUnix = payload.to;
-        inferredToUnix =
-          inferredToUnix === null ? payload.to : Math.max(inferredToUnix, payload.to);
+      const from = parseUnixBoundary(payload.from);
+      const to = parseUnixBoundary(payload.to);
+      extendTimeWindow(inferredWindow, from, to);
+      if (/^bets-all(?:-.*)?\.json$/i.test(file)) {
+        extendTimeWindow(canonicalWindow, from, to);
       }
     }
     const rows = extractBets(payload, betDropCounter);
@@ -571,15 +594,19 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
     });
   }
 
+  const canonicalValid =
+    canonicalWindow.from !== null &&
+    canonicalWindow.to !== null &&
+    canonicalWindow.from <= canonicalWindow.to;
   const resolvedSource: CollectorSource | null =
     source !== null
       ? source
-      : canonicalFromUnix !== null && canonicalToUnix !== null
-        ? { fromUnix: canonicalFromUnix, toUnix: canonicalToUnix }
-        : inferredFromUnix !== null || inferredToUnix !== null
+      : canonicalValid
+        ? { fromUnix: canonicalWindow.from!, toUnix: canonicalWindow.to! }
+        : inferredWindow.from !== null || inferredWindow.to !== null
           ? {
-              ...(inferredFromUnix !== null ? { fromUnix: inferredFromUnix } : {}),
-              ...(inferredToUnix !== null ? { toUnix: inferredToUnix } : {}),
+              ...(inferredWindow.from !== null ? { fromUnix: inferredWindow.from } : {}),
+              ...(inferredWindow.to !== null ? { toUnix: inferredWindow.to } : {}),
             }
           : null;
 
