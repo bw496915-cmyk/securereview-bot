@@ -352,6 +352,10 @@ class StdioMcpClient extends BaseMcpClient {
       if (typeof value === 'string') childEnv[key] = value;
     }
     Object.assign(childEnv, this.server.env ?? {});
+    const resolved = Bun.which(command, { PATH: childEnv.PATH ?? process.env.PATH ?? '' });
+    if (!resolved) {
+      throw new McpError('MCP stdio command not found: ' + command, 'not_ready');
+    }
     const proc = Bun.spawn([command, ...args], {
       stdin: 'pipe',
       stdout: 'pipe',
