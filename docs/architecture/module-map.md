@@ -15,7 +15,7 @@
 | Nominal branded types (Brand<T, Tag>) | 19 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **0** |
-| Case-insensitive collisions | **1** |
+| Case-insensitive collisions | **0** |
 | Same name exported from multiple modules (incl. aliases) | **235** |
 | Brand tag literal collisions | **0** |
 | Near-name pairs (edit distance 1–2) | 7 |
@@ -90,7 +90,7 @@ _No exact exported-definition collisions across non-test modules._
 
 ### Case-insensitive exported name collisions
 
-- **`managertoolschannellabel`** — `ManagerToolsChannelLabel @ src/audit/manager-tools-contract` · `managerToolsChannelLabel @ src/audit/manager-tools-contract`
+_No case-only collisions found._
 
 ### Same symbol exported from multiple modules (excluding root barrel; review barrel star-export ambiguity)
 
@@ -249,7 +249,7 @@ _None._
 | `src/audit/live-events.ts` | 141 | f:3 · I:3 · T:3 · K:1 (total 10) | 2 / 1 | — |
 | `src/audit/load.ts` | 645 | f:2 · I:1 (total 3) | 7 / 2 | — |
 | `src/audit/manager-tools-contract.test.ts` | 240 | — (total 0) | 0 / 2 | — |
-| `src/audit/manager-tools-contract.ts` | 862 | f:11 · I:11 · T:2 · K:11 (total 35) | 5 / 1 | — |
+| `src/audit/manager-tools-contract.ts` | 863 | f:11 · I:11 · T:2 · K:11 (total 35) | 5 / 1 | — |
 | `src/audit/manager-tools-contracts.ts` | 150 | K:1 (total 1) | 1 / 0 | — |
 | `src/audit/manager-tools-supplement.test.ts` | 333 | — (total 0) | 0 / 1 | — |
 | `src/audit/manager-tools-supplement.ts` | 473 | f:11 · I:9 · T:2 (total 22) | 4 / 1 | `PartnerRatingTrancheRow`, `extractPartnerRatingTranches` |

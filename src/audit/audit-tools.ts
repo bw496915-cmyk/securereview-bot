@@ -41,8 +41,8 @@ import type { IncludeLookalikesOptions } from './lookalikes-tool.ts';
 import {
   countManagerToolsPermissions,
   evaluateManagerToolsPermission,
+  formatManagerToolsChannelLabel,
   MANAGER_TOOLS_PERMISSION_KEYS,
-  managerToolsChannelLabel,
   resolveManagerToolsDomainScope,
 } from './manager-tools-contract.ts';
 import { AUDIT_POLICIES, simulatePolicyOnCustomers, tierForScore } from './policy.ts';
@@ -1252,7 +1252,7 @@ export async function queryManagerToolsSession(
     const results = domains.map((domain) => {
       const session = stored[domain] ?? null;
       const permissions = session?.permissions;
-      const channel = managerToolsChannelLabel(domain);
+      const channel = formatManagerToolsChannelLabel(domain);
       if (!session || !permissions) {
         return {
           domain,

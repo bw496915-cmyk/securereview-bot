@@ -68,7 +68,8 @@ const CHANNEL_PRODUCTS: Readonly<Record<GanchrowDomainId, string>> = {
   gsbuilder: 'Props + single-game parlays (SGP)',
 };
 
-export function managerToolsChannelLabel(domain: GanchrowDomainId): ManagerToolsChannelLabel {
+/** Format a channel label from its domain id. Pairs with `ManagerToolsChannelLabel`. */
+export function formatManagerToolsChannelLabel(domain: GanchrowDomainId): ManagerToolsChannelLabel {
   return CHANNEL_LABELS[domain];
 }
 
@@ -78,7 +79,7 @@ export function getManagerToolsChannelContract(
   const spec = GANCHROW_DOMAINS[domain];
   return {
     domain,
-    channel: managerToolsChannelLabel(domain),
+    channel: formatManagerToolsChannelLabel(domain),
     product: CHANNEL_PRODUCTS[domain],
     host: spec.host,
     origin: spec.origin,
@@ -274,7 +275,7 @@ export function summarizeManagerToolsSession(
 ): ManagerToolsSessionSummary {
   const permissions = session?.permissions ?? null;
   return {
-    channel: managerToolsChannelLabel(domain),
+    channel: formatManagerToolsChannelLabel(domain),
     partner: session?.partner ?? null,
     hasPermissions: permissions !== null,
     permissionCount: countManagerToolsPermissions(permissions),
@@ -717,7 +718,7 @@ export function buildManagerToolsContractReport(
     tool: 'manager_tools_contract',
     topic,
     domain: domainScope,
-    channelsInScope: domains.map((domain) => managerToolsChannelLabel(domain)),
+    channelsInScope: domains.map((domain) => formatManagerToolsChannelLabel(domain)),
     asOf: MANAGER_TOOLS_BUNDLE_PROVENANCE.asOf,
   };
 
@@ -761,7 +762,7 @@ export function buildManagerToolsContractReport(
       const session = options.storedSessions?.[domain] ?? null;
       return {
         domain,
-        channel: managerToolsChannelLabel(domain),
+        channel: formatManagerToolsChannelLabel(domain),
         hasStoredSession: Boolean(session),
         hasPermissions: Boolean(session?.permissions),
         permissionCount: countManagerToolsPermissions(session?.permissions ?? null),
@@ -774,7 +775,7 @@ export function buildManagerToolsContractReport(
           if (!session) {
             return {
               domain,
-              channel: managerToolsChannelLabel(domain),
+              channel: formatManagerToolsChannelLabel(domain),
               key: permissionKey,
               allowed: null,
               reason: 'no-stored-session',
@@ -783,7 +784,7 @@ export function buildManagerToolsContractReport(
           }
           return {
             domain,
-            channel: managerToolsChannelLabel(domain),
+            channel: formatManagerToolsChannelLabel(domain),
             ...evaluateManagerToolsPermission(session.permissions ?? null, permissionKey),
           };
         })

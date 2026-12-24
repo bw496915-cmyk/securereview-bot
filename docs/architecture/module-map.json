@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 4790973
+        "bytes": 4791117
       }
     },
     "metafileEdgeSummary": {
@@ -38,7 +38,7 @@
     "brandedTypes": 19,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 0,
-    "caseInsensitiveCollisions": 1,
+    "caseInsensitiveCollisions": 0,
     "exportedInMultiple": 235,
     "brandTagCollisions": 0,
     "nearNamePairs": 7,
@@ -251,16 +251,7 @@
   },
   "collisions": {
     "exactDefinitions": [],
-    "caseInsensitive": [
-      {
-        "name": "managertoolschannellabel",
-        "kind": "case-insensitive",
-        "locations": [
-          "ManagerToolsChannelLabel @ src/audit/manager-tools-contract",
-          "managerToolsChannelLabel @ src/audit/manager-tools-contract"
-        ]
-      }
-    ],
+    "caseInsensitive": [],
     "multiExported": [
       {
         "name": "ActivityLogQueryFlags",
@@ -5897,7 +5888,7 @@
       "fanIn": 16,
       "fanOut": 18,
       "brandingSymbols": [],
-      "bundledBytes": 133551,
+      "bundledBytes": 133569,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/codebase-insights",
@@ -10185,7 +10176,7 @@
       "path": "src/audit/manager-tools-contract.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 862,
+      "lineCount": 863,
       "isTest": false,
       "exportNames": [
         "CONTRACT_VERSION",
@@ -10217,8 +10208,8 @@
         "countManagerToolsPermissions",
         "evaluateManagerToolsPermission",
         "extractManagerToolsSessionFields",
+        "formatManagerToolsChannelLabel",
         "getManagerToolsChannelContract",
-        "managerToolsChannelLabel",
         "parseManagerToolsBulkGradingId",
         "resolveManagerToolsDomain",
         "resolveManagerToolsDomainScope",
@@ -10371,12 +10362,12 @@
           "isTypeOnly": false
         },
         {
-          "name": "getManagerToolsChannelContract",
+          "name": "formatManagerToolsChannelLabel",
           "kind": "function",
           "isTypeOnly": false
         },
         {
-          "name": "managerToolsChannelLabel",
+          "name": "getManagerToolsChannelContract",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -10410,7 +10401,7 @@
       "fanIn": 5,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 62073,
+      "bundledBytes": 62199,
       "metafileStaticDeps": [
         "src/audit/ganchrow-flavors"
       ],
