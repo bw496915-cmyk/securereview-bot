@@ -34,6 +34,7 @@ import {
 import { computeSnapshotFreshness, detectPerDomainSnapshotSkew } from '../audit/freshness.ts';
 import { safeFileName } from '../audit/html.ts';
 import { explainWhySharp, findSharpLookalikes } from '../audit/lookalikes.ts';
+import { buildPlatformRollup } from '../audit/platform-rollup.ts';
 import { resolveAuditPolicy, tierForScore } from '../audit/policy.ts';
 import { baseStemOf } from '../audit/profiling-data.ts';
 import { sha256Hex } from '../core/artifact-provenance.ts';
@@ -685,6 +686,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         loadedAt: store.loadedAt,
         tabs: AUDIT_DOMAIN_TABS,
         brand: APP_BRAND_VIEW,
+        platformRollup: buildPlatformRollup(store.runSummary),
         domains: AUDIT_DOMAIN_LIST.map((spec) => {
           const adapter = getDomainAdapter(spec.id);
           const brand = AUDIT_DOMAIN_BRANDING[spec.id];

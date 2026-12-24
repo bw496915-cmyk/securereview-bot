@@ -984,15 +984,15 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
   {
     name: 'manager_tools_session',
     description:
-      'Inspect GS Manager Tools (plive.sportswidgets.pro & ppm.sportswidgets.pro) session auth readiness, probe live session headers (GSLIVE_MT_COOKIE / GSLIVE_MT_TOKEN / GSBUILDER_MT_COOKIE), pull observed market registry & profile templates, or generate a dry-run Apply Settings plan from trader_action_queue + lookalikes.',
+      'Inspect GS Manager Tools (plive.sportswidgets.pro & ppm.sportswidgets.pro) session auth readiness, check/refresh live sessions via upstream { checkSession: true }, probe partnerConfig/, pull live read-only metadata (partnerConfig, group setting schemas, periods), inspect local market registry & profile templates, or generate a dry-run Apply Settings plan from trader_action_queue + lookalikes.',
     inputSchema: objSchema(
       {
         action: {
           type: 'string',
-          enum: ['status', 'probe', 'registry', 'profiles', 'apply_plan'],
+          enum: ['status', 'check', 'probe', 'live_meta', 'registry', 'profiles', 'apply_plan'],
           default: 'status',
           description:
-            'status (auth readiness), probe (verify live session cookie/token), registry (market registry), profiles (AGENT_*/PLAYER_* templates), or apply_plan (dry-run remediation plan).',
+            'status (auth readiness incl. stored session/creds), check (POST signin { checkSession: true }), probe (verify /manager-tools/partnerConfig/), live_meta (read-only partnerConfig/settings/periods snapshot), registry (market registry), profiles (AGENT_*/PLAYER_* templates), or apply_plan (dry-run remediation plan).',
         },
         domain: {
           type: 'string',
@@ -1005,7 +1005,7 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
       [],
     ),
     annotations: {
-      title: 'GS Manager Tools Session, Registry & Dry-Run Apply Plan',
+      title: 'GS Manager Tools Session, Live Metadata & Dry-Run Apply Plan',
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,

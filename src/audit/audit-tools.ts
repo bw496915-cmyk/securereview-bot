@@ -15,7 +15,9 @@ import { toFiniteNumber as num } from '../core/coerce.ts';
 import { runCloudflareConnectionAudit } from '../mcp/cloudflare-audit.ts';
 import {
   buildManagerToolsApplyPlan,
-  getManagerToolsAuthStatus,
+  checkManagerToolsSession,
+  fetchManagerToolsJson,
+  getManagerToolsAuthStatusAsync,
   type ManagerToolsDomain,
   probeManagerToolsSession,
 } from '../mcp/manager-tools-session.ts';
@@ -2619,7 +2621,7 @@ export async function queryManagerToolsSession(
   const action = optEnum(
     input,
     'action',
-    ['status', 'probe', 'registry', 'profiles', 'apply_plan'],
+    ['status', 'check', 'probe', 'live_meta', 'registry', 'profiles', 'apply_plan'],
     'status',
   );
   const domainArg = optEnum(input, 'domain', ['gslive', 'gsbuilder', 'all'], 'all');
@@ -2627,21 +2629,79 @@ export async function queryManagerToolsSession(
   const domains: ManagerToolsDomain[] =
     domainArg === 'all' ? ['gslive', 'gsbuilder'] : [domainArg as ManagerToolsDomain];
   const env = ctx.mcpEnv ?? process.env;
-  const auth = domains.map((d) => getManagerToolsAuthStatus(d, env));
+  const auth = await Promise.all(domains.map((d) => getManagerToolsAuthStatusAsync(d, env)));
 
   if (action === 'status') {
     return {
       action,
       auth,
       setupGuide:
-        'Sign in to Manager Tools in your browser, copy your session Cookie (or Bearer token), and set GSLIVE_MT_COOKIE (for plive.sportswidgets.pro) and/or GSBUILDER_MT_COOKIE (for ppm.sportswidgets.pro) in gitignored .env.local. Then run action="probe".',
+        'Add GSLIVE_MT_USERNAME / GSLIVE_MT_PASSWORD (and/or GSBUILDER_MT_*) in gitignored .env.local and run `bun scripts/mt-session.ts login --domain=gslive` (or set GSLIVE_MT_COOKIE directly). Sessions are cached without passwords in data/mt-sessions.json. Use action="check" or action="probe" to verify.',
     };
+  }
+  if (action === 'check') {
+    const checks = await Promise.all(
+      domains.map((d) => checkManagerToolsSession(d, { env, fetch: ctx.fetch })),
+    );
+    return { action, auth, checks };
   }
   if (action === 'probe') {
     const probes = await Promise.all(
       domains.map((d) => probeManagerToolsSession(d, { env, fetch: ctx.fetch })),
     );
     return { action, auth, probes };
+  }
+  if (action === 'live_meta') {
+    const meta = await Promise.all(
+      domains.map(async (d) => {
+        const [partnerConfig, groupSettingSchemas, periods] = await Promise.all([
+          fetchManagerToolsJson(d, '/manager-tools/partnerConfig/', { env, fetch: ctx.fetch }),
+          fetchManagerToolsJson(d, '/manager-tools/groups/settings/', { env, fetch: ctx.fetch }),
+          fetchManagerToolsJson(d, '/manager-tools/reports/periods/index.php', {
+            env,
+            fetch: ctx.fetch,
+          }),
+        ]);
+        const partners = Array.isArray(partnerConfig.data)
+          ? (partnerConfig.data as unknown[]).slice(0, limit)
+          : [];
+        const schemas = Array.isArray(groupSettingSchemas.data)
+          ? (groupSettingSchemas.data as unknown[])
+          : [];
+        const periodList = Array.isArray(periods.data) ? (periods.data as unknown[]) : [];
+        return {
+          domain: d,
+          partnerConfig: {
+            ok: partnerConfig.ok,
+            httpStatus: partnerConfig.httpStatus,
+            authExpired: partnerConfig.authExpired,
+            permissionDenied: partnerConfig.permissionDenied,
+            count: partners.length,
+            partners,
+            error: partnerConfig.error,
+          },
+          groupSettingSchemas: {
+            ok: groupSettingSchemas.ok,
+            httpStatus: groupSettingSchemas.httpStatus,
+            authExpired: groupSettingSchemas.authExpired,
+            permissionDenied: groupSettingSchemas.permissionDenied,
+            count: schemas.length,
+            sample: schemas.slice(0, Math.min(limit, 10)),
+            error: groupSettingSchemas.error,
+          },
+          periods: {
+            ok: periods.ok,
+            httpStatus: periods.httpStatus,
+            authExpired: periods.authExpired,
+            permissionDenied: periods.permissionDenied,
+            count: periodList.length,
+            periods: periodList.slice(0, limit),
+            error: periods.error,
+          },
+        };
+      }),
+    );
+    return { action, source: 'live_manager_tools', auth, domains: meta };
   }
   if (action === 'registry') {
     return {

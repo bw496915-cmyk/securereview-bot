@@ -29,6 +29,7 @@ import {
   type PatternCooccurrenceRow,
   type PlayerPatternRow,
 } from './patterns.ts';
+import { buildPlatformRollup } from './platform-rollup.ts';
 import {
   countPpmQualificationChannels,
   isPpmQualificationChannel,
@@ -4833,6 +4834,65 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
             ];
           });
           if (cards.length === 0) return [];
+          const rollup = buildPlatformRollup(summary);
+          const fmtOptInt = (v: number | null): string =>
+            v === null ? '—' : v.toLocaleString('en-US');
+          const rollupRows: TableRow[] = rollup.rows.map((r) => ({
+            attrs: r.isGrandTotal
+              ? { 'data-rollup-kind': 'grand-total' }
+              : r.isSubtotal
+                ? { 'data-rollup-kind': 'subtotal' }
+                : { 'data-rollup-kind': 'domain' },
+            cells: [
+              cell(r.platform, {
+                rawHtml:
+                  r.isGrandTotal || r.isSubtotal
+                    ? '<b>' + htmlEscape(r.platform) + '</b>'
+                    : htmlEscape(r.platform),
+              }),
+              cell(r.isGrandTotal ? 'all domains' : r.isSubtotal ? 'subtotal' : r.domain, {
+                rawHtml: r.isGrandTotal
+                  ? '<span class="muted">all (3-way deduped)</span>'
+                  : r.isSubtotal
+                    ? '<span class="muted">subtotal</span>'
+                    : '<code>' + htmlEscape(r.domain) + '</code>',
+              }),
+              cell(r.flavor ?? '—', {
+                rawHtml: r.flavor
+                  ? '<span class="pill">' + htmlEscape(r.flavor) + '</span>'
+                  : '<span class="muted">—</span>',
+              }),
+              cell(r.settledData ? 'yes' : 'no', {
+                rawHtml: r.settledData
+                  ? '<span class="badge state-pill" data-state="ok">yes</span>'
+                  : '<span class="badge state-pill" data-state="muted">open-only</span>',
+              }),
+              cell(fmtOptInt(r.tickets), { numeric: true, sortValue: r.tickets ?? -1 }),
+              cell(fmtOptInt(r.legs), { numeric: true, sortValue: r.legs ?? -1 }),
+              cell(fmtOptInt(r.wagers), { numeric: true, sortValue: r.wagers ?? -1 }),
+              cell(fmtOptInt(r.players), { numeric: true, sortValue: r.players ?? -1 }),
+              cell(fmtOptInt(r.flagged), { numeric: true, sortValue: r.flagged ?? -1 }),
+              cell(r.flaggedCountMode, {
+                rawHtml:
+                  r.flaggedCountMode === 'unique'
+                    ? '<span class="pill">unique</span>'
+                    : '<span class="pill pill-warn">sum_upper_bound</span>',
+              }),
+              cell(fmtOptInt(r.issues), { numeric: true, sortValue: r.issues ?? -1 }),
+              cell(r.legsPerTicket !== null ? r.legsPerTicket.toFixed(2) : '—', {
+                numeric: true,
+                sortValue: r.legsPerTicket ?? -1,
+              }),
+              cell(r.flaggedRateBps !== null ? String(r.flaggedRateBps) : '—', {
+                numeric: true,
+                sortValue: r.flaggedRateBps ?? -1,
+              }),
+              cell(r.issuesPer1k !== null ? r.issuesPer1k.toFixed(1) : '—', {
+                numeric: true,
+                sortValue: r.issuesPer1k ?? -1,
+              }),
+            ],
+          }));
           return [
             '<section id="domains"><h2>Separated audit domains</h2>',
             '<p class="section-desc">' +
@@ -4847,7 +4907,35 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
               ' — tracked as separate operating domains with independent origins, dossier folders and rollups, plus cross-domain overlap/linkage rollups.</p>',
             '<div class="cards">',
             ...cards,
-            '</div></section>',
+            '</div>',
+            '<h3 style="margin-top:18px">Platform rollup (Buckeye: Ganchrow vs Fantasy402)</h3>',
+            '<p class="section-desc">Strict platform/domain/flavor and volume-unit separation. Unique player subtotals use inclusion–exclusion (<code>gsLive+gsBuilder overlap=' +
+              rollup.overlap.gsLiveAndGsBuilder.toLocaleString('en-US') +
+              '</code>, <code>3-way=' +
+              rollup.overlap.threeWayPlayers.toLocaleString('en-US') +
+              '</code>). <code>legsPerTicket</code> is omitted whenever any component domain lacks leg counts.</p>',
+            renderTable(
+              'tbl-platform-rollup',
+              [
+                { label: 'Platform' },
+                { label: 'Domain' },
+                { label: 'Flavor' },
+                { label: 'Settled Data' },
+                { label: 'Tickets', numeric: true },
+                { label: 'Legs', numeric: true },
+                { label: 'Wagers', numeric: true },
+                { label: 'Players', numeric: true },
+                { label: 'Flagged', numeric: true },
+                { label: 'Mode' },
+                { label: 'Issues', numeric: true },
+                { label: 'Legs/Ticket', numeric: true },
+                { label: 'Flagged bps', numeric: true },
+                { label: 'Issues/1k', numeric: true },
+              ],
+              rollupRows,
+              { emptyText: 'No platform rollup rows.' },
+            ),
+            '</section>',
           ];
         })()
       : []),
