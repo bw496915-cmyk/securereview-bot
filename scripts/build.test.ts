@@ -3,7 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { parseBuildArgs, runProductionBuild } from './build.ts';
+import { parseBuildArgs, runProductionBuild, validateLibraryPackage } from './build.ts';
+import type { BuildArtifactSummary } from './build.ts';
 
 describe('Bun 1.5 production build pipeline (scripts/build.ts)', () => {
   test('parses CLI arguments and rejects invalid feature flags', () => {
@@ -131,6 +132,62 @@ describe('Bun 1.5 production build pipeline (scripts/build.ts)', () => {
     expect(appText).not.toContain('DEBUG_CALL_DROPPED');
     expect(appText).not.toContain('debugger');
     expect(appText).not.toContain('bun:bundle');
+  });
+
+  test('validateLibraryPackage rejects broken exports and unrewritten declaration imports', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'securereview-lib-validate-'));
+    try {
+      await Bun.write(
+        join(dir, 'package.json'),
+        JSON.stringify({
+          type: 'module',
+          main: './index.js',
+          type2: 'ignored',
+          module: './missing.js',
+          types: './index.d.ts',
+          exports: {
+            '.': { default: './index.js', types: './index.d.ts', aot: './index.aot.ts' },
+            './package.json': './missing-package.json',
+            './sub': {
+              import: './missing-subpath.js',
+              types: './missing-subpath.d.ts',
+            },
+            './invalid': 42,
+          },
+          files: ['index.js'],
+        }),
+      );
+      await Bun.write(join(dir, 'index.js'), 'export const ok = true;\n');
+      await Bun.write(
+        join(dir, 'index.d.ts'),
+        "export { helper } from './helper.ts';\nexport { gone } from './gone.js';\nimport './side-effect.ts';\nconst required = require('./required.ts');\nexport { required };\n",
+      );
+      await Bun.write(join(dir, 'helper.d.ts'), 'export declare const helper: number;\n');
+      const outputs: BuildArtifactSummary[] = [
+        { path: 'package.json', kind: 'asset', bytes: 1, hash: null },
+        { path: 'index.js', kind: 'entry-point', bytes: 1, hash: null },
+        { path: 'index.d.ts', kind: 'declaration', bytes: 1, hash: null },
+        { path: 'helper.d.ts', kind: 'declaration', bytes: 1, hash: null },
+      ];
+      const validation = await validateLibraryPackage(dir, outputs);
+      expect(validation.ok).toBe(false);
+      expect(validation.aotFirst).toBe(false);
+      expect(validation.missingFiles).toContain('missing.js');
+      expect(validation.missingFiles).toContain('missing-package.json');
+      expect(validation.missingFiles).toContain('missing-subpath.js');
+      expect(validation.missingFiles).toContain('missing-subpath.d.ts');
+      expect(validation.invalidDeclarationSpecifiers).toContain('index.d.ts -> ./helper.ts');
+      expect(validation.invalidDeclarationSpecifiers).toContain('index.d.ts -> ./gone.js');
+      expect(validation.invalidDeclarationSpecifiers).toContain('index.d.ts -> ./side-effect.ts');
+      expect(validation.invalidDeclarationSpecifiers).toContain('index.d.ts -> ./required.ts');
+      expect(validation.issues.some((i) => i.includes('aot'))).toBe(true);
+      expect(validation.issues.some((i) => i.includes('non-.js'))).toBe(true);
+      expect(validation.issues.some((i) => i.includes('missing declaration'))).toBe(true);
+      expect(validation.issues.some((i) => i.includes('missing-subpath.js'))).toBe(true);
+      expect(validation.issues.some((i) => i.includes('exports["./invalid"]'))).toBe(true);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   test('dts: true emits reachable declarations, rewrites relative specifiers to .js, omits unreachable files, and emits .aot.ts', async () => {
@@ -262,6 +319,7 @@ describe('Bun 1.5 production build pipeline (scripts/build.ts)', () => {
       expect(summary.aotVerification).not.toBeNull();
       expect(summary.aotVerification!.checkedOk).toBe(true);
       expect(summary.aotVerification!.runtimeOk).toBe(true);
+      expect(summary.aotVerification!.runAotOk).toBe(true);
       expect(summary.aotVerification!.enabledFeatures).toEqual({
         gslive: true,
         gsbuilder: true,
@@ -270,6 +328,22 @@ describe('Bun 1.5 production build pipeline (scripts/build.ts)', () => {
         debugAudit: false,
       });
 
+      const libraryValidation = summary.libraryValidation;
+      expect(libraryValidation.ok).toBe(true);
+      expect(libraryValidation.issues).toEqual([]);
+      expect(libraryValidation.aotFirst).toBe(true);
+      expect(libraryValidation.exportConditions[0]).toBe('aot');
+      expect(libraryValidation.declarationCount).toBeGreaterThan(20);
+      expect(libraryValidation.declarationSpecifiersChecked).toBeGreaterThan(20);
+      expect(libraryValidation.declarationSpecifiersRewrittenToJs).toBe(
+        libraryValidation.declarationSpecifiersChecked,
+      );
+      expect(libraryValidation.missingFiles).toEqual([]);
+      expect(libraryValidation.invalidDeclarationSpecifiers).toEqual([]);
+      expect(libraryValidation.referencedFilesChecked).toBeGreaterThan(
+        libraryValidation.declarationCount,
+      );
+
       const manifest = (await Bun.file(summary.manifestPath).json()) as {
         schemaVersion: number;
         aotReady: boolean;
@@ -277,6 +351,13 @@ describe('Bun 1.5 production build pipeline (scripts/build.ts)', () => {
         lib: {
           declarationCount: number;
           artifacts: Record<string, { bytes: number; sha256: string }>;
+          validation: {
+            ok: boolean;
+            aotFirst: boolean;
+            exportConditions: string[];
+            declarationSpecifiersRewrittenToJs: number;
+            referencedFilesChecked: number;
+          };
         };
         tarball: { fileName: string; bytes: number; sha256: string } | null;
       };
@@ -284,6 +365,12 @@ describe('Bun 1.5 production build pipeline (scripts/build.ts)', () => {
       expect(manifest.aotReady).toBe(true);
       expect(manifest.cli['bot-cli.js']?.sha256).toMatch(/^[a-f0-9]{64}$/);
       expect(manifest.lib.artifacts['index.aot.ts']?.sha256).toMatch(/^[a-f0-9]{64}$/);
+      expect(manifest.lib.validation).toMatchObject({
+        ok: true,
+        aotFirst: true,
+        exportConditions: ['aot', 'types', 'default'],
+      });
+      expect(manifest.lib.validation.declarationSpecifiersRewrittenToJs).toBeGreaterThan(20);
       expect(manifest.tarball?.sha256).toBe(summary.tarball!.sha256);
 
       // Dual JSON + Markdown metafiles emitted (including Bun's native --metafile-md for lib)

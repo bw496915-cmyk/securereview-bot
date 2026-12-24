@@ -29,10 +29,10 @@
     "modules": 354,
     "sourceModules": 222,
     "testModules": 132,
-    "totalExportedSymbols": 2042,
-    "localFunctions": 871,
+    "totalExportedSymbols": 2044,
+    "localFunctions": 872,
     "classes": 13,
-    "interfaces": 499,
+    "interfaces": 500,
     "typeAliases": 173,
     "constExports": 211,
     "brandedTypes": 19,
@@ -3923,7 +3923,7 @@
       "path": "scripts/build.test.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 325,
+      "lineCount": 412,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -3950,7 +3950,7 @@
       "path": "scripts/build.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 600,
+      "lineCount": 802,
       "isTest": false,
       "exportNames": [
         "AotConsumerVerification",
@@ -3958,6 +3958,7 @@
         "BuildArtifactSummary",
         "BuildFeatureFlag",
         "CLI_ENTRYPOINTS",
+        "LibraryPackageValidation",
         "PackedTarballSummary",
         "ParsedBuildCliArgs",
         "ProductionBuildOptions",
@@ -3965,6 +3966,7 @@
         "packLibraryTarball",
         "parseBuildArgs",
         "runProductionBuild",
+        "validateLibraryPackage",
         "verifyBuiltLibraryConsumer"
       ],
       "symbols": [
@@ -3992,6 +3994,11 @@
           "name": "CLI_ENTRYPOINTS",
           "kind": "const",
           "isTypeOnly": false
+        },
+        {
+          "name": "LibraryPackageValidation",
+          "kind": "interface",
+          "isTypeOnly": true
         },
         {
           "name": "PackedTarballSummary",
@@ -4025,6 +4032,11 @@
         },
         {
           "name": "runProductionBuild",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "validateLibraryPackage",
           "kind": "function",
           "isTypeOnly": false
         },
