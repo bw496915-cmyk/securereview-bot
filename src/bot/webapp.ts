@@ -11,6 +11,7 @@ import {
   AuditToolInputError,
   callAuditTool,
   queryAuditPolicy,
+  queryLookalikes,
   queryPlayerProfile,
   querySliceAnalytics,
 } from '../audit/audit-tools.ts';
@@ -34,16 +35,17 @@ import {
 } from '../audit/domains.ts';
 import { computeSnapshotFreshness, detectPerDomainSnapshotSkew } from '../audit/freshness.ts';
 import { safeFileName } from '../audit/html.ts';
-import { explainWhySharp, findSharpLookalikes } from '../audit/lookalikes.ts';
 import { buildPlatformRollup } from '../audit/platform-rollup.ts';
 import { resolveAuditPolicy, tierForScore } from '../audit/policy.ts';
 import { baseStemOf } from '../audit/profiling-data.ts';
+import { WINNER_DIMENSION_LABELS } from '../audit/winner-breakdowns.ts';
 import { sha256Hex } from '../core/artifact-provenance.ts';
 import {
   buildLoopbackOrigin,
   DEFAULT_MINIAPP_PORT,
   parseDomainBadgePath,
   resolveConfiguredPort,
+  ROUTE_PATTERNS,
 } from '../core/route-contracts.ts';
 import {
   askDeepWiki,
@@ -196,6 +198,88 @@ function json(data: unknown, status = 200): Response {
     },
   });
 }
+
+/**
+ * Strict enum query-param parsing for HTTP handlers. Unlike the permissive filters
+ * used for free-text fields, an unknown enum value must be rejected with 400 so a
+ * typo never silently returns a differently-filtered dataset.
+ */
+function parseQueryEnum<T extends string>(
+  url: URL,
+  name: string,
+  allowed: readonly T[],
+  fallback: T,
+  options: { caseInsensitive?: boolean } = {},
+): { ok: true; value: T } | { ok: false; error: string } {
+  const raw = url.searchParams.get(name);
+  if (raw === null || raw.trim() === '') return { ok: true, value: fallback };
+  const trimmed = raw.trim();
+  if (options.caseInsensitive === false) {
+    if ((allowed as readonly string[]).includes(trimmed)) return { ok: true, value: trimmed as T };
+  } else {
+    const lower = trimmed.toLowerCase();
+    const match = allowed.find((item) => item.toLowerCase() === lower);
+    if (match !== undefined) return { ok: true, value: match };
+  }
+  return { ok: false, error: `"${name}" must be one of: ${allowed.join(', ')}` };
+}
+
+function queryEnumError(error: string): Response {
+  return json({ error }, 400);
+}
+
+/** Strict bounded-integer query parsing: empty means default, anything non-integer/out-of-range is 400. */
+function parseQueryInt(
+  url: URL,
+  name: string,
+  fallback: number,
+  bounds: { min: number; max: number },
+): { ok: true; value: number } | { ok: false; error: string } {
+  const raw = url.searchParams.get(name);
+  if (raw === null || raw.trim() === '') return { ok: true, value: fallback };
+  const trimmed = raw.trim();
+  if (!/^-?\d+$/.test(trimmed)) {
+    return { ok: false, error: `"${name}" must be an integer` };
+  }
+  const value = Number(trimmed);
+  if (!Number.isSafeInteger(value) || value < bounds.min || value > bounds.max) {
+    return {
+      ok: false,
+      error: `"${name}" must be an integer between ${bounds.min} and ${bounds.max}`,
+    };
+  }
+  return { ok: true, value };
+}
+
+/** Strict `domain` filter: `all` (or empty) means no filter; aliases normalize to the canonical id. */
+function parseQueryDomain(
+  url: URL,
+  name: string,
+): { ok: true; value: '' | 'gslive' | 'gsbuilder' | 'fantasy402' } | { ok: false; error: string } {
+  const raw = (url.searchParams.get(name) ?? '').trim().toLowerCase();
+  if (!raw || raw === 'all') return { ok: true, value: '' };
+  const normalized = normalizeAuditDomain(raw);
+  if (!normalized) {
+    return {
+      ok: false,
+      error: `"${name}" must be one of: all, gslive, gsbuilder, fantasy402`,
+    };
+  }
+  return { ok: true, value: normalized };
+}
+
+const CUSTOMER_TIER_FILTERS = [
+  'active',
+  'all',
+  'flagged',
+  'high',
+  'medium',
+  'watch',
+  'none',
+] as const;
+const WINNER_SORT_FILTERS = ['risk', 'net', 'winrate', 'hold', 'count'] as const;
+const PROFILING_MODES = ['all', 'top', 'multi', 'clv', 'ev', 'latency', 'slippage'] as const;
+const WINNER_DIMENSIONS = Object.keys(WINNER_DIMENSION_LABELS);
 
 const LOCAL_SESSION_COOKIE = 'miniapp_session';
 const LOCAL_SESSION_MAX_AGE_SEC = 43200;
@@ -898,10 +982,24 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     },
     '/api/fantasy402': (_req, url) => {
       const store = options.getStore();
-      const view = (url.searchParams.get('view') ?? 'overview').toLowerCase();
+      const viewResult = parseQueryEnum(
+        url,
+        'view',
+        ['overview', 'players', 'wagers'] as const,
+        'overview',
+      );
+      if (!viewResult.ok) return queryEnumError(viewResult.error);
+      const view = viewResult.value;
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       const writer = (url.searchParams.get('writer') ?? '').trim().toLowerCase();
-      const filter = (url.searchParams.get('filter') ?? '').trim().toLowerCase();
+      const filterResult = parseQueryEnum(
+        url,
+        'filter',
+        ['all', 'flagged', 'overlap', 'high'] as const,
+        'all',
+      );
+      if (!filterResult.ok) return queryEnumError(filterResult.error);
+      const filter = filterResult.value;
       const matchText = (r: Record<string, string>): boolean =>
         !q || Object.values(r).join(' ').toLowerCase().includes(q);
 
@@ -945,18 +1043,23 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     },
     '/api/winners': (_req, url) => {
       const store = options.getStore();
-      const dimension = (url.searchParams.get('dimension') ?? 'subSport').trim();
-      const domain = (url.searchParams.get('domain') ?? '').trim().toLowerCase();
+      const dimensionResult = parseQueryEnum(url, 'dimension', WINNER_DIMENSIONS, 'subSport');
+      if (!dimensionResult.ok) return queryEnumError(dimensionResult.error);
+      const dimension = dimensionResult.value;
+      const domainResult = parseQueryDomain(url, 'domain');
+      if (!domainResult.ok) return queryEnumError(domainResult.error);
+      const domain = domainResult.value;
       const ch = (url.searchParams.get('channel') ?? '').trim().toLowerCase();
       const bt = (url.searchParams.get('betType') ?? '').trim().toLowerCase();
       const sub = (url.searchParams.get('subSport') ?? '').trim().toLowerCase();
       const mkt = (url.searchParams.get('marketId') ?? '').trim().toLowerCase();
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
-      const sort = (url.searchParams.get('sort') ?? 'risk').trim().toLowerCase();
-      const limitRaw = Number(url.searchParams.get('limit') ?? 60);
-      const limit = Number.isFinite(limitRaw)
-        ? Math.min(500, Math.max(1, Math.floor(limitRaw)))
-        : 60;
+      const sortResult = parseQueryEnum(url, 'sort', WINNER_SORT_FILTERS, 'risk');
+      if (!sortResult.ok) return queryEnumError(sortResult.error);
+      const sort = sortResult.value;
+      const limitResult = parseQueryInt(url, 'limit', 60, { min: 1, max: 500 });
+      if (!limitResult.ok) return queryEnumError(limitResult.error);
+      const limit = limitResult.value;
       const numV = (v: unknown): number => {
         const n = Number(v ?? 0);
         return Number.isFinite(n) ? n : 0;
@@ -1012,33 +1115,28 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         .trim()
         .toLowerCase();
       const scopeDomain =
-        rawDomain === 'gslive' || rawDomain === 'gsbuilder' || rawDomain === 'fantasy402'
-          ? rawDomain
-          : rawDomain === 'ppm'
-            ? 'gsbuilder'
-            : rawDomain === 'f402'
-              ? 'fantasy402'
-              : 'all';
+        !rawDomain || ['all', 'both', 'combined', 'unified'].includes(rawDomain)
+          ? ('all' as const)
+          : normalizeAuditDomain(rawDomain);
+      if (!scopeDomain) {
+        return queryEnumError('"scopeDomain" must be one of: all, gslive, gsbuilder, fantasy402');
+      }
       const sortBy =
         (url.searchParams.get('sortBy') ?? url.searchParams.get('sort') ?? 'netUsd').trim() ||
         'netUsd';
-      const sortOrder =
-        (url.searchParams.get('sortOrder') ?? 'desc').trim().toLowerCase() === 'asc'
-          ? 'asc'
-          : 'desc';
+      const sortOrderResult = parseQueryEnum(url, 'sortOrder', ['asc', 'desc'] as const, 'desc');
+      if (!sortOrderResult.ok) return queryEnumError(sortOrderResult.error);
+      const sortOrder = sortOrderResult.value;
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
-      const minCountRaw = Number(url.searchParams.get('minCount') ?? 5);
-      const minCount = Number.isFinite(minCountRaw)
-        ? Math.min(10_000, Math.max(1, Math.floor(minCountRaw)))
-        : 5;
-      const limitRaw = Number(url.searchParams.get('limit') ?? 40);
-      const limit = Number.isFinite(limitRaw)
-        ? Math.min(5000, Math.max(1, Math.floor(limitRaw)))
-        : 40;
-      const offsetRaw = Number(url.searchParams.get('offset') ?? 0);
-      const offset = Number.isFinite(offsetRaw)
-        ? Math.min(10_000_000, Math.max(0, Math.floor(offsetRaw)))
-        : 0;
+      const minCountResult = parseQueryInt(url, 'minCount', 5, { min: 1, max: 10_000 });
+      if (!minCountResult.ok) return queryEnumError(minCountResult.error);
+      const minCount = minCountResult.value;
+      const limitResult = parseQueryInt(url, 'limit', 40, { min: 1, max: 5000 });
+      if (!limitResult.ok) return queryEnumError(limitResult.error);
+      const limit = limitResult.value;
+      const offsetResult = parseQueryInt(url, 'offset', 0, { min: 0, max: 10_000_000 });
+      if (!offsetResult.ok) return queryEnumError(offsetResult.error);
+      const offset = offsetResult.value;
       const playerId = (
         url.searchParams.get('playerId') ??
         url.searchParams.get('player') ??
@@ -1182,28 +1280,50 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     },
     '/api/lookalikes': (_req, url) => {
       const store = options.getStore();
+      const rawDomain = (url.searchParams.get('domain') ?? '').trim().toLowerCase();
+      const domain = rawDomain ? normalizeAuditDomain(rawDomain) : null;
+      if (domain !== 'gslive' && domain !== 'gsbuilder') {
+        return queryEnumError(
+          '"domain" is required and must be "gslive" or "gsbuilder" (cohorts never mix).',
+        );
+      }
       const anchor = (url.searchParams.get('anchor') ?? '').trim();
-      const unflaggedOnly =
-        (url.searchParams.get('unflaggedOnly') ?? 'true').toLowerCase() !== 'false';
-      const minTicketsRaw = Number(url.searchParams.get('minTickets') ?? 10);
-      const minTickets = Number.isFinite(minTicketsRaw)
-        ? Math.max(1, Math.floor(minTicketsRaw))
-        : 10;
-      const limitRaw = Number(url.searchParams.get('limit') ?? 25);
-      const limit = Number.isFinite(limitRaw)
-        ? Math.min(100, Math.max(1, Math.floor(limitRaw)))
-        : 25;
-      return json({
-        updatedAt: store.snapshotUpdatedAt,
-        unflaggedOnly,
-        anchor: anchor ? explainWhySharp(store, anchor) : null,
-        rows: findSharpLookalikes(store, {
-          anchorPlayerId: anchor || undefined,
+      const anchorPlayerId = (
+        url.searchParams.get('anchorPlayerId') ??
+        url.searchParams.get('playerId') ??
+        anchor
+      ).trim();
+      const unflaggedParam = (url.searchParams.get('unflaggedOnly') ?? '').trim().toLowerCase();
+      const unflaggedOnly = unflaggedParam ? unflaggedParam !== 'false' : domain === 'gslive';
+      const minTicketsResult = parseQueryInt(url, 'minTickets', 10, { min: 0, max: 100_000 });
+      if (!minTicketsResult.ok) return queryEnumError(minTicketsResult.error);
+      const minTickets = minTicketsResult.value;
+      const limitResult = parseQueryInt(url, 'limit', 25, { min: 1, max: 500 });
+      if (!limitResult.ok) return queryEnumError(limitResult.error);
+      const limit = limitResult.value;
+      const sortBy = (url.searchParams.get('sortBy') ?? '').trim();
+      try {
+        const result = queryLookalikes(store, {
+          domain,
+          ...(anchorPlayerId ? { anchorPlayerId } : {}),
+          ...(anchor ? { playerId: anchor } : {}),
           unflaggedOnly,
           minTickets,
           limit,
-        }),
-      });
+          ...(sortBy ? { sortBy } : {}),
+        });
+        const matches = Array.isArray(result.matches) ? result.matches : [];
+        return json({
+          updatedAt: store.snapshotUpdatedAt,
+          ...result,
+          anchor: result.explanation ?? null,
+          rows: matches,
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (error instanceof AuditToolInputError) return json({ error: message }, 400);
+        return json({ error: message }, 500);
+      }
     },
     '/api/profiling': (_req, url) => {
       const store = options.getStore();
@@ -1222,18 +1342,25 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
           return json({ error: message }, 500);
         }
       }
-      const mode = (url.searchParams.get('mode') ?? 'all').trim().toLowerCase();
+      const modeResult = parseQueryEnum(url, 'mode', PROFILING_MODES, 'all');
+      if (!modeResult.ok) return queryEnumError(modeResult.error);
+      const mode = modeResult.value;
       const rawDom = (url.searchParams.get('domain') ?? '').trim().toLowerCase();
-      const normDom = rawDom ? (normalizeAuditDomain(rawDom) ?? rawDom) : '';
+      let normDom = '';
+      if (rawDom) {
+        const resolvedDomain = rawDom === 'all' ? 'all' : normalizeAuditDomain(rawDom);
+        if (!resolvedDomain) {
+          return queryEnumError('"domain" must be one of: all, gslive, gsbuilder, fantasy402');
+        }
+        normDom = resolvedDomain;
+      }
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
-      const limitRaw = Number(url.searchParams.get('limit') ?? 120);
-      const limit = Number.isFinite(limitRaw)
-        ? Math.min(5000, Math.max(1, Math.floor(limitRaw)))
-        : 120;
-      const offsetRaw = Number(url.searchParams.get('offset') ?? 0);
-      const offset = Number.isFinite(offsetRaw)
-        ? Math.min(10_000_000, Math.max(0, Math.floor(offsetRaw)))
-        : 0;
+      const limitResult = parseQueryInt(url, 'limit', 120, { min: 1, max: 5000 });
+      if (!limitResult.ok) return queryEnumError(limitResult.error);
+      const limit = limitResult.value;
+      const offsetResult = parseQueryInt(url, 'offset', 0, { min: 0, max: 10_000_000 });
+      if (!offsetResult.ok) return queryEnumError(offsetResult.error);
+      const offset = offsetResult.value;
       let rows = filterCanonicalProfiles(
         store.playerProfiles ?? [],
         mode,
@@ -1257,21 +1384,25 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       const store = options.getStore();
       const rule = (url.searchParams.get('rule') ?? '').trim().toLowerCase();
       const agent = (url.searchParams.get('agent') ?? '').trim().toLowerCase();
-      const tier = (
-        url.searchParams.get('tier') ?? (rule || agent ? 'all' : 'active')
-      ).toLowerCase();
+      const rawTier = (url.searchParams.get('tier') ?? (rule || agent ? 'all' : 'active'))
+        .trim()
+        .toLowerCase();
+      if (!(CUSTOMER_TIER_FILTERS as readonly string[]).includes(rawTier)) {
+        return queryEnumError(`"tier" must be one of: ${CUSTOMER_TIER_FILTERS.join(', ')}`);
+      }
+      const tier = rawTier as (typeof CUSTOMER_TIER_FILTERS)[number];
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       const policyRaw = (
         url.searchParams.get('policyProfile') ??
         url.searchParams.get('policy') ??
         ''
       ).trim();
-      const limitRaw = Number(url.searchParams.get('limit') ?? 200);
-      const limit = Number.isFinite(limitRaw)
-        ? Math.min(5000, Math.max(1, Math.floor(limitRaw)))
-        : 200;
-      const offsetRaw = Number(url.searchParams.get('offset') ?? 0);
-      const offset = Number.isFinite(offsetRaw) ? Math.max(0, Math.floor(offsetRaw)) : 0;
+      const limitResult = parseQueryInt(url, 'limit', 200, { min: 1, max: 5000 });
+      if (!limitResult.ok) return queryEnumError(limitResult.error);
+      const limit = limitResult.value;
+      const offsetResult = parseQueryInt(url, 'offset', 0, { min: 0, max: 10_000_000 });
+      if (!offsetResult.ok) return queryEnumError(offsetResult.error);
+      const offset = offsetResult.value;
       let policy = null;
       try {
         if (policyRaw) policy = resolveAuditPolicy(policyRaw);
@@ -1283,6 +1414,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       const rows = store.customerAuditRows.filter((r) => {
         const t = effTier(r);
         if (tier === 'active' && t === 'none') return false;
+        if (tier === 'flagged' && !['high', 'medium', 'watch'].includes(t)) return false;
         if (['high', 'medium', 'watch', 'none'].includes(tier) && t !== tier) return false;
         if (rule && !(r.rules ?? '').split(';').includes(rule)) return false;
         if (
@@ -1333,7 +1465,14 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     },
     '/api/actions': (_req, url) => {
       const store = options.getStore();
-      const urgency = (url.searchParams.get('urgency') ?? 'all').toLowerCase();
+      const urgencyResult = parseQueryEnum(
+        url,
+        'urgency',
+        ['all', 'immediate', 'high', 'review'] as const,
+        'all',
+      );
+      if (!urgencyResult.ok) return queryEnumError(urgencyResult.error);
+      const urgency = urgencyResult.value;
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       const rows = store.traderActions.filter((a) => {
         if (urgency !== 'all' && (a.urgency ?? '').toLowerCase() !== urgency) return false;
@@ -1375,7 +1514,14 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     },
     '/api/cobet': (_req, url) => {
       const store = options.getStore();
-      const flt = (url.searchParams.get('filter') ?? 'all').toLowerCase();
+      const fltResult = parseQueryEnum(
+        url,
+        'filter',
+        ['all', 'before', 'after', 'sync', 'ded_ip', 'sameprice'] as const,
+        'all',
+      );
+      if (!fltResult.ok) return queryEnumError(fltResult.error);
+      const flt = fltResult.value;
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       const rows = store.ppmCoBetLinks.filter((r) => {
         if (flt === 'before' && r.timingRole !== 'peer_before_leader') return false;
@@ -1423,9 +1569,17 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     },
     '/api/profiles': (_req, url) => {
       const store = options.getStore();
-      const rawSource = (url.searchParams.get('source') ?? 'ppm').toLowerCase();
+      const rawSource = (url.searchParams.get('source') ?? 'ppm').trim().toLowerCase();
       const domain = normalizeAuditDomain(rawSource);
       const source = domain ?? rawSource;
+      if (
+        !domain &&
+        !['customers', 'customer-audit', 'canonical', 'profiling', 'watchlist'].includes(source)
+      ) {
+        return queryEnumError(
+          '"source" must be one of: gslive, gsbuilder, fantasy402, customers, canonical, watchlist',
+        );
+      }
       const channel = (url.searchParams.get('channel') ?? 'all').toLowerCase();
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       let rows: CsvRecord[];
@@ -1535,8 +1689,13 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     },
     '/api/issues': (_req, url) => {
       const store = options.getStore();
-      const source = (url.searchParams.get('source') ?? 'gslive').toLowerCase();
+      const source = (url.searchParams.get('source') ?? 'gslive').trim().toLowerCase();
       const domain = normalizeAuditDomain(source);
+      if (source !== 'all' && !domain) {
+        return queryEnumError(
+          '"source" must be one of: all, gslive, gsBuilder, fantasy402 (aliases ppm, f402 accepted)',
+        );
+      }
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       const base =
         source === 'all'
@@ -2288,15 +2447,47 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     },
   };
 
+  const notFoundResponse = (): Response =>
+    new Response(JSON.stringify({ error: 'Not Found' }), {
+      status: 404,
+      headers: { 'content-type': 'application/json; charset=utf-8', ...corsHeaders },
+    });
+
+  const methodNotAllowedResponse = (allow: string): Response =>
+    new Response(JSON.stringify({ error: 'Method Not Allowed' }), {
+      status: 405,
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        allow,
+        ...corsHeaders,
+      },
+    });
+
+  const withHead = (req: Request, res: Response): Response =>
+    req.method === 'HEAD' ? new Response(null, { status: res.status, headers: res.headers }) : res;
+
+  /**
+   * Fallback router used by the dev server / `createMiniAppFetchHandler`.
+   * Exact paths use O(1) map lookups; parameterised paths use Bun's global URLPattern
+   * (the same matcher family as `route-contracts.ts`), and method mismatches return
+   * 405 + Allow instead of falling through to a misleading 404.
+   */
   const inner = async (req: Request, routeParams?: MiniAppRouteParams): Promise<Response> => {
     const url = new URL(req.url);
     const pathname = url.pathname;
+    const method = req.method;
+    const isReadMethod = method === 'GET' || method === 'HEAD';
+    const notAllowed = (allow: string): Response => methodNotAllowedResponse(allow);
+    const staticRead = async (handler: () => Response | Promise<Response>): Promise<Response> => {
+      if (!isReadMethod) return notAllowed('GET, HEAD, OPTIONS');
+      return withHead(req, await handler());
+    };
 
     if (pathname === '/' || pathname === '/app' || pathname === '/index.html') {
-      return handlers.handleAppPage();
+      return staticRead(() => handlers.handleAppPage());
     }
-    if (pathname === '/health') return handlers.handleHealth();
-    if (pathname === '/ready') return handlers.handleReady();
+    if (pathname === '/health') return staticRead(() => handlers.handleHealth());
+    if (pathname === '/ready') return staticRead(() => handlers.handleReady());
     if (
       pathname === '/logo.png' ||
       pathname === '/brand/logo.png' ||
@@ -2306,40 +2497,52 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     }
     if (pathname === '/favicon.ico') return handlers.handleFaviconIco(req);
     if (pathname === '/brand/showcase') return handlers.handleBrandShowcase(req);
-    if (pathname === '/architecture/module-map') return handlers.handleArchitectureModuleMap(req);
-    if (pathname === '/manifest.webmanifest') return handlers.handleManifest();
+    if (pathname === '/architecture/module-map') {
+      return handlers.handleArchitectureModuleMap(req);
+    }
+    if (pathname === '/manifest.webmanifest') return staticRead(() => handlers.handleManifest());
     if (/^\/brand\/icon(?:\.(png|webp|jpe?g))?$/i.test(pathname)) {
       return handlers.handleBrandIcon(req, url);
     }
-    if (pathname.startsWith('/brand/domains/')) return handlers.handleBrandDomain(req, url);
-
-    if (req.method === 'GET') {
-      const getHandler = Object.hasOwn(exactGetRoutes, pathname)
-        ? exactGetRoutes[pathname]
-        : undefined;
-      if (getHandler) return getHandler(req, url);
-    }
-    if (req.method === 'POST') {
-      const postHandler = Object.hasOwn(exactPostRoutes, pathname)
-        ? exactPostRoutes[pathname]
-        : undefined;
-      if (postHandler) return postHandler(req, url);
+    if (pathname.startsWith('/brand/domains/')) {
+      return handlers.handleBrandDomain(req, url);
     }
 
-    if (pathname.startsWith('/api/profile/') && req.method === 'GET') {
-      return handlers.handleApiProfileById(req, url, routeParams);
-    }
-    if (pathname.startsWith('/api/player/')) {
-      return handlers.handleApiPlayerById(req, url, routeParams);
-    }
-    if (pathname.startsWith('/api/watchlist/') && req.method === 'DELETE') {
-      return handlers.handleApiWatchlistDelete(req, url, routeParams);
-    }
-    if (pathname.startsWith('/reports/')) {
-      return handlers.handleReportsFile(req, url);
+    const hasGet = Object.hasOwn(exactGetRoutes, pathname);
+    const hasPost = Object.hasOwn(exactPostRoutes, pathname);
+    if (hasGet || hasPost) {
+      if (isReadMethod && hasGet) return withHead(req, await exactGetRoutes[pathname]!(req, url));
+      if (method === 'POST' && hasPost) return exactPostRoutes[pathname]!(req, url);
+      const allow = [hasGet ? 'GET, HEAD' : '', hasPost ? 'POST' : '', 'OPTIONS']
+        .filter(Boolean)
+        .join(', ');
+      return notAllowed(allow);
     }
 
-    return new Response('Not found', { status: 404 });
+    const profileMatch = ROUTE_PATTERNS.apiProfile.exec(url);
+    if (profileMatch) {
+      if (!isReadMethod) return notAllowed('GET, HEAD, OPTIONS');
+      const id = routeParams?.id ?? safeDecodeUriComponent(profileMatch.pathname.groups.id ?? '');
+      return withHead(req, handlers.handleApiProfileById(req, url, { id }));
+    }
+    const playerMatch = ROUTE_PATTERNS.apiPlayer.exec(url);
+    if (playerMatch) {
+      if (!isReadMethod) return notAllowed('GET, HEAD, OPTIONS');
+      const id = routeParams?.id ?? safeDecodeUriComponent(playerMatch.pathname.groups.id ?? '');
+      return withHead(req, handlers.handleApiPlayerById(req, url, { id }));
+    }
+    const watchlistMatch = ROUTE_PATTERNS.apiWatchlistItem.exec(url);
+    if (watchlistMatch) {
+      if (method !== 'DELETE') return notAllowed('DELETE, OPTIONS');
+      const id = routeParams?.id ?? safeDecodeUriComponent(watchlistMatch.pathname.groups.id ?? '');
+      return handlers.handleApiWatchlistDelete(req, url, { id });
+    }
+    if (pathname.startsWith('/reports/') && ROUTE_PATTERNS.reportFile.test(url)) {
+      if (!isReadMethod) return notAllowed('GET, HEAD, OPTIONS');
+      return withHead(req, await handlers.handleReportsFile(req, url));
+    }
+
+    return notFoundResponse();
   };
 
   const dispatch = async (req: Request, routeParams?: MiniAppRouteParams): Promise<Response> => {
@@ -2472,6 +2675,7 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
     exactGetRoutes,
     exactPostRoutes,
     handlers,
+    dispatch,
   } = runtime;
   const maxRequestsEnv = Number(process.env.MINIAPP_RATE_LIMIT_MAX);
   const windowMsEnv = Number(process.env.MINIAPP_RATE_LIMIT_WINDOW_MS);
@@ -2508,10 +2712,10 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
       return handler(req, new URL(req.url));
     }),
     OPTIONS: preflight,
-    POST: methodNotAllowed('GET, OPTIONS'),
-    PUT: methodNotAllowed('GET, OPTIONS'),
-    PATCH: methodNotAllowed('GET, OPTIONS'),
-    DELETE: methodNotAllowed('GET, OPTIONS'),
+    POST: methodNotAllowed('GET, HEAD, OPTIONS'),
+    PUT: methodNotAllowed('GET, HEAD, OPTIONS'),
+    PATCH: methodNotAllowed('GET, HEAD, OPTIONS'),
+    DELETE: methodNotAllowed('GET, HEAD, OPTIONS'),
   });
   const directPostOnly = (
     handler: (req: Request, url: URL) => Response | Promise<Response>,
@@ -2773,20 +2977,20 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
         handlers.handleApiProfileById(req, new URL(req.url), { id: req.params.id }),
       ),
       OPTIONS: preflight,
-      POST: methodNotAllowed('GET, OPTIONS'),
-      PUT: methodNotAllowed('GET, OPTIONS'),
-      PATCH: methodNotAllowed('GET, OPTIONS'),
-      DELETE: methodNotAllowed('GET, OPTIONS'),
+      POST: methodNotAllowed('GET, HEAD, OPTIONS'),
+      PUT: methodNotAllowed('GET, HEAD, OPTIONS'),
+      PATCH: methodNotAllowed('GET, HEAD, OPTIONS'),
+      DELETE: methodNotAllowed('GET, HEAD, OPTIONS'),
     },
     '/api/player/:id': {
       GET: guard.withApiGuard<'/api/player/:id'>((req) =>
         handlers.handleApiPlayerById(req, new URL(req.url), { id: req.params.id }),
       ),
       OPTIONS: preflight,
-      POST: methodNotAllowed('GET, OPTIONS'),
-      PUT: methodNotAllowed('GET, OPTIONS'),
-      PATCH: methodNotAllowed('GET, OPTIONS'),
-      DELETE: methodNotAllowed('GET, OPTIONS'),
+      POST: methodNotAllowed('GET, HEAD, OPTIONS'),
+      PUT: methodNotAllowed('GET, HEAD, OPTIONS'),
+      PATCH: methodNotAllowed('GET, HEAD, OPTIONS'),
+      DELETE: methodNotAllowed('GET, HEAD, OPTIONS'),
     },
     '/api/watchlist': {
       GET: guard.withApiGuard((req) => exactGetRoutes['/api/watchlist']!(req, new URL(req.url))),
@@ -2824,6 +3028,11 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
       GET: serveReportPage,
       HEAD: serveReportPage,
     },
+
+    // Single wildcard fallback: Bun resolves every specific/parameterised route above
+    // first, so unmatched methods (405), HEAD, unknown APIs and unknown paths all flow
+    // through the same URLPattern + auth dispatch instead of forgetting Allow headers.
+    '/*': (req: Request) => dispatch(req),
   });
 
   const httpServer = Bun.serve(

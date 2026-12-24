@@ -1,0 +1,235 @@
+import { describe, expect, test } from 'bun:test';
+
+import { loadMiniAppFixtureStore } from '../test-support/test-store.ts';
+import { createMiniAppFetchHandler, startMiniAppServer } from './webapp.ts';
+
+const API_KEY = 'routing-validation-key';
+const AUTH = { 'x-api-key': API_KEY };
+
+async function makeHandler(): Promise<(req: Request) => Promise<Response>> {
+  const store = await loadMiniAppFixtureStore();
+  return createMiniAppFetchHandler({
+    getStore: () => store,
+    getWatchlist: () => [],
+    addWatch: (id: string) => Promise.resolve([id]),
+    removeWatch: () => Promise.resolve([]),
+    runAuditAndReload: () => Promise.resolve(),
+    apiKey: API_KEY,
+  });
+}
+
+describe('Mini App HTTP query validation (400s)', () => {
+  test('rejects unknown enum values instead of silently falling back', async () => {
+    const handler = await makeHandler();
+    const cases: Array<[path: string, param: string]> = [
+      ['/api/customers?tier=bogus', 'tier'],
+      ['/api/winners?dimension=bogus', 'dimension'],
+      ['/api/winners?sort=bogus', 'sort'],
+      ['/api/winners?domain=bogus', 'domain'],
+      ['/api/slices?scopeDomain=bogus', 'scopeDomain'],
+      ['/api/profiling?mode=bogus', 'mode'],
+      ['/api/profiling?domain=bogus', 'domain'],
+      ['/api/lookalikes', 'domain'],
+      ['/api/lookalikes?domain=bogus', 'domain'],
+      ['/api/issues?source=bogus', 'source'],
+      ['/api/fantasy402?view=bogus', 'view'],
+      ['/api/fantasy402?filter=bogus', 'filter'],
+      ['/api/actions?urgency=bogus', 'urgency'],
+      ['/api/cobet?filter=bogus', 'filter'],
+      ['/api/profiles?source=bogus', 'source'],
+      ['/api/slices?sortOrder=bogus', 'sortOrder'],
+      ['/api/customers?limit=abc', 'limit'],
+      ['/api/winners?limit=0', 'limit'],
+      ['/api/profiling?offset=-1', 'offset'],
+      ['/api/lookalikes?domain=gslive&limit=abc', 'limit'],
+      ['/api/slices?minCount=x', 'minCount'],
+      ['/api/slices?offset=1.5', 'offset'],
+    ];
+    for (const [path, param] of cases) {
+      const res = await handler(new Request('http://local' + path, { headers: AUTH }));
+      expect({ path, status: res.status }).toEqual({ path, status: 400 });
+      const body = (await res.json()) as { error?: string };
+      expect(body.error ?? '').toContain(param);
+    }
+  });
+
+  test('auth still wins over validation (401 before 400)', async () => {
+    const handler = await makeHandler();
+    const res = await handler(new Request('http://local/api/customers?tier=bogus'));
+    expect(res.status).toBe(401);
+  });
+
+  test('accepts canonical enum values and domain aliases', async () => {
+    const handler = await makeHandler();
+    for (const path of [
+      '/api/customers?tier=flagged',
+      '/api/customers?tier=none',
+      '/api/winners?dimension=domain&domain=all&sort=net',
+      '/api/winners?dimension=channel&domain=ppm',
+      '/api/winners?dimension=subSport',
+      '/api/winners?dimension=subsport',
+      '/api/winners?dimension=subSport_marketId',
+      '/api/slices?scopeDomain=all',
+      '/api/slices?scopeDomain=ppm',
+      '/api/profiling?mode=top',
+      '/api/profiling?domain=all',
+      '/api/lookalikes?domain=gslive',
+      '/api/lookalikes?domain=gsbuilder',
+      '/api/lookalikes?domain=ppm',
+      '/api/issues?source=all',
+      '/api/issues?source=ppm',
+      '/api/fantasy402?view=wagers&filter=flagged&writer=gslive',
+      '/api/fantasy402?view=players&filter=high',
+      '/api/actions?urgency=high',
+      '/api/cobet?filter=ded_ip',
+      '/api/profiles?source=customers',
+      '/api/profiles?source=ppm',
+      '/api/slices?sortOrder=asc&limit=5&offset=0&minCount=1',
+      '/api/customers?limit=5&offset=0',
+      '/api/winners?limit=5',
+      '/api/profiling?limit=5&offset=0',
+    ]) {
+      const res = await handler(new Request('http://local' + path, { headers: AUTH }));
+      expect({ path, status: res.status }).toEqual({ path, status: 200 });
+      await res.arrayBuffer();
+    }
+  });
+
+  test('lookalikes is domain-scoped and exposes matches as rows', async () => {
+    const handler = await makeHandler();
+    const res = await handler(
+      new Request('http://local/api/lookalikes?domain=gsbuilder', { headers: AUTH }),
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      domain?: string;
+      rows?: unknown[];
+      matches?: unknown[];
+    };
+    expect(body.domain).toBe('gsbuilder');
+    expect(Array.isArray(body.rows)).toBe(true);
+    expect(Array.isArray(body.matches)).toBe(true);
+    expect(body.rows).toEqual(body.matches);
+
+    const winnersRes = await handler(
+      new Request('http://local/api/winners?dimension=subsport', { headers: AUTH }),
+    );
+    expect(winnersRes.status).toBe(200);
+    expect(((await winnersRes.json()) as { dimension?: string }).dimension).toBe('subSport');
+
+    const lookalikesAliasRes = await handler(
+      new Request('http://local/api/lookalikes?domain=ppm', { headers: AUTH }),
+    );
+    expect(lookalikesAliasRes.status).toBe(200);
+    expect(((await lookalikesAliasRes.json()) as { domain?: string }).domain).toBe('gsbuilder');
+  });
+});
+
+describe('Mini App fallback router (URLPattern, 405, HEAD)', () => {
+  test('returns JSON 404 for unknown paths and 405 + Allow for wrong methods', async () => {
+    const handler = await makeHandler();
+    for (const path of ['/api/does-not-exist', '/not-a-route']) {
+      const res = await handler(new Request('http://local' + path, { headers: AUTH }));
+      expect(res.status).toBe(404);
+      expect(((await res.json()) as { error: string }).error).toBe('Not Found');
+    }
+
+    const wrongMethodCases: Array<[method: string, path: string, allowPart: string]> = [
+      ['POST', '/api/summary', 'GET, HEAD, OPTIONS'],
+      ['PUT', '/api/customers', 'GET, HEAD, OPTIONS'],
+      ['POST', '/api/lookalikes', 'GET, HEAD, OPTIONS'],
+      ['POST', '/api/player/TOWN111', 'GET, HEAD, OPTIONS'],
+      ['GET', '/api/watchlist/TOWN111', 'DELETE, OPTIONS'],
+      ['PUT', '/api/watchlist', 'GET, HEAD'],
+      ['POST', '/reports/index.html', 'GET, HEAD, OPTIONS'],
+      ['POST', '/', 'GET, HEAD, OPTIONS'],
+      ['POST', '/health', 'GET, HEAD, OPTIONS'],
+    ];
+    for (const [method, path, allowPart] of wrongMethodCases) {
+      const res = await handler(new Request('http://local' + path, { method, headers: AUTH }));
+      expect({ method, path, status: res.status }).toEqual({ method, path, status: 405 });
+      expect(res.headers.get('allow') ?? '').toContain(allowPart);
+      await res.arrayBuffer();
+    }
+  });
+
+  test('HEAD mirrors GET headers without a body; URLPattern decodes :id params', async () => {
+    const handler = await makeHandler();
+
+    const head = await handler(
+      new Request('http://local/api/health', { method: 'HEAD', headers: AUTH }),
+    );
+    expect(head.status).toBe(200);
+    expect(head.headers.get('content-type') ?? '').toContain('application/json');
+    expect(await head.text()).toBe('');
+
+    const headUnauth = await handler(new Request('http://local/api/health', { method: 'HEAD' }));
+    expect(headUnauth.status).toBe(401);
+
+    const player = await handler(
+      new Request('http://local/api/player/%54OWN111', { headers: AUTH }),
+    );
+    expect(player.status).toBe(200);
+    expect(((await player.json()) as { playerId: string }).playerId).toBe('TOWN111');
+
+    const literalPercent = await handler(
+      new Request('http://local/api/player/100%ZZ', { headers: AUTH }),
+    );
+    expect(literalPercent.status).toBe(404);
+    expect(((await literalPercent.json()) as { error: string }).error).toBe('Player not found');
+  });
+});
+
+describe('Mini App native Bun.serve catch-all fallback', () => {
+  test('routes unmatched methods and paths through the same guarded dispatcher', async () => {
+    const store = await loadMiniAppFixtureStore();
+    const server = startMiniAppServer({
+      port: 0,
+      hostname: '127.0.0.1',
+      apiKey: API_KEY,
+      getStore: () => store,
+      getWatchlist: () => [],
+      addWatch: () => Promise.resolve([]),
+      removeWatch: () => Promise.resolve([]),
+      runAuditAndReload: () => Promise.resolve(),
+    });
+    try {
+      const base = 'http://127.0.0.1:' + String(server.port);
+
+      const head = await fetch(base + '/api/health', { method: 'HEAD', headers: AUTH });
+      expect(head.status).toBe(200);
+      expect(head.headers.get('content-type') ?? '').toContain('application/json');
+      expect(await head.text()).toBe('');
+
+      const wrongMethod = await fetch(base + '/api/summary', { method: 'POST', headers: AUTH });
+      expect(wrongMethod.status).toBe(405);
+      expect(wrongMethod.headers.get('allow') ?? '').toContain('GET');
+
+      const unknownApi = await fetch(base + '/api/definitely-not-a-route');
+      expect(unknownApi.status).toBe(401);
+      const unknownApiAuth = await fetch(base + '/api/definitely-not-a-route', { headers: AUTH });
+      expect(unknownApiAuth.status).toBe(404);
+      expect(((await unknownApiAuth.json()) as { error: string }).error).toBe('Not Found');
+
+      const unknown = await fetch(base + '/definitely-not-a-route');
+      expect(unknown.status).toBe(404);
+      expect(((await unknown.json()) as { error: string }).error).toBe('Not Found');
+
+      // The more specific Bun routes must still win over the catch-all.
+      const player = await fetch(base + '/api/player/%54OWN111', { headers: AUTH });
+      expect(player.status).toBe(200);
+      expect(((await player.json()) as { playerId: string }).playerId).toBe('TOWN111');
+
+      const playerWrongMethod = await fetch(base + '/api/player/TOWN111', {
+        method: 'POST',
+        headers: AUTH,
+      });
+      expect(playerWrongMethod.status).toBe(405);
+
+      const report = await fetch(base + '/reports/index.html');
+      expect(report.status).toBe(401);
+    } finally {
+      await server.stop(true);
+    }
+  });
+});

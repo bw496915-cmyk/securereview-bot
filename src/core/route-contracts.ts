@@ -88,6 +88,19 @@ export const ROUTE_PATTERNS = {
   reportAsset: new URLPattern({
     pathname: '/reports/:slug/:rest*',
   }),
+  /** Matches any file under `/reports/` (including `/reports/index.html`). */
+  reportFile: new URLPattern({
+    pathname: '/reports/:rest*',
+  }),
+  apiProfile: new URLPattern({
+    pathname: '/api/profile/:id',
+  }),
+  apiPlayer: new URLPattern({
+    pathname: '/api/player/:id',
+  }),
+  apiWatchlistItem: new URLPattern({
+    pathname: '/api/watchlist/:id',
+  }),
 } as const;
 
 export interface ParsedDomainBadgeRoute {

@@ -1597,7 +1597,8 @@ describe('HTTP /api/tools endpoints and audit-tools CLI', () => {
         headers: { 'x-api-key': 'secret-key' },
       }),
     );
-    expect(wrongMethod.status).toBe(404);
+    expect(wrongMethod.status).toBe(405);
+    expect(wrongMethod.headers.get('allow') ?? '').toContain('GET');
   });
 
   test('returns 500 on unexpected tool runtime failure', async () => {
