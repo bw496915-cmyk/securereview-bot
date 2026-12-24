@@ -4,7 +4,8 @@ import { groupDomainsByPlatform } from './domains.ts';
 
 /**
  * Pure platform-level rollup helper grouping domain metrics under Buckeye's two
- * backend platforms (`ganchrow` vs `fantasy402`) without renaming domain IDs:
+ * backend platforms (`ganchrow` vs `fantasy402`) without renaming domain IDs or
+ * conflating `domain` / `flavor` / `tickets` / `legs` / `wagers`.
  *
  *   - `ganchrow`:   `gslive` (`flavor: "live"`) + `gsbuilder` (`flavor: "prematch"`)
  *   - `fantasy402`: `fantasy402` (standalone PPH open ticker; no settled W/L)
@@ -15,8 +16,9 @@ export interface PlatformDomainMetrics {
   readonly label: string;
   readonly platformFlavor: PlatformFlavor | null;
   readonly settledDataAvailable: boolean;
-  readonly volume: number;
-  readonly volumeUnit: 'tickets' | 'legs' | 'wagers';
+  readonly tickets: number | null;
+  readonly legs: number | null;
+  readonly wagers: number | null;
   readonly players: number;
   readonly flagged: number;
   readonly issues: number;
@@ -27,18 +29,42 @@ export interface PlatformRollupSummary {
   readonly domainIds: readonly string[];
   readonly flavors: readonly PlatformFlavor[];
   readonly hasSettledData: boolean;
-  readonly totalTicketsAndWagers: number;
-  readonly totalLegsAndWagers: number;
-  readonly totalFlagged: number;
-  readonly totalIssues: number;
+  readonly tickets: number;
+  readonly legs: number;
+  readonly wagers: number;
+  readonly flagged: number;
+  readonly issues: number;
   readonly domains: readonly PlatformDomainMetrics[];
+}
+
+export interface PlatformOverlapSummary {
+  readonly gsLiveAndGsBuilder: number;
+  readonly fantasy402AndGsLive: number;
+  readonly fantasy402AndGsBuilder: number;
+  readonly threeWayPlayers: number;
+  readonly multiDomainPlayers: number;
+}
+
+export interface PlatformRollupRow {
+  readonly platform: Platform;
+  readonly domain: string;
+  readonly flavor: PlatformFlavor | null;
+  readonly isSubtotal: boolean;
+  readonly settledData: boolean;
+  readonly tickets: number | null;
+  readonly legs: number | null;
+  readonly wagers: number | null;
+  readonly players: number | null;
+  readonly flagged: number;
+  readonly issues: number;
 }
 
 export interface BuckeyePlatformRollup {
   readonly platforms: Readonly<Record<Platform, PlatformRollupSummary>>;
   readonly ganchrow: PlatformRollupSummary;
   readonly fantasy402: PlatformRollupSummary;
-  readonly crossDomainMultiDomainPlayers: number;
+  readonly overlap: PlatformOverlapSummary;
+  readonly rows: readonly PlatformRollupRow[];
 }
 
 function readNum(rec: Record<string, unknown>, key: string): number {
@@ -60,8 +86,9 @@ function extractDomainMetrics(
       label,
       platformFlavor,
       settledDataAvailable,
-      volume: readNum(rec, 'tickets'),
-      volumeUnit: 'tickets',
+      tickets: readNum(rec, 'tickets'),
+      legs: null,
+      wagers: null,
       players: readNum(rec, 'scoredPlayers'),
       flagged: readNum(rec, 'playerAlerts'),
       issues: readNum(rec, 'deterministicIssues'),
@@ -73,8 +100,9 @@ function extractDomainMetrics(
       label,
       platformFlavor,
       settledDataAvailable,
-      volume: readNum(rec, 'legs'),
-      volumeUnit: 'legs',
+      tickets: readNum(rec, 'tickets'),
+      legs: readNum(rec, 'legs'),
+      wagers: null,
       players: readNum(rec, 'players'),
       flagged: readNum(rec, 'sharpCandidates'),
       issues: readNum(rec, 'issues'),
@@ -85,8 +113,9 @@ function extractDomainMetrics(
     label,
     platformFlavor,
     settledDataAvailable,
-    volume: readNum(rec, 'wagers'),
-    volumeUnit: 'wagers',
+    tickets: null,
+    legs: null,
+    wagers: readNum(rec, 'wagers'),
     players: readNum(rec, 'customers'),
     flagged: readNum(rec, 'flaggedCustomers'),
     issues: readNum(rec, 'flagsCount'),
@@ -101,14 +130,13 @@ function summarizePlatform(
   const domains: PlatformDomainMetrics[] = [];
   const flavors: PlatformFlavor[] = [];
   let hasSettledData = false;
-  let totalTicketsAndWagers = 0;
-  let totalLegsAndWagers = 0;
-  let totalFlagged = 0;
-  let totalIssues = 0;
+  let tickets = 0;
+  let legs = 0;
+  let wagers = 0;
+  let flagged = 0;
+  let issues = 0;
 
   for (const spec of specs) {
-    const raw = domainsRec[spec.id];
-    const rec = isPlainRecord(raw) ? raw : {};
     const settled = spec.settledDataAvailable !== false;
     if (settled) hasSettledData = true;
     if (spec.platformFlavor && !flavors.includes(spec.platformFlavor)) {
@@ -120,23 +148,15 @@ function summarizePlatform(
       spec.label,
       spec.platformFlavor ?? null,
       settled,
-      raw,
+      domainsRec[spec.id],
     );
     domains.push(metrics);
 
-    if (spec.id === 'gslive') {
-      totalTicketsAndWagers += readNum(rec, 'tickets');
-      totalLegsAndWagers += readNum(rec, 'tickets');
-    } else if (spec.id === 'gsbuilder') {
-      totalTicketsAndWagers += readNum(rec, 'tickets');
-      totalLegsAndWagers += readNum(rec, 'legs');
-    } else {
-      totalTicketsAndWagers += readNum(rec, 'wagers');
-      totalLegsAndWagers += readNum(rec, 'wagers');
-    }
-
-    totalFlagged += metrics.flagged;
-    totalIssues += metrics.issues;
+    tickets += metrics.tickets ?? 0;
+    legs += metrics.legs ?? 0;
+    wagers += metrics.wagers ?? 0;
+    flagged += metrics.flagged;
+    issues += metrics.issues;
   }
 
   return {
@@ -144,21 +164,57 @@ function summarizePlatform(
     domainIds: specs.map((s) => s.id),
     flavors,
     hasSettledData,
-    totalTicketsAndWagers,
-    totalLegsAndWagers,
-    totalFlagged,
-    totalIssues,
+    tickets,
+    legs,
+    wagers,
+    flagged,
+    issues,
     domains,
   };
 }
 
+function buildRowsForPlatform(summary: PlatformRollupSummary): PlatformRollupRow[] {
+  const rows: PlatformRollupRow[] = summary.domains.map((d) => ({
+    platform: summary.platform,
+    domain: d.domainId,
+    flavor: d.platformFlavor,
+    isSubtotal: false,
+    settledData: d.settledDataAvailable,
+    tickets: d.tickets,
+    legs: d.legs,
+    wagers: d.wagers,
+    players: d.players,
+    flagged: d.flagged,
+    issues: d.issues,
+  }));
+  if (summary.domains.length > 1) {
+    rows.push({
+      platform: summary.platform,
+      domain: '',
+      flavor: null,
+      isSubtotal: true,
+      settledData: summary.hasSettledData,
+      tickets: summary.tickets,
+      legs: summary.legs,
+      wagers: null,
+      players: null,
+      flagged: summary.flagged,
+      issues: summary.issues,
+    });
+  }
+  return rows;
+}
+
 /**
- * Rolls up a `run_summary.json` object into `ganchrow` (`live` + `prematch`) vs `fantasy402`.
+ * Rolls up a `run_summary.json` object into `ganchrow` (`live` + `prematch`) vs `fantasy402`
+ * with strictly separate `domain`, `flavor`, `tickets`, `legs`, and `wagers` columns.
  * Safe on empty/null inputs (returns zeroed totals).
  */
 export function buildPlatformRollup(runSummary: unknown): BuckeyePlatformRollup {
   const root = isPlainRecord(runSummary) ? runSummary : {};
   const domainsRec = isPlainRecord(root.domains) ? root.domains : {};
+  const gsbuilderRec = isPlainRecord(domainsRec.gsbuilder) ? domainsRec.gsbuilder : {};
+  const f402Rec = isPlainRecord(domainsRec.fantasy402) ? domainsRec.fantasy402 : {};
   const grouped = groupDomainsByPlatform();
 
   const ganchrow = summarizePlatform('ganchrow', grouped.ganchrow, domainsRec);
@@ -168,6 +224,13 @@ export function buildPlatformRollup(runSummary: unknown): BuckeyePlatformRollup 
     platforms: { ganchrow, fantasy402 },
     ganchrow,
     fantasy402,
-    crossDomainMultiDomainPlayers: readNum(root, 'crossDomainMultiDomainPlayers'),
+    overlap: {
+      gsLiveAndGsBuilder: readNum(gsbuilderRec, 'overlapPlayers'),
+      fantasy402AndGsLive: readNum(f402Rec, 'overlapGsLive'),
+      fantasy402AndGsBuilder: readNum(f402Rec, 'overlapGsBuilder'),
+      threeWayPlayers: readNum(f402Rec, 'overlapPlayers'),
+      multiDomainPlayers: readNum(root, 'crossDomainMultiDomainPlayers'),
+    },
+    rows: [...buildRowsForPlatform(ganchrow), ...buildRowsForPlatform(fantasy402)],
   };
 }

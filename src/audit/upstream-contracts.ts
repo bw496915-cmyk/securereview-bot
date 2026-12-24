@@ -38,6 +38,8 @@ export {
   buildPlatformRollup,
   type BuckeyePlatformRollup,
   type PlatformDomainMetrics,
+  type PlatformOverlapSummary,
+  type PlatformRollupRow,
   type PlatformRollupSummary,
 } from './platform-rollup.ts';
 

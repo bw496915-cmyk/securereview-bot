@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { buildPlatformRollup } from './platform-rollup.ts';
 
 describe('buildPlatformRollup (Buckeye: Ganchrow vs Fantasy402)', () => {
-  test('aggregates gsLive (live) and gsBuilder (prematch) under ganchrow separately from fantasy402', () => {
+  test('separates domain, flavor, tickets, legs, wagers, and cross-platform overlap', () => {
     const rollup = buildPlatformRollup({
       crossDomainMultiDomainPlayers: 1493,
       domains: {
@@ -17,40 +17,108 @@ describe('buildPlatformRollup (Buckeye: Ganchrow vs Fantasy402)', () => {
           tickets: 22256,
           legs: 49838,
           players: 2303,
+          overlapPlayers: 1402,
           sharpCandidates: 77,
           issues: 466,
         },
         fantasy402: {
           wagers: 642,
           customers: 273,
-          flaggedCustomers: 49,
+          flaggedCustomers: 67,
           flagsCount: 90,
+          overlapGsLive: 133,
+          overlapGsBuilder: 93,
+          overlapPlayers: 91,
         },
       },
     });
 
-    expect(rollup.crossDomainMultiDomainPlayers).toBe(1493);
     expect(rollup.ganchrow.domainIds).toEqual(['gslive', 'gsbuilder']);
     expect(rollup.ganchrow.flavors).toEqual(['live', 'prematch']);
     expect(rollup.ganchrow.hasSettledData).toBe(true);
-    expect(rollup.ganchrow.totalTicketsAndWagers).toBe(45393 + 22256);
-    expect(rollup.ganchrow.totalLegsAndWagers).toBe(45393 + 49838);
-    expect(rollup.ganchrow.totalFlagged).toBe(87);
-    expect(rollup.ganchrow.totalIssues).toBe(780);
+    expect(rollup.ganchrow.tickets).toBe(45393 + 22256);
+    expect(rollup.ganchrow.legs).toBe(49838);
+    expect(rollup.ganchrow.wagers).toBe(0);
+    expect(rollup.ganchrow.flagged).toBe(87);
+    expect(rollup.ganchrow.issues).toBe(780);
 
     expect(rollup.fantasy402.domainIds).toEqual(['fantasy402']);
     expect(rollup.fantasy402.flavors).toEqual([]);
     expect(rollup.fantasy402.hasSettledData).toBe(false);
-    expect(rollup.fantasy402.totalTicketsAndWagers).toBe(642);
-    expect(rollup.fantasy402.totalLegsAndWagers).toBe(642);
-    expect(rollup.fantasy402.totalFlagged).toBe(49);
-    expect(rollup.fantasy402.totalIssues).toBe(90);
+    expect(rollup.fantasy402.tickets).toBe(0);
+    expect(rollup.fantasy402.legs).toBe(0);
+    expect(rollup.fantasy402.wagers).toBe(642);
+    expect(rollup.fantasy402.flagged).toBe(67);
+    expect(rollup.fantasy402.issues).toBe(90);
+
+    expect(rollup.overlap).toEqual({
+      gsLiveAndGsBuilder: 1402,
+      fantasy402AndGsLive: 133,
+      fantasy402AndGsBuilder: 93,
+      threeWayPlayers: 91,
+      multiDomainPlayers: 1493,
+    });
+
+    expect(rollup.rows).toEqual([
+      {
+        platform: 'ganchrow',
+        domain: 'gslive',
+        flavor: 'live',
+        isSubtotal: false,
+        settledData: true,
+        tickets: 45393,
+        legs: null,
+        wagers: null,
+        players: 3144,
+        flagged: 10,
+        issues: 314,
+      },
+      {
+        platform: 'ganchrow',
+        domain: 'gsbuilder',
+        flavor: 'prematch',
+        isSubtotal: false,
+        settledData: true,
+        tickets: 22256,
+        legs: 49838,
+        wagers: null,
+        players: 2303,
+        flagged: 77,
+        issues: 466,
+      },
+      {
+        platform: 'ganchrow',
+        domain: '',
+        flavor: null,
+        isSubtotal: true,
+        settledData: true,
+        tickets: 67649,
+        legs: 49838,
+        wagers: null,
+        players: null,
+        flagged: 87,
+        issues: 780,
+      },
+      {
+        platform: 'fantasy402',
+        domain: 'fantasy402',
+        flavor: null,
+        isSubtotal: false,
+        settledData: false,
+        tickets: null,
+        legs: null,
+        wagers: 642,
+        players: 273,
+        flagged: 67,
+        issues: 90,
+      },
+    ]);
   });
 
   test('handles null/empty runSummary safely with zeroed totals', () => {
     const empty = buildPlatformRollup(null);
-    expect(empty.ganchrow.totalTicketsAndWagers).toBe(0);
-    expect(empty.fantasy402.totalTicketsAndWagers).toBe(0);
-    expect(empty.crossDomainMultiDomainPlayers).toBe(0);
+    expect(empty.ganchrow.tickets).toBe(0);
+    expect(empty.fantasy402.wagers).toBe(0);
+    expect(empty.overlap.multiDomainPlayers).toBe(0);
   });
 });
