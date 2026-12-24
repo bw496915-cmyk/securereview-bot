@@ -37,6 +37,7 @@ export {
 export {
   buildPlatformRollup,
   type BuckeyePlatformRollup,
+  type FlaggedCountMode,
   type PlatformDomainMetrics,
   type PlatformOverlapSummary,
   type PlatformRollupRow,
