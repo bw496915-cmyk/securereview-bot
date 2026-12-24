@@ -220,8 +220,8 @@ _None._
 | `src/audit/codebase-insights.ts` | 613 | f:5 · I:7 · T:3 · K:1 (total 16) | 4 / 4 | `BrandingConstantConflict` |
 | `src/audit/config.ts` | 17 | f:1 · K:1 (total 2) | 8 / 0 | — |
 | `src/audit/csv.ts` | 14 | f:1 (total 1) | 7 / 1 | — |
-| `src/audit/customer-audit.test.ts` | 465 | — (total 0) | 0 / 2 | — |
-| `src/audit/customer-audit.ts` | 1034 | f:7 · I:9 · T:2 · K:3 (total 21) | 10 / 8 | — |
+| `src/audit/customer-audit.test.ts` | 505 | — (total 0) | 0 / 2 | — |
+| `src/audit/customer-audit.ts` | 1045 | f:7 · I:9 · T:2 · K:3 (total 21) | 10 / 8 | — |
 | `src/audit/data-inventory.test.ts` | 241 | — (total 0) | 0 / 3 | — |
 | `src/audit/data-inventory.ts` | 374 | f:2 · I:4 · T:1 (total 7) | 3 / 2 | — |
 | `src/audit/dictionary-audit.test.ts` | 482 | — (total 0) | 0 / 1 | — |
@@ -453,7 +453,7 @@ _None._
 | `src/bot/commands.test.ts` | 141 | — (total 0) | 0 / 2 | — |
 | `src/bot/commands.ts` | 690 | f:6 · I:4 · T:2 · K:7 (total 19) | 7 / 1 | `BotCommandBrand` |
 | `src/bot/connections.test.ts` | 165 | — (total 0) | 0 / 2 | — |
-| `src/bot/customer-audit-bot.test.ts` | 603 | — (total 0) | 0 / 9 | — |
+| `src/bot/customer-audit-bot.test.ts` | 621 | — (total 0) | 0 / 9 | — |
 | `src/bot/customer-audit-service.ts` | 71 | f:3 (total 3) | 2 / 4 | — |
 | `src/bot/enhancements.test.ts` | 290 | — (total 0) | 0 / 8 | — |
 | `src/bot/fail-fast.test.ts` | 51 | — (total 0) | 0 / 3 | — |

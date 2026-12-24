@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 5653221
+        "bytes": 5654553
       }
     },
     "metafileEdgeSummary": {
@@ -7782,7 +7782,7 @@
       "path": "src/audit/customer-audit.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 465,
+      "lineCount": 505,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -7811,7 +7811,7 @@
       "path": "src/audit/customer-audit.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1034,
+      "lineCount": 1045,
       "isTest": false,
       "exportNames": [
         "CUSTOMER_AUDIT_COLUMNS",
@@ -7962,7 +7962,7 @@
       "fanIn": 10,
       "fanOut": 8,
       "brandingSymbols": [],
-      "bundledBytes": 92679,
+      "bundledBytes": 94011,
       "metafileStaticDeps": [
         "src/audit/atomic-write",
         "src/audit/csv",
@@ -17265,7 +17265,7 @@
       "path": "src/bot/customer-audit-bot.test.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 603,
+      "lineCount": 621,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
