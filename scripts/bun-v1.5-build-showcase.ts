@@ -32,7 +32,18 @@ export interface BuildShowcaseResult {
     outputHasPluginValue: boolean;
     withAttributesSeen: boolean;
     virtualResolveDirWorked: boolean;
+    pluginWarningLogged: boolean;
+    pluginErrorLogged: boolean;
   };
+}
+
+function buildLogText(log: unknown): string {
+  if (typeof log === 'string') return log;
+  if (typeof log === 'object' && log !== null && 'message' in log) {
+    const message = (log as { message?: unknown }).message;
+    return typeof message === 'string' ? message : '';
+  }
+  return '';
 }
 
 function runBun(file: string): { exitCode: number; stdout: string; stderr: string } {
@@ -214,7 +225,11 @@ export async function runBuildShowcase(): Promise<BuildShowcaseResult> {
         });
         build.onLoad({ filter: /attr\.json$/ }, ({ with: attributes }) => {
           withOnLoadSeen = attributes?.custom === 'hello' && attributes?.type === undefined;
-          return { contents: JSON.stringify({ ok: true }), loader: 'json' };
+          return {
+            contents: JSON.stringify({ ok: true }),
+            loader: 'json',
+            warnings: [{ text: 'showcase plugin warning' }],
+          };
         });
         build.onLoad({ filter: /^\/dep\.ts$/ }, ({ pluginData }) => {
           pluginDataSeen =
@@ -242,6 +257,36 @@ export async function runBuildShowcase(): Promise<BuildShowcaseResult> {
     });
     if (!pluginBuild.success) throw new AggregateError(pluginBuild.logs, 'plugin showcase failed');
     const pluginCode = pluginBuild.outputs[0] ? await pluginBuild.outputs[0].text() : '';
+    const pluginWarningLogged = pluginBuild.logs.some((log) =>
+      buildLogText(log).includes('showcase plugin warning'),
+    );
+    const failingPlugin = {
+      name: 'showcase-error',
+      setup(build: Bun.PluginBuilder) {
+        build.onLoad({ filter: /bad\.ts$/ }, () => ({
+          contents: 'export const bad = 1;',
+          loader: 'ts' as const,
+          errors: [{ text: 'showcase plugin error' }],
+        }));
+      },
+    } satisfies Bun.BunPlugin;
+    let failingLogs: readonly unknown[] = [];
+    let failingThrown = '';
+    try {
+      const failingBuild = await Bun.build({
+        entrypoints: ['/bad.ts'],
+        target: 'bun',
+        files: { '/bad.ts': 'export const bad = 1;' },
+        plugins: [failingPlugin],
+      });
+      failingLogs = failingBuild.logs;
+    } catch (error) {
+      failingThrown = error instanceof Error ? error.message : String(error);
+      if (error instanceof AggregateError) failingLogs = error.errors;
+    }
+    const pluginErrorLogged =
+      failingThrown.includes('showcase plugin error') ||
+      failingLogs.some((log) => buildLogText(log).includes('showcase plugin error'));
     await Bun.sleep(20);
     const pluginResult = {
       resolvedPath,
@@ -253,6 +298,8 @@ export async function runBuildShowcase(): Promise<BuildShowcaseResult> {
         virtualModuleLoaded &&
         pluginCode.includes('virtualValue') &&
         pluginCode.includes('virtualDep = 5'),
+      pluginWarningLogged,
+      pluginErrorLogged,
     };
 
     return { loaders, options, plugin: pluginResult };

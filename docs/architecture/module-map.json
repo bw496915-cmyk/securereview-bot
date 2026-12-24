@@ -4234,7 +4234,7 @@
       "path": "scripts/bun-v1.5-build-showcase.test.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 36,
+      "lineCount": 38,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -4258,7 +4258,7 @@
       "path": "scripts/bun-v1.5-build-showcase.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 276,
+      "lineCount": 323,
       "isTest": false,
       "exportNames": [
         "BuildShowcaseResult",

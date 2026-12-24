@@ -372,8 +372,8 @@ _None._
 | `scripts/bun-v1.5-build-advanced-showcase.ts` | 298 | f:2 · I:1 (total 3) | 1 / 0 | — |
 | `scripts/bun-v1.5-build-options-showcase.test.ts` | 76 | — (total 0) | 0 / 1 | — |
 | `scripts/bun-v1.5-build-options-showcase.ts` | 338 | f:2 · I:1 (total 3) | 1 / 0 | — |
-| `scripts/bun-v1.5-build-showcase.test.ts` | 36 | — (total 0) | 0 / 1 | — |
-| `scripts/bun-v1.5-build-showcase.ts` | 276 | f:2 · I:1 (total 3) | 1 / 0 | — |
+| `scripts/bun-v1.5-build-showcase.test.ts` | 38 | — (total 0) | 0 / 1 | — |
+| `scripts/bun-v1.5-build-showcase.ts` | 323 | f:2 · I:1 (total 3) | 1 / 0 | — |
 | `scripts/bun-v1.5-compat-showcase.test.ts` | 22 | — (total 0) | 0 / 1 | — |
 | `scripts/bun-v1.5-compat-showcase.ts` | 163 | f:2 · I:1 (total 3) | 1 / 0 | — |
 | `scripts/bun-v1.5-import-suffixes.test.ts` | 17 | — (total 0) | 0 / 1 | — |

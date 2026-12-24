@@ -30,6 +30,8 @@ describe('Bun v1.5 build feature showcase', () => {
       outputHasPluginValue: true,
       withAttributesSeen: true,
       virtualResolveDirWorked: true,
+      pluginWarningLogged: true,
+      pluginErrorLogged: true,
     });
   });
 });
