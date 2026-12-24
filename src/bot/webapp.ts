@@ -696,12 +696,19 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       const serverUrl = options.getServerUrl?.() ?? null;
       const protocol: 'http' | 'https' =
         serverUrl?.startsWith('https://') || Boolean(options.tls) ? 'https' : 'http';
+      const loopbackOnly =
+        hostname === 'localhost' ||
+        hostname === '::1' ||
+        hostname === '[::1]' ||
+        isLoopbackAddress(hostname);
       const lanUrls: string[] = [];
-      for (const addresses of Object.values(networkInterfaces())) {
-        for (const address of addresses ?? []) {
-          const family = String(address.family);
-          if ((family === 'IPv4' || family === '4') && !address.internal) {
-            lanUrls.push(`${protocol}://${address.address}:${String(port)}`);
+      if (!loopbackOnly) {
+        for (const addresses of Object.values(networkInterfaces())) {
+          for (const address of addresses ?? []) {
+            const family = String(address.family);
+            if ((family === 'IPv4' || family === '4') && !address.internal) {
+              lanUrls.push(`${protocol}://${address.address}:${String(port)}`);
+            }
           }
         }
       }

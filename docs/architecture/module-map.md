@@ -602,7 +602,7 @@ _None._
 | `src/bot/miniapp-html.ts` | 1692 | f:1 (total 1) | 3 / 3 | — |
 | `src/bot/miniapp-http2.test.ts` | 71 | — (total 0) | 0 / 2 | — |
 | `src/bot/webapp-routing-validation.test.ts` | 309 | — (total 0) | 0 / 2 | — |
-| `src/bot/webapp.ts` | 3203 | f:14 · I:2 · T:1 (total 17) | 26 / 26 | `startMiniAppServer` |
+| `src/bot/webapp.ts` | 3210 | f:14 · I:2 · T:1 (total 17) | 26 / 26 | `startMiniAppServer` |
 
 ### `test-support` (3 modules)
 

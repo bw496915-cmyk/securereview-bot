@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 5653040
+        "bytes": 5653221
       }
     },
     "metafileEdgeSummary": {
@@ -19689,7 +19689,7 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 3203,
+      "lineCount": 3210,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
@@ -19840,7 +19840,7 @@
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 108473,
+      "bundledBytes": 108654,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
