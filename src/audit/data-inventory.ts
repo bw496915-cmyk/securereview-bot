@@ -4,7 +4,9 @@ import { extname, join, relative, resolve } from 'node:path';
 import { buildDataCompletenessAudit, type DataCompletenessReport } from './data-completeness.ts';
 import { computeSnapshotFreshness, type SnapshotFreshness } from './freshness.ts';
 import { type BuckeyePlatformRollup, buildPlatformRollup } from './platform-rollup.ts';
-import type { SourceCoverageReport } from './source-coverage.ts';
+import { normalizeSourceCoverageReport, type SourceCoverageReport } from './source-coverage.ts';
+
+export const DATA_INVENTORY_SCHEMA_VERSION = 1 as const;
 
 export type InventoryDirectoryKind = 'intake' | 'reports';
 
@@ -46,6 +48,7 @@ export interface DataInventoryOptions {
 }
 
 export interface DataInventoryReport {
+  readonly schemaVersion: typeof DATA_INVENTORY_SCHEMA_VERSION;
   readonly generatedAt: string;
   readonly rootDir: string;
   readonly dataDir: string;
@@ -361,11 +364,7 @@ export async function buildDataInventory(
     );
   }
 
-  const sourceCoverageCandidate = summary?.sourceCoverage;
-  const sourceCoverage =
-    isPlainRecord(sourceCoverageCandidate) && Array.isArray(sourceCoverageCandidate.feeds)
-      ? (sourceCoverageCandidate as unknown as SourceCoverageReport)
-      : null;
+  const sourceCoverage = normalizeSourceCoverageReport(summary?.sourceCoverage);
   if (sourceCoverage) {
     for (const warning of sourceCoverage.warnings) warnings.push(`Source coverage: ${warning}`);
   } else {
@@ -375,6 +374,7 @@ export async function buildDataInventory(
   }
 
   return {
+    schemaVersion: DATA_INVENTORY_SCHEMA_VERSION,
     generatedAt: new Date(nowMs).toISOString(),
     rootDir,
     dataDir,

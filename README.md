@@ -365,11 +365,45 @@ The pipeline checks for:
 - opening-to-final odds movement greater than 100%;
 - missing event metadata and missing settled timestamps.
 
+### Packaged `securereview` CLI (`bunx`)
+
+The data CLI is published as the private scoped package `@brendadeeznuts1111/securereview-audit` with a single `securereview` bin. The package tarball is code only: `files` whitelists `bin/`, `src/`, and the CLI scripts, so `.env`, `data/`, `reports/`, and session files never ship.
+
+```bash
+# From this workspace
+bun run securereview data status --json
+bun run securereview data verify
+bun run securereview data rebuild
+bun run securereview data collect f402
+bun run securereview data collect r2
+bun run securereview data where
+
+# On another machine (Bun installed)
+bunx @brendadeeznuts1111/securereview-audit@0.1.0 data status --json
+```
+
+- `data status [--json] [--out-dir <path>]` reads `sourceCoverage` from the latest `run_summary.json`; it never derives freshness from file mtimes.
+- `data verify [--json] [--strict]` exits 0 only when required feeds (`gsLive.bets`, `gsBuilder.bets`, `customerPatterns`) are fresh **and** their source windows cover the report window; CLV unavailability and non-required stale feeds are warnings by default. `--strict` raises the bar to all six core feeds, available CLV, and allowed scoring (so a suppressed audit cannot pass as “all clear”).
+- `data rebuild` runs `scripts/refresh-audit-snapshot.ts` directly from the package root (works from `bunx` regardless of the caller's cwd) and forwards refresh flags such as `--strict-ppm` / `--json`.
+- `data collect f402` fetches the Fantasy402 live bundle; `data collect r2` fetches customer-patterns/wagers-by-state via BookDeskOps MCP and the customer-profiles harvest, then both rebuild the snapshot unless `--no-rebuild` is passed. They still need the usual upstream credentials (`CF_ACCESS_CLIENT_ID`/`CF_ACCESS_CLIENT_SECRET` or `BOOKDESKOPS_*`).
+- `data watch [--interval-min <n>] [--once] [--collect f402|r2]` rebuilds when local input files are newer than `run_summary.json`. With `--collect f402|r2` it also fetches that external feed each tick before checking coverage. gsLive still uses the browser console collector (`scripts/gslive-collect.browser.js`), and PPM still uses Manager Tools CSV exports (`data where` prints the exact steps).
+- Each machine sets its own `AUDIT_DATA_DIR`, `AUDIT_GSBUILDER_DIR` (or `AUDIT_PPM_DIR`), `AUDIT_FANTASY402_DIR`, and `AUDIT_OUT_DIR`; the package contains no customer data.
+
+Private registry auth (one-time per machine, never commit the token):
+
+```toml
+# ~/.bunfig.toml
+[install.scopes]
+"@brendadeeznuts1111" = { url = "https://npm.pkg.github.com", token = "$GITHUB_TOKEN" }
+```
+
+`GITHUB_TOKEN` needs `read:packages` (and `write:packages` to publish). Verify the tarball with `bun pm pack --dry-run`; publish with `bun publish --access restricted`.
+
 ### Source coverage vs artifact rebuild coherence
 
 `run_summary.json` carries a `sourceCoverage` section computed from **raw record timestamps**, never from file mtimes or the newest file in the intake directory:
 
-- Feeds: `gsLive.bets` (max raw bet `logTime`), `gsBuilder.bets` (max PPM leg `betTime`), `customerPatterns.generatedAt`, `customerProfiles.generatedAt`, `fantasy402.live` `asOf`, and `wagersByState.capturedAt`. Each feed reports `status` (`fresh | stale | missing`), `latestRecordAt`, `ageHours`, `staleThresholdHours`, `artifactMtime` (debug only), `coverageSource`, `windowFrom`/`windowTo`, and `coversReportWindow`.
+- Schema v1 feeds: canonical `feedMap` keys `gslive` (legacy `gsLive.bets`, max raw bet `logTime`), `ppm` (legacy `gsBuilder.bets`, max PPM leg `betTime`), `customerPatterns`, `customerProfiles`, `fantasy402` (legacy `fantasy402.live`, `asOf`), and `wagersByState`; each feed reports `status` (`fresh | stale | missing`), `latestRecordAt`, `ageHours`, `staleThresholdHours`, `artifactMtime` (debug only), `coverageSource` (`gslive.bets.logTime`, `ppm.bet-report.betTime`, `customerPatterns.json.generatedAt`, `customerProfiles.harvest.generatedAt`, `fantasy402.bundle.asOf`, `wagersByState.json.capturedAt`), `recordTimeField`, `sourceWindow` (legacy aliases `windowFrom`/`windowTo`), and `coversReportWindow`. Capability-only coverage lives under `capabilities.clv` and `capabilities.streams`; legacy `clv`/`missingStreams` and `stream.*` feed entries remain as one-release aliases.
 - `profiles`: `profilesMatched` / `auditUniverse` with match rate, non-zero fill counts (`lifetimeNetNonZero`, `lifetimeVolumeNonZero`, `measuredClvBpsNonZero`, `measuredDelaySecNonZero`, `wagerLimitUsdNonZero`), and `missingByDomain`. Zero lifetime fields are **unmeasured placeholders**, not `$0`.
 - `missingStreams`: counts/flags for `priceSnapshots`, `eventLogs`, `betLogs`, `activityLogs`, `systemPlayers`, and `collectorBundle`.
 - `clv`: when `priceSnapshots=0` and `eventLogs=0`, status is `missing` and the message is `no price snapshots / event logs`; the report says CLV is unavailable instead of implying zero CLV.

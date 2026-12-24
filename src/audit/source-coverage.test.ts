@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import type { HarvestProfile } from './profiling-data.ts';
 import {
   buildSourceCoverage,
+  normalizeSourceCoverageReport,
   parseCoverageTimestampMs,
   withProfileCoverage,
 } from './source-coverage.ts';
@@ -85,11 +86,27 @@ describe('source coverage', () => {
     });
 
     const byId = new Map(report.feeds.map((f) => [f.id, f]));
+    expect(report.schemaVersion).toBe(1);
+    expect(report.feedMap.gslive).toBe(byId.get('gsLive.bets'));
+    expect(report.feedMap['gsLive.bets']).toBe(byId.get('gsLive.bets'));
+    expect(report.feedMap.ppm).toBe(byId.get('gsBuilder.bets'));
+    expect(report.feedMap['gsBuilder.bets']).toBe(byId.get('gsBuilder.bets'));
+    expect(report.feedMap.fantasy402).toBe(byId.get('fantasy402.live'));
+    expect(report.feedMap['fantasy402.live']).toBe(byId.get('fantasy402.live'));
+    expect(report.feedMap.clv).toBeUndefined();
+    expect(report.capabilities.streams.priceSnapshots).toEqual({ present: false, rowCount: 0 });
+    expect(report.capabilities.streams.collectorBundle).toEqual({ present: false, rowCount: 0 });
     expect(byId.get('gsLive.bets')).toMatchObject({
       status: 'stale',
+      feedKey: 'gslive',
+      recordTimeField: 'logTime',
       latestRecordAt: '2026-12-22T01:58:30.000Z',
       artifactMtime: '2026-12-22T02:05:00.000Z',
-      coverageSource: 'gsLive.bets.maxLogTime',
+      coverageSource: 'gslive.bets.logTime',
+      sourceWindow: {
+        from: '2026-12-06T05:00:03.000Z',
+        to: '2026-12-22T01:58:30.000Z',
+      },
       windowTo: '2026-12-22T01:58:30.000Z',
       coversReportWindow: true,
     });
@@ -97,9 +114,11 @@ describe('source coverage', () => {
     expect(byId.get('gsLive.bets')?.ageHours).toBeLessThan(51);
     expect(byId.get('gsBuilder.bets')).toMatchObject({
       status: 'stale',
+      feedKey: 'ppm',
+      recordTimeField: 'betTime',
       latestRecordAt: '2026-12-20T21:04:57.000Z',
       artifactMtime: '2026-12-22T03:05:56.000Z',
-      coverageSource: 'PPM.bet-report.maxTimestamp',
+      coverageSource: 'ppm.bet-report.betTime',
       coversReportWindow: false,
     });
     expect(byId.get('gsBuilder.bets')?.ageHours).toBeGreaterThan(79);
@@ -107,12 +126,14 @@ describe('source coverage', () => {
       status: 'stale',
       latestRecordAt: '2026-12-15T22:15:18.796Z',
       artifactMtime: '2026-12-24T04:20:00.000Z',
-      coverageSource: 'customerPatterns.generatedAt',
+      coverageSource: 'customerPatterns.json.generatedAt',
       coversReportWindow: false,
     });
     expect(byId.get('customerProfiles')?.status).toBe('fresh');
     expect(byId.get('customerProfiles')?.artifactMtime).toBe('2026-12-24T00:27:05.000Z');
-    expect(byId.get('customerProfiles')?.coverageSource).toBe('customerProfiles.generatedAt');
+    expect(byId.get('customerProfiles')?.coverageSource).toBe(
+      'customerProfiles.harvest.generatedAt',
+    );
     expect(byId.get('fantasy402.live')).toMatchObject({
       status: 'fresh',
       artifactMtime: '2026-12-24T04:33:00.000Z',
@@ -168,6 +189,21 @@ describe('source coverage', () => {
       eventLogs: 0,
     });
     expect(report.clv.message).toContain('no price snapshots / event logs');
+    expect(report.capabilities.clv).toMatchObject({
+      available: false,
+      reason: 'no price snapshots / event logs',
+      priceSnapshots: 0,
+      eventLogs: 0,
+      matchedLegs: null,
+    });
+    expect(report.capabilities.streams).toMatchObject({
+      priceSnapshots: { present: false, rowCount: 0 },
+      eventLogs: { present: false, rowCount: 0 },
+      betLogs: { present: false, rowCount: 0 },
+      activityLogs: { present: false, rowCount: 0 },
+      systemPlayers: { present: false, rowCount: 0 },
+      collectorBundle: { present: false, rowCount: 0 },
+    });
     expect(report.missingStreams).toMatchObject({
       priceSnapshots: 0,
       eventLogs: 0,
@@ -273,6 +309,60 @@ describe('source coverage', () => {
     expect(final.profiles).toEqual(report.profiles);
     expect(final.scoring).toEqual(report.scoring);
     expect(final.warnings.join('\n')).toContain('Profiles sparse');
+  });
+
+  test('normalizes legacy sourceCoverage reports into the v1 feedMap/capabilities shape', () => {
+    const current = buildSourceCoverage({
+      nowMs: NOW_MS,
+      gsLive: {
+        logTimes: ['2026-12-24T04:30:00.000Z'],
+        priceSnapshots: 1,
+        eventLogs: 0,
+        betLogs: 0,
+        activityLogs: 0,
+        systemPlayers: 0,
+        collectorBundles: 1,
+      },
+      gsBuilder: { betTimes: ['2026-12-24T04:30:00.000Z'] },
+      customerPatterns: { generatedAt: '2026-12-24T04:30:00.000Z', windowDays: 30 },
+      customerProfiles: { generatedAt: '2026-12-24T04:30:00.000Z' },
+      fantasy402: { asOf: '2026-12-24T04:30:00.000Z' },
+      wagersByState: { capturedAt: '2026-12-24T04:30:00.000Z' },
+      clvMatchedLegs: 12,
+    });
+    const legacy = { ...current } as Record<string, unknown>;
+    delete legacy.schemaVersion;
+    delete legacy.feedMap;
+    delete legacy.capabilities;
+    legacy.feeds = current.feeds.map((feed) => {
+      const copy = { ...feed } as Record<string, unknown>;
+      delete copy.feedKey;
+      delete copy.recordTimeField;
+      delete copy.sourceWindow;
+      return copy;
+    });
+    const normalized = normalizeSourceCoverageReport(legacy);
+    expect(normalized?.schemaVersion).toBe(1);
+    expect(normalized?.feedMap.gslive?.id).toBe('gsLive.bets');
+    expect(normalized?.feedMap['gsLive.bets']?.id).toBe('gsLive.bets');
+    expect(normalized?.feeds.find((f) => f.id === 'gsLive.bets')?.sourceWindow).toEqual({
+      from: '2026-12-24T04:30:00.000Z',
+      to: '2026-12-24T04:30:00.000Z',
+    });
+    expect(normalized?.capabilities.clv).toMatchObject({
+      available: true,
+      priceSnapshots: 1,
+      eventLogs: 0,
+    });
+    expect(normalized?.capabilities.streams.priceSnapshots).toEqual({
+      present: true,
+      rowCount: 1,
+    });
+    expect(normalized?.capabilities.streams.eventLogs).toEqual({
+      present: false,
+      rowCount: 0,
+    });
+    expect(normalizeSourceCoverageReport({})).toBeNull();
   });
 
   test('parseCoverageTimestampMs handles epoch seconds, numeric strings, ISO and Date-only values', () => {

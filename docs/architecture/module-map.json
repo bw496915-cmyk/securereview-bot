@@ -4,7 +4,7 @@
       "bun": "1.5.0",
       "revision": "9749a871ac9f4fec0bc51eea60116890314e5e37"
     },
-    "bunLockSha256": "570996cf1418a3845fa78c2dfba73cdc8a3984f8094389c6413e63676eff8135"
+    "bunLockSha256": "d64b29bc3a8797e745cae754e1a16d68b7cb283752d77d6ecd0e30f7c15f14a0"
   },
   "bundleOverlay": {
     "executableKinds": [
@@ -14,11 +14,11 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 6393300
+        "bytes": 6440799
       }
     },
     "metafileEdgeSummary": {
-      "staticCount": 470,
+      "staticCount": 472,
       "dynamicCount": 0,
       "bundlerOnlyCount": 0,
       "bundlerOnlySample": []
@@ -26,15 +26,15 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 370,
-    "sourceModules": 229,
-    "testModules": 141,
-    "totalExportedSymbols": 2204,
-    "localFunctions": 906,
+    "modules": 374,
+    "sourceModules": 231,
+    "testModules": 143,
+    "totalExportedSymbols": 2233,
+    "localFunctions": 916,
     "classes": 14,
-    "interfaces": 563,
-    "typeAliases": 188,
-    "constExports": 218,
+    "interfaces": 574,
+    "typeAliases": 192,
+    "constExports": 222,
     "brandedTypes": 19,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 0,
@@ -2819,6 +2819,36 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "bin/securereview",
+      "path": "bin/securereview.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 60,
+      "isTest": false,
+      "exportNames": [
+        "runSecurereviewCli"
+      ],
+      "symbols": [
+        {
+          "name": "runSecurereviewCli",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/cli/data"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "bot-cli",
       "path": "bot-cli.ts",
       "area": "root",
@@ -4470,7 +4500,7 @@
       "path": "scripts/build.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 830,
+      "lineCount": 840,
       "isTest": false,
       "exportNames": [
         "AotConsumerVerification",
@@ -5587,7 +5617,7 @@
       "path": "scripts/data-inventory.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 205,
+      "lineCount": 267,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
@@ -8989,7 +9019,7 @@
       "path": "src/audit/data-inventory.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 345,
+      "lineCount": 349,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -9022,6 +9052,7 @@
       "lineCount": 400,
       "isTest": false,
       "exportNames": [
+        "DATA_INVENTORY_SCHEMA_VERSION",
         "DataInventoryOptions",
         "DataInventoryReport",
         "DataInventoryTotals",
@@ -9031,6 +9062,11 @@
         "scanDirectoryInventory"
       ],
       "symbols": [
+        {
+          "name": "DATA_INVENTORY_SCHEMA_VERSION",
+          "kind": "const",
+          "isTypeOnly": false
+        },
         {
           "name": "DataInventoryOptions",
           "kind": "interface",
@@ -9071,7 +9107,8 @@
       "localImports": [
         "src/audit/data-completeness",
         "src/audit/freshness",
-        "src/audit/platform-rollup"
+        "src/audit/platform-rollup",
+        "src/audit/source-coverage"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -9079,13 +9116,14 @@
         "node:path"
       ],
       "fanIn": 3,
-      "fanOut": 3,
+      "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 28886,
+      "bundledBytes": 28778,
       "metafileStaticDeps": [
         "src/audit/data-completeness",
         "src/audit/freshness",
-        "src/audit/platform-rollup"
+        "src/audit/platform-rollup",
+        "src/audit/source-coverage"
       ],
       "metafileDynamicDeps": []
     },
@@ -15704,7 +15742,7 @@
       "path": "src/audit/run.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 677,
+      "lineCount": 678,
       "isTest": false,
       "exportNames": [
         "runAudit"
@@ -15757,7 +15795,7 @@
       "fanIn": 8,
       "fanOut": 30,
       "brandingSymbols": [],
-      "bundledBytes": 49548,
+      "bundledBytes": 49650,
       "metafileStaticDeps": [
         "src/audit/betlog-meta",
         "src/audit/checks",
@@ -16122,7 +16160,7 @@
       "path": "src/audit/source-coverage.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 291,
+      "lineCount": 381,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -16146,29 +16184,45 @@
       "path": "src/audit/source-coverage.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 785,
+      "lineCount": 1085,
       "isTest": false,
       "exportNames": [
+        "CanonicalFeedKey",
         "MissingStreamsCoverage",
         "PROFILE_LIFETIME_FILL_MIN_PCT",
         "PROFILE_MATCH_MIN_PCT",
         "ProfileFillCoverage",
+        "SOURCE_COVERAGE_FEED_ALIASES",
+        "SOURCE_COVERAGE_SCHEMA_VERSION",
         "SOURCE_COVERAGE_THRESHOLDS_HOURS",
+        "SourceCoverageCapabilities",
         "SourceCoverageClv",
+        "SourceCoverageClvCapability",
         "SourceCoverageFeed",
+        "SourceCoverageFeedKey",
         "SourceCoverageInput",
         "SourceCoveragePresenceRow",
         "SourceCoverageReport",
+        "SourceCoverageSchemaVersion",
         "SourceCoverageScoring",
         "SourceCoverageStatus",
+        "SourceCoverageStreamCapability",
+        "SourceWindow",
+        "StreamCapabilityKey",
         "buildSourceCoverage",
         "computeProfileFillCoverage",
         "emptyProfileCoverage",
         "getSourceCoverageStatus",
+        "normalizeSourceCoverageReport",
         "parseCoverageTimestampMs",
         "withProfileCoverage"
       ],
       "symbols": [
+        {
+          "name": "CanonicalFeedKey",
+          "kind": "type",
+          "isTypeOnly": true
+        },
         {
           "name": "MissingStreamsCoverage",
           "kind": "interface",
@@ -16190,9 +16244,24 @@
           "isTypeOnly": true
         },
         {
+          "name": "SOURCE_COVERAGE_FEED_ALIASES",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "SOURCE_COVERAGE_SCHEMA_VERSION",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
           "name": "SOURCE_COVERAGE_THRESHOLDS_HOURS",
           "kind": "const",
           "isTypeOnly": false
+        },
+        {
+          "name": "SourceCoverageCapabilities",
+          "kind": "interface",
+          "isTypeOnly": true
         },
         {
           "name": "SourceCoverageClv",
@@ -16200,8 +16269,18 @@
           "isTypeOnly": true
         },
         {
+          "name": "SourceCoverageClvCapability",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
           "name": "SourceCoverageFeed",
           "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "SourceCoverageFeedKey",
+          "kind": "type",
           "isTypeOnly": true
         },
         {
@@ -16220,12 +16299,32 @@
           "isTypeOnly": true
         },
         {
+          "name": "SourceCoverageSchemaVersion",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
           "name": "SourceCoverageScoring",
           "kind": "interface",
           "isTypeOnly": true
         },
         {
           "name": "SourceCoverageStatus",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "SourceCoverageStreamCapability",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "SourceWindow",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "StreamCapabilityKey",
           "kind": "type",
           "isTypeOnly": true
         },
@@ -16250,6 +16349,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "normalizeSourceCoverageReport",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "parseCoverageTimestampMs",
           "kind": "function",
           "isTypeOnly": false
@@ -16261,14 +16365,18 @@
         }
       ],
       "starReExports": [],
-      "localImports": [],
+      "localImports": [
+        "src/core/coerce"
+      ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 3,
-      "fanOut": 0,
+      "fanIn": 5,
+      "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 40272,
-      "metafileStaticDeps": [],
+      "bundledBytes": 87744,
+      "metafileStaticDeps": [
+        "src/core/coerce"
+      ],
       "metafileDynamicDeps": []
     },
     {
@@ -18167,7 +18275,7 @@
       "path": "src/bot/audit-bot.test.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 623,
+      "lineCount": 640,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -22338,6 +22446,186 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/cli/data.test",
+      "path": "src/cli/data.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 456,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/cli/data"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/cli/data",
+      "path": "src/cli/data.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 642,
+      "isTest": false,
+      "exportNames": [
+        "CliPaths",
+        "CollectCliArgs",
+        "CoverageVerifyOptions",
+        "CoverageVerifyResult",
+        "DataCliIo",
+        "DataCliOptions",
+        "LoadedCoverage",
+        "REQUIRED_COVERAGE_FEEDS",
+        "formatCoverageLines",
+        "hasFlag",
+        "loadCoverage",
+        "parseCollectArgs",
+        "readFlag",
+        "resolveCliPaths",
+        "runDataCommand",
+        "verifyCoverage"
+      ],
+      "symbols": [
+        {
+          "name": "CliPaths",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "CollectCliArgs",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "CoverageVerifyOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "CoverageVerifyResult",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "DataCliIo",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "DataCliOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "LoadedCoverage",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "REQUIRED_COVERAGE_FEEDS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "formatCoverageLines",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "hasFlag",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "loadCoverage",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseCollectArgs",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "readFlag",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "resolveCliPaths",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "runDataCommand",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "verifyCoverage",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/source-coverage"
+      ],
+      "dynamicLocalImports": [
+        "src/audit/customer-audit",
+        "src/audit/fantasy402",
+        "src/audit/profiling-data",
+        "src/audit/profiling-engine"
+      ],
+      "externalImports": [
+        "node:fs",
+        "node:fs/promises",
+        "node:path"
+      ],
+      "fanIn": 2,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/cli/packaging.test",
+      "path": "src/cli/packaging.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 60,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:fs/promises",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/core/__glob_fixtures__/alpha",
       "path": "src/core/__glob_fixtures__/alpha.ts",
       "area": "root",
@@ -23102,7 +23390,7 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 49,
+      "fanIn": 50,
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 2664,
@@ -26675,6 +26963,10 @@
       "to": "audit-tools-cli.ts"
     },
     {
+      "from": "bin/securereview.ts",
+      "to": "bin/securereview.ts"
+    },
+    {
       "from": "bot-cli.ts",
       "to": "bot-cli.ts"
     },
@@ -27393,6 +27685,10 @@
     {
       "from": "src/bot/webapp.ts",
       "to": "src/miniapp/webapp.ts"
+    },
+    {
+      "from": "src/cli/data.ts",
+      "to": "src/cli/data.ts"
     },
     {
       "from": "src/core/__glob_fixtures__/alpha.ts",

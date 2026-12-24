@@ -1,11 +1,26 @@
 {
-  "name": "securereview-bot",
+  "name": "@brendadeeznuts1111/securereview-audit",
   "version": "0.1.0",
   "description": "Cross-domain sportsbook audit engine, Telegram bot (@securereview_bot), Mini App, and MCP tools",
   "repository": "https://github.com/brendadeeznuts1111/securereview-bot",
   "module": "index.ts",
   "type": "module",
-  "private": true,
+  "bin": {
+    "securereview": "./bin/securereview.ts"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "scripts/data-inventory.ts",
+    "scripts/refresh-audit-snapshot.ts",
+    "scripts/gslive-collect.browser.js",
+    "audit-cli.ts",
+    "audit-tools-cli.ts"
+  ],
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "restricted"
+  },
   "browserslist": [
     "chrome >= 100",
     "edge >= 100",
@@ -47,6 +62,10 @@
     "audit": "bun audit-cli.ts",
     "audit:refresh": "bun scripts/refresh-audit-snapshot.ts",
     "data:inventory": "bun scripts/data-inventory.ts",
+    "securereview": "bun bin/securereview.ts",
+    "data": "bun bin/securereview.ts data",
+    "collect:f402": "bun bin/securereview.ts data collect f402",
+    "collect:r2": "bun bin/securereview.ts data collect r2",
     "audit:components": "bun scripts/audit-manager-tools-components.ts",
     "audit:verify": "bun scripts/verify-audit-artifacts.sh",
     "audit:watch": "bun audit-cli.ts --watch",

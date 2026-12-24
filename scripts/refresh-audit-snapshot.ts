@@ -161,7 +161,7 @@ export interface RefreshAuditSnapshotOptions {
   outDir?: string;
   ppmDir?: string;
   f402Dir?: string;
-  env?: Record<string, string | undefined>;
+  env?: Readonly<Record<string, string | undefined>>;
   rootDir?: string;
   homeDir?: string;
   json?: boolean;
@@ -317,27 +317,63 @@ export function refreshHelpText(): string {
   ].join('\n');
 }
 
-export async function runRefreshCli(
+export interface RefreshCliIo {
+  out: (line: string) => void;
+  err: (line: string) => void;
+}
+
+export interface RefreshCliOptions {
+  env?: Readonly<Record<string, string | undefined>>;
+  cwd?: string;
+  io?: RefreshCliIo;
+}
+
+const DEFAULT_REFRESH_IO: RefreshCliIo = {
+  out: (line) => console.log(line),
+  err: (line) => console.error(line),
+};
+
+function resolveCliPath(cwd: string, value: string | undefined): string | undefined {
+  return value === undefined ? undefined : resolve(cwd, value);
+}
+
+export async function runRefreshAuditSnapshot(
   argv: readonly string[] = process.argv.slice(2),
+  options: RefreshCliOptions = {},
 ): Promise<number> {
+  const io = options.io ?? DEFAULT_REFRESH_IO;
   if (argv.includes('--help') || argv.includes('-h')) {
-    console.log(refreshHelpText());
+    io.out(refreshHelpText());
     return 0;
   }
-  const result = await refreshAuditSnapshot({
-    dataDir: argValue(argv, '--data-dir'),
-    outDir: argValue(argv, '--out-dir'),
-    ppmDir: argValue(argv, '--ppm-dir'),
-    f402Dir: argValue(argv, '--f402-dir'),
-    strictPpm: argv.includes('--strict-ppm'),
-    json: argv.includes('--json'),
-  });
-  if (argv.includes('--json')) {
-    console.log(JSON.stringify(result, null, 2));
-  } else {
-    console.log(formatRefreshResult(result));
+  const cwd = options.cwd ?? process.cwd();
+  try {
+    const result = await refreshAuditSnapshot({
+      dataDir: resolveCliPath(cwd, argValue(argv, '--data-dir')),
+      outDir: resolveCliPath(cwd, argValue(argv, '--out-dir')),
+      ppmDir: resolveCliPath(cwd, argValue(argv, '--ppm-dir')),
+      f402Dir: resolveCliPath(cwd, argValue(argv, '--f402-dir')),
+      env: options.env,
+      strictPpm: argv.includes('--strict-ppm'),
+      json: argv.includes('--json'),
+    });
+    if (argv.includes('--json')) {
+      io.out(JSON.stringify(result, null, 2));
+    } else {
+      io.out(formatRefreshResult(result));
+    }
+    return result.exitCode;
+  } catch (error) {
+    io.err(error instanceof Error ? error.message : String(error));
+    return 1;
   }
-  return result.exitCode;
+}
+
+export async function runRefreshCli(
+  argv: readonly string[] = process.argv.slice(2),
+  options: RefreshCliOptions = {},
+): Promise<number> {
+  return runRefreshAuditSnapshot(argv, options);
 }
 
 if (import.meta.main) {

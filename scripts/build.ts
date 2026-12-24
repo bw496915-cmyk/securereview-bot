@@ -597,6 +597,7 @@ export async function runProductionBuild(
   const pkg = (await Bun.file(join(projectRoot, 'package.json')).json()) as {
     name?: string;
     version?: string;
+    bin?: Record<string, string>;
   };
   const version = pkg.version ?? '0.0.0';
 
@@ -687,7 +688,16 @@ export async function runProductionBuild(
   const libWarnings = libStderr
     .split(/\r?\n/)
     .map((line) => line.trim())
-    .filter((line) => line.startsWith('warn:'));
+    .filter((line) => {
+      if (!line.startsWith('warn:')) return false;
+      // The root package carries a CLI `bin` for `bunx`; the generated dist/lib package is
+      // the library artifact and has no CLI entry point, so Bun's "not an entry point" notice
+      // is expected here and not a warning about this build.
+      if (!line.includes('not an entry point')) return true;
+      return !Object.entries(pkg.bin ?? {}).some(
+        ([name, file]) => line.includes(`has no "${name}" bin`) && line.includes(file),
+      );
+    });
 
   if (cliBuild.metafile) {
     await Promise.all([

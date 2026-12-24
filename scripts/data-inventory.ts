@@ -99,20 +99,81 @@ function printTextReport(output: CliOutput): void {
   console.log(`Data & Report Inventory — ${output.generatedAt}`);
   console.log(
     `Totals: ${output.totals.directoriesPresent}/${output.totals.directoriesTotal} dirs, ` +
-      `${output.totals.fileCount} files, ${formatBytes(output.totals.totalBytes)}, ` +
-      `${output.totals.staleDirectories} stale`,
+      `${output.totals.fileCount} files, ${formatBytes(output.totals.totalBytes)}`,
   );
   console.log(
-    `Freshness: ${output.freshness.coherent ? 'COHERENT' : 'INCOHERENT'} ` +
-      `(max skew ${output.freshness.maxSkewSec}s, threshold ${output.freshness.thresholdSec}s)`,
+    `Artifact rebuild: ${output.artifactCoherence.coherent ? 'COHERENT' : 'INCOHERENT'} ` +
+      `(mtime only, max skew ${output.artifactCoherence.maxSkewSec}s, ` +
+      `threshold ${output.artifactCoherence.thresholdSec}s)`,
   );
+  const coverage = output.sourceCoverage;
+  if (coverage) {
+    console.log(
+      `Source coverage: ${coverage.status.toUpperCase()} — ${coverage.staleFeeds.length} stale, ` +
+        `${coverage.missingFeeds.length} missing ` +
+        `(computed from raw record timestamps, not artifact mtimes)`,
+    );
+    for (const feed of coverage.feeds) {
+      if (feed.id.startsWith('stream.') || feed.id === 'clv') continue;
+      const latest = feed.latestRecordAt
+        ? feed.latestRecordAt.replace('T', ' ').slice(0, 19) + 'Z'
+        : '-';
+      const age = feed.ageHours === null ? '-' : formatAge(Math.round(feed.ageHours * 3600));
+      console.log(
+        `  [${feed.status.toUpperCase().padEnd(7)}] ${feed.label.padEnd(24)} latest ${latest.padEnd(21)} ` +
+          `snap age ${age.padStart(6)}  threshold ${String(feed.staleThresholdHours).padStart(2)}h  ` +
+          feed.coverageSource,
+      );
+    }
+    if (coverage.sourceWindowShortfalls.length > 0) {
+      console.log(
+        `  Window shortfalls: ${coverage.sourceWindowShortfalls.join(', ')} ` +
+          `(report window ends ${coverage.reportWindow.to ?? '-'})`,
+      );
+    }
+    const p = coverage.profiles;
+    console.log(
+      `  Profiles: ${p.profilesMatched}/${p.auditUniverse} matched` +
+        (p.matchRatePct !== null ? ` (${p.matchRatePct}%)` : '') +
+        ` · lifetimeNet fill ${p.lifetimeNetNonZero}/${p.harvestProfiles}` +
+        ` · lifetimeVolume ${p.lifetimeVolumeNonZero}/${p.harvestProfiles}` +
+        ` · measuredClv ${p.measuredClvBpsNonZero}/${p.harvestProfiles}` +
+        ` · delay ${p.measuredDelaySecNonZero}/${p.harvestProfiles}` +
+        ` · wagerLimit ${p.wagerLimitUsdNonZero}/${p.harvestProfiles}`,
+    );
+    console.log(
+      `  CLV: ${coverage.clv.available ? 'available' : 'UNAVAILABLE — ' + coverage.clv.message} ` +
+        `(priceSnapshots=${coverage.clv.priceSnapshots}, eventLogs=${coverage.clv.eventLogs})`,
+    );
+    console.log(
+      `  Missing streams: ${coverage.missingStreams.missing.length > 0 ? coverage.missingStreams.missing.join(', ') : 'none'}`,
+    );
+    console.log(
+      `  Scoring: ${coverage.scoring.status}` +
+        (coverage.scoring.suppressedRules.length > 0
+          ? ` — suppressed: ${coverage.scoring.suppressedRules.join(', ')}`
+          : ''),
+    );
+  } else {
+    console.log(
+      'Source coverage: NOT COMPUTED — run_summary.json has no sourceCoverage; run `bun run audit:refresh`',
+    );
+  }
   console.log('');
+  const feedByDirectory: Record<string, string> = {
+    gslive: 'gsLive.bets',
+    ppm: 'gsBuilder.bets',
+    fantasy402: 'fantasy402.live',
+  };
   for (const row of [...output.intake, output.reports]) {
-    const status = !row.exists ? 'MISSING' : row.stale ? 'STALE' : 'OK';
+    const feedId = feedByDirectory[row.id];
+    const feed = feedId && coverage ? coverage.feeds.find((f) => f.id === feedId) : undefined;
+    // Directory file-scan staleness is debug info only; status comes from source coverage.
+    const status = feed ? feed.status.toUpperCase() : !row.exists ? 'MISSING' : 'LISTED';
     console.log(
       `  [${status.padEnd(7)}] ${row.label.padEnd(24)} ` +
         `${String(row.fileCount).padStart(5)} files  ${formatBytes(row.totalBytes).padStart(9)}  ` +
-        `age ${formatAge(row.ageSec).padStart(6)}  ${row.newestFile ?? '-'}`,
+        `scan age ${formatAge(row.ageSec).padStart(6)}  ${row.newestFile ?? '-'}`,
     );
   }
   if (output.sessions) {
@@ -191,7 +252,8 @@ if (import.meta.main) {
         printTextReport(output);
       }
 
-      if (!output.reports.exists || !output.freshness.coherent) {
+      // Source coverage is the freshness authority; artifact mtime coherence is debug only.
+      if (!output.reports.exists || output.sourceCoverage?.status !== 'fresh') {
         process.exitCode = 1;
       } else {
         process.exitCode = 0;

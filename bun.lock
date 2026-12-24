@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "securereview-bot",
+      "name": "@brendadeeznuts1111/securereview-audit",
       "devDependencies": {
         "@types/bun": "1.5.0",
         "fast-check": "5.0.1",

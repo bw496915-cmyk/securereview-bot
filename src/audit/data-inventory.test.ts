@@ -247,14 +247,18 @@ describe('data-inventory', () => {
       });
 
       // Artifact mtimes are coherent (all rewritten together), but source coverage is stale.
+      expect(report.schemaVersion).toBe(1);
       expect(report.artifactCoherence.coherent).toBe(true);
       expect(report.freshness.coherent).toBe(true);
+      expect(report.sourceCoverage?.schemaVersion).toBe(1);
       expect(report.sourceCoverage?.status).toBe('stale');
       const gsFeed = report.sourceCoverage?.feeds.find((f) => f.id === 'gsLive.bets');
+      expect(report.sourceCoverage?.feedMap.gslive).toBe(gsFeed);
+      expect(report.sourceCoverage?.feedMap['gsLive.bets']).toBe(gsFeed);
       expect(gsFeed).toMatchObject({
         status: 'stale',
         latestRecordAt: '2026-12-22T01:58:30.000Z',
-        coverageSource: 'gsLive.bets.maxLogTime',
+        coverageSource: 'gslive.bets.logTime',
         staleThresholdHours: 6,
       });
       expect(gsFeed?.windowTo).toBe('2026-12-22T01:58:30.000Z');

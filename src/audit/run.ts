@@ -283,6 +283,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
   ]);
   const coverageBase = buildSourceCoverage({
     reportWindow: windowTimes,
+    clvMatchedLegs: clvReport.summary.matchedLegs,
     gsLive: {
       logTimes: loaded.rawBets.map((bet) => bet.logTime),
       priceSnapshots: loaded.priceSnapshots.length,

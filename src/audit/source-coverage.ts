@@ -1,19 +1,40 @@
+import { isPlainRecord } from '../core/coerce.ts';
 import type { HarvestProfile } from './profiling-data.ts';
 
 export type SourceCoverageStatus = 'fresh' | 'stale' | 'missing';
 
+export const SOURCE_COVERAGE_SCHEMA_VERSION = 1 as const;
+export type SourceCoverageSchemaVersion = typeof SOURCE_COVERAGE_SCHEMA_VERSION;
+
+export type CanonicalFeedKey =
+  'gslive' | 'ppm' | 'customerPatterns' | 'customerProfiles' | 'fantasy402' | 'wagersByState';
+export type StreamCapabilityKey =
+  'priceSnapshots' | 'eventLogs' | 'betLogs' | 'activityLogs' | 'systemPlayers' | 'collectorBundle';
+export type SourceCoverageFeedKey = CanonicalFeedKey | 'clv' | `stream.${StreamCapabilityKey}`;
+
+export interface SourceWindow {
+  readonly from: string | null;
+  readonly to: string | null;
+}
+
 export interface SourceCoverageFeed {
+  /** Legacy feed id retained for existing readers; canonical key is in `feedKey`/`feedMap`. */
   readonly id: string;
+  readonly feedKey: SourceCoverageFeedKey;
   readonly label: string;
   readonly status: SourceCoverageStatus;
-  /** Actual max record timestamp (or generated timestamp) — never a file mtime. */
+  /** Actual max record timestamp (or generated timestamp) - never a file mtime. */
   readonly latestRecordAt: string | null;
   readonly ageHours: number | null;
   readonly staleThresholdHours: number;
   /** Debug-only: when the local artifact was last written/rebuilt. */
   readonly artifactMtime: string | null;
-  /** Where the timestamp came from, e.g. `gsLive.bets.maxLogTime`. */
+  /** Where the timestamp came from, e.g. `gslive.bets.logTime`. */
   readonly coverageSource: string;
+  /** Raw upstream timestamp field used for `latestRecordAt` ('' for capability-only entries). */
+  readonly recordTimeField: string;
+  /** Canonical window object; `windowFrom`/`windowTo` remain as legacy aliases. */
+  readonly sourceWindow: SourceWindow;
   readonly windowFrom: string | null;
   readonly windowTo: string | null;
   /** Whether the source actually reaches the report window end (null when not computable). */
@@ -62,6 +83,22 @@ export interface SourceCoverageClv {
   readonly message: string;
 }
 
+/** Canonical CLV capability entry; keeps the legacy fields as aliases. */
+export interface SourceCoverageClvCapability extends SourceCoverageClv {
+  readonly reason: string;
+  readonly matchedLegs: number | null;
+}
+
+export interface SourceCoverageStreamCapability {
+  readonly present: boolean;
+  readonly rowCount: number;
+}
+
+export interface SourceCoverageCapabilities {
+  readonly clv: SourceCoverageClvCapability;
+  readonly streams: Readonly<Record<StreamCapabilityKey, SourceCoverageStreamCapability>>;
+}
+
 export interface SourceCoverageScoring {
   readonly status: 'allowed' | 'suppressed';
   readonly suppressedRules: string[];
@@ -69,16 +106,23 @@ export interface SourceCoverageScoring {
 }
 
 export interface SourceCoverageReport {
+  readonly schemaVersion: SourceCoverageSchemaVersion;
   readonly generatedAt: string;
   readonly status: SourceCoverageStatus;
+  /** Legacy array (also contains capability-only compatibility entries for one release). */
   readonly feeds: SourceCoverageFeed[];
+  /** Schema v1 canonical feed map keyed by canonical key + legacy aliases. */
+  readonly feedMap: Readonly<Record<string, SourceCoverageFeed>>;
+  readonly capabilities: SourceCoverageCapabilities;
   readonly freshFeeds: string[];
   readonly staleFeeds: string[];
   readonly missingFeeds: string[];
   readonly profiles: ProfileFillCoverage;
+  /** @deprecated read `capabilities.streams`; retained as an alias for existing readers. */
   readonly missingStreams: MissingStreamsCoverage;
-  readonly clv: SourceCoverageClv;
-  readonly reportWindow: { readonly from: string | null; readonly to: string | null };
+  /** @deprecated read `capabilities.clv`; retained as an alias for existing readers. */
+  readonly clv: SourceCoverageClvCapability;
+  readonly reportWindow: SourceWindow;
   readonly sourceWindowShortfalls: string[];
   readonly scoring: SourceCoverageScoring;
   readonly warnings: string[];
@@ -94,6 +138,8 @@ export interface SourceCoveragePresenceRow {
 export interface SourceCoverageInput {
   nowMs?: number;
   reportWindow?: { from?: string | null; to?: string | null };
+  /** Optional matched-leg count to expose in capabilities.clv. */
+  clvMatchedLegs?: number | null;
   gsLive?: {
     logTimes: readonly unknown[];
     priceSnapshots: number;
@@ -290,17 +336,28 @@ export function computeProfileFillCoverage(
 
 interface FeedSeed {
   id: string;
+  feedKey: SourceCoverageFeedKey;
   label: string;
   minMs: number | null;
   maxMs: number | null;
   thresholdHours: number;
   coverageSource: string;
+  recordTimeField?: string;
   artifactMtime?: string | null;
   windowFrom?: string | null;
   windowTo?: string | null;
   detail: string;
   presentOverride?: boolean;
 }
+
+export const SOURCE_COVERAGE_FEED_ALIASES: Readonly<Record<CanonicalFeedKey, readonly string[]>> = {
+  gslive: ['gslive', 'gsLive.bets'],
+  ppm: ['ppm', 'gsBuilder.bets'],
+  customerPatterns: ['customerPatterns', 'customer-patterns'],
+  customerProfiles: ['customerProfiles', 'customer-profiles'],
+  fantasy402: ['fantasy402', 'fantasy402.live'],
+  wagersByState: ['wagersByState', 'wagers-by-state'],
+};
 
 function buildFeeds(
   seeds: readonly FeedSeed[],
@@ -321,8 +378,11 @@ function buildFeeds(
       reportToMs === null || maxMs === null
         ? null
         : maxMs >= reportToMs - REPORT_WINDOW_TOLERANCE_MS;
+    const windowFrom = seed.windowFrom ?? isoOrNull(seed.minMs);
+    const windowTo = seed.windowTo ?? isoOrNull(maxMs);
     return {
       id: seed.id,
+      feedKey: seed.feedKey,
       label: seed.label,
       status,
       latestRecordAt: isoOrNull(maxMs),
@@ -330,12 +390,28 @@ function buildFeeds(
       staleThresholdHours: seed.thresholdHours,
       artifactMtime: seed.artifactMtime ?? null,
       coverageSource: seed.coverageSource,
-      windowFrom: seed.windowFrom ?? isoOrNull(seed.minMs),
-      windowTo: seed.windowTo ?? isoOrNull(maxMs),
+      recordTimeField: seed.recordTimeField ?? '',
+      sourceWindow: { from: windowFrom, to: windowTo },
+      windowFrom,
+      windowTo,
       coversReportWindow,
       detail: seed.detail,
     };
   });
+}
+
+function buildCanonicalFeedMap(
+  feeds: readonly SourceCoverageFeed[],
+): Readonly<Record<string, SourceCoverageFeed>> {
+  const map: Record<string, SourceCoverageFeed> = {};
+  for (const feed of feeds) {
+    const canonical = feed.feedKey;
+    if (!Object.hasOwn(SOURCE_COVERAGE_FEED_ALIASES, canonical)) continue;
+    const keys = SOURCE_COVERAGE_FEED_ALIASES[canonical as CanonicalFeedKey];
+    for (const key of keys) map[key] = feed;
+    if (!map[feed.id]) map[feed.id] = feed;
+  }
+  return map;
 }
 
 function formatAge(feed: SourceCoverageFeed): string {
@@ -493,6 +569,15 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
   const systemPlayers = Math.max(0, Math.floor(gsLive?.systemPlayers ?? 0));
   const collectorBundle = Math.max(0, Math.floor(gsLive?.collectorBundles ?? 0));
 
+  const streamsCapabilities: Readonly<Record<StreamCapabilityKey, SourceCoverageStreamCapability>> =
+    {
+      priceSnapshots: { present: priceSnapshots > 0, rowCount: priceSnapshots },
+      eventLogs: { present: eventLogs > 0, rowCount: eventLogs },
+      betLogs: { present: betLogs > 0, rowCount: betLogs },
+      activityLogs: { present: activityLogs > 0, rowCount: activityLogs },
+      systemPlayers: { present: systemPlayers > 0, rowCount: systemPlayers },
+      collectorBundle: { present: collectorBundle > 0, rowCount: collectorBundle },
+    };
   const missingStreams: MissingStreamsCoverage = {
     priceSnapshots,
     eventLogs,
@@ -500,36 +585,35 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
     activityLogs,
     systemPlayers,
     collectorBundle,
-    missing: [
-      priceSnapshots === 0 ? 'priceSnapshots' : '',
-      eventLogs === 0 ? 'eventLogs' : '',
-      betLogs === 0 ? 'betLogs' : '',
-      activityLogs === 0 ? 'activityLogs' : '',
-      systemPlayers === 0 ? 'systemPlayers' : '',
-      collectorBundle === 0 ? 'collectorBundle' : '',
-    ].filter(Boolean),
+    missing: (Object.keys(streamsCapabilities) as StreamCapabilityKey[]).filter(
+      (key) => !streamsCapabilities[key].present,
+    ),
   };
 
   const seeds: FeedSeed[] = [];
   if (gsLive) {
     seeds.push({
       id: 'gsLive.bets',
+      feedKey: 'gslive',
       label: 'gsLive bets',
       minMs: gsLiveRange.minMs,
       maxMs: gsLiveRange.maxMs,
       thresholdHours: SOURCE_COVERAGE_THRESHOLDS_HOURS.gsLiveBets,
-      coverageSource: 'gsLive.bets.maxLogTime',
+      coverageSource: 'gslive.bets.logTime',
+      recordTimeField: 'logTime',
       artifactMtime: gsLive.artifactMtime ?? null,
       detail: `${gsLive.logTimes.length} raw bet record(s) loaded`,
     });
   } else {
     seeds.push({
       id: 'gsLive.bets',
+      feedKey: 'gslive',
       label: 'gsLive bets',
       minMs: null,
       maxMs: null,
       thresholdHours: SOURCE_COVERAGE_THRESHOLDS_HOURS.gsLiveBets,
-      coverageSource: 'gsLive.bets.maxLogTime',
+      coverageSource: 'gslive.bets.logTime',
+      recordTimeField: 'logTime',
       detail: 'no gsLive input supplied',
       presentOverride: false,
     });
@@ -537,22 +621,26 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
   if (input.gsBuilder) {
     seeds.push({
       id: 'gsBuilder.bets',
+      feedKey: 'ppm',
       label: 'gsBuilder / PPM bets',
       minMs: gsBuilderRange.minMs,
       maxMs: gsBuilderRange.maxMs,
       thresholdHours: SOURCE_COVERAGE_THRESHOLDS_HOURS.gsBuilderBets,
-      coverageSource: 'PPM.bet-report.maxTimestamp',
+      coverageSource: 'ppm.bet-report.betTime',
+      recordTimeField: 'betTime',
       artifactMtime: input.gsBuilder.artifactMtime ?? null,
       detail: `${input.gsBuilder.betTimes.length} PPM leg(s) loaded`,
     });
   } else {
     seeds.push({
       id: 'gsBuilder.bets',
+      feedKey: 'ppm',
       label: 'gsBuilder / PPM bets',
       minMs: null,
       maxMs: null,
       thresholdHours: SOURCE_COVERAGE_THRESHOLDS_HOURS.gsBuilderBets,
-      coverageSource: 'PPM.bet-report.maxTimestamp',
+      coverageSource: 'ppm.bet-report.betTime',
+      recordTimeField: 'betTime',
       artifactMtime: null,
       detail: 'no gsBuilder input supplied',
       presentOverride: false,
@@ -560,11 +648,13 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
   }
   seeds.push({
     id: 'customerPatterns',
+    feedKey: 'customerPatterns',
     label: 'customer-patterns',
     minMs: cpWindowFromMs,
     maxMs: cpMs,
     thresholdHours: SOURCE_COVERAGE_THRESHOLDS_HOURS.customerPatterns,
-    coverageSource: 'customerPatterns.generatedAt',
+    coverageSource: 'customerPatterns.json.generatedAt',
+    recordTimeField: 'generatedAt',
     artifactMtime: input.customerPatterns?.artifactMtime ?? null,
     windowFrom: isoOrNull(cpWindowFromMs),
     windowTo: isoOrNull(cpMs),
@@ -575,11 +665,13 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
   });
   seeds.push({
     id: 'customerProfiles',
+    feedKey: 'customerProfiles',
     label: 'customer-profiles',
     minMs: null,
     maxMs: profilesMs,
     thresholdHours: SOURCE_COVERAGE_THRESHOLDS_HOURS.customerProfiles,
-    coverageSource: 'customerProfiles.generatedAt',
+    coverageSource: 'customerProfiles.harvest.generatedAt',
+    recordTimeField: 'generatedAt',
     artifactMtime: input.customerProfiles?.artifactMtime ?? null,
     detail: input.customerProfiles
       ? `generated ${isoOrNull(profilesMs) ?? 'unknown'} · profile book (sparse; see profiles fill)`
@@ -588,11 +680,13 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
   });
   seeds.push({
     id: 'fantasy402.live',
+    feedKey: 'fantasy402',
     label: 'Fantasy402 live ticker',
     minMs: null,
     maxMs: f402Ms,
     thresholdHours: SOURCE_COVERAGE_THRESHOLDS_HOURS.fantasy402Live,
-    coverageSource: 'fantasy402.asOf',
+    coverageSource: 'fantasy402.bundle.asOf',
+    recordTimeField: 'asOf',
     artifactMtime: input.fantasy402?.artifactMtime ?? null,
     windowFrom: input.fantasy402?.windowFrom ?? null,
     windowTo: input.fantasy402?.windowTo ?? null,
@@ -604,11 +698,13 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
   });
   seeds.push({
     id: 'wagersByState',
+    feedKey: 'wagersByState',
     label: 'wagers-by-state (R2)',
     minMs: null,
     maxMs: wbsMs,
     thresholdHours: SOURCE_COVERAGE_THRESHOLDS_HOURS.wagersByState,
-    coverageSource: 'wagersByState.capturedAt',
+    coverageSource: 'wagersByState.json.capturedAt',
+    recordTimeField: 'capturedAt',
     artifactMtime: input.wagersByState?.artifactMtime ?? null,
     windowFrom: input.wagersByState?.windowFrom ?? null,
     windowTo: input.wagersByState?.windowTo ?? null,
@@ -620,6 +716,7 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
   seeds.push(
     {
       id: 'clv',
+      feedKey: 'clv',
       label: 'CLV price snapshots / event logs',
       minMs: null,
       maxMs: null,
@@ -630,6 +727,7 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
     },
     {
       id: 'stream.priceSnapshots',
+      feedKey: 'stream.priceSnapshots',
       label: 'gsLive price snapshots',
       minMs: null,
       maxMs: null,
@@ -640,6 +738,7 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
     },
     {
       id: 'stream.eventLogs',
+      feedKey: 'stream.eventLogs',
       label: 'gsLive event logs',
       minMs: null,
       maxMs: null,
@@ -650,6 +749,7 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
     },
     {
       id: 'stream.betLogs',
+      feedKey: 'stream.betLogs',
       label: 'gsLive betLogs',
       minMs: null,
       maxMs: null,
@@ -660,6 +760,7 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
     },
     {
       id: 'stream.activityLogs',
+      feedKey: 'stream.activityLogs',
       label: 'gsLive activityLog',
       minMs: null,
       maxMs: null,
@@ -670,6 +771,7 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
     },
     {
       id: 'stream.systemPlayers',
+      feedKey: 'stream.systemPlayers',
       label: 'gsLive systemPlayers',
       minMs: null,
       maxMs: null,
@@ -680,6 +782,7 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
     },
     {
       id: 'stream.collectorBundle',
+      feedKey: 'stream.collectorBundle',
       label: 'gsLive collector bundle',
       minMs: null,
       maxMs: null,
@@ -691,7 +794,8 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
   );
 
   const feeds = buildFeeds(seeds, nowMs, reportToMs);
-  const coreIds = new Set([
+  const feedMap = buildCanonicalFeedMap(feeds);
+  const coreIds = new Set<string>([
     'gsLive.bets',
     'gsBuilder.bets',
     'customerPatterns',
@@ -704,12 +808,16 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
   const shortfalls = feeds
     .filter((f) => f.coversReportWindow === false)
     .map((f) => f.id)
-    .filter((id) => coreIds.has(id) || id === 'clv');
+    .filter((id) => coreIds.has(id));
 
   const profilesSource = input.harvestRows ?? input.customerProfiles?.rows ?? [];
   const profiles = computeProfileFillCoverage(input.auditRows ?? [], profilesSource);
+  const matchedLegs =
+    typeof input.clvMatchedLegs === 'number' && Number.isFinite(input.clvMatchedLegs)
+      ? input.clvMatchedLegs
+      : null;
 
-  const clv: SourceCoverageClv =
+  const clv: SourceCoverageClvCapability =
     priceSnapshots > 0 || eventLogs > 0
       ? {
           status: 'fresh',
@@ -717,6 +825,8 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
           priceSnapshots,
           eventLogs,
           message: `priceSnapshots=${priceSnapshots}, eventLogs=${eventLogs}`,
+          reason: `priceSnapshots=${priceSnapshots}, eventLogs=${eventLogs}`,
+          matchedLegs,
         }
       : {
           status: 'missing',
@@ -724,20 +834,26 @@ export function buildSourceCoverage(input: SourceCoverageInput): SourceCoverageR
           priceSnapshots: 0,
           eventLogs: 0,
           message: 'no price snapshots / event logs',
+          reason: 'no price snapshots / event logs',
+          matchedLegs,
         };
+  const capabilities: SourceCoverageCapabilities = { clv, streams: streamsCapabilities };
 
   const scoring = computeScoring({ feeds, clv, shortfalls, reportWindow, profiles });
 
-  const freshFeeds = feeds.filter((f) => f.status === 'fresh').map((f) => f.id);
-  const staleFeeds = feeds.filter((f) => f.status === 'stale').map((f) => f.id);
-  const missingFeeds = feeds.filter((f) => f.status === 'missing').map((f) => f.id);
+  const freshFeeds = core.filter((f) => f.status === 'fresh').map((f) => f.id);
+  const staleFeeds = core.filter((f) => f.status === 'stale').map((f) => f.id);
+  const missingFeeds = core.filter((f) => f.status === 'missing').map((f) => f.id);
 
   const warnings = buildWarnings(feeds, profiles, clv, missingStreams, shortfalls);
 
   return {
+    schemaVersion: SOURCE_COVERAGE_SCHEMA_VERSION,
     generatedAt: new Date(nowMs).toISOString(),
     status,
     feeds,
+    feedMap,
+    capabilities,
     freshFeeds,
     staleFeeds,
     missingFeeds,
@@ -780,5 +896,189 @@ export function getSourceCoverageStatus(
   report: SourceCoverageReport,
   feedId: string,
 ): SourceCoverageStatus {
-  return report.feeds.find((f) => f.id === feedId)?.status ?? 'missing';
+  return (
+    report.feedMap?.[feedId]?.status ??
+    report.feeds.find((f) => f.id === feedId || f.feedKey === feedId)?.status ??
+    'missing'
+  );
+}
+
+const STREAM_CAPABILITY_KEYS: readonly StreamCapabilityKey[] = [
+  'priceSnapshots',
+  'eventLogs',
+  'betLogs',
+  'activityLogs',
+  'systemPlayers',
+  'collectorBundle',
+];
+
+function stringArray(value: unknown, fallback: readonly string[] = []): string[] {
+  if (!Array.isArray(value)) return [...fallback];
+  return value.filter((item): item is string => typeof item === 'string');
+}
+
+function inferFeedKey(id: string): SourceCoverageFeedKey {
+  if (id === 'gsLive.bets') return 'gslive';
+  if (id === 'gsBuilder.bets') return 'ppm';
+  if (id === 'customerPatterns') return 'customerPatterns';
+  if (id === 'customerProfiles') return 'customerProfiles';
+  if (id === 'fantasy402.live') return 'fantasy402';
+  if (id === 'wagersByState') return 'wagersByState';
+  if (id === 'clv') return 'clv';
+  if (id.startsWith('stream.')) return id as SourceCoverageFeedKey;
+  return 'clv';
+}
+
+function defaultRecordTimeField(feedKey: SourceCoverageFeedKey): string {
+  switch (feedKey) {
+    case 'gslive':
+      return 'logTime';
+    case 'ppm':
+      return 'betTime';
+    case 'customerPatterns':
+    case 'customerProfiles':
+      return 'generatedAt';
+    case 'fantasy402':
+      return 'asOf';
+    case 'wagersByState':
+      return 'capturedAt';
+    default:
+      return '';
+  }
+}
+
+function normalizeSourceWindow(raw: Record<string, unknown>): SourceWindow {
+  const existing = raw.sourceWindow;
+  if (isPlainRecord(existing)) {
+    const from = typeof existing.from === 'string' ? existing.from : null;
+    const to = typeof existing.to === 'string' ? existing.to : null;
+    return { from, to };
+  }
+  return {
+    from: typeof raw.windowFrom === 'string' ? raw.windowFrom : null,
+    to: typeof raw.windowTo === 'string' ? raw.windowTo : null,
+  };
+}
+
+/** Reads either a schema-v1 report or a legacy sourceCoverage snapshot and emits the v1 shape. */
+export function normalizeSourceCoverageReport(raw: unknown): SourceCoverageReport | null {
+  if (!isPlainRecord(raw) || !Array.isArray(raw.feeds)) return null;
+  const feeds: SourceCoverageFeed[] = [];
+  for (const item of raw.feeds) {
+    if (!isPlainRecord(item)) continue;
+    const id = typeof item.id === 'string' ? item.id : '';
+    if (!id) continue;
+    const feedKey =
+      typeof item.feedKey === 'string' ? (item.feedKey as SourceCoverageFeedKey) : inferFeedKey(id);
+    const sourceWindow = normalizeSourceWindow(item);
+    const legacy = item as unknown as SourceCoverageFeed;
+    feeds.push({
+      ...legacy,
+      id,
+      feedKey,
+      recordTimeField:
+        typeof item.recordTimeField === 'string'
+          ? item.recordTimeField
+          : defaultRecordTimeField(feedKey),
+      sourceWindow,
+      windowFrom: typeof item.windowFrom === 'string' ? item.windowFrom : sourceWindow.from,
+      windowTo: typeof item.windowTo === 'string' ? item.windowTo : sourceWindow.to,
+    });
+  }
+  const feedMap = buildCanonicalFeedMap(feeds);
+  const core = feeds.filter(
+    (feed) => feed.feedKey !== 'clv' && !feed.feedKey.startsWith('stream.'),
+  );
+  const rawCapabilities = isPlainRecord(raw.capabilities) ? raw.capabilities : null;
+  const rawClv = isPlainRecord(rawCapabilities?.clv)
+    ? rawCapabilities.clv
+    : isPlainRecord(raw.clv)
+      ? raw.clv
+      : {};
+  const clvAvailable = rawClv.available === true;
+  const rawClvStatus = rawClv.status;
+  const clvStatus: SourceCoverageStatus =
+    rawClvStatus === 'fresh' || rawClvStatus === 'stale' || rawClvStatus === 'missing'
+      ? rawClvStatus
+      : clvAvailable
+        ? 'fresh'
+        : 'missing';
+  const legacyClv = {
+    status: clvStatus,
+    available: clvAvailable,
+    priceSnapshots: typeof rawClv.priceSnapshots === 'number' ? rawClv.priceSnapshots : 0,
+    eventLogs: typeof rawClv.eventLogs === 'number' ? rawClv.eventLogs : 0,
+    message:
+      typeof rawClv.message === 'string'
+        ? rawClv.message
+        : clvAvailable
+          ? 'price snapshots / event logs available'
+          : 'no price snapshots / event logs',
+  };
+  const matchedLegs =
+    typeof rawClv.matchedLegs === 'number' && Number.isFinite(rawClv.matchedLegs)
+      ? rawClv.matchedLegs
+      : null;
+  const reason = typeof rawClv.reason === 'string' ? rawClv.reason : legacyClv.message;
+  const clv: SourceCoverageClvCapability = { ...legacyClv, reason, matchedLegs };
+
+  const rawStreams = isPlainRecord(rawCapabilities?.streams) ? rawCapabilities.streams : null;
+  const rawMissingStreams = isPlainRecord(raw.missingStreams) ? raw.missingStreams : null;
+  const streams = Object.fromEntries(
+    STREAM_CAPABILITY_KEYS.map((key) => {
+      const cap = isPlainRecord(rawStreams?.[key]) ? rawStreams[key] : null;
+      if (cap) {
+        const present = cap.present === true;
+        const rowCount =
+          typeof cap.rowCount === 'number' && Number.isFinite(cap.rowCount)
+            ? Math.max(0, Math.floor(cap.rowCount))
+            : 0;
+        return [key, { present, rowCount }];
+      }
+      const rowCount = typeof rawMissingStreams?.[key] === 'number' ? rawMissingStreams[key] : 0;
+      return [key, { present: rowCount > 0, rowCount }];
+    }),
+  ) as Record<StreamCapabilityKey, SourceCoverageStreamCapability>;
+  const missingStreams: MissingStreamsCoverage = {
+    priceSnapshots: streams.priceSnapshots.rowCount,
+    eventLogs: streams.eventLogs.rowCount,
+    betLogs: streams.betLogs.rowCount,
+    activityLogs: streams.activityLogs.rowCount,
+    systemPlayers: streams.systemPlayers.rowCount,
+    collectorBundle: streams.collectorBundle.rowCount,
+    missing: STREAM_CAPABILITY_KEYS.filter((key) => !streams[key].present),
+  };
+  const report = raw as unknown as Partial<SourceCoverageReport> & Record<string, unknown>;
+  const derivedFresh = core.filter((f) => f.status === 'fresh').map((f) => f.id);
+  const derivedStale = core.filter((f) => f.status === 'stale').map((f) => f.id);
+  const derivedMissing = core.filter((f) => f.status === 'missing').map((f) => f.id);
+  const reportWindow = isPlainRecord(raw.reportWindow)
+    ? {
+        from: typeof raw.reportWindow.from === 'string' ? raw.reportWindow.from : null,
+        to: typeof raw.reportWindow.to === 'string' ? raw.reportWindow.to : null,
+      }
+    : { from: null, to: null };
+  return {
+    ...(report as SourceCoverageReport),
+    schemaVersion: SOURCE_COVERAGE_SCHEMA_VERSION,
+    generatedAt: typeof raw.generatedAt === 'string' ? raw.generatedAt : new Date(0).toISOString(),
+    status: report.status ?? worstStatus(core.map((f) => f.status)),
+    feeds,
+    feedMap,
+    capabilities: { clv, streams },
+    freshFeeds: stringArray(raw.freshFeeds, derivedFresh),
+    staleFeeds: stringArray(raw.staleFeeds, derivedStale),
+    missingFeeds: stringArray(raw.missingFeeds, derivedMissing),
+    profiles: isPlainRecord(raw.profiles)
+      ? (raw.profiles as unknown as ProfileFillCoverage)
+      : emptyProfileCoverage(),
+    missingStreams,
+    clv,
+    reportWindow,
+    sourceWindowShortfalls: stringArray(raw.sourceWindowShortfalls),
+    scoring: isPlainRecord(raw.scoring)
+      ? (raw.scoring as unknown as SourceCoverageScoring)
+      : { status: 'allowed', suppressedRules: [], reasons: [] },
+    warnings: stringArray(raw.warnings),
+  };
 }
