@@ -354,6 +354,8 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     gsBetlog: new Map(betlogMetaReport.players.map((p) => [p.playerId.toUpperCase(), p])),
     gsPatterns: new Map(playerPatterns.map((p) => [p.playerId.toUpperCase(), p])),
     gsBuilderPlayers: new Map((ppmReport?.players ?? []).map((p) => [p.playerId.toUpperCase(), p])),
+    gsOpenBets: betlogMetaReport.openBetsExposure?.byPlayer,
+    gsBettorCrossCheck: betlogMetaReport.bettorCrossCheck?.byPlayer,
     coverageGate,
   });
   const sourceCoverage = withProfileCoverage(

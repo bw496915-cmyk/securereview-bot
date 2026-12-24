@@ -35,6 +35,7 @@ import type {
   MicrostructureReport,
   PlayerMicrostructureRow,
 } from './microstructure.ts';
+import type { BettorPnlCrossCheckRow, EvPlayerDeltaRow } from './mt-reports.ts';
 import type {
   PatternArchetypeRow,
   PatternCatalogRow,
@@ -663,6 +664,12 @@ const PLAYER_BETLOG_META_COLUMNS: readonly (keyof PlayerBetlogMetaRow)[] = [
   'ppmProfit',
   'ppmEvSum',
   'combinedProfit',
+  'openRiskUsd',
+  'openToWinUsd',
+  'openWagerCount',
+  'platformEvUsd',
+  'evDeltaUsd',
+  'bettorProfitDeltaUsd',
 ];
 
 const PROFILE_TEMPLATE_COLUMNS: readonly (keyof ProfileTemplateAuditRow)[] = [
@@ -700,6 +707,35 @@ const BETLOG_SPECIAL_SLICE_COLUMNS: readonly (keyof BetlogSpecialSliceRow)[] = [
   'avgDelaySec',
   'avgOfferedLimit',
   'notes',
+];
+
+const EV_PLAYER_DELTA_COLUMNS: readonly (keyof EvPlayerDeltaRow)[] = [
+  'playerId',
+  'agent',
+  'status',
+  'platformEvUsd',
+  'localGsLiveEvUsd',
+  'localPpmEvUsd',
+  'localCombinedEvUsd',
+  'evDeltaUsd',
+  'absEvDeltaUsd',
+  'toleranceUsd',
+  'platformRiskUsd',
+  'platformProfitUsd',
+  'platformWagerCount',
+];
+
+const BETTOR_PNL_CROSSCHECK_COLUMNS: readonly (keyof BettorPnlCrossCheckRow)[] = [
+  'playerId',
+  'agent',
+  'status',
+  'platformHouseProfitUsd',
+  'localHouseProfitUsd',
+  'profitDeltaUsd',
+  'toleranceUsd',
+  'platformRiskUsd',
+  'localRiskUsd',
+  'platformWagerCount',
 ];
 
 const DEEP_AUDIT_EVENT_COLUMNS: readonly (keyof DeepAuditLogEventRow)[] = [
@@ -2057,6 +2093,23 @@ export async function writeAuditOutputs(outputs: AuditOutputs): Promise<void> {
             join(summary.outDir, 'betlog_meta_summary.json'),
             JSON.stringify(betlogMetaReport.summary, null, 2) + '\n',
           ),
+          ...(betlogMetaReport.evReconciliation &&
+          betlogMetaReport.evReconciliation.playerDeltas.length > 0
+            ? [
+                writeTextAtomic(
+                  join(summary.outDir, 'ev_report_reconciliation.csv'),
+                  toCsv(EV_PLAYER_DELTA_COLUMNS, betlogMetaReport.evReconciliation.playerDeltas),
+                ),
+              ]
+            : []),
+          ...(betlogMetaReport.bettorCrossCheck && betlogMetaReport.bettorCrossCheck.rows.length > 0
+            ? [
+                writeTextAtomic(
+                  join(summary.outDir, 'bettor_pnl_crosscheck.csv'),
+                  toCsv(BETTOR_PNL_CROSSCHECK_COLUMNS, betlogMetaReport.bettorCrossCheck.rows),
+                ),
+              ]
+            : []),
         ]
       : []),
     writeTextAtomic(

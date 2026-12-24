@@ -3,6 +3,14 @@ import type { LinkageReport } from './linkage.ts';
 import type { LoadedInput } from './load.ts';
 import { round, safeDivide } from './math.ts';
 import type { MicrostructureReport, PlayerMicrostructureRow } from './microstructure.ts';
+import {
+  type BettorPnlCrossCheckReport,
+  buildBettorPnlCrossCheck,
+  buildEvReportReconciliation,
+  type EvReconciliationReport,
+  normalizeOpenBetRows,
+  type OpenBetsExposureReport,
+} from './mt-reports.ts';
 import type { PpmPlayerScoreRow, PpmReport } from './ppm.ts';
 import { isScorableTicket } from './scoring.ts';
 import { evaluateLocalBotSignals, type LocalBotDetectorBetRow } from './system-players.ts';
@@ -55,6 +63,12 @@ export interface PlayerBetlogMetaRow {
   ppmProfit: number;
   ppmEvSum: number;
   combinedProfit: number;
+  openRiskUsd?: number;
+  openToWinUsd?: number;
+  openWagerCount?: number;
+  platformEvUsd?: number;
+  evDeltaUsd?: number;
+  bettorProfitDeltaUsd?: number;
 }
 
 export interface ProfileTemplateAuditRow {
@@ -175,7 +189,12 @@ export interface PullDiagnosticsSummary {
   activityLogRowsLoaded: number;
   systemPlayersLoaded: number;
   openBetsLoaded: number;
+  openBetRiskUsd?: number;
+  openBetToWinUsd?: number;
+  bettorReportRowsLoaded?: number;
   evReportRowsLoaded: number;
+  evDeltaPlayers?: number;
+  bettorMismatchPlayers?: number;
   distinctProfiles: number;
   customPlayerProfiles: number;
   profileSwitchPlayers: number;
@@ -201,6 +220,9 @@ export interface BetlogMetaReport {
   deepEvents: DeepAuditLogEventRow[];
   asymmetries: CrossPlatformProfileAsymmetryRow[];
   traderActions: TraderActionRow[];
+  openBetsExposure?: OpenBetsExposureReport;
+  evReconciliation?: EvReconciliationReport;
+  bettorCrossCheck?: BettorPnlCrossCheckReport;
   summary: PullDiagnosticsSummary;
 }
 
@@ -253,6 +275,9 @@ export function buildBetlogMetaReport(
 ): BetlogMetaReport {
   const ppmByPlayer = new Map<string, PpmPlayerScoreRow>(
     (ppmReport?.players ?? []).map((p) => [p.playerId, p]),
+  );
+  const ppmByUpper = new Map<string, PpmPlayerScoreRow>(
+    (ppmReport?.players ?? []).map((p) => [p.playerId.trim().toUpperCase(), p]),
   );
   const microByPlayer = new Map<string, PlayerMicrostructureRow>(
     (microstructureReport?.players ?? []).map((m) => [m.playerId, m]),
@@ -769,6 +794,17 @@ export function buildBetlogMetaReport(
   }
 
   // Build PlayerBetlogMetaRow list + detect mid-window profile switches & bot-delay increases
+  const openBetsExposure = normalizeOpenBetRows(loaded.openBets);
+  const evReconciliation = buildEvReportReconciliation({
+    usersEv: loaded.usersEvReport,
+    eventsEv: loaded.eventsEvReport,
+    summaryEv: loaded.summaryEvReport,
+    rawBets: loaded.rawBets,
+    ppmPlayers: ppmReport?.players ?? [],
+    gsLivePlayers: playerScores,
+  });
+  const bettorCrossCheck = buildBettorPnlCrossCheck(loaded.bettorReport, byPlayer);
+
   const players: PlayerBetlogMetaRow[] = [];
   let customPlayerProfilesCount = 0;
   let profileSwitchPlayersCount = 0;
@@ -885,6 +921,41 @@ export function buildBetlogMetaReport(
     const ppmEvSum = ppmRow?.evSum ?? 0;
     const combinedProfit = acc.profit + ppmProfit;
     const upperPid = acc.playerId.toUpperCase();
+    const openExp = openBetsExposure.byPlayer.get(upperPid);
+    const evRow = evReconciliation.byPlayer.get(upperPid);
+    const bettorRow = bettorCrossCheck.byPlayer.get(upperPid);
+    const isFlaggedOrSharp =
+      severity !== 'none' ||
+      ringClusterId !== '' ||
+      (ppmRow !== undefined && ppmRow.severity !== 'none');
+    const isUnthrottled =
+      throttleStatus === 'standard_5s' || throttleStatus === 'unthrottled_sharp';
+    if (
+      openExp &&
+      (openExp.openRiskUsd >= 500 || openExp.openToWinUsd >= 1000) &&
+      isFlaggedOrSharp &&
+      isUnthrottled
+    ) {
+      syntheticDeepEvents.push({
+        source: 'betRowMeta',
+        timestampIso: '',
+        eventKind: 'UNTHROTTLED_OPEN_LIABILITY',
+        playerId: acc.playerId,
+        agent: acc.agent || openExp.agent,
+        ticketId: '',
+        betId: '',
+        eventId: '',
+        actor: 'open-bets-exposure',
+        detail:
+          `openRisk=$${round(openExp.openRiskUsd, 2)}` +
+          ` · openToWin=$${round(openExp.openToWinUsd, 2)}` +
+          ` · wagers=${openExp.wagerCount}` +
+          ` · throttle=${throttleStatus}` +
+          ` · gsLive=${severity}` +
+          ` · ppm=${ppmSeverity}` +
+          (ringClusterId ? ` · ring=${ringClusterId}` : ''),
+      });
+    }
     const localBot = localBotByPlayer.get(upperPid);
     if (!systemStatusByPlayer.has(upperPid) && localBot?.isLocalBotCandidate) {
       systemStatusByPlayer.set(
@@ -965,6 +1036,53 @@ export function buildBetlogMetaReport(
       ppmProfit: round(ppmProfit, 2),
       ppmEvSum: round(ppmEvSum, 2),
       combinedProfit: round(combinedProfit, 2),
+      ...(openExp
+        ? {
+            openRiskUsd: openExp.openRiskUsd,
+            openToWinUsd: openExp.openToWinUsd,
+            openWagerCount: openExp.wagerCount,
+          }
+        : {}),
+      ...(evRow
+        ? {
+            platformEvUsd: evRow.platformEvUsd,
+            evDeltaUsd: evRow.evDeltaUsd,
+          }
+        : {}),
+      ...(bettorRow && bettorRow.profitDeltaUsd !== null
+        ? { bettorProfitDeltaUsd: bettorRow.profitDeltaUsd }
+        : {}),
+    });
+  }
+
+  // Emit UNTHROTTLED_OPEN_LIABILITY for openBets-only players flagged low|medium|high in gsBuilder.
+  const gsLiveUpperIds = new Set([...byPlayer.keys()].map((id) => id.toUpperCase()));
+  for (const [upperPid, openExp] of openBetsExposure.byPlayer) {
+    if (gsLiveUpperIds.has(upperPid)) continue;
+    if (openExp.openRiskUsd < 500 && openExp.openToWinUsd < 1000) continue;
+    const ppmRow = ppmByUpper.get(upperPid);
+    if (
+      !ppmRow ||
+      (ppmRow.severity !== 'low' && ppmRow.severity !== 'medium' && ppmRow.severity !== 'high')
+    ) {
+      continue;
+    }
+    syntheticDeepEvents.push({
+      source: 'betRowMeta',
+      timestampIso: '',
+      eventKind: 'UNTHROTTLED_OPEN_LIABILITY',
+      playerId: openExp.playerId || ppmRow.playerId,
+      agent: openExp.agent || ppmRow.agent,
+      ticketId: '',
+      betId: '',
+      eventId: '',
+      actor: 'open-bets-exposure',
+      detail:
+        `openRisk=$${round(openExp.openRiskUsd, 2)}` +
+        ` · openToWin=$${round(openExp.openToWinUsd, 2)}` +
+        ` · wagers=${openExp.wagerCount}` +
+        ` · throttle=not_in_gslive` +
+        ` · ppm=${ppmRow.severity}`,
     });
   }
 
@@ -1547,8 +1665,13 @@ export function buildBetlogMetaReport(
     activityLogRowsLoaded: loaded.activityLog.length,
     systemPlayersLoaded: loaded.systemPlayers.length,
     openBetsLoaded: loaded.openBets.length,
+    openBetRiskUsd: openBetsExposure.totals.totalOpenRiskUsd,
+    openBetToWinUsd: openBetsExposure.totals.totalOpenToWinUsd,
+    bettorReportRowsLoaded: loaded.bettorReport.length,
     evReportRowsLoaded:
       loaded.usersEvReport.length + loaded.eventsEvReport.length + loaded.summaryEvReport.length,
+    evDeltaPlayers: evReconciliation.totals.deltaPlayers,
+    bettorMismatchPlayers: bettorCrossCheck.totals.mismatchPlayers,
     distinctProfiles: profiles.length,
     customPlayerProfiles: customPlayerProfilesCount,
     profileSwitchPlayers: profileSwitchPlayersCount,
@@ -1574,6 +1697,9 @@ export function buildBetlogMetaReport(
     deepEvents,
     asymmetries,
     traderActions,
+    openBetsExposure,
+    evReconciliation,
+    bettorCrossCheck,
     summary,
   };
 }

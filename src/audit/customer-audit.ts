@@ -106,6 +106,11 @@ export const CUSTOMER_RULE_INFO: Record<string, CustomerAuditRuleInfo> = {
     description:
       'Flagged/sharp customer on unthrottled gsLive template or >=2 cross-writer tickets into F402',
   },
+  unthrottled_open_liability: {
+    label: 'Unthrottled open liability',
+    description:
+      'Flagged/sharp customer with >=$500 open risk or >=$1,000 open to-win in gsLive openBets while unthrottled (orthogonal to settled-loss cross_domain_unthrottled)',
+  },
   f402_opposite_side_flags: {
     label: 'Opposite-side rule flag',
     description:
@@ -170,6 +175,9 @@ export type CustomerAuditRow = {
   gsRegrades: number;
   gsProfileSwitched: string;
   gsRingId: string;
+  gsOpenRiskUsd?: number;
+  gsOpenToWinUsd?: number;
+  bettorProfitDeltaUsd?: string | number;
   ppmSeverity: string;
   ppmLegs: number;
   ppmProfit: number;
@@ -228,6 +236,9 @@ export const CUSTOMER_AUDIT_COLUMNS: readonly (keyof CustomerAuditRow)[] = [
   'gsRegrades',
   'gsProfileSwitched',
   'gsRingId',
+  'gsOpenRiskUsd',
+  'gsOpenToWinUsd',
+  'bettorProfitDeltaUsd',
   'ppmSeverity',
   'ppmLegs',
   'ppmProfit',
@@ -267,6 +278,7 @@ export interface CustomerAuditSummary {
   closingLineSharpCount: number;
   ringCustomerCount: number;
   unthrottledSharpCount: number;
+  unthrottledOpenLiabilityCount?: number;
   customerPatternsGeneratedAt: string | null;
   customerPatternsUploadedAt: string | null;
   customerPatternsAgeDays: number | null;
@@ -301,6 +313,11 @@ export interface CustomerAuditBuildInput {
   gsBetlog: ReadonlyMap<string, object>;
   gsPatterns: ReadonlyMap<string, object>;
   gsBuilderPlayers: ReadonlyMap<string, object>;
+  gsOpenBets?: ReadonlyMap<
+    string,
+    { openRiskUsd: number; openToWinUsd: number; wagerCount?: number }
+  >;
+  gsBettorCrossCheck?: ReadonlyMap<string, { profitDeltaUsd: number | null; status: string }>;
   /**
    * Source-coverage gate supplied by the audit runner. Defaults to all feeds
    * fresh so direct callers/tests keep their existing semantics; the runner
@@ -846,6 +863,31 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
     registerHandle(handlesByStem, stem, rawId);
   }
 
+  const openBetsByStem = new Map<string, { openRiskUsd: number; openToWinUsd: number }>();
+  if (input.gsOpenBets) {
+    for (const [k, v] of input.gsOpenBets) {
+      const stem = baseStemOf(k);
+      if (!stem) continue;
+      const cur = openBetsByStem.get(stem) ?? { openRiskUsd: 0, openToWinUsd: 0 };
+      cur.openRiskUsd += num(v.openRiskUsd);
+      cur.openToWinUsd += num(v.openToWinUsd);
+      openBetsByStem.set(stem, cur);
+    }
+  }
+
+  const bettorDeltaByStem = new Map<string, { delta: number; hasValue: boolean }>();
+  if (input.gsBettorCrossCheck) {
+    for (const [k, v] of input.gsBettorCrossCheck) {
+      if (v.profitDeltaUsd === null || !Number.isFinite(v.profitDeltaUsd)) continue;
+      const stem = baseStemOf(k);
+      if (!stem) continue;
+      const cur = bettorDeltaByStem.get(stem) ?? { delta: 0, hasValue: false };
+      cur.delta += v.profitDeltaUsd;
+      cur.hasValue = true;
+      bettorDeltaByStem.set(stem, cur);
+    }
+  }
+
   const universe = new Set<string>([
     ...cpByStem.keys(),
     ...f402ByStem.keys(),
@@ -990,6 +1032,13 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
       );
     }
 
+    const openBetAgg = openBetsByStem.get(stem);
+    const gsOpenRiskUsd = openBetAgg ? round2(openBetAgg.openRiskUsd) : 0;
+    const gsOpenToWinUsd = openBetAgg ? round2(openBetAgg.openToWinUsd) : 0;
+    const bettorAgg = bettorDeltaByStem.get(stem);
+    const bettorProfitDeltaUsd: string | number =
+      bettorAgg && bettorAgg.hasValue ? round2(bettorAgg.delta) : '';
+
     if (
       (clvSharp ||
         (gate.gsLive && (gsSeverity === 'high' || gsSeverity === 'medium')) ||
@@ -1000,6 +1049,19 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
         'cross_domain_unthrottled',
         22,
         `Sharp/flagged with open flow (gsLive throttle=${gsThrottle || 'n/a'}, F402 cross-writer tix=${f402CrossWriter})`,
+      );
+    }
+
+    if (
+      gate.gsLive &&
+      (clvSharp || (gate.gsLive && gsFlagged) || (gate.gsBuilder && ppmFlagged)) &&
+      (gsThrottle === '' || gsThrottle === 'standard_5s' || gsThrottle === 'unthrottled_sharp') &&
+      (gsOpenRiskUsd >= 500 || gsOpenToWinUsd >= 1000)
+    ) {
+      addRule(
+        'unthrottled_open_liability',
+        14,
+        `Unthrottled open liability ($${gsOpenRiskUsd} risk / $${gsOpenToWinUsd} toWin, throttle=${gsThrottle || 'none'})`,
       );
     }
 
@@ -1105,6 +1167,9 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
       gsRegrades,
       gsProfileSwitched,
       gsRingId: gsRing,
+      gsOpenRiskUsd,
+      gsOpenToWinUsd,
+      bettorProfitDeltaUsd,
       ppmSeverity,
       ppmLegs: ppm ? num(ppm.legs) : 0,
       ppmProfit: ppm ? round2(num(ppm.profit)) : 0,
@@ -1209,6 +1274,7 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
     closingLineSharpCount: byRule.closing_line_sharp ?? 0,
     ringCustomerCount: byRule.ring_cluster_member ?? 0,
     unthrottledSharpCount: byRule.cross_domain_unthrottled ?? 0,
+    unthrottledOpenLiabilityCount: byRule.unthrottled_open_liability ?? 0,
     customerPatternsGeneratedAt: genAt,
     customerPatternsUploadedAt: upAt,
     customerPatternsAgeDays: cpAgeDays,
