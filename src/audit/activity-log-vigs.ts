@@ -177,3 +177,157 @@ export function normalizeVigValue(raw: unknown): NormalizedVigEntry {
   }
   return { blocked: false, rawValue: null, priceMetric: null };
 }
+
+export interface NormalizedVigRow {
+  readonly groupKey: string;
+  readonly cellKey: string;
+  readonly entry: NormalizedVigEntry;
+}
+
+export interface NormalizedVigsReport {
+  readonly rows: readonly NormalizedVigRow[];
+  readonly groups: readonly string[];
+  readonly totalCells: number;
+  readonly blockedCells: number;
+  readonly pricedCells: number;
+  readonly blockedReason: string | null;
+}
+
+export function emptyVigsReport(blockedReason: string | null = null): NormalizedVigsReport {
+  return {
+    rows: [],
+    groups: [],
+    totalCells: 0,
+    blockedCells: 0,
+    pricedCells: 0,
+    blockedReason,
+  };
+}
+
+const VIG_METADATA_KEYS = new Set([
+  'id',
+  'groupId',
+  'groupName',
+  'name',
+  'sport',
+  'league',
+  'market',
+  'period',
+  'updatedAt',
+]);
+
+function rowGroupKey(item: Record<string, unknown>, fallback: string): string {
+  for (const key of ['groupId', 'groupName', 'id', 'name', 'sport', 'market']) {
+    const val = item[key];
+    if (typeof val === 'string' && val.trim() !== '') return val.trim();
+    if (typeof val === 'number' && Number.isFinite(val)) return String(val);
+  }
+  return fallback;
+}
+
+function finalizeVigsReport(rows: NormalizedVigRow[]): NormalizedVigsReport {
+  const groupSet = new Set<string>();
+  let blockedCells = 0;
+  let pricedCells = 0;
+  for (const row of rows) {
+    if (row.groupKey) groupSet.add(row.groupKey);
+    if (row.entry.blocked) blockedCells += 1;
+    if (row.entry.priceMetric !== null) pricedCells += 1;
+  }
+  return {
+    rows,
+    groups: [...groupSet].sort((a, b) => a.localeCompare(b)),
+    totalCells: rows.length,
+    blockedCells,
+    pricedCells,
+    blockedReason: null,
+  };
+}
+
+function pushVigMap(
+  rows: NormalizedVigRow[],
+  groupKey: string,
+  map: Record<string, unknown>,
+  depth = 0,
+): void {
+  for (const [key, val] of Object.entries(map)) {
+    if (val === null || val === undefined || val === '') continue;
+    if (typeof val === 'string' || typeof val === 'number') {
+      const entry = normalizeVigValue(val);
+      if (entry.blocked || entry.rawValue !== null) {
+        rows.push({ groupKey, cellKey: key, entry });
+      }
+    } else if (depth < 1 && isPlainRecord(val)) {
+      pushVigMap(rows, groupKey === 'default' ? key : `${groupKey}:${key}`, val, depth + 1);
+    }
+  }
+}
+
+/**
+ * Pure normalizer for `/manager-tools/vigs/` payloads (array rows or 1–2 level maps).
+ * Detects `{ e: 1, r: [], d }` RBAC envelopes, preserves `"*"` / `"BLOCKED"` sentinels,
+ * and computes `bJt` price metrics for numeric vig fractions.
+ */
+export function normalizeVigsReport(raw: unknown): NormalizedVigsReport {
+  const err = detectManagerToolsErrorEnvelope(raw);
+  if (err) {
+    return emptyVigsReport(err.message || `error e=${err.code}`);
+  }
+  if (raw === null || raw === undefined) return emptyVigsReport();
+
+  const rows: NormalizedVigRow[] = [];
+
+  const unwrap = (value: unknown): unknown => {
+    if (!isPlainRecord(value)) return value;
+    if (Array.isArray(value.r)) return value.r;
+    if (isPlainRecord(value.r)) return value.r;
+    if (Array.isArray(value.data)) return value.data;
+    if (isPlainRecord(value.data)) return value.data;
+    return value;
+  };
+
+  const payload = unwrap(raw);
+  if (Array.isArray(payload)) {
+    for (let i = 0; i < payload.length; i += 1) {
+      const item: unknown = payload[i];
+      if (!isPlainRecord(item)) continue;
+      const gKey = rowGroupKey(item, `row_${i}`);
+      const nested =
+        (isPlainRecord(item.vigs) ? item.vigs : null) ??
+        (isPlainRecord(item.cells) ? item.cells : null) ??
+        (isPlainRecord(item.markets) ? item.markets : null);
+      if (nested) {
+        pushVigMap(rows, gKey, nested, 0);
+        continue;
+      }
+      if ('vig' in item || 'value' in item) {
+        const cellKey =
+          (typeof item.market === 'string' && item.market.trim()) ||
+          (typeof item.period === 'string' && item.period.trim()) ||
+          'vig';
+        const rawCell = 'vig' in item ? item.vig : item.value;
+        const entry = normalizeVigValue(rawCell);
+        if (entry.blocked || entry.rawValue !== null) {
+          rows.push({ groupKey: gKey, cellKey, entry });
+        }
+        continue;
+      }
+      for (const [key, val] of Object.entries(item)) {
+        if (VIG_METADATA_KEYS.has(key)) continue;
+        if (typeof val !== 'string' && typeof val !== 'number') continue;
+        const entry = normalizeVigValue(val);
+        if (entry.blocked || entry.rawValue !== null) {
+          rows.push({ groupKey: gKey, cellKey: key, entry });
+        }
+      }
+    }
+    return finalizeVigsReport(rows);
+  }
+
+  if (isPlainRecord(payload)) {
+    pushVigMap(rows, 'default', payload, 0);
+    return finalizeVigsReport(rows);
+  }
+
+  return emptyVigsReport();
+}

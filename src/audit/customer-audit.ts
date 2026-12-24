@@ -19,6 +19,7 @@ import {
 } from './domain-ratings.ts';
 import { getF402FlagCounts } from './fantasy402.ts';
 import { baseStemOf, round2 } from './math.ts';
+import { assertFreshWriter, recordWriterGuard, type WriterBuildStamp } from './writer-guard.ts';
 
 /**
  * customer-patterns is produced on a 15-minute cadence. A snapshot older than one hour
@@ -1501,10 +1502,14 @@ ${Object.entries(CUSTOMER_RULE_INFO)
 export async function writeCustomerAuditOutputs(
   outDir: string,
   report: CustomerAuditReport,
+  options?: { writer?: string; stamp?: WriterBuildStamp },
 ): Promise<void> {
+  const writer = options?.writer ?? 'customer-audit:writeCustomerAuditOutputs';
   const dir = join(outDir, 'customer_audit');
   await mkdir(dir, { recursive: true });
+  await assertFreshWriter(outDir, writer, options?.stamp);
   await Promise.all([
+    recordWriterGuard(outDir, writer, options?.stamp),
     writeTextAtomic(
       join(outDir, 'customer_audit_summary.json'),
       JSON.stringify(report.summary, null, 2) + '\n',

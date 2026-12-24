@@ -1,3 +1,4 @@
+import { emptyVigsReport } from '../audit/activity-log-vigs.ts';
 import { buildClvReport } from '../audit/clv.ts';
 import type { LoadedInput } from '../audit/load.ts';
 import { buildMarketRegistry } from '../audit/market-registry.ts';
@@ -42,6 +43,14 @@ export function createTestLoadedInput(overrides: TestLoadedInputOverrides = {}):
     eventsEvReport: [],
     summaryEvReport: [],
     reportErrors: {},
+    agentSupplement: {
+      groupSettings: [],
+      groupSettingSchemas: [],
+      partnerConfig: null,
+      reportPeriods: [],
+      vigs: emptyVigsReport(),
+      blockedEndpoints: {},
+    },
     source: null,
     betFileStats: [],
     ...rest,

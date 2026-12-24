@@ -15,14 +15,18 @@ export {
   VIG_BLOCKED_SENTINEL,
   buildActivityLogQueryParams,
   convertVigFractionToPrice,
+  emptyVigsReport,
   isVigBlockedValue,
   normalizeActivityLogPage,
+  normalizeVigsReport,
   normalizeVigValue,
   type ActivityLogQueryFlags,
   type ActivityLogQueryParams,
   type NormalizedActivityLogPage,
   type NormalizedActivityLogRow,
   type NormalizedVigEntry,
+  type NormalizedVigRow,
+  type NormalizedVigsReport,
 } from './activity-log-vigs.ts';
 
 export {

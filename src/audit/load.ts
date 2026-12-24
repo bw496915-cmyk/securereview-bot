@@ -2,8 +2,18 @@ import { readdir, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
 import { coerceText as textOf, isPlainRecord as isRecord } from '../core/coerce.ts';
+import {
+  emptyVigsReport,
+  type NormalizedVigsReport,
+  normalizeVigsReport,
+} from './activity-log-vigs.ts';
 import type { PriceSnapshotRow } from './clv.ts';
 import { buildAuditDomainBundleRegex, detectDomainFromHostOrFlavor } from './domains.ts';
+import {
+  type GroupSettingRow,
+  type GroupSettingSchemaRow,
+  normalizeManagerToolsSupplement,
+} from './manager-tools-supplement.ts';
 import type {
   ActivityLogEntry,
   BetLogEntry,
@@ -16,6 +26,20 @@ import type {
   SystemPlayerRow,
   UserReportRow,
 } from './types.ts';
+
+/**
+ * Agent-OK Manager Tools supplement subset (`sample-confirmed` / `bundle-confirmed`).
+ * Staff-gated keys (`warehouseLines`, `botDelay`, `playerRatings`, `partnerRatingTranches`)
+ * are intentionally excluded here so agent runs never depend on 403 endpoints.
+ */
+export interface AgentSafeSupplement {
+  readonly groupSettings: GroupSettingRow[];
+  readonly groupSettingSchemas: GroupSettingSchemaRow[];
+  readonly partnerConfig: Record<string, unknown> | null;
+  readonly reportPeriods: string[];
+  readonly vigs: NormalizedVigsReport;
+  readonly blockedEndpoints: Readonly<Record<string, string>>;
+}
 
 export interface LoadedInput {
   rawBets: RawBet[];
@@ -36,6 +60,7 @@ export interface LoadedInput {
   eventsEvReport: Record<string, unknown>[];
   summaryEvReport: SummaryReportRow[];
   reportErrors: Record<string, string>;
+  agentSupplement?: AgentSafeSupplement;
   source: CollectorSource | null;
   files: {
     bets: string[];
@@ -73,6 +98,7 @@ interface BundleFile {
   eventsEvReport: Record<string, unknown>[];
   summaryEvReport: SummaryReportRow[];
   reportErrors: Record<string, string>;
+  agentSupplement: AgentSafeSupplement;
   source: CollectorSource | null;
 }
 
@@ -437,6 +463,14 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
       payload: Bun.file(path).json() as Promise<unknown>,
     });
     if (!isRecord(payload)) throw new Error('Invalid collector bundle: ' + file);
+    const agentRaw = normalizeManagerToolsSupplement({
+      groupSettings: payload.groupSettings,
+      partnerConfig: payload.partnerConfig,
+      reportPeriods: payload.reportPeriods,
+    });
+    const vigs = normalizeVigsReport(payload.vigsReport ?? payload.vigs);
+    const blockedEndpoints: Record<string, string> = { ...agentRaw.blockedEndpoints };
+    if (vigs.blockedReason) blockedEndpoints.vigs = vigs.blockedReason;
     bundles.push({
       file,
       bytes: info.size,
@@ -457,6 +491,14 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
       eventsEvReport: extractRecordList(payload.eventsEv),
       summaryEvReport: extractSummary(payload.summaryEv),
       reportErrors: extractReportErrors(payload.reportErrors),
+      agentSupplement: {
+        groupSettings: agentRaw.groupSettings,
+        groupSettingSchemas: agentRaw.groupSettingSchemas,
+        partnerConfig: agentRaw.partnerConfig,
+        reportPeriods: agentRaw.reportPeriods,
+        vigs,
+        blockedEndpoints,
+      },
       source: extractSource(payload.source),
     });
   }
@@ -536,7 +578,33 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
   const reportErrors: Record<string, string> = {};
   for (const bundle of bundles) Object.assign(reportErrors, bundle.reportErrors);
 
-  const source = [...bundles].reverse().find((bundle) => bundle.source !== null)?.source ?? null;
+  const reversedBundles = [...bundles].reverse();
+  const mergedBlockedEndpoints: Record<string, string> = {};
+  for (const bundle of bundles) {
+    Object.assign(mergedBlockedEndpoints, bundle.agentSupplement.blockedEndpoints);
+  }
+  const agentSupplement: AgentSafeSupplement = {
+    groupSettings:
+      reversedBundles.find((b) => b.agentSupplement.groupSettings.length > 0)?.agentSupplement
+        .groupSettings ?? [],
+    groupSettingSchemas:
+      reversedBundles.find((b) => b.agentSupplement.groupSettingSchemas.length > 0)?.agentSupplement
+        .groupSettingSchemas ?? [],
+    partnerConfig:
+      reversedBundles.find((b) => b.agentSupplement.partnerConfig !== null)?.agentSupplement
+        .partnerConfig ?? null,
+    reportPeriods:
+      reversedBundles.find((b) => b.agentSupplement.reportPeriods.length > 0)?.agentSupplement
+        .reportPeriods ?? [],
+    vigs:
+      reversedBundles.find(
+        (b) =>
+          b.agentSupplement.vigs.totalCells > 0 || b.agentSupplement.vigs.blockedReason !== null,
+      )?.agentSupplement.vigs ?? emptyVigsReport(),
+    blockedEndpoints: mergedBlockedEndpoints,
+  };
+
+  const source = reversedBundles.find((bundle) => bundle.source !== null)?.source ?? null;
 
   const seenIds = new Set<string>();
   const rawBets: RawBet[] = [];
@@ -643,6 +711,7 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
     eventsEvReport,
     summaryEvReport,
     reportErrors,
+    agentSupplement,
     source: resolvedSource,
     files: {
       bets: betFiles,

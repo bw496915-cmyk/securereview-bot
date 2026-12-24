@@ -84,6 +84,7 @@ import type {
   ReportingMetadata,
 } from './types.ts';
 import { type WinnerBreakdownReport, writeWinnerBreakdownOutputs } from './winner-breakdowns.ts';
+import { assertFreshWriter, recordWriterGuard } from './writer-guard.ts';
 
 export interface AuditOutputs {
   summary: AuditRunSummary;
@@ -1848,6 +1849,8 @@ export async function writeAuditOutputs(outputs: AuditOutputs): Promise<void> {
     betlogMetaReport,
   } = outputs;
   await mkdir(summary.outDir, { recursive: true });
+  await assertFreshWriter(summary.outDir, 'audit-cli:writeAuditOutputs');
+  await recordWriterGuard(summary.outDir, 'audit-cli:writeAuditOutputs');
   const dossiersDir = join(
     summary.outDir,
     getDomainAdapter('gslive')?.spec.dossierDir ?? 'dossiers',

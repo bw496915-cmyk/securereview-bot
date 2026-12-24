@@ -1,5 +1,253 @@
 import { isPlainRecord } from '../core/coerce.ts';
 import { buildPlatformRollup } from './platform-rollup.ts';
+import { UPSTREAM_CONTRACT_REGISTRY } from './upstream-contracts.ts';
+
+export type ManagerToolsRbacAccess = 'agent-ok' | 'agent-403' | 'staff-only';
+
+export interface ManagerToolsRbacEntry {
+  readonly id: string;
+  readonly endpoint: string;
+  readonly access: ManagerToolsRbacAccess;
+  readonly collectorKey: string;
+  readonly wiredConsumer: string;
+  readonly fallbackOrNotes: string;
+}
+
+export interface ManagerToolsRbacMatrix {
+  readonly sessionScope: 'agent-only' | 'staff' | 'unknown';
+  readonly counts: {
+    readonly total: number;
+    readonly agentOk: number;
+    readonly agent403: number;
+    readonly staffOnly: number;
+  };
+  readonly endpoints: readonly ManagerToolsRbacEntry[];
+  readonly doNotChaseOnAgent: readonly string[];
+}
+
+export const MANAGER_TOOLS_RBAC_ENDPOINTS: readonly ManagerToolsRbacEntry[] = [
+  // Agent-OK (live 200 / bundle-confirmed on agent sessions)
+  {
+    id: 'partnerConfig',
+    endpoint: '/manager-tools/partnerConfig/',
+    access: 'agent-ok',
+    collectorKey: 'partnerConfig',
+    wiredConsumer: 'load.ts -> agentSupplement.partnerConfig',
+    fallbackOrNotes: 'Live 200 array[1] metadata ({ id, name, allow }).',
+  },
+  {
+    id: 'groupSettings',
+    endpoint: '/manager-tools/groups/settings/',
+    access: 'agent-ok',
+    collectorKey: 'groupSettings',
+    wiredConsumer: 'load.ts -> agentSupplement.groupSettings / groupSettingSchemas',
+    fallbackOrNotes: 'Live 200 array[51] setting schemas; group rows parsed separately.',
+  },
+  {
+    id: 'reportPeriods',
+    endpoint: '/manager-tools/reports/periods/index.php',
+    access: 'agent-ok',
+    collectorKey: 'reportPeriods',
+    wiredConsumer: 'load.ts -> agentSupplement.reportPeriods',
+    fallbackOrNotes: 'Live 200 array[20] of period labels.',
+  },
+  {
+    id: 'vigs',
+    endpoint: '/manager-tools/vigs/',
+    access: 'agent-ok',
+    collectorKey: 'vigsReport',
+    wiredConsumer: 'load.ts -> agentSupplement.vigs',
+    fallbackOrNotes: 'Preserves "*" / "BLOCKED" sentinel and bJt price conversion.',
+  },
+  {
+    id: 'getBetsByIds',
+    endpoint: '/manager-tools/ajax.php?action=getBetsByIds',
+    access: 'agent-ok',
+    collectorKey: 'bets',
+    wiredConsumer: 'load.ts -> rawBets',
+    fallbackOrNotes: 'Batch 500, concurrency 4; supplementalConfirmation parser.',
+  },
+  {
+    id: 'usersReport',
+    endpoint: '/manager-tools/reports/users/',
+    access: 'agent-ok',
+    collectorKey: 'users',
+    wiredConsumer: 'load.ts -> usersReport / reconcile.ts',
+    fallbackOrNotes: 'Core player P&L reconciliation rollup.',
+  },
+  {
+    id: 'summaryReport',
+    endpoint: '/manager-tools/reports/summary/',
+    access: 'agent-ok',
+    collectorKey: 'summary',
+    wiredConsumer: 'load.ts -> summaryReport',
+    fallbackOrNotes: 'Core segment reconciliation rollup.',
+  },
+  {
+    id: 'eventsReport',
+    endpoint: '/manager-tools/reports/events/',
+    access: 'agent-ok',
+    collectorKey: 'events',
+    wiredConsumer: 'load.ts -> eventMap',
+    fallbackOrNotes: 'Core event/sport/league metadata.',
+  },
+  {
+    id: 'openBets',
+    endpoint: '/manager-tools/reports/openBets/',
+    access: 'agent-ok',
+    collectorKey: 'openBets',
+    wiredConsumer: 'mt-reports.ts -> betlog-meta.ts / customer-audit.ts',
+    fallbackOrNotes: 'Unsettled open exposure; never mixed into calibration triplet.',
+  },
+  {
+    id: 'bettorReport',
+    endpoint: '/manager-tools/reports/bettor/',
+    access: 'agent-ok',
+    collectorKey: 'bettorReport',
+    wiredConsumer: 'mt-reports.ts -> bettor_pnl_crosscheck.csv',
+    fallbackOrNotes: 'Unscored house-profit data-integrity cross-check.',
+  },
+  {
+    id: 'usersEv',
+    endpoint: '/manager-tools/reports/usersEv/',
+    access: 'agent-ok',
+    collectorKey: 'usersEv',
+    wiredConsumer: 'mt-reports.ts -> ev_report_reconciliation.csv',
+    fallbackOrNotes: 'Per-player platform EV vs local gsLive + gsBuilder EV.',
+  },
+  {
+    id: 'eventsEv',
+    endpoint: '/manager-tools/reports/eventsEv/',
+    access: 'agent-ok',
+    collectorKey: 'eventsEv',
+    wiredConsumer: 'mt-reports.ts -> evReconciliation.events',
+    fallbackOrNotes: 'Event-level platform EV rollup.',
+  },
+  {
+    id: 'summaryEv',
+    endpoint: '/manager-tools/reports/summaryEv/',
+    access: 'agent-ok',
+    collectorKey: 'summaryEv',
+    wiredConsumer: 'mt-reports.ts -> evReconciliation.summary',
+    fallbackOrNotes: 'Summary-level platform EV rollup.',
+  },
+  {
+    id: 'betLogs',
+    endpoint: '/manager-tools/events/lastBets/betLog',
+    access: 'agent-ok',
+    collectorKey: 'betLogs',
+    wiredConsumer: 'load.ts -> betlog-meta.ts deepEvents',
+    fallbackOrNotes: 'Per-ticket audit log entries (bundle-delivered).',
+  },
+  {
+    id: 'eventLogs',
+    endpoint: '/manager-tools/events/lastBets/eventLog',
+    access: 'agent-ok',
+    collectorKey: 'eventLogs',
+    wiredConsumer: 'load.ts -> betlog-meta.ts / priceSnapshots fallback',
+    fallbackOrNotes: 'Per-ticket live event feed ticks (bundle-delivered).',
+  },
+  // Agent-403 (HTTP 403 / { e: 1, r: [], d } on agent sessions — do NOT chase)
+  {
+    id: 'warehouseLines',
+    endpoint: '/manager-tools/eventsWarehouse/getLines.php',
+    access: 'agent-403',
+    collectorKey: 'warehouseLines',
+    wiredConsumer: 'deferred (staff-gated CLV)',
+    fallbackOrNotes:
+      'Do not chase on agent creds; requires staff line_history or LpDataService WS.',
+  },
+  {
+    id: 'botDelay',
+    endpoint: '/manager-tools/groups/botDelay/index.php',
+    access: 'agent-403',
+    collectorKey: 'botDelay',
+    wiredConsumer: 'deferred (normalizer ready)',
+    fallbackOrNotes: 'Use per-leg delay telemetry in betlog-meta.ts on agent sessions.',
+  },
+  {
+    id: 'playerRatings',
+    endpoint: '/manager-tools/playerRatings/',
+    access: 'agent-403',
+    collectorKey: 'playerRatings',
+    wiredConsumer: 'deferred (normalizer ready)',
+    fallbackOrNotes: 'Use scoring.ts and customer-audit.ts statistical screens.',
+  },
+  {
+    id: 'partnerRatingTranches',
+    endpoint: '/manager-tools/partnerRatingTranches/',
+    access: 'agent-403',
+    collectorKey: 'partnerRatingTranches',
+    wiredConsumer: 'deferred (normalizer ready)',
+    fallbackOrNotes: 'Use scoring.ts thresholds on agent sessions.',
+  },
+  {
+    id: 'fixedOddsParlays',
+    endpoint: '/manager-tools/fixedOddsParlays/index.php',
+    access: 'agent-403',
+    collectorKey: 'fixedOddsParlays',
+    wiredConsumer: 'deferred (payout audit)',
+    fallbackOrNotes: 'Deferred until separate checks.ts parlay/teaser payout audit.',
+  },
+  {
+    id: 'systemPlayers',
+    endpoint: '/manager-tools/reports/systemPlayers/',
+    access: 'agent-403',
+    collectorKey: 'systemPlayers',
+    wiredConsumer: 'load.ts (optional) + local JZ fallback',
+    fallbackOrNotes: 'Use local JZ bot detector in system-players.ts when upstream returns 403.',
+  },
+  {
+    id: 'freeBets',
+    endpoint: '/manager-tools/freeBets/users/index.php',
+    access: 'agent-403',
+    collectorKey: 'freeBets',
+    wiredConsumer: 'deferred (normalizer ready)',
+    fallbackOrNotes: 'Use per-leg freeBetDetails flag in betlog-meta.ts.',
+  },
+  {
+    id: 'activityLog',
+    endpoint: '/manager-tools/reports/activityLog/',
+    access: 'agent-403',
+    collectorKey: 'activityLog',
+    wiredConsumer: 'load.ts (optional)',
+    fallbackOrNotes: 'Use bet-row manualLogExists / profileSwitched synthetic deep events.',
+  },
+  // Staff-only (requires staff session / DevTools; never exposed to agent creds)
+  {
+    id: 'liveEvents',
+    endpoint: 'liveEvents-2f8bec425e.min.js',
+    access: 'staff-only',
+    collectorKey: 'n/a',
+    wiredConsumer: 'live-events.ts enum contract only',
+    fallbackOrNotes: 'DevTools/staff-only lifecycle enum 0..3 isolated from P0 betState.',
+  },
+];
+
+export function buildManagerToolsRbacMatrix(
+  canViewLineHistory: boolean | null,
+): ManagerToolsRbacMatrix {
+  const sessionScope: ManagerToolsRbacMatrix['sessionScope'] =
+    canViewLineHistory === true ? 'staff' : canViewLineHistory === false ? 'agent-only' : 'unknown';
+  const agent403Ids = MANAGER_TOOLS_RBAC_ENDPOINTS.filter((e) => e.access === 'agent-403').map(
+    (e) => e.id,
+  );
+  const registryBlocked = UPSTREAM_CONTRACT_REGISTRY.filter(
+    (e) => e.confidence === '403-agent-blocked',
+  ).map((e) => e.id);
+  const doNotChaseSet = new Set<string>([...agent403Ids, ...registryBlocked]);
+  return {
+    sessionScope,
+    counts: {
+      total: MANAGER_TOOLS_RBAC_ENDPOINTS.length,
+      agentOk: MANAGER_TOOLS_RBAC_ENDPOINTS.filter((e) => e.access === 'agent-ok').length,
+      agent403: MANAGER_TOOLS_RBAC_ENDPOINTS.filter((e) => e.access === 'agent-403').length,
+      staffOnly: MANAGER_TOOLS_RBAC_ENDPOINTS.filter((e) => e.access === 'staff-only').length,
+    },
+    endpoints: MANAGER_TOOLS_RBAC_ENDPOINTS,
+    doNotChaseOnAgent: [...doNotChaseSet],
+  };
+}
 
 export type CompletenessStatus = 'ok' | 'info' | 'warn' | 'critical';
 export type CompletenessCategory = 'rollup' | 'intake' | 'pricing' | 'integrity' | 'upstream';
@@ -34,6 +282,7 @@ export interface DataCompletenessReport {
   readonly scorePct: number;
   readonly counts: DataCompletenessCounts;
   readonly traderActionsCoverage: TraderActionsCoverage;
+  readonly rbacMatrix: ManagerToolsRbacMatrix;
   readonly checks: readonly DataCompletenessCheck[];
 }
 
@@ -197,6 +446,12 @@ export function buildDataCompletenessAudit(
     readOptionalNum(betlog, 'activityLogRowsLoaded') ?? readNum(run, 'activityLogRowsLoaded');
   const systemPlayers =
     readOptionalNum(betlog, 'systemPlayersLoaded') ?? readNum(run, 'systemPlayersLoaded');
+  const canViewLineHistory = readBool(betlog, 'canViewLineHistory');
+  const rbacMatrix = buildManagerToolsRbacMatrix(canViewLineHistory);
+  const agentOnlyNote =
+    canViewLineHistory === false
+      ? ' Agent-only session detected (canViewLineHistory=false): do not chase 403 endpoints (warehouseLines, botDelay, playerRatings, partnerRatingTranches, fixedOddsParlays, systemPlayers, freeBets, activityLog).'
+      : '';
   const missingDeepLogs: string[] = [];
   if (betLogTickets === 0) missingDeepLogs.push('betLogs');
   if (eventLogTickets === 0) missingDeepLogs.push('eventLogs');
@@ -222,7 +477,8 @@ export function buildDataCompletenessAudit(
       : 'Standalone JSON mode: #trader-actions relies on bet-row metadata + PPM CSVs without admin collar edits, bot-detector status, or event ticks.',
     remediation: deepOk
       ? 'None required.'
-      : 'Run the gsLive collector bundle pull (gslive-audit-bundle-*.json) with betLogs, eventLogs, activityLog, and systemPlayers enabled.',
+      : 'Run the gsLive collector bundle pull (gslive-audit-bundle-*.json) with betLogs, eventLogs, activityLog, and systemPlayers enabled.' +
+        agentOnlyNote,
   });
 
   // 4. CLV price-snapshot coverage
@@ -262,7 +518,10 @@ export function buildDataCompletenessAudit(
     remediation:
       clvStatus === 'ok'
         ? 'None required.'
-        : 'Include price-snapshots*.json or collector eventLogs so load.ts can match closing odds against accepted legs.',
+        : 'Include price-snapshots*.json or collector eventLogs so load.ts can match closing odds against accepted legs.' +
+          (canViewLineHistory === false
+            ? ' Note: warehouseLines returns HTTP 403 on agent sessions — closing CLV requires staff line_history access or a future LpDataService WebSocket consumer.'
+            : ''),
   });
 
   // 5. Reconciliation gate
@@ -481,6 +740,7 @@ export function buildDataCompletenessAudit(
       missingFeeds,
       note,
     },
+    rbacMatrix,
     checks,
   };
 }

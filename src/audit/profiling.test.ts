@@ -208,6 +208,8 @@ describe('canonical profiling data, 19-dim slices, and cross-domain integration'
     );
     expect(win.to).toBe(Math.floor(Date.parse('2026-12-22T01:15:00.000Z') / 1000) as typeof win.to);
     expect(baseStemOf('EMM102_12')).toBe('EMM102');
+    // Numeric `_<digits>` suffixes only by design; alphabetic suffixes remain distinct handles
+    // (verified across 4,073 gsLive/gsBuilder and 4,767 cross-domain production handles: 0 alpha suffixes).
     expect(baseStemOf('NO_DIGITS_HERE')).toBe('NO_DIGITS_HERE');
 
     expect(canonicalSportOf('Top Soccer')).toBe('SOCCER');

@@ -1,6 +1,6 @@
 import { median } from '../core/format-math.ts';
 import type { LinkageReport } from './linkage.ts';
-import type { LoadedInput } from './load.ts';
+import type { AgentSafeSupplement, LoadedInput } from './load.ts';
 import { round, safeDivide } from './math.ts';
 import type { MicrostructureReport, PlayerMicrostructureRow } from './microstructure.ts';
 import {
@@ -195,6 +195,13 @@ export interface PullDiagnosticsSummary {
   evReportRowsLoaded: number;
   evDeltaPlayers?: number;
   bettorMismatchPlayers?: number;
+  groupSettingsLoaded?: number;
+  groupSettingSchemasLoaded?: number;
+  hasPartnerConfig?: boolean;
+  reportPeriodsLoaded?: number;
+  vigsCellsLoaded?: number;
+  vigsBlockedCells?: number;
+  supplementBlockedEndpoints?: string[];
   distinctProfiles: number;
   customPlayerProfiles: number;
   profileSwitchPlayers: number;
@@ -223,6 +230,7 @@ export interface BetlogMetaReport {
   openBetsExposure?: OpenBetsExposureReport;
   evReconciliation?: EvReconciliationReport;
   bettorCrossCheck?: BettorPnlCrossCheckReport;
+  agentSupplement?: AgentSafeSupplement;
   summary: PullDiagnosticsSummary;
 }
 
@@ -1640,6 +1648,9 @@ export function buildBetlogMetaReport(
   const partnerIdStr = String(loaded.source?.partnerId ?? loaded.metadata.partner ?? '118');
   const roundDownPartners = (loaded.metadata.roundUSOddsDownPartnerIds ?? []).map(String);
 
+  const agentSup = loaded.agentSupplement;
+  const supplementBlockedKeys = agentSup ? Object.keys(agentSup.blockedEndpoints).sort() : [];
+
   const summary: PullDiagnosticsSummary = {
     collectorVersion:
       loaded.source?.collectorVersion ??
@@ -1672,6 +1683,16 @@ export function buildBetlogMetaReport(
       loaded.usersEvReport.length + loaded.eventsEvReport.length + loaded.summaryEvReport.length,
     evDeltaPlayers: evReconciliation.totals.deltaPlayers,
     bettorMismatchPlayers: bettorCrossCheck.totals.mismatchPlayers,
+    groupSettingsLoaded: agentSup?.groupSettings.length ?? 0,
+    groupSettingSchemasLoaded: agentSup?.groupSettingSchemas.length ?? 0,
+    hasPartnerConfig:
+      agentSup?.partnerConfig !== null &&
+      agentSup?.partnerConfig !== undefined &&
+      Object.keys(agentSup.partnerConfig).length > 0,
+    reportPeriodsLoaded: agentSup?.reportPeriods.length ?? 0,
+    vigsCellsLoaded: agentSup?.vigs.totalCells ?? 0,
+    vigsBlockedCells: agentSup?.vigs.blockedCells ?? 0,
+    supplementBlockedEndpoints: supplementBlockedKeys,
     distinctProfiles: profiles.length,
     customPlayerProfiles: customPlayerProfilesCount,
     profileSwitchPlayers: profileSwitchPlayersCount,
@@ -1700,6 +1721,7 @@ export function buildBetlogMetaReport(
     openBetsExposure,
     evReconciliation,
     bettorCrossCheck,
+    ...(agentSup ? { agentSupplement: agentSup } : {}),
     summary,
   };
 }
