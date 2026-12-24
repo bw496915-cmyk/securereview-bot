@@ -9,9 +9,9 @@
 | Metric | Value |
 | --- | --- |
 | Modules scanned | 355 (222 source, 133 test) |
-| Exported symbols (incl. re-exports) | 2044 |
-| Local exported functions / classes | 872 functions · 13 classes |
-| Exported interfaces / type aliases / consts | 500 · 173 · 211 |
+| Exported symbols (incl. re-exports) | 2048 |
+| Local exported functions / classes | 873 functions · 13 classes |
+| Exported interfaces / type aliases / consts | 501 · 174 · 212 |
 | Nominal branded types (Brand<T, Tag>) | 19 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **0** |
@@ -372,8 +372,8 @@ _None._
 | `scripts/bun-v1.5-build-advanced-showcase.ts` | 298 | f:2 · I:1 (total 3) | 1 / 0 | — |
 | `scripts/bun-v1.5-build-options-showcase.test.ts` | 76 | — (total 0) | 0 / 1 | — |
 | `scripts/bun-v1.5-build-options-showcase.ts` | 338 | f:2 · I:1 (total 3) | 1 / 0 | — |
-| `scripts/bun-v1.5-build-showcase.test.ts` | 36 | — (total 0) | 0 / 1 | — |
-| `scripts/bun-v1.5-build-showcase.ts` | 276 | f:2 · I:1 (total 3) | 1 / 0 | — |
+| `scripts/bun-v1.5-build-showcase.test.ts` | 38 | — (total 0) | 0 / 1 | — |
+| `scripts/bun-v1.5-build-showcase.ts` | 323 | f:2 · I:1 (total 3) | 1 / 0 | — |
 | `scripts/bun-v1.5-compat-showcase.test.ts` | 22 | — (total 0) | 0 / 1 | — |
 | `scripts/bun-v1.5-compat-showcase.ts` | 163 | f:2 · I:1 (total 3) | 1 / 0 | — |
 | `scripts/bun-v1.5-import-suffixes.test.ts` | 17 | — (total 0) | 0 / 1 | — |
@@ -555,8 +555,8 @@ _None._
 | `src/core/format-math.ts` | 100 | f:5 · I:2 (total 7) | 20 / 0 | — |
 | `src/core/image-webp.test.ts` | 354 | — (total 0) | 0 / 2 | — |
 | `src/core/image-webp.ts` | 505 | f:7 · I:6 · T:1 · K:2 (total 16) | 1 / 0 | — |
-| `src/core/jsonl.test.ts` | 228 | — (total 0) | 0 / 1 | — |
-| `src/core/jsonl.ts` | 337 | f:4 · I:3 · K:1 · R:2 (total 10) | 3 / 0 | — |
+| `src/core/jsonl.test.ts` | 393 | — (total 0) | 0 / 1 | — |
+| `src/core/jsonl.ts` | 440 | f:5 · I:4 · T:1 · K:2 · R:2 (total 14) | 3 / 0 | — |
 | `src/core/monotonic-timer.ts` | 48 | f:3 · I:1 (total 4) | 5 / 0 | `MonotonicTimerStart`, `startMonotonicTimer` |
 | `src/core/r2-cas-publish.ts` | 92 | f:3 · I:2 (total 5) | 2 / 0 | — |
 | `src/core/route-contracts.test.ts` | 206 | — (total 0) | 0 / 1 | — |

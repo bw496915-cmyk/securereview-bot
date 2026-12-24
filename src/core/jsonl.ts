@@ -1,9 +1,10 @@
 /**
- * Streaming JSON Lines (.jsonl) toolkit built purely on Bun native APIs:
- * - Reads via Bun.file(path).stream() (or any ReadableStream<Uint8Array>) directly as bytes into
- *   Bun 1.5's native C++ `Bun.JSONL.parseChunk(buf, 0, end)` parser (hitting the 8-bit ASCII fast
- *   path), with zero-copy `subarray(end)` carry buffers and optional `strictUtf8` (default `true`)
- *   via streaming `TextDecoder('utf-8', { fatal: true })`.
+ * Streaming JSON Lines (.jsonl) toolkit with a runtime-neutral parser seam:
+ * - Core validation/streaming works with any injectable `JsonlChunkParser`; the default parser uses
+ *   Bun 1.5's native C++ `Bun.JSONL.parseChunk()` when present and falls back to the pure JS parser.
+ * - Reads via Bun.file(path).stream() (or any ReadableStream<Uint8Array>) directly as bytes, with
+ *   zero-copy `subarray(end)` carry buffers and optional `strictUtf8` (default `true`) via
+ *   streaming `TextDecoder('utf-8', { fatal: true })`.
  * - Uses `Buffer.prototype.indexOf` SIMD scanning for blank-line detection when
  *   `allowBlankLines` is `false` (default).
  * - Also provides `parseJsonlBytes()` for zero-copy `Uint8Array` buffer parsing with UTF-8 BOM
@@ -22,7 +23,22 @@ export interface JsonlReadOptions {
   guard?: (value: unknown) => boolean;
   guardName?: string;
   strictUtf8?: boolean;
+  /** Optional runtime-neutral chunk parser; defaults to Bun.JSONL.parseChunk with a pure JS fallback. */
+  chunkParser?: JsonlChunkParser;
 }
+
+export interface JsonlChunkParseResult {
+  values: unknown[];
+  read: number;
+  done: boolean;
+  error: SyntaxError | null;
+}
+
+export type JsonlChunkParser = (
+  input: Uint8Array,
+  start?: number,
+  end?: number,
+) => JsonlChunkParseResult;
 
 export interface JsonlByteParseOptions extends JsonlReadOptions {
   start?: number;
@@ -56,6 +72,83 @@ function hasBlankLineInBytes(bytes: Uint8Array, limit: number, stripBom = true):
   const view = Buffer.from(bytes.buffer, bytes.byteOffset + start, limit - start);
   return view.includes(NL_NL) || view.includes(NL_CR_NL);
 }
+
+/**
+ * Pure JavaScript chunk parser matching Bun.JSONL.parseChunk's result contract.
+ * Used when the Bun native parser is unavailable or when callers inject it
+ * explicitly, decoupling streaming/validation logic from the Bun runtime API.
+ */
+export function parseJsonlChunkFallback(
+  input: Uint8Array,
+  start = 0,
+  end = input.byteLength,
+): JsonlChunkParseResult {
+  const values: unknown[] = [];
+  const rangeStart = Math.max(0, Math.min(start, input.byteLength));
+  const rangeEnd = Math.max(rangeStart, Math.min(end, input.byteLength));
+  let pos = rangeStart;
+  let lastTokenEnd = rangeStart;
+  if (
+    pos + 3 <= rangeEnd &&
+    input[pos] === 0xef &&
+    input[pos + 1] === 0xbb &&
+    input[pos + 2] === 0xbf
+  ) {
+    pos += 3;
+  }
+  const decoder = new TextDecoder('utf-8');
+  while (pos < rangeEnd) {
+    // Scan raw bytes for '\n' before decoding so offsets stay byte-accurate.
+    let newlineAt = -1;
+    for (let i = pos; i < rangeEnd; i += 1) {
+      if (input[i] === NEWLINE) {
+        newlineAt = i;
+        break;
+      }
+    }
+    const hasNewline = newlineAt !== -1;
+    const lineEnd = hasNewline ? newlineAt : rangeEnd;
+    const raw = decoder.decode(input.subarray(pos, lineEnd));
+    const hasCr = raw.endsWith('\r');
+    const line = hasCr ? raw.slice(0, -1) : raw;
+    if (line.trim() === '') {
+      pos = hasNewline ? newlineAt + 1 : rangeEnd;
+      continue;
+    }
+    try {
+      values.push(JSON.parse(line));
+      lastTokenEnd = hasCr ? lineEnd - 1 : lineEnd;
+    } catch (err) {
+      if (!hasNewline) {
+        // Unterminated trailing line: Bun.JSONL treats it as incomplete input (no error yet).
+        return { values, read: lastTokenEnd, done: false, error: null };
+      }
+      return {
+        values,
+        read: lastTokenEnd,
+        done: false,
+        error: new SyntaxError(
+          `Failed to parse JSONL: ${err instanceof Error ? err.message : String(err)}`,
+        ),
+      };
+    }
+    pos = hasNewline ? newlineAt + 1 : rangeEnd;
+  }
+  return { values, read: lastTokenEnd, done: true, error: null };
+}
+
+interface BunJsonlRuntime {
+  JSONL?: { parseChunk?: JsonlChunkParser };
+}
+
+export const defaultJsonlChunkParser: JsonlChunkParser = (input, start, end) => {
+  const runtime = (globalThis as { Bun?: BunJsonlRuntime }).Bun;
+  const native = runtime?.JSONL?.parseChunk;
+  if (typeof native === 'function') {
+    return native.call(runtime?.JSONL, input, start, end);
+  }
+  return parseJsonlChunkFallback(input, start, end);
+};
 
 /** Synchronous line splitter with carry buffer for streaming decoded text chunks. */
 export function createLineSplitter(allowBlankLines = false): {
@@ -98,6 +191,7 @@ export async function* readJsonlFromStream(
   stream: ReadableStream<Uint8Array>,
   options: JsonlReadOptions = {},
 ): AsyncGenerator<unknown> {
+  const parseChunk = options.chunkParser ?? defaultJsonlChunkParser;
   const strictUtf8 = options.strictUtf8 ?? true;
   const decoder = strictUtf8 ? new TextDecoder('utf-8', { fatal: true }) : null;
   const allowBlankLines = options.allowBlankLines ?? false;
@@ -108,7 +202,7 @@ export async function* readJsonlFromStream(
   let isFirstSegment = true;
 
   function* parseSlice(slice: Uint8Array, end: number, isFinal: boolean): Generator<unknown> {
-    const res = Bun.JSONL.parseChunk(slice, 0, end);
+    const res = parseChunk(slice, 0, end);
     if (!allowBlankLines) {
       let prefixEnd = end;
       if (res.error || !res.done) {
@@ -183,14 +277,22 @@ export async function* readJsonlFromStream(
     }
   }
   if (buf.byteLength > 0) {
-    if (buf.byteLength === 1 && buf[0] === 13) {
-      if (!allowBlankLines) throw new Error(BLANK_LINE_ERROR);
-      return;
+    // Assert EOF has zero non-whitespace-only tail before synthesizing the final newline.
+    // Pure trailing whitespace after the last record is harmless; any other byte is parsed
+    // and fails loudly above if the trailing record was truncated.
+    let hasNonWhitespace = false;
+    for (let i = 0; i < buf.byteLength; i += 1) {
+      if (!isAsciiJsonlWs(buf[i]!)) {
+        hasNonWhitespace = true;
+        break;
+      }
     }
-    const eof = new Uint8Array(buf.byteLength + 1);
-    eof.set(buf, 0);
-    eof[buf.byteLength] = NEWLINE;
-    yield* parseSlice(eof, eof.byteLength, true);
+    if (hasNonWhitespace) {
+      const eof = new Uint8Array(buf.byteLength + 1);
+      eof.set(buf, 0);
+      eof[buf.byteLength] = NEWLINE;
+      yield* parseSlice(eof, eof.byteLength, true);
+    }
   }
 }
 
@@ -203,6 +305,7 @@ export function parseJsonlBytes<T = unknown>(
   bytes: Uint8Array,
   options: JsonlByteParseOptions = {},
 ): T[] {
+  const parseChunk = options.chunkParser ?? defaultJsonlChunkParser;
   const start = options.start ?? 0;
   const end = options.end ?? bytes.byteLength;
   const view = bytes.subarray(start, end);
@@ -214,7 +317,7 @@ export function parseJsonlBytes<T = unknown>(
       throw new Error('Invalid UTF-8 in JSONL buffer', { cause: err });
     }
   }
-  const res = Bun.JSONL.parseChunk(bytes, start, end);
+  const res = parseChunk(bytes, start, end);
   const allowBlankLines = options.allowBlankLines ?? false;
   if (!allowBlankLines) {
     let prefixEnd = view.byteLength;

@@ -7,6 +7,7 @@ import {
   createLineSplitter,
   JSONL_MIME,
   parseJsonlBytes,
+  parseJsonlChunkFallback,
   readJsonl,
   readJsonlAll,
   readJsonlFromStream,
@@ -144,6 +145,37 @@ describe('Bun-native streaming JSONL toolkit', () => {
     await expect(collectStream(badUtf8)).rejects.toThrow('Invalid UTF-8');
   });
 
+  test('EOF scan accepts trailing whitespace and rejects trailing non-whitespace truncation', async () => {
+    const enc = new TextEncoder();
+    const collectStream = async (bytes: Uint8Array) => {
+      const out: unknown[] = [];
+      const stream = new ReadableStream<Uint8Array>({
+        start(c) {
+          c.enqueue(bytes);
+          c.close();
+        },
+      });
+      for await (const v of readJsonlFromStream(stream)) out.push(v);
+      return out;
+    };
+
+    for (const trailing of ['   ', '\t\r', ' \t\r']) {
+      expect(await collectStream(enc.encode(`{"a":1}\n${trailing}`))).toEqual([{ a: 1 }]);
+    }
+    expect(await collectStream(enc.encode('   '))).toEqual([]);
+
+    for (const bad of ['{"a":1}\nX', '{"a":1}\n{}garbage', '{"a":1}\n{"b":']) {
+      let err: unknown;
+      try {
+        await collectStream(enc.encode(bad));
+      } catch (e) {
+        err = e;
+      }
+      expect(err).toBeInstanceOf(Error);
+      expect((err as Error).message).toContain('Invalid JSON on JSONL line');
+    }
+  });
+
   test('parseJsonlBytes handles BOM, offsets, strictUtf8, guards, maxRecords, blank lines, and errors after valid record', () => {
     const enc = new TextEncoder();
     const withBom = new Uint8Array([0xef, 0xbb, 0xbf, ...enc.encode('{"a":1}\n{"b":2}\n')]);
@@ -223,5 +255,138 @@ describe('Bun-native streaming JSONL toolkit', () => {
     // strictUtf8: false skips TextDecoder so Bun.JSONL applies U+FFFD replacement
     const badUtf8 = new Uint8Array([0x7b, 0x22, 0x61, 0x22, 0x3a, 0x22, 0xff, 0x22, 0x7d, 0x0a]);
     expect(await collect([badUtf8], { strictUtf8: false })).toEqual([{ a: '\uFFFD' }]);
+  });
+
+  test('pure JS fallback and injected chunk parser decouple core logic from Bun.JSONL', async () => {
+    const enc = new TextEncoder();
+    const fallback = parseJsonlChunkFallback;
+
+    expect(fallback(enc.encode('{"a":1}\n{"b":2}'))).toEqual({
+      values: [{ a: 1 }, { b: 2 }],
+      read: 15,
+      done: true,
+      error: null,
+    });
+    expect(fallback(enc.encode('{"a":1}\r\n'))).toEqual({
+      values: [{ a: 1 }],
+      read: 7,
+      done: true,
+      error: null,
+    });
+    expect(fallback(enc.encode('123\ntrue\n"ok"\n'))).toEqual({
+      values: [123, true, 'ok'],
+      read: 13,
+      done: true,
+      error: null,
+    });
+
+    const bom = new Uint8Array([0xef, 0xbb, 0xbf, ...enc.encode('{"bom":1}\n')]);
+    expect(fallback(bom).values).toEqual([{ bom: 1 }]);
+
+    const sliced = enc.encode('{"a":1}\n{"b":2}\n{"c":3}\n');
+    expect(fallback(sliced, 8, 16)).toEqual({
+      values: [{ b: 2 }],
+      read: 15,
+      done: true,
+      error: null,
+    });
+
+    const broken = fallback(enc.encode('{"ok":1}\n{BROKEN\n'));
+    expect(broken.values).toEqual([{ ok: 1 }]);
+    expect(broken.done).toBe(false);
+    expect(broken.read).toBe(8);
+    expect(broken.error).toBeInstanceOf(SyntaxError);
+
+    const incomplete = fallback(enc.encode('{"ok":1}\n{"broken'));
+    expect(incomplete.values).toEqual([{ ok: 1 }]);
+    expect(incomplete.done).toBe(false);
+    expect(incomplete.read).toBe(8);
+    expect(incomplete.error).toBeNull();
+
+    // Differential parity with Bun.JSONL.parseChunk across shapes, offsets, BOM, CRLF,
+    // unicode byte offsets, blank lines and errors.
+    const parityCases = [
+      '',
+      '{"a":1}',
+      '{"a":1}\n',
+      '{"a":1}\n{"b":2}',
+      '{"a":1}\r\n{"b":2}\r\n',
+      '\n',
+      '   \n',
+      '{"a":1}\n\n{"b":2}\n',
+      '{"s":"😀中é"}\n{"ok":true}\n',
+      '123\n456\ntrue\nnull\n"ok"\n',
+      '{"a":1}\n{BROKEN\n{"c":3}\n',
+      '{"a":1}\n{BROKEN',
+      '{"a":1}\n{"b":',
+      '{"a":1}\n{"b":2}\n   ',
+    ];
+    for (const text of parityCases) {
+      const bytes = enc.encode(text);
+      const native = Bun.JSONL.parseChunk(bytes);
+      const pure = fallback(bytes);
+      expect({ values: pure.values, read: pure.read, done: pure.done }).toEqual({
+        values: native.values,
+        read: native.read,
+        done: native.done,
+      });
+      expect(pure.error === null).toBe(native.error === null);
+      if (pure.error) expect(pure.error).toBeInstanceOf(SyntaxError);
+    }
+    const bomCase = new Uint8Array([0xef, 0xbb, 0xbf, ...enc.encode('{"bom":1}\n{"b":2}\n')]);
+    const bomNative = Bun.JSONL.parseChunk(bomCase);
+    const bomPure = fallback(bomCase);
+    expect({ values: bomPure.values, read: bomPure.read, done: bomPure.done }).toEqual({
+      values: bomNative.values,
+      read: bomNative.read,
+      done: bomNative.done,
+    });
+    const offsetBytes = enc.encode('{"a":1}\n{"b":2}\n{"c":3}\n');
+    for (const [start, end] of [
+      [0, offsetBytes.length],
+      [8, offsetBytes.length],
+      [8, 16],
+      [0, 8],
+    ] as const) {
+      const native = Bun.JSONL.parseChunk(offsetBytes, start, end);
+      const pure = fallback(offsetBytes, start, end);
+      expect({ values: pure.values, read: pure.read, done: pure.done }).toEqual({
+        values: native.values,
+        read: native.read,
+        done: native.done,
+      });
+      expect(pure.error === null).toBe(native.error === null);
+    }
+
+    expect(() =>
+      parseJsonlBytes(enc.encode('{"a":1}\n\n{"b":2}\n'), { chunkParser: fallback }),
+    ).toThrow('Blank JSONL line');
+    expect(
+      parseJsonlBytes(enc.encode('{"a":1}\n\n{"b":2}\n'), {
+        allowBlankLines: true,
+        chunkParser: fallback,
+      }),
+    ).toEqual([{ a: 1 }, { b: 2 }]);
+
+    const fallbackStream = new ReadableStream<Uint8Array>({
+      start(c) {
+        const bytes = enc.encode('{"i":1}\r\n{"i":2}\n{"i":3}');
+        for (let i = 0; i < bytes.length; i += 1) c.enqueue(bytes.subarray(i, i + 1));
+        c.close();
+      },
+    });
+    const streamed: unknown[] = [];
+    for await (const row of readJsonlFromStream(fallbackStream, { chunkParser: fallback })) {
+      streamed.push(row);
+    }
+    expect(streamed).toEqual([{ i: 1 }, { i: 2 }, { i: 3 }]);
+
+    let parserCalls = 0;
+    const spy = ((input: Uint8Array, start?: number, end?: number) => {
+      parserCalls += 1;
+      return fallback(input, start, end);
+    }) satisfies NonNullable<Parameters<typeof parseJsonlBytes>[1]>['chunkParser'];
+    expect(parseJsonlBytes(enc.encode('1\n2\n'), { chunkParser: spy })).toEqual([1, 2]);
+    expect(parserCalls).toBe(1);
   });
 });
