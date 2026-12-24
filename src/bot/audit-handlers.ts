@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { isRingOrChainId } from '../audit/cluster-id.ts';
 import {
+  APP_BRAND_VIEW,
   AUDIT_DOMAIN_ADAPTER_LIST,
   AUDIT_DOMAIN_LIST,
   AUDIT_DOMAINS,
@@ -11,7 +12,7 @@ import {
   managerToolsBetHistoryUrl,
   normalizeAuditDomain,
 } from '../audit/domains.ts';
-import { escapeHtmlBasic as esc } from '../core/coerce.ts';
+import { escapeHtmlBasic as esc, escapeHtmlFull } from '../core/coerce.ts';
 import { formatMoney as money, formatPct as pct } from '../core/format-math.ts';
 import type {
   BotDocument,
@@ -20,7 +21,9 @@ import type {
   InlineButton,
   InlineKeyboardMarkup,
 } from './bot-types.ts';
-import { BOT_COMMANDS } from './commands.ts';
+import { BOT_BRAND } from './branding.ts';
+import { buildBotHelp } from './command-help.ts';
+import { parseBotCommandLine } from './command-parser.ts';
 import { handleAnomaliesCommand } from './format-anomalies.ts';
 import { handleCodehealthCommand } from './format-codehealth.ts';
 import { handleCustomersCommand } from './format-customer-audit.ts';
@@ -59,22 +62,11 @@ export type {
   InlineKeyboardMarkup,
 } from './bot-types.ts';
 
-export const BOT_PROFILE_NAME = 'Security & Betting Integrity Audit';
+export const BOT_PROFILE_NAME = BOT_BRAND.profileName;
 
-export const BOT_SHORT_DESCRIPTION =
-  'Sportsbook betting integrity, syndicate rings, microstructure & pricing audit bot';
+export const BOT_SHORT_DESCRIPTION = BOT_BRAND.shortDescription;
 
-export const BOT_DESCRIPTION = [
-  'Security & Betting Integrity Audit Bot',
-  'Split across gsLive, gsBuilder (PPM) & Fantasy402 domains:',
-  '- Winning-player Z-score, BH FDR, exact tail & CUSUM alerts',
-  '- Syndicate rings, firing chains, dedicated IPs & shadow peers',
-  '- Wager collars, max-limit sizing & live hold delays (5-60s)',
-  '- Fantasy402 open risk, rule flags, liability & R2 bridge',
-  '- Cross-domain overlaps, writer bridges & infra/CF audit',
-  '- Cross-domain customer audit triage & book-alert review',
-  '- Trader remediation queue, Mini App & HTML/CSV exports',
-].join('\n');
+export const BOT_DESCRIPTION = BOT_BRAND.description;
 
 export { BOT_COMMANDS } from './commands.ts';
 function numVal(v: unknown): number {
@@ -168,6 +160,17 @@ function mainMenuKeyboard(ctx: BotRouteContext = {}): InlineKeyboardMarkup {
   return { inline_keyboard: rows };
 }
 
+function domainCommandHints(): string {
+  return AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => {
+    const aliases = adapter.bot.commandAliases.filter((alias) => alias !== adapter.spec.id);
+    const aliasSuffix =
+      aliases.length > 0
+        ? ' (alias ' + aliases.map((alias) => '<code>/' + esc(alias) + '</code>').join(', ') + ')'
+        : '';
+    return '<code>/' + esc(adapter.spec.id) + '</code>' + aliasSuffix;
+  }).join(', ');
+}
+
 function handleStart(store: AuditBotStore, ctx: BotRouteContext = {}): BotResponse {
   const actions = store.traderActions.length;
   const immediate = store.traderActions.filter(
@@ -177,7 +180,7 @@ function handleStart(store: AuditBotStore, ctx: BotRouteContext = {}): BotRespon
   return {
     parseMode: 'HTML',
     text: [
-      '🛡️ <b>Security &amp; Betting Integrity Audit Bot</b>',
+      BOT_BRAND.emoji + ' <b>' + esc(BOT_BRAND.name) + '</b>',
       '',
       `Loaded snapshot across <b>${AUDIT_DOMAIN_ADAPTER_LIST.length} domains</b>:\n` +
         AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => {
@@ -193,7 +196,7 @@ function handleStart(store: AuditBotStore, ctx: BotRouteContext = {}): BotRespon
         }).join('\n'),
       `Remediation queue: ⚡ <b>${actions}</b> trader actions (<b>${immediate}</b> immediate) · 🔀 <b>${asym}</b> cross-domain asymmetries.`,
       '',
-      `<b>Quick tip:</b> Run <code>/gslive</code>, <code>/gsbuilder</code> (alias <code>/ppm</code>), or <code>/fantasy402</code> (alias <code>/f402</code>) for domain views, <code>/crossdomain</code> for cross-domain links, tap <b>📱 Launch Interactive Mini App</b>, or send any <b>Player ID</b> (<code>TOWN111</code>, <code>EMM102</code>), <b>Ring</b> (<code>${esc(store.linkageClusters[0]?.clusterId ?? 'RING-…')}</code>), <b>Profile</b> (<code>AGENT_UNITED</code>), <b>IP</b> (<code>66.56.60.67</code>), <b>Agent</b> (<code>KFLATS69</code>), or <b>Event ID</b> directly.`,
+      `<b>Quick tip:</b> Run ${domainCommandHints()} for domain views, <code>/crossdomain</code> for cross-domain links, tap <b>📱 Launch Interactive Mini App</b>, or send any <b>Player ID</b> (<code>TOWN111</code>, <code>EMM102</code>), <b>Ring</b> (<code>${esc(store.linkageClusters[0]?.clusterId ?? 'RING-…')}</code>), <b>Profile</b> (<code>AGENT_UNITED</code>), <b>IP</b> (<code>66.56.60.67</code>), <b>Agent</b> (<code>KFLATS69</code>), or <b>Event ID</b> directly.`,
     ].join('\n'),
     replyMarkup: mainMenuKeyboard(ctx),
   };
@@ -209,7 +212,7 @@ function handleApp(ctx: BotRouteContext): BotResponse {
   return {
     parseMode: 'HTML',
     text: [
-      '📱 <b>Security &amp; Betting Audit Telegram Mini App</b>',
+      '📱 <b>' + esc(APP_BRAND_VIEW.name) + ' Telegram Mini App</b>',
       '',
       'Choose where to jump directly inside the Mini App:',
     ].join('\n'),
@@ -430,19 +433,13 @@ function handleWatchlist(store: AuditBotStore, ctx: BotRouteContext): BotRespons
   return { parseMode: 'HTML', text: lines.join('\n'), replyMarkup: { inline_keyboard: buttons } };
 }
 
-function handleHelp(ctx: BotRouteContext = {}): BotResponse {
-  const lines = [
-    '📘 <b>All Bot Commands</b>',
-    '',
-    ...BOT_COMMANDS.map((c) => `/${c.command} — ${esc(c.description)}`),
-    '',
-    '<b>Smart shortcuts (just type text):</b>',
-    '• Player ID → <code>TOWN111</code>, <code>TD114</code>, <code>J549547520</code>, <code>EMM102</code>',
-    '• IP Address → <code>66.56.60.67</code>, <code>76.32.180.177</code>, <code>72.197.206.51</code>',
-    '• Agent → <code>KFLATS69</code>, <code>FRANK</code>, <code>CAKEJAKE</code>, <code>TODD</code>',
-    '• Event ID → <code>197770021</code>, <code>197769831</code>',
-  ];
-  return { parseMode: 'HTML', text: lines.join('\n'), replyMarkup: mainMenuKeyboard(ctx) };
+function handleHelp(ctx: BotRouteContext = {}, topic = ''): BotResponse {
+  const help = buildBotHelp(topic);
+  return {
+    parseMode: 'HTML',
+    text: help.text,
+    replyMarkup: mainMenuKeyboard(ctx),
+  };
 }
 
 function handleDomainRollup(
@@ -1326,7 +1323,7 @@ function handlePlays(store: AuditBotStore, arg: string): BotResponse {
           ? `WORSE (${p.oddsMove})`
           : `BETTER (+${p.oddsMove})`;
     const mtUrl = p.eventId
-      ? ` <a href="${esc(managerToolsBetHistoryUrl('gsbuilder', { eventId: p.eventId }))}">MT ↗</a>`
+      ? ` <a href="${escapeHtmlFull(managerToolsBetHistoryUrl('gsbuilder', { eventId: p.eventId }))}">MT ↗</a>`
       : '';
     lines.push(
       `• <b>Δ ${fmtDelta(p.deltaSec)}</b> · <code>${esc(p.leaderId)}</code> (@${esc(p.leaderOdds)}, ${money(numVal(p.leaderRisk))}) → <code>${esc(p.followerId)}</code> (@${esc(p.followerOdds)}, ${money(numVal(p.followerRisk))}) [${impact}]\n  Ev <code>${esc(p.eventId)}</code>${mtUrl} [${esc(p.marketId)} ${esc(p.marketKind)}] · ${esc((p.eventDetails ?? '').slice(0, 60))} · P&amp;L <b>${moneySigned(numVal(p.leaderResult) + numVal(p.followerResult))}</b>`,
@@ -3073,9 +3070,14 @@ export function routeBotMessage(
     }
     return handleSmartSearch(store, cleaned || trimmed, ctx);
   }
+  const parsed = parseBotCommandLine(trimmed);
   const [rawCmd, ...rest] = trimmed.split(/\s+/);
-  const cmd = (rawCmd ?? '').slice(1).split('@')[0]!.toLowerCase();
-  const arg = rest.join(' ').trim();
+  const cmd = parsed?.command ?? (rawCmd ?? '').slice(1).split('@')[0]!.toLowerCase();
+  const arg = parsed?.arg ?? rest.join(' ').trim();
+
+  if (parsed?.flags.help === true) {
+    return handleHelp(ctx, cmd === 'help' ? parsed.positionals.join(' ') : '/' + cmd);
+  }
 
   const domainCommand = getDomainAdapterByCommand(cmd);
   if (domainCommand) {
@@ -3120,7 +3122,7 @@ export function routeBotMessage(
       return mcpStatusResponse();
     case 'help':
     case 'about':
-      return handleHelp(ctx);
+      return handleHelp(ctx, arg);
     case 'summary':
     case 'report':
       return handleSummary(store, ctx);

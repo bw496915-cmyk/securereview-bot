@@ -984,32 +984,98 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
   {
     name: 'manager_tools_session',
     description:
-      'Inspect GS Manager Tools (plive.sportswidgets.pro & ppm.sportswidgets.pro) session auth readiness, check/refresh live sessions via upstream { checkSession: true }, probe partnerConfig/, pull live read-only metadata (partnerConfig, group setting schemas, periods), inspect local market registry & profile templates, or generate a dry-run Apply Settings plan from trader_action_queue + lookalikes.',
+      'Inspect LinePros Manager Tools session auth readiness for LinePros Live (plive.sportswidgets.pro, alias gslive) and LinePros Props & SGP (ppm.sportswidgets.pro, alias gsbuilder), check/refresh live sessions via upstream { checkSession: true }, probe partnerConfig/, pull live read-only metadata (partnerConfig, group setting schemas, periods), evaluate stored session permissions, inspect local market registry & profile templates, or generate a dry-run Apply Settings plan from trader_action_queue + lookalikes. Never echoes x-gsid when a GSID cookie is present.',
     inputSchema: objSchema(
       {
         action: {
           type: 'string',
-          enum: ['status', 'check', 'probe', 'live_meta', 'registry', 'profiles', 'apply_plan'],
+          enum: [
+            'status',
+            'check',
+            'probe',
+            'live_meta',
+            'permissions',
+            'registry',
+            'profiles',
+            'apply_plan',
+          ],
           default: 'status',
           description:
-            'status (auth readiness incl. stored session/creds), check (POST signin { checkSession: true }), probe (verify /manager-tools/partnerConfig/), live_meta (read-only partnerConfig/settings/periods snapshot), registry (market registry), profiles (AGENT_*/PLAYER_* templates), or apply_plan (dry-run remediation plan).',
+            'status (auth readiness incl. stored session/permissions summary), check (POST signin { checkSession: true } and persist session contract fields), probe (verify /manager-tools/partnerConfig/), live_meta (read-only partnerConfig/settings/periods snapshot), permissions (evaluate nested permissions or list allowed keys), registry (market registry), profiles (AGENT_*/PLAYER_* templates), or apply_plan (dry-run remediation plan).',
         },
         domain: {
           type: 'string',
-          enum: ['gslive', 'gsbuilder', 'all'],
+          enum: ['all', 'gslive', 'gsbuilder', 'plive', 'ppm', 'live', 'prematch'],
           default: 'all',
-          description: 'Manager Tools domain scope.',
+          description:
+            'Manager Tools domain scope. gslive/plive/live = LinePros Live; gsbuilder/ppm/prematch = LinePros Props & SGP.',
+        },
+        permissionKey: {
+          type: 'string',
+          maxLength: 200,
+          description:
+            'Optional permission path for action=permissions, e.g. "users/find-user" (split on "/" and traversed as a nested object).',
         },
         limit: LIMIT_PROP(25, 200),
       },
       [],
     ),
     annotations: {
-      title: 'GS Manager Tools Session, Live Metadata & Dry-Run Apply Plan',
+      title: 'LinePros Manager Tools Session, Permissions, Live Metadata & Dry-Run Apply Plan',
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,
       openWorldHint: true,
+    },
+  },
+  {
+    name: 'manager_tools_contract',
+    description:
+      'Read-only verified contract for LinePros Manager Tools (LinePros Live plive.sportswidgets.pro / LinePros Props & SGP ppm.sportswidgets.pro): channel/domain mapping (canonical labels + legacy internal ids), signin/session response schema (ganchrowSessionId, nested kebab-case permissions, partner, FLAVOR, lineSetObfuscated, marketsFilterBySport, tickerUrl, agentName), header seams (frontend bundle has no x-gsid; host requestor sends x-gs-session; MCP rotates x-gs-session/x-pfeed and must never echo x-gsid with a GSID cookie), nested permission path evaluation, wager/bet ID lookup rules (/^\\d{4,15}$/, > 2147483647 => betGroupId only), API versioning layers, and latest static bundle provenance. Optionally evaluates permissionKey against cached session permissions or classifies wagerId.',
+    inputSchema: objSchema(
+      {
+        topic: {
+          type: 'string',
+          enum: [
+            'all',
+            'channels',
+            'session',
+            'headers',
+            'permissions',
+            'id_lookup',
+            'versioning',
+            'provenance',
+          ],
+          default: 'all',
+          description: 'Contract section to return (default all).',
+        },
+        domain: {
+          type: 'string',
+          enum: ['all', 'gslive', 'gsbuilder', 'plive', 'ppm', 'live', 'prematch'],
+          default: 'all',
+          description:
+            'Channel scope: gslive/plive/live = LinePros Live; gsbuilder/ppm/prematch = LinePros Props & SGP.',
+        },
+        permissionKey: {
+          type: 'string',
+          maxLength: 200,
+          description:
+            'Optional permission path to evaluate against stored session permissions, e.g. "users/find-user".',
+        },
+        wagerId: {
+          type: 'string',
+          maxLength: 60,
+          description: 'Optional wager/bet ID to classify under Find Player (beta) lookup rules.',
+        },
+      },
+      [],
+    ),
+    annotations: {
+      title: 'LinePros Manager Tools Contract, Session Schema & ID Lookup Rules',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
   {

@@ -1,3 +1,4 @@
+import { resolveManagerToolsDomainScope } from '../src/audit/manager-tools-contract.ts';
 import {
   checkManagerToolsSession,
   clearStoredManagerToolsSession,
@@ -8,31 +9,33 @@ import {
 } from '../src/mcp/manager-tools-session.ts';
 
 /**
- * Local CLI for GS Manager Tools (`plive.sportswidgets.pro` / `ppm.sportswidgets.pro`)
- * session management. Reads credentials strictly from gitignored `.env.local` (never
- * from CLI arguments or stdout logs) and persists ONLY the session cookie/token to
- * `data/mt-sessions.json` (gitignored).
+ * Local CLI for LinePros Manager Tools session management:
+ *   - LinePros Live        (plive.sportswidgets.pro, aliases plive/live/gslive)
+ *   - LinePros Props & SGP (ppm.sportswidgets.pro,   aliases ppm/prematch/gsbuilder)
+ * Reads credentials strictly from gitignored `.env.local` (never from CLI arguments or
+ * stdout logs) and persists ONLY session state (never passwords) to `data/mt-sessions.json`.
  *
  * Usage:
- *   bun scripts/mt-session.ts status [--domain=gslive|gsbuilder|all]
- *   bun scripts/mt-session.ts login  [--domain=gslive|gsbuilder|all]
- *   bun scripts/mt-session.ts check  [--domain=gslive|gsbuilder|all]
- *   bun scripts/mt-session.ts probe  [--domain=gslive|gsbuilder|all]
- *   bun scripts/mt-session.ts logout [--domain=gslive|gsbuilder|all]
+ *   bun scripts/mt-session.ts status [--domain=all|plive|ppm]
+ *   bun scripts/mt-session.ts login  [--domain=all|plive|ppm]
+ *   bun scripts/mt-session.ts check  [--domain=all|plive|ppm]
+ *   bun scripts/mt-session.ts probe  [--domain=all|plive|ppm]
+ *   bun scripts/mt-session.ts logout [--domain=all|plive|ppm]
  */
 
 const args = process.argv.slice(2);
 const action = (args[0] ?? 'status').toLowerCase();
 const domainFlag = args.find((a) => a.startsWith('--domain='))?.slice('--domain='.length) ?? 'all';
-const domainArg = domainFlag.toLowerCase();
+const domainArg = resolveManagerToolsDomainScope(domainFlag);
 
-if (!['gslive', 'gsbuilder', 'all'].includes(domainArg)) {
-  console.error(`Invalid --domain value: ${domainFlag} (expected gslive | gsbuilder | all)`);
+if (!domainArg) {
+  console.error(
+    `Invalid --domain value: ${domainFlag} (expected all | plive | ppm | gslive | gsbuilder | live | prematch)`,
+  );
   process.exit(1);
 }
 
-const domains: ManagerToolsDomain[] =
-  domainArg === 'all' ? ['gslive', 'gsbuilder'] : [domainArg as ManagerToolsDomain];
+const domains: ManagerToolsDomain[] = domainArg === 'all' ? ['gslive', 'gsbuilder'] : [domainArg];
 
 if (action === 'status') {
   const status = await Promise.all(domains.map((d) => getManagerToolsAuthStatusAsync(d)));
@@ -52,7 +55,7 @@ if (action === 'status') {
   console.log(JSON.stringify({ action, probes }, null, 2));
   if (probes.some((p) => !p.authenticated)) process.exit(1);
 } else if (action === 'logout' || action === 'clear') {
-  await clearStoredManagerToolsSession(domainArg as ManagerToolsDomain | 'all');
+  await clearStoredManagerToolsSession(domainArg);
   console.log(JSON.stringify({ action: 'logout', cleared: domainArg }, null, 2));
 } else {
   console.error(

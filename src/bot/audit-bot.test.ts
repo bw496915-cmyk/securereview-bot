@@ -56,7 +56,7 @@ describe('Telegram audit bot & Mini App', () => {
       expect(store.ppmCoBetChains.length).toBeGreaterThan(0);
 
       const start = routeBotMessage('/start', store, ctx);
-      expect(start.text).toContain('Security &amp; Betting Integrity Audit Bot');
+      expect(start.text).toContain('Betting Integrity &amp; Pricing Audit');
       expect(start.replyMarkup?.inline_keyboard[0]?.[0]?.web_app?.url).toBe(
         'https://example.trycloudflare.com/',
       );

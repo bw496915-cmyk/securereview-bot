@@ -498,4 +498,67 @@ describe('manager-tools automated sign-in & session management', () => {
     expect(expired.authenticated).toBe(false);
     expect(expired.error).toContain('empty body');
   });
+
+  test('persists session contract fields (nested permissions, partner, lineSetObfuscated, marketsFilterBySport) and summarizes them', async () => {
+    const sessionFile = await makeTempSessionFile();
+    const env = {
+      MANAGER_TOOLS_SESSION_FILE: sessionFile,
+      GSLIVE_MT_USERNAME: 'contract-user',
+      GSLIVE_MT_PASSWORD: 'pw',
+    };
+    const permissions = {
+      users: { 'find-user': true, 'user-groups': 1 },
+      reports: { 'summary-report': '1' },
+    };
+    const fakeFetch = asFetch(() => {
+      const headers = new Headers({ 'content-type': 'text/html; charset=UTF-8' });
+      headers.append('set-cookie', 'GSID=cookie-contract; Path=/; HttpOnly');
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            ganchrowSessionId: 'gsid-contract',
+            FLAVOR: 'live',
+            partner: '118',
+            permissions,
+            lineSetObfuscated: 'obf-token',
+            marketsFilterBySport: { '1': ['5', '6'] },
+          }),
+          { status: 200, headers },
+        ),
+      );
+    });
+    const login = await signInManagerTools('gslive', { env, fetch: fakeFetch });
+    expect(login.ok).toBe(true);
+
+    const stored = await readStoredManagerToolsSession('gslive', env);
+    expect(stored?.partner).toBe('118');
+    expect(stored?.permissions).toEqual(permissions);
+    expect(stored?.lineSetObfuscated).toBe('obf-token');
+    expect(stored?.marketsFilterBySport).toEqual({ '1': ['5', '6'] });
+
+    const status = await getManagerToolsAuthStatusAsync('gslive', env);
+    expect(status.channel).toBe('LinePros Live');
+    expect(status.partner).toBe('118');
+    expect(status.hasPermissions).toBe(true);
+    expect(status.permissionCount).toBe(3);
+    expect(status.hasLineSetObfuscated).toBe(true);
+    expect(status.marketsFilterBySportSports).toBe(1);
+
+    const { queryManagerToolsSession } = await import('../audit/audit-tools.ts');
+    const permissionsResult = await queryManagerToolsSession(
+      {} as never,
+      { action: 'permissions', domain: 'plive', permissionKey: 'users/find-user' },
+      { mcpEnv: env },
+    );
+    const results = permissionsResult.results as Array<{
+      domain: string;
+      channel: string;
+      evaluation: { allowed: boolean };
+      allowedKeys: string[];
+    }>;
+    expect(results[0]).toMatchObject({ domain: 'gslive', channel: 'LinePros Live' });
+    expect(results[0]?.evaluation.allowed).toBe(true);
+    expect(results[0]?.allowedKeys).toContain('users/find-user');
+    expect(results[0]?.allowedKeys).not.toContain('users/missing');
+  });
 });

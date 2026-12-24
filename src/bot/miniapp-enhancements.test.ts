@@ -269,4 +269,45 @@ describe('Mini App auth bootstrap, live UI and domain skew', () => {
       await server.stop(true);
     }
   });
+
+  test('direct loopback HTML report navigation bootstraps session while JSON and proxied requests stay guarded', async () => {
+    const store = await loadTestStore();
+    const server = startMiniAppServer({
+      port: 0,
+      hostname: '127.0.0.1',
+      apiKey: 'loopback-report-secret',
+      getStore: () => store,
+      ...callbacks,
+    });
+    try {
+      const base = 'http://127.0.0.1:' + String(server.port);
+
+      // A direct browser navigation to /reports/* must receive the local session cookie
+      // and serve the report instead of returning JSON 401.
+      const report = await fetch(base + '/reports/index.html', {
+        headers: { accept: 'text/html,application/xhtml+xml' },
+      });
+      expect(report.status).toBe(200);
+      expect(report.headers.get('content-type') ?? '').toContain('text/html');
+      expect(report.headers.get('set-cookie') ?? '').toContain(
+        'miniapp_session=loopback-report-secret',
+      );
+      expect(await report.text()).toContain('id="gsbuilder"');
+
+      // Programmatic/JSON-style unauthenticated fetches remain denied.
+      expect((await fetch(base + '/reports/run_summary.json')).status).toBe(401);
+
+      // A proxied browser navigation must not receive the loopback cookie.
+      const proxied = await fetch(base + '/reports/index.html', {
+        headers: {
+          accept: 'text/html',
+          'x-forwarded-for': '203.0.113.9',
+        },
+      });
+      expect(proxied.status).toBe(401);
+      expect(proxied.headers.get('set-cookie')).toBeNull();
+    } finally {
+      await server.stop(true);
+    }
+  });
 });

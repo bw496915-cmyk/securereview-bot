@@ -2,6 +2,12 @@ import { describe, expect, test } from 'bun:test';
 
 import { parseDomainBadgePath, parseReportPath } from '../core/route-contracts.ts';
 import { loadTestStore } from '../test-support/test-store.ts';
+import {
+  brandImageResponse,
+  parseBrandFormat,
+  resolveBrandFormat,
+  resolveBrandRequestFormat,
+} from './brand-routes.ts';
 import { createMiniAppFetchHandler } from './webapp.ts';
 
 async function makeHandler() {
@@ -259,5 +265,58 @@ describe('literal URL fixture drift guard', () => {
         parsed: fixture.parsed,
       });
     }
+  });
+});
+
+describe('brand route helper seam', () => {
+  test('format parsing is strict and path-extension precedence is preserved', () => {
+    expect(parseBrandFormat('PNG')).toBe('png');
+    expect(parseBrandFormat('jpg')).toBe('jpeg');
+    expect(parseBrandFormat('jpeg')).toBe('jpeg');
+    expect(parseBrandFormat('webp')).toBe('webp');
+    expect(parseBrandFormat('svg')).toBeNull();
+    expect(resolveBrandFormat('png', 'webp')).toBe('png');
+    expect(resolveBrandFormat('', 'webp')).toBe('webp');
+    expect(resolveBrandFormat('', null)).toBe('png');
+    expect(resolveBrandFormat('', 'bogus')).toBeNull();
+    expect(resolveBrandFormat('png', 'bogus')).toBeNull();
+    expect(
+      resolveBrandRequestFormat(new URL('http://localhost/brand/domains/gslive?format=webp'), ''),
+    ).toBe('webp');
+    expect(
+      resolveBrandRequestFormat(new URL('http://localhost/brand/domains/gslive?format='), ''),
+    ).toBeNull();
+  });
+
+  test('brandImageResponse preserves GET/HEAD/304 semantics', async () => {
+    const image = {
+      bytes: new Uint8Array([1, 2, 3]),
+      contentType: 'image/png',
+      etag: '"brand-test"',
+    };
+    const getRes = brandImageResponse(
+      new Request('http://localhost/brand/domains/gslive.png'),
+      image,
+    );
+    expect(getRes.status).toBe(200);
+    expect(getRes.headers.get('content-type')).toBe('image/png');
+    expect(getRes.headers.get('content-length')).toBe('3');
+    expect(getRes.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(new Uint8Array(await getRes.arrayBuffer())).toEqual(image.bytes);
+
+    const headRes = brandImageResponse(
+      new Request('http://localhost/brand/domains/gslive.png', { method: 'HEAD' }),
+      image,
+    );
+    expect(headRes.status).toBe(200);
+    expect((await headRes.arrayBuffer()).byteLength).toBe(0);
+
+    const notMod = brandImageResponse(
+      new Request('http://localhost/brand/domains/gslive.png', {
+        headers: { 'if-none-match': image.etag },
+      }),
+      image,
+    );
+    expect(notMod.status).toBe(304);
   });
 });

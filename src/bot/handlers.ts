@@ -4,6 +4,8 @@ import { isRingClusterId } from '../audit/cluster-id.ts';
 import { createAuditOptions } from '../audit/config.ts';
 import { safeFileName } from '../audit/html.ts';
 import { runAudit } from '../audit/run.ts';
+import { BOT_BRAND } from './branding.ts';
+import { getBotCommandSpec } from './commands.ts';
 import type { AuditReportStore, AuditSnapshot } from './store.ts';
 import {
   type InlineButton,
@@ -16,48 +18,45 @@ import {
   tgHtml,
 } from './telegram.ts';
 
-export const AUTOMATION_BOT_SHORT_DESCRIPTION =
-  'Sportsbook Betting Integrity, Syndicate Ring, Microstructure & Pricing Audit Bot';
+export const AUTOMATION_BOT_SHORT_DESCRIPTION = BOT_BRAND.shortDescription;
 
-export const AUTOMATION_BOT_DESCRIPTION = [
-  'Security & Betting Integrity Audit Bot (@securereview_bot).',
-  'Connected to the gsLive + PPM cross-platform forensic engine:',
-  '• Winning-player Z-score, BH FDR & CUSUM alerts',
-  '• Syndicate rings, dedicated IPs & shadow accounts',
-  '• Wager collars, max-limit sizing & live bot-delays (5-60s)',
-  '• Risk profile templates (AGENT_* / PLAYER_*) & asymmetries',
-  '• PPM +EV prop sharps & lead/lag co-betting',
-  '• Prioritized trader remediation specs & HTML/CSV exports',
-].join('\n');
+export const AUTOMATION_BOT_DESCRIPTION = BOT_BRAND.description;
 
-export const AUTOMATION_BOT_COMMANDS: readonly TelegramBotCommand[] = [
-  { command: 'start', description: 'Open interactive audit command center' },
-  { command: 'menu', description: 'Show interactive audit module menu' },
-  { command: 'summary', description: 'Full gsLive + PPM executive audit snapshot' },
-  { command: 'actions', description: 'Prioritized trader collar & hold-delay queue' },
-  { command: 'alerts', description: 'Winning-player Z-score & CUSUM alerts' },
-  { command: 'player', description: 'Full cross-platform forensic card (/player EMM102)' },
-  { command: 'dossier', description: 'Send standalone HTML dossier (/dossier EMM102)' },
-  { command: 'rings', description: 'Syndicate rings, dedicated IPs & shadow peers' },
-  { command: 'micro', description: 'Execution microstructure & collar circumvention' },
-  { command: 'betlogs', description: 'Risk profiles, live bot-delays & confirm slices' },
-  { command: 'asymmetry', description: 'gsLive vs PPM profile & throttle asymmetries' },
-  { command: 'ppm', description: 'PPM +EV sharps, leaking markets & lead/lag pairs' },
-  { command: 'patterns', description: 'Behavioral archetypes, lift catalog & pairs' },
-  { command: 'predict', description: 'Next-window +ROI forecasts & holdout backtest' },
-  { command: 'pricing', description: 'Market pricing exceptions, settlement & CLV' },
-  { command: 'agents', description: 'Agent sheet P&L & flagged player rollup' },
-  { command: 'issues', description: 'Deterministic payout, regrade & latency issues' },
-  { command: 'reconcile', description: 'Report reconciliation & timing-basis diagnostics' },
-  { command: 'search', description: 'Search player, IP, agent, group, profile or event' },
-  { command: 'export', description: 'Download CSV, JSON or HTML audit files' },
-  { command: 'collect', description: 'Generate Manager Tools deep-pull console snippet' },
-  { command: 'runaudit', description: 'Run a fresh end-to-end audit against exports' },
-  { command: 'subscribe', description: 'Subscribe chat to automatic audit watch alerts' },
-  { command: 'unsubscribe', description: 'Unsubscribe chat from automatic alerts' },
-  { command: 'whoami', description: 'Show chat ID, connection & subscription status' },
-  { command: 'help', description: 'Full command & quick-lookup reference' },
-];
+const AUTOMATION_COMMAND_NAMES = [
+  'start',
+  'summary',
+  'actions',
+  'alerts',
+  'player',
+  'dossier',
+  'chains',
+  'micro',
+  'betlogs',
+  'asymmetry',
+  'ppm',
+  'patterns',
+  'predictions',
+  'ev',
+  'agent',
+  'issues',
+  'recon',
+  'search',
+  'export',
+  'collect',
+  'runaudit',
+  'subscribe',
+  'unsubscribe',
+  'status',
+  'help',
+] as const;
+
+/** Curated automation subset, always using canonical command names and catalog descriptions. */
+export const AUTOMATION_BOT_COMMANDS: readonly TelegramBotCommand[] = AUTOMATION_COMMAND_NAMES.map(
+  (name) => {
+    const spec = getBotCommandSpec(name);
+    return { command: spec?.command ?? name, description: spec?.description ?? name };
+  },
+);
 
 export const EXPORT_FILES: Record<string, { file: string; label: string }> = {
   actions: { file: 'trader_action_queue.csv', label: 'Trader Remediation Queue CSV' },

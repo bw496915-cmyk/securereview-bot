@@ -1,3 +1,29 @@
+import { AUDIT_DOMAIN_ADAPTER_LIST } from '../audit/domains.ts';
+import { getBotCommandSpec } from './commands.ts';
+
+const BOT_DOMAIN_LABELS = AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => adapter.spec.label).join(', ');
+const BOT_PROFILE_COMMAND_NAMES = [
+  'start',
+  'digest',
+  'summary',
+  'customers',
+  'winners',
+  'players',
+  'player',
+  ...AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => adapter.bot.commandAliases[0] ?? adapter.spec.id),
+  'crossdomain',
+  'anomalies',
+  'slices',
+  'profile',
+  'mcp',
+  'export',
+  'help',
+];
+const BOT_PROFILE_COMMAND_MENU = BOT_PROFILE_COMMAND_NAMES.map((name) => {
+  const canonical = getBotCommandSpec(name)?.command ?? name;
+  return '/' + canonical;
+}).join(' ');
+
 export const BOT_BRAND = {
   emoji: '🛡️',
   name: 'Betting Integrity & Pricing Audit',
@@ -7,8 +33,11 @@ export const BOT_BRAND = {
     'Independent betting integrity, pricing, settlement & forensic audit assistant.',
   description:
     '🛡️ Betting Integrity & Pricing Audit\n' +
-    'Independent cross-domain audit across gsLive (in-play), gsBuilder (Props & Parlays / PPM), and Fantasy402 (Buckeye PPH): pricing, settlement, reconciliation, account linkage, open risk, and player behavior.\n\n' +
-    'Commands: /summary /gslive /gsbuilder /fantasy402 /crossdomain /customers /winners /players /player /issues /clusters /markets /settlement /reconcile /clv /replay /predictions /forensics /linkage /microstructure /ppm /betlogs /patterns /policy /lookalikes /mcp /search /export /refresh /help',
+    'Independent cross-domain audit across ' +
+    BOT_DOMAIN_LABELS +
+    ': pricing, settlement, reconciliation, account linkage, open risk, and player behavior.\n\n' +
+    'Commands: ' +
+    BOT_PROFILE_COMMAND_MENU,
   footer: 'Betting Integrity & Pricing Audit · confidential audit workspace',
 } as const;
 

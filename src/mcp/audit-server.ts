@@ -26,8 +26,10 @@ export const AUDIT_MCP_SERVER_INSTRUCTIONS = [
   'player_profile for canonical cross-domain & sibling-handle 360 profiles with latency and value separation (single playerId, batch playerIds up to 50, or ranked leaderboard mode when omitted);',
   'audit_policy for policy presets, custom tier/sample thresholds, and customer tier-change simulation;',
   'lookalikes (required domain gslive|gsbuilder) for domain-separated sharp lookalikes, pattern variants, ring exclusion, and attributions;',
+  'manager_tools_session for LinePros Manager Tools (LinePros Live plive/plive.sportswidgets.pro, LinePros Props & SGP ppm/ppm.sportswidgets.pro): status, check (checkSession), probe, live_meta, permissions (nested path evaluation), registry, profiles, apply_plan;',
+  'manager_tools_contract for the verified static Manager Tools contract: channel map, signin/session schema, header seams (never echo x-gsid with GSID cookie), nested permission semantics, wager/bet ID lookup rules, API versioning, and bundle provenance;',
   'and telegram_command to run any read-only Telegram bot slash command through the real bot router.',
-  'All tools are read-only. Never assume live feed timestamps without checking loadedAt/asOf freshness.',
+  'All tools are read-only. Never assume live feed timestamps without checking loadedAt/asOf freshness. Report channel names as LinePros Live and LinePros Props & SGP (gslive/gsbuilder are internal domain ids).',
 ].join(' ');
 
 export interface AuditMcpServerOptions {

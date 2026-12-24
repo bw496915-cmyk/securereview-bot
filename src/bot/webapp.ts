@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { stat, writeFile } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
-import { extname, normalize, resolve } from 'node:path';
+import { normalize, resolve } from 'node:path';
 import { brotliCompressSync } from 'node:zlib';
 
 import { AUDIT_TOOL_DEFINITIONS } from '../audit/audit-tool-definitions.ts';
@@ -14,7 +14,6 @@ import {
 } from '../audit/audit-tools.ts';
 import { createCachedAuditZipResponder } from '../audit/bun-native.ts';
 import {
-  type BadgeImageFormat,
   getStaticAppLogoPng,
   getStaticFaviconIco,
   matchesIfNoneMatch,
@@ -69,9 +68,21 @@ import {
   verifyApiKey,
 } from './api-guard.ts';
 import { routeBotMessage } from './audit-handlers.ts';
+import {
+  brandImageResponse,
+  parseOptionalQueryNumber,
+  resolveBrandRequestFormat,
+} from './brand-routes.ts';
 import { buildAuditExportBundle } from './export-bundle.ts';
 import { buildMiniAppHtml } from './miniapp-html.ts';
 import { buildCustomerFlagBreakdown } from './player-explainer.ts';
+import {
+  isSafeRelativeReportPath,
+  isWithinBaseDir,
+  mimeOf,
+  parseSingleByteRange,
+  REPORT_CACHE_MAX_BYTES,
+} from './report-files.ts';
 import statusPage from './status-page.html';
 import { applyConnectionAuditReport, type AuditBotStore, type CsvRecord } from './store.ts';
 
@@ -303,123 +314,6 @@ export function isLoopbackAddress(address: string | undefined | null): boolean {
   return isLoopbackIp(address);
 }
 
-const REPORT_CACHE_MAX_BYTES = 2 * 1024 * 1024;
-
-function isSafeRelativeReportPath(rawRel: string): boolean {
-  if (!rawRel || hasInvalidRouteParamChars(rawRel)) return false;
-  const parts = rawRel.replaceAll('\\', '/').split('/');
-  for (const part of parts) {
-    if (!part || part === '.' || part === '..' || part.startsWith('.')) return false;
-  }
-  return true;
-}
-
-function isWithinBaseDir(baseDir: string, target: string): boolean {
-  const normBase = process.platform === 'win32' ? baseDir.toLowerCase() : baseDir;
-  const normTarget = process.platform === 'win32' ? target.toLowerCase() : target;
-  const prefix =
-    normBase.endsWith('\\') || normBase.endsWith('/')
-      ? normBase
-      : normBase + (process.platform === 'win32' ? '\\' : '/');
-  return normTarget.startsWith(prefix);
-}
-
-function parseSingleByteRange(
-  rangeHeader: string,
-  totalSize: number,
-): { start: number; end: number } | 'invalid' {
-  const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
-  if (!match) return 'invalid';
-  const rawStart = match[1] ?? '';
-  const rawEnd = match[2] ?? '';
-  if (!rawStart && !rawEnd) return 'invalid';
-  let start: number;
-  let end: number;
-  if (!rawStart) {
-    const suffix = Number(rawEnd);
-    if (!Number.isFinite(suffix) || suffix <= 0) return 'invalid';
-    start = Math.max(0, totalSize - suffix);
-    end = totalSize - 1;
-  } else {
-    start = Number(rawStart);
-    end = rawEnd ? Math.min(totalSize - 1, Number(rawEnd)) : totalSize - 1;
-  }
-  if (
-    !Number.isFinite(start) ||
-    !Number.isFinite(end) ||
-    start < 0 ||
-    start > end ||
-    start >= totalSize
-  ) {
-    return 'invalid';
-  }
-  return { start, end };
-}
-
-function parseOptionalQueryNumber(raw: string | null): number | undefined {
-  if (raw === null) return undefined;
-  const trimmed = raw.trim();
-  if (!trimmed) return undefined;
-  const parsed = Number(trimmed);
-  return Number.isFinite(parsed) ? parsed : undefined;
-}
-
-function parseBrandFormat(value: string): BadgeImageFormat | null {
-  const raw = value.trim().toLowerCase();
-  if (raw === 'png') return 'png';
-  if (raw === 'jpg' || raw === 'jpeg') return 'jpeg';
-  if (raw === 'webp') return 'webp';
-  return null;
-}
-
-/**
- * Explicitly supplied invalid query formats always fail (HTTP 400), even when
- * a valid path extension exists. When both selectors are valid, the path
- * extension wins; otherwise query format applies, then PNG is the default.
- */
-function resolveBrandFormat(ext: string, queryFmt: string | null): BadgeImageFormat | null {
-  const fromQuery = queryFmt === null ? null : parseBrandFormat(queryFmt);
-  if (queryFmt !== null && !fromQuery) return null;
-  if (ext) return parseBrandFormat(ext);
-  return fromQuery ?? 'png';
-}
-
-function brandImageResponse(
-  req: Request,
-  image: { bytes: Uint8Array; contentType: string; etag: string },
-  cacheControl = 'public, max-age=300, stale-while-revalidate=3600',
-): Response {
-  const baseHeaders: Record<string, string> = {
-    'cache-control': cacheControl,
-    etag: image.etag,
-    'x-content-type-options': 'nosniff',
-  };
-  if (matchesIfNoneMatch(req.headers.get('if-none-match'), image.etag)) {
-    return new Response(null, { status: 304, headers: baseHeaders });
-  }
-  const fullHeaders: Record<string, string> = {
-    ...baseHeaders,
-    'content-type': image.contentType,
-    'content-length': String(image.bytes.byteLength),
-  };
-  if (req.method === 'HEAD') {
-    return new Response(null, { status: 200, headers: fullHeaders });
-  }
-  return new Response(new Uint8Array(image.bytes), { headers: fullHeaders });
-}
-
-function mimeOf(filePath: string): string {
-  const ext = extname(filePath).toLowerCase();
-  if (ext === '.html') return 'text/html; charset=utf-8';
-  if (ext === '.csv') return 'text/csv; charset=utf-8';
-  if (ext === '.json') return 'application/json; charset=utf-8';
-  if (ext === '.js') return 'application/javascript; charset=utf-8';
-  if (ext === '.css') return 'text/css; charset=utf-8';
-  if (ext === '.svg') return 'image/svg+xml';
-  if (ext === '.png') return 'image/png';
-  return 'application/octet-stream';
-}
-
 export interface MiniAppServerOptions {
   getStore: () => AuditBotStore;
   getWatchlist: () => string[];
@@ -531,10 +425,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
       }
       const ext = (iconMatch[1] ?? '').toLowerCase();
-      const queryFormat = url.searchParams.has('format')
-        ? (url.searchParams.get('format') ?? '')
-        : null;
-      const format = resolveBrandFormat(ext, queryFormat);
+      const format = resolveBrandRequestFormat(url, ext);
       if (!format) return json({ error: 'Invalid brand format' }, 400);
       const icon = await renderAppIconImage({
         format,
@@ -615,10 +506,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         return new Response('Invalid domain badge path', { status: 400 });
       }
       const canonicalId = normalizeAuditDomain(parsed.domain) ?? parsed.domain;
-      const queryFormat = url.searchParams.has('format')
-        ? (url.searchParams.get('format') ?? '')
-        : null;
-      const format = resolveBrandFormat(parsed.ext ?? '', queryFormat);
+      const format = resolveBrandRequestFormat(url, parsed.ext ?? '');
       if (!format) return json({ error: 'Invalid brand format' }, 400);
       // renderDomainBadgeImage memoizes encoded bytes per domain/format/size. HEAD
       // reuses those bytes for validators; brandImageResponse suppresses the body.
@@ -1342,6 +1230,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     if (pathname === '/api/manager-tools' && req.method === 'GET') {
       const action = (url.searchParams.get('action') ?? 'status').trim().toLowerCase();
       const domain = (url.searchParams.get('domain') ?? 'all').trim().toLowerCase();
+      const permissionKey = (url.searchParams.get('permissionKey') ?? '').trim();
       const limitRaw = Number(url.searchParams.get('limit') ?? 25);
       const limit = Number.isFinite(limitRaw)
         ? Math.min(200, Math.max(1, Math.floor(limitRaw)))
@@ -1349,7 +1238,12 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       try {
         const result = await callAuditTool(
           'manager_tools_session',
-          { action, domain, limit },
+          {
+            action,
+            domain,
+            limit,
+            ...(permissionKey ? { permissionKey } : {}),
+          },
           { store, mcpEnv: options.mcpEnv, fetch: options.mcpFetch, routeBot: routeBotMessage },
         );
         return json({ updatedAt: store.snapshotUpdatedAt, ...(result as Record<string, unknown>) });
@@ -2285,7 +2179,7 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
         ...corsHeaders,
       },
     });
-  const serveAppPage = async (req: Request, srv: Bun.Server<undefined>): Promise<Response> => {
+  const isLocalLoopbackRequest = (req: Request, srv: Bun.Server<undefined>): boolean => {
     const clientAddress = srv.requestIP(req)?.address;
     const hostHeader = (req.headers.get('host') ?? '').trim().toLowerCase();
     const isLocalHost = /^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(hostHeader);
@@ -2295,12 +2189,31 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
       req.headers.get('cf-connecting-ip') ||
       req.headers.get('x-real-ip'),
     );
-    if (
-      expectedKeyBytes.byteLength > 0 &&
-      isLoopbackAddress(clientAddress) &&
-      isLocalHost &&
-      !viaProxy
-    ) {
+    return isLoopbackAddress(clientAddress) && isLocalHost && !viaProxy;
+  };
+
+  const withLocalSessionCookie = (res: Response): Response => {
+    const headers = new Headers(res.headers);
+    headers.set('set-cookie', buildLocalSessionCookie(apiKey).toString());
+    return new Response(res.body, { status: res.status, headers });
+  };
+
+  const withLocalSessionRequest = (req: Request): Bun.BunRequest<'/reports/*'> => {
+    const sessionPair = buildLocalSessionCookie(apiKey).toString().split(';')[0]!;
+    const priorCookies = (req.headers.get('cookie') ?? '')
+      .split(';')
+      .map((part) => part.trim())
+      .filter((part) => part && !part.startsWith(LOCAL_SESSION_COOKIE + '='));
+    const headers = new Headers(req.headers);
+    headers.set(
+      'cookie',
+      priorCookies.length > 0 ? priorCookies.join('; ') + '; ' + sessionPair : sessionPair,
+    );
+    return new Request(req.url, { method: req.method, headers }) as Bun.BunRequest<'/reports/*'>;
+  };
+
+  const serveAppPage = async (req: Request, srv: Bun.Server<undefined>): Promise<Response> => {
+    if (expectedKeyBytes.byteLength > 0 && isLocalLoopbackRequest(req, srv)) {
       const existing = readRequestCookie(req.headers.get('cookie'), LOCAL_SESSION_COOKIE);
       const res = await dispatch(req);
       if (!verifyApiKey(existing, expectedKeyBytes)) {
@@ -2312,6 +2225,28 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
     }
     return dispatch(req);
   };
+
+  const serveReportPage = async (
+    req: Bun.BunRequest<'/reports/*'>,
+    srv: Bun.Server<undefined>,
+  ): Promise<Response> => {
+    const local = isLocalLoopbackRequest(req, srv);
+    const accept = (req.headers.get('accept') ?? '').toLowerCase();
+    const isHtmlNavigation =
+      accept.includes('text/html') ||
+      (req.headers.get('sec-fetch-mode') ?? '').toLowerCase() === 'navigate';
+    if (expectedKeyBytes.byteLength > 0 && local && isHtmlNavigation) {
+      const supplied = extractMiniAppKey(req);
+      if (!verifyApiKey(supplied, expectedKeyBytes)) {
+        const res = await guardedGetHead.GET(withLocalSessionRequest(req), srv);
+        return withLocalSessionCookie(res);
+      }
+      const res = await guardedGetHead.GET(req, srv);
+      return res.headers.has('set-cookie') ? res : withLocalSessionCookie(res);
+    }
+    return guardedGetHead.GET(req, srv);
+  };
+
   const makeStaticBrandResponse = (asset: {
     bytes: Uint8Array;
     contentType: string;
@@ -2462,7 +2397,11 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
     // Intentional exact override over /reports/* wildcard: streams cached Bun.Archive zip bundle
     '/reports/latest.zip': getOnly,
     // Guarded wildcard static reports (blocks dotfiles, streams >=2MB & Range requests via Bun.file)
-    '/reports/*': guardedGetHead,
+    '/reports/*': {
+      ...guardedGetHead,
+      GET: serveReportPage,
+      HEAD: serveReportPage,
+    },
   });
 
   const httpServer = Bun.serve({

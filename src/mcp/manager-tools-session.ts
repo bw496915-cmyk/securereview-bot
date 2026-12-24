@@ -4,6 +4,11 @@ import { dirname, resolve } from 'node:path';
 import { AUDIT_DOMAINS, type AuditDomainId } from '../audit/domains.ts';
 import { GANCHROW_DOMAINS } from '../audit/ganchrow-flavors.ts';
 import { findSharpLookalikes } from '../audit/lookalikes.ts';
+import {
+  extractManagerToolsSessionFields,
+  type ManagerToolsChannelLabel,
+  summarizeManagerToolsSession,
+} from '../audit/manager-tools-contract.ts';
 import { aggregateSlices } from '../audit/slice-analytics.ts';
 import type { AuditBotStore } from '../bot/store.ts';
 import { getOrBuildStoreProfilingDataset } from '../bot/store.ts';
@@ -23,11 +28,16 @@ export interface StoredManagerToolsSession {
   flavor?: string;
   tickerUrl?: string;
   accountRole?: 'agent' | 'staff';
+  partner?: string;
+  permissions?: Record<string, unknown>;
+  lineSetObfuscated?: string;
+  marketsFilterBySport?: Record<string, string[]>;
   updatedAt: string;
 }
 
 export interface ManagerToolsAuthStatus {
   domain: ManagerToolsDomain;
+  channel: ManagerToolsChannelLabel;
   host: string;
   origin: string;
   applySettingsUrl: string;
@@ -40,6 +50,11 @@ export interface ManagerToolsAuthStatus {
   configuredEnv: string | null;
   hasCredentials: boolean;
   hasStoredSession: boolean;
+  partner: string | null;
+  hasPermissions: boolean;
+  permissionCount: number | null;
+  hasLineSetObfuscated: boolean;
+  marketsFilterBySportSports: number | null;
   sessionUpdatedAt: string | null;
   sessionFile: string;
 }
@@ -108,6 +123,7 @@ export async function readAllStoredManagerToolsSessions(
       ) {
         continue;
       }
+      const contractFields = extractManagerToolsSessionFields(entry);
       out[domain] = {
         domain,
         origin: entry.origin,
@@ -132,6 +148,14 @@ export async function readAllStoredManagerToolsSessions(
           : {}),
         ...(entry.accountRole === 'agent' || entry.accountRole === 'staff'
           ? { accountRole: entry.accountRole }
+          : {}),
+        ...(contractFields.partner ? { partner: contractFields.partner } : {}),
+        ...(contractFields.permissions ? { permissions: contractFields.permissions } : {}),
+        ...(contractFields.lineSetObfuscated
+          ? { lineSetObfuscated: contractFields.lineSetObfuscated }
+          : {}),
+        ...(contractFields.marketsFilterBySport
+          ? { marketsFilterBySport: contractFields.marketsFilterBySport }
           : {}),
       };
     }
@@ -233,8 +257,10 @@ export function getManagerToolsAuthStatus(
         : creds
           ? 'credentials'
           : 'none';
+  const summary = summarizeManagerToolsSession(domain, storedSession);
   return {
     domain,
+    channel: summary.channel,
     host: domainMeta.managerToolsHost,
     origin,
     applySettingsUrl: `${origin}/manager-tools/#/users/profiles/apply-settings`,
@@ -250,6 +276,11 @@ export function getManagerToolsAuthStatus(
       (hasStoredSession ? 'MANAGER_TOOLS_SESSION_FILE' : (creds?.usernameEnv ?? null)),
     hasCredentials: creds !== null,
     hasStoredSession,
+    partner: summary.partner,
+    hasPermissions: summary.hasPermissions,
+    permissionCount: summary.permissionCount,
+    hasLineSetObfuscated: summary.hasLineSetObfuscated,
+    marketsFilterBySportSports: summary.marketsFilterBySportSports,
     sessionUpdatedAt: storedSession?.updatedAt ?? null,
     sessionFile: resolveManagerToolsSessionFile(env),
   };
@@ -487,6 +518,7 @@ export async function signInManagerTools(
       const hasAgentName =
         typeof dataObj.agentName === 'string' && dataObj.agentName.trim().length > 0;
       const accountRole: 'agent' | 'staff' = hasAgentName ? 'agent' : 'staff';
+      const contractFields = extractManagerToolsSessionFields(dataObj);
       if (!cookie && !sessionId && !customHeaders.gsSession) {
         return {
           domain,
@@ -515,6 +547,14 @@ export async function signInManagerTools(
         ...(customHeaders.pfeed ? { pfeed: customHeaders.pfeed } : {}),
         ...(flavor ? { flavor } : {}),
         ...(tickerUrl ? { tickerUrl } : {}),
+        ...(contractFields.partner ? { partner: contractFields.partner } : {}),
+        ...(contractFields.permissions ? { permissions: contractFields.permissions } : {}),
+        ...(contractFields.lineSetObfuscated
+          ? { lineSetObfuscated: contractFields.lineSetObfuscated }
+          : {}),
+        ...(contractFields.marketsFilterBySport
+          ? { marketsFilterBySport: contractFields.marketsFilterBySport }
+          : {}),
         accountRole,
       };
       await writeStoredManagerToolsSession(session, env);
@@ -662,6 +702,12 @@ export async function checkManagerToolsSession(
     const hasAgentName =
       typeof dataObj.agentName === 'string' && dataObj.agentName.trim().length > 0;
     const accountRole: 'agent' | 'staff' = hasAgentName ? 'agent' : 'staff';
+    const contractFields = extractManagerToolsSessionFields(dataObj);
+    const partner = contractFields.partner ?? stored?.partner;
+    const permissions = contractFields.permissions ?? stored?.permissions;
+    const lineSetObfuscated = contractFields.lineSetObfuscated ?? stored?.lineSetObfuscated;
+    const marketsFilterBySport =
+      contractFields.marketsFilterBySport ?? stored?.marketsFilterBySport;
     const gsSession = customHeaders.gsSession ?? sessionId ?? stored?.gsSession;
     const updatedAt = new Date().toISOString();
     const nextSession: StoredManagerToolsSession = {
@@ -675,6 +721,10 @@ export async function checkManagerToolsSession(
       ...(customHeaders.pfeed ? { pfeed: customHeaders.pfeed } : {}),
       ...(flavor ? { flavor } : {}),
       ...(tickerUrl ? { tickerUrl } : {}),
+      ...(partner ? { partner } : {}),
+      ...(permissions ? { permissions } : {}),
+      ...(lineSetObfuscated ? { lineSetObfuscated } : {}),
+      ...(marketsFilterBySport ? { marketsFilterBySport } : {}),
       accountRole,
     };
     await writeStoredManagerToolsSession(nextSession, env);
