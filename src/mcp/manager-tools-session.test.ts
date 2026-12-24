@@ -329,11 +329,96 @@ describe('manager-tools automated sign-in & session management', () => {
     expect(r2.ok).toBe(true);
 
     expect(seenHeaders).toEqual([
-      { gsid: 'gsid-1', gsSession: 'roll-1', pfeed: 'pfeed-v2' },
-      { gsid: 'gsid-1', gsSession: 'roll-2', pfeed: 'pfeed-v2' },
+      { gsid: null, gsSession: 'roll-1', pfeed: 'pfeed-v2' },
+      { gsid: null, gsSession: 'roll-2', pfeed: 'pfeed-v2' },
     ]);
     const stored = await readStoredManagerToolsSession('gsbuilder', env);
     expect(stored?.gsSession).toBe('roll-3');
     expect(stored?.pfeed).toBe('pfeed-v2');
+  });
+
+  test('accepts JSON payloads labeled text/html by PHP and rejects empty 200 signin bodies', async () => {
+    const sessionFile = await makeTempSessionFile();
+    const env = {
+      MANAGER_TOOLS_SESSION_FILE: sessionFile,
+      GSLIVE_MT_COOKIE: 'GSID=valid-php-session',
+    };
+    const jsonAsHtmlFetch = asFetch(() =>
+      Promise.resolve(
+        new Response('[{"id":"118","name":"Buckeye 2","allow":"1"}]', {
+          status: 200,
+          headers: { 'content-type': 'text/html; charset=UTF-8' },
+        }),
+      ),
+    );
+    const probe = await probeManagerToolsSession('gslive', { env, fetch: jsonAsHtmlFetch });
+    expect(probe.authenticated).toBe(true);
+    expect(probe.partnerCount).toBe(1);
+
+    const emptySigninEnv = {
+      MANAGER_TOOLS_SESSION_FILE: sessionFile,
+      GSBUILDER_MT_USERNAME: 'u',
+      GSBUILDER_MT_PASSWORD: 'p',
+    };
+    const emptySigninFetch = asFetch(() => {
+      const headers = new Headers({ 'content-type': 'text/html; charset=UTF-8' });
+      headers.append('set-cookie', 'GSID=anon-empty; Path=/');
+      return Promise.resolve(new Response('', { status: 200, headers }));
+    });
+    const login = await signInManagerTools('gsbuilder', {
+      env: emptySigninEnv,
+      fetch: emptySigninFetch,
+    });
+    expect(login.ok).toBe(false);
+    expect(login.error).toContain('empty or non-JSON');
+  });
+
+  test('parses live top-level FLAVOR, tickerUrl, agentName role and does not echo x-gsid with cookie', async () => {
+    const sessionFile = await makeTempSessionFile();
+    const env = {
+      MANAGER_TOOLS_SESSION_FILE: sessionFile,
+      GSLIVE_MT_USERNAME: 'agent-u',
+      GSLIVE_MT_PASSWORD: 'p',
+    };
+    let sawXgsidWithCookie = false;
+    const fakeFetch = asFetch((input, init) => {
+      if (urlOf(input).endsWith('/api/v3/manager-tools/signin/')) {
+        const headers = new Headers({
+          'content-type': 'text/html; charset=UTF-8',
+          'x-gsid': 'should-not-echo',
+        });
+        headers.append('set-cookie', 'GSID=live-cookie; Path=/; HttpOnly');
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              ganchrowSessionId: 'gsid-val',
+              FLAVOR: 'live',
+              tickerUrl: 'https://ganchrow.com/live-wager-server',
+              agentName: 'AGENT_1',
+            }),
+            { status: 200, headers },
+          ),
+        );
+      }
+      const reqHeaders = new Headers(init?.headers);
+      if (reqHeaders.get('cookie') && reqHeaders.get('x-gsid')) sawXgsidWithCookie = true;
+      return Promise.resolve(
+        new Response('[{"id":"118","name":"Buckeye 2","allow":"1"}]', {
+          status: 200,
+          headers: { 'content-type': 'text/html; charset=UTF-8' },
+        }),
+      );
+    });
+    const login = await signInManagerTools('gslive', { env, fetch: fakeFetch });
+    expect(login.ok).toBe(true);
+    expect(login.flavor).toBe('live');
+    expect(login.accountRole).toBe('agent');
+    expect(login.tickerUrl).toBe('https://ganchrow.com/live-wager-server');
+    const res = await fetchManagerToolsJson('gslive', '/manager-tools/partnerConfig/', {
+      env,
+      fetch: fakeFetch,
+    });
+    expect(res.ok).toBe(true);
+    expect(sawXgsidWithCookie).toBe(false);
   });
 });

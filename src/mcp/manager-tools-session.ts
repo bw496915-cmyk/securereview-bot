@@ -21,6 +21,8 @@ export interface StoredManagerToolsSession {
   bearerToken?: string;
   username?: string;
   flavor?: string;
+  tickerUrl?: string;
+  accountRole?: 'agent' | 'staff';
   updatedAt: string;
 }
 
@@ -125,6 +127,12 @@ export async function readAllStoredManagerToolsSessions(
           ? { username: entry.username }
           : {}),
         ...(typeof entry.flavor === 'string' && entry.flavor ? { flavor: entry.flavor } : {}),
+        ...(typeof entry.tickerUrl === 'string' && entry.tickerUrl
+          ? { tickerUrl: entry.tickerUrl }
+          : {}),
+        ...(entry.accountRole === 'agent' || entry.accountRole === 'staff'
+          ? { accountRole: entry.accountRole }
+          : {}),
       };
     }
     return out;
@@ -271,7 +279,8 @@ function buildHeadersFromSources(
   if (token) {
     headers.authorization = token.toLowerCase().startsWith('bearer ') ? token : `Bearer ${token}`;
   }
-  if (sessionId) headers['x-gsid'] = sessionId;
+  // Note: live plive.sportswidgets.pro rejects echoed x-gsid with HTTP 401 when GSID cookie is sent.
+  if (sessionId && !cookie) headers['x-gsid'] = sessionId;
   if (gsSession) headers['x-gs-session'] = gsSession;
   if (pfeed) headers['x-pfeed'] = pfeed;
   return headers;
@@ -352,6 +361,8 @@ export interface SignInResult {
   hasCookie: boolean;
   hasSessionId: boolean;
   flavor: string | null;
+  accountRole: 'agent' | 'staff' | null;
+  tickerUrl: string | null;
   updatedAt: string | null;
   error: string | null;
 }
@@ -382,6 +393,8 @@ export async function signInManagerTools(
         hasCookie: false,
         hasSessionId: false,
         flavor: null,
+        accountRole: null,
+        tickerUrl: null,
         updatedAt: null,
         error: `Missing ${status.usernameEnv} / ${status.passwordEnv} in .env.local`,
       };
@@ -417,6 +430,8 @@ export async function signInManagerTools(
           hasCookie: false,
           hasSessionId: false,
           flavor: null,
+          accountRole: null,
+          tickerUrl: null,
           updatedAt: null,
           error:
             extractEnvelopeError(parsed) ??
@@ -431,22 +446,46 @@ export async function signInManagerTools(
           hasCookie: false,
           hasSessionId: false,
           flavor: null,
+          accountRole: null,
+          tickerUrl: null,
           updatedAt: null,
           error: extractEnvelopeError(parsed) ?? `Sign-in rejected by ${status.host}.`,
         };
       }
+      if (!text.trim() || !isRecord(parsed)) {
+        return {
+          domain,
+          ok: false,
+          httpStatus: res.status,
+          hasCookie: false,
+          hasSessionId: false,
+          flavor: null,
+          accountRole: null,
+          tickerUrl: null,
+          updatedAt: null,
+          error: `Sign-in returned HTTP ${res.status} with an empty or non-JSON body from ${status.host}; verify credentials or signin endpoint.`,
+        };
+      }
       const cookie = extractCookieHeader(res.headers);
       const customHeaders = extractGanchrowHeaders(res.headers);
-      const dataObj = isRecord(parsed) && isRecord(parsed.r) ? parsed.r : parsed;
+      const dataObj = isRecord(parsed.r) ? parsed.r : parsed;
       const sessionId =
         customHeaders.gsid ??
-        (isRecord(dataObj) && typeof dataObj.ganchrowSessionId === 'string'
+        (typeof dataObj.ganchrowSessionId === 'string'
           ? dataObj.ganchrowSessionId.trim() || undefined
           : undefined);
-      const flavor =
-        isRecord(dataObj) && typeof dataObj.flavor === 'string'
-          ? dataObj.flavor.trim() || undefined
-          : undefined;
+      const rawFlavor =
+        typeof dataObj.FLAVOR === 'string'
+          ? dataObj.FLAVOR
+          : typeof dataObj.flavor === 'string'
+            ? dataObj.flavor
+            : undefined;
+      const flavor = rawFlavor?.trim() || undefined;
+      const tickerUrl =
+        typeof dataObj.tickerUrl === 'string' ? dataObj.tickerUrl.trim() || undefined : undefined;
+      const hasAgentName =
+        typeof dataObj.agentName === 'string' && dataObj.agentName.trim().length > 0;
+      const accountRole: 'agent' | 'staff' = hasAgentName ? 'agent' : 'staff';
       if (!cookie && !sessionId && !customHeaders.gsSession) {
         return {
           domain,
@@ -455,6 +494,8 @@ export async function signInManagerTools(
           hasCookie: false,
           hasSessionId: false,
           flavor: flavor ?? null,
+          accountRole,
+          tickerUrl: tickerUrl ?? null,
           updatedAt: null,
           error: `Sign-in returned HTTP ${res.status} without a Set-Cookie, x-gsid, x-gs-session, or ganchrowSessionId.`,
         };
@@ -470,6 +511,8 @@ export async function signInManagerTools(
         ...(customHeaders.gsSession ? { gsSession: customHeaders.gsSession } : {}),
         ...(customHeaders.pfeed ? { pfeed: customHeaders.pfeed } : {}),
         ...(flavor ? { flavor } : {}),
+        ...(tickerUrl ? { tickerUrl } : {}),
+        accountRole,
       };
       await writeStoredManagerToolsSession(session, env);
       return {
@@ -479,6 +522,8 @@ export async function signInManagerTools(
         hasCookie: Boolean(session.cookie),
         hasSessionId: Boolean(sessionId),
         flavor: flavor ?? null,
+        accountRole,
+        tickerUrl: tickerUrl ?? null,
         updatedAt,
         error: null,
       };
@@ -490,6 +535,8 @@ export async function signInManagerTools(
         hasCookie: false,
         hasSessionId: false,
         flavor: null,
+        accountRole: null,
+        tickerUrl: null,
         updatedAt: null,
         error: `Sign-in failed for ${status.host}: ${error instanceof Error ? error.message : String(error)}`,
       };
@@ -710,7 +757,13 @@ export async function fetchManagerToolsJson(
         };
       }
       const text = await res.text();
-      if (contentType.includes('text/html') || text.trimStart().startsWith('<!')) {
+      const trimmed = text.trimStart();
+      // Live PHP endpoints return `content-type: text/html; charset=UTF-8` even for JSON payloads.
+      const looksHtml =
+        trimmed.startsWith('<!') ||
+        trimmed.startsWith('<html') ||
+        (contentType.includes('text/html') && !trimmed.startsWith('{') && !trimmed.startsWith('['));
+      if (looksHtml) {
         if (allowRetry && options.autoRefresh !== false && creds) {
           const signIn = await signInManagerTools(domain, {
             env,
