@@ -28,7 +28,7 @@ function makeTicket(index: number, won: boolean): RawBet {
     agent: 'AGENT_REGRESSION',
     sID: '1',
     lID: '10',
-    eID: 'E1',
+    eID: 'E' + (index + 1),
     team1: 'Home',
     team2: 'Away',
     period: 'm',

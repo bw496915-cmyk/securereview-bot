@@ -120,7 +120,7 @@ function makeTickets(
         partnerUserID: playerId,
         sID: j % 2 === 0 ? '1' : '2',
         lID: j % 2 === 0 ? '10' : '20',
-        eID: j % 2 === 0 ? 'E1' : 'E2',
+        eID: `E-${i}-${j}`,
         bet: String(sp.bet),
         betDetails: JSON.stringify({ m: mId === '5' ? 5 : 6, k: 1 }),
         betGroupFinalOdds: decStr,

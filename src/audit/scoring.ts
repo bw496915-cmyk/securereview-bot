@@ -7,6 +7,32 @@ import type {
   Severity,
 } from './types.ts';
 
+export type ScoreVarianceMode = 'clustered' | 'independent';
+
+export interface ScorePlayersConfig {
+  /**
+   * Variance estimation mode:
+   * - `'clustered'` (default, 1c): collapses correlated same-event / identical-parlay tickets into
+   *   one cluster using conservative Cauchy-Schwarz within-cluster variance `(sum sigma_i)^2`, so
+   *   a 5-ticket same-game stack contributes 1 trial of variance instead of 5.
+   * - `'independent'`: legacy ticket-level independence assumption (kept only for before/after
+   *   calibration and backtesting against pre-1c baselines).
+   */
+  varianceMode?: ScoreVarianceMode;
+}
+
+interface ClusterAccumulator {
+  key: string;
+  order: number;
+  firstTicketId: string;
+  tickets: number;
+  wins: number;
+  expectedWins: number;
+  profit: number;
+  winSdSum: number;
+  profitSdSum: number;
+}
+
 interface PlayerAccumulator {
   stem: string;
   handles: Set<string>;
@@ -26,12 +52,36 @@ interface PlayerAccumulator {
   leagueRisk: Map<string, number>;
   sportLeagueRisk: Map<string, number>;
   marketRisk: Map<string, number>;
+  clusters: Map<string, ClusterAccumulator>;
   sequence: Array<{
     order: number;
     ticketId: string;
     winResidual: number;
     profitResidual: number;
   }>;
+}
+
+/**
+ * Canonical correlation cluster key for a ticket:
+ * - Single-event straights & SGPs collapse onto `event:<eventId>`.
+ * - Multi-event parlays collapse identical leg-event sets onto `parlay:<sorted eventIds>`.
+ * - Tickets with no eventId stay singletons (`ticket:<ticketId>`) so missing metadata never
+ *   merges unrelated games.
+ */
+export function ticketClusterKey(ticket: NormalizedTicket): string {
+  const eventIds = new Set<string>();
+  for (const leg of ticket.legs) {
+    const id = leg.eventId?.trim();
+    if (id) eventIds.add(id);
+  }
+  if (eventIds.size === 1) {
+    const only = eventIds.values().next().value;
+    return `event:${only}`;
+  }
+  if (eventIds.size > 1) {
+    return `parlay:${[...eventIds].sort().join('+')}`;
+  }
+  return `ticket:${ticket.ticketId}`;
 }
 
 interface MarketAccumulator {
@@ -76,7 +126,9 @@ export function isScorableStraight(ticket: NormalizedTicket): boolean {
 export function scorePlayers(
   tickets: readonly NormalizedTicket[],
   options: AuditOptions,
+  config: ScorePlayersConfig = {},
 ): PlayerScore[] {
+  const varianceMode: ScoreVarianceMode = config.varianceMode ?? 'clustered';
   const players = new Map<string, PlayerAccumulator>();
 
   for (const ticket of tickets) {
@@ -108,6 +160,7 @@ export function scorePlayers(
       leagueRisk: new Map<string, number>(),
       sportLeagueRisk: new Map<string, number>(),
       marketRisk: new Map<string, number>(),
+      clusters: new Map<string, ClusterAccumulator>(),
       sequence: [],
     };
     if (!existing) players.set(stem, player);
@@ -124,12 +177,40 @@ export function scorePlayers(
     player.oddsSum += odds;
     player.maxWin = Math.max(player.maxWin, ticket.groupResult);
     const order = ticket.eventStartTime ?? ticket.calcTime ?? ticket.logTime ?? 0;
+    const winSd = Math.sqrt(varianceWin);
+    const profitSd = Math.sqrt(varianceProfit);
     player.sequence.push({
       order,
       ticketId: ticket.ticketId,
-      winResidual: varianceWin > 0 ? (win - p) / Math.sqrt(varianceWin) : 0,
-      profitResidual: varianceProfit > 0 ? ticket.groupResult / Math.sqrt(varianceProfit) : 0,
+      winResidual: winSd > 0 ? (win - p) / winSd : 0,
+      profitResidual: profitSd > 0 ? ticket.groupResult / profitSd : 0,
     });
+    const cKey = ticketClusterKey(ticket);
+    const existingCluster = player.clusters.get(cKey);
+    if (existingCluster) {
+      existingCluster.tickets += 1;
+      existingCluster.wins += win;
+      existingCluster.expectedWins += p;
+      existingCluster.profit += ticket.groupResult;
+      existingCluster.winSdSum += winSd;
+      existingCluster.profitSdSum += profitSd;
+      if (order < existingCluster.order) existingCluster.order = order;
+      if (ticket.ticketId < existingCluster.firstTicketId) {
+        existingCluster.firstTicketId = ticket.ticketId;
+      }
+    } else {
+      player.clusters.set(cKey, {
+        key: cKey,
+        order,
+        firstTicketId: ticket.ticketId,
+        tickets: 1,
+        wins: win,
+        expectedWins: p,
+        profit: ticket.groupResult,
+        winSdSum: winSd,
+        profitSdSum: profitSd,
+      });
+    }
 
     const perLegRisk = ticket.legCount > 0 ? ticket.bet / ticket.legCount : 0;
     for (const leg of ticket.legs) {
@@ -147,27 +228,51 @@ export function scorePlayers(
 
   const baseScores: PlayerScore[] = [];
   for (const player of players.values()) {
-    const ordered = [...player.sequence].sort(
-      (a, b) => a.order - b.order || a.ticketId.localeCompare(b.ticketId),
-    );
+    const clusterList = [...player.clusters.values()];
+    const eventClusters = clusterList.length;
+    let effectiveWinVariance = player.winVariance;
+    let effectiveProfitVariance = player.profitVariance;
     let cusumWin = 0;
     let cusumProfit = 0;
     let cusumWinPeak = 0;
     let cusumProfitPeak = 0;
-    for (const item of ordered) {
-      cusumWin = Math.max(0, cusumWin + item.winResidual);
-      cusumWinPeak = Math.max(cusumWinPeak, cusumWin);
-      cusumProfit = Math.max(0, cusumProfit + item.profitResidual);
-      cusumProfitPeak = Math.max(cusumProfitPeak, cusumProfit);
+    const effectiveN = varianceMode === 'clustered' ? eventClusters : player.tickets;
+
+    if (varianceMode === 'clustered') {
+      effectiveWinVariance = 0;
+      effectiveProfitVariance = 0;
+      clusterList.sort(
+        (a, b) => a.order - b.order || a.firstTicketId.localeCompare(b.firstTicketId),
+      );
+      for (const c of clusterList) {
+        effectiveWinVariance += c.winSdSum * c.winSdSum;
+        effectiveProfitVariance += c.profitSdSum * c.profitSdSum;
+        const wRes = c.winSdSum > 0 ? (c.wins - c.expectedWins) / c.winSdSum : 0;
+        const pRes = c.profitSdSum > 0 ? c.profit / c.profitSdSum : 0;
+        cusumWin = Math.max(0, cusumWin + wRes);
+        cusumWinPeak = Math.max(cusumWinPeak, cusumWin);
+        cusumProfit = Math.max(0, cusumProfit + pRes);
+        cusumProfitPeak = Math.max(cusumProfitPeak, cusumProfit);
+      }
+    } else {
+      const ordered = [...player.sequence].sort(
+        (a, b) => a.order - b.order || a.ticketId.localeCompare(b.ticketId),
+      );
+      for (const item of ordered) {
+        cusumWin = Math.max(0, cusumWin + item.winResidual);
+        cusumWinPeak = Math.max(cusumWinPeak, cusumWin);
+        cusumProfit = Math.max(0, cusumProfit + item.profitResidual);
+        cusumProfitPeak = Math.max(cusumProfitPeak, cusumProfit);
+      }
     }
-    const cusumWinRatio = player.tickets > 0 ? cusumWinPeak / Math.sqrt(player.tickets) : 0;
-    const cusumProfitRatio = player.tickets > 0 ? cusumProfitPeak / Math.sqrt(player.tickets) : 0;
+    const cusumWinRatio = effectiveN > 0 ? cusumWinPeak / Math.sqrt(effectiveN) : 0;
+    const cusumProfitRatio = effectiveN > 0 ? cusumProfitPeak / Math.sqrt(effectiveN) : 0;
     const winZ =
-      player.winVariance > 0
-        ? (player.wins - player.expectedWins) / Math.sqrt(player.winVariance)
+      effectiveWinVariance > 0
+        ? (player.wins - player.expectedWins) / Math.sqrt(effectiveWinVariance)
         : 0;
     const profitZ =
-      player.profitVariance > 0 ? player.profit / Math.sqrt(player.profitVariance) : 0;
+      effectiveProfitVariance > 0 ? player.profit / Math.sqrt(effectiveProfitVariance) : 0;
     const topSport =
       [...player.sportRisk.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'UNKNOWN';
     const leaguePrefix = topSport + '|';
@@ -191,6 +296,7 @@ export function scorePlayers(
       agent: player.agent,
       baseStem: player.stem,
       handles: sortedHandles,
+      eventClusters,
       tickets: player.tickets,
       wins: player.wins,
       losses: player.losses,
@@ -198,8 +304,8 @@ export function scorePlayers(
       profit: player.profit,
       roi: safeDivide(player.profit, player.risk),
       expectedWins: player.expectedWins,
-      winVariance: player.winVariance,
-      profitVariance: player.profitVariance,
+      winVariance: effectiveWinVariance,
+      profitVariance: effectiveProfitVariance,
       winZ,
       winP: upperTailP(winZ),
       winQ: 1,
@@ -222,7 +328,12 @@ export function scorePlayers(
     });
   }
 
-  const tested = baseScores.filter((score) => score.tickets >= options.minTicketsForPlayer);
+  const effectiveSampleOf = (score: PlayerScore): number =>
+    varianceMode === 'clustered' ? (score.eventClusters ?? score.tickets) : score.tickets;
+
+  const tested = baseScores.filter(
+    (score) => effectiveSampleOf(score) >= options.minTicketsForPlayer,
+  );
   const winQ = benjaminiHochberg(tested.map((score) => score.winP));
   const profitQ = benjaminiHochberg(tested.map((score) => score.profitP));
   for (let i = 0; i < tested.length; i += 1) {
@@ -234,11 +345,12 @@ export function scorePlayers(
 
   for (const score of baseScores) {
     const flags: string[] = [];
+    const effectiveN = effectiveSampleOf(score);
     const minQ = Math.min(score.winQ, score.profitQ);
     const maxZ = Math.max(score.winZ, score.profitZ);
     if (score.winZ >= 2) flags.push('win_rate_above_break_even');
     if (score.profitZ >= 2) flags.push('profit_above_break_even');
-    if (score.roi >= 0.15 && score.tickets >= options.minTicketsForPlayer) flags.push('high_roi');
+    if (score.roi >= 0.15 && effectiveN >= options.minTicketsForPlayer) flags.push('high_roi');
     if (score.profit <= 0) flags.push('non_profitable');
     if (
       score.tickets >= 5 &&
@@ -250,8 +362,8 @@ export function scorePlayers(
     if (score.cusumWinRatio >= 3) flags.push('persistent_win_streak');
     if (score.cusumProfitRatio >= 3) flags.push('persistent_profit_streak');
 
-    if (score.tickets < options.minTicketsForPlayer) {
-      if (maxZ >= 3.5 && score.tickets >= 4 && score.profit > 0) {
+    if (effectiveN < options.minTicketsForPlayer) {
+      if (maxZ >= 3.5 && effectiveN >= 4 && score.profit > 0) {
         score.severity = 'watch';
         score.flags = [...flags, 'low_sample_hot_start'].join(';');
       } else {
@@ -262,7 +374,7 @@ export function scorePlayers(
 
     let severity: Severity | 'none' | 'watch' = 'none';
     if (score.profit > 0) {
-      if (maxZ >= 3.5 && minQ <= 0.25 && score.tickets >= 20) {
+      if (maxZ >= 3.5 && minQ <= 0.25 && effectiveN >= 20) {
         severity = 'high';
       } else if (
         (maxZ >= 3 && minQ <= 0.25) ||
@@ -272,7 +384,7 @@ export function scorePlayers(
       } else if (maxZ >= 2.5 || score.cusumWinRatio >= 3 || score.cusumProfitRatio >= 3) {
         severity = 'low';
       }
-    } else if (score.tickets >= 20 && score.winZ >= 3.5 && score.winQ <= 0.05) {
+    } else if (effectiveN >= 20 && score.winZ >= 3.5 && score.winQ <= 0.05) {
       // Losing/breakeven accounts can still show an impossible win rate when stake sizing
       // concentrates losses on a few big tickets. Keep them in watch triage instead of dropping
       // the win-rate signal entirely behind the profit gate.

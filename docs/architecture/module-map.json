@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 5902145
+        "bytes": 5947012
       }
     },
     "metafileEdgeSummary": {
@@ -26,26 +26,26 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 359,
-    "sourceModules": 224,
-    "testModules": 135,
-    "totalExportedSymbols": 2092,
-    "localFunctions": 880,
+    "modules": 361,
+    "sourceModules": 225,
+    "testModules": 136,
+    "totalExportedSymbols": 2102,
+    "localFunctions": 882,
     "classes": 13,
-    "interfaces": 514,
-    "typeAliases": 178,
+    "interfaces": 519,
+    "typeAliases": 180,
     "constExports": 215,
     "brandedTypes": 19,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 0,
     "caseInsensitiveCollisions": 0,
-    "exportedInMultiple": 250,
+    "exportedInMultiple": 251,
     "brandTagCollisions": 0,
     "nearNamePairs": 10,
     "duplicatedHelpers": 12,
     "dependencyCycles": 0,
     "dynamicBackEdgeCycles": 0,
-    "proposedMoves": 121
+    "proposedMoves": 122
   },
   "branding": {
     "visual": [
@@ -563,6 +563,14 @@
         "locations": [
           "index",
           "src/audit/domain-art"
+        ]
+      },
+      {
+        "name": "baseStemOf",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "src/audit/math",
+          "src/audit/profiling-data"
         ]
       },
       {
@@ -6461,7 +6469,7 @@
       "path": "src/audit/audit-tools.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 1600,
+      "lineCount": 1601,
       "isTest": false,
       "exportNames": [
         "AuditToolContext",
@@ -6628,7 +6636,7 @@
       "fanIn": 18,
       "fanOut": 21,
       "brandingSymbols": [],
-      "bundledBytes": 152370,
+      "bundledBytes": 152541,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/codebase-insights",
@@ -6659,7 +6667,7 @@
       "path": "src/audit/audit.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 2301,
+      "lineCount": 2305,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -6921,7 +6929,7 @@
       "path": "src/audit/brand-coverage.test.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 241,
+      "lineCount": 242,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -7775,6 +7783,93 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/audit/cluster-calibration.test",
+      "path": "src/audit/cluster-calibration.test.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 209,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/cluster-calibration",
+        "src/audit/config",
+        "src/audit/scoring"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 3,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/cluster-calibration",
+      "path": "src/audit/cluster-calibration.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 281,
+      "isTest": false,
+      "exportNames": [
+        "CalibrationSeverityBucket",
+        "ClusterCalibrationReport",
+        "ClusterCalibrationSummary",
+        "HoldoutCohortSummary",
+        "StemCalibrationTriplet",
+        "buildClusterCalibrationReport"
+      ],
+      "symbols": [
+        {
+          "name": "CalibrationSeverityBucket",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ClusterCalibrationReport",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ClusterCalibrationSummary",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "HoldoutCohortSummary",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "StemCalibrationTriplet",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "buildClusterCalibrationReport",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/math",
+        "src/audit/scoring"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 1,
+      "fanOut": 2,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/audit/cluster-id",
       "path": "src/audit/cluster-id.ts",
       "area": "src/audit",
@@ -8172,7 +8267,7 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 8,
+      "fanIn": 10,
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 654,
@@ -8216,14 +8311,16 @@
       "path": "src/audit/customer-audit.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 550,
+      "lineCount": 784,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
       "starReExports": [],
       "localImports": [
+        "src/audit/config",
         "src/audit/customer-audit",
-        "src/audit/fantasy402"
+        "src/audit/fantasy402",
+        "src/audit/scoring"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -8234,7 +8331,7 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 2,
+      "fanOut": 4,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -8245,7 +8342,7 @@
       "path": "src/audit/customer-audit.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1074,
+      "lineCount": 1454,
       "isTest": false,
       "exportNames": [
         "CUSTOMER_AUDIT_COLUMNS",
@@ -8396,7 +8493,7 @@
       "fanIn": 10,
       "fanOut": 8,
       "brandingSymbols": [],
-      "bundledBytes": 96249,
+      "bundledBytes": 131481,
       "metafileStaticDeps": [
         "src/audit/atomic-write",
         "src/audit/csv",
@@ -9346,7 +9443,7 @@
       "path": "src/audit/domain-conformance.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 201,
+      "lineCount": 202,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -12744,9 +12841,10 @@
       "path": "src/audit/math.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 57,
+      "lineCount": 64,
       "isTest": false,
       "exportNames": [
+        "baseStemOf",
         "benjaminiHochberg",
         "clamp",
         "normalCdf",
@@ -12756,6 +12854,11 @@
         "upperTailP"
       ],
       "symbols": [
+        {
+          "name": "baseStemOf",
+          "kind": "function",
+          "isTypeOnly": false
+        },
         {
           "name": "benjaminiHochberg",
           "kind": "function",
@@ -12796,10 +12899,10 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 26,
+      "fanIn": 27,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 4341,
+      "bundledBytes": 4695,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -13924,7 +14027,7 @@
       "path": "src/audit/profiling-data.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 664,
+      "lineCount": 659,
       "isTest": false,
       "exportNames": [
         "CachedLegsEnvelope",
@@ -14008,7 +14111,7 @@
         },
         {
           "name": "baseStemOf",
-          "kind": "function",
+          "kind": "reexport",
           "isTypeOnly": false
         },
         {
@@ -14111,7 +14214,7 @@
       "fanIn": 10,
       "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 49528,
+      "bundledBytes": 49171,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/audit/fantasy402",
@@ -14302,7 +14405,7 @@
       "fanIn": 7,
       "fanOut": 11,
       "brandingSymbols": [],
-      "bundledBytes": 74865,
+      "bundledBytes": 74862,
       "metafileStaticDeps": [
         "src/audit/clv",
         "src/audit/customer-audit",
@@ -15048,15 +15151,28 @@
       "path": "src/audit/scoring.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 410,
+      "lineCount": 534,
       "isTest": false,
       "exportNames": [
+        "ScorePlayersConfig",
+        "ScoreVarianceMode",
         "isScorableStraight",
         "isScorableTicket",
         "scoreMarketSegments",
-        "scorePlayers"
+        "scorePlayers",
+        "ticketClusterKey"
       ],
       "symbols": [
+        {
+          "name": "ScorePlayersConfig",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ScoreVarianceMode",
+          "kind": "type",
+          "isTypeOnly": true
+        },
         {
           "name": "isScorableStraight",
           "kind": "function",
@@ -15076,6 +15192,11 @@
           "name": "scorePlayers",
           "kind": "function",
           "isTypeOnly": false
+        },
+        {
+          "name": "ticketClusterKey",
+          "kind": "function",
+          "isTypeOnly": false
         }
       ],
       "starReExports": [],
@@ -15084,10 +15205,10 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 14,
+      "fanIn": 17,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 35625,
+      "bundledBytes": 45087,
       "metafileStaticDeps": [
         "src/audit/math"
       ],
@@ -15343,7 +15464,7 @@
       "fanIn": 10,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 69432,
+      "bundledBytes": 69426,
       "metafileStaticDeps": [
         "src/audit/math",
         "src/audit/profiling-data"
@@ -15907,7 +16028,7 @@
       "path": "src/audit/types.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 676,
+      "lineCount": 684,
       "isTest": false,
       "exportNames": [
         "ActivityLogEntry",
@@ -21292,7 +21413,7 @@
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 126546,
+      "bundledBytes": 126545,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
@@ -25340,7 +25461,7 @@
       "fanIn": 2,
       "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 86562,
+      "bundledBytes": 86577,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/domains",
@@ -25626,6 +25747,10 @@
     {
       "from": "src/audit/checks.ts",
       "to": "src/engine/checks.ts"
+    },
+    {
+      "from": "src/audit/cluster-calibration.ts",
+      "to": "src/engine/cluster-calibration.ts"
     },
     {
       "from": "src/audit/cluster-id.ts",

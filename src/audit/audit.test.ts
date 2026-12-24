@@ -498,6 +498,7 @@ describe('winning-player and market scoring', () => {
           id: 'leg-' + i,
           betGroupId: 'ticket-' + i,
           ticketNumber: 'T' + i,
+          eID: i === 0 ? 'E1' : 'SOC-' + i,
           isWin: won ? '1' : '0',
           betGroupResult: won ? '100' : '-100',
           result: won ? '100' : '-100',
@@ -568,6 +569,7 @@ describe('evidence and agent rollup', () => {
           id: 'leg-' + i,
           betGroupId: 'ticket-' + i,
           ticketNumber: 'T' + i,
+          eID: i === 0 ? 'E1' : 'SOC-' + i,
           isWin: won ? '1' : '0',
           betGroupResult: won ? '100' : '-100',
           result: won ? '100' : '-100',
@@ -673,6 +675,7 @@ describe('deep forensics and diagnostics', () => {
           id: 'leg-' + i,
           betGroupId: 'ticket-' + i,
           ticketNumber: 'T' + i,
+          eID: i === 0 ? 'E1' : 'SOC-' + i,
           isWin: won ? '1' : '0',
           betGroupResult: won ? '100' : '-100',
           result: won ? '100' : '-100',
@@ -1480,11 +1483,12 @@ describe('deep forensics and diagnostics', () => {
       betGroupToWin: '100',
       betDetails: JSON.stringify({ m: 5, k: 1, lim: 100 }),
     }));
-    const relayPeerBets = history(4, 2).map((row) => ({
+    const relayPeerBets = history(4, 2).map((row, idx) => ({
       ...row,
       id: 'rl-' + row.id,
       betGroupId: 'rl-' + row.betGroupId,
       ticketNumber: 'RL' + row.ticketNumber,
+      eID: 'RELAY-' + idx,
       partnerUserID: 'OTHER99',
       userID: '1099',
       agent: 'OTHER_AGENT',

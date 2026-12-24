@@ -284,6 +284,8 @@ export interface PlayerScore {
   baseStem?: string;
   /** Distinct raw handles consolidated into this stem score (sorted). */
   handles?: string[];
+  /** Number of independent event clusters used as effective sample size n under 1c clustered variance. */
+  eventClusters?: number;
   tickets: number;
   wins: number;
   losses: number;
