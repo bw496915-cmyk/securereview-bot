@@ -1,0 +1,88 @@
+# Publishing the `securereview` CLI
+
+Package: `@brendadeeznuts1111/securereview-audit` (private, GitHub Packages registry).
+
+## Verified Bun 1.5.0 auth behaviour (local mock registry)
+
+The mock registry was a local HTTP server that logged every request's `method`, path and raw
+`Authorization` header. Dummy token: `dummy-token`. No real credential was used.
+
+| Scenario | Config / command | Observed |
+| --- | --- | --- |
+| `bun pm whoami`, scoped config only | `[install.scopes]` token + URL, `GITHUB_TOKEN=dummy-token` | **No request**, `error: missing authentication` — whoami uses the default registry, not the scoped registry |
+| `bun pm whoami`, global registry + scopes | `[install] registry = { url, token = "$GITHUB_TOKEN" }` plus scopes | `GET /-/whoami`, `Authorization: Bearer dummy-token`, `mock-user` |
+| `bun add @scope/nonexistent` | scoped bunfig token, `GITHUB_TOKEN=dummy-token` | `GET /@scope%2fnonexistent`, `Authorization: Bearer dummy-token` (then expected 404) |
+| `bun publish ./pkg.tgz --registry <mock>` | scoped bunfig token, `GITHUB_TOKEN=dummy-token` | **No request**, `missing authentication` — the `--registry` flag overrides bunfig including its credentials |
+| `bun publish ./pkg.tgz` (no `--registry`) | scoped bunfig token, `GITHUB_TOKEN=dummy-token` | `PUT /@scope%2fsecurereview-audit`, `Authorization: Bearer dummy-token`, exit 0 |
+| `bun publish` with `BUN_AUTH_TOKEN` | scoped URL, no bunfig token | No request, `missing authentication` — not a usable publish fallback in Bun 1.5.0 |
+| `bun publish --registry <mock>` with `NPM_CONFIG_TOKEN` | scoped URL, no bunfig token | `PUT ...`, `Authorization: Bearer dummy-token`, exit 0 |
+| `bun publish` without `--registry` with `NPM_CONFIG_TOKEN` only | scoped URL, no bunfig token | No request, `missing authentication` |
+| unset `$GITHUB_TOKEN` | bunfig `token = "$GITHUB_TOKEN"`, env unset | Bun warns `registry token references unset variable $GITHUB_TOKEN, ignoring credential`; no literal credential is sent; command still fails |
+| `bun pm whoami` with `NPM_CONFIG_REGISTRY` + `NPM_CONFIG_TOKEN` | env-only default registry | `GET /-/whoami`, `Authorization: Bearer dummy-token` |
+
+## Runbook when `write:packages` is available
+
+1. Add the scope (interactive, token owner only):
+
+   ```bash
+   gh auth refresh -h github.com -s write:packages
+   gh auth status
+   ```
+
+2. Configure the scope (never commit this file):
+
+   ```toml
+   # ~/.bunfig.toml
+   [install.scopes]
+   "@brendadeeznuts1111" = { token = "$GITHUB_TOKEN", url = "https://npm.pkg.github.com/" }
+   ```
+
+3. Export the token in the publishing shell:
+
+   ```powershell
+   $env:GITHUB_TOKEN = (gh auth token)
+   ```
+
+4. Run the token preflight:
+
+   ```bash
+   bun run scripts/preflight-publish.ts
+   ```
+
+5. Check the token's scopes (replace with your token; don't paste it into chat):
+
+   ```bash
+   curl -sI -H "Authorization: token $GITHUB_TOKEN" https://api.github.com/user | grep -i '^x-oauth-scopes:'
+   ```
+
+   It must contain `write:packages`.
+
+6. Bump the version to `0.1.0-alpha.0` in `package.json`, then check the tarball and publish.
+   **Do not pass `--registry` when publishing with the scoped bunfig token** — in Bun 1.5.0 it
+   overrides the bunfig credential and causes `missing authentication`. The scoped registry URL
+   in bunfig (or `publishConfig.registry` in `package.json`) already selects GitHub Packages.
+
+   ```bash
+   bun pm pack --dry-run
+   bun publish --access restricted --tag alpha
+   # or: bun run publish:alpha   (runs the token preflight first)
+   ```
+
+7. Validate the registry round-trip from the same machine, then a fresh machine with only a
+   read-only `read:packages` token:
+
+   ```bash
+   bunx @brendadeeznuts1111/securereview-audit@0.1.0-alpha.0 data status --json
+   ```
+
+   The bin should dispatch and reach its own missing-data error, not return 401/404/module errors.
+
+Note: because scoped bunfig config alone does not drive `bun pm whoami`, a `whoami` check needs
+either a default-registry env override for that command:
+
+```bash
+NPM_CONFIG_REGISTRY=https://npm.pkg.github.com NPM_CONFIG_TOKEN="$GITHUB_TOKEN" bun pm whoami
+```
+
+or a publish-path test. Do not permanently point the default registry at GitHub Packages just
+for `whoami`.
