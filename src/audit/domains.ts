@@ -351,6 +351,7 @@ export function buildDomainRollups(context: DomainRollupContext): AuditDomainRol
       id: adapter.spec.id,
       label: adapter.spec.label,
       managerToolsOrigin: adapter.spec.managerToolsOrigin,
+      ...(adapter.spec.upstreamProduct ? { upstreamProduct: adapter.spec.upstreamProduct } : {}),
       ...adapter.rollup(context),
     };
   }
@@ -364,6 +365,7 @@ export function buildSnapshotDomainRollups(context: DomainSnapshotContext): Audi
       id: adapter.spec.id,
       label: adapter.spec.label,
       managerToolsOrigin: adapter.spec.managerToolsOrigin,
+      ...(adapter.spec.upstreamProduct ? { upstreamProduct: adapter.spec.upstreamProduct } : {}),
       ...adapter.snapshotRollup(context),
     };
   }

@@ -51,4 +51,32 @@ describe('audit snapshot serializer', () => {
       }
     `);
   });
+
+  test('honors nested wrapper options and scrubs Error values via SnapshotPrinter', () => {
+    expect(
+      snapshotSafe({
+        outerSecret: 'hide',
+        inner: snapshotSafe(
+          {
+            cookie: 'inner-cookie',
+            generatedAt: '2026-12-24T02:06:08.672Z',
+            error: new Error('failed at C:\\Users\\bobby\\dev\\x.json'),
+          },
+          { scrubTimestamps: false },
+        ),
+      }),
+    ).toMatchInlineSnapshot(`
+      {
+        "inner": {
+          "cookie": "[REDACTED]",
+          "error": {
+            "message": "failed at <HOME>\\dev\\x.json",
+            "name": "Error",
+          },
+          "generatedAt": "2026-12-24T02:06:08.672Z",
+        },
+        "outerSecret": "[REDACTED]",
+      }
+    `);
+  });
 });

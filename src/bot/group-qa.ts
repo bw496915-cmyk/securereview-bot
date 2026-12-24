@@ -1,5 +1,4 @@
-import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
 import { extractPpmChainId, extractRingClusterId, isRingOrChainId } from '../audit/cluster-id.ts';
@@ -32,9 +31,10 @@ export interface ConnectedGroup {
 }
 
 export async function loadConnectedGroups(path: string): Promise<ConnectedGroup[]> {
-  if (!existsSync(path)) return [];
+  const file = Bun.file(path);
+  if (!(await file.exists())) return [];
   try {
-    const parsed = JSON.parse(await readFile(path, 'utf8')) as unknown;
+    const parsed: unknown = await file.json();
     if (!Array.isArray(parsed)) return [];
     return parsed
       .filter((item): item is ConnectedGroup => {
@@ -85,7 +85,7 @@ export async function saveConnectedGroups(
   }
   const sorted = [...byId.values()].sort((a, b) => a.chatId - b.chatId);
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, JSON.stringify(sorted, null, 2) + '\n', 'utf8');
+  await Bun.write(path, JSON.stringify(sorted, null, 2) + '\n');
   return sorted;
 }
 

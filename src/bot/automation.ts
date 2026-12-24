@@ -1,5 +1,4 @@
-import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { fingerprintInputFiles } from '../audit/load.ts';
@@ -399,10 +398,10 @@ export function automationStatePath(outDir: string): string {
 }
 
 export async function loadAutomationState(outDir: string): Promise<AutomationState | null> {
-  const path = automationStatePath(outDir);
-  if (!existsSync(path)) return null;
+  const file = Bun.file(automationStatePath(outDir));
+  if (!(await file.exists())) return null;
   try {
-    const parsed = JSON.parse(await readFile(path, 'utf8')) as Partial<AutomationState>;
+    const parsed = (await file.json()) as Partial<AutomationState>;
     if (!parsed || parsed.version !== 1 || !parsed.snapshot || !parsed.inputFingerprint)
       return null;
     return parsed as AutomationState;
@@ -413,7 +412,7 @@ export async function loadAutomationState(outDir: string): Promise<AutomationSta
 
 export async function saveAutomationState(outDir: string, state: AutomationState): Promise<void> {
   await mkdir(outDir, { recursive: true });
-  await writeFile(automationStatePath(outDir), JSON.stringify(state, null, 2) + '\n');
+  await Bun.write(automationStatePath(outDir), JSON.stringify(state, null, 2) + '\n');
 }
 
 export async function fingerprintWorkspaceInputs(

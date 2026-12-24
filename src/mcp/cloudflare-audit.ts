@@ -1,5 +1,4 @@
-import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -886,9 +885,10 @@ export async function fetchCloudflareInventoryViaRest(options: {
 export async function loadCachedCloudflareInventory(
   path = DEFAULT_CACHED_INVENTORY_PATH,
 ): Promise<CloudflareInventory | null> {
-  if (!existsSync(path)) return null;
+  const file = Bun.file(path);
+  if (!(await file.exists())) return null;
   try {
-    const parsed = JSON.parse(await readFile(path, 'utf8')) as unknown;
+    const parsed: unknown = await file.json();
     if (!isRecord(parsed) || !Array.isArray(parsed.zones)) return null;
     return parsed as unknown as CloudflareInventory;
   } catch {
@@ -901,7 +901,7 @@ export async function saveCachedCloudflareInventory(
   path = DEFAULT_CACHED_INVENTORY_PATH,
 ): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, JSON.stringify(inventory, null, 2) + '\n', 'utf8');
+  await Bun.write(path, JSON.stringify(inventory, null, 2) + '\n');
 }
 
 export async function runCloudflareConnectionAudit(

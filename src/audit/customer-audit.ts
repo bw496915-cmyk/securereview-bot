@@ -1,5 +1,4 @@
-import { existsSync } from 'node:fs';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import {
@@ -813,10 +812,16 @@ export async function loadCustomerAuditCaches(dir?: string): Promise<{
   customerPatterns: CustomerPatternsCache | null;
   wagersByState: Record<string, unknown> | null;
 }> {
-  if (!dir || !existsSync(dir)) return { customerPatterns: null, wagersByState: null };
+  if (!dir) return { customerPatterns: null, wagersByState: null };
+  const dirFile = Bun.file(join(dir, 'customer-patterns.json'));
+  if (!(await dirFile.exists()) && !(await Bun.file(join(dir, 'wagers-by-state.json')).exists())) {
+    return { customerPatterns: null, wagersByState: null };
+  }
   const readJson = async (name: string): Promise<unknown> => {
+    const file = Bun.file(join(dir, name));
+    if (!(await file.exists())) return null;
     try {
-      return JSON.parse(await readFile(join(dir, name), 'utf8')) as unknown;
+      return await file.json();
     } catch {
       return null;
     }
@@ -839,7 +844,7 @@ export async function loadCustomerAuditCaches(dir?: string): Promise<{
 
 async function writeJsonAtomic(path: string, value: unknown): Promise<void> {
   const tmp = `${path}.${process.pid}.${Date.now()}.tmp`;
-  await writeFile(tmp, JSON.stringify(value), 'utf8');
+  await Bun.write(tmp, JSON.stringify(value));
   await rename(tmp, path);
 }
 

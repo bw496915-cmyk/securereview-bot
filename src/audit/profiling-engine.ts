@@ -1,6 +1,3 @@
-import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import { callBookdeskOpsTool } from '../mcp/client.ts';
 import type { McpEnv } from '../mcp/types.ts';
@@ -576,9 +573,9 @@ async function readExtendedLegCache(
   pipelineClvLegs: PipelineClvLeg[];
 } | null> {
   const path = legsCachePath(outDir);
-  if (!existsSync(path)) return null;
+  if (!(await Bun.file(path).exists())) return null;
   try {
-    const parsed = JSON.parse(await readFile(path, 'utf8')) as ExtendedLegCache;
+    const parsed = (await Bun.file(path).json()) as ExtendedLegCache;
     if (!isRecord(parsed) || parsed.version !== 1 || parsed.fingerprint !== fingerprint)
       return null;
     if (!Array.isArray(parsed.legs)) return null;

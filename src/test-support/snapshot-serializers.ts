@@ -1,7 +1,7 @@
-import { expect, type SnapshotSerializer } from 'bun:test';
+import { expect, type SnapshotPrinter, type SnapshotSerializer } from 'bun:test';
 
 const SENSITIVE_KEY_RE =
-  /^(?:cookie|set-cookie|authorization|token|bearerToken|api[-_]?key|password|secret|sessionId|gsSession|pfeed|x-gsid|x-gs-session|managerToolsCookie|miniappApiKey)$/i;
+  /(?:cookie|authorization|password|secret|token|api[-_]?key|sessionid|gssession|pfeed|x-gsid|x-gs-session|managertoolscookie|miniappapikey)$/i;
 const HOME_PATH_RE = /(?:[A-Za-z]:\\Users\\[^\\]+|\/Users\/[^/]+|\/home\/[^/]+)/g;
 const ISO_TIMESTAMP_RE = /\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z\b/g;
 const LONG_HEX_RE = /\b[a-f0-9]{32,}\b/gi;
@@ -17,6 +17,13 @@ export interface SnapshotScrubOptions {
   redactSecrets?: boolean;
 }
 
+export const DEFAULT_SNAPSHOT_SCRUB_OPTIONS: Required<SnapshotScrubOptions> = {
+  scrubTimestamps: true,
+  scrubHomePaths: true,
+  scrubHex: true,
+  redactSecrets: true,
+};
+
 export class SnapshotSafeValue {
   readonly value: unknown;
   readonly options: Required<SnapshotScrubOptions>;
@@ -24,10 +31,10 @@ export class SnapshotSafeValue {
   constructor(value: unknown, options: SnapshotScrubOptions = {}) {
     this.value = value;
     this.options = {
-      scrubTimestamps: options.scrubTimestamps ?? true,
-      scrubHomePaths: options.scrubHomePaths ?? true,
-      scrubHex: options.scrubHex ?? true,
-      redactSecrets: options.redactSecrets ?? true,
+      scrubTimestamps: options.scrubTimestamps ?? DEFAULT_SNAPSHOT_SCRUB_OPTIONS.scrubTimestamps,
+      scrubHomePaths: options.scrubHomePaths ?? DEFAULT_SNAPSHOT_SCRUB_OPTIONS.scrubHomePaths,
+      scrubHex: options.scrubHex ?? DEFAULT_SNAPSHOT_SCRUB_OPTIONS.scrubHex,
+      redactSecrets: options.redactSecrets ?? DEFAULT_SNAPSHOT_SCRUB_OPTIONS.redactSecrets,
     };
   }
 }
@@ -47,18 +54,23 @@ function scrubString(text: string, options: Required<SnapshotScrubOptions>): str
 
 export function scrubSnapshotValue(
   value: unknown,
-  options: Required<SnapshotScrubOptions> = {
-    scrubTimestamps: true,
-    scrubHomePaths: true,
-    scrubHex: true,
-    redactSecrets: true,
-  },
+  options: Required<SnapshotScrubOptions> = DEFAULT_SNAPSHOT_SCRUB_OPTIONS,
   seen: WeakSet<object> = new WeakSet(),
 ): unknown {
   if (typeof value === 'string') return scrubString(value, options);
   if (value === null || typeof value !== 'object') return value;
+  if (value instanceof SnapshotSafeValue) {
+    // Nested wrappers keep their own scrub options (e.g. one inner field preserving timestamps).
+    return scrubSnapshotValue(value.value, value.options, seen);
+  }
   if (value instanceof Date) {
     return options.scrubTimestamps ? '<TIMESTAMP>' : value;
+  }
+  if (value instanceof Error) {
+    return {
+      name: value.name,
+      message: scrubString(value.message, options),
+    };
   }
   if (seen.has(value)) return '[Circular]';
   seen.add(value);
@@ -90,13 +102,28 @@ export function scrubSnapshotValue(
   return out;
 }
 
+/**
+ * Prints a wrapped snapshot value through Bun's SnapshotPrinter with the active pretty-format
+ * config, indentation, depth and refs.
+ */
+export function printAuditSnapshotValue(
+  value: SnapshotSafeValue,
+  config: Parameters<SnapshotPrinter>[1],
+  indentation: string,
+  depth: number,
+  refs: unknown[],
+  printer: SnapshotPrinter,
+): string {
+  const scrubbed = scrubSnapshotValue(value.value, value.options);
+  return printer(scrubbed, config, indentation, depth, refs);
+}
+
 export const auditSnapshotSerializer: SnapshotSerializer = {
   test(value): value is SnapshotSafeValue {
     return value instanceof SnapshotSafeValue;
   },
   serialize(value: SnapshotSafeValue, config, indentation, depth, refs, printer) {
-    const scrubbed = scrubSnapshotValue(value.value, value.options);
-    return printer(scrubbed, config, indentation, depth, refs);
+    return printAuditSnapshotValue(value, config, indentation, depth, refs, printer);
   },
 };
 

@@ -1,4 +1,4 @@
-import { rename, unlink, writeFile } from 'node:fs/promises';
+import { rename, unlink } from 'node:fs/promises';
 
 let sequence = 0;
 
@@ -12,7 +12,7 @@ const RETRYABLE_WIN_CODES = new Set(['EBUSY', 'EPERM', 'EACCES']);
 export async function writeTextAtomic(path: string, content: string): Promise<void> {
   const tmp = `${path}.${process.pid}.${Date.now()}.${sequence++}.tmp`;
   try {
-    await writeFile(tmp, content, 'utf8');
+    await Bun.write(tmp, content);
     for (let attempt = 0; ; attempt++) {
       try {
         await rename(tmp, path);

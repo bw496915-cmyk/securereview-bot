@@ -17,7 +17,6 @@
  *   --help, -h               Show help
  */
 import { existsSync, readdirSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -142,13 +141,18 @@ function hasAuditInputs(dir: string): boolean {
 }
 
 async function readJsonIfExists(path: string): Promise<Record<string, unknown> | null> {
+  const file = Bun.file(path);
+  if (!(await file.exists())) return null;
+  let parsed: unknown;
   try {
-    const raw = await readFile(path, 'utf8');
-    const parsed: unknown = JSON.parse(raw);
-    return isPlainRecord(parsed) ? parsed : null;
-  } catch {
-    return null;
+    parsed = await file.json();
+  } catch (error) {
+    throw new Error(
+      `Invalid JSON at ${path}: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
   }
+  return isPlainRecord(parsed) ? parsed : null;
 }
 
 export interface RefreshAuditSnapshotOptions {
@@ -291,7 +295,7 @@ function argValue(argv: readonly string[], flag: string): string | undefined {
   return idx >= 0 ? argv[idx + 1] : undefined;
 }
 
-export function helpText(): string {
+export function refreshHelpText(): string {
   return [
     'Usage: bun scripts/refresh-audit-snapshot.ts [options]',
     '       bun run audit:refresh',
@@ -307,9 +311,11 @@ export function helpText(): string {
   ].join('\n');
 }
 
-export async function runCli(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
+export async function runRefreshCli(
+  argv: readonly string[] = process.argv.slice(2),
+): Promise<number> {
   if (argv.includes('--help') || argv.includes('-h')) {
-    console.log(helpText());
+    console.log(refreshHelpText());
     return 0;
   }
   const result = await refreshAuditSnapshot({
@@ -329,7 +335,7 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
 }
 
 if (import.meta.main) {
-  runCli().then(
+  runRefreshCli().then(
     (code) => {
       if (code !== 0) process.exitCode = code;
     },

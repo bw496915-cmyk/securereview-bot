@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -610,9 +609,9 @@ export async function readCachedProfileLegs(
   expectedFingerprint: string,
 ): Promise<ProfileLeg[] | null> {
   const path = legsCachePath(outDir);
-  if (!existsSync(path)) return null;
+  if (!(await Bun.file(path).exists())) return null;
   try {
-    const parsed = JSON.parse(await readFile(path, 'utf8')) as CachedLegsEnvelope;
+    const parsed = (await Bun.file(path).json()) as CachedLegsEnvelope;
     if (!isRecord(parsed) || parsed.version !== 1 || parsed.fingerprint !== expectedFingerprint) {
       return null;
     }
@@ -646,9 +645,9 @@ export async function readCachedHarvest(
   outDir: string,
 ): Promise<CustomerProfilesHarvestCacheFile | null> {
   const path = harvestCachePath(outDir);
-  if (!existsSync(path)) return null;
+  if (!(await Bun.file(path).exists())) return null;
   try {
-    const parsed = JSON.parse(await readFile(path, 'utf8')) as CustomerProfilesHarvestCacheFile;
+    const parsed = (await Bun.file(path).json()) as CustomerProfilesHarvestCacheFile;
     if (!isRecord(parsed) || !Array.isArray(parsed.rows)) return null;
     return parsed;
   } catch {

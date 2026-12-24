@@ -1,5 +1,3 @@
-import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { AuditRunSummary } from '../audit/types.ts';
@@ -54,16 +52,16 @@ function parseCsv(text: string): CsvRow[] {
 }
 
 async function csv(outDir: string, file: string): Promise<CsvRow[]> {
-  const path = join(outDir, file);
-  if (!existsSync(path)) return [];
-  return parseCsv(await readFile(path, 'utf8'));
+  const input = Bun.file(join(outDir, file));
+  if (!(await input.exists())) return [];
+  return parseCsv(await input.text());
 }
 
 async function json(outDir: string, file: string): Promise<Record<string, unknown>> {
-  const path = join(outDir, file);
-  if (!existsSync(path)) return {};
+  const input = Bun.file(join(outDir, file));
+  if (!(await input.exists())) return {};
   try {
-    return JSON.parse(await readFile(path, 'utf8')) as Record<string, unknown>;
+    return (await input.json()) as Record<string, unknown>;
   } catch {
     return {};
   }

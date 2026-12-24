@@ -1,4 +1,4 @@
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
 import { extname, join, relative, resolve } from 'node:path';
 
 import { computeSnapshotFreshness, type SnapshotFreshness } from './freshness.ts';
@@ -212,9 +212,10 @@ export async function scanDirectoryInventory(input: {
 }
 
 async function readRunSummaryFromDisk(reportsDir: string): Promise<Record<string, unknown> | null> {
+  const file = Bun.file(join(reportsDir, 'run_summary.json'));
+  if (!(await file.exists())) return null;
   try {
-    const raw = await readFile(join(reportsDir, 'run_summary.json'), 'utf8');
-    const parsed: unknown = JSON.parse(raw);
+    const parsed: unknown = await file.json();
     return isPlainRecord(parsed) ? parsed : null;
   } catch {
     return null;
@@ -229,9 +230,10 @@ async function embeddedSnapshotWarnings(
   const warnings: string[] = [];
   const files = ['customer-patterns.json', 'wagers-by-state.json'];
   for (const file of files) {
+    const filePath = join(inputDir, file);
+    if (!(await Bun.file(filePath).exists())) continue;
     try {
-      const raw = await readFile(join(inputDir, file), 'utf8');
-      const parsed: unknown = JSON.parse(raw);
+      const parsed: unknown = await Bun.file(filePath).json();
       if (!isPlainRecord(parsed)) continue;
       const tsRaw = parsed.generatedAt ?? parsed.capturedAt ?? parsed.uploadedAt ?? parsed.asOf;
       const tsMs = typeof tsRaw === 'string' ? Date.parse(tsRaw) : Number.NaN;

@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import {
@@ -806,9 +806,10 @@ export async function loadAuditBotStore(outDir: string): Promise<AuditBotStore> 
 }
 
 export async function loadWatchlist(path: string): Promise<string[]> {
-  if (!existsSync(path)) return [];
+  const file = Bun.file(path);
+  if (!(await file.exists())) return [];
   try {
-    const parsed = JSON.parse(await readFile(path, 'utf8')) as unknown;
+    const parsed: unknown = await file.json();
     if (!Array.isArray(parsed)) return [];
     return [
       ...new Set(
@@ -823,7 +824,7 @@ export async function loadWatchlist(path: string): Promise<string[]> {
 export async function saveWatchlist(path: string, items: readonly string[]): Promise<string[]> {
   const clean = [...new Set(items.map((x) => x.trim().toUpperCase()).filter(Boolean))].sort();
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, JSON.stringify(clean, null, 2) + '\n', 'utf8');
+  await Bun.write(path, JSON.stringify(clean, null, 2) + '\n');
   return clean;
 }
 

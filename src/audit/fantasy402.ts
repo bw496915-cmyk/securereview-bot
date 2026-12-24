@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import {
@@ -1083,9 +1083,10 @@ export function buildFantasy402Report(
 export async function loadFantasy402Bundle(dir?: string): Promise<Fantasy402Bundle | null> {
   if (!dir || !existsSync(dir)) return null;
   const liveBundlePath = join(dir, 'live-bundle.json');
-  if (existsSync(liveBundlePath)) {
+  const liveBundleFile = Bun.file(liveBundlePath);
+  if (await liveBundleFile.exists()) {
     try {
-      const parsed = JSON.parse(await readFile(liveBundlePath, 'utf8')) as unknown;
+      const parsed: unknown = await liveBundleFile.json();
       if (isRecord(parsed)) return parsed as unknown as Fantasy402Bundle;
     } catch {
       // Fall through to other files.
@@ -1098,8 +1099,10 @@ export async function loadFantasy402Bundle(dir?: string): Promise<Fantasy402Bund
     .sort()
     .reverse();
   for (const name of bundleFiles) {
+    const file = Bun.file(join(dir, name));
+    if (!(await file.exists())) continue;
     try {
-      const parsed = JSON.parse(await readFile(join(dir, name), 'utf8')) as unknown;
+      const parsed: unknown = await file.json();
       if (isRecord(parsed)) {
         const rec = asRecord(parsed);
         return {
@@ -1126,8 +1129,10 @@ export async function loadFantasy402Bundle(dir?: string): Promise<Fantasy402Bund
 
   const readJson = async (name: string | undefined): Promise<Record<string, unknown> | null> => {
     if (!name) return null;
+    const file = Bun.file(join(dir, name));
+    if (!(await file.exists())) return null;
     try {
-      const parsed = JSON.parse(await readFile(join(dir, name), 'utf8')) as unknown;
+      const parsed: unknown = await file.json();
       return isRecord(parsed) ? parsed : null;
     } catch {
       return null;

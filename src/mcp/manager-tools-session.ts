@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, rename, unlink } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
 import { AUDIT_DOMAINS, type AuditDomainId } from '../audit/domains.ts';
@@ -109,16 +109,11 @@ export async function readAllStoredManagerToolsSessions(
   env: McpEnv = process.env,
 ): Promise<Partial<Record<ManagerToolsDomain, StoredManagerToolsSession>>> {
   const filePath = resolveManagerToolsSessionFile(env);
-  let raw: string;
-  try {
-    raw = await readFile(filePath, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
-    throw error;
-  }
+  const file = Bun.file(filePath);
+  if (!(await file.exists())) return {};
   let parsed: unknown;
   try {
-    parsed = JSON.parse(raw);
+    parsed = await file.json();
   } catch (error) {
     throw new Error(
       `Corrupt Manager Tools session store at ${filePath}: ${error instanceof Error ? error.message : String(error)}. Refusing to treat as empty or overwrite it; repair or remove the file before retrying.`,
@@ -203,10 +198,10 @@ async function writeSessionsFileAtomic(
   await mkdir(dirname(filePath), { recursive: true });
   const tempPath = `${filePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
   try {
-    await writeFile(tempPath, JSON.stringify(all, null, 2) + '\n', {
-      encoding: 'utf8',
-      mode: 0o600,
-    });
+    await Bun.write(tempPath, JSON.stringify(all, null, 2) + '\n');
+    // Bun.write's documented two-argument form has no mode option; restrict the
+    // credential store separately (best-effort on platforms where chmod is limited).
+    await chmod(tempPath, 0o600).catch(() => undefined);
     await rename(tempPath, filePath);
   } catch (error) {
     await unlink(tempPath).catch(() => undefined);

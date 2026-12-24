@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export interface AuditMetricDelta {
@@ -111,8 +111,8 @@ export async function writeAuditRunDiff(
   options: { oldFileName?: string; newFileName?: string; context?: number } = {},
 ): Promise<AuditRunDiff> {
   const { previousJson, currentJson } = await Promise.allKeyed({
-    previousJson: readFile(previousSummaryPath, 'utf8'),
-    currentJson: readFile(currentSummaryPath, 'utf8'),
+    previousJson: Bun.file(previousSummaryPath).text(),
+    currentJson: Bun.file(currentSummaryPath).text(),
   });
   const diff = diffAuditRunSummaries(previousJson, currentJson, {
     oldFileName: options.oldFileName ?? 'previous/run_summary.json',
@@ -121,8 +121,8 @@ export async function writeAuditRunDiff(
   });
   await mkdir(outDir, { recursive: true });
   await Promise.all([
-    writeFile(join(outDir, 'audit_diff.patch'), diff.patch, 'utf8'),
-    writeFile(join(outDir, 'audit_diff.json'), JSON.stringify(diff, null, 2) + '\n', 'utf8'),
+    Bun.write(join(outDir, 'audit_diff.patch'), diff.patch),
+    Bun.write(join(outDir, 'audit_diff.json'), JSON.stringify(diff, null, 2) + '\n'),
   ]);
   return diff;
 }
