@@ -18,6 +18,11 @@ import {
   type MiniAppWsClientData,
 } from '../src/bot/webapp.ts';
 import { DASHBOARD_COMPILED_CSS } from '../src/core/compiled-css.generated.ts';
+import {
+  DEFAULT_DEV_SERVER_PORT,
+  DEFAULT_MINIAPP_HOST,
+  resolveConfiguredPort,
+} from '../src/core/route-contracts.ts';
 import { buildBrandingShowcaseHtml } from './build-branding-showcase.ts';
 import { GENERATED_CSS_REL_PATH, renderCompiledCssModule } from './build-css.ts';
 
@@ -39,9 +44,8 @@ const PROJECT_ROOT = resolve(import.meta.dirname, '..');
 
 function parsePortArg(): number {
   const flag = process.argv.find((arg) => arg.startsWith('--port='));
-  const raw = flag ? flag.slice('--port='.length) : (process.env.DEV_PORT ?? '8788');
-  const port = Number(raw);
-  return Number.isInteger(port) && port > 0 && port < 65536 ? port : 8788;
+  const raw = flag ? flag.slice('--port='.length) : process.env.DEV_PORT;
+  return resolveConfiguredPort(raw, DEFAULT_DEV_SERVER_PORT);
 }
 
 function getOutDir(): string {
@@ -515,7 +519,7 @@ setupWatchers();
 if (!g.__srDevServer) {
   g.__srDevServer = Bun.serve({
     port: devPort,
-    hostname: '127.0.0.1',
+    hostname: DEFAULT_MINIAPP_HOST,
     development: true,
     idleTimeout: 30,
     routes: buildDevRoutes(),
@@ -526,7 +530,7 @@ if (!g.__srDevServer) {
     websocket: devWebsocket,
   });
   console.log(
-    `[dev-server] Bun UI dev server ready at http://127.0.0.1:${g.__srDevServer.port} (no Telegram bot/tunnel/lock)`,
+    `[dev-server] Bun UI dev server ready at ${g.__srDevServer.url.origin} (no Telegram bot/tunnel/lock)`,
   );
   console.log(
     `[dev-server] Surfaces: /  |  /health  |  /ready  |  /status  |  /architecture/module-map  |  /brand/showcase  |  /reports/index.html (live dashboard.css)`,

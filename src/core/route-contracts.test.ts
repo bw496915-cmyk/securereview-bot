@@ -1,11 +1,17 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
+  buildLoopbackOrigin,
+  DEFAULT_DEV_SERVER_PORT,
+  DEFAULT_MINIAPP_PORT,
   isApiDomainsPath,
   isBrandIconPath,
   isBrandShowcasePath,
   parseDomainBadgePath,
   parseReportPath,
+  resolveConfiguredPort,
+  resolveGsLiveIngestUrl,
+  resolveMiniAppLocalOrigin,
   ROUTE_PATTERNS,
 } from './route-contracts.ts';
 
@@ -98,6 +104,41 @@ describe('URLPattern route contracts', () => {
     expect(isBrandShowcasePath('/brand/other')).toBe(false);
     expect(ROUTE_PATTERNS.brandShowcase.test({ pathname: '/brand/showcase' })).toBe(true);
     expect(ROUTE_PATTERNS.brandShowcase.test({ pathname: '/brand/other' })).toBe(false);
+  });
+
+  test('centralized port and loopback origin helpers resolve defaults, TLS, and ingest URL', () => {
+    expect(DEFAULT_MINIAPP_PORT).toBe(8787);
+    expect(DEFAULT_DEV_SERVER_PORT).toBe(8788);
+    expect(resolveConfiguredPort(undefined, DEFAULT_MINIAPP_PORT)).toBe(8787);
+    expect(resolveConfiguredPort('', DEFAULT_DEV_SERVER_PORT)).toBe(8788);
+    expect(resolveConfiguredPort('9001', DEFAULT_MINIAPP_PORT)).toBe(9001);
+    expect(resolveConfiguredPort(0, DEFAULT_MINIAPP_PORT)).toBe(8787);
+    expect(resolveConfiguredPort('not-a-port', DEFAULT_MINIAPP_PORT)).toBe(8787);
+    expect(resolveConfiguredPort(99999, DEFAULT_DEV_SERVER_PORT)).toBe(8788);
+
+    expect(buildLoopbackOrigin(8787)).toBe('http://127.0.0.1:8787');
+    expect(buildLoopbackOrigin(8443, { protocol: 'https', host: '::1' })).toBe(
+      'https://[::1]:8443',
+    );
+    expect(resolveMiniAppLocalOrigin({})).toBe('http://127.0.0.1:8787');
+    expect(
+      resolveMiniAppLocalOrigin({
+        MINIAPP_PORT: '9443',
+        MINIAPP_TLS_CERT: 'c.pem',
+        MINIAPP_TLS_KEY: 'k.pem',
+      }),
+    ).toBe('https://127.0.0.1:9443');
+
+    expect(resolveGsLiveIngestUrl({})).toBe('http://127.0.0.1:8787/api/ingest/gslive-bundle');
+    expect(resolveGsLiveIngestUrl({ MINIAPP_PORT: '9123' })).toBe(
+      'http://127.0.0.1:9123/api/ingest/gslive-bundle',
+    );
+    expect(
+      resolveGsLiveIngestUrl({ MINIAPP_PUBLIC_URL: 'https://audit.example.com/miniapp' }),
+    ).toBe('https://audit.example.com/api/ingest/gslive-bundle');
+    expect(resolveGsLiveIngestUrl({ MINIAPP_PUBLIC_URL: 'not-a-url' })).toBe(
+      'http://127.0.0.1:8787/api/ingest/gslive-bundle',
+    );
   });
 });
 

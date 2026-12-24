@@ -39,7 +39,12 @@ import { buildPlatformRollup } from '../audit/platform-rollup.ts';
 import { resolveAuditPolicy, tierForScore } from '../audit/policy.ts';
 import { baseStemOf } from '../audit/profiling-data.ts';
 import { sha256Hex } from '../core/artifact-provenance.ts';
-import { parseDomainBadgePath } from '../core/route-contracts.ts';
+import {
+  buildLoopbackOrigin,
+  DEFAULT_MINIAPP_PORT,
+  parseDomainBadgePath,
+  resolveConfiguredPort,
+} from '../core/route-contracts.ts';
 import {
   askDeepWiki,
   callBookdeskOpsTool,
@@ -593,14 +598,20 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
   const exactGetRoutes: Record<string, RouteHandler> = {
     '/api/connections': (_req, _url) => {
       const store = options.getStore();
-      const port = options.port ?? Number(process.env.MINIAPP_PORT ?? 8787);
+      const port = resolveConfiguredPort(
+        options.port ?? process.env.MINIAPP_PORT,
+        DEFAULT_MINIAPP_PORT,
+      );
       const hostname = options.hostname ?? process.env.MINIAPP_HOST?.trim() ?? '0.0.0.0';
+      const serverUrl = options.getServerUrl?.() ?? null;
+      const protocol: 'http' | 'https' =
+        serverUrl?.startsWith('https://') || Boolean(options.tls) ? 'https' : 'http';
       const lanUrls: string[] = [];
       for (const addresses of Object.values(networkInterfaces())) {
         for (const address of addresses ?? []) {
           const family = String(address.family);
           if ((family === 'IPv4' || family === '4') && !address.internal) {
-            lanUrls.push('http://' + address.address + ':' + String(port));
+            lanUrls.push(`${protocol}://${address.address}:${String(port)}`);
           }
         }
       }
@@ -608,7 +619,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         ok: true,
         hostname,
         port,
-        localUrl: 'http://127.0.0.1:' + String(port),
+        localUrl: buildLoopbackOrigin(port, { protocol }),
         lanUrls: [...new Set(lanUrls)].sort(),
         publicUrl:
           process.env.MINIAPP_PUBLIC_URL?.trim() || process.env.TELEGRAM_MINIAPP_URL?.trim() || '',
@@ -618,7 +629,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         pendingWebSockets: options.getPendingWebSockets?.() ?? 0,
         auditSubscribers: options.getAuditSubscriberCount?.() ?? 0,
         development: options.getServerDevelopment?.() ?? false,
-        serverUrl: options.getServerUrl?.() ?? null,
+        serverUrl,
         http2: http2Enabled,
         apiKeyRequired: Boolean(apiKey),
         corsOrigin: process.env.MINIAPP_ALLOWED_ORIGIN?.trim() || '*',

@@ -1350,8 +1350,8 @@ export const MANAGER_TOOLS_BUNDLE_PROVENANCE = {
     ],
     sameBuildOnBothHosts: true,
     hosts: {
-      plive: 'https://plive.sportswidgets.pro/manager-tools/',
-      ppm: 'https://ppm.sportswidgets.pro/manager-tools/',
+      plive: GANCHROW_DOMAINS.gslive.managerToolsUrl,
+      ppm: GANCHROW_DOMAINS.gsbuilder.managerToolsUrl,
     },
   },
   staticCounts: {

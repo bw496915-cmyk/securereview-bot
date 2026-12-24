@@ -1,4 +1,5 @@
 import { CUSTOMER_RULE_INFO } from '../audit/customer-audit.ts';
+import { managerToolsBetHistoryUrl } from '../audit/domains.ts';
 import { resolveAuditPolicy, tierForScore } from '../audit/policy.ts';
 import { escapeHtmlBasic as esc, toFiniteNumber as num } from '../core/coerce.ts';
 import { formatMoney as money } from '../core/format-math.ts';
@@ -364,7 +365,7 @@ function customerDetailCard(
   if (id) {
     extra.push({
       text: '🔗 F402 Manager ↗',
-      url: `https://fantasy402.com/manager.html?player=${encodeURIComponent(id)}`,
+      url: managerToolsBetHistoryUrl('fantasy402', { partnerUserId: id }),
     });
   }
   if (extra.length) kb.push(extra);

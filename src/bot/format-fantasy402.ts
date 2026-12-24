@@ -1,4 +1,4 @@
-import { AUDIT_DOMAIN_ADAPTER_LIST } from '../audit/domains.ts';
+import { AUDIT_DOMAIN_ADAPTER_LIST, AUDIT_DOMAINS } from '../audit/domains.ts';
 import { escapeHtmlBasic as esc, toFiniteNumber as num } from '../core/coerce.ts';
 import { formatMoney as money, formatPct as pct } from '../core/format-math.ts';
 import { mcpCatalog } from '../mcp/registry.ts';
@@ -64,7 +64,7 @@ function f402BackRow(ctx: BotRouteContext): InlineButton[][] {
   rows.push([
     { text: '⬅️ Fantasy402 Overview', callback_data: 'cmd:fantasy402' },
     { text: '🕸 Cross-Domain', callback_data: 'cmd:crossdomain' },
-    { text: '🔗 fantasy402.com ↗', url: 'https://fantasy402.com/manager.html' },
+    { text: '🔗 fantasy402.com ↗', url: AUDIT_DOMAINS.fantasy402.managerToolsUrl },
   ]);
   rows.push(otherDomainButtons('fantasy402'));
   return rows;
@@ -84,8 +84,8 @@ export function handleF402Overview(store: AuditBotStore, ctx: BotRouteContext = 
     '🔵 <b>Fantasy402 (Buckeye PPH) Domain</b>',
     '',
     hasData
-      ? `• Origin: <code>https://fantasy402.com</code> · Observed: <code>${esc(asOf ?? 'n/a')}</code> (${esc(ageLabel(asOf))})`
-      : '• Origin: <code>https://fantasy402.com</code> · No live bundle loaded yet — tap <b>🔄 Refresh Live</b> or run the bundle pull.',
+      ? `• Origin: <code>${AUDIT_DOMAINS.fantasy402.managerToolsOrigin}</code> · Observed: <code>${esc(asOf ?? 'n/a')}</code> (${esc(ageLabel(asOf))})`
+      : `• Origin: <code>${AUDIT_DOMAINS.fantasy402.managerToolsOrigin}</code> · No live bundle loaded yet — tap <b>🔄 Refresh Live</b> or run the bundle pull.`,
     `• Open book risk (counted): <b>${money(openRisk)}</b> on <b>${counted.toLocaleString('en-US')}</b> wagers · Total ticker rows: <b>${wagers.toLocaleString('en-US')}</b>`,
     `• Excluded (alert/blocked): <b>${num(s.excludedWagers)}</b> wagers · ${money(exclRisk)} risk · To-win (counted): ${money(num(s.openToWin))}`,
     `• Customers: <b>${num(s.customers).toLocaleString('en-US')}</b> · Agents: <b>${num(s.agents)}</b> · Legs: ${num(s.legs).toLocaleString('en-US')} (live ${num(s.liveWagers)} / pregame ${num(s.pregameWagers)})`,
@@ -315,7 +315,7 @@ function handleF402Pending(store: AuditBotStore, ctx: BotRouteContext): BotRespo
         [
           { text: '🔄 Refresh Live', callback_data: 'f402:refresh' },
           { text: '🎟 Open Wagers', callback_data: 'f402:wagers' },
-          { text: '🔗 fantasy402.com ↗', url: 'https://fantasy402.com/manager.html' },
+          { text: '🔗 fantasy402.com ↗', url: AUDIT_DOMAINS.fantasy402.managerToolsUrl },
         ],
         ...f402BackRow(ctx),
       ],

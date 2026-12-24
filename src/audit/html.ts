@@ -1,6 +1,7 @@
 import { coerceText as textOf } from '../core/coerce.ts';
 import { DASHBOARD_COMPILED_CSS } from '../core/compiled-css.generated.ts';
 import { formatMoney as money, formatSignedMoney as moneySigned } from '../core/format-math.ts';
+import { resolveGsLiveIngestUrl } from '../core/route-contracts.ts';
 import type { BetlogMetaReport, ThrottleStatus } from './betlog-meta.ts';
 import { buildBrandCandidateReport } from './brand-candidates.ts';
 import { deriveAuditWindowSec } from './branded.ts';
@@ -99,7 +100,7 @@ function escapeAttr(value: unknown): string {
 }
 
 export function buildImmediateQueuePullSnippet(fromIso: string, toIso: string): string {
-  return `await window.gsliveCollect({ partnerId: 118, from: '${fromIso}', to: '${toIso}', dateFilterBys: ['calcTime','logTime','eventStartTime','resultTime'], maxLogBets: 400, maxEventLogs: 120, includeActivityLog: true, includeSystemPlayers: true, focusPlayerIds: ${JSON.stringify(IMMEDIATE_QUEUE_AND_RING_IDS)}, ingestUrl: 'http://127.0.0.1:8787/api/ingest/gslive-bundle' })`;
+  return `await window.gsliveCollect({ partnerId: 118, from: '${fromIso}', to: '${toIso}', dateFilterBys: ['calcTime','logTime','eventStartTime','resultTime'], maxLogBets: 400, maxEventLogs: 120, includeActivityLog: true, includeSystemPlayers: true, focusPlayerIds: ${JSON.stringify(IMMEDIATE_QUEUE_AND_RING_IDS)}, ingestUrl: '${resolveGsLiveIngestUrl()}' })`;
 }
 
 export function renderPullInManifestBox(manifest: PullInManifest): string {

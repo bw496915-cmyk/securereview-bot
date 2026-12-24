@@ -1,3 +1,4 @@
+import { AUDIT_DOMAINS } from '../audit/domains.ts';
 import type { AuditOutputs } from '../audit/report.ts';
 import { type BotTextResponse, respond, summaryKeyboard } from './bot-ui.ts';
 import { escapeHtml, money, num, pct, severityBadge, signedPct } from './branding.ts';
@@ -198,7 +199,7 @@ export function formatPpm(outputs: AuditOutputs): BotTextResponse {
     .sort((a, b) => b.profit - a.profit || b.evSum - a.evSum)
     .slice(0, 6);
   const lines = [
-    'Domain: <b>gsBuilder (Props &amp; Parlays / PPM)</b> · <code>https://ppm.sportswidgets.pro</code>',
+    `Domain: <b>gsBuilder (Props &amp; Parlays / PPM)</b> · <code>${AUDIT_DOMAINS.gsbuilder.managerToolsOrigin}</code>`,
     'Legs: <b>' +
       num(s.legs) +
       '</b> · tickets ' +

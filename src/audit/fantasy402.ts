@@ -9,6 +9,7 @@ import {
 } from '../core/coerce.ts';
 import { writeTextAtomic } from './atomic-write.ts';
 import { toCsv } from './csv.ts';
+import { AUDIT_DOMAINS } from './domains.ts';
 import { round2 } from './math.ts';
 
 type EnvLike = Record<string, string | undefined>;
@@ -1284,7 +1285,7 @@ table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;p
 a{color:#60a5fa;text-decoration:none}code{color:#e5e7eb}
 </style></head><body>
 <h1>🔵 Fantasy402 Domain &amp; Cross-Domain Audit</h1>
-<div class="muted">Observed: ${escHtml(s.asOf || 'n/a')} · Source: <code>${escHtml(s.source || 'local')}</code> · <a href="https://fantasy402.com/manager.html">Open fantasy402.com Manager ↗</a></div>
+<div class="muted">Observed: ${escHtml(s.asOf || 'n/a')} · Source: <code>${escHtml(s.source || 'local')}</code> · <a href="${AUDIT_DOMAINS.fantasy402.managerToolsUrl}">Open fantasy402.com Manager ↗</a></div>
 <div class="grid" style="margin-top:14px">
   <div class="card"><div class="muted">Counted Open Risk</div><div class="kpi">${moneyText(s.openRisk)}</div><div class="muted">${s.countedWagers} counted wagers / ${s.wagers} total</div></div>
   <div class="card"><div class="muted">Customers / Agents</div><div class="kpi">${s.customers} / ${s.agents}</div><div class="muted">Active in snapshot</div></div>

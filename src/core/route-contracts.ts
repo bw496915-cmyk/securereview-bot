@@ -214,3 +214,56 @@ export function isBrandShowcasePath(pathOrUrl: string): boolean {
     pathname: stripQueryAndHash(pathOrUrl),
   });
 }
+
+export const DEFAULT_MINIAPP_HOST = '127.0.0.1';
+export const DEFAULT_MINIAPP_PORT = 8787;
+export const DEFAULT_DEV_SERVER_PORT = 8788;
+
+/** Resolves a TCP port number from an explicit number/string, falling back when invalid. */
+export function resolveConfiguredPort(
+  explicit: number | string | undefined,
+  fallback: number,
+): number {
+  if (explicit === undefined || explicit === null || explicit === '') return fallback;
+  const parsed = typeof explicit === 'number' ? explicit : Number(explicit.trim());
+  if (!Number.isInteger(parsed) || parsed <= 0 || parsed > 65_535) return fallback;
+  return parsed;
+}
+
+/** Builds a canonical loopback origin string (e.g. `http://127.0.0.1:8787`). */
+export function buildLoopbackOrigin(
+  port: number,
+  options?: { protocol?: 'http' | 'https'; host?: string },
+): string {
+  const protocol = options?.protocol ?? 'http';
+  const host = options?.host?.trim() || DEFAULT_MINIAPP_HOST;
+  const formattedHost = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+  return `${protocol}://${formattedHost}:${String(port)}`;
+}
+
+/** Resolves the local Mini App origin from `MINIAPP_PORT` and TLS env vars. */
+export function resolveMiniAppLocalOrigin(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string {
+  const port = resolveConfiguredPort(env.MINIAPP_PORT, DEFAULT_MINIAPP_PORT);
+  const hasTls = Boolean(env.MINIAPP_TLS_CERT?.trim() && env.MINIAPP_TLS_KEY?.trim());
+  return buildLoopbackOrigin(port, { protocol: hasTls ? 'https' : 'http' });
+}
+
+/** Resolves the gsLive bundle ingest endpoint, preferring `MINIAPP_PUBLIC_URL` when valid. */
+export function resolveGsLiveIngestUrl(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string {
+  const rawPublic = env.MINIAPP_PUBLIC_URL?.trim();
+  if (rawPublic) {
+    try {
+      const parsed = new URL(rawPublic);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return `${parsed.origin}/api/ingest/gslive-bundle`;
+      }
+    } catch {
+      // Fall back to local origin when MINIAPP_PUBLIC_URL is malformed.
+    }
+  }
+  return `${resolveMiniAppLocalOrigin(env)}/api/ingest/gslive-bundle`;
+}

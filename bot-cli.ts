@@ -59,6 +59,11 @@ import {
 import { createTunnelSupervisor, shouldAcceptChat } from './src/bot/tunnel-supervisor.ts';
 import { broadcastMiniAppEvent, startMiniAppServer } from './src/bot/webapp.ts';
 import { installCrashGuard, safeHandler } from './src/core/crash-guard.ts';
+import {
+  buildLoopbackOrigin,
+  DEFAULT_MINIAPP_PORT,
+  resolveConfiguredPort,
+} from './src/core/route-contracts.ts';
 import { ensureRuntimeTelemetry } from './src/core/runtime-telemetry.ts';
 import {
   defaultConnectionAuditReportPath,
@@ -195,7 +200,7 @@ async function startNativeCloudflareTunnel(
   try {
     const bin = process.env.CLOUDFLARED_PATH?.trim() || 'cloudflared';
     const proc = Bun.spawn(
-      [bin, 'tunnel', '--url', `http://127.0.0.1:${localPort}`, '--no-autoupdate'],
+      [bin, 'tunnel', '--url', buildLoopbackOrigin(localPort), '--no-autoupdate'],
       { stdout: 'pipe', stderr: 'pipe', windowsHide: true },
     );
     const urlPromise = new Promise<string | null>((resolveUrl) => {
@@ -351,7 +356,7 @@ async function main(): Promise<void> {
   await Bun.write(pidPath, String(process.pid) + '\n').catch(() => {});
   const reportFrom = parseUnix(process.env.AUDIT_REPORT_FROM);
   const reportTo = parseUnix(process.env.AUDIT_REPORT_TO);
-  const miniAppPort = Number(process.env.MINIAPP_PORT ?? 8787);
+  const miniAppPort = resolveConfiguredPort(process.env.MINIAPP_PORT, DEFAULT_MINIAPP_PORT);
   const autoTunnel = (process.env.MINIAPP_AUTO_TUNNEL ?? 'true').toLowerCase() !== 'false';
   const autoRefreshMs = Number(process.env.AUDIT_AUTO_REFRESH_MS ?? 60_000);
   const allowedChats = new Set(
@@ -687,7 +692,7 @@ async function main(): Promise<void> {
   }
 
   console.log(
-    `Bot @${me.username ?? me.id} online | commands=${BOT_COMMANDS.length} | groups=${connectedGroups.length} | privacyReadAll=${Boolean(me.can_read_all_group_messages)} | local=http://127.0.0.1:${server.port} | miniApp=${miniAppUrl || 'local-only'} | gsLivePlayers=${store.playerScores.length} | gsBuilderDossiers=${store.ppmSharps.length} | f402Customers=${store.fantasy402Players.length} | actions=${store.traderActions.length} | asymmetries=${store.asymmetries.length}`,
+    `Bot @${me.username ?? me.id} online | commands=${BOT_COMMANDS.length} | groups=${connectedGroups.length} | privacyReadAll=${Boolean(me.can_read_all_group_messages)} | local=${server.url.origin} | miniApp=${miniAppUrl || 'local-only'} | gsLivePlayers=${store.playerScores.length} | gsBuilderDossiers=${store.ppmSharps.length} | f402Customers=${store.fantasy402Players.length} | actions=${store.traderActions.length} | asymmetries=${store.asymmetries.length}`,
   );
 
   const adminCache = new Map<string, { admin: boolean; expiresAt: number }>();

@@ -14,6 +14,7 @@ import {
 } from '../audit/domains.ts';
 import { escapeHtmlBasic as esc, escapeHtmlFull } from '../core/coerce.ts';
 import { formatMoney as money, formatPct as pct } from '../core/format-math.ts';
+import { resolveMiniAppLocalOrigin } from '../core/route-contracts.ts';
 import type {
   BotDocument,
   BotResponse,
@@ -2972,7 +2973,7 @@ function handleStatus(store: AuditBotStore, ctx: BotRouteContext = {}): BotRespo
     `• Chat ID: <code>${esc(ctx.chatId ?? 'n/a')}</code> · User ID: <code>${esc(ctx.userId ?? 'n/a')}</code>${ctx.username ? ' (@' + esc(ctx.username) + ')' : ''}`,
     `• Live Alert Subscription: <b>${ctx.subscribed ? '✅ SUBSCRIBED' : '🔕 not subscribed (/subscribe)'}</b> (${ctx.subscribersCount ?? 0} active chat(s))`,
     `• Auto-Monitor Refresh: <b>${ctx.autoRefreshSec && ctx.autoRefreshSec > 0 ? 'every ' + ctx.autoRefreshSec + 's on input change' : 'manual (/runaudit)'}</b>${ctx.lastAutoRunAt ? ' · last <code>' + esc(ctx.lastAutoRunAt) + '</code>' : ''}`,
-    `• Mini App: ${isHttpsUrl(ctx.miniAppUrl) ? '<code>' + esc(ctx.miniAppUrl) + '</code>' : 'local-only (http://127.0.0.1:8787)'}`,
+    `• Mini App: ${isHttpsUrl(ctx.miniAppUrl) ? '<code>' + esc(ctx.miniAppUrl) + '</code>' : `local-only (${esc(resolveMiniAppLocalOrigin())})`}`,
     `• Report Dir: <code>${esc(store.outDir)}</code>`,
     `• Snapshot Loaded: <code>${esc(store.loadedAt)}</code> (generated <code>${esc(s.generatedAt ?? 'n/a')}</code>)`,
     `• Loaded Scope: <b>${numVal(s.tickets).toLocaleString('en-US')}</b> gsLive tickets (${store.playerAlerts.length} alerts) · <b>${numVal(p.legs).toLocaleString('en-US')}</b> PPM legs (${store.ppmSharps.length} dossiers) · <b>${store.traderActions.length}</b> trader actions · <b>${store.asymmetries.length}</b> asymmetries`,
