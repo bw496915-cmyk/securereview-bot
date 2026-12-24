@@ -35,8 +35,15 @@ read-only audit tools. It handles sensitive customer and wager data.
 
 ## Validation
 
-- Focused safe checks, when relevant: `bun test <specific-test-file>` (some
-  tests can start loopback fixtures; avoid if that is not desired).
+- Batch related edits first instead of running checks between every edit, and
+  never leave a code change unverified after the final edit.
+- Report only verification you actually observed; tag unobserved claims
+  `[INFERENCE]` and never fabricate output.
+- Focused safe checks on the changed code: `bun test <specific-test-file>` (some
+  tests can start loopback fixtures; avoid if that is not desired), plus
+  `bun check` / `bun lint` on changed files. When changing what a function
+  returns or prints, verify callers and their tests too.
 - Explicit full gate: `bun run verify` from this directory (or the default
   workspace's explicit `verify_project` for `securebot`).
-- Never delete a recorded verification/probe history file as part of validation.
+- Clean up throwaway scripts after proving a fix, and never delete a recorded
+  verification/probe history file as part of validation.
