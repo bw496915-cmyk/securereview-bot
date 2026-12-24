@@ -32,6 +32,30 @@ The mock registry was a local HTTP server that logged every request's `method`, 
 | scoped bunfig `username = "alice", password = "s3cret"` | `bun add @scope/nonexistent` and `bun publish ./pkg.tgz` | `Authorization: Basic YWxpY2U6czNjcmV0` (`alice:s3cret`), exit 0 for publish |
 | scoped bunfig URL `"http://alice:p%40ss@127.0.0.1:<port>/"` | `bun add` and `bun publish` | `Authorization: Basic YWxpY2U6cEBzcw==` (`alice:p@ss`, percent-encoding decoded before Basic auth), exit 0 for publish |
 
+| no bunfig / no .npmrc, `NPM_CONFIG_TOKEN=dummy-token` + `bun publish --registry <mock>` | env-only publish | `PUT ...`, `Authorization: Bearer dummy-token`, exit 0 — this is the path used by the GitHub Actions workflow |
+| `.npmrc` `//127.0.0.1:<port>/:_authToken=${GITHUB_TOKEN}` with `GITHUB_TOKEN=dummy-token` | `bun pm whoami` and `bun publish` | Both sent `Authorization: Bearer dummy-token`; publish exit 0 |
+
+## Repository topology and GitHub Actions
+
+This repo is a **single package at the repository root** (`workspaces` absent from `package.json`;
+`bun.lock` has only the root workspace). It has no runtime `dependencies` and no `workspace:`,
+`file:` or `link:` protocol deps. There is no workspace-member filter/cwd step to apply.
+
+`.github/workflows/publish-cli.yml` publishes from the root on `v*` tags or manual dispatch with
+`packages: write` and `contents: read`. It:
+
+1. runs `bun install --frozen-lockfile` (Bun 1.5.0);
+2. asserts no `file:`/`link:`/`workspace:` dependency protocols;
+3. on a tag, asserts `package.json` version == tag without the leading `v`;
+4. runs the token preflight with `GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}`;
+5. publishes with `NPM_CONFIG_TOKEN: ${{ secrets.GITHUB_TOKEN }}` and
+   `bun publish --registry https://npm.pkg.github.com/ --access restricted --tag <dist-tag>`
+   (verified env-only path W; do not substitute `BUN_CONFIG_TOKEN`, which failed for publish).
+
+`workflow_dispatch` takes `dist_tag` (`alpha` or `latest`); tag runs derive `alpha` when the
+version contains `-` and `latest` otherwise. The tag/version check requires bumping
+`package.json` to `0.1.0-alpha.0` before pushing `v0.1.0-alpha.0`.
+
 ## Runbook when `write:packages` is available
 
 1. Add the scope (interactive, token owner only):

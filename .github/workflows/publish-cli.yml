@@ -1,0 +1,70 @@
+name: Publish CLI package
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      dist_tag:
+        description: 'npm dist-tag (alpha|latest)'
+        required: true
+        default: 'alpha'
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.5.0'
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Check unpublishable dependency protocols
+        run: |
+          DEPS="$(bun pm pkg get dependencies)"
+          if printf '%s\n' "$DEPS" | grep -Eq '"(file|link|workspace):'; then
+            echo "::error::file:/link:/workspace: dependencies need explicit handling before publish"
+            exit 1
+          fi
+
+      - name: Verify tag matches package version
+        if: github.ref_type == 'tag'
+        run: |
+          VERSION="$(bun pm pkg get version | tr -d '"')"
+          TAG="${GITHUB_REF#refs/tags/v}"
+          test "$VERSION" = "$TAG" || { echo "::error::package.json=$VERSION tag=v$TAG"; exit 1; }
+
+      - name: Preflight publish token
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bun run scripts/preflight-publish.ts
+
+      # Verified Bun 1.5.0 env-only publish path: NPM_CONFIG_TOKEN + --registry sends
+      # Authorization: Bearer <token> even with no bunfig.toml or .npmrc.
+      - name: Publish to GitHub Packages
+        env:
+          NPM_CONFIG_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DIST_TAG_INPUT: ${{ inputs.dist_tag }}
+        run: |
+          VERSION="$(bun pm pkg get version | tr -d '"')"
+          DIST_TAG="${DIST_TAG_INPUT:-}"
+          if [ -z "$DIST_TAG" ]; then
+            case "$VERSION" in
+              *-*) DIST_TAG=alpha ;;
+              *) DIST_TAG=latest ;;
+            esac
+          fi
+          case "$DIST_TAG" in
+            alpha|latest) ;;
+            *) echo "::error::dist_tag must be alpha or latest (got: $DIST_TAG)"; exit 1 ;;
+          esac
+          bun publish --registry https://npm.pkg.github.com/ --access restricted --tag "$DIST_TAG"
