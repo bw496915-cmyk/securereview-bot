@@ -8,7 +8,7 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 323 (206 source, 117 test) |
+| Modules scanned | 324 (207 source, 117 test) |
 | Exported symbols (incl. re-exports) | 1790 |
 | Local exported functions / classes | 772 functions · 10 classes |
 | Exported interfaces / type aliases / consts | 447 · 139 · 153 |
@@ -341,7 +341,7 @@ _None._
 | `src/audit/branded.ts` | 124 | f:19 · T:17 (total 36) | 6 / 0 | `Brand` |
 | `src/audit/branding-audit.ts` | 136 | f:1 · I:2 · K:1 · R:6 (total 10) | 3 / 3 | `AccentPairDistance`, `BrandingCollisionReport`, `BrandingContrastReport` … (+5) |
 
-### `automation-scripts` (51 modules)
+### `automation-scripts` (52 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -396,6 +396,7 @@ _None._
 | `scripts/publish-module-map-r2.ts` | 27 | — (total 0) | 0 / 2 | — |
 | `scripts/reconcile-sample.test.ts` | 198 | — (total 0) | 0 / 1 | — |
 | `scripts/reconcile-sample.ts` | 548 | f:8 · I:3 · T:1 · K:1 (total 13) | 1 / 4 | — |
+| `scripts/test.ts` | 52 | — (total 0) | 0 / 0 | — |
 
 ### `bot-formatters` (13 modules)
 

@@ -26,8 +26,8 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 323,
-    "sourceModules": 206,
+    "modules": 324,
+    "sourceModules": 207,
     "testModules": 117,
     "totalExportedSymbols": 1790,
     "localFunctions": 772,
@@ -5383,6 +5383,26 @@
       ],
       "fanIn": 1,
       "fanOut": 4,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/test",
+      "path": "scripts/test.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 52,
+      "isTest": false,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 0,
+      "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -22533,6 +22553,10 @@
     {
       "from": "scripts/reconcile-sample.ts",
       "to": "scripts/reconcile-sample.ts"
+    },
+    {
+      "from": "scripts/test.ts",
+      "to": "scripts/test.ts"
     },
     {
       "from": "src/audit/activity-log-vigs.ts",
