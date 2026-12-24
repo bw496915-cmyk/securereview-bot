@@ -995,6 +995,8 @@ const PPM_PLAYER_COLUMNS: readonly (keyof PpmPlayerScoreRow)[] = [
   'ipCount',
   'userGroups',
   'sameAgentPeers',
+  'localBotSigns',
+  'localBotPoints',
   'flags',
 ];
 

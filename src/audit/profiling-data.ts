@@ -10,7 +10,7 @@ import { detectFantasy402MoneyUnit } from './fantasy402.ts';
 import { resolveMarketKind } from './market-registry.ts';
 import { baseStemOf, round, round2 } from './math.ts';
 export { baseStemOf };
-import { americanToDecimal, type PpmLeg } from './ppm.ts';
+import { americanToDecimal, isGsBuilderBundleFile, type PpmLeg } from './ppm.ts';
 import type { MarketTemplate, NormalizedTicket } from './types.ts';
 
 export type ProfileDomain = 'gslive' | 'gsbuilder' | 'fantasy402';
@@ -574,7 +574,7 @@ export async function fingerprintProfilingSources(
           n,
         ) || isAuditDomainBundleFile(n))(n),
     ),
-    fingerprintFiles(paths.ppmDir, (n) => /^.*\.csv$/i.test(n)),
+    fingerprintFiles(paths.ppmDir, (n) => /^.*\.csv$/i.test(n) || isGsBuilderBundleFile(n)),
     fingerprintFiles(paths.fantasy402Dir, (n) => /^live-bundle\.json$/i.test(n)),
   ]);
   const hash = createHash('sha256');

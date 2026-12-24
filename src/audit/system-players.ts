@@ -390,3 +390,312 @@ export function extractSystemPlayerMetrics(raw: unknown): SystemPlayerTelemetryM
     bursts: optionalMetric(rec.bursts),
   };
 }
+
+export interface LocalBotDetectorBetRow {
+  readonly playerId: string;
+  readonly ticketId?: string;
+  readonly betTimeSec: number | null;
+  readonly selectionKey: string;
+  readonly isRejected: boolean;
+  readonly isAccepted: boolean;
+  readonly timeUntilScoreSec?: number | null;
+}
+
+export interface LocalBotDetectorOptions {
+  readonly minConsecutiveGaps?: number;
+  readonly burstLookbackDays?: number;
+}
+
+export interface LocalBotDetectorMetrics {
+  readonly wagers: number;
+  readonly shareGapUnder1s: number | null;
+  readonly consecutiveGaps: number;
+  readonly longDays: number;
+  readonly fastRetryShare: number | null;
+  readonly rejectedCount: number;
+  readonly burstOccasions: number;
+  readonly reactionHits: number;
+  readonly reactionIqrSec: number | null;
+}
+
+export interface LocalBotDetectorPlayerResult {
+  readonly playerId: string;
+  readonly signs: readonly SystemPlayerAutomationSignCode[];
+  readonly reasonCodes: readonly SystemPlayerReasonCode[];
+  readonly computedPoints: number;
+  readonly isLocalBotCandidate: boolean;
+  readonly metrics: LocalBotDetectorMetrics;
+}
+
+function linearPercentile(sorted: readonly number[], p: number): number {
+  const n = sorted.length;
+  if (n === 0) return 0;
+  if (n === 1) return sorted[0]!;
+  const idx = p * (n - 1);
+  const lo = Math.floor(idx);
+  const hi = Math.ceil(idx);
+  if (lo === hi) return sorted[lo]!;
+  const frac = idx - lo;
+  return sorted[lo]! + (sorted[hi]! - sorted[lo]!) * frac;
+}
+
+function computePlayerLocalBotResult(
+  playerId: string,
+  rows: readonly LocalBotDetectorBetRow[],
+  options?: LocalBotDetectorOptions,
+): LocalBotDetectorPlayerResult {
+  const minConsecutiveGaps = options?.minConsecutiveGaps ?? 10;
+  const burstLookbackSec = (options?.burstLookbackDays ?? 90) * 86_400;
+
+  // Distinct wager count (by ticketId when present, else row count).
+  const distinctTickets = new Set<string>();
+  let unticketedRows = 0;
+  // SUB_SECOND: earliest finite betTimeSec per ticket (so multi-leg parlays never yield 0s gaps).
+  const ticketEarliestTime = new Map<string, number>();
+  const unticketedTimes: number[] = [];
+  // LONG_DAYS: UTC date -> set of distinct UTC hours.
+  const hoursByDay = new Map<string, Set<number>>();
+  // REACTION_CONSISTENT: pre-goal offset in [0, 60] seconds.
+  const reactionOffsets: number[] = [];
+
+  for (const row of rows) {
+    const tid = typeof row.ticketId === 'string' ? row.ticketId.trim() : '';
+    if (tid) distinctTickets.add(tid);
+    else unticketedRows += 1;
+
+    const ts = row.betTimeSec !== null && Number.isFinite(row.betTimeSec) ? row.betTimeSec : null;
+    if (ts !== null) {
+      if (tid) {
+        const prev = ticketEarliestTime.get(tid);
+        if (prev === undefined || ts < prev) ticketEarliestTime.set(tid, ts);
+      } else {
+        unticketedTimes.push(ts);
+      }
+      const d = new Date(ts * 1000);
+      const dayKey = d.toISOString().slice(0, 10);
+      let hours = hoursByDay.get(dayKey);
+      if (!hours) {
+        hours = new Set<number>();
+        hoursByDay.set(dayKey, hours);
+      }
+      hours.add(d.getUTCHours());
+    }
+
+    const tus = row.timeUntilScoreSec;
+    if (tus !== null && tus !== undefined && Number.isFinite(tus) && tus >= 0 && tus <= 60) {
+      reactionOffsets.push(tus);
+    }
+  }
+
+  const wagers = distinctTickets.size + unticketedRows;
+
+  // 1. SUB_SECOND: >= 5% of consecutive bets < 1s apart (with min consecutive gaps guard).
+  const wagerTimes = [...ticketEarliestTime.values(), ...unticketedTimes].sort((a, b) => a - b);
+  const consecutiveGaps = Math.max(0, wagerTimes.length - 1);
+  let under1sCount = 0;
+  for (let i = 1; i < wagerTimes.length; i += 1) {
+    const gap = wagerTimes[i]! - wagerTimes[i - 1]!;
+    if (gap >= 0 && gap < 1) under1sCount += 1;
+  }
+  const shareGapUnder1s = consecutiveGaps > 0 ? under1sCount / consecutiveGaps : null;
+
+  // 2. LONG_DAYS: bets in >= 16 distinct UTC hours on >= 5 days.
+  let longDays = 0;
+  for (const hours of hoursByDay.values()) {
+    if (hours.size >= 16) longDays += 1;
+  }
+
+  // 3. FAST_RETRY: resubmits same selection within 2s of rejection in >= 20% of cases (min 20).
+  const timedSelRows: Array<{
+    readonly betTimeSec: number;
+    readonly selectionKey: string;
+    readonly ticketId: string;
+    readonly isRejected: boolean;
+    readonly isAccepted: boolean;
+    readonly order: number;
+  }> = [];
+  for (let i = 0; i < rows.length; i += 1) {
+    const row = rows[i]!;
+    const sel = row.selectionKey.trim();
+    if (!sel || row.betTimeSec === null || !Number.isFinite(row.betTimeSec)) continue;
+    timedSelRows.push({
+      betTimeSec: row.betTimeSec,
+      selectionKey: sel,
+      ticketId: typeof row.ticketId === 'string' ? row.ticketId.trim() : '',
+      isRejected: row.isRejected,
+      isAccepted: row.isAccepted,
+      order: i,
+    });
+  }
+  timedSelRows.sort((a, b) => a.betTimeSec - b.betTimeSec || a.order - b.order);
+
+  let rejectedCount = 0;
+  let fastRetryCount = 0;
+  for (let i = 0; i < timedSelRows.length; i += 1) {
+    const cur = timedSelRows[i]!;
+    if (!cur.isRejected) continue;
+    rejectedCount += 1;
+    let retried = false;
+    for (let j = i + 1; j < timedSelRows.length; j += 1) {
+      const nxt = timedSelRows[j]!;
+      const delta = nxt.betTimeSec - cur.betTimeSec;
+      if (delta > 2) break;
+      if (delta < 0) continue;
+      if (nxt.selectionKey !== cur.selectionKey) continue;
+      if (cur.ticketId && nxt.ticketId && cur.ticketId === nxt.ticketId) continue;
+      retried = true;
+      break;
+    }
+    if (retried) fastRetryCount += 1;
+  }
+  const fastRetryShare = rejectedCount > 0 ? fastRetryCount / rejectedCount : null;
+
+  // 4. REACTION_CONSISTENT: pre-goal offset IQR <= 3s over >= 8 hits.
+  let reactionIqrSec: number | null = null;
+  if (reactionOffsets.length >= 8) {
+    const sortedOffsets = [...reactionOffsets].sort((a, b) => a - b);
+    const q1 = linearPercentile(sortedOffsets, 0.25);
+    const q3 = linearPercentile(sortedOffsets, 0.75);
+    reactionIqrSec = q3 - q1;
+  }
+
+  // 5. BURST: >= 3 accepted bets on one selection within 2s on >= 5 occasions in lookback window.
+  let maxAcceptedTime = Number.NEGATIVE_INFINITY;
+  for (const row of timedSelRows) {
+    if (row.isAccepted && row.betTimeSec > maxAcceptedTime) maxAcceptedTime = row.betTimeSec;
+  }
+  const acceptedCutoff = Number.isFinite(maxAcceptedTime)
+    ? maxAcceptedTime - burstLookbackSec
+    : Number.NEGATIVE_INFINITY;
+  const acceptedByTicketSel = new Map<
+    string,
+    { readonly selectionKey: string; readonly ts: number }
+  >();
+  const acceptedTimesBySel = new Map<string, number[]>();
+
+  for (const row of timedSelRows) {
+    if (!row.isAccepted || row.betTimeSec < acceptedCutoff) continue;
+    if (row.ticketId) {
+      const dedupeKey = `${row.ticketId}\0${row.selectionKey}`;
+      const existing = acceptedByTicketSel.get(dedupeKey);
+      if (existing === undefined || row.betTimeSec < existing.ts) {
+        acceptedByTicketSel.set(dedupeKey, { selectionKey: row.selectionKey, ts: row.betTimeSec });
+      }
+    } else {
+      let arr = acceptedTimesBySel.get(row.selectionKey);
+      if (!arr) {
+        arr = [];
+        acceptedTimesBySel.set(row.selectionKey, arr);
+      }
+      arr.push(row.betTimeSec);
+    }
+  }
+  for (const entry of acceptedByTicketSel.values()) {
+    let arr = acceptedTimesBySel.get(entry.selectionKey);
+    if (!arr) {
+      arr = [];
+      acceptedTimesBySel.set(entry.selectionKey, arr);
+    }
+    arr.push(entry.ts);
+  }
+
+  let burstOccasions = 0;
+  for (const times of acceptedTimesBySel.values()) {
+    if (times.length < 3) continue;
+    times.sort((a, b) => a - b);
+    let i = 0;
+    while (i < times.length) {
+      let j = i;
+      while (j + 1 < times.length && times[j + 1]! - times[i]! <= 2) {
+        j += 1;
+      }
+      if (j - i + 1 >= 3) {
+        burstOccasions += 1;
+        i = j + 1;
+      } else {
+        i += 1;
+      }
+    }
+  }
+
+  const signs: SystemPlayerAutomationSignCode[] = [];
+  if (
+    consecutiveGaps >= minConsecutiveGaps &&
+    shareGapUnder1s !== null &&
+    shareGapUnder1s >= 0.05
+  ) {
+    signs.push('SUB_SECOND');
+  }
+  if (longDays >= 5) {
+    signs.push('LONG_DAYS');
+  }
+  if (rejectedCount >= 20 && fastRetryShare !== null && fastRetryShare >= 0.2) {
+    signs.push('FAST_RETRY');
+  }
+  if (reactionOffsets.length >= 8 && reactionIqrSec !== null && reactionIqrSec <= 3) {
+    signs.push('REACTION_CONSISTENT');
+  }
+  if (burstOccasions >= 5) {
+    signs.push('BURST');
+  }
+  signs.sort();
+
+  const reasonCodes: SystemPlayerReasonCode[] = signs.includes('BURST') ? ['BURST'] : [];
+  const computedPoints = scoreSystemPlayerReasons(reasonCodes).points;
+
+  return {
+    playerId,
+    signs,
+    reasonCodes,
+    computedPoints,
+    isLocalBotCandidate: signs.length > 0,
+    metrics: {
+      wagers,
+      shareGapUnder1s,
+      consecutiveGaps,
+      longDays,
+      fastRetryShare,
+      rejectedCount,
+      burstOccasions,
+      reactionHits: reactionOffsets.length,
+      reactionIqrSec,
+    },
+  };
+}
+
+/**
+ * Evaluates the 5 official upstream `JZ` automation signs locally from raw bet rows
+ * (no staff `systemPlayers` endpoint access required) and scores active reason codes
+ * via `scoreSystemPlayerReasons`.
+ */
+export function evaluateLocalBotSignals(
+  rows: readonly LocalBotDetectorBetRow[],
+  options?: LocalBotDetectorOptions,
+): Map<string, LocalBotDetectorPlayerResult> {
+  const byPlayer = new Map<string, LocalBotDetectorBetRow[]>();
+  for (const row of rows) {
+    const pid = row.playerId.trim().toUpperCase();
+    if (!pid) continue;
+    let list = byPlayer.get(pid);
+    if (!list) {
+      list = [];
+      byPlayer.set(pid, list);
+    }
+    list.push(row);
+  }
+  const out = new Map<string, LocalBotDetectorPlayerResult>();
+  for (const [playerId, playerRows] of byPlayer) {
+    out.set(playerId, computePlayerLocalBotResult(playerId, playerRows, options));
+  }
+  return out;
+}
+
+export function evaluateLocalBotSignalsForPlayer(
+  playerId: string,
+  rows: readonly LocalBotDetectorBetRow[],
+  options?: LocalBotDetectorOptions,
+): LocalBotDetectorPlayerResult {
+  const pid = playerId.trim().toUpperCase();
+  const filtered = rows.filter((row) => row.playerId.trim().toUpperCase() === pid);
+  return computePlayerLocalBotResult(pid, filtered, options);
+}

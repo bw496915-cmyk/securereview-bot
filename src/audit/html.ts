@@ -6387,7 +6387,11 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
                     ? ' <span class="pill pill-warn">' + htmlEscape(r.ringClusterId) + '</span>'
                     : '') +
                   (r.systemPlayerStatus
-                    ? ' <span class="pill pill-warn" title="Manager Tools systemPlayers designation">' +
+                    ? ' <span class="pill pill-warn" title="' +
+                      (r.systemPlayerStatus.startsWith('local_bot:')
+                        ? 'Local JZ automation-sign bot detector'
+                        : 'Manager Tools systemPlayers designation') +
+                      '">' +
                       htmlEscape(r.systemPlayerStatus) +
                       '</span>'
                     : ''),

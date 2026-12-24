@@ -1,12 +1,29 @@
 import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { coerceText, isPlainRecord } from '../core/coerce.ts';
 import { median } from '../core/format-math.ts';
 import { assignPpmChainIds } from './cluster-id.ts';
+import { gsbuilderAdapter } from './domain-adapters/gsbuilder.ts';
 import { classifySharedIp, extractHandleStem } from './linkage.ts';
+import { getManagerToolsBetTypeName } from './manager-tools-contract.ts';
 import { resolveMarketKind } from './market-registry.ts';
 import { benjaminiHochberg, round, safeDivide, upperTailP } from './math.ts';
-import type { MarketTemplate, NormalizedTicket, PlayerScore } from './types.ts';
+import { buildMarketContext, parseBetDetails, toNumber, toUnixSeconds } from './normalize.ts';
+import {
+  evaluateLocalBotSignals,
+  type LocalBotDetectorBetRow,
+  type LocalBotDetectorPlayerResult,
+  parseUpstreamBetState,
+} from './system-players.ts';
+import type {
+  EventRecord,
+  MarketTemplate,
+  NormalizedTicket,
+  PlayerScore,
+  RawBet,
+  ReportingMetadata,
+} from './types.ts';
 
 export interface PpmLeg {
   id: string;
@@ -52,6 +69,7 @@ export interface PpmLeg {
   ifBet?: string;
   openSpots?: number;
   isReversedCredit?: boolean;
+  timeUntilScore?: number | null;
   enriched50Col?: boolean;
 }
 
@@ -226,6 +244,8 @@ export interface PpmPlayerScoreRow {
   ipCount?: number;
   userGroups?: string;
   sameAgentPeers: string;
+  localBotSigns?: string;
+  localBotPoints?: number;
   flags: string;
 }
 
@@ -471,6 +491,8 @@ export interface PpmSummary {
   reversedCreditLegs?: number;
   cashoutLegs?: number;
   uncorrelatedOddsLegs?: number;
+  sourceMode?: 'json' | 'csv' | 'none';
+  localBotCandidates?: number;
   officialReport?: PpmOfficialReportSnapshot | null;
 }
 
@@ -487,6 +509,7 @@ export interface PpmReport {
   coBetEvidence?: PpmCoBetPlayRow[];
   coBetChains?: PpmCoBetChainRow[];
   coBetSummary?: PpmCoBetSummary;
+  localBotSignals?: LocalBotDetectorPlayerResult[];
   officialReport?: PpmOfficialReportSnapshot | null;
 }
 
@@ -755,6 +778,10 @@ function mergePpmLeg(base: PpmLeg, next: PpmLeg, preferNextCore = false): PpmLeg
     ifBet: enrich && next.ifBet ? next.ifBet : base.ifBet,
     openSpots: enrich && next.openSpots !== undefined ? next.openSpots : base.openSpots,
     isReversedCredit: next.isReversedCredit ? true : base.isReversedCredit,
+    timeUntilScore:
+      next.timeUntilScore !== undefined && next.timeUntilScore !== null
+        ? next.timeUntilScore
+        : base.timeUntilScore,
     enriched50Col: enrich ? true : base.enriched50Col,
   };
 }
@@ -876,23 +903,607 @@ function parseOfficialReports(
   };
 }
 
-export async function loadPpmLegs(ppmDir: string | undefined): Promise<{
+// Collector only emits `gsbuilder-audit-bundle-*` (and legacy `ppm-audit-bundle-*`);
+// filter out speculative `gsbuilder-player-deep-` which no collector writes.
+const GSBUILDER_BUNDLE_PREFIXES: readonly string[] = [
+  gsbuilderAdapter.spec.bundlePrefix,
+  ...gsbuilderAdapter.spec.legacyBundlePrefixes.filter((p) => p.endsWith('audit-bundle-')),
+];
+
+function escapeRegexLiteral(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const GSBUILDER_BUNDLE_FILE_RE = new RegExp(
+  `^(?:${GSBUILDER_BUNDLE_PREFIXES.map(escapeRegexLiteral).join('|')}).*\\.json$`,
+  'i',
+);
+
+export function isGsBuilderBundleFile(fileName: string): boolean {
+  return GSBUILDER_BUNDLE_FILE_RE.test(fileName);
+}
+
+const KNOWN_PPM_STATES = new Set([
+  'win',
+  'lose',
+  'push',
+  'cancel',
+  'reject',
+  'cashout',
+  'pending',
+  'processing',
+]);
+
+function isMeaningfulBundleValue(value: unknown): boolean {
+  if (value === null || value === undefined) return false;
+  const text = coerceText(value).trim().toLowerCase();
+  return text !== '' && text !== '0' && text !== 'null' && text !== 'false';
+}
+
+function unwrapBundleArray(payload: unknown, keys: readonly string[]): unknown[] {
+  if (Array.isArray(payload)) return payload;
+  if (!isPlainRecord(payload)) return [];
+  if (isPlainRecord(payload.r) && Array.isArray(payload.r.bets) && keys.includes('bets')) {
+    return payload.r.bets;
+  }
+  for (const key of keys) {
+    const val = payload[key];
+    if (Array.isArray(val)) return val;
+  }
+  if (Array.isArray(payload.r)) return payload.r;
+  if (isPlainRecord(payload.r)) return unwrapBundleArray(payload.r, keys);
+  return [];
+}
+
+function extractBundleEventMap(payload: unknown): Map<string, EventRecord> {
+  const map = new Map<string, EventRecord>();
+  for (const item of unwrapBundleArray(payload, ['events'])) {
+    if (!isPlainRecord(item)) continue;
+    const eventId = coerceText(item.eventId ?? item.id).trim();
+    if (!eventId) continue;
+    map.set(eventId, {
+      eventId,
+      sport: typeof item.sport === 'string' ? item.sport : undefined,
+      league: typeof item.league === 'string' ? item.league : undefined,
+      isMajorLeague: item.isMajorLeague === true,
+      team1: typeof item.team1 === 'string' ? item.team1 : undefined,
+      team2: typeof item.team2 === 'string' ? item.team2 : undefined,
+    });
+  }
+  return map;
+}
+
+function resolveBundleState(row: Record<string, unknown>, result: number): string {
+  const rawState = row.state;
+  if (typeof rawState === 'string') {
+    const lower = rawState.trim().toLowerCase();
+    if (KNOWN_PPM_STATES.has(lower)) return lower;
+  }
+  const parsed = parseUpstreamBetState(rawState);
+  if (parsed.code === -1) return 'reject';
+  if (parsed.code === 0) return 'processing';
+  if (parsed.code === 1) return 'pending';
+  if (parsed.code === 3) return 'cashout';
+  if (parsed.code === 2) {
+    const isWinRaw = coerceText(row.isWin).trim();
+    if (isWinRaw === '1') return 'win';
+    if (isWinRaw === '0') return 'lose';
+    if (isWinRaw === '-1') return 'push';
+    if (isWinRaw === '-2') return 'cancel';
+    if (Number.isFinite(result)) {
+      if (result > 0) return 'win';
+      if (result < 0) return 'lose';
+      return 'push';
+    }
+    return 'settled';
+  }
+  return coerceText(rawState).trim().toLowerCase();
+}
+
+function resolveBundleAcceptType(raw: unknown): string {
+  const text = coerceText(raw).trim();
+  if (text === '0') return 'Never';
+  if (text === '1') return 'Accept if increase';
+  if (text === '2') return 'Accept any';
+  return text;
+}
+
+function resolveBundleFreeBet(rawFreeBetDetails: unknown, rawFreeBet: unknown): string | undefined {
+  if (rawFreeBetDetails !== null && rawFreeBetDetails !== undefined) {
+    let rec: Record<string, unknown> | null = null;
+    if (isPlainRecord(rawFreeBetDetails)) {
+      rec = rawFreeBetDetails;
+    } else if (typeof rawFreeBetDetails === 'string' && rawFreeBetDetails.trim()) {
+      try {
+        const parsed: unknown = JSON.parse(rawFreeBetDetails);
+        if (isPlainRecord(parsed)) rec = parsed;
+      } catch {
+        rec = null;
+      }
+    }
+    if (rec) {
+      const label = coerceText(rec.freeBetName || rec.freeBetDisplayName || rec.freeBetId).trim();
+      if (label) return label;
+    }
+  }
+  const direct = coerceText(rawFreeBet).trim();
+  return direct || undefined;
+}
+
+function parseOfficialReportsFromBundle(payload: unknown): PpmOfficialReportSnapshot | null {
+  if (!isPlainRecord(payload)) return null;
+  const users = unwrapBundleArray(payload.users, ['users', 'rows']);
+  const events = unwrapBundleArray(payload.events, ['events', 'rows']);
+  const summary = unwrapBundleArray(payload.summary, ['summary', 'rows']);
+  const openBets = unwrapBundleArray(payload.openBets, ['openBets', 'rows']);
+  if (users.length === 0 && events.length === 0 && summary.length === 0 && openBets.length === 0) {
+    return null;
+  }
+
+  let houseProfit = 0;
+  let bet = 0;
+  let toWin = 0;
+  let wagerCount = 0;
+  const seenPlayers = new Set<string>();
+  for (const row of users) {
+    if (!isPlainRecord(row)) continue;
+    const pid = coerceText(row.partnerUserId ?? row.userId ?? row.player).trim();
+    if (pid) seenPlayers.add(pid);
+    const p = toNumber(row.houseProfit ?? row.profit);
+    const b = toNumber(row.bet ?? row.risk);
+    const w = toNumber(row.wagerCount ?? row.wagers);
+    const tw = toNumber(row.toWin);
+    if (Number.isFinite(p)) houseProfit += p;
+    if (Number.isFinite(b)) bet += b;
+    if (Number.isFinite(w)) wagerCount += w;
+    if (Number.isFinite(tw)) toWin += tw;
+  }
+
+  const seenEvents = new Set<string>();
+  for (const row of events) {
+    if (!isPlainRecord(row)) continue;
+    const eid = coerceText(row.eventId ?? row.id).trim();
+    if (eid) seenEvents.add(eid);
+  }
+
+  const seenSports = new Set<string>();
+  for (const row of summary) {
+    if (!isPlainRecord(row)) continue;
+    const sport = coerceText(row.sport).trim().toUpperCase();
+    if (sport) seenSports.add(sport);
+  }
+
+  let openBetRisk = 0;
+  let openBetToWin = 0;
+  let openBetWagers = 0;
+  let openBetEvPct = 0;
+  let openBetLifetimeEvPct = 0;
+  const openBetGroups: PpmOpenBetRow[] = [];
+  for (const row of openBets) {
+    if (!isPlainRecord(row)) continue;
+    const b = toNumber(row.bet ?? row.risk);
+    const tw = toNumber(row.toWin);
+    const wc = toNumber(row.wagerCount ?? row.wagers);
+    const evPct = toNumber(row.evPct ?? row.ev);
+    const lifeEvPct = toNumber(row.lifetimeEvPct ?? row.lifetimeEv);
+    if (Number.isFinite(b)) openBetRisk += b;
+    if (Number.isFinite(tw)) openBetToWin += tw;
+    if (Number.isFinite(wc)) openBetWagers += wc;
+    if (Number.isFinite(evPct)) openBetEvPct = evPct;
+    if (Number.isFinite(lifeEvPct)) openBetLifetimeEvPct = lifeEvPct;
+    const grp = coerceText(row.group ?? row.groupName ?? row.sport).trim();
+    if (grp) {
+      openBetGroups.push({
+        group: grp,
+        bet: round(Number.isFinite(b) ? b : 0, 2),
+        wagerCount: Math.round(Number.isFinite(wc) ? wc : 0),
+        toWin: round(Number.isFinite(tw) ? tw : 0, 2),
+        evPct: round(Number.isFinite(evPct) ? evPct : 0, 4),
+        lifetimeEvPct: round(Number.isFinite(lifeEvPct) ? lifeEvPct : 0, 4),
+      });
+    }
+  }
+  openBetGroups.sort((a, b) => b.bet - a.bet || b.toWin - a.toWin);
+
+  return {
+    playersCount: seenPlayers.size,
+    eventsCount: seenEvents.size,
+    summarySportsCount: seenSports.size,
+    houseProfit: round(houseProfit, 2),
+    bet: round(bet, 2),
+    toWin: round(toWin, 2),
+    wagerCount: Math.round(wagerCount),
+    holdPct: round(safeDivide(houseProfit, bet), 6),
+    openBetRisk: round(openBetRisk, 2),
+    openBetToWin: round(openBetToWin, 2),
+    openBetWagers: Math.round(openBetWagers),
+    openBetEvPct: round(openBetEvPct, 4),
+    openBetLifetimeEvPct: round(openBetLifetimeEvPct, 4),
+    openBetGroups: openBetGroups.slice(0, 15),
+  };
+}
+
+/**
+ * Parses a gsBuilder JSON collector bundle (`gsbuilder-audit-bundle-*.json`,
+ * legacy `ppm-audit-bundle-*.json`) into `PpmLeg[]`,
+ * optional `ReportingMetadata`, and optional `PpmOfficialReportSnapshot`.
+ *
+ * Explicitly ignores `warehouseLines` and `fixedOddsParlays` (out of scope for PR 1).
+ */
+export function parsePpmBundlePayload(
+  payload: unknown,
+  fallbackTemplates?: Record<string, MarketTemplate>,
+): {
+  legs: PpmLeg[];
+  metadata: ReportingMetadata | null;
+  officialReport: PpmOfficialReportSnapshot | null;
+} {
+  const bundleRec = isPlainRecord(payload) ? payload : null;
+  const rawMetadata =
+    bundleRec && isPlainRecord(bundleRec.metadata)
+      ? (bundleRec.metadata as ReportingMetadata)
+      : null;
+  const mergedTemplates: Record<string, MarketTemplate> = {
+    ...fallbackTemplates,
+    ...rawMetadata?.marketTemplatesById,
+  };
+  const mergedMetadata: ReportingMetadata = {
+    ...rawMetadata,
+    marketTemplatesById: mergedTemplates,
+  };
+  const eventMap = bundleRec
+    ? extractBundleEventMap(bundleRec.events)
+    : new Map<string, EventRecord>();
+  const context = buildMarketContext(mergedMetadata, eventMap);
+  const rawBets = unwrapBundleArray(payload, ['bets']);
+  const legs: PpmLeg[] = [];
+
+  for (const item of rawBets) {
+    if (!isPlainRecord(item)) continue;
+    const id = coerceText(item.id).trim();
+    if (!id) continue;
+
+    const rawBet = item as unknown as RawBet;
+    const details = parseBetDetails(rawBet);
+    const eventId = coerceText(item.eID ?? item.eventId).trim();
+    const eventRec = eventId ? eventMap.get(eventId) : undefined;
+
+    const explicitSport = coerceText(item.sport).trim();
+    const ctxSport = context.sportName(rawBet);
+    const sport = (
+      eventRec?.sport ||
+      explicitSport ||
+      (ctxSport === 'SPORT_UNKNOWN' ? 'UNKNOWN' : ctxSport)
+    ).toUpperCase();
+
+    const explicitLeague = coerceText(item.league).trim();
+    const ctxLeague = context.leagueName(rawBet);
+    const league = (
+      eventRec?.league ||
+      explicitLeague ||
+      (ctxLeague === 'LEAGUE_UNKNOWN' ? 'UNKNOWN' : ctxLeague)
+    ).toUpperCase();
+
+    const explicitEventDetails = coerceText(item.eventDetails).trim();
+    let eventDetails = explicitEventDetails;
+    if (!eventDetails) {
+      const team1 = coerceText(item.team1 ?? eventRec?.team1).trim();
+      const team2 = coerceText(item.team2 ?? eventRec?.team2).trim();
+      const matchup = team1 && team2 ? `${team1} vs ${team2}` : team1 || team2;
+      const desc = coerceText(details.raw.d).trim();
+      eventDetails = matchup && desc ? `${matchup} - ${desc}` : matchup || desc;
+    }
+
+    const rawType = item.type;
+    let type: string;
+    if (typeof rawType === 'string') {
+      const lowerType = rawType.trim().toLowerCase();
+      if (lowerType === 'straight' || lowerType === 'parlay' || lowerType === 'teaser') {
+        type = lowerType;
+      } else if (/^\d+$/.test(lowerType)) {
+        type = getManagerToolsBetTypeName(Number(lowerType));
+      } else {
+        type = lowerType;
+      }
+    } else if (typeof rawType === 'number' && Number.isFinite(rawType)) {
+      type = getManagerToolsBetTypeName(rawType);
+    } else {
+      type = '';
+    }
+
+    const marketId = details.m || coerceText(item.marketId).trim() || 'UNKNOWN';
+    const explicitMarket = coerceText(item.market).trim();
+    let market: string;
+    if (details.m) {
+      const ctxMarket = context.marketName(rawBet, details);
+      if (ctxMarket === `MARKET_${details.m}` && explicitMarket) {
+        market = explicitMarket.toUpperCase();
+      } else {
+        market = ctxMarket;
+      }
+    } else {
+      market = explicitMarket ? explicitMarket.toUpperCase() : 'UNKNOWN';
+    }
+
+    const rawPeriod = coerceText(item.period).trim();
+    const sportId = coerceText(item.sID).trim();
+    const resolvedPeriod =
+      mergedMetadata.sportPeriods?.periodNames?.[rawPeriod] ??
+      (sportId ? mergedMetadata.sportPeriods?.periods?.[sportId]?.[rawPeriod] : undefined);
+    const period = resolvedPeriod || (rawPeriod.toLowerCase() === 'm' ? 'Game' : rawPeriod);
+
+    const risk = toNumber(item.bet ?? item.risk);
+    const rawToWin = toNumber(item.betGroupToWin ?? item.toWin);
+    const rawDecimalOdds = toNumber(
+      item.fVal_new ?? item.betGroupFinalOdds ?? item.fVal ?? item.decimalOdds,
+    );
+    const priceAmerican =
+      item.betPrice !== undefined && item.betPrice !== null
+        ? americanToDecimal(coerceText(item.betPrice))
+        : Number.NaN;
+    const decimalOdds =
+      Number.isFinite(rawDecimalOdds) && rawDecimalOdds > 1
+        ? rawDecimalOdds
+        : Number.isFinite(priceAmerican) && priceAmerican > 1
+          ? priceAmerican
+          : risk > 0 && rawToWin > 0
+            ? 1 + rawToWin / risk
+            : Number.NaN;
+    const toWin = Number.isFinite(rawToWin)
+      ? rawToWin
+      : risk > 0 && decimalOdds > 1
+        ? risk * (decimalOdds - 1)
+        : Number.NaN;
+
+    const result = toNumber(item.result ?? item.betGroupResult);
+    let ev = toNumber(item.ev);
+    const exchangeRate = toNumber(item.exchangeRate);
+    if (
+      Number.isFinite(ev) &&
+      Number.isFinite(exchangeRate) &&
+      exchangeRate > 0 &&
+      exchangeRate !== 1
+    ) {
+      ev = ev / exchangeRate;
+    }
+
+    const betTime =
+      toUnixSeconds(item.logTime ?? item.betTime) ?? parsePpmTimestamp(coerceText(item.betTime));
+    const gradeTime =
+      toUnixSeconds(item.calcTime ?? item.resultTime) ??
+      parsePpmTimestamp(coerceText(item.gradeTime)) ??
+      toUnixSeconds(item.gradeTime);
+
+    const rawUncorr = toNumber(item.finalUncorrelatedOdds ?? item.uncorrelatedOdds);
+    const uncorrelatedOdds = Number.isFinite(rawUncorr) && rawUncorr > 1 ? rawUncorr : undefined;
+    const ipAddress = coerceText(item.ipAddress).trim() || undefined;
+    const userGroupId = coerceText(item.userGroupId).trim() || undefined;
+    const rawDelay = toNumber(item.delay);
+    const delay = Number.isFinite(rawDelay) ? rawDelay : undefined;
+    const rawPremium = toNumber(item.betGroupPremiumAwarded ?? item.premium);
+    const premium = Number.isFinite(rawPremium) ? rawPremium : undefined;
+    const freeBet = resolveBundleFreeBet(item.freeBetDetails, item.freeBet);
+    const wagerTypeCategory =
+      coerceText(item.marketTypeCategory ?? item.wagerTypeCategory).trim() || undefined;
+    const propFigure = coerceText(item.propFigure ?? details.raw.pf).trim() || undefined;
+    const contestant =
+      coerceText(item.contestant ?? details.raw.c ?? details.raw.contestant).trim() || undefined;
+    const featuredBetId =
+      coerceText(item.featuredBetId ?? details.raw.featuredBetId).trim() || undefined;
+    const featuredBetPrice =
+      coerceText(item.featuredBetPrice ?? details.raw.featuredBetPrice).trim() || undefined;
+    const adminUser = coerceText(item.adminUser).trim() || undefined;
+    const disclaimer = coerceText(item.disclaimer).trim() || undefined;
+    const teaserName = coerceText(item.teaserName).trim() || undefined;
+    const ifBet = isMeaningfulBundleValue(item.ifBet) ? coerceText(item.ifBet).trim() : undefined;
+    const rawOpenSpots = toNumber(item.openSpots);
+    const openSpots = Number.isFinite(rawOpenSpots) ? rawOpenSpots : undefined;
+    const isReversedCredit = isMeaningfulBundleValue(item.reversedCredit) ? true : undefined;
+    const rawTus = toNumber(item.timeUntilScore);
+    const timeUntilScore = Number.isFinite(rawTus) ? rawTus : undefined;
+    const enriched50Col =
+      item.enriched50Col === true ||
+      ipAddress !== undefined ||
+      userGroupId !== undefined ||
+      delay !== undefined ||
+      uncorrelatedOdds !== undefined ||
+      adminUser !== undefined ||
+      wagerTypeCategory !== undefined;
+
+    legs.push({
+      id,
+      betGroup: coerceText(item.betGroupId ?? item.betGroup).trim(),
+      ticket: coerceText(item.ticketNumber ?? item.ticket).trim(),
+      partner: coerceText(
+        item.partnerName ?? item.partner ?? item.partnerID ?? item.partnerId,
+      ).trim(),
+      playerId: cleanPlayer(coerceText(item.partnerUserID ?? item.partnerUserId ?? item.player)),
+      agent: coerceText(item.agent).trim(),
+      profile: coerceText(item.profile).trim(),
+      eventId,
+      sport,
+      league,
+      eventDetails,
+      type,
+      market,
+      marketId,
+      period,
+      side: coerceText(item.side ?? details.raw.sk ?? details.raw.s).trim(),
+      figure: coerceText(
+        item.figure ?? (Number.isFinite(details.k) ? String(details.k) : ''),
+      ).trim(),
+      risk,
+      toWin,
+      result,
+      ev,
+      decimalOdds,
+      betTime,
+      gradeTime,
+      state: resolveBundleState(item, result),
+      acceptType: resolveBundleAcceptType(item.acceptType ?? item.accept),
+      uncorrelatedOdds,
+      ipAddress,
+      userGroupId,
+      delay,
+      premium,
+      freeBet,
+      wagerTypeCategory,
+      propFigure,
+      contestant,
+      featuredBetId,
+      featuredBetPrice,
+      adminUser,
+      disclaimer,
+      teaserName,
+      ifBet,
+      openSpots,
+      ...(isReversedCredit ? { isReversedCredit } : {}),
+      ...(timeUntilScore !== undefined ? { timeUntilScore } : {}),
+      enriched50Col,
+    });
+  }
+
+  return {
+    legs,
+    metadata: rawMetadata,
+    officialReport: bundleRec ? parseOfficialReportsFromBundle(bundleRec) : null,
+  };
+}
+
+export interface LoadPpmLegsOptions {
+  logger?: (message: string) => void;
+  fallbackTemplates?: Record<string, MarketTemplate>;
+}
+
+export interface LoadPpmLegsResult {
   legs: PpmLeg[];
   files: number;
   officialReport: PpmOfficialReportSnapshot | null;
   artifactMtime: string | null;
-}> {
-  if (!ppmDir) return { legs: [], files: 0, officialReport: null, artifactMtime: null };
+  sourceMode: 'json' | 'csv' | 'none';
+  sourceFiles: string[];
+  metadata: ReportingMetadata | null;
+}
+
+async function loadOfficialReportsFromCsvFiles(
+  ppmDir: string,
+  fileNames: readonly string[],
+): Promise<PpmOfficialReportSnapshot | null> {
+  const pickFile = (re: RegExp) =>
+    fileNames.filter((n) => re.test(n)).sort((a, b) => b.localeCompare(a))[0];
+  const playersFile = pickFile(/^ppm-players-.*\.csv$/i);
+  const eventsFile = pickFile(/^ppm-events-.*\.csv$/i);
+  const summaryFile = pickFile(/^ppm-summary-.*\.csv$/i);
+  const openBetsFile = pickFile(/^ppm-open-bets-.*\.csv$/i);
+  const { playersCsv, eventsCsv, summaryCsv, openBetsCsv } = await Promise.allKeyed({
+    playersCsv: playersFile ? Bun.file(join(ppmDir, playersFile)).text() : Promise.resolve(null),
+    eventsCsv: eventsFile ? Bun.file(join(ppmDir, eventsFile)).text() : Promise.resolve(null),
+    summaryCsv: summaryFile ? Bun.file(join(ppmDir, summaryFile)).text() : Promise.resolve(null),
+    openBetsCsv: openBetsFile ? Bun.file(join(ppmDir, openBetsFile)).text() : Promise.resolve(null),
+  });
+  return parseOfficialReports(playersCsv, eventsCsv, summaryCsv, openBetsCsv);
+}
+
+export async function loadPpmLegs(
+  ppmDir: string | undefined,
+  options?: LoadPpmLegsOptions,
+): Promise<LoadPpmLegsResult> {
+  const empty: LoadPpmLegsResult = {
+    legs: [],
+    files: 0,
+    officialReport: null,
+    artifactMtime: null,
+    sourceMode: 'none',
+    sourceFiles: [],
+    metadata: null,
+  };
+  if (!ppmDir) return empty;
   try {
     const info = await stat(ppmDir);
-    if (!info.isDirectory()) {
-      return { legs: [], files: 0, officialReport: null, artifactMtime: null };
-    }
+    if (!info.isDirectory()) return empty;
   } catch {
-    return { legs: [], files: 0, officialReport: null, artifactMtime: null };
+    return empty;
   }
+
+  const log = options?.logger ?? ((msg: string) => console.info(msg));
   const entries = await readdir(ppmDir, { withFileTypes: true });
   const fileNames = entries.filter((entry) => entry.isFile()).map((entry) => entry.name);
+
+  // Prefer gsBuilder JSON collector bundles when present.
+  // Order by embedded ISO timestamp/date (then mtimeMs, then filename) so a newer
+  // `gsbuilder-audit-bundle-*` always wins over an older `ppm-audit-bundle-*`.
+  // Note: the mtimeMs fallback is for local-cache tie-breaking only — mtime is not
+  // preserved across `git clone` / `cp -r`, so cross-machine bit-identical ordering
+  // relies on valid ISO timestamps in the bundle filenames.
+  const extractBundleOrderKey = (fileName: string): string => {
+    const m = fileName.match(
+      /(\d{4}-\d{2}-\d{2}(?:[T_ -]\d{2}[:-]\d{2}[:-]\d{2}(?:[.-]\d+)?Z?)?)/i,
+    );
+    return m?.[1] ?? '';
+  };
+  const jsonBundlesRaw = fileNames.filter((name) => isGsBuilderBundleFile(name));
+  if (jsonBundlesRaw.length > 0) {
+    const bundleStatsRaw = await Promise.all(
+      jsonBundlesRaw.map(async (file) => ({
+        file,
+        info: await stat(join(ppmDir, file)).catch(() => null),
+      })),
+    );
+    bundleStatsRaw.sort((a, b) => {
+      const ka = extractBundleOrderKey(a.file);
+      const kb = extractBundleOrderKey(b.file);
+      if (ka && kb && ka !== kb) return ka.localeCompare(kb);
+      const ma = a.info?.mtimeMs ?? 0;
+      const mb = b.info?.mtimeMs ?? 0;
+      if (ma !== mb) return ma - mb;
+      return a.file.localeCompare(b.file);
+    });
+    const jsonBundles = bundleStatsRaw.map((entry) => entry.file);
+    const bundleStats = bundleStatsRaw.map((entry) => entry.info);
+    const bundlePayloads = await Promise.all(
+      jsonBundles.map((file) => Bun.file(join(ppmDir, file)).json() as Promise<unknown>),
+    );
+    const artifactMtime =
+      bundleStats
+        .filter((info): info is NonNullable<typeof info> => info !== null)
+        .reduce<string | null>(
+          (latest, info) =>
+            latest === null || info.mtime.toISOString() > latest
+              ? info.mtime.toISOString()
+              : latest,
+          null,
+        ) ?? null;
+
+    const byId = new Map<string, PpmLeg>();
+    let latestMetadata: ReportingMetadata | null = null;
+    let latestOfficialReport: PpmOfficialReportSnapshot | null = null;
+    for (const payload of bundlePayloads) {
+      const parsed = parsePpmBundlePayload(payload, options?.fallbackTemplates);
+      if (parsed.metadata !== null) latestMetadata = parsed.metadata;
+      if (parsed.officialReport !== null) latestOfficialReport = parsed.officialReport;
+      for (const leg of parsed.legs) {
+        const existing = byId.get(leg.id);
+        byId.set(leg.id, existing ? mergePpmLeg(existing, leg, true) : leg);
+      }
+    }
+
+    const officialReport =
+      latestOfficialReport ?? (await loadOfficialReportsFromCsvFiles(ppmDir, fileNames));
+    log(
+      `[ppm] loaded ${byId.size} legs from ${jsonBundles.length} gsBuilder JSON bundle(s): ${jsonBundles.map((f) => join(ppmDir, f)).join(', ')}`,
+    );
+    return {
+      legs: [...byId.values()],
+      files: jsonBundles.length,
+      officialReport,
+      artifactMtime,
+      sourceMode: 'json',
+      sourceFiles: jsonBundles,
+      metadata: latestMetadata,
+    };
+  }
+
+  // Fallback to CSV exports (`bet-report*.csv` / `ppm-bets-*.csv`).
   const baseBetCsvs = fileNames
     .filter((name) => /^bet-report.*\.csv$/i.test(name))
     .sort((a, b) => a.localeCompare(b));
@@ -930,25 +1541,21 @@ export async function loadPpmLegs(ppmDir: string | undefined): Promise<{
     }
   }
 
-  const pickFile = (re: RegExp) =>
-    fileNames.filter((n) => re.test(n)).sort((a, b) => b.localeCompare(a))[0];
-  const playersFile = pickFile(/^ppm-players-.*\.csv$/i);
-  const eventsFile = pickFile(/^ppm-events-.*\.csv$/i);
-  const summaryFile = pickFile(/^ppm-summary-.*\.csv$/i);
-  const openBetsFile = pickFile(/^ppm-open-bets-.*\.csv$/i);
-  const { playersCsv, eventsCsv, summaryCsv, openBetsCsv } = await Promise.allKeyed({
-    playersCsv: playersFile ? Bun.file(join(ppmDir, playersFile)).text() : Promise.resolve(null),
-    eventsCsv: eventsFile ? Bun.file(join(ppmDir, eventsFile)).text() : Promise.resolve(null),
-    summaryCsv: summaryFile ? Bun.file(join(ppmDir, summaryFile)).text() : Promise.resolve(null),
-    openBetsCsv: openBetsFile ? Bun.file(join(ppmDir, openBetsFile)).text() : Promise.resolve(null),
-  });
-  const officialReport = parseOfficialReports(playersCsv, eventsCsv, summaryCsv, openBetsCsv);
+  const officialReport = await loadOfficialReportsFromCsvFiles(ppmDir, fileNames);
+  if (allBetCsvs.length > 0) {
+    log(
+      `[ppm] loaded ${byId.size} legs from ${allBetCsvs.length} CSV export(s) (no gsBuilder JSON bundle found): ${allBetCsvs.map((f) => join(ppmDir, f)).join(', ')}`,
+    );
+  }
 
   return {
     legs: [...byId.values()],
     files: allBetCsvs.length,
     officialReport,
     artifactMtime,
+    sourceMode: allBetCsvs.length > 0 ? 'csv' : 'none',
+    sourceFiles: allBetCsvs,
+    metadata: null,
   };
 }
 
@@ -965,8 +1572,32 @@ export function buildPpmReport(
   templates: Record<string, MarketTemplate> = {},
   officialReport: PpmOfficialReportSnapshot | null = null,
   gsliveTickets: readonly NormalizedTicket[] = [],
+  sourceMode?: 'json' | 'csv' | 'none',
 ): PpmReport {
   const gsMap = new Map(gsliveScores.map((s) => [s.playerId, s]));
+  const localBotRows: LocalBotDetectorBetRow[] = legs.map((leg) => ({
+    playerId: leg.playerId,
+    ticketId: leg.betGroup || leg.ticket || leg.id,
+    betTimeSec: leg.betTime,
+    selectionKey: [leg.eventId, leg.marketId, leg.period, leg.side, leg.figure].join('|'),
+    isRejected: leg.state === 'reject',
+    isAccepted:
+      leg.state === 'win' ||
+      leg.state === 'lose' ||
+      leg.state === 'push' ||
+      leg.state === 'pending' ||
+      leg.state === 'cashout',
+    timeUntilScoreSec: leg.timeUntilScore ?? null,
+  }));
+  const localBotByPlayer = evaluateLocalBotSignals(localBotRows);
+  const localBotSignals = [...localBotByPlayer.values()]
+    .filter((r) => r.isLocalBotCandidate)
+    .sort(
+      (a, b) =>
+        b.computedPoints - a.computedPoints ||
+        b.signs.length - a.signs.length ||
+        a.playerId.localeCompare(b.playerId),
+    );
   const ticketIds = new Set<string>();
   const issues: PpmIssueRow[] = [];
 
@@ -1647,6 +2278,8 @@ export function buildPpmReport(
     const allProfiles = sortedPpmProfiles.map(([k]) => k).join(';');
     const profileSwitched = sortedPpmProfiles.length > 1;
     if (profileSwitched) flags.push('ppm_profile_switched');
+    const localBot = localBotByPlayer.get(p.playerId.trim().toUpperCase());
+    if (localBot?.isLocalBotCandidate) flags.push('local_bot_signal');
 
     players.push({
       playerId: p.playerId,
@@ -1699,6 +2332,12 @@ export function buildPpmReport(
       ipCount: pMeta?.ips.size ?? 0,
       userGroups: [...(pMeta?.groups ?? [])].sort().join(';'),
       sameAgentPeers: '',
+      ...(localBot?.isLocalBotCandidate
+        ? {
+            localBotSigns: localBot.signs.join(';'),
+            localBotPoints: localBot.computedPoints,
+          }
+        : {}),
       flags: flags.join(';'),
     });
   }
@@ -2697,6 +3336,8 @@ export function buildPpmReport(
       reversedCreditLegs,
       cashoutLegs,
       uncorrelatedOddsLegs,
+      ...(sourceMode ? { sourceMode } : {}),
+      localBotCandidates: localBotSignals.length,
       officialReport,
     },
     players,
@@ -2710,6 +3351,7 @@ export function buildPpmReport(
     coBetEvidence: topCoBetEvidence,
     coBetChains,
     coBetSummary,
+    localBotSignals,
     officialReport,
   };
 }

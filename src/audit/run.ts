@@ -194,16 +194,22 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
   const clvReport = buildClvReport(tickets, loaded.priceSnapshots);
   const priceMovement = buildPriceMovementProxy(tickets, playerScores);
   const gsBuilderDir = options.gsBuilderDir ?? options.ppmDir;
-  const ppmLoaded = await loadPpmLegs(gsBuilderDir);
+  const ppmLoaded = await loadPpmLegs(gsBuilderDir, {
+    fallbackTemplates: loaded.metadata.marketTemplatesById,
+  });
   const ppmReport =
     ppmLoaded.legs.length > 0
       ? buildPpmReport(
           ppmLoaded.legs,
           ppmLoaded.files,
           playerScores,
-          loaded.metadata.marketTemplatesById ?? {},
+          {
+            ...loaded.metadata.marketTemplatesById,
+            ...ppmLoaded.metadata?.marketTemplatesById,
+          },
           ppmLoaded.officialReport,
           allTickets,
+          ppmLoaded.sourceMode,
         )
       : null;
   const microstructureReport = buildMicrostructureReport(

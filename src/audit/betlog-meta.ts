@@ -5,6 +5,7 @@ import { round, safeDivide } from './math.ts';
 import type { MicrostructureReport, PlayerMicrostructureRow } from './microstructure.ts';
 import type { PpmPlayerScoreRow, PpmReport } from './ppm.ts';
 import { isScorableTicket } from './scoring.ts';
+import { evaluateLocalBotSignals, type LocalBotDetectorBetRow } from './system-players.ts';
 import type { NormalizedTicket, PlayerScore, Severity } from './types.ts';
 
 export type ThrottleStatus =
@@ -281,6 +282,29 @@ export function buildBetlogMetaReport(
       Array.isArray(sp.reasons) && sp.reasons.length > 0 ? '[' + sp.reasons.join(',') + ']' : '';
     systemStatusByPlayer.set(name, status + score + reasons);
   }
+
+  const localBotRows: LocalBotDetectorBetRow[] = [];
+  for (const ticket of tickets) {
+    for (const leg of ticket.legs) {
+      localBotRows.push({
+        playerId: ticket.playerId,
+        ticketId: ticket.ticketId,
+        betTimeSec: leg.logTime,
+        selectionKey: [
+          leg.eventId,
+          leg.marketId,
+          leg.period,
+          leg.selectionKey,
+          Number.isFinite(leg.line) ? String(leg.line) : '',
+        ].join('|'),
+        isRejected: leg.state === '-1',
+        isAccepted:
+          leg.state === '1' || leg.state === '3' || (leg.state === '2' && leg.isWin !== '-2'),
+        timeUntilScoreSec: leg.timeUntilScore,
+      });
+    }
+  }
+  const localBotByPlayer = evaluateLocalBotSignals(localBotRows);
 
   const activityCountByPlayer = new Map<string, number>();
   for (const act of loaded.activityLog) {
@@ -860,6 +884,45 @@ export function buildBetlogMetaReport(
     const ppmProfit = ppmRow?.profit ?? 0;
     const ppmEvSum = ppmRow?.evSum ?? 0;
     const combinedProfit = acc.profit + ppmProfit;
+    const upperPid = acc.playerId.toUpperCase();
+    const localBot = localBotByPlayer.get(upperPid);
+    if (!systemStatusByPlayer.has(upperPid) && localBot?.isLocalBotCandidate) {
+      systemStatusByPlayer.set(
+        upperPid,
+        `local_bot:${localBot.computedPoints}[${localBot.signs.join(',')}]`,
+      );
+      const latestTicketOrder = acc.profileTimeline.reduce(
+        (max, entry) => (entry.order > max ? entry.order : max),
+        0,
+      );
+      syntheticDeepEvents.push({
+        source: 'betRowMeta',
+        timestampIso: toIsoFromUnknown(
+          latestTicketOrder > 0 ? latestTicketOrder : acc.delays[acc.delays.length - 1]?.order,
+        ),
+        eventKind: 'LOCAL_BOT_AUTOMATION_SIGNAL',
+        playerId: acc.playerId,
+        agent: acc.agent,
+        ticketId: '',
+        betId: '',
+        eventId: '',
+        actor: 'local-bot-detector',
+        detail:
+          `signs=${localBot.signs.join(', ')} · points=${localBot.computedPoints}` +
+          ` · wagers=${localBot.metrics.wagers}` +
+          ` · bursts=${localBot.metrics.burstOccasions}` +
+          ` · longDays=${localBot.metrics.longDays}` +
+          (localBot.metrics.shareGapUnder1s !== null
+            ? ` · subSec=${round(localBot.metrics.shareGapUnder1s * 100, 1)}%`
+            : '') +
+          (localBot.metrics.fastRetryShare !== null
+            ? ` · fastRetry=${round(localBot.metrics.fastRetryShare * 100, 1)}%`
+            : '') +
+          (localBot.metrics.reactionIqrSec !== null
+            ? ` · reactionIqr=${round(localBot.metrics.reactionIqrSec, 2)}s`
+            : ''),
+      });
+    }
 
     players.push({
       playerId: acc.playerId,
