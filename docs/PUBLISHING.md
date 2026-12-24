@@ -213,6 +213,12 @@ auth is the path verified for this package.
 - **Never run `bun --print process.env` on a publish machine or in CI logs** — it prints every
   environment variable, including the token. The preflight (`scripts/preflight-publish.ts`)
   checks presence/validity only and never prints the value.
+  Safe presence/name-only checks are:
+
+  ```bash
+  bun --print 'Boolean(process.env.NPM_CONFIG_TOKEN)'
+  bun --print 'Object.keys(process.env).filter(k => /TOKEN|AUDIT_|NPM_CONFIG/.test(k)).join(",")'
+  ```
 - Do not set `BUN_CONFIG_VERBOSE_FETCH=curl`/`1` in a publish job: its documented purpose is to
   log request headers (which can include `Authorization`) and response headers. Use the local
   mock registry logs for auth debugging.
