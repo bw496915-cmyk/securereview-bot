@@ -443,6 +443,7 @@ export async function runProductionBuild(
     '--format',
     'esm',
     '--library',
+    '--dts',
     '--env=disable',
     '--drop=debugger',
     '--drop-labels=DEV,TEST',
