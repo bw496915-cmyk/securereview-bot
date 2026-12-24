@@ -251,6 +251,7 @@ function buildRowsForPlatform(
         uniquePlayers = gsLive.players + gsBuilder.players - overlap.gsLiveAndGsBuilder;
       }
     }
+    const allDomainsHaveLegs = summary.domains.every((d) => d.legs !== null);
     rows.push({
       platform: summary.platform,
       domain: '',
@@ -265,7 +266,9 @@ function buildRowsForPlatform(
       flagged: summary.flagged,
       flaggedCountMode: summary.flaggedCountMode,
       issues: summary.issues,
-      legsPerTicket: computeLegsPerTicket(summary.legs, summary.tickets),
+      legsPerTicket: allDomainsHaveLegs
+        ? computeLegsPerTicket(summary.legs, summary.tickets)
+        : null,
       flaggedRateBps: computeFlaggedRateBps(summary.flagged, uniquePlayers),
       issuesPer1k: computeIssuesPer1k(summary.issues, summary.tickets),
     });

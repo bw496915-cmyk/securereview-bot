@@ -62,6 +62,7 @@ describe('buildPlatformRollup (Buckeye: Ganchrow vs Fantasy402)', () => {
 
     // Derived rates
     expect(gsBuilderRow.legsPerTicket).toBe(2.24);
+    expect(subtotal.legsPerTicket).toBeNull(); // gslive.legs is null -> never compute bogus 0.74
     expect(gsBuilderRow.flaggedRateBps).toBe(Math.round((77 / 2303) * 10_000));
     expect(gsBuilderRow.issuesPer1k).toBe(Math.round((466 / 22256) * 1000 * 10) / 10);
     expect(grandTotal.legsPerTicket).toBeNull();
