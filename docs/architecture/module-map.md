@@ -8,7 +8,7 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 354 (222 source, 132 test) |
+| Modules scanned | 355 (222 source, 133 test) |
 | Exported symbols (incl. re-exports) | 2044 |
 | Local exported functions / classes | 872 functions · 13 classes |
 | Exported interfaces / type aliases / consts | 500 · 173 · 211 |
@@ -352,10 +352,11 @@ _None._
 | `src/audit/branded.ts` | 124 | f:19 · T:17 (total 36) | 6 / 0 | `Brand` |
 | `src/audit/branding-audit.ts` | 136 | f:1 · I:2 · K:1 · R:6 (total 10) | 3 / 3 | `AccentPairDistance`, `BrandingCollisionReport`, `BrandingContrastReport` … (+5) |
 
-### `automation-scripts` (59 modules)
+### `automation-scripts` (60 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
+| `scripts/aot-compile.test.ts` | 97 | — (total 0) | 0 / 0 | — |
 | `scripts/audit-manager-tools-components.ts` | 99 | — (total 0) | 0 / 1 | — |
 | `scripts/bench-profile-json-codec.ts` | 160 | — (total 0) | 0 / 3 | — |
 | `scripts/benchmark-timer.test.ts` | 54 | — (total 0) | 0 / 1 | — |
