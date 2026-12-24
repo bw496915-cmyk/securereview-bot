@@ -21091,7 +21091,7 @@
       "path": "src/core/jsonl.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 185,
+      "lineCount": 228,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -21118,7 +21118,7 @@
       "path": "src/core/jsonl.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 334,
+      "lineCount": 337,
       "isTest": false,
       "exportNames": [
         "JSONL_MIME",

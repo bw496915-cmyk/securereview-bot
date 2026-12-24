@@ -1,8 +1,11 @@
 /**
  * Streaming JSON Lines (.jsonl) toolkit built purely on Bun native APIs:
- * - Reads via Bun.file(path).stream() (or any ReadableStream<Uint8Array>) with streaming TextDecoder
- *   (`fatal: true`) and Bun 1.5's native C++ `Bun.JSONL.parseChunk()` parser so multi-byte UTF-8
- *   characters split across arbitrary byte chunks decode cleanly while keeping strict validation.
+ * - Reads via Bun.file(path).stream() (or any ReadableStream<Uint8Array>) directly as bytes into
+ *   Bun 1.5's native C++ `Bun.JSONL.parseChunk(buf, 0, end)` parser (hitting the 8-bit ASCII fast
+ *   path), with zero-copy `subarray(end)` carry buffers and optional `strictUtf8` (default `true`)
+ *   via streaming `TextDecoder('utf-8', { fatal: true })`.
+ * - Uses `Buffer.prototype.indexOf` SIMD scanning for blank-line detection when
+ *   `allowBlankLines` is `false` (default).
  * - Also provides `parseJsonlBytes()` for zero-copy `Uint8Array` buffer parsing with UTF-8 BOM
  *   handling and optional byte offsets (`start` / `end`).
  * - Writes via Bun.write(path, ReadableStream<Uint8Array>) with Bun.CryptoHasher SHA-256 computed inline
@@ -18,12 +21,12 @@ export interface JsonlReadOptions {
   maxRecords?: number;
   guard?: (value: unknown) => boolean;
   guardName?: string;
+  strictUtf8?: boolean;
 }
 
 export interface JsonlByteParseOptions extends JsonlReadOptions {
   start?: number;
   end?: number;
-  strictUtf8?: boolean;
 }
 
 export interface JsonlWriteReceipt {
@@ -32,34 +35,26 @@ export interface JsonlWriteReceipt {
   sha256: string;
 }
 
+const NEWLINE = 0x0a;
+const EMPTY_BYTES = new Uint8Array(0);
+const NL_NL = new Uint8Array([10, 10]);
+const NL_CR_NL = new Uint8Array([10, 13, 10]);
 const BLANK_LINE_ERROR = 'Blank JSONL line encountered (set allowBlankLines to skip blank lines)';
 
 function isAsciiJsonlWs(code: number): boolean {
   return code === 10 || code === 13 || code === 32 || code === 9;
 }
 
-function hasBlankLineInString(text: string): boolean {
-  if (text.length === 0) return false;
-  if (text.charCodeAt(0) === 10) return true;
-  if (text.length >= 2 && text.charCodeAt(0) === 13 && text.charCodeAt(1) === 10) return true;
-  return text.includes('\n\n') || text.includes('\n\r\n');
-}
-
-function hasBlankLineInBytes(bytes: Uint8Array, limit: number): boolean {
+function hasBlankLineInBytes(bytes: Uint8Array, limit: number, stripBom = true): boolean {
   let start = 0;
-  if (limit >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+  if (stripBom && limit >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
     start = 3;
   }
   if (start >= limit) return false;
   if (bytes[start] === 10) return true;
   if (start + 1 < limit && bytes[start] === 13 && bytes[start + 1] === 10) return true;
-  for (let i = start; i + 1 < limit; i++) {
-    if (bytes[i] !== 10) continue;
-    const next = bytes[i + 1];
-    if (next === 10) return true;
-    if (next === 13 && i + 2 < limit && bytes[i + 2] === 10) return true;
-  }
-  return false;
+  const view = Buffer.from(bytes.buffer, bytes.byteOffset + start, limit - start);
+  return view.includes(NL_NL) || view.includes(NL_CR_NL);
 }
 
 /** Synchronous line splitter with carry buffer for streaming decoded text chunks. */
@@ -103,31 +98,29 @@ export async function* readJsonlFromStream(
   stream: ReadableStream<Uint8Array>,
   options: JsonlReadOptions = {},
 ): AsyncGenerator<unknown> {
-  const decoder = new TextDecoder('utf-8', { fatal: true });
+  const strictUtf8 = options.strictUtf8 ?? true;
+  const decoder = strictUtf8 ? new TextDecoder('utf-8', { fatal: true }) : null;
   const allowBlankLines = options.allowBlankLines ?? false;
   const maxRecords = options.maxRecords;
-  let carry = '';
+  let buf: Uint8Array<ArrayBufferLike> = EMPTY_BYTES;
   let lineNo = 0;
   let count = 0;
+  let isFirstSegment = true;
 
-  function* parseSegment(segment: string, isFinal: boolean): Generator<unknown> {
-    if (isFinal && segment === '\r') {
-      if (!allowBlankLines) throw new Error(BLANK_LINE_ERROR);
-      return;
-    }
-    const input = isFinal ? segment + '\n' : segment;
-    const res = Bun.JSONL.parseChunk(input);
+  function* parseSlice(slice: Uint8Array, end: number, isFinal: boolean): Generator<unknown> {
+    const res = Bun.JSONL.parseChunk(slice, 0, end);
     if (!allowBlankLines) {
-      let prefixEnd = input.length;
+      let prefixEnd = end;
       if (res.error || !res.done) {
         let p = res.read;
-        while (p < input.length && isAsciiJsonlWs(input.charCodeAt(p))) p++;
+        while (p < end && isAsciiJsonlWs(slice[p]!)) p++;
         prefixEnd = p;
       }
-      if (hasBlankLineInString(input.slice(0, prefixEnd))) {
+      if (hasBlankLineInBytes(slice, prefixEnd, isFirstSegment)) {
         throw new Error(BLANK_LINE_ERROR);
       }
     }
+    isFirstSegment = false;
     for (const parsed of res.values) {
       lineNo++;
       if (options.guard && !options.guard(parsed)) {
@@ -159,35 +152,45 @@ export async function* readJsonlFromStream(
   }
 
   for await (const chunk of stream) {
-    let decoded: string;
+    if (chunk.byteLength === 0) continue;
+    if (decoder) {
+      try {
+        decoder.decode(chunk, { stream: true });
+      } catch (err) {
+        throw new Error(`Invalid UTF-8 in JSONL stream near line ${lineNo + 1}`, { cause: err });
+      }
+    }
+    if (buf.byteLength === 0) {
+      buf = chunk;
+    } else {
+      const merged = new Uint8Array(buf.byteLength + chunk.byteLength);
+      merged.set(buf, 0);
+      merged.set(chunk, buf.byteLength);
+      buf = merged;
+    }
+    const lastNl = buf.lastIndexOf(NEWLINE);
+    if (lastNl === -1) continue;
+    const end = lastNl + 1;
+    yield* parseSlice(buf, end, false);
+    // Advance past the consumed '\n' (not res.read, which stops before '\n' in Bun 1.5).
+    buf = end === buf.byteLength ? EMPTY_BYTES : buf.subarray(end);
+  }
+  if (decoder) {
     try {
-      decoded = decoder.decode(chunk, { stream: true });
+      decoder.decode();
     } catch (err) {
-      throw new Error(`Invalid UTF-8 in JSONL stream near line ${lineNo + 1}`, { cause: err });
-    }
-    carry += decoded;
-    const nlIdx = carry.lastIndexOf('\n');
-    if (nlIdx >= 0) {
-      const segment = carry.slice(0, nlIdx + 1);
-      carry = carry.slice(nlIdx + 1);
-      yield* parseSegment(segment, false);
+      throw new Error(`Truncated multi-byte UTF-8 sequence at end of JSONL stream`, { cause: err });
     }
   }
-  let tailDecoded: string;
-  try {
-    tailDecoded = decoder.decode();
-  } catch (err) {
-    throw new Error(`Truncated multi-byte UTF-8 sequence at end of JSONL stream`, { cause: err });
-  }
-  carry += tailDecoded;
-  const nlIdx = carry.lastIndexOf('\n');
-  if (nlIdx >= 0) {
-    const segment = carry.slice(0, nlIdx + 1);
-    carry = carry.slice(nlIdx + 1);
-    yield* parseSegment(segment, false);
-  }
-  if (carry.length > 0) {
-    yield* parseSegment(carry, true);
+  if (buf.byteLength > 0) {
+    if (buf.byteLength === 1 && buf[0] === 13) {
+      if (!allowBlankLines) throw new Error(BLANK_LINE_ERROR);
+      return;
+    }
+    const eof = new Uint8Array(buf.byteLength + 1);
+    eof.set(buf, 0);
+    eof[buf.byteLength] = NEWLINE;
+    yield* parseSlice(eof, eof.byteLength, true);
   }
 }
 

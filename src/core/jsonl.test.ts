@@ -181,4 +181,47 @@ describe('Bun-native streaming JSONL toolkit', () => {
       expect((err as Error).cause).toBeInstanceOf(SyntaxError);
     }
   });
+
+  test('zero-copy Uint8Array stream handles chunk boundaries, split BOM, truncated UTF-8, and strictUtf8: false', async () => {
+    const enc = new TextEncoder();
+    const toChunkedStream = (chunks: Uint8Array[]) =>
+      new ReadableStream<Uint8Array>({
+        start(c) {
+          for (const ch of chunks) c.enqueue(ch);
+          c.close();
+        },
+      });
+    const collect = async (
+      chunks: Uint8Array[],
+      opts?: Parameters<typeof readJsonlFromStream>[1],
+    ) => {
+      const out: unknown[] = [];
+      for await (const v of readJsonlFromStream(toChunkedStream(chunks), opts)) out.push(v);
+      return out;
+    };
+
+    // Exact '\n'-ending chunks and mid-line split chunks must not leak a trailing '\n'
+    // (which would trigger a false blank-line error on the next chunk).
+    const multiChunk = [
+      enc.encode('{"i":1}\n'),
+      enc.encode('{"i":2}\n{"i":'),
+      enc.encode('3}\n{"i":4}'),
+    ];
+    expect(await collect(multiChunk)).toEqual([{ i: 1 }, { i: 2 }, { i: 3 }, { i: 4 }]);
+
+    // UTF-8 BOM split across 1-byte chunks
+    const bomBytes = new Uint8Array([0xef, 0xbb, 0xbf, ...enc.encode('{"bom":1}\n{"b":2}\n')]);
+    const oneByteBom = Array.from({ length: bomBytes.length }, (_, i) =>
+      bomBytes.subarray(i, i + 1),
+    );
+    expect(await collect(oneByteBom)).toEqual([{ bom: 1 }, { b: 2 }]);
+
+    // Truncated multi-byte UTF-8 sequence at EOF
+    const truncUtf8 = new Uint8Array([...enc.encode('{"a":"'), 0xf0, 0x9f]);
+    await expect(collect([truncUtf8])).rejects.toThrow('Truncated multi-byte UTF-8');
+
+    // strictUtf8: false skips TextDecoder so Bun.JSONL applies U+FFFD replacement
+    const badUtf8 = new Uint8Array([0x7b, 0x22, 0x61, 0x22, 0x3a, 0x22, 0xff, 0x22, 0x7d, 0x0a]);
+    expect(await collect([badUtf8], { strictUtf8: false })).toEqual([{ a: '\uFFFD' }]);
+  });
 });

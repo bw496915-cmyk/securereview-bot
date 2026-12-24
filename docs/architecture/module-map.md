@@ -544,8 +544,8 @@ _None._
 | `src/core/format-math.ts` | 100 | f:5 · I:2 (total 7) | 20 / 0 | — |
 | `src/core/image-webp.test.ts` | 354 | — (total 0) | 0 / 2 | — |
 | `src/core/image-webp.ts` | 505 | f:7 · I:6 · T:1 · K:2 (total 16) | 1 / 0 | — |
-| `src/core/jsonl.test.ts` | 185 | — (total 0) | 0 / 1 | — |
-| `src/core/jsonl.ts` | 334 | f:4 · I:3 · K:1 · R:2 (total 10) | 3 / 0 | — |
+| `src/core/jsonl.test.ts` | 228 | — (total 0) | 0 / 1 | — |
+| `src/core/jsonl.ts` | 337 | f:4 · I:3 · K:1 · R:2 (total 10) | 3 / 0 | — |
 | `src/core/monotonic-timer.ts` | 48 | f:3 · I:1 (total 4) | 5 / 0 | `MonotonicTimerStart`, `startMonotonicTimer` |
 | `src/core/r2-cas-publish.ts` | 92 | f:3 · I:2 (total 5) | 2 / 0 | — |
 | `src/core/route-contracts.test.ts` | 206 | — (total 0) | 0 / 1 | — |
