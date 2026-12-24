@@ -14,11 +14,11 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 5637491
+        "bytes": 5636837
       }
     },
     "metafileEdgeSummary": {
-      "staticCount": 409,
+      "staticCount": 411,
       "dynamicCount": 0,
       "bundlerOnlyCount": 0,
       "bundlerOnlySample": []
@@ -29,8 +29,8 @@
     "modules": 340,
     "sourceModules": 215,
     "testModules": 125,
-    "totalExportedSymbols": 1922,
-    "localFunctions": 823,
+    "totalExportedSymbols": 1923,
+    "localFunctions": 824,
     "classes": 10,
     "interfaces": 483,
     "typeAliases": 151,
@@ -42,7 +42,7 @@
     "exportedInMultiple": 241,
     "brandTagCollisions": 0,
     "nearNamePairs": 8,
-    "duplicatedHelpers": 15,
+    "duplicatedHelpers": 12,
     "dependencyCycles": 0,
     "dynamicBackEdgeCycles": 0,
     "proposedMoves": 117
@@ -2284,17 +2284,6 @@
         ]
       },
       {
-        "helper": "moneySigned",
-        "count": 5,
-        "modules": [
-          "src/audit/profiling-cli",
-          "src/bot/audit-handlers",
-          "src/bot/format-profiling",
-          "src/bot/format-winners",
-          "src/bot/player-explainer"
-        ]
-      },
-      {
         "helper": "num",
         "count": 5,
         "modules": [
@@ -2343,15 +2332,6 @@
         ]
       },
       {
-        "helper": "isoTime",
-        "count": 3,
-        "modules": [
-          "src/audit/evidence",
-          "src/audit/forensics",
-          "src/audit/replay"
-        ]
-      },
-      {
         "helper": "moneyTolerance",
         "count": 3,
         "modules": [
@@ -2385,15 +2365,6 @@
           "src/audit/lookalikes",
           "src/audit/statistics",
           "src/core/diagnostics-telemetry"
-        ]
-      },
-      {
-        "helper": "round3",
-        "count": 3,
-        "modules": [
-          "src/audit/profiling-data",
-          "src/audit/profiling-engine",
-          "src/audit/slice-analytics"
         ]
       },
       {
@@ -9287,7 +9258,7 @@
       "path": "src/audit/evidence.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 242,
+      "lineCount": 238,
       "isTest": false,
       "exportNames": [
         "AgentSummaryRow",
@@ -9320,17 +9291,19 @@
       "starReExports": [],
       "localImports": [
         "src/audit/math",
-        "src/audit/scoring"
+        "src/audit/scoring",
+        "src/core/format-math"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
-      "fanOut": 2,
+      "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 10766,
+      "bundledBytes": 10512,
       "metafileStaticDeps": [
         "src/audit/math",
-        "src/audit/scoring"
+        "src/audit/scoring",
+        "src/core/format-math"
       ],
       "metafileDynamicDeps": []
     },
@@ -9776,7 +9749,7 @@
       "path": "src/audit/forensics.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 511,
+      "lineCount": 506,
       "isTest": false,
       "exportNames": [
         "AccountLinkageRow",
@@ -9830,7 +9803,7 @@
       "fanIn": 2,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 24920,
+      "bundledBytes": 24660,
       "metafileStaticDeps": [
         "src/audit/linkage",
         "src/audit/math",
@@ -12768,7 +12741,7 @@
       "path": "src/audit/profiling-cli.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 483,
+      "lineCount": 477,
       "isTest": false,
       "exportNames": [
         "profileRowToJson",
@@ -12820,7 +12793,7 @@
       "fanIn": 4,
       "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 15275,
+      "bundledBytes": 15166,
       "metafileStaticDeps": [
         "src/audit/audit-tools",
         "src/audit/lookalikes",
@@ -12836,7 +12809,7 @@
       "path": "src/audit/profiling-data.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 668,
+      "lineCount": 664,
       "isTest": false,
       "exportNames": [
         "CachedLegsEnvelope",
@@ -13023,7 +12996,7 @@
       "fanIn": 10,
       "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 49633,
+      "bundledBytes": 49528,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/audit/fantasy402",
@@ -13039,7 +13012,7 @@
       "path": "src/audit/profiling-engine.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 1359,
+      "lineCount": 1356,
       "isTest": false,
       "exportNames": [
         "BuildProfilingDatasetInput",
@@ -13214,7 +13187,7 @@
       "fanIn": 7,
       "fanOut": 11,
       "brandingSymbols": [],
-      "bundledBytes": 75045,
+      "bundledBytes": 74865,
       "metafileStaticDeps": [
         "src/audit/clv",
         "src/audit/customer-audit",
@@ -13617,7 +13590,7 @@
       "path": "src/audit/replay.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 359,
+      "lineCount": 356,
       "isTest": false,
       "exportNames": [
         "ReplayAlertRow",
@@ -13669,18 +13642,20 @@
       "localImports": [
         "src/audit/math",
         "src/audit/patterns",
-        "src/audit/scoring"
+        "src/audit/scoring",
+        "src/core/format-math"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
-      "fanOut": 3,
+      "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 16082,
+      "bundledBytes": 15994,
       "metafileStaticDeps": [
         "src/audit/math",
         "src/audit/patterns",
-        "src/audit/scoring"
+        "src/audit/scoring",
+        "src/core/format-math"
       ],
       "metafileDynamicDeps": []
     },
@@ -14110,7 +14085,7 @@
       "path": "src/audit/slice-analytics.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 1027,
+      "lineCount": 1024,
       "isTest": false,
       "exportNames": [
         "AggregateSlicesArgs",
@@ -14246,7 +14221,7 @@
       "fanIn": 10,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 69594,
+      "bundledBytes": 69432,
       "metafileStaticDeps": [
         "src/audit/math",
         "src/audit/profiling-data"
@@ -16008,7 +15983,7 @@
       "path": "src/bot/audit-handlers.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 3375,
+      "lineCount": 3373,
       "isTest": false,
       "exportNames": [
         "BOT_COMMANDS",
@@ -16110,7 +16085,7 @@
       "fanIn": 19,
       "fanOut": 19,
       "brandingSymbols": [],
-      "bundledBytes": 290034,
+      "bundledBytes": 290506,
       "metafileStaticDeps": [
         "src/audit/cluster-id",
         "src/audit/domains",
@@ -17988,7 +17963,7 @@
       "path": "src/bot/format-profiling.ts",
       "area": "src/bot",
       "layer": "bot-formatters",
-      "lineCount": 996,
+      "lineCount": 994,
       "isTest": false,
       "exportNames": [
         "handleLookalikesCommand",
@@ -18026,7 +18001,7 @@
       "fanIn": 1,
       "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 70860,
+      "bundledBytes": 70722,
       "metafileStaticDeps": [
         "src/audit/lookalikes",
         "src/audit/profiling-engine",
@@ -18097,7 +18072,7 @@
       "path": "src/bot/format-winners.ts",
       "area": "src/bot",
       "layer": "bot-formatters",
-      "lineCount": 363,
+      "lineCount": 357,
       "isTest": false,
       "exportNames": [
         "handleWinnersCommand"
@@ -18120,7 +18095,7 @@
       "fanIn": 1,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 29498,
+      "bundledBytes": 29266,
       "metafileStaticDeps": [
         "src/audit/winner-breakdowns",
         "src/core/coerce",
@@ -18683,7 +18658,7 @@
       "path": "src/bot/player-explainer.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 542,
+      "lineCount": 540,
       "isTest": false,
       "exportNames": [
         "CustomerFlagBreakdown",
@@ -18724,7 +18699,7 @@
       "fanIn": 5,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 61452,
+      "bundledBytes": 61308,
       "metafileStaticDeps": [
         "src/audit/fantasy402",
         "src/core/coerce",
@@ -20855,7 +20830,7 @@
       "path": "src/core/format-math.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 61,
+      "lineCount": 71,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -20879,11 +20854,12 @@
       "path": "src/core/format-math.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 91,
+      "lineCount": 100,
       "isTest": false,
       "exportNames": [
         "MoneyFormatOptions",
         "PctFormatOptions",
+        "formatEpochSecIso",
         "formatMoney",
         "formatPct",
         "formatSignedMoney",
@@ -20899,6 +20875,11 @@
           "name": "PctFormatOptions",
           "kind": "interface",
           "isTypeOnly": true
+        },
+        {
+          "name": "formatEpochSecIso",
+          "kind": "function",
+          "isTypeOnly": false
         },
         {
           "name": "formatMoney",
@@ -20925,10 +20906,10 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 18,
+      "fanIn": 20,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 5406,
+      "bundledBytes": 5952,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
