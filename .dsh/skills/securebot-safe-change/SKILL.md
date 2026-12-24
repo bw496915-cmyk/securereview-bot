@@ -14,8 +14,10 @@ read-only audit tools. It handles sensitive customer and wager data.
 1. Check `git status` and preserve existing local changes.
 2. Identify whether the change touches auth, route registration, MCP tools,
    live-network refreshes, report/export data, or persisted customer state.
-3. Keep `.env`, `data/`, `reports/`, and secret/key/session files out of output.
-   Inspect `.env.example` only for variable names or placeholders.
+3. Never read or print `.env` or secret/key/session files (`data/miniapp-api-key.txt`,
+   `data/mt-sessions.json`). Inspect `.env.example` only for variable names or
+   placeholders. Keep raw customer records from `data/` and `reports/` out of
+   output; only inspect them on explicit user request using anonymized aggregates.
 
 ## Safety
 

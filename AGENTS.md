@@ -11,9 +11,14 @@ wager data, so routine checks must stay local and metadata-only.
   `bun run bot:configure`, `bun run bot:avatar`, or another server/tunnel command
   during routine checks. They can poll Telegram, start the Mini App/tunnel, take
   locks, write runtime data, or make live network calls.
-- Never read or print `.env` values, `data/`, `reports/`, `data/miniapp-api-key.txt`,
-  or other credential/session/customer files. `.env.example` is the only env file
-  suitable for inspecting variable names and placeholders.
+- Never read or print `.env` values, `data/miniapp-api-key.txt`,
+  `data/mt-sessions.json`, or other credential/session/secret files.
+  `.env.example` is the only env file suitable for inspecting variable names
+  and placeholders.
+- Do not read `data/` or `reports/` or run `bun run audit` against real
+  customer data during routine checks. Only inspect `data/` or `reports/` (or
+  run offline `bun run audit`) when the user explicitly asks, and report
+  anonymized/aggregate summaries rather than dumping raw customer records.
 - Do not call live audit, MCP probe, refresh, publish, or export paths unless the
   user explicitly asks. "Read-only" tools can still contact upstream services.
 - Keep the API auth guard, Mini App MCP read-only allowlist, loopback host
