@@ -1,4 +1,4 @@
-import { benjaminiHochberg, safeDivide, upperTailP } from './math.ts';
+import { baseStemOf, benjaminiHochberg, safeDivide, upperTailP } from './math.ts';
 import type {
   AuditOptions,
   MarketScore,
@@ -8,7 +8,8 @@ import type {
 } from './types.ts';
 
 interface PlayerAccumulator {
-  playerId: string;
+  stem: string;
+  handles: Set<string>;
   userId: string;
   agent: string;
   tickets: number;
@@ -85,9 +86,12 @@ export function scorePlayers(
     const win = ticket.settlement === 'win' ? 1 : 0;
     const varianceWin = p * (1 - p);
     const varianceProfit = ticket.bet * ticket.bet * odds * odds * varianceWin;
-    const existing = players.get(ticket.playerId);
+    const stem = baseStemOf(ticket.playerId) || ticket.playerId.trim().toUpperCase();
+    const rawHandle = ticket.playerId.trim();
+    const existing = players.get(stem);
     const player = existing ?? {
-      playerId: ticket.playerId,
+      stem,
+      handles: new Set<string>(),
       userId: ticket.userId,
       agent: ticket.agent,
       tickets: 0,
@@ -106,7 +110,8 @@ export function scorePlayers(
       marketRisk: new Map<string, number>(),
       sequence: [],
     };
-    if (!existing) players.set(ticket.playerId, player);
+    if (!existing) players.set(stem, player);
+    if (rawHandle) player.handles.add(rawHandle);
 
     player.tickets += 1;
     player.wins += win;
@@ -177,10 +182,15 @@ export function scorePlayers(
     const topMarketId = pipeIdx >= 0 ? topMarketKey.slice(0, pipeIdx) : 'UNKNOWN';
     const topMarket = pipeIdx >= 0 ? topMarketKey.slice(pipeIdx + 1) : topMarketKey;
 
+    const sortedHandles = [...player.handles].sort();
+    const displayPlayerId = sortedHandles.length === 1 ? sortedHandles[0]! : player.stem;
+
     baseScores.push({
-      playerId: player.playerId,
+      playerId: displayPlayerId,
       userId: player.userId,
       agent: player.agent,
+      baseStem: player.stem,
+      handles: sortedHandles,
       tickets: player.tickets,
       wins: player.wins,
       losses: player.losses,
@@ -188,6 +198,8 @@ export function scorePlayers(
       profit: player.profit,
       roi: safeDivide(player.profit, player.risk),
       expectedWins: player.expectedWins,
+      winVariance: player.winVariance,
+      profitVariance: player.profitVariance,
       winZ,
       winP: upperTailP(winZ),
       winQ: 1,

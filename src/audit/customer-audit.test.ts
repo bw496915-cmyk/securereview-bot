@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { createAuditOptions } from './config.ts';
 import {
   analyzeCustomerPatternsQuality,
   buildCustomerAuditReport,
@@ -15,6 +16,8 @@ import {
   writeCustomerAuditOutputs,
 } from './customer-audit.ts';
 import { buildFantasy402Report, emptyFantasy402PeerContext } from './fantasy402.ts';
+import { scorePlayers } from './scoring.ts';
+import type { NormalizedTicket } from './types.ts';
 
 const tempDirs: string[] = [];
 
@@ -545,5 +548,236 @@ describe('customer-audit rule engine', () => {
     expect(res.customerPatterns?.rows).toHaveLength(1);
     expect(res.customerPatterns?.uploadedAt).toBe('2026-12-15T22:16:00Z');
     expect(res.wagersByState).toEqual({ totals: { wagers: 100 } });
+  });
+
+  test('1a stem consolidation collapses sibling handles in scorePlayers and customer-audit', () => {
+    const makeTicket = (
+      playerId: string,
+      idx: number,
+      settlement: 'win' | 'loss',
+    ): NormalizedTicket =>
+      ({
+        ticketId: `${playerId}-T${idx}`,
+        playerId,
+        userId: playerId,
+        agent: 'AG_SIB',
+        state: '2',
+        isFree: false,
+        bet: 100,
+        finalOdds: 2.0,
+        groupResult: settlement === 'win' ? 100 : -100,
+        settlement,
+        legCount: 1,
+        type: '0',
+        hasIfBet: false,
+        hasTeaser: false,
+        hasOpenParlay: false,
+        eventStartTime: 1_700_000_000 + idx * 60,
+        calcTime: 1_700_000_000 + idx * 60,
+        logTime: 1_700_000_000 + idx * 60,
+        legs: [
+          {
+            betId: `${playerId}-B${idx}`,
+            eventId: `E-${idx}`,
+            sportName: 'NBA',
+            leagueName: 'NBA',
+            marketId: '1',
+            marketName: 'Spread',
+          },
+        ],
+      }) as unknown as NormalizedTicket;
+
+    const opts = createAuditOptions({ dataDir: '.', outDir: '.', minTicketsForPlayer: 10 });
+    const splitTickets: NormalizedTicket[] = [
+      ...Array.from({ length: 10 }, (_, i) => makeTicket('FOO_0', i, i < 9 ? 'win' : 'loss')),
+      ...Array.from({ length: 10 }, (_, i) => makeTicket('FOO_1', 10 + i, i < 9 ? 'win' : 'loss')),
+    ];
+    const unifiedTickets: NormalizedTicket[] = splitTickets.map((t) => ({
+      ...t,
+      playerId: 'FOO',
+    }));
+
+    const splitScores = scorePlayers(splitTickets, opts);
+    const unifiedScores = scorePlayers(unifiedTickets, opts);
+    expect(splitScores).toHaveLength(1);
+    expect(splitScores[0]!.playerId).toBe('FOO');
+    expect(splitScores[0]!.baseStem).toBe('FOO');
+    expect(splitScores[0]!.handles).toEqual(['FOO_0', 'FOO_1']);
+    expect(splitScores[0]!.tickets).toBe(20);
+    expect(splitScores[0]!.winZ).toBeCloseTo(unifiedScores[0]!.winZ, 10);
+    expect(splitScores[0]!.profitZ).toBeCloseTo(unifiedScores[0]!.profitZ, 10);
+    expect(splitScores[0]!.severity).toBe(unifiedScores[0]!.severity);
+
+    // Cross-domain overlap fires on the canonical stem: BAR_0 on gsLive + BAR_1 on F402 ALERT
+    const f402 = f402SliceFromWagers([
+      {
+        wagerNumber: '901',
+        customerId: 'BAR_1',
+        agentId: 'AG_BAR',
+        amountWagered: 30000,
+        writer: 'alert',
+      },
+      {
+        wagerNumber: '902',
+        customerId: 'BAR_1',
+        agentId: 'AG_BAR',
+        amountWagered: 20000,
+        writer: 'blocked',
+      },
+    ]);
+    const report = buildCustomerAuditReport(
+      baseInput({
+        fantasy402Report: f402,
+        gsLivePlayers: new Map([
+          ['BAR_0', { playerId: 'BAR_0', severity: 'none', tickets: 15, profit: -200 }],
+          // Two split handles passed separately into customer-audit also consolidate with exact variance math
+          [
+            'BAZ_0',
+            {
+              playerId: 'BAZ_0',
+              severity: 'none',
+              tickets: 10,
+              wins: 9,
+              expectedWins: 5,
+              winVariance: 2.5,
+              profit: 800,
+              profitVariance: 100_000,
+              winZ: 2.53,
+              profitZ: 2.53,
+            },
+          ],
+          [
+            'BAZ_1',
+            {
+              playerId: 'BAZ_1',
+              severity: 'none',
+              tickets: 10,
+              wins: 9,
+              expectedWins: 5,
+              winVariance: 2.5,
+              profit: 800,
+              profitVariance: 100_000,
+              winZ: 2.53,
+              profitZ: 2.53,
+            },
+          ],
+        ]),
+      }),
+    );
+
+    const byId = new Map(report.rows.map((r) => [r.customerId, r]));
+    expect(byId.has('BAR_0')).toBe(false);
+    expect(byId.has('BAR_1')).toBe(false);
+    const bar = byId.get('BAR')!;
+    expect(bar.baseStem).toBe('BAR');
+    expect(bar.handles).toBe('BAR_0;BAR_1');
+    expect(bar.inGsLive).toBe('true');
+    expect(bar.inF402Live).toBe('true');
+    expect(bar.rules.split(';')).toContain('book_alert_clean_elsewhere');
+    expect(bar.auditScore).toBe(30);
+
+    const baz = byId.get('BAZ')!;
+    expect(baz.handles).toBe('BAZ_0;BAZ_1');
+    expect(baz.gsTickets).toBe(20);
+    expect(baz.gsProfit).toBe(1600);
+    // Combined exact Z = (18 - 10) / sqrt(5) = 3.5777... -> elevates to high & fires statistical_edge_gslive
+    expect(baz.gsWinZ).toBeCloseTo(8 / Math.sqrt(5), 2);
+    expect(baz.gsSeverity).toBe('high');
+    expect(baz.rules.split(';')).toContain('statistical_edge_gslive');
+    expect(baz.auditScore).toBe(24);
+  });
+
+  test('1b PPM / gsBuilder parity awards symmetric statistical_edge_gsbuilder scores', () => {
+    const report = buildCustomerAuditReport(
+      baseInput({
+        gsBuilderPlayers: new Map([
+          [
+            'PPM_HIGH_ONLY',
+            {
+              playerId: 'PPM_HIGH_ONLY',
+              severity: 'high',
+              legs: 40,
+              profit: 4200,
+              positiveEvLegs: 0,
+              qualificationChannels: 'stat_edge',
+            },
+          ],
+          [
+            'PPM_HIGH_EV',
+            {
+              playerId: 'PPM_HIGH_EV',
+              severity: 'high',
+              legs: 55,
+              profit: 6100,
+              positiveEvLegs: 14,
+              qualificationChannels: 'stat_edge;ev_hunter',
+            },
+          ],
+          [
+            'PPM_MED',
+            {
+              playerId: 'PPM_MED',
+              severity: 'medium',
+              legs: 25,
+              profit: 1400,
+              positiveEvLegs: 0,
+              qualificationChannels: 'stat_edge',
+            },
+          ],
+          [
+            'PPM_LOW_EV',
+            {
+              playerId: 'PPM_LOW_EV',
+              severity: 'low',
+              legs: 18,
+              profit: 300,
+              positiveEvLegs: 6,
+              qualificationChannels: 'ev_hunter',
+            },
+          ],
+        ]),
+      }),
+    );
+    const byId = new Map(report.rows.map((r) => [r.customerId, r]));
+
+    const highOnly = byId.get('PPM_HIGH_ONLY')!;
+    expect(highOnly.rules.split(';')).toContain('statistical_edge_gsbuilder');
+    expect(highOnly.auditScore).toBe(24);
+    expect(highOnly.tier).toBe('watch');
+
+    const highEv = byId.get('PPM_HIGH_EV')!;
+    expect(highEv.rules.split(';')).toEqual(['statistical_edge_gsbuilder', 'ev_hunter_ppm']);
+    expect(highEv.auditScore).toBe(34);
+    expect(highEv.tier).toBe('medium');
+
+    const med = byId.get('PPM_MED')!;
+    expect(med.auditScore).toBe(16);
+    expect(med.tier).toBe('watch');
+
+    const lowEv = byId.get('PPM_LOW_EV')!;
+    expect(lowEv.auditScore).toBe(20);
+    expect(lowEv.tier).toBe('watch');
+
+    // Gating gsBuilder off suppresses both rules cleanly.
+    const gated = buildCustomerAuditReport(
+      baseInput({
+        gsBuilderPlayers: new Map([
+          [
+            'PPM_HIGH_EV',
+            {
+              playerId: 'PPM_HIGH_EV',
+              severity: 'high',
+              legs: 55,
+              profit: 6100,
+              positiveEvLegs: 14,
+              qualificationChannels: 'stat_edge;ev_hunter',
+            },
+          ],
+        ]),
+        coverageGate: { gsBuilder: false },
+      }),
+    );
+    expect(gated.rows[0]!.auditScore).toBe(0);
+    expect(gated.rows[0]!.rules).toBe('');
   });
 });

@@ -86,6 +86,7 @@ function mapCustomerRow(r: CsvRecord): Record<string, unknown> {
     agent: str(r.agent),
     masterAgent: str(r.masterAgent),
     baseStem: str(r.baseStem),
+    handles: str(r.handles).split(';').filter(Boolean),
     tier: str(r.tier),
     auditScore: num(r.auditScore),
     ruleCount: num(r.ruleCount),

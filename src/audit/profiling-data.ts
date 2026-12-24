@@ -8,7 +8,8 @@ import type { CustomerPatternsCache } from './customer-audit.ts';
 import { isAuditDomainBundleFile } from './domains.ts';
 import { detectFantasy402MoneyUnit } from './fantasy402.ts';
 import { resolveMarketKind } from './market-registry.ts';
-import { round, round2 } from './math.ts';
+import { baseStemOf, round, round2 } from './math.ts';
+export { baseStemOf };
 import { americanToDecimal, type PpmLeg } from './ppm.ts';
 import type { MarketTemplate, NormalizedTicket } from './types.ts';
 
@@ -109,12 +110,6 @@ export interface HarvestProfile {
   byMarket: Array<{ key: string; n: number; riskUsd: number; netUsd: number }>;
   byChannel: HarvestBreakdownItem[];
   flags: string[];
-}
-
-export function baseStemOf(id: string): string {
-  const u = id.trim().toUpperCase();
-  const s = u.replace(/_\d+$/, '');
-  return s || u;
 }
 
 export function canonicalSportOf(raw: string): string {

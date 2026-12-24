@@ -28,6 +28,7 @@ function auditRow(overrides: Record<string, unknown> = {}): CustomerAuditRow {
     agent: 'AG1',
     masterAgent: 'MASTER1',
     baseStem: 'CUST1',
+    handles: 'CUST1',
     domainsCount: 3,
     inGsLive: 'true',
     inGsBuilder: 'true',

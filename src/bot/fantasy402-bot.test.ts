@@ -309,7 +309,7 @@ describe('Fantasy402 Telegram bot domain & cross-domain flows', () => {
         await handler(new Request('http://localhost/api/issues?source=fantasy402'))
       ).json()) as { source: string; total: number };
       expect(issJson.source).toBe('fantasy402');
-      expect(issJson.total).toBeGreaterThan(0);
+      expect(issJson.total).toBe(store.fantasy402Flags.length);
 
       const fPlayerRow = store.fantasy402Players[0];
       const fPlayerId = fPlayerRow?.playerId ?? '';

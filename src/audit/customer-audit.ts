@@ -18,7 +18,7 @@ import {
   type CustomerAuditDomainCoverage,
 } from './domain-ratings.ts';
 import { getF402FlagCounts } from './fantasy402.ts';
-import { round2 } from './math.ts';
+import { baseStemOf, round2 } from './math.ts';
 
 /**
  * customer-patterns is produced on a 15-minute cadence. A snapshot older than one hour
@@ -124,9 +124,15 @@ export const CUSTOMER_RULE_INFO: Record<string, CustomerAuditRuleInfo> = {
     label: 'gsLive statistical edge',
     description: 'gsLive severity screen triggered at low/medium/high statistical or CUSUM screen',
   },
+  statistical_edge_gsbuilder: {
+    label: 'gsBuilder statistical edge',
+    description:
+      'gsBuilder/PPM severity screen triggered at low/medium/high (symmetric with statistical_edge_gslive)',
+  },
   ev_hunter_ppm: {
     label: 'gsBuilder +EV hunter',
-    description: 'Matches gsBuilder ev_hunter qualification channel (net positive book EV sum > 0)',
+    description:
+      'Matches gsBuilder ev_hunter qualification channel (orthogonal model +EV pricing bonus alongside statistical_edge_gsbuilder)',
   },
 };
 
@@ -137,6 +143,7 @@ export type CustomerAuditRow = {
   agent: string;
   masterAgent: string;
   baseStem: string;
+  handles: string;
   domainsCount: number;
   inGsLive: string;
   inGsBuilder: string;
@@ -199,6 +206,7 @@ export const CUSTOMER_AUDIT_COLUMNS: readonly (keyof CustomerAuditRow)[] = [
   'inF402Live',
   'inCustomerPatterns',
   'baseStem',
+  'handles',
   'cpStyles',
   'cpSharpAxis',
   'cpClvBps',
@@ -317,18 +325,307 @@ function isSevFlagged(sev: string): boolean {
   return s === 'low' || s === 'medium' || s === 'high';
 }
 
-function baseStemOf(id: string): string {
-  const u = id.trim().toUpperCase();
-  const s = u.replace(/_\d+$/, '');
-  return s || u;
+const SEVERITY_RANK: Record<string, number> = {
+  absent: 0,
+  none: 1,
+  watch: 2,
+  low: 3,
+  medium: 4,
+  high: 5,
+  critical: 6,
+};
+
+function worstSeverity(values: readonly string[], fallback = 'absent'): string {
+  let best = fallback;
+  let bestRank = SEVERITY_RANK[fallback] ?? 0;
+  for (const raw of values) {
+    const clean = raw.trim().toLowerCase();
+    const rank = SEVERITY_RANK[clean] ?? 0;
+    if (rank > bestRank) {
+      best = clean;
+      bestRank = rank;
+    }
+  }
+  return best;
 }
 
-function lookupMap(
-  map: ReadonlyMap<string, object>,
-  key: string,
-): Record<string, unknown> | undefined {
-  const value = map.get(key) ?? map.get(key.toUpperCase());
-  return isRecord(value) ? value : undefined;
+const THROTTLE_RANK: Record<string, number> = {
+  '': 0,
+  standard_5s: 1,
+  unthrottled_sharp: 2,
+  elevated_delay: 3,
+  heavy_bot_delay: 4,
+  bot_flagged: 5,
+};
+
+function pickThrottleStatus(values: readonly string[]): string {
+  let best = '';
+  let bestRank = 0;
+  for (const raw of values) {
+    const clean = raw.trim();
+    const rank = THROTTLE_RANK[clean] ?? (clean ? 1 : 0);
+    if (rank > bestRank) {
+      best = clean;
+      bestRank = rank;
+    }
+  }
+  return best;
+}
+
+function pushToStemMap<T>(map: Map<string, T[]>, stem: string, value: T): void {
+  const list = map.get(stem);
+  if (list) list.push(value);
+  else map.set(stem, [value]);
+}
+
+function registerHandle(handlesByStem: Map<string, Set<string>>, stem: string, raw: string): void {
+  const clean = raw.trim();
+  if (!clean) return;
+  let set = handlesByStem.get(stem);
+  if (!set) {
+    set = new Set<string>();
+    handlesByStem.set(stem, set);
+  }
+  set.add(clean);
+}
+
+function combineZAcrossSiblings(
+  entries: readonly Record<string, unknown>[],
+  kind: 'win' | 'profit',
+): number {
+  if (entries.length === 0) return 0;
+  if (entries.length === 1) return num(entries[0]![kind === 'win' ? 'winZ' : 'profitZ']);
+  const varKey = kind === 'win' ? 'winVariance' : 'profitVariance';
+  let hasExactVariance = true;
+  let totalVar = 0;
+  let totalNum = 0;
+  for (const e of entries) {
+    const v = e[varKey];
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) {
+      hasExactVariance = false;
+      break;
+    }
+    totalVar += v;
+    totalNum += kind === 'win' ? num(e.wins) - num(e.expectedWins) : num(e.profit);
+  }
+  if (hasExactVariance) {
+    return totalVar > 0 ? totalNum / Math.sqrt(totalVar) : 0;
+  }
+  // Fallback when lightweight rows omit raw variances: Stouffer ticket-weighted Z combination.
+  let weightedSum = 0;
+  let weightSqSum = 0;
+  for (const e of entries) {
+    const z = num(e[kind === 'win' ? 'winZ' : 'profitZ']);
+    const t = num(e.tickets);
+    const w = t > 0 ? Math.sqrt(t) : 1;
+    weightedSum += z * w;
+    weightSqSum += w * w;
+  }
+  return weightSqSum > 0 ? weightedSum / Math.sqrt(weightSqSum) : 0;
+}
+
+function mergeGsLiveEntries(entries: readonly Record<string, unknown>[]): Record<string, unknown> {
+  if (entries.length === 1) return entries[0]!;
+  const tickets = entries.reduce((s, e) => s + num(e.tickets), 0);
+  const wins = entries.reduce((s, e) => s + num(e.wins), 0);
+  const losses = entries.reduce((s, e) => s + num(e.losses), 0);
+  const risk = entries.reduce((s, e) => s + num(e.risk), 0);
+  const profit = entries.reduce((s, e) => s + num(e.profit), 0);
+  const expectedWins = entries.reduce((s, e) => s + num(e.expectedWins), 0);
+  const winZ = combineZAcrossSiblings(entries, 'win');
+  const profitZ = combineZAcrossSiblings(entries, 'profit');
+  let severity = worstSeverity(
+    entries.map((e) => str(e.severity, 'none')),
+    'none',
+  );
+  // If combining sibling handles pushes the consolidated stem over the statistical screen,
+  // elevate severity even when each individual split handle sat below the threshold.
+  const maxZ = Math.max(winZ, profitZ);
+  if (profit > 0 && tickets >= 20 && maxZ >= 3.5) {
+    severity = worstSeverity([severity, 'high'], 'none');
+  } else if (profit > 0 && tickets >= 10 && maxZ >= 3.0) {
+    severity = worstSeverity([severity, 'medium'], 'none');
+  } else if (profit > 0 && tickets >= 10 && maxZ >= 2.5) {
+    severity = worstSeverity([severity, 'low'], 'none');
+  }
+  return {
+    ...entries[0],
+    agent: entries.map((e) => str(e.agent)).find(Boolean) ?? '',
+    tickets,
+    wins,
+    losses,
+    risk,
+    profit,
+    expectedWins,
+    winZ,
+    profitZ,
+    severity,
+  };
+}
+
+function mergeGsBuilderEntries(
+  entries: readonly Record<string, unknown>[],
+): Record<string, unknown> {
+  if (entries.length === 1) return entries[0]!;
+  const channels = new Set<string>();
+  for (const e of entries) {
+    for (const c of str(e.qualificationChannels).split(';')) {
+      const clean = c.trim();
+      if (clean) channels.add(clean);
+    }
+  }
+  return {
+    ...entries[0],
+    agent: entries.map((e) => str(e.agent)).find(Boolean) ?? '',
+    legs: entries.reduce((s, e) => s + num(e.legs), 0),
+    profit: entries.reduce((s, e) => s + num(e.profit), 0),
+    positiveEvLegs: entries.reduce((s, e) => s + num(e.positiveEvLegs), 0),
+    severity: worstSeverity(
+      entries.map((e) => str(e.severity, 'none')),
+      'none',
+    ),
+    qualificationChannels: [...channels].join(';'),
+  };
+}
+
+function mergeBetlogEntries(entries: readonly Record<string, unknown>[]): Record<string, unknown> {
+  if (entries.length === 1) return entries[0]!;
+  const profileSwitched = entries.some(
+    (e) => e.profileSwitched === true || e.profileSwitched === 'true',
+  );
+  return {
+    ...entries[0],
+    throttleStatus: pickThrottleStatus(entries.map((e) => str(e.throttleStatus))),
+    maxDelaySec: Math.max(...entries.map((e) => num(e.maxDelaySec))),
+    suppRejectedLegs: entries.reduce((s, e) => s + num(e.suppRejectedLegs), 0),
+    regradeClawbackLegs: entries.reduce((s, e) => s + num(e.regradeClawbackLegs), 0),
+    profileSwitched,
+    ringClusterId: entries.map((e) => str(e.ringClusterId)).find(Boolean) ?? '',
+  };
+}
+
+function mergeF402Entries(
+  entries: readonly Fantasy402CustomerAuditSlice['players'][number][],
+): Fantasy402CustomerAuditSlice['players'][number] {
+  if (entries.length === 1) return entries[0]!;
+  const rules = new Set<string>();
+  let customerFlagsCount = 0;
+  let contextFlagsCount = 0;
+  for (const e of entries) {
+    const counts = getF402FlagCounts(e);
+    customerFlagsCount += counts.customer;
+    contextFlagsCount += counts.context;
+    for (const r of str(e.flagRules).split(';')) {
+      const clean = r.trim();
+      if (clean) rules.add(clean);
+    }
+  }
+  return {
+    playerId: entries[0]!.playerId,
+    agent: entries.map((e) => str(e.agent)).find(Boolean) ?? '',
+    wagers: entries.reduce((s, e) => s + num(e.wagers), 0),
+    openRisk: round2(entries.reduce((s, e) => s + num(e.openRisk), 0)),
+    flagsCount: customerFlagsCount + contextFlagsCount,
+    customerFlagsCount,
+    contextFlagsCount,
+    alertWriterWagers: entries.reduce((s, e) => s + num(e.alertWriterWagers), 0),
+    blockedWriterWagers: entries.reduce((s, e) => s + num(e.blockedWriterWagers), 0),
+    crossWriterWagers: entries.reduce((s, e) => s + num(e.crossWriterWagers), 0),
+    flagRules: [...rules].join(';'),
+  };
+}
+
+function mergeCustomerPatternEntries(
+  entries: readonly CustomerPatternRow[],
+  cpQualityById: ReadonlyMap<string, { pnlConsistent: string; betCountCapped: string }>,
+): {
+  row: CustomerPatternRow;
+  quality: { pnlConsistent: string; betCountCapped: string } | undefined;
+} {
+  if (entries.length === 1) {
+    const only = entries[0]!;
+    return { row: only, quality: cpQualityById.get(str(only.customerId).toUpperCase()) };
+  }
+  const styleSet = new Set<string>();
+  let sharpAxisScore = 0;
+  let clvWeightedSum = 0;
+  let clvWeightSum = 0;
+  let hasClv = false;
+  let betCount = 0;
+  let handleUsd = 0;
+  let netUsd = 0;
+  let hasNet = false;
+  let holdWeightedSum = 0;
+  let holdWeightSum = 0;
+  let hasHold = false;
+  let lastBetAt = '';
+  let ringClusterId = '';
+  let anyPnlFalse = false;
+  let anyPnlTrue = false;
+  let anyCapped = false;
+  let sawQuality = false;
+
+  for (const e of entries) {
+    if (Array.isArray(e.styles)) {
+      for (const s of e.styles) {
+        const clean = str(s);
+        if (clean) styleSet.add(clean);
+      }
+    }
+    sharpAxisScore = Math.max(sharpAxisScore, num(e.sharpAxisScore));
+    const b = num(e.betCount);
+    betCount += b;
+    const h = num(e.handleUsd);
+    handleUsd += h;
+    if (e.clvBps !== null && e.clvBps !== undefined && e.clvBps !== '') {
+      hasClv = true;
+      const w = b > 0 ? b : 1;
+      clvWeightedSum += num(e.clvBps) * w;
+      clvWeightSum += w;
+    }
+    if (e.netUsd !== null && e.netUsd !== undefined && e.netUsd !== '') {
+      hasNet = true;
+      netUsd += num(e.netUsd);
+    }
+    if (e.holdPct !== null && e.holdPct !== undefined && e.holdPct !== '') {
+      hasHold = true;
+      const w = h > 0 ? h : 1;
+      holdWeightedSum += num(e.holdPct) * w;
+      holdWeightSum += w;
+    }
+    const lb = str(e.lastBetAt);
+    if (lb && (!lastBetAt || lb > lastBetAt)) lastBetAt = lb;
+    if (!ringClusterId) ringClusterId = str(e.ringClusterId);
+    const q = cpQualityById.get(str(e.customerId).toUpperCase());
+    if (q) {
+      sawQuality = true;
+      if (q.pnlConsistent === 'false') anyPnlFalse = true;
+      else if (q.pnlConsistent === 'true') anyPnlTrue = true;
+      if (q.betCountCapped === 'true') anyCapped = true;
+    }
+  }
+  return {
+    row: {
+      customerId: entries[0]!.customerId,
+      agentId: entries.map((e) => str(e.agentId)).find(Boolean) ?? '',
+      masterAgentId: entries.map((e) => str(e.masterAgentId)).find(Boolean) ?? '',
+      styles: [...styleSet],
+      sharpAxisScore,
+      clvBps: hasClv && clvWeightSum > 0 ? round2(clvWeightedSum / clvWeightSum) : null,
+      betCount,
+      handleUsd,
+      netUsd: hasNet ? netUsd : null,
+      holdPct: hasHold && holdWeightSum > 0 ? round2(holdWeightedSum / holdWeightSum) : null,
+      lastBetAt,
+      ringClusterId,
+    },
+    quality: sawQuality
+      ? {
+          pnlConsistent: anyPnlFalse ? 'false' : anyPnlTrue ? 'true' : '',
+          betCountCapped: anyCapped ? 'true' : 'false',
+        }
+      : undefined,
+  };
 }
 
 function extractWagersByStateInfo(
@@ -455,10 +752,14 @@ export function analyzeCustomerPatternsQuality(cp: CustomerPatternsCache | null)
 
 export function buildCustomerAuditReport(input: CustomerAuditBuildInput): CustomerAuditReport {
   const cpRows = input.customerPatterns?.rows ?? [];
-  const cpById = new Map<string, CustomerPatternRow>();
+  const cpByStem = new Map<string, CustomerPatternRow[]>();
+  const handlesByStem = new Map<string, Set<string>>();
   for (const r of cpRows) {
-    const id = str(r.customerId).toUpperCase();
-    if (id) cpById.set(id, r);
+    const rawId = str(r.customerId);
+    const stem = baseStemOf(rawId);
+    if (!stem) continue;
+    pushToStemMap(cpByStem, stem, r);
+    registerHandle(handlesByStem, stem, rawId);
   }
   const cpGeneratedAt = input.customerPatterns?.generatedAt ?? null;
   const cpGeneratedMs = cpGeneratedAt ? Date.parse(cpGeneratedAt) : Number.NaN;
@@ -478,48 +779,106 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
   // Missing snapshot ⇒ nothing to score. Stale snapshot ⇒ same (fail closed).
   const cpScorable = Boolean(input.customerPatterns) && !cpStale && gate.customerPatterns;
 
-  // Customer IDs flagged inside resolved fantasy402 opposite-side flags
-  const oppositeAcrossIds = new Set<string>();
-  const oppositeSameIds = new Set<string>();
+  // Customer stems flagged inside resolved fantasy402 opposite-side flags
+  const oppositeAcrossStems = new Set<string>();
+  const oppositeSameStems = new Set<string>();
   for (const f of input.fantasy402Report.flags) {
     const isAcross = f.rule === 'opposite_sides_across_customers';
     const isSame = f.rule === 'opposite_sides_same_customer';
     if (!isAcross && !isSame) continue;
     for (const pid of f.playerIds.split(';')) {
-      const k = pid.trim().toUpperCase();
-      if (!k) continue;
-      if (isAcross) oppositeAcrossIds.add(k);
-      if (isSame) oppositeSameIds.add(k);
+      const stem = baseStemOf(pid);
+      if (!stem) continue;
+      if (isAcross) oppositeAcrossStems.add(stem);
+      if (isSame) oppositeSameStems.add(stem);
     }
   }
 
-  const universe = new Set<string>();
-  for (const k of cpById.keys()) universe.add(k);
-  for (const r of input.fantasy402Report.players) {
-    const k = r.playerId.toUpperCase();
-    if (k) universe.add(k);
+  const f402ByStem = new Map<string, Fantasy402CustomerAuditSlice['players'][number][]>();
+  for (const p of input.fantasy402Report.players) {
+    const stem = baseStemOf(p.playerId);
+    if (!stem) continue;
+    pushToStemMap(f402ByStem, stem, p);
+    registerHandle(handlesByStem, stem, p.playerId);
   }
-  for (const k of input.gsLivePlayers.keys()) universe.add(k.toUpperCase());
-  for (const k of input.gsBuilderPlayers.keys()) universe.add(k.toUpperCase());
+
+  const gsByStem = new Map<string, Record<string, unknown>[]>();
+  for (const [k, v] of input.gsLivePlayers) {
+    if (!isRecord(v)) continue;
+    const rawId = str(v.playerId) || k;
+    const stem = baseStemOf(str(v.baseStem) || rawId);
+    if (!stem) continue;
+    pushToStemMap(gsByStem, stem, v);
+    if (Array.isArray(v.handles) && v.handles.length > 0) {
+      for (const h of v.handles) registerHandle(handlesByStem, stem, str(h));
+    } else {
+      registerHandle(handlesByStem, stem, rawId);
+    }
+  }
+
+  const betByStem = new Map<string, Record<string, unknown>[]>();
+  for (const [k, v] of input.gsBetlog) {
+    if (!isRecord(v)) continue;
+    const rawId = str(v.playerId) || k;
+    const stem = baseStemOf(rawId);
+    if (!stem) continue;
+    pushToStemMap(betByStem, stem, v);
+    registerHandle(handlesByStem, stem, rawId);
+  }
+
+  const patByStem = new Map<string, Record<string, unknown>[]>();
+  for (const [k, v] of input.gsPatterns) {
+    if (!isRecord(v)) continue;
+    const rawId = str(v.playerId) || k;
+    const stem = baseStemOf(rawId);
+    if (!stem) continue;
+    pushToStemMap(patByStem, stem, v);
+    registerHandle(handlesByStem, stem, rawId);
+  }
+
+  const ppmByStem = new Map<string, Record<string, unknown>[]>();
+  for (const [k, v] of input.gsBuilderPlayers) {
+    if (!isRecord(v)) continue;
+    const rawId = str(v.playerId) || k;
+    const stem = baseStemOf(rawId);
+    if (!stem) continue;
+    pushToStemMap(ppmByStem, stem, v);
+    registerHandle(handlesByStem, stem, rawId);
+  }
+
+  const universe = new Set<string>([
+    ...cpByStem.keys(),
+    ...f402ByStem.keys(),
+    ...gsByStem.keys(),
+    ...ppmByStem.keys(),
+  ]);
   universe.delete('');
 
-  const f402PlayerMap = new Map<string, (typeof input.fantasy402Report.players)[number]>();
-  for (const p of input.fantasy402Report.players) f402PlayerMap.set(p.playerId.toUpperCase(), p);
   const { quality: cpQuality, byId: cpQualityById } = analyzeCustomerPatternsQuality(
     input.customerPatterns,
   );
 
   const rows: CustomerAuditRow[] = [];
-  for (const key of universe) {
-    const cp = cpById.get(key);
-    const gs = lookupMap(input.gsLivePlayers, key);
-    const bet = lookupMap(input.gsBetlog, key);
-    const pat = lookupMap(input.gsPatterns, key);
-    const ppm = lookupMap(input.gsBuilderPlayers, key);
-    const f402 = f402PlayerMap.get(key);
+  for (const stem of universe) {
+    const cpEntries = cpByStem.get(stem);
+    const cpMerged =
+      cpEntries && cpEntries.length > 0
+        ? mergeCustomerPatternEntries(cpEntries, cpQualityById)
+        : null;
+    const cp = cpMerged?.row;
+    const gsEntries = gsByStem.get(stem);
+    const gs = gsEntries && gsEntries.length > 0 ? mergeGsLiveEntries(gsEntries) : undefined;
+    const betEntries = betByStem.get(stem);
+    const bet = betEntries && betEntries.length > 0 ? mergeBetlogEntries(betEntries) : undefined;
+    const patEntries = patByStem.get(stem);
+    const pat = patEntries && patEntries.length > 0 ? patEntries[0] : undefined;
+    const ppmEntries = ppmByStem.get(stem);
+    const ppm = ppmEntries && ppmEntries.length > 0 ? mergeGsBuilderEntries(ppmEntries) : undefined;
+    const f402Entries = f402ByStem.get(stem);
+    const f402 = f402Entries && f402Entries.length > 0 ? mergeF402Entries(f402Entries) : undefined;
 
-    const customerId =
-      str(cp?.customerId) || str(f402?.playerId) || str(gs?.playerId) || str(ppm?.playerId) || key;
+    const sortedHandles = [...(handlesByStem.get(stem) ?? [stem])].sort();
+    const customerId = sortedHandles.length === 1 ? sortedHandles[0]! : stem;
     const agent = str(cp?.agentId) || str(f402?.agent) || str(gs?.agent) || str(ppm?.agent) || '—';
     const masterAgent = str(cp?.masterAgentId);
 
@@ -527,7 +886,9 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
       cp && Array.isArray(cp.styles) ? cp.styles.map((s) => str(s)).filter(Boolean) : [];
     const stylesJoined = styles.join(';');
     const cpRing = cpScorable ? str(cp?.ringClusterId) : '';
-    const gsRing = str(bet?.ringClusterId) || str(pat?.ringClusterId);
+    const gsRing =
+      str(bet?.ringClusterId) ||
+      (patEntries?.map((e) => str(e.ringClusterId)).find(Boolean) ?? str(pat?.ringClusterId));
 
     const gsSeverity = gs ? str(gs.severity, 'none') : 'absent';
     const ppmSeverity = ppm ? str(ppm.severity, 'none') : 'absent';
@@ -551,7 +912,7 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
     const cpClvBps = cp && cp.clvBps !== null && cp.clvBps !== undefined ? num(cp.clvBps) : '';
     const cpHasNet = Boolean(cp && cp.netUsd !== null && cp.netUsd !== undefined);
     const cpHasHold = Boolean(cp && cp.holdPct !== null && cp.holdPct !== undefined);
-    const cpQ = cp ? cpQualityById.get(key) : undefined;
+    const cpQ = cpMerged?.quality;
     const isSharpStyle =
       cpScorable &&
       (styles.includes('closing_line_sharp') ||
@@ -630,7 +991,9 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
     }
 
     if (
-      (clvSharp || (gate.gsLive && (gsSeverity === 'high' || gsSeverity === 'medium'))) &&
+      (clvSharp ||
+        (gate.gsLive && (gsSeverity === 'high' || gsSeverity === 'medium')) ||
+        (gate.gsBuilder && (ppmSeverity === 'high' || ppmSeverity === 'medium'))) &&
       ((gate.gsLive && gsThrottle === 'unthrottled_sharp') || (gate.f402 && f402CrossWriter >= 2))
     ) {
       addRule(
@@ -640,11 +1003,11 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
       );
     }
 
-    if (gate.f402 && (oppositeAcrossIds.has(key) || oppositeSameIds.has(key))) {
+    if (gate.f402 && (oppositeAcrossStems.has(stem) || oppositeSameStems.has(stem))) {
       addRule(
         'f402_opposite_side_flags',
-        oppositeAcrossIds.has(key) ? 26 : 18,
-        `In F402 opposite-side flag (${oppositeAcrossIds.has(key) ? 'across customers' : 'same customer'})`,
+        oppositeAcrossStems.has(stem) ? 26 : 18,
+        `In F402 opposite-side flag (${oppositeAcrossStems.has(stem) ? 'across customers' : 'same customer'})`,
       );
     }
 
@@ -681,6 +1044,22 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
       );
     }
 
+    if (gate.gsBuilder && ppm && ppmFlagged) {
+      const pts =
+        ppmSeverity === 'high'
+          ? 24
+          : ppmSeverity === 'medium'
+            ? 16
+            : ppmSeverity === 'low'
+              ? 10
+              : 6;
+      addRule(
+        'statistical_edge_gsbuilder',
+        pts,
+        `gsBuilder ${ppmSeverity} sharp screen (${num(ppm.legs)} legs, ${money(num(ppm.profit))} P&L)`,
+      );
+    }
+
     const ppmChannels = ppm ? str(ppm.qualificationChannels) : '';
     if (gate.gsBuilder && ppmChannels.split(';').includes('ev_hunter')) {
       addRule(
@@ -698,7 +1077,8 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
       customerId,
       agent,
       masterAgent,
-      baseStem: baseStemOf(customerId),
+      baseStem: stem,
+      handles: sortedHandles.join(';'),
       domainsCount,
       inGsLive: gs ? 'true' : 'false',
       inGsBuilder: ppm ? 'true' : 'false',

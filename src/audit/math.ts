@@ -54,3 +54,10 @@ export function safeDivide(numerator: number, denominator: number): number {
   if (!Number.isFinite(numerator) || !Number.isFinite(denominator) || denominator === 0) return 0;
   return numerator / denominator;
 }
+
+/** Canonical sibling handle stem (strips trailing numeric `_0`, `_1`, `_12` suffixes). */
+export function baseStemOf(id: string): string {
+  const u = id.trim().toUpperCase();
+  const s = u.replace(/_\d+$/, '');
+  return s || u;
+}

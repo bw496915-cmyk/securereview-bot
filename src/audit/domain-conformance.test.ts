@@ -29,6 +29,7 @@ function blankCustomerRow(): CustomerAuditRow {
     agent: 'AG',
     masterAgent: 'MASTER',
     baseStem: 'CONFORMANCE1',
+    handles: 'CONFORMANCE1',
     domainsCount: 0,
     inGsLive: 'false',
     inGsBuilder: 'false',

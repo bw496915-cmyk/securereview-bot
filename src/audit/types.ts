@@ -280,6 +280,10 @@ export interface PlayerScore {
   playerId: string;
   userId: string;
   agent: string;
+  /** Canonical sibling stem (e.g. `FOO` for `FOO_0` + `FOO_1`). */
+  baseStem?: string;
+  /** Distinct raw handles consolidated into this stem score (sorted). */
+  handles?: string[];
   tickets: number;
   wins: number;
   losses: number;
@@ -287,6 +291,8 @@ export interface PlayerScore {
   profit: number;
   roi: number;
   expectedWins: number;
+  winVariance?: number;
+  profitVariance?: number;
   winZ: number;
   winP: number;
   winQ: number;
