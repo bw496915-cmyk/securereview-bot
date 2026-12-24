@@ -7,11 +7,13 @@ import {
   classifyImports,
   classifyModuleSymbols,
   collectMetafileLocalEdges,
+  decideCheckExit,
   evaluateModuleMapInvariants,
   extractTypeOnlyExportNames,
   findCaseInsensitiveCollisions,
   findCycles,
   findExactDefinitionCollisions,
+  formatCheckSummary,
   getScriptLoader,
   isExecutableJsArtifact,
   levenshtein,
@@ -380,5 +382,43 @@ describe('evaluateModuleMapInvariants', () => {
     const both = evaluateModuleMapInvariants({ caseInsensitiveCollisions: 1, dependencyCycles: 2 });
     expect(both.ok).toBe(false);
     expect(both.violations).toHaveLength(2);
+  });
+});
+
+describe('decideCheckExit & formatCheckSummary', () => {
+  const zero = { moduleCount: 324, caseInsensitiveCollisions: 0, dependencyCycles: 0 };
+
+  test('passes when fresh with zero problems', () => {
+    const d = decideCheckExit(zero, false);
+    expect(d.exitCode).toBe(0);
+    expect(d.stale).toBe(false);
+    expect(d.failures).toEqual([]);
+    expect(formatCheckSummary(d, zero)).toBe(
+      '✓ map:check — 324 modules, 0 cycles, 0 collisions, fresh',
+    );
+  });
+
+  test('fails on stale, dependency cycles, and case-insensitive collisions', () => {
+    const stale = decideCheckExit(zero, true);
+    expect(stale.exitCode).toBe(1);
+    expect(formatCheckSummary(stale, zero)).toBe(
+      '✗ map:check — 324 modules, 0 cycles, 0 collisions, stale',
+    );
+
+    const cyc = decideCheckExit({ ...zero, dependencyCycles: 1 }, false);
+    expect(cyc.exitCode).toBe(1);
+    expect(cyc.failures).toEqual(['dependency cycles: 1']);
+
+    const colFresh = decideCheckExit({ ...zero, caseInsensitiveCollisions: 1 }, false);
+    expect(colFresh.exitCode).toBe(1);
+    expect(formatCheckSummary(colFresh, { ...zero, caseInsensitiveCollisions: 1 })).toBe(
+      '✗ map:check — 324 modules, 0 cycles, 1 collisions, fresh',
+    );
+
+    const colStale = decideCheckExit({ ...zero, caseInsensitiveCollisions: 1 }, true);
+    expect(colStale.exitCode).toBe(1);
+    expect(formatCheckSummary(colStale, { ...zero, caseInsensitiveCollisions: 1 })).toBe(
+      '✗ map:check — 324 modules, 0 cycles, 1 collisions, stale',
+    );
   });
 });

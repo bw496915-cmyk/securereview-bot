@@ -1337,6 +1337,43 @@ export async function generateModuleMap(
   return { modules: rawRecords, summary, files: artifactFiles };
 }
 
+export interface CheckSummary {
+  moduleCount: number;
+  caseInsensitiveCollisions: number;
+  dependencyCycles: number;
+}
+
+export interface CheckDecision {
+  exitCode: 0 | 1;
+  stale: boolean;
+  failures: string[];
+}
+
+export function decideCheckExit(summary: CheckSummary, stale: boolean): CheckDecision {
+  const failures: string[] = [];
+  if (stale) {
+    failures.push('module map is stale — run `bun run map:modules`');
+  }
+  if (summary.dependencyCycles > 0) {
+    failures.push(`dependency cycles: ${summary.dependencyCycles}`);
+  }
+  if (summary.caseInsensitiveCollisions > 0) {
+    failures.push(`case-insensitive collisions: ${summary.caseInsensitiveCollisions}`);
+  }
+  return { exitCode: failures.length > 0 ? 1 : 0, stale, failures };
+}
+
+export function formatCheckSummary(d: CheckDecision, s: CheckSummary): string {
+  const ok = d.exitCode === 0;
+  const parts = [
+    `${s.moduleCount} modules`,
+    `${s.dependencyCycles} cycles`,
+    `${s.caseInsensitiveCollisions} collisions`,
+    d.stale ? 'stale' : 'fresh',
+  ];
+  return `${ok ? '✓' : '✗'} map:check — ${parts.join(', ')}`;
+}
+
 export function evaluateModuleMapInvariants(
   summary: Pick<MapSummary, 'caseInsensitiveCollisions' | 'dependencyCycles'>,
 ): { ok: boolean; violations: string[] } {
@@ -1352,7 +1389,7 @@ export function evaluateModuleMapInvariants(
 
 export async function checkModuleMapDrift(
   rootDir: string,
-): Promise<{ ok: boolean; diverging: string[]; summary: MapSummary }> {
+): Promise<{ ok: boolean; diverging: string[]; summary: MapSummary; files: ModuleMapFiles }> {
   const { files, summary } = await generateModuleMap(rootDir, { write: false });
   const dir = join(rootDir, 'docs', 'architecture');
   const diverging: string[] = [];
@@ -1366,47 +1403,83 @@ export async function checkModuleMapDrift(
     const memHash = sha256Hex(expectedBytes);
     if (diskHash !== memHash) diverging.push(name);
   }
-  return { ok: diverging.length === 0, diverging, summary };
+  return { ok: diverging.length === 0, diverging, summary, files };
 }
 
 if (import.meta.main) {
+  for (const sig of ['SIGINT', 'SIGTERM'] as const) {
+    process.on(sig, () => {
+      process.exitCode = sig === 'SIGINT' ? 130 : 143;
+    });
+  }
   const rootDir = resolve(import.meta.dirname, '..');
-  if (process.argv.includes('--check')) {
-    const drift = await checkModuleMapDrift(rootDir);
-    if (!drift.ok) {
-      console.error(
-        'Artifact drift detected (run bun run map:modules): ' + drift.diverging.join(', '),
-      );
-      const { files } = await generateModuleMap(rootDir, { write: false });
-      for (const item of drift.diverging) {
-        const name = item.replace(/ \(missing on disk\)$/, '') as keyof ModuleMapFiles;
-        const expectedBytes = files[name];
-        if (!expectedBytes) continue;
-        const diskPath = join(
-          rootDir,
-          'docs',
-          'architecture',
-          item.replace(/ \(missing on disk\)$/, ''),
-        );
-        const onDisk = (await Bun.file(diskPath).exists()) ? await Bun.file(diskPath).text() : '';
-        console.error(
-          summarizeTextDrift(item, onDisk, new TextDecoder().decode(expectedBytes), 16),
-        );
-      }
-      process.exit(1);
-    }
-    const invariants = evaluateModuleMapInvariants(drift.summary);
-    if (!invariants.ok) {
-      console.error('Module map invariant failure: ' + invariants.violations.join(', '));
-      process.exitCode = 1;
-    } else {
-      console.log(
-        'Module map drift check PASS: 4 artifacts match in-memory hashes (mtimes untouched), 0 case collisions, 0 dependency cycles.',
-      );
-    }
+  const args = process.argv.slice(2);
+  const unknownArg = args.find((arg) => arg !== '--check' && arg !== '--json');
+  if (unknownArg !== undefined) {
+    console.error(`error: unknown argument: ${unknownArg}`);
+    process.exitCode = 2;
   } else {
-    const { summary } = await generateModuleMap(rootDir);
-    console.log('Module map + manifest written to docs/architecture/');
-    console.log(JSON.stringify(summary, null, 2));
+    try {
+      const checkMode = args.includes('--check');
+      const jsonMode = args.includes('--json');
+      if (checkMode) {
+        const drift = await checkModuleMapDrift(rootDir);
+        const checkSummary: CheckSummary = {
+          moduleCount: drift.summary.modules,
+          caseInsensitiveCollisions: drift.summary.caseInsensitiveCollisions,
+          dependencyCycles: drift.summary.dependencyCycles,
+        };
+        const decision = decideCheckExit(checkSummary, !drift.ok);
+        if (jsonMode) {
+          console.log(
+            JSON.stringify({
+              exitCode: decision.exitCode,
+              stale: decision.stale,
+              cycles: checkSummary.dependencyCycles,
+              collisions: checkSummary.caseInsensitiveCollisions,
+              diverging: drift.diverging,
+              failures: decision.failures,
+              summary: checkSummary,
+            }),
+          );
+        } else {
+          console.log(formatCheckSummary(decision, checkSummary));
+          if (!drift.ok) {
+            for (const item of drift.diverging) {
+              const name = item.replace(/ \(missing on disk\)$/, '') as keyof ModuleMapFiles;
+              const expectedBytes = drift.files[name];
+              if (!expectedBytes) continue;
+              const diskPath = join(
+                rootDir,
+                'docs',
+                'architecture',
+                item.replace(/ \(missing on disk\)$/, ''),
+              );
+              const onDisk = (await Bun.file(diskPath).exists())
+                ? await Bun.file(diskPath).text()
+                : '';
+              console.error(
+                summarizeTextDrift(item, onDisk, new TextDecoder().decode(expectedBytes), 16),
+              );
+            }
+          }
+          for (const f of decision.failures) {
+            console.error(`error: ${f}`);
+          }
+        }
+        process.exitCode = decision.exitCode;
+      } else {
+        const { summary } = await generateModuleMap(rootDir);
+        if (jsonMode) {
+          console.log(JSON.stringify(summary));
+        } else {
+          console.log('Module map + manifest written to docs/architecture/');
+          console.log(JSON.stringify(summary, null, 2));
+        }
+      }
+    } catch (error) {
+      console.error('error: ' + (error instanceof Error ? error.message : String(error)));
+      process.exitCode = 2;
+    }
   }
 }

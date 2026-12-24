@@ -29,10 +29,10 @@
     "modules": 324,
     "sourceModules": 207,
     "testModules": 117,
-    "totalExportedSymbols": 1791,
-    "localFunctions": 773,
+    "totalExportedSymbols": 1795,
+    "localFunctions": 775,
     "classes": 10,
-    "interfaces": 447,
+    "interfaces": 449,
     "typeAliases": 139,
     "constExports": 153,
     "brandedTypes": 19,
@@ -3434,7 +3434,7 @@
       "path": "scripts/build-module-map.test.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 385,
+      "lineCount": 425,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -3461,11 +3461,13 @@
       "path": "scripts/build-module-map.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 1413,
+      "lineCount": 1486,
       "isTest": false,
       "exportNames": [
         "ArtifactKind",
         "ArtifactKindSummary",
+        "CheckDecision",
+        "CheckSummary",
         "ClassifiedImports",
         "CollisionGroup",
         "CycleGroup",
@@ -3483,12 +3485,14 @@
         "classifyImports",
         "classifyModuleSymbols",
         "collectMetafileLocalEdges",
+        "decideCheckExit",
         "evaluateModuleMapInvariants",
         "extractTypeOnlyExportNames",
         "findCaseInsensitiveCollisions",
         "findCycles",
         "findExactDefinitionCollisions",
         "findNearNamePairs",
+        "formatCheckSummary",
         "generateModuleMap",
         "getScriptLoader",
         "isExecutableJsArtifact",
@@ -3510,6 +3514,16 @@
         {
           "name": "ArtifactKindSummary",
           "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "CheckDecision",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "CheckSummary",
+          "kind": "interface",
           "isTypeOnly": true
         },
         {
@@ -3598,6 +3612,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "decideCheckExit",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "evaluateModuleMapInvariants",
           "kind": "function",
           "isTypeOnly": false
@@ -3624,6 +3643,11 @@
         },
         {
           "name": "findNearNamePairs",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "formatCheckSummary",
           "kind": "function",
           "isTypeOnly": false
         },
