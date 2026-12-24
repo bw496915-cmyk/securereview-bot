@@ -30,6 +30,8 @@ jobs:
         run: bun run secret:scan
       - name: Lint (GitHub annotations)
         run: bun lint --no-script --type-aware -D correctness --max-warnings=0 --format=github
+      - name: Lint (GitHub annotations)
+        run: bun lint --no-script --type-aware -D correctness --max-warnings=0 --format=github
       - name: Verify 1.5 gate (check, type-aware lint, deps:check, test --check, build:audit)
         run: bun run verify:1.5
       - name: Bun 1.5 AOT test lane (excludes known import.meta.glob ?raw/?url AOT gap)

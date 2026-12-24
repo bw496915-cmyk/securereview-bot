@@ -20,18 +20,29 @@ semi = true
 singleQuote = true
 endOfLine = "lf"
 sortImports = true
+ignorePatterns = [
+  "bun.lock",
+  "docs/architecture/module-map.json",
+  "docs/architecture/module-map.md",
+  "docs/architecture/module-map.html",
+  "docs/architecture/branding-showcase.html",
+  "docs/architecture/branding-manifest.json",
+  "src/core/compiled-css.generated.ts",
+]
 
 [lint]
 typeAware = true
+ignorePatterns = ["bun.lock", "docs/architecture/*", "src/core/compiled-css.generated.ts"]
 
 [lint.rules]
+"oxc/const-comparisons" = "error"
+"import/no-duplicates" = "error"
 "bun/no-console-window-flash" = "error"
 "bun/no-env-at-module-scope" = "error"
 "bun/no-cwd-dependent-path" = "error"
 "bun/no-unportable-commands" = "error"
 "bun/prefer-builtin-sleep" = "error"
 "bun/prefer-timeout-signal" = "error"
-"import/no-duplicates" = "error"
 "unicorn/new-for-builtins" = "error"
 "unicorn/no-lonely-if" = "error"
 "unicorn/no-new-array" = "error"

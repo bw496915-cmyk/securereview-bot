@@ -1,9 +1,11 @@
 # SecureBot agent guide
 
-Read `README.md` before changing this project. SecureBot is a Bun-native
-sportsbook audit engine with a Telegram bot, an API-key-protected Mini App,
-live-data integrations, and read-only MCP/CLI audit tools. It handles customer
-wager data, so routine checks must stay local and metadata-only.
+Read `AGENTS.md` first; consult only the relevant section of `README.md` or
+`docs/` when changing that subsystem (do not load the full 109 KB `README.md`
+for small edits). SecureBot is a Bun-native sportsbook audit engine with a
+Telegram bot, an API-key-protected Mini App, live-data integrations, and
+read-only MCP/CLI audit tools. It handles customer wager data, so routine checks
+must stay local and metadata-only.
 
 ## Safety boundaries
 
@@ -27,17 +29,23 @@ wager data, so routine checks must stay local and metadata-only.
   default, remote-image SSRF helper guards, and dotenv ignore rules intact. The
   default workspace `project_status` performs only static, in-memory marker
   checks for these; they are guardrails, not runtime proof.
-- `bun run verify` is the explicit verification gate. It writes gitignored
-  coverage/dist artifacts and runs tests/builds; never call it from routine
-  status, report, panel refresh, or scheduled preflight.
+- Verification ladder:
+  1. Local edits: `bun run check:changed` + targeted `bun test <file>`.
+  2. Push gate (auto via `.githooks/pre-push`): `bun run verify:1.5` (typecheck,
+     type-aware lint, `deps:check`, full `bun test --check`, and `build:audit`).
+  3. Explicit release gate: `bun run verify` (adds coverage, bench, and full
+     builds — never call it from routine status, report, panel refresh, or
+     scheduled preflight).
 
 ## Toolchain and workspace
 
 - Bun is pinned at `1.5.0` in `.bun-version`; TypeScript is pinned exact at
   `7.1.2` in `package.json`. Keep `bunfig.toml`'s `[install] exact = true`.
-- This project is managed read-only by the default workspace's
-  `@local/dsh-project-ops` plugin. Use its `project_status`/`project_report`
-  checks for local health, and `verify_project` only on explicit request.
+- When running inside the parent `dsh` workspace, `@local/dsh-project-ops`
+  provides `project_status`/`project_report` (and `verify_project` on explicit
+  request). In standalone `my-app` sessions where that plugin is not installed,
+  use `securebot-data-ops` (metadata-only freshness/hygiene checks) plus
+  `bun run check:changed` / `bun run verify:1.5`.
 - The project-specific change runbook is
   `.dsh/skills/securebot-safe-change/SKILL.md`.
 
