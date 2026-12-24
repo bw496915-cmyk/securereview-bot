@@ -14,11 +14,11 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 5226326
+        "bytes": 5637491
       }
     },
     "metafileEdgeSummary": {
-      "staticCount": 393,
+      "staticCount": 409,
       "dynamicCount": 0,
       "bundlerOnlyCount": 0,
       "bundlerOnlySample": []
@@ -26,22 +26,22 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 338,
-    "sourceModules": 214,
-    "testModules": 124,
-    "totalExportedSymbols": 1897,
-    "localFunctions": 814,
+    "modules": 340,
+    "sourceModules": 215,
+    "testModules": 125,
+    "totalExportedSymbols": 1922,
+    "localFunctions": 823,
     "classes": 10,
-    "interfaces": 479,
-    "typeAliases": 147,
-    "constExports": 176,
+    "interfaces": 483,
+    "typeAliases": 151,
+    "constExports": 180,
     "brandedTypes": 19,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 0,
     "caseInsensitiveCollisions": 0,
-    "exportedInMultiple": 237,
+    "exportedInMultiple": 241,
     "brandTagCollisions": 0,
-    "nearNamePairs": 7,
+    "nearNamePairs": 8,
     "duplicatedHelpers": 15,
     "dependencyCycles": 0,
     "dynamicBackEdgeCycles": 0,
@@ -877,6 +877,14 @@
         ]
       },
       {
+        "name": "elapsedMsSince",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "scripts/benchmark",
+          "src/core/monotonic-timer"
+        ]
+      },
+      {
         "name": "EvEdgeBps",
         "kind": "exported-in-multiple",
         "locations": [
@@ -1336,6 +1344,22 @@
         "locations": [
           "src/audit/fixed-odds-parlays",
           "src/audit/upstream-contracts"
+        ]
+      },
+      {
+        "name": "McpError",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "src/mcp/client",
+          "src/mcp/types"
+        ]
+      },
+      {
+        "name": "McpErrorCode",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "src/mcp/client",
+          "src/mcp/types"
         ]
       },
       {
@@ -1869,6 +1893,14 @@
         ]
       },
       {
+        "name": "startMonotonicTimer",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "scripts/benchmark",
+          "src/core/monotonic-timer"
+        ]
+      },
+      {
         "name": "summarizeLiveEvents",
         "kind": "exported-in-multiple",
         "locations": [
@@ -2203,6 +2235,13 @@
         "whereB": "src/audit/brand-logo-cache"
       },
       {
+        "a": "elapsedMsSince",
+        "b": "elapsedNsSince",
+        "distance": 1,
+        "whereA": "src/core/monotonic-timer",
+        "whereB": "src/core/monotonic-timer"
+      },
+      {
         "a": "formatPct",
         "b": "formatPpm",
         "distance": 2,
@@ -2533,7 +2572,7 @@
       "path": "bot-cli.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 1173,
+      "lineCount": 1178,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
@@ -2557,6 +2596,7 @@
         "src/bot/tunnel-supervisor",
         "src/bot/webapp",
         "src/core/crash-guard",
+        "src/core/route-contracts",
         "src/core/runtime-telemetry",
         "src/mcp/cloudflare-audit"
       ],
@@ -2567,9 +2607,9 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 20,
+      "fanOut": 21,
       "brandingSymbols": [],
-      "bundledBytes": 34305,
+      "bundledBytes": 34322,
       "metafileStaticDeps": [
         "src/audit/config",
         "src/audit/customer-audit",
@@ -2589,6 +2629,7 @@
         "src/bot/tunnel-supervisor",
         "src/bot/webapp",
         "src/core/crash-guard",
+        "src/core/route-contracts",
         "src/core/runtime-telemetry",
         "src/mcp/cloudflare-audit"
       ],
@@ -3272,11 +3313,35 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "scripts/benchmark-timer.test",
+      "path": "scripts/benchmark-timer.test.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 54,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "scripts/benchmark"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "scripts/benchmark",
       "path": "scripts/benchmark.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 328,
+      "lineCount": 333,
       "isTest": false,
       "exportNames": [
         "BenchResults",
@@ -3284,7 +3349,9 @@
         "MetricKey",
         "budgetFor",
         "buildBenchStoreDir",
-        "runBenchmarks"
+        "elapsedMsSince",
+        "runBenchmarks",
+        "startMonotonicTimer"
       ],
       "symbols": [
         {
@@ -3313,8 +3380,18 @@
           "isTypeOnly": false
         },
         {
+          "name": "elapsedMsSince",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "runBenchmarks",
           "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "startMonotonicTimer",
+          "kind": "reexport",
           "isTypeOnly": false
         }
       ],
@@ -3324,7 +3401,8 @@
         "src/audit/policy",
         "src/audit/slice-analytics",
         "src/bot/export-bundle",
-        "src/bot/store"
+        "src/bot/store",
+        "src/core/monotonic-timer"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -3332,9 +3410,11 @@
         "node:os",
         "node:path"
       ],
-      "fanIn": 0,
-      "fanOut": 5,
-      "brandingSymbols": [],
+      "fanIn": 1,
+      "fanOut": 6,
+      "brandingSymbols": [
+        "startMonotonicTimer"
+      ],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
@@ -3804,7 +3884,7 @@
       "path": "scripts/build.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 599,
+      "lineCount": 600,
       "isTest": false,
       "exportNames": [
         "AotConsumerVerification",
@@ -3891,7 +3971,8 @@
       "starReExports": [],
       "localImports": [
         "src/core/artifact-provenance",
-        "src/core/browser-targets"
+        "src/core/browser-targets",
+        "src/core/monotonic-timer"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -3900,7 +3981,7 @@
         "node:path"
       ],
       "fanIn": 1,
-      "fanOut": 2,
+      "fanOut": 3,
       "brandingSymbols": [
         "BuildArtifactSummary"
       ],
@@ -4932,7 +5013,7 @@
       "path": "scripts/dev-server.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 546,
+      "lineCount": 550,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
@@ -4943,7 +5024,8 @@
         "src/audit/domain-art",
         "src/bot/store",
         "src/bot/webapp",
-        "src/core/compiled-css.generated"
+        "src/core/compiled-css.generated",
+        "src/core/route-contracts"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -4952,7 +5034,7 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 6,
+      "fanOut": 7,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -5081,19 +5163,20 @@
       "path": "scripts/micro-bench-json-map.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 252,
+      "lineCount": 253,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
       "starReExports": [],
       "localImports": [
         "src/audit/profiling-cli",
-        "src/audit/slice-analytics"
+        "src/audit/slice-analytics",
+        "src/core/monotonic-timer"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 0,
-      "fanOut": 2,
+      "fanOut": 3,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -5517,7 +5600,7 @@
       "path": "scripts/refresh-audit-snapshot.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 348,
+      "lineCount": 354,
       "isTest": false,
       "exportNames": [
         "PPM_PRESERVATION_FIELDS",
@@ -5606,7 +5689,8 @@
         "src/audit/config",
         "src/audit/run",
         "src/audit/run-summary-diff",
-        "src/core/coerce"
+        "src/core/coerce",
+        "src/core/monotonic-timer"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -5615,7 +5699,7 @@
         "node:path"
       ],
       "fanIn": 1,
-      "fanOut": 4,
+      "fanOut": 5,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -6513,7 +6597,7 @@
       "path": "src/audit/brand-logo-cache.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 176,
+      "lineCount": 182,
       "isTest": false,
       "exportNames": [
         "BRAND_DOMAIN_LOGO_REDIS_FIELD",
@@ -7181,7 +7265,7 @@
       "path": "src/audit/bun-native.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 115,
+      "lineCount": 124,
       "isTest": false,
       "exportNames": [
         "DEFAULT_BUNDLE_FILES",
@@ -7216,14 +7300,13 @@
       "dynamicLocalImports": [],
       "externalImports": [
         "bun",
-        "node:fs",
         "node:fs/promises",
         "node:path"
       ],
       "fanIn": 2,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 2789,
+      "bundledBytes": 2964,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -7953,7 +8036,7 @@
       "path": "src/audit/data-inventory.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 367,
+      "lineCount": 374,
       "isTest": false,
       "exportNames": [
         "DataInventoryOptions",
@@ -8014,7 +8097,7 @@
       "fanIn": 3,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 25821,
+      "bundledBytes": 27018,
       "metafileStaticDeps": [
         "src/audit/freshness",
         "src/audit/platform-rollup"
@@ -8221,7 +8304,7 @@
       "fanIn": 4,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 21363,
+      "bundledBytes": 21360,
       "metafileStaticDeps": [
         "src/audit/domain-adapters/types",
         "src/audit/math"
@@ -9176,7 +9259,7 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 41,
+      "fanIn": 44,
       "fanOut": 4,
       "brandingSymbols": [
         "APP_BRAND_VIEW",
@@ -9379,7 +9462,7 @@
       "path": "src/audit/fantasy402.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1356,
+      "lineCount": 1357,
       "isTest": false,
       "exportNames": [
         "CROSS_DOMAIN_CONNECTION_COLUMNS",
@@ -9545,6 +9628,7 @@
       "localImports": [
         "src/audit/atomic-write",
         "src/audit/csv",
+        "src/audit/domains",
         "src/audit/math",
         "src/core/coerce"
       ],
@@ -9555,12 +9639,13 @@
         "node:path"
       ],
       "fanIn": 14,
-      "fanOut": 4,
+      "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 112090,
+      "bundledBytes": 112116,
       "metafileStaticDeps": [
         "src/audit/atomic-write",
         "src/audit/csv",
+        "src/audit/domains",
         "src/audit/math",
         "src/core/coerce"
       ],
@@ -9938,7 +10023,7 @@
       "path": "src/audit/html.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 7853,
+      "lineCount": 7854,
       "isTest": false,
       "exportNames": [
         "HtmlReportData",
@@ -10035,14 +10120,15 @@
         "src/audit/theme-tokens",
         "src/core/coerce",
         "src/core/compiled-css.generated",
-        "src/core/format-math"
+        "src/core/format-math",
+        "src/core/route-contracts"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 11,
-      "fanOut": 12,
+      "fanOut": 13,
       "brandingSymbols": [],
-      "bundledBytes": 789189,
+      "bundledBytes": 789132,
       "metafileStaticDeps": [
         "src/audit/brand-candidates",
         "src/audit/branded",
@@ -10055,7 +10141,8 @@
         "src/audit/theme-tokens",
         "src/core/coerce",
         "src/core/compiled-css.generated",
-        "src/core/format-math"
+        "src/core/format-math",
+        "src/core/route-contracts"
       ],
       "metafileDynamicDeps": []
     },
@@ -10765,7 +10852,7 @@
       "path": "src/audit/manager-tools-contract.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 2718,
+      "lineCount": 2719,
       "isTest": false,
       "exportNames": [
         "CONTRACT_VERSION",
@@ -11255,7 +11342,7 @@
       "fanIn": 11,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 259188,
+      "bundledBytes": 259260,
       "metafileStaticDeps": [
         "src/audit/ganchrow-flavors",
         "src/audit/manager-tools-component-logic"
@@ -15921,7 +16008,7 @@
       "path": "src/bot/audit-handlers.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 3374,
+      "lineCount": 3375,
       "isTest": false,
       "exportNames": [
         "BOT_COMMANDS",
@@ -16012,7 +16099,8 @@
         "src/bot/mcp-commands",
         "src/bot/player-explainer",
         "src/core/coerce",
-        "src/core/format-math"
+        "src/core/format-math",
+        "src/core/route-contracts"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -16020,9 +16108,9 @@
         "node:path"
       ],
       "fanIn": 19,
-      "fanOut": 18,
+      "fanOut": 19,
       "brandingSymbols": [],
-      "bundledBytes": 144991,
+      "bundledBytes": 290034,
       "metafileStaticDeps": [
         "src/audit/cluster-id",
         "src/audit/domains",
@@ -16041,7 +16129,8 @@
         "src/bot/mcp-commands",
         "src/bot/player-explainer",
         "src/core/coerce",
-        "src/core/format-math"
+        "src/core/format-math",
+        "src/core/route-contracts"
       ],
       "metafileDynamicDeps": []
     },
@@ -16824,7 +16913,7 @@
         "brandFooter",
         "brandMessage"
       ],
-      "bundledBytes": 1663,
+      "bundledBytes": 3326,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/bot/commands"
@@ -16899,7 +16988,7 @@
       "fanIn": 2,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 6576,
+      "bundledBytes": 13152,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/bot/commands",
@@ -16970,7 +17059,7 @@
       "fanIn": 2,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 5834,
+      "bundledBytes": 11668,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/bot/commands"
@@ -17163,7 +17252,7 @@
       "brandingSymbols": [
         "BotCommandBrand"
       ],
-      "bundledBytes": 17045,
+      "bundledBytes": 34090,
       "metafileStaticDeps": [
         "src/audit/domains"
       ],
@@ -17465,7 +17554,7 @@
       "fanIn": 2,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 9565,
+      "bundledBytes": 19130,
       "metafileStaticDeps": [
         "src/audit/audit-tools",
         "src/core/coerce"
@@ -17507,7 +17596,7 @@
       "fanIn": 2,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 3829,
+      "bundledBytes": 7658,
       "metafileStaticDeps": [
         "src/audit/codebase-insights",
         "src/core/coerce",
@@ -17521,7 +17610,7 @@
       "path": "src/bot/format-customer-audit.ts",
       "area": "src/bot",
       "layer": "bot-formatters",
-      "lineCount": 590,
+      "lineCount": 591,
       "isTest": false,
       "exportNames": [
         "handleCustomersCommand"
@@ -17536,6 +17625,7 @@
       "starReExports": [],
       "localImports": [
         "src/audit/customer-audit",
+        "src/audit/domains",
         "src/audit/policy",
         "src/core/coerce",
         "src/core/format-math"
@@ -17543,11 +17633,12 @@
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 3,
-      "fanOut": 4,
+      "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 25012,
+      "bundledBytes": 50008,
       "metafileStaticDeps": [
         "src/audit/customer-audit",
+        "src/audit/domains",
         "src/audit/policy",
         "src/core/coerce",
         "src/core/format-math"
@@ -17601,7 +17692,7 @@
       "fanIn": 3,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 27175,
+      "bundledBytes": 54458,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/core/coerce",
@@ -17772,7 +17863,7 @@
       "path": "src/bot/format-platforms.ts",
       "area": "src/bot",
       "layer": "bot-formatters",
-      "lineCount": 347,
+      "lineCount": 348,
       "isTest": false,
       "exportNames": [
         "formatBetlogs",
@@ -17804,13 +17895,14 @@
       ],
       "starReExports": [],
       "localImports": [
+        "src/audit/domains",
         "src/bot/bot-ui",
         "src/bot/branding"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 1,
-      "fanOut": 2,
+      "fanOut": 3,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -17882,7 +17974,7 @@
       "fanIn": 1,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 4823,
+      "bundledBytes": 9646,
       "metafileStaticDeps": [
         "src/audit/audit-tools",
         "src/audit/policy",
@@ -17896,7 +17988,7 @@
       "path": "src/bot/format-profiling.ts",
       "area": "src/bot",
       "layer": "bot-formatters",
-      "lineCount": 991,
+      "lineCount": 996,
       "isTest": false,
       "exportNames": [
         "handleLookalikesCommand",
@@ -17934,7 +18026,7 @@
       "fanIn": 1,
       "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 35379,
+      "bundledBytes": 70860,
       "metafileStaticDeps": [
         "src/audit/lookalikes",
         "src/audit/profiling-engine",
@@ -18028,7 +18120,7 @@
       "fanIn": 1,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 14749,
+      "bundledBytes": 29498,
       "metafileStaticDeps": [
         "src/audit/winner-breakdowns",
         "src/core/coerce",
@@ -18169,7 +18261,7 @@
       "fanIn": 8,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 22676,
+      "bundledBytes": 45354,
       "metafileStaticDeps": [
         "src/audit/cluster-id",
         "src/audit/domains",
@@ -18489,7 +18581,7 @@
       "fanIn": 6,
       "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 34579,
+      "bundledBytes": 69158,
       "metafileStaticDeps": [
         "src/bot/branding",
         "src/bot/store",
@@ -19595,7 +19687,7 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 2960,
+      "lineCount": 2971,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
@@ -19745,7 +19837,7 @@
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 100253,
+      "bundledBytes": 100414,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
@@ -20341,7 +20433,7 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 40,
+      "fanIn": 41,
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 2664,
@@ -21084,6 +21176,55 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/core/monotonic-timer",
+      "path": "src/core/monotonic-timer.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 48,
+      "isTest": false,
+      "exportNames": [
+        "MonotonicTimerStart",
+        "elapsedMsSince",
+        "elapsedNsSince",
+        "startMonotonicTimer"
+      ],
+      "symbols": [
+        {
+          "name": "MonotonicTimerStart",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "elapsedMsSince",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "elapsedNsSince",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "startMonotonicTimer",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 5,
+      "fanOut": 0,
+      "brandingSymbols": [
+        "MonotonicTimerStart",
+        "startMonotonicTimer"
+      ],
+      "bundledBytes": 851,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/core/r2-cas-publish",
       "path": "src/core/r2-cas-publish.ts",
       "area": "root",
@@ -21140,7 +21281,7 @@
       "path": "src/core/route-contracts.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 165,
+      "lineCount": 206,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -21164,24 +21305,46 @@
       "path": "src/core/route-contracts.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 217,
+      "lineCount": 270,
       "isTest": false,
       "exportNames": [
         "BrandImageExt",
+        "DEFAULT_DEV_SERVER_PORT",
+        "DEFAULT_MINIAPP_HOST",
+        "DEFAULT_MINIAPP_PORT",
         "ParsedDomainBadgeRoute",
         "ParsedReportRoute",
         "ROUTE_PATTERNS",
+        "buildLoopbackOrigin",
         "isApiDomainsPath",
         "isBrandIconPath",
         "isBrandShowcasePath",
         "parseDomainBadgePath",
-        "parseReportPath"
+        "parseReportPath",
+        "resolveConfiguredPort",
+        "resolveGsLiveIngestUrl",
+        "resolveMiniAppLocalOrigin"
       ],
       "symbols": [
         {
           "name": "BrandImageExt",
           "kind": "type",
           "isTypeOnly": true
+        },
+        {
+          "name": "DEFAULT_DEV_SERVER_PORT",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "DEFAULT_MINIAPP_HOST",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "DEFAULT_MINIAPP_PORT",
+          "kind": "const",
+          "isTypeOnly": false
         },
         {
           "name": "ParsedDomainBadgeRoute",
@@ -21196,6 +21359,11 @@
         {
           "name": "ROUTE_PATTERNS",
           "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildLoopbackOrigin",
+          "kind": "function",
           "isTypeOnly": false
         },
         {
@@ -21222,20 +21390,35 @@
           "name": "parseReportPath",
           "kind": "function",
           "isTypeOnly": false
+        },
+        {
+          "name": "resolveConfiguredPort",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "resolveGsLiveIngestUrl",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "resolveMiniAppLocalOrigin",
+          "kind": "function",
+          "isTypeOnly": false
         }
       ],
       "starReExports": [],
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 4,
+      "fanIn": 8,
       "fanOut": 0,
       "brandingSymbols": [
         "BrandImageExt",
         "isBrandIconPath",
         "isBrandShowcasePath"
       ],
-      "bundledBytes": 2994,
+      "bundledBytes": 13248,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -21743,13 +21926,20 @@
         "node:path",
         "node:readline"
       ],
-      "fanIn": 2,
+      "fanIn": 3,
       "fanOut": 6,
       "brandingSymbols": [
         "startAuditMcpStdioServer"
       ],
-      "bundledBytes": 0,
-      "metafileStaticDeps": [],
+      "bundledBytes": 11426,
+      "metafileStaticDeps": [
+        "src/audit/audit-tool-definitions",
+        "src/audit/audit-tools",
+        "src/audit/manager-tools-contract",
+        "src/bot/audit-handlers",
+        "src/bot/store",
+        "src/core/coerce"
+      ],
       "metafileDynamicDeps": []
     },
     {
@@ -21757,7 +21947,7 @@
       "path": "src/mcp/cli.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 521,
+      "lineCount": 588,
       "isTest": false,
       "exportNames": [
         "McpCliIo",
@@ -21793,7 +21983,7 @@
       "fanIn": 5,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 16277,
+      "bundledBytes": 19123,
       "metafileStaticDeps": [
         "src/mcp/client",
         "src/mcp/cloudflare-audit",
@@ -21807,10 +21997,14 @@
       "path": "src/mcp/client.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1003,
+      "lineCount": 1078,
       "isTest": false,
       "exportNames": [
         "CloudflareDocChunk",
+        "DeepWikiLogEntry",
+        "DeepWikiLogOptions",
+        "DeepWikiTool",
+        "DeepWikiToolArgs",
         "McpClient",
         "McpClientOptions",
         "McpError",
@@ -21863,6 +22057,26 @@
           "isTypeOnly": true
         },
         {
+          "name": "DeepWikiLogEntry",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "DeepWikiLogOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "DeepWikiTool",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "DeepWikiToolArgs",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
           "name": "McpClient",
           "kind": "interface",
           "isTypeOnly": true
@@ -21874,13 +22088,13 @@
         },
         {
           "name": "McpError",
-          "kind": "class",
+          "kind": "reexport",
           "isTypeOnly": false
         },
         {
           "name": "McpErrorCode",
-          "kind": "type",
-          "isTypeOnly": true
+          "kind": "reexport",
+          "isTypeOnly": false
         },
         {
           "name": "McpProbeResult",
@@ -22086,19 +22300,21 @@
       "starReExports": [],
       "localImports": [
         "src/core/coerce",
-        "src/mcp/registry"
+        "src/mcp/registry",
+        "src/mcp/types"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 11,
-      "fanOut": 2,
+      "fanOut": 3,
       "brandingSymbols": [
         "readDeepWikiContents"
       ],
-      "bundledBytes": 70125,
+      "bundledBytes": 72798,
       "metafileStaticDeps": [
         "src/core/coerce",
-        "src/mcp/registry"
+        "src/mcp/registry",
+        "src/mcp/types"
       ],
       "metafileDynamicDeps": []
     },
@@ -22272,7 +22488,7 @@
       "fanIn": 7,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 97533,
+      "bundledBytes": 97527,
       "metafileStaticDeps": [
         "src/core/coerce",
         "src/mcp/client",
@@ -22285,21 +22501,22 @@
       "path": "src/mcp/codemode.test.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 184,
+      "lineCount": 332,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
       "starReExports": [],
       "localImports": [
         "src/mcp/cli",
-        "src/mcp/codemode"
+        "src/mcp/codemode",
+        "src/test-support/test-store"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
         "bun:test"
       ],
       "fanIn": 0,
-      "fanOut": 2,
+      "fanOut": 3,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -22310,16 +22527,20 @@
       "path": "src/mcp/codemode.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 331,
+      "lineCount": 946,
       "isTest": false,
       "exportNames": [
         "CODEMODE_RECIPES",
+        "CODE_MODE_TARGETS",
         "CodeModeKind",
         "CodeModeRecipe",
         "CodeModeRecipeParams",
+        "CodeModeRunOptions",
         "CodeModeRunResult",
         "CodeModeTarget",
         "CodeModeValidationResult",
+        "LocalAuditCodeModeTarget",
+        "codeModeErrorCode",
         "findCodeModeRecipe",
         "listCodeModeRecipes",
         "normalizeCodeModeResult",
@@ -22330,6 +22551,11 @@
       "symbols": [
         {
           "name": "CODEMODE_RECIPES",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "CODE_MODE_TARGETS",
           "kind": "const",
           "isTypeOnly": false
         },
@@ -22349,6 +22575,11 @@
           "isTypeOnly": true
         },
         {
+          "name": "CodeModeRunOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
           "name": "CodeModeRunResult",
           "kind": "interface",
           "isTypeOnly": true
@@ -22362,6 +22593,16 @@
           "name": "CodeModeValidationResult",
           "kind": "interface",
           "isTypeOnly": true
+        },
+        {
+          "name": "LocalAuditCodeModeTarget",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "codeModeErrorCode",
+          "kind": "function",
+          "isTypeOnly": false
         },
         {
           "name": "findCodeModeRecipe",
@@ -22396,15 +22637,23 @@
       ],
       "starReExports": [],
       "localImports": [
+        "src/core/coerce",
+        "src/core/monotonic-timer",
+        "src/mcp/audit-server",
         "src/mcp/client"
       ],
       "dynamicLocalImports": [],
-      "externalImports": [],
+      "externalImports": [
+        "node:path"
+      ],
       "fanIn": 2,
-      "fanOut": 1,
+      "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 9085,
+      "bundledBytes": 29416,
       "metafileStaticDeps": [
+        "src/core/coerce",
+        "src/core/monotonic-timer",
+        "src/mcp/audit-server",
         "src/mcp/client"
       ],
       "metafileDynamicDeps": []
@@ -22587,7 +22836,7 @@
       "fanIn": 6,
       "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 97784,
+      "bundledBytes": 98132,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/audit/ganchrow-flavors",
@@ -22633,7 +22882,7 @@
       "path": "src/mcp/mcp.test.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1251,
+      "lineCount": 1466,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -22661,7 +22910,7 @@
       "path": "src/mcp/registry.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 540,
+      "lineCount": 611,
       "isTest": false,
       "exportNames": [
         "BUILTIN_MCP_DEFINITIONS",
@@ -22670,6 +22919,7 @@
         "mcpCatalog",
         "mcpStatusView",
         "parseCustomMcpServers",
+        "requireMcpServer",
         "resolveMcpServers"
       ],
       "symbols": [
@@ -22704,6 +22954,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "requireMcpServer",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "resolveMcpServers",
           "kind": "function",
           "isTypeOnly": false
@@ -22711,16 +22966,18 @@
       ],
       "starReExports": [],
       "localImports": [
-        "src/core/coerce"
+        "src/core/coerce",
+        "src/mcp/types"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 8,
-      "fanOut": 1,
+      "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 47697,
+      "bundledBytes": 52998,
       "metafileStaticDeps": [
-        "src/core/coerce"
+        "src/core/coerce",
+        "src/mcp/types"
       ],
       "metafileDynamicDeps": []
     },
@@ -22753,12 +23010,15 @@
       "path": "src/mcp/types.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 76,
+      "lineCount": 101,
       "isTest": false,
       "exportNames": [
+        "McpAuthMethod",
         "McpCallContent",
         "McpCallResult",
         "McpEnv",
+        "McpError",
+        "McpErrorCode",
         "McpInitializeResult",
         "McpServerConnection",
         "McpServerInfo",
@@ -22768,6 +23028,11 @@
         "McpTransport"
       ],
       "symbols": [
+        {
+          "name": "McpAuthMethod",
+          "kind": "type",
+          "isTypeOnly": true
+        },
         {
           "name": "McpCallContent",
           "kind": "interface",
@@ -22780,6 +23045,16 @@
         },
         {
           "name": "McpEnv",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "McpError",
+          "kind": "class",
+          "isTypeOnly": false
+        },
+        {
+          "name": "McpErrorCode",
           "kind": "type",
           "isTypeOnly": true
         },
@@ -22823,10 +23098,10 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 0,
+      "fanIn": 2,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 0,
+      "bundledBytes": 726,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -22931,7 +23206,7 @@
       "path": "src/test-support/test-store.ts",
       "area": "src/test-support",
       "layer": "test-support",
-      "lineCount": 59,
+      "lineCount": 63,
       "isTest": true,
       "exportNames": [
         "HAS_AUDIT_SNAPSHOT",
@@ -22972,7 +23247,7 @@
         "node:os",
         "node:path"
       ],
-      "fanIn": 18,
+      "fanIn": 19,
       "fanOut": 1,
       "brandingSymbols": [],
       "bundledBytes": 0,
@@ -24246,6 +24521,10 @@
     {
       "from": "src/core/jsonl.ts",
       "to": "src/core/jsonl.ts"
+    },
+    {
+      "from": "src/core/monotonic-timer.ts",
+      "to": "src/core/monotonic-timer.ts"
     },
     {
       "from": "src/core/r2-cas-publish.ts",

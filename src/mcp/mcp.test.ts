@@ -7,6 +7,7 @@ import {
   askDeepWiki,
   callMcpTool,
   createMcpClient,
+  type DeepWikiLogEntry,
   extractMcpText,
   isValidRepoName,
   listMcpTools,
@@ -23,6 +24,7 @@ import {
   mcpCatalog,
   mcpStatusView,
   parseCustomMcpServers,
+  requireMcpServer,
   resolveMcpServers,
 } from './registry.ts';
 import type { McpServerConnection } from './types.ts';
@@ -199,6 +201,9 @@ describe('MCP registry', () => {
     expect(defaults[4]?.status).toBe('needs_token');
     expect(defaults[5]?.status).toBe('needs_token');
     expect(defaults[0]?.headers).toEqual({});
+    expect(mcpStatusView(defaults[0]!).authMethod).toBe('none');
+    expect(mcpStatusView(defaults[1]!).authMethod).toBe('bearer');
+    expect(mcpStatusView(defaults[4]!).authMethod).toBe('cf-access');
 
     const ready = resolveMcpServers({
       MCP_GITHUB_TOKEN: '  ghp_test  ',
@@ -338,6 +343,31 @@ describe('MCP registry', () => {
     );
     expect(arrayParsed[0]?.id).toBe('array');
     expect(arrayParsed[0]?.status).toBe('ready');
+
+    const literalAuthWithTokenEnv = parseCustomMcpServers(
+      JSON.stringify({
+        authHeader: {
+          url: 'https://auth-header.example.test/mcp',
+          tokenEnv: 'MISSING_TOKEN',
+          headers: { Authorization: 'Bearer literal-header' },
+        },
+      }),
+      {},
+    )[0]!;
+    expect(literalAuthWithTokenEnv.status).toBe('ready');
+    expect(literalAuthWithTokenEnv.authMethod).toBe('bearer');
+
+    const cfHeaderMissing = parseCustomMcpServers(
+      JSON.stringify({
+        cfAccess: {
+          url: 'https://cf-access.example.test/mcp',
+          headerEnvs: { 'CF-Access-Client-Id': 'CF_ID', 'CF-Access-Client-Secret': 'CF_SECRET' },
+        },
+      }),
+      {},
+    )[0]!;
+    expect(cfHeaderMissing.status).toBe('needs_token');
+    expect(cfHeaderMissing.authMethod).toBe('cf-access');
   });
 
   test('surfaces custom config errors and duplicate built-in ids in resolved catalogs', () => {
@@ -372,6 +402,37 @@ describe('MCP registry', () => {
     expect(endpointOf({ ...stdio, command: undefined, args: undefined })).toBe('');
     expect(endpointOf(httpServer())).toBe('https://mcp.example.test/mcp');
     expect(endpointOf(httpServer({ url: undefined }))).toBe('');
+    // Extra endpointOf edge cases: empty command, populated args, and empty args.
+    expect(endpointOf({ ...stdio, command: undefined, args: ['server.js'] })).toBe('server.js');
+    expect(endpointOf({ ...stdio, args: [] })).toBe('node');
+
+    const sanitizedView = mcpStatusView({
+      ...httpServer(),
+      authMethod: undefined,
+      url: 'https://user:pass@mcp.example.test/mcp?token=secret-query#fragment',
+      headers: {
+        'CF-Access-Client-Id': 'client-id',
+        'CF-Access-Client-Secret': 'client-secret',
+      },
+    });
+    expect(sanitizedView.endpoint).toBe('https://mcp.example.test/mcp');
+    expect(sanitizedView.authMethod).toBe('cf-access');
+    expect(JSON.stringify(sanitizedView)).not.toContain('secret-query');
+    expect(JSON.stringify(sanitizedView)).not.toContain('user:pass');
+
+    const partialCfView = mcpStatusView({
+      ...httpServer(),
+      authMethod: undefined,
+      headers: { 'CF-Access-Client-Id': 'client-id-only' },
+    });
+    expect(partialCfView.authMethod).toBe('none');
+    const bearerView = mcpStatusView({
+      ...httpServer(),
+      authMethod: undefined,
+      headers: { authorization: 'Bearer literal-token' },
+    });
+    expect(bearerView.authMethod).toBe('bearer');
+    expect(JSON.stringify(bearerView)).not.toContain('literal-token');
 
     const readyView = mcpStatusView(httpServer({ docsUrl: 'https://docs.example.test' }));
     expect(readyView.ready).toBe(true);
@@ -713,6 +774,9 @@ describe('MCP client primitives', () => {
     await expect(askDeepWiki('bad repo', 'q', { fetch: fetchImpl, env: {} })).rejects.toThrow(
       'Invalid repository name "bad repo" (expected owner/repo)',
     );
+    await expect(askDeepWiki('owner/repo', '   ', { fetch: fetchImpl, env: {} })).rejects.toThrow(
+      'Provide a DeepWiki question',
+    );
 
     const plainText = await askDeepWiki('owner/repo', 'q', {
       fetch: makeRpcFetch({
@@ -748,6 +812,80 @@ describe('MCP client primitives', () => {
         env: {},
       }),
     ).rejects.toThrow('DeepWiki ask_wiki_question failed: unknown error');
+  });
+
+  test('emits structured DeepWiki call logs with monotonic duration and sampling', async () => {
+    const entries: DeepWikiLogEntry[] = [];
+    await askDeepWiki('owner/repo', 'q', {
+      fetch: deepWikiFetch(),
+      env: {},
+      log: { sink: (entry) => entries.push(entry) },
+    });
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      event: 'deepwiki.call',
+      tool: 'ask_wiki_question',
+      repo: 'owner/repo',
+      ok: true,
+    });
+    expect(typeof entries[0]?.ts).toBe('number');
+    expect(entries[0]!.durationMs).toBeGreaterThanOrEqual(0);
+    expect(entries[0]).not.toHaveProperty('errorCode');
+
+    const errorEntries: DeepWikiLogEntry[] = [];
+    await expect(
+      askDeepWiki('owner/repo', 'q', {
+        fetch: makeRpcFetch({
+          toolResult: () => ({
+            isError: true,
+            content: [{ type: 'text', text: 'deepwiki broke' }],
+          }),
+        }),
+        env: {},
+        log: { sink: (entry) => errorEntries.push(entry) },
+      }),
+    ).rejects.toThrow('DeepWiki ask_wiki_question failed: deepwiki broke');
+    expect(errorEntries).toHaveLength(1);
+    expect(errorEntries[0]).toMatchObject({
+      event: 'deepwiki.call',
+      tool: 'ask_wiki_question',
+      repo: 'owner/repo',
+      ok: false,
+      errorCode: 'rpc_error',
+    });
+
+    const sampledOut: DeepWikiLogEntry[] = [];
+    await readDeepWikiStructure('owner/repo', {
+      fetch: deepWikiFetch(),
+      env: {},
+      log: { successSampleRate: 0, sink: (entry) => sampledOut.push(entry) },
+    });
+    expect(sampledOut).toEqual([]);
+    await readDeepWikiStructure('owner/repo', {
+      fetch: makeRpcFetch({
+        toolResult: () => ({
+          isError: true,
+          content: [{ type: 'text', text: 'nope' }],
+        }),
+      }),
+      env: {},
+      log: { errorSampleRate: 0, sink: (entry) => sampledOut.push(entry) },
+    }).catch(() => undefined);
+    expect(sampledOut).toEqual([]);
+  });
+
+  test('requireMcpServer resolves exact ids and aliases and throws config_error when missing', () => {
+    expect(requireMcpServer(' DEEPWIKI ', {}).id).toBe('deepwiki');
+    expect(requireMcpServer('cf', {}).id).toBe('cloudflare');
+    let caught: unknown;
+    try {
+      requireMcpServer('missing-server', {});
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(McpError);
+    expect((caught as McpError).code).toBe('config_error');
+    expect((caught as McpError).message).toBe('MCP server "missing-server" is not configured');
   });
 
   test('probes readiness, success, auth failures and unreachable servers', async () => {
@@ -1246,5 +1384,82 @@ describe('MCP CLI', () => {
     } finally {
       await server.stop(true);
     }
+  });
+});
+
+describe('mcpStatusView', () => {
+  test('redacts credentials, query params, and hashes from http endpoints', () => {
+    const view = mcpStatusView(
+      httpServer({
+        url: 'https://user:s3cr3t@mcp.example.test/mcp?token=abc&mode=fast#frag',
+      }),
+    );
+
+    expect(view.endpoint).toBe('https://mcp.example.test/mcp');
+    expect('headers' in view).toBe(false);
+    expect('headerEnvs' in view).toBe(false);
+    expect('env' in view).toBe(false);
+  });
+
+  test('leaves stdio endpoints untouched', () => {
+    const view = mcpStatusView({
+      ...httpServer(),
+      transport: 'stdio',
+      url: undefined,
+      command: 'bun',
+      args: ['run', 'server.ts', '--url=https://a:b@host?k=v'],
+    });
+
+    expect(view.endpoint).toBe('bun run server.ts --url=https://a:b@host?k=v');
+  });
+
+  test('requires both CF Access headers to report cf-access authMethod', () => {
+    const partialIdOnly = mcpStatusView(
+      httpServer({
+        headers: { 'CF-Access-Client-Id': 'id-only' },
+      }),
+    );
+    expect(partialIdOnly.authMethod).toBe('none');
+
+    const partialSecretOnly = mcpStatusView(
+      httpServer({
+        headers: { 'cf-access-client-secret': 'secret-only' },
+      }),
+    );
+    expect(partialSecretOnly.authMethod).toBe('none');
+
+    const partialWithBearer = mcpStatusView(
+      httpServer({
+        headers: {
+          'CF-Access-Client-Id': 'id-only',
+          Authorization: 'Bearer tok',
+        },
+      }),
+    );
+    expect(partialWithBearer.authMethod).toBe('bearer');
+
+    const fullCfAccess = mcpStatusView(
+      httpServer({
+        headers: {
+          'cf-access-client-id': 'id-123',
+          'CF-ACCESS-CLIENT-SECRET': 'sec-456',
+        },
+      }),
+    );
+    expect(fullCfAccess.authMethod).toBe('cf-access');
+  });
+
+  test('prefers explicit server.authMethod over header inference', () => {
+    const view = mcpStatusView(
+      httpServer({
+        authMethod: 'bearer',
+        headers: {
+          'CF-Access-Client-Id': 'id-123',
+          'CF-Access-Client-Secret': 'sec-456',
+        },
+      }),
+    );
+
+    expect(view.authMethod).toBe('bearer');
   });
 });

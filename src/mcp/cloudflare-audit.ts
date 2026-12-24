@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import { callBookdeskOpsTool, callMcpTool, extractMcpText } from './client.ts';
-import { findMcpServer } from './registry.ts';
+import { findMcpServer, requireMcpServer } from './registry.ts';
 import type { McpEnv } from './types.ts';
 
 function strOf(value: unknown): string {
@@ -717,9 +717,9 @@ function buildMcpInventoryCode(accountId?: string): string {
 export async function fetchCloudflareInventoryViaMcp(
   options: { env?: McpEnv; fetch?: typeof fetch; timeoutMs?: number } = {},
 ): Promise<CloudflareInventory | null> {
-  const server = findMcpServer('cloudflare', options.env);
-  if (!server || server.status !== 'ready') return null;
   try {
+    const server = requireMcpServer('cloudflare', options.env);
+    if (server.status !== 'ready') return null;
     const result = await callMcpTool(
       server,
       'execute',

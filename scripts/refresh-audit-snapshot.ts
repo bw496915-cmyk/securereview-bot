@@ -24,6 +24,7 @@ import { createAuditOptions } from '../src/audit/config.ts';
 import { snapshotPreviousRunSummary } from '../src/audit/run-summary-diff.ts';
 import { runAudit } from '../src/audit/run.ts';
 import { isPlainRecord } from '../src/core/coerce.ts';
+import { elapsedMsSince, startMonotonicTimer } from '../src/core/monotonic-timer.ts';
 
 export const PPM_PRESERVATION_FIELDS = [
   'legs',
@@ -174,12 +175,14 @@ export interface RefreshAuditSnapshotResult {
   f402Dir: string | null;
   summary: Record<string, unknown>;
   ppm: PpmPreservationComparison;
+  durationMs: number;
   exitCode: number;
 }
 
 export async function refreshAuditSnapshot(
   options: RefreshAuditSnapshotOptions = {},
 ): Promise<RefreshAuditSnapshotResult> {
+  const timerStart = startMonotonicTimer();
   const env = options.env ?? process.env;
   const rootDir = options.rootDir ?? resolve(import.meta.dirname, '..');
   const dataDir = resolveRefreshDataDir({
@@ -224,6 +227,7 @@ export async function refreshAuditSnapshot(
   const ppm = comparePpmSnapshots(before, after);
   const hardRegression = ppm.regressedFields.length > 0;
   const exitCode = hardRegression || (options.strictPpm && !ppm.preserved) ? 1 : 0;
+  const durationMs = Math.round(elapsedMsSince(timerStart));
 
   return {
     dataDir,
@@ -232,6 +236,7 @@ export async function refreshAuditSnapshot(
     f402Dir,
     summary: outputs.summary as unknown as Record<string, unknown>,
     ppm,
+    durationMs,
     exitCode,
   };
 }
@@ -241,6 +246,7 @@ export function formatRefreshResult(result: RefreshAuditSnapshotResult): string 
   lines.push('Audit snapshot refreshed');
   lines.push('  dataDir: ' + result.dataDir);
   lines.push('  outDir: ' + result.outDir);
+  lines.push('  durationMs: ' + result.durationMs);
   const s = result.summary;
   const num = (key: string) => (typeof s[key] === 'number' ? String(s[key]) : 'n/a');
   lines.push(

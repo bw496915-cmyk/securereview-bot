@@ -23,7 +23,13 @@ import {
   type ProbeTarget,
   runCloudflareConnectionAudit,
 } from './cloudflare-audit.ts';
-import { type CodeModeTarget, listCodeModeRecipes, runCodeModeRecipe } from './codemode.ts';
+import {
+  CODE_MODE_TARGETS,
+  type CodeModeRecipeParams,
+  type CodeModeTarget,
+  listCodeModeRecipes,
+  runCodeModeRecipe,
+} from './codemode.ts';
 import { findMcpServer, mcpStatusView, resolveMcpServers } from './registry.ts';
 import type { McpEnv, McpServerStatusView } from './types.ts';
 
@@ -54,7 +60,7 @@ export function mcpHelpText(): string {
     '  docs <query>                   Search Cloudflare Docs MCP (no token needed)',
     '  cf <subcmd> [arg]              Cloudflare MCP hub (status|tools|docs <q>|search <js>|exec <js>|audit)',
     '  portal <subcmd> [arg]          Cloudflare MCP Portal (list|tools|toggle <id>|untoggle <id>)',
-    '  codemode <list|run> [id]       Run typed read-only Code Mode recipes (portal.* / cf.*)',
+    '  codemode <list|run> [id]       Run read-only Code Mode recipes (portal.* / cf.* / customer.* / audit.* / domains.*)',
     '  sportsdesk <op> [arg]          SportsDesk / BookDeskOps R2 Ops MCP (freshness|gslive|pending|agents|wagers|search|patterns|describe|r2)',
     '  audit [--json]                 Run cross-domain infra, DNS, Access & tunnel connection audit',
     '  help, --help                   Show this help',
@@ -465,8 +471,11 @@ export async function runMcpCli(
     };
     if (sub === 'list') {
       const rawTarget = flagValue('--target=')?.toLowerCase();
-      const target: CodeModeTarget | undefined =
-        rawTarget === 'portal' || rawTarget === 'cloudflare' ? rawTarget : undefined;
+      const target: CodeModeTarget | undefined = (CODE_MODE_TARGETS as readonly string[]).includes(
+        rawTarget ?? '',
+      )
+        ? (rawTarget as CodeModeTarget)
+        : undefined;
       const recipes = listCodeModeRecipes(target).map((r) => ({
         id: r.id,
         target: r.target,
@@ -487,22 +496,80 @@ export async function runMcpCli(
       const recipeId = rest.find((a) => !a.startsWith('--'));
       if (!recipeId) {
         err(
-          'Usage: bun mcp-cli.ts codemode run <recipeId> [--query=...] [--name=...] [--limit=N] [--account=...] [--json]',
+          'Usage: bun mcp-cli.ts codemode run <recipeId> [--query=...] [--name=...] [--player=...] [--zone=...] [--zone-id=...] [--record-type=...] [--prefix=...] [--tier=...] [--rule=...] [--agent=...] [--domain=...] [--channel=...] [--category=...] [--code=...] [--dimension=...] [--scope-domain=...] [--policy=...] [--min-severity=...] [--min-score=...] [--min-domains=...] [--min-confidence=...] [--min-count=...] [--sort-by=...] [--sort-order=...] [--session-action=...] [--permission-key=...] [--params=<json>] [--limit=N] [--account=...] [--json]',
         );
         return 1;
       }
-      const limitRaw = flagValue('--limit=');
-      const limit = limitRaw !== undefined ? Number(limitRaw) : undefined;
-      const result = await runCodeModeRecipe(
-        recipeId,
-        {
-          query: flagValue('--query='),
-          name: flagValue('--name='),
-          accountId: flagValue('--account='),
-          limit: limit !== undefined && Number.isFinite(limit) ? limit : undefined,
-        },
-        toolOptions,
+      const rawParams = flagValue('--params=');
+      let baseParams: Record<string, unknown> = {};
+      if (rawParams !== undefined) {
+        try {
+          const parsed: unknown = JSON.parse(rawParams);
+          if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+            err('--params must be a JSON object');
+            return 1;
+          }
+          baseParams = parsed as Record<string, unknown>;
+        } catch (error) {
+          err('Invalid --params JSON: ' + (error instanceof Error ? error.message : String(error)));
+          return 1;
+        }
+      }
+      const strFlag = (name: string): string | undefined => flagValue(`--${name}=`);
+      const numFlag = (name: string): number | undefined => {
+        const raw = flagValue(`--${name}=`);
+        if (raw === undefined) return undefined;
+        const parsed = Number(raw);
+        return Number.isFinite(parsed) ? parsed : undefined;
+      };
+      const boolFlag = (name: string): boolean | undefined => {
+        const raw = flagValue(`--${name}=`);
+        if (raw === undefined) return undefined;
+        if (raw === 'true' || raw === '1') return true;
+        if (raw === 'false' || raw === '0') return false;
+        return undefined;
+      };
+      const explicit: Partial<CodeModeRecipeParams> = {
+        query: strFlag('query'),
+        name: strFlag('name'),
+        accountId: strFlag('account'),
+        zone: strFlag('zone'),
+        zoneId: strFlag('zone-id'),
+        recordType: strFlag('record-type'),
+        prefix: strFlag('prefix'),
+        playerId: strFlag('player') ?? strFlag('player-id'),
+        tier: strFlag('tier'),
+        rule: strFlag('rule'),
+        agent: strFlag('agent'),
+        domain: strFlag('domain'),
+        channel: strFlag('channel'),
+        category: strFlag('category'),
+        code: strFlag('code'),
+        dimension: strFlag('dimension'),
+        scopeDomain: strFlag('scope-domain'),
+        policyProfile: strFlag('policy'),
+        minSeverity: strFlag('min-severity'),
+        sortBy: strFlag('sort-by'),
+        sortOrder: strFlag('sort-order'),
+        sessionAction: strFlag('session-action'),
+        permissionKey: strFlag('permission-key'),
+        minScore: numFlag('min-score'),
+        minDomains: numFlag('min-domains'),
+        minConfidence: numFlag('min-confidence'),
+        minCount: numFlag('min-count'),
+        offset: numFlag('offset'),
+        limit: numFlag('limit'),
+        includeRules: boolFlag('include-rules'),
+        includeSessions: boolFlag('include-sessions'),
+        includeSiblings: boolFlag('include-siblings'),
+        unflaggedOnly: boolFlag('unflagged-only'),
+        simulate: boolFlag('simulate'),
+      };
+      const flagParams = Object.fromEntries(
+        Object.entries(explicit).filter(([, value]) => value !== undefined),
       );
+      const params = { ...baseParams, ...flagParams } as CodeModeRecipeParams;
+      const result = await runCodeModeRecipe(recipeId, params, toolOptions);
       if (!result.ok) {
         err(result.error ?? `Code Mode recipe ${recipeId} failed`);
         if (asJson) out(JSON.stringify(result, null, 2));

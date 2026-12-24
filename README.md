@@ -160,6 +160,17 @@ bun run mcp -- wiki owner/repo [structure|contents]
 bun run mcp -- call deepwiki read_wiki_structure '{"repoName":"owner/repo"}'
 # equivalent through the audit CLI
 bun run audit -- mcp status --probe
+
+# read-only Code Mode recipes (portal, cloudflare, customer, audit, domains)
+bun run mcp -- codemode list --target=audit --json
+bun run mcp -- codemode run audit.overview --include-rules=true
+bun run mcp -- codemode run audit.wager_issues --category=past_posting --limit=25 --json
+bun run mcp -- codemode run customer.triage --tier=high --domain=gslive --limit=10
+bun run mcp -- codemode run customer.management_contract --json
+bun run mcp -- codemode run domains.breakdown --domain=gslive --json
+bun run mcp -- codemode run domains.winners --domain=gsbuilder --sort-by=playerNetUsd
+# advanced params can also be passed as a JSON object
+bun run mcp -- codemode run audit.slices '--params={"dimension":"sport_period","scopeDomain":"all","minCount":5}'
 ```
 
 Telegram bot commands (group usage is restricted to Telegram group admins):

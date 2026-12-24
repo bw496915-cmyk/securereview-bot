@@ -6,6 +6,7 @@ import { AUDIT_POLICIES, simulatePolicyOnCustomers } from '../src/audit/policy.t
 import type { ProfileLeg } from '../src/audit/profiling-data.ts';
 import { aggregateSlices, medianOf } from '../src/audit/slice-analytics.ts';
 import { loadAuditBotStore } from '../src/bot/store.ts';
+import { elapsedMsSince, startMonotonicTimer } from '../src/core/monotonic-timer.ts';
 const AUDIT_CONS = AUDIT_POLICIES.conservative;
 import { queryLookalikesTool } from '../src/audit/lookalikes-tool.ts';
 import { buildAuditExportBundle } from '../src/bot/export-bundle.ts';
@@ -165,6 +166,8 @@ export async function buildBenchStoreDir(): Promise<{ dir: string; legs: Profile
   return { dir, legs };
 }
 
+export { elapsedMsSince, startMonotonicTimer } from '../src/core/monotonic-timer.ts';
+
 function benchMedian(fn: () => unknown, runs: number): Promise<number> {
   return (async () => {
     // 2 warmups
@@ -172,9 +175,10 @@ function benchMedian(fn: () => unknown, runs: number): Promise<number> {
     await fn();
     const times: number[] = [];
     for (let i = 0; i < runs; i++) {
-      const t0 = performance.now();
+      // Bun.nanoseconds() is a monotonic high-resolution process timer; convert ns -> ms.
+      const start = startMonotonicTimer();
       await fn();
-      times.push(performance.now() - t0);
+      times.push(elapsedMsSince(start));
     }
     return round2(medianOf(times) ?? 0);
   })();
@@ -272,7 +276,8 @@ interface BaselinesDoc {
 
 async function loadDoc(): Promise<BaselinesDoc> {
   const p = join(import.meta.dirname, '..', 'benchmarks', 'baselines.json');
-  if (await Bun.file(p).exists()) return JSON.parse(await Bun.file(p).text()) as BaselinesDoc;
+  const file = Bun.file(p);
+  if (await file.exists()) return (await file.json()) as BaselinesDoc;
   return { coverage: { minLinePct: 75, minFunctionPct: 77 }, benchmarks: {} };
 }
 

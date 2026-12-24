@@ -1,5 +1,6 @@
 import { profileRowToJson } from '../src/audit/profiling-cli.ts';
 import { medianOf } from '../src/audit/slice-analytics.ts';
+import { elapsedNsSince, startMonotonicTimer } from '../src/core/monotonic-timer.ts';
 
 /**
  * Compact Bun 1.5 microbenchmark:
@@ -83,9 +84,9 @@ function benchMs(fn: () => unknown): number {
   for (let w = 0; w < WARMUP; w++) sink = (sink + Number(fn())) | 0;
   const samples: number[] = [];
   for (let t = 0; t < TRIALS; t++) {
-    const t0 = Bun.nanoseconds();
+    const t0 = startMonotonicTimer();
     const r = fn();
-    samples.push((Bun.nanoseconds() - t0) / 1e6);
+    samples.push(elapsedNsSince(t0) / 1e6);
     sink = (sink + Number(r)) | 0;
   }
   return medianOf(samples)!;
@@ -150,10 +151,10 @@ function benchNsPerOp(inner: number, fn: () => unknown): number {
   }
   const samples: number[] = [];
   for (let t = 0; t < TRIALS; t++) {
-    const t0 = Bun.nanoseconds();
+    const t0 = startMonotonicTimer();
     let s = 0;
     for (let i = 0; i < inner; i++) s = (s + Number(fn())) | 0;
-    samples.push((Bun.nanoseconds() - t0) / inner); // ns/op directly from nanoseconds
+    samples.push(elapsedNsSince(t0) / inner); // ns/op directly from nanoseconds
     sink = (sink + s) | 0;
   }
   return medianOf(samples)!;

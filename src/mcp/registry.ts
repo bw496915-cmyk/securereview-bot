@@ -1,5 +1,12 @@
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
-import type { McpEnv, McpServerConnection, McpServerStatusView } from './types.ts';
+import {
+  type McpAuthMethod,
+  type McpEnv,
+  McpError,
+  type McpServerConnection,
+  type McpServerStatusView,
+  type McpTransport,
+} from './types.ts';
 
 interface BuiltinMcpDefinition {
   id: string;
@@ -231,6 +238,7 @@ function resolveBuiltin(definition: BuiltinMcpDefinition, env: McpEnv): McpServe
       transport: 'http' as const,
       url,
       headers: {} as Record<string, string>,
+      authMethod: 'cf-access' as const,
       requiresToken: true,
       tokenEnvs: allTokenEnvs,
       capabilities: definition.capabilities,
@@ -278,6 +286,12 @@ function resolveBuiltin(definition: BuiltinMcpDefinition, env: McpEnv): McpServe
     transport: 'http' as const,
     url,
     headers,
+    authMethod:
+      definition.kind === 'cf-access-or-bearer'
+        ? ('bearer' as const)
+        : definition.requiresToken
+          ? ('bearer' as const)
+          : ('none' as const),
     requiresToken: definition.requiresToken,
     tokenEnvs: allTokenEnvs,
     capabilities: definition.capabilities,
@@ -385,13 +399,23 @@ function normalizeCustomServer(id: string, raw: unknown, env: McpEnv): McpServer
     else if (!val && !hasHeader(headers, headerName)) missingHeaderEnvs.push(envName);
   }
   const hasHeaderEnvAuth = Object.keys(headerEnvs).length > 0 && missingHeaderEnvs.length === 0;
+  const hasAuthorizationHeader = hasHeader(headers, 'authorization');
+  const hasCfAccessHeaders = Object.keys(headerEnvs).some(
+    (key) => key.toLowerCase() === 'cf-access-client-id',
+  );
   const tokenEnvs = tokenEnv ? [tokenEnv] : [];
   const requiresToken = Boolean(tokenEnv) || Object.keys(headerEnvs).length > 0;
+  const authMethod = hasCfAccessHeaders
+    ? ('cf-access' as const)
+    : token || tokenEnv || hasAuthorizationHeader || hasHeaderEnvAuth
+      ? ('bearer' as const)
+      : ('none' as const);
   const connectionBase = {
     ...base,
     transport: 'http' as const,
     url,
     headers,
+    authMethod,
     ...(Object.keys(headerEnvs).length > 0 ? { headerEnvs } : {}),
     requiresToken,
     tokenEnvs,
@@ -410,7 +434,7 @@ function normalizeCustomServer(id: string, raw: unknown, env: McpEnv): McpServer
       statusDetail: 'Set header env vars: ' + missingHeaderEnvs.join(', '),
     };
   }
-  if (requiresToken && !token && !hasHeaderEnvAuth) {
+  if (requiresToken && !token && !hasHeaderEnvAuth && !hasAuthorizationHeader) {
     return {
       ...connectionBase,
       status: 'needs_token',
@@ -494,44 +518,91 @@ export function resolveMcpServers(env?: McpEnv): McpServerConnection[] {
 export function findMcpServer(id: string, env?: McpEnv): McpServerConnection | undefined {
   const normalized = id.trim().toLowerCase();
   if (!normalized) return undefined;
+
   const servers = resolveMcpServers(env);
-  return (
-    servers.find((server) => server.id === normalized) ??
-    servers.find((server) => server.aliases?.includes(normalized))
-  );
+  let aliasMatch: McpServerConnection | undefined;
+
+  for (const server of servers) {
+    if (server.id.toLowerCase() === normalized) return server;
+    if (!aliasMatch && server.aliases?.some((alias) => alias.toLowerCase() === normalized)) {
+      aliasMatch = server;
+    }
+  }
+
+  return aliasMatch;
+}
+
+export function requireMcpServer(id: string, env?: McpEnv): McpServerConnection {
+  const server = findMcpServer(id, env);
+  if (!server) {
+    throw new McpError(`MCP server "${id}" is not configured`, 'config_error');
+  }
+  return server;
 }
 
 export function endpointOf(server: McpServerConnection): string {
   if (server.transport === 'stdio') {
-    return [server.command ?? '', ...(server.args ?? [])].join(' ').trim();
+    const parts: string[] = [];
+    if (server.command) parts.push(server.command);
+    if (server.args?.length) parts.push(...server.args);
+    return parts.join(' ').trim();
   }
   return server.url ?? '';
 }
 
+function resolveAuthMethod(server: McpServerConnection): McpAuthMethod {
+  if (server.authMethod) return server.authMethod;
+
+  let hasCfClientId = false;
+  let hasCfClientSecret = false;
+  let hasAuthorization = false;
+
+  for (const key in server.headers) {
+    const lower = key.toLowerCase();
+    if (lower === 'cf-access-client-id') hasCfClientId = true;
+    else if (lower === 'cf-access-client-secret') hasCfClientSecret = true;
+    else if (lower === 'authorization') hasAuthorization = true;
+  }
+
+  if (hasCfClientId && hasCfClientSecret) return 'cf-access';
+  if (hasAuthorization) return 'bearer';
+  return 'none';
+}
+
+function sanitizeEndpoint(endpoint: string, transport: McpTransport): string {
+  if (transport !== 'http' || !endpoint) return endpoint;
+  try {
+    const url = new URL(endpoint);
+    if (url.username || url.password) {
+      url.username = '';
+      url.password = '';
+    }
+    url.search = '';
+    url.hash = '';
+    return url.toString();
+  } catch {
+    return endpoint;
+  }
+}
+
 export function mcpStatusView(server: McpServerConnection): McpServerStatusView {
-  const view: McpServerStatusView = {
+  return {
     id: server.id,
     ...(server.aliases?.length ? { aliases: server.aliases } : {}),
     label: server.label,
     description: server.description,
     transport: server.transport,
-    endpoint: endpointOf(server),
+    endpoint: sanitizeEndpoint(endpointOf(server), server.transport),
     ready: server.status === 'ready',
     status: server.status,
+    ...(server.statusDetail ? { statusDetail: server.statusDetail } : {}),
+    authMethod: resolveAuthMethod(server),
     requiresToken: server.requiresToken,
     tokenEnvs: server.tokenEnvs,
     capabilities: server.capabilities,
+    ...(server.docsUrl ? { docsUrl: server.docsUrl } : {}),
     source: server.source,
   };
-  const headerKeysLower = new Set(Object.keys(server.headers).map((k) => k.toLowerCase()));
-  view.authMethod = headerKeysLower.has('cf-access-client-id')
-    ? 'cf-access'
-    : headerKeysLower.has('authorization')
-      ? 'bearer'
-      : 'none';
-  if (server.statusDetail) view.statusDetail = server.statusDetail;
-  if (server.docsUrl) view.docsUrl = server.docsUrl;
-  return view;
 }
 
 export function mcpCatalog(env?: McpEnv): { servers: McpServerStatusView[] } {

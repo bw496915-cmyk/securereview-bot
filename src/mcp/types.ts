@@ -1,8 +1,31 @@
+export type McpErrorCode =
+  | 'not_ready'
+  | 'config_error'
+  | 'unauthorized'
+  | 'http_error'
+  | 'rpc_error'
+  | 'transport_error'
+  | 'timeout';
+
+export class McpError extends Error {
+  readonly code: McpErrorCode;
+  readonly httpStatus?: number;
+
+  constructor(message: string, code: McpErrorCode, httpStatus?: number) {
+    super(message);
+    this.name = 'McpError';
+    this.code = code;
+    if (httpStatus !== undefined) this.httpStatus = httpStatus;
+  }
+}
+
 export type McpTransport = 'http' | 'stdio';
 
 export type McpServerStatus = 'ready' | 'needs_token' | 'misconfigured';
 
 export type McpEnv = Record<string, string | undefined>;
+
+export type McpAuthMethod = 'bearer' | 'cf-access' | 'none';
 
 export interface McpServerConnection {
   id: string;
@@ -11,14 +34,16 @@ export interface McpServerConnection {
   description: string;
   transport: McpTransport;
   url?: string;
-  headers: Record<string, string>;
+  headers: Readonly<Record<string, string>>;
   /** Maps HTTP header names to env var names (secrets stay in env, not config JSON). */
-  headerEnvs?: Record<string, string>;
+  headerEnvs?: Readonly<Record<string, string>>;
   command?: string;
   args?: readonly string[];
-  env?: Record<string, string>;
+  env?: Readonly<Record<string, string>>;
   status: McpServerStatus;
   statusDetail?: string;
+  /** Expected auth mechanism even before credentials are configured. */
+  authMethod?: McpAuthMethod;
   requiresToken: boolean;
   tokenEnvs: readonly string[];
   capabilities: readonly string[];
@@ -36,7 +61,7 @@ export interface McpServerStatusView {
   ready: boolean;
   status: McpServerStatus;
   statusDetail?: string;
-  authMethod?: 'bearer' | 'cf-access' | 'none';
+  authMethod?: McpAuthMethod;
   requiresToken: boolean;
   tokenEnvs: readonly string[];
   capabilities: readonly string[];

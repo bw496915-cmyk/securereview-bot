@@ -14,6 +14,7 @@ import { join, relative, resolve } from 'node:path';
 
 import { sha256FileBytes } from '../src/core/artifact-provenance.ts';
 import { BROWSER_CSS_TARGETS } from '../src/core/browser-targets.ts';
+import { elapsedMsSince, startMonotonicTimer } from '../src/core/monotonic-timer.ts';
 
 export const BUILD_FEATURE_FLAGS = [
   'GSLIVE',
@@ -362,7 +363,7 @@ export async function verifyBuiltLibraryConsumer(
 export async function runProductionBuild(
   options: ProductionBuildOptions = {},
 ): Promise<ProductionBuildSummary> {
-  const started = performance.now();
+  const started = startMonotonicTimer();
   const projectRoot = resolve(options.projectRoot ?? process.cwd());
   const outDir = resolve(projectRoot, options.outDir ?? 'dist');
   const libOutDir = join(outDir, 'lib');
@@ -552,7 +553,7 @@ export async function runProductionBuild(
     cliMetaMd,
     libMetaJson,
     libMetaMd,
-    durationMs: Math.round(performance.now() - started),
+    durationMs: Math.round(elapsedMsSince(started)),
   };
 }
 

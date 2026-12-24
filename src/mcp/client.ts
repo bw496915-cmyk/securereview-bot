@@ -1,33 +1,25 @@
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
-import { findMcpServer, resolveMcpServers } from './registry.ts';
-import type {
-  McpCallResult,
-  McpEnv,
-  McpInitializeResult,
-  McpServerConnection,
-  McpServerInfo,
-  McpToolDefinition,
+import { findMcpServer, requireMcpServer, resolveMcpServers } from './registry.ts';
+import {
+  type McpCallResult,
+  type McpEnv,
+  McpError,
+  type McpErrorCode,
+  type McpInitializeResult,
+  type McpServerConnection,
+  type McpServerInfo,
+  type McpToolDefinition,
 } from './types.ts';
 
-export type McpErrorCode =
-  'not_ready' | 'unauthorized' | 'http_error' | 'rpc_error' | 'transport_error' | 'timeout';
-
-export class McpError extends Error {
-  readonly code: McpErrorCode;
-  readonly httpStatus?: number;
-
-  constructor(message: string, code: McpErrorCode, httpStatus?: number) {
-    super(message);
-    this.name = 'McpError';
-    this.code = code;
-    if (httpStatus !== undefined) this.httpStatus = httpStatus;
-  }
-}
+export { McpError };
+export type { McpErrorCode };
 
 export interface McpClientOptions {
   fetch?: typeof fetch;
   timeoutMs?: number;
   env?: McpEnv;
+  /** Optional caller abort signal combined with the per-request timeout. */
+  signal?: AbortSignal;
   /** Retry count for transient HTTP 429/502/503/504 responses (default 1). */
   retries?: number;
   /** Base backoff in ms between transient retries (default 150ms). */
@@ -167,6 +159,7 @@ class HttpMcpClient extends BaseMcpClient {
   private readonly customFetch: typeof fetch | null;
   private readonly httpSession: Bun.FetchSession | null;
   private readonly timeoutMs: number;
+  private readonly signal: AbortSignal | undefined;
   private readonly maxRetries: number;
   private readonly retryDelayMs: number;
   private sessionId = '';
@@ -180,6 +173,7 @@ class HttpMcpClient extends BaseMcpClient {
         ? new Bun.FetchSession()
         : null;
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.signal = options.signal;
     this.maxRetries = Math.max(0, Math.min(3, options.retries ?? 1));
     this.retryDelayMs = Math.max(0, Math.min(5000, options.retryDelayMs ?? 150));
   }
@@ -204,11 +198,16 @@ class HttpMcpClient extends BaseMcpClient {
     while (true) {
       let res: Response;
       try {
+        const timeoutSignal = AbortSignal.timeout(this.timeoutMs);
+        const requestSignal =
+          this.signal && typeof AbortSignal.any === 'function'
+            ? AbortSignal.any([this.signal, timeoutSignal])
+            : (this.signal ?? timeoutSignal);
         res = await this.doFetch(this.server.url ?? '', {
           method: 'POST',
           headers,
           body: JSON.stringify(message),
-          signal: AbortSignal.timeout(this.timeoutMs),
+          signal: requestSignal,
         });
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
@@ -608,20 +607,96 @@ function readDeepWikiResult(result: McpCallResult, tool: string): string {
   return text;
 }
 
-async function callDeepWiki(
-  tool: string,
-  args: Record<string, unknown>,
-  options: McpToolOptions,
-): Promise<string> {
-  const server = findMcpServer('deepwiki', options.env) as McpServerConnection;
-  const result = await callMcpTool(server, tool, args, options);
-  return readDeepWikiResult(result, tool);
+export interface DeepWikiLogEntry {
+  ts: number; // WallClock (ms since epoch)
+  event: 'deepwiki.call';
+  tool: DeepWikiTool;
+  repo: string;
+  ok: boolean;
+  durationMs: number; // MonotonicClock (Bun.nanoseconds delta)
+  errorCode?: string;
+}
+
+export interface DeepWikiLogOptions {
+  successSampleRate?: number; // default: 1.0 (0.0–1.0)
+  errorSampleRate?: number; // default: 1.0 (0.0–1.0)
+  sink?: (entry: DeepWikiLogEntry) => void;
 }
 
 export interface McpToolOptions {
   env?: McpEnv;
   fetch?: typeof fetch;
   timeoutMs?: number;
+  signal?: AbortSignal;
+  log?: DeepWikiLogOptions;
+}
+
+export type DeepWikiToolArgs = {
+  ask_wiki_question: { repoName: string; question: string };
+  read_wiki_structure: { repoName: string };
+  read_wiki_contents: { repoName: string };
+};
+
+export type DeepWikiTool = keyof DeepWikiToolArgs;
+
+const defaultLogSink = (entry: DeepWikiLogEntry): void => {
+  const line = `${JSON.stringify(entry)}\n`;
+  if (entry.ok) {
+    process.stdout.write(line);
+  } else {
+    process.stderr.write(line);
+  }
+};
+
+function shouldSample(rate: number): boolean {
+  if (rate >= 1) return true;
+  if (rate <= 0) return false;
+  return Math.random() < rate;
+}
+
+function emitDeepWikiLog(entry: DeepWikiLogEntry, log?: DeepWikiLogOptions): void {
+  const rate = entry.ok ? (log?.successSampleRate ?? 1) : (log?.errorSampleRate ?? 1);
+  if (!shouldSample(rate)) return;
+  (log?.sink ?? defaultLogSink)(entry);
+}
+
+function getDeepWikiServer(env?: McpEnv): McpServerConnection {
+  return requireMcpServer('deepwiki', env);
+}
+
+async function callDeepWiki<T extends DeepWikiTool>(
+  tool: T,
+  args: DeepWikiToolArgs[T],
+  options: McpToolOptions = {},
+): Promise<string> {
+  const startNs = Bun.nanoseconds();
+  let ok = false;
+  let errorCode: string | undefined;
+
+  try {
+    const server = getDeepWikiServer(options.env);
+    const result = await callMcpTool(server, tool, args, options);
+    const output = readDeepWikiResult(result, tool);
+    ok = true;
+    return output;
+  } catch (err) {
+    errorCode = err instanceof McpError ? err.code : 'unknown_error';
+    throw err;
+  } finally {
+    const durationMs = Number(((Bun.nanoseconds() - startNs) / 1e6).toFixed(3));
+    emitDeepWikiLog(
+      {
+        ts: Date.now(),
+        event: 'deepwiki.call',
+        tool,
+        repo: args.repoName,
+        ok,
+        durationMs,
+        ...(errorCode ? { errorCode } : {}),
+      },
+      options.log,
+    );
+  }
 }
 
 function assertRepoName(repo: string): string {
@@ -638,7 +713,11 @@ export async function askDeepWiki(
   options: McpToolOptions = {},
 ): Promise<string> {
   const repoName = assertRepoName(repo);
-  return await callDeepWiki('ask_wiki_question', { repoName, question: question.trim() }, options);
+  const trimmedQuestion = question.trim();
+  if (!trimmedQuestion) {
+    throw new McpError('Provide a DeepWiki question', 'rpc_error');
+  }
+  return await callDeepWiki('ask_wiki_question', { repoName, question: trimmedQuestion }, options);
 }
 
 export async function readDeepWikiStructure(
@@ -692,8 +771,7 @@ export async function searchCloudflareDocs(
 ): Promise<CloudflareDocChunk[]> {
   const trimmed = query.trim();
   if (!trimmed) throw new McpError('Provide a search query', 'rpc_error');
-  const server = findMcpServer('cloudflare-docs', options.env);
-  if (!server) throw new McpError('cloudflare-docs MCP server is not registered', 'not_ready');
+  const server = requireMcpServer('cloudflare-docs', options.env);
   const result = await callMcpTool(
     server,
     'search_cloudflare_documentation',
@@ -730,8 +808,7 @@ export async function callBookdeskOpsTool(
   args: Record<string, unknown> = {},
   options: McpToolOptions = {},
 ): Promise<unknown> {
-  const server = findMcpServer('bookdeskops', options.env);
-  if (!server) throw new McpError('bookdeskops MCP server is not registered', 'not_ready');
+  const server = requireMcpServer('bookdeskops', options.env);
   const result = await callMcpTool(server, tool, args, options);
   const text = extractMcpText(result);
   if (result.isError) {
@@ -859,8 +936,7 @@ export async function callCloudflareMcpTool(
   args: Record<string, unknown> = {},
   options: McpToolOptions = {},
 ): Promise<unknown> {
-  const server = findMcpServer('cloudflare', options.env);
-  if (!server) throw new McpError('cloudflare MCP server is not registered', 'not_ready');
+  const server = requireMcpServer('cloudflare', options.env);
   const result = await callMcpTool(server, tool, args, options);
   if (result.isError) {
     throw new McpError(
@@ -897,8 +973,7 @@ export async function callBookdeskPortalTool(
   args: Record<string, unknown> = {},
   options: McpToolOptions = {},
 ): Promise<unknown> {
-  const server = findMcpServer('bookdeskops-portal', options.env);
-  if (!server) throw new McpError('bookdeskops-portal MCP server is not registered', 'not_ready');
+  const server = requireMcpServer('bookdeskops-portal', options.env);
   const result = await callMcpTool(server, tool, args, options);
   if (result.isError) {
     throw new McpError(
