@@ -266,4 +266,74 @@ describe('manager-tools automated sign-in & session management', () => {
     expect(b.ok).toBe(true);
     expect(signInCount).toBe(1);
   });
+
+  test('captures and rotates x-gsid, x-gs-session, and x-pfeed headers on gsBuilder (ppm)', async () => {
+    const sessionFile = await makeTempSessionFile();
+    const env = {
+      MANAGER_TOOLS_SESSION_FILE: sessionFile,
+      GSBUILDER_MT_USERNAME: 'staff-user',
+      GSBUILDER_MT_PASSWORD: 'pw',
+    };
+    const seenHeaders: Array<{
+      gsid: string | null;
+      gsSession: string | null;
+      pfeed: string | null;
+    }> = [];
+    const fakeFetch = asFetch((input, init) => {
+      const url = urlOf(input);
+      if (url.endsWith('/api/v3/manager-tools/signin/')) {
+        const headers = new Headers({
+          'content-type': 'application/json',
+          'x-gsid': 'gsid-1',
+          'x-gs-session': 'roll-1',
+          'x-pfeed': 'pfeed-v2',
+        });
+        return Promise.resolve(
+          new Response(JSON.stringify({ e: 0, r: { flavor: 'prematch' } }), {
+            status: 200,
+            headers,
+          }),
+        );
+      }
+      const reqHeaders = new Headers(init?.headers);
+      seenHeaders.push({
+        gsid: reqHeaders.get('x-gsid'),
+        gsSession: reqHeaders.get('x-gs-session'),
+        pfeed: reqHeaders.get('x-pfeed'),
+      });
+      const outHeaders = new Headers({
+        'content-type': 'application/json',
+        'x-gs-session': seenHeaders.length === 1 ? 'roll-2' : 'roll-3',
+      });
+      return Promise.resolve(
+        new Response(JSON.stringify([{ id: '118', name: 'Buckeye 2', allow: '1', test: '0' }]), {
+          status: 200,
+          headers: outHeaders,
+        }),
+      );
+    });
+
+    const login = await signInManagerTools('gsbuilder', { env, fetch: fakeFetch });
+    expect(login.ok).toBe(true);
+    expect(login.flavor).toBe('prematch');
+
+    const r1 = await fetchManagerToolsJson('gsbuilder', '/manager-tools/partnerConfig/', {
+      env,
+      fetch: fakeFetch,
+    });
+    expect(r1.ok).toBe(true);
+    const r2 = await fetchManagerToolsJson('gsbuilder', '/manager-tools/partnerConfig/', {
+      env,
+      fetch: fakeFetch,
+    });
+    expect(r2.ok).toBe(true);
+
+    expect(seenHeaders).toEqual([
+      { gsid: 'gsid-1', gsSession: 'roll-1', pfeed: 'pfeed-v2' },
+      { gsid: 'gsid-1', gsSession: 'roll-2', pfeed: 'pfeed-v2' },
+    ]);
+    const stored = await readStoredManagerToolsSession('gsbuilder', env);
+    expect(stored?.gsSession).toBe('roll-3');
+    expect(stored?.pfeed).toBe('pfeed-v2');
+  });
 });

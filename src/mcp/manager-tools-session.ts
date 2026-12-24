@@ -16,6 +16,8 @@ export interface StoredManagerToolsSession {
   origin: string;
   cookie?: string;
   sessionId?: string;
+  gsSession?: string;
+  pfeed?: string;
   bearerToken?: string;
   username?: string;
   flavor?: string;
@@ -112,6 +114,10 @@ export async function readAllStoredManagerToolsSessions(
         ...(typeof entry.sessionId === 'string' && entry.sessionId
           ? { sessionId: entry.sessionId }
           : {}),
+        ...(typeof entry.gsSession === 'string' && entry.gsSession
+          ? { gsSession: entry.gsSession }
+          : {}),
+        ...(typeof entry.pfeed === 'string' && entry.pfeed ? { pfeed: entry.pfeed } : {}),
         ...(typeof entry.bearerToken === 'string' && entry.bearerToken
           ? { bearerToken: entry.bearerToken }
           : {}),
@@ -202,7 +208,11 @@ export function getManagerToolsAuthStatus(
   const token = firstEnv(env, spec.tokenEnvs);
   const creds = getManagerToolsCredentials(domain, env);
   const hasStoredSession = Boolean(
-    storedSession && (storedSession.cookie || storedSession.bearerToken),
+    storedSession &&
+    (storedSession.cookie ||
+      storedSession.bearerToken ||
+      storedSession.sessionId ||
+      storedSession.gsSession),
   );
   const authMode: ManagerToolsAuthStatus['authMode'] = cookie
     ? 'cookie'
@@ -248,8 +258,12 @@ export async function getManagerToolsAuthStatusAsync(
 function buildHeadersFromSources(
   cookie: string | null,
   token: string | null,
+  extras?: { sessionId?: string | null; gsSession?: string | null; pfeed?: string | null },
 ): Record<string, string> | null {
-  if (!cookie && !token) return null;
+  const sessionId = extras?.sessionId?.trim() || null;
+  const gsSession = extras?.gsSession?.trim() || null;
+  const pfeed = extras?.pfeed?.trim() || null;
+  if (!cookie && !token && !sessionId && !gsSession) return null;
   const headers: Record<string, string> = {
     accept: 'application/json, text/plain, */*',
   };
@@ -257,6 +271,9 @@ function buildHeadersFromSources(
   if (token) {
     headers.authorization = token.toLowerCase().startsWith('bearer ') ? token : `Bearer ${token}`;
   }
+  if (sessionId) headers['x-gsid'] = sessionId;
+  if (gsSession) headers['x-gs-session'] = gsSession;
+  if (pfeed) headers['x-pfeed'] = pfeed;
   return headers;
 }
 
@@ -275,7 +292,30 @@ export function buildManagerToolsAuthHeaders(
   const token = preferStored
     ? (storedSession?.bearerToken ?? envToken)
     : (envToken ?? storedSession?.bearerToken ?? null);
-  return buildHeadersFromSources(cookie, token);
+  const envPfeed = firstEnv(env, [
+    domain === 'gslive' ? 'GSLIVE_MT_PFEED' : 'GSBUILDER_MT_PFEED',
+    'MANAGER_TOOLS_PFEED',
+  ])?.value;
+  return buildHeadersFromSources(cookie, token, {
+    sessionId: storedSession?.sessionId ?? null,
+    gsSession: storedSession?.gsSession ?? null,
+    pfeed: storedSession?.pfeed ?? envPfeed ?? null,
+  });
+}
+
+function extractGanchrowHeaders(headers: Headers): {
+  gsid?: string;
+  gsSession?: string;
+  pfeed?: string;
+} {
+  const gsid = headers.get('x-gsid')?.trim() || undefined;
+  const gsSession = headers.get('x-gs-session')?.trim() || undefined;
+  const pfeed = headers.get('x-pfeed')?.trim() || undefined;
+  return {
+    ...(gsid ? { gsid } : {}),
+    ...(gsSession ? { gsSession } : {}),
+    ...(pfeed ? { pfeed } : {}),
+  };
 }
 
 function extractCookieHeader(headers: Headers): string | null {
@@ -396,16 +436,18 @@ export async function signInManagerTools(
         };
       }
       const cookie = extractCookieHeader(res.headers);
+      const customHeaders = extractGanchrowHeaders(res.headers);
       const dataObj = isRecord(parsed) && isRecord(parsed.r) ? parsed.r : parsed;
       const sessionId =
-        isRecord(dataObj) && typeof dataObj.ganchrowSessionId === 'string'
+        customHeaders.gsid ??
+        (isRecord(dataObj) && typeof dataObj.ganchrowSessionId === 'string'
           ? dataObj.ganchrowSessionId.trim() || undefined
-          : undefined;
+          : undefined);
       const flavor =
         isRecord(dataObj) && typeof dataObj.flavor === 'string'
           ? dataObj.flavor.trim() || undefined
           : undefined;
-      if (!cookie && !sessionId) {
+      if (!cookie && !sessionId && !customHeaders.gsSession) {
         return {
           domain,
           ok: false,
@@ -414,7 +456,7 @@ export async function signInManagerTools(
           hasSessionId: false,
           flavor: flavor ?? null,
           updatedAt: null,
-          error: `Sign-in returned HTTP ${res.status} without a Set-Cookie or ganchrowSessionId.`,
+          error: `Sign-in returned HTTP ${res.status} without a Set-Cookie, x-gsid, x-gs-session, or ganchrowSessionId.`,
         };
       }
       const updatedAt = new Date().toISOString();
@@ -425,6 +467,8 @@ export async function signInManagerTools(
         username: creds.username,
         ...(cookie ? { cookie } : sessionId ? { cookie: `GSID=${sessionId}` } : {}),
         ...(sessionId ? { sessionId } : {}),
+        ...(customHeaders.gsSession ? { gsSession: customHeaders.gsSession } : {}),
+        ...(customHeaders.pfeed ? { pfeed: customHeaders.pfeed } : {}),
         ...(flavor ? { flavor } : {}),
       };
       await writeStoredManagerToolsSession(session, env);
@@ -697,6 +741,21 @@ export async function fetchManagerToolsJson(
           data: null,
           error: `HTTP ${res.status}: ${text.slice(0, 200)}`,
         };
+      }
+      const rotated = extractGanchrowHeaders(res.headers);
+      if (rotated.gsSession || rotated.gsid || rotated.pfeed) {
+        const nextSession: StoredManagerToolsSession = {
+          ...(stored ?? {
+            domain,
+            origin: status.origin,
+            updatedAt: new Date().toISOString(),
+          }),
+          updatedAt: new Date().toISOString(),
+          ...(rotated.gsid ? { sessionId: rotated.gsid } : {}),
+          ...(rotated.gsSession ? { gsSession: rotated.gsSession } : {}),
+          ...(rotated.pfeed ? { pfeed: rotated.pfeed } : {}),
+        };
+        await writeStoredManagerToolsSession(nextSession, env).catch(() => undefined);
       }
       return {
         ok: true,
