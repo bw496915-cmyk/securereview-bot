@@ -31,10 +31,10 @@ export const AUDIT_MCP_SERVER_INSTRUCTIONS = [
   'audit_policy for policy presets, custom tier/sample thresholds, and customer tier-change simulation;',
   'lookalikes (required domain gslive|gsbuilder) for domain-separated sharp lookalikes, pattern variants, ring exclusion, and attributions;',
   'manager_tools_session for LinePros Manager Tools (LinePros Live plive/plive.sportswidgets.pro, LinePros Props & SGP ppm/ppm.sportswidgets.pro): status, check (checkSession), probe, live_meta, permissions (nested path evaluation), registry, profiles, apply_plan;',
-  'manager_tools_contract for the verified static Manager Tools contract: channel map, signin/session schema, header seams (never echo x-gsid with GSID cookie), nested permission semantics + 32 feature gates, 39-route permission matrix, 21-component inventory, wager/bet ID lookup rules with batch classification, player/risk signal semantics (fVal/fVal_new, ev/evRisk, marketStyleId, behavior, isSuspectedBot, ipAddress, delay, ticker, platform-rollup), API versioning, and bundle provenance;',
+  'manager_tools_contract for the verified static Manager Tools contract: channel map, signin/session schema, header seams (never echo x-gsid with GSID cookie), nested permission semantics + 32 feature gates, 39-route permission matrix, 21-component inventory, wager/bet ID lookup rules with batch classification, player/risk signal semantics (fVal/fVal_new, ev/evRisk, marketStyleId, behavior, isSuspectedBot, ipAddress, delay, ticker, platform-rollup), customer management & SLE semantics (usersList profile fields, profile kinds, playerRatings, groupSle flags, eventCoefficients/rfc6902), API versioning, and bundle provenance;',
   'data_inventory for intake directory counts/sizes, latest report snapshot freshness/skew, Buckeye platform rollup, and safe Manager Tools session readiness (no secrets);',
   'and telegram_command to run any read-only Telegram bot slash command through the real bot router.',
-  'MCP resources also expose the contract as JSON under linepros-manager-tools://{contract,channels,session,headers,permissions,routes,components,id-lookup,player-signals,versioning,inventory,provenance}.',
+  'MCP resources also expose the contract as JSON under linepros-manager-tools://{contract,channels,session,headers,permissions,routes,components,id-lookup,player-signals,customer-management,versioning,inventory,provenance}.',
   'All tools are read-only. Never assume live feed timestamps without checking loadedAt/asOf freshness. Report channel names as LinePros Live and LinePros Props & SGP (gslive/gsbuilder are internal domain ids).',
 ].join(' ');
 
@@ -98,6 +98,13 @@ const RESOURCE_TOPICS: readonly {
     description:
       'Verified fVal/fVal_new, ev/evRisk, marketStyleId, behavior, isSuspectedBot/ipAddress, delay, ticker and platform-rollup semantics.',
     topic: 'player_signals',
+  },
+  {
+    uri: 'linepros-manager-tools://customer-management',
+    name: 'LinePros Manager Tools customer management & SLE',
+    description:
+      'Verified usersList profile fields, profile kinds, manual groupId playerRatings, groupSle SLE fields, eventCoefficients room and rfc6902 patches.',
+    topic: 'customer_management',
   },
   {
     uri: 'linepros-manager-tools://versioning',

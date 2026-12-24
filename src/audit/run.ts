@@ -252,6 +252,15 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     rawLegs: loaded.rawBets.length,
     duplicateLegsSkipped: loaded.duplicateLegsSkipped,
     tickets: tickets.length,
+    betTypeStraightTickets: tickets.filter((ticket) => ticket.betType === 'straight').length,
+    betTypeParlayTickets: tickets.filter((ticket) => ticket.betType === 'parlay').length,
+    betTypeTeaserTickets: tickets.filter((ticket) => ticket.betType === 'teaser').length,
+    sameGameParlayTickets: tickets.filter((ticket) => ticket.isSameGameParlay === true).length,
+    multiEventParlayTickets: tickets.filter(
+      (ticket) =>
+        ticket.legCount > 1 &&
+        new Set(ticket.legs.map((leg) => leg.eventId).filter(Boolean)).size > 1,
+    ).length,
     freeTickets: tickets.filter((ticket) => ticket.isFree).length,
     settledTickets: tickets.filter(
       (ticket) =>

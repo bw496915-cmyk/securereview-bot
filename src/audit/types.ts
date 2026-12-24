@@ -145,6 +145,8 @@ export interface NormalizedLeg {
   marketIsThreeWay: boolean;
   marketIsPlayerProp: boolean;
   marketHasFigure: boolean;
+  /** Resolved betDetails.ms, falling back to marketTemplatesById[marketId].marketStyleId. */
+  marketStyleId?: string;
   period: string;
   periodGroup: string;
   odds: number;
@@ -216,6 +218,10 @@ export interface NormalizedTicket {
   oddsProductRelDelta: number;
   state: string;
   type: string;
+  /** shared.getBetTypeName(type): straight/parlay/teaser. */
+  betType?: 'straight' | 'parlay' | 'teaser';
+  /** True when multiple legs share the same eventId (Same Game Parlay / Bet Builder signal). */
+  isSameGameParlay?: boolean;
   isFree: boolean;
   hasReversal: boolean;
   rrSizeMap: string;
@@ -323,6 +329,8 @@ export interface MarketScore {
 export interface UserReportRow {
   partnerUserId?: string;
   userId?: string;
+  groupId?: string;
+  kind?: string;
   partnerId?: number | string;
   groupName?: string;
   agent?: string;
@@ -548,6 +556,11 @@ export interface AuditRunSummary {
   rawLegs: number;
   duplicateLegsSkipped: number;
   tickets: number;
+  betTypeStraightTickets?: number;
+  betTypeParlayTickets?: number;
+  betTypeTeaserTickets?: number;
+  sameGameParlayTickets?: number;
+  multiEventParlayTickets?: number;
   freeTickets: number;
   settledTickets: number;
   scoredTickets: number;

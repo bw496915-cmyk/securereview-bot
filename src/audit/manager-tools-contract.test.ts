@@ -10,17 +10,24 @@ import {
   evaluateManagerToolsFeatureAccess,
   evaluateManagerToolsPermission,
   extractManagerToolsSessionFields,
+  getManagerToolsBetTypeName,
   getManagerToolsChannelContract,
+  getManagerToolsWagerStateLabel,
   MANAGER_TOOLS_AJAX_ACTIONS,
   MANAGER_TOOLS_API_ENDPOINTS,
   MANAGER_TOOLS_BUNDLE_PROVENANCE,
   MANAGER_TOOLS_COMPONENTS,
   MANAGER_TOOLS_CONTRACT_TOPICS,
+  MANAGER_TOOLS_CUSTOMER_MANAGEMENT_CONTRACT,
   MANAGER_TOOLS_FEATURE_GATES,
+  MANAGER_TOOLS_GROUP_SLE_FIELDS,
   MANAGER_TOOLS_PERMISSION_KEYS,
   MANAGER_TOOLS_PLAYER_SIGNAL_CONTRACT,
+  MANAGER_TOOLS_PROFILE_KINDS,
   MANAGER_TOOLS_ROUTES,
   MANAGER_TOOLS_SESSION_FIELDS,
+  MANAGER_TOOLS_SGP_CLASSIFICATION_CONTRACT,
+  MANAGER_TOOLS_WAGER_STATE_LIFECYCLE,
   parseManagerToolsBulkGradingId,
   resolveManagerToolsDomain,
   resolveManagerToolsDomainScope,
@@ -392,5 +399,68 @@ describe('manager-tools player signal contract', () => {
       { store: {} as never, mcpEnv: {} },
     )) as { playerSignals?: { signals: unknown[] } };
     expect(result.playerSignals?.signals).toHaveLength(MANAGER_TOOLS_PLAYER_SIGNAL_CONTRACT.length);
+  });
+});
+
+describe('manager-tools wager type, Group SLE and SGP contract', () => {
+  test('maps bet types, wager states, SLE limits and SGP evidence fields', () => {
+    expect(getManagerToolsBetTypeName('0')).toBe('straight');
+    expect(getManagerToolsBetTypeName('1')).toBe('parlay');
+    expect(getManagerToolsBetTypeName(2)).toBe('teaser');
+    expect(getManagerToolsBetTypeName('weird')).toBe('straight');
+
+    expect(MANAGER_TOOLS_WAGER_STATE_LIFECYCLE).toHaveLength(5);
+    expect(getManagerToolsWagerStateLabel(-1)).toBe('reject');
+    expect(getManagerToolsWagerStateLabel(3)).toBe('cashout');
+    expect(getManagerToolsWagerStateLabel(99)).toBe('unknown');
+
+    const sleFields = MANAGER_TOOLS_GROUP_SLE_FIELDS.map((row) => row.field);
+    expect(sleFields).toContain('enableParlays');
+    expect(sleFields).toContain('blockBetBuilder');
+    expect(sleFields).toContain('sgpLiveBetMaxParlay');
+    expect(sleFields).toContain('maxSpreadTotalParlayRatio');
+    expect(sleFields).toContain('liveBetMaxStraight');
+
+    expect(MANAGER_TOOLS_PROFILE_KINDS).toContain('Main Lines');
+    expect(MANAGER_TOOLS_PROFILE_KINDS).toContain('Same Game Parlay');
+    expect(MANAGER_TOOLS_SGP_CLASSIFICATION_CONTRACT.sameProduct).toBe(true);
+    expect(MANAGER_TOOLS_SGP_CLASSIFICATION_CONTRACT.caution).toContain(
+      'no literal marketTemplateId field',
+    );
+
+    const customerSignals = MANAGER_TOOLS_CUSTOMER_MANAGEMENT_CONTRACT.map((row) => row.signal);
+    expect(customerSignals).toContain('Group SLE explicit limit fields');
+    expect(customerSignals).toContain('SGP / BetBuilder classification');
+  });
+});
+
+describe('manager-tools customer management & SLE contract', () => {
+  test('exposes customer_management topic, profile kinds and SLE corrections', async () => {
+    expect(MANAGER_TOOLS_CONTRACT_TOPICS).toContain('customer_management');
+    expect(MANAGER_TOOLS_CUSTOMER_MANAGEMENT_CONTRACT.length).toBeGreaterThanOrEqual(10);
+    const signals = MANAGER_TOOLS_CUSTOMER_MANAGEMENT_CONTRACT.map((s) => s.signal);
+    expect(signals).toContain('Profile kinds');
+    expect(signals).toContain('group-sle-controller / groupSle');
+    expect(signals).toContain('eventCoefficients / rfc6902 SGP updates');
+
+    const report = buildManagerToolsContractReport({ topic: 'customer_management' });
+    const customer = report.customerManagement as {
+      entries: unknown[];
+      corrections: string[];
+    };
+    expect(customer.entries).toHaveLength(MANAGER_TOOLS_CUSTOMER_MANAGEMENT_CONTRACT.length);
+    const corrections = customer.corrections.join(' ');
+    expect(corrections).toContain('agent | custom | line-type | player');
+    expect(corrections).toContain('Special Limit Entries');
+    expect(corrections).toContain('blockEventBeforeStartTime');
+
+    const result = (await callAuditTool(
+      'manager_tools_contract',
+      { topic: 'customer_management' },
+      { store: {} as never, mcpEnv: {} },
+    )) as { customerManagement?: { entries: unknown[] } };
+    expect(result.customerManagement?.entries).toHaveLength(
+      MANAGER_TOOLS_CUSTOMER_MANAGEMENT_CONTRACT.length,
+    );
   });
 });

@@ -46,12 +46,33 @@ export interface PlayerRatingRuleRow {
   readonly rating: string;
 }
 
+export interface GroupSleLimits {
+  readonly liveDelay?: number;
+  readonly liveEventLimit?: number;
+  readonly liveBetMinStraight?: number;
+  readonly liveBetMaxStraight?: number;
+  readonly enableParlays?: boolean;
+  readonly blockBetBuilder?: boolean;
+  readonly parlayOnly?: boolean;
+  readonly sgpParlayOnly?: boolean;
+  readonly liveBetMinParlay?: number;
+  readonly liveBetMaxParlay?: number;
+  readonly sgpLiveBetMaxParlay?: number;
+  readonly maxSpreadTotalParlayRatio?: number;
+  readonly maxAllowedParlayOdd?: number;
+  readonly maxAllowedParlayWinByEvent?: number;
+  readonly maxAllowedWinByEvent?: number;
+  readonly maxAllowedWinByBet?: number;
+  readonly maxBetsAreRisk?: boolean;
+}
+
 export interface GroupSettingRow {
   readonly groupId: string;
   readonly groupName: string;
   readonly kind: string;
   readonly isTemplate: boolean;
   readonly isSle: boolean;
+  readonly limits?: GroupSleLimits;
 }
 
 /**
@@ -330,6 +351,54 @@ export function extractPlayerRatings(raw: unknown): PlayerRatingRuleRow[] {
   return out;
 }
 
+const GROUP_SLE_NUMBER_FIELDS = [
+  'liveDelay',
+  'liveEventLimit',
+  'liveBetMinStraight',
+  'liveBetMaxStraight',
+  'liveBetMinParlay',
+  'liveBetMaxParlay',
+  'sgpLiveBetMaxParlay',
+  'maxSpreadTotalParlayRatio',
+  'maxAllowedParlayOdd',
+  'maxAllowedParlayWinByEvent',
+  'maxAllowedWinByEvent',
+  'maxAllowedWinByBet',
+] as const;
+
+const GROUP_SLE_BOOLEAN_FIELDS = [
+  'enableParlays',
+  'blockBetBuilder',
+  'parlayOnly',
+  'sgpParlayOnly',
+  'maxBetsAreRisk',
+] as const;
+
+function groupSettingValue(item: Record<string, unknown>, key: string): unknown {
+  for (const candidate of [
+    item,
+    isPlainRecord(item.sle) ? item.sle : null,
+    isPlainRecord(item.settings) ? item.settings : null,
+  ]) {
+    if (candidate && key in candidate) return candidate[key];
+  }
+  return undefined;
+}
+
+/** Extracts verified Group SLE / parlay / Bet Builder limits if present on a group row. */
+export function extractGroupSleLimits(item: Record<string, unknown>): GroupSleLimits | undefined {
+  const limits: Record<string, number | boolean> = {};
+  for (const key of GROUP_SLE_NUMBER_FIELDS) {
+    const parsed = optionalFinite(groupSettingValue(item, key));
+    if (parsed !== null) limits[key] = parsed;
+  }
+  for (const key of GROUP_SLE_BOOLEAN_FIELDS) {
+    const parsed = optionalBool(groupSettingValue(item, key));
+    if (parsed !== null) limits[key] = parsed;
+  }
+  return Object.keys(limits).length > 0 ? limits : undefined;
+}
+
 export function extractGroupSettings(raw: unknown): GroupSettingRow[] {
   const rows = unwrapArray(raw, ['groups', 'settings', 'rows', 'items']);
   const out: GroupSettingRow[] = [];
@@ -340,12 +409,14 @@ export function extractGroupSettings(raw: unknown): GroupSettingRow[] {
     const groupId = readText(item.groupId ?? item.id).trim();
     const groupName = readText(item.groupName ?? item.name).trim();
     if (!groupId && !groupName) continue;
+    const limits = extractGroupSleLimits(item);
     out.push({
       groupId,
       groupName,
       kind: readText(item.kind).trim(),
       isTemplate: optionalBool(item.isTemplate) ?? false,
       isSle: optionalBool(item.isSLE ?? item.isSle) ?? false,
+      ...(limits ? { limits } : {}),
     });
   }
   return out;

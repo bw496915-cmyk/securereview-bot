@@ -1,3 +1,4 @@
+import { getManagerToolsBetTypeName } from './manager-tools-contract.ts';
 import { resolveMarketKind } from './market-registry.ts';
 import type {
   EventRecord,
@@ -364,6 +365,12 @@ export function normalizeTickets(
       const odds = toNumber(raw.fVal_new);
       const openingOdds = toNumber(raw.fVal);
       const template = context.metadata.marketTemplatesById?.[details.m];
+      const rawMarketStyleId = details.raw.ms;
+      const marketStyleId = hasMeaningfulValue(rawMarketStyleId)
+        ? String(rawMarketStyleId)
+        : template?.marketStyleId !== null && template?.marketStyleId !== undefined
+          ? String(template.marketStyleId)
+          : '';
       const resolvedMarketName = context.marketName(raw, details);
       const logTimeSec = toUnixSeconds(raw.logTime);
       const eventStartSec = toUnixSeconds(raw.eventStartTime);
@@ -418,6 +425,7 @@ export function normalizeTickets(
         marketIsThreeWay: template?.isThreeWay === true,
         marketIsPlayerProp: template?.isPlayerProp === true,
         marketHasFigure: template?.hasFigure === true,
+        ...(marketStyleId ? { marketStyleId } : {}),
         period: String(raw.period ?? '').trim(),
         periodGroup: getPeriodGroup(String(raw.period ?? '')),
         odds: Number.isFinite(odds) && odds > 0 ? odds : Number.NaN,
@@ -570,6 +578,9 @@ export function normalizeTickets(
     const feedSources = [...new Set(legs.map((leg) => leg.feedSource).filter(Boolean))];
     const hasCorrelatedSgp = legs.some((leg) => leg.hasCorrelatedLegGroup);
     const hasMarketSet = legs.some((leg) => leg.isMarketSet);
+    const eventIds = new Set(legs.map((leg) => leg.eventId).filter(Boolean));
+    const isSameGameParlay = legs.length > 1 && eventIds.size === 1;
+    const betType = getManagerToolsBetTypeName(first.type);
     const rawPremium = toNumber(first.betGroupPremiumAwarded);
     const premiumAwarded = Number.isFinite(rawPremium) ? rawPremium : 0;
     const freeCampaigns = [
@@ -598,6 +609,8 @@ export function normalizeTickets(
       oddsProductRelDelta,
       state,
       type: String(first.type ?? ''),
+      betType,
+      isSameGameParlay,
       isFree: legs.some((leg) => leg.free),
       hasReversal: legs.some((leg) => leg.reversed),
       rrSizeMap: String(first.rrSizeMap ?? ''),

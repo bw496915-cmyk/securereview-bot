@@ -20,6 +20,7 @@ export type DictionaryTermKind =
   | 'market_kind'
   | 'market_id_scope'
   | 'league_scope'
+  | 'profile_kind'
   | 'period'
   | 'channel'
   | 'wager_type'
@@ -453,6 +454,22 @@ export function buildDictionaryAudit(input: DictionaryAuditInput): DictionaryAud
         ') while the global canonical spelling is ' +
         canonical +
         '.',
+    });
+  }
+
+  for (const [profileKind, marketIds] of Object.entries(metadata?.marketIdsByCategory ?? {}).sort(
+    ([a], [b]) => a.localeCompare(b),
+  )) {
+    add({
+      term: profileKind,
+      kind: 'profile_kind',
+      scope: 'global',
+      domains: [],
+      canonical: profileKind,
+      variants: ['marketIds:' + (Array.isArray(marketIds) ? marketIds.length : 0)],
+      definedIn: 'metadata.marketIdsByCategory (Manager Tools getMarketIdsByCategory)',
+      status: 'canonical',
+      note: 'Manager Tools market/profile filter category. Profile kinds are global labels used by the usersList/profile UI to filter market focus; the live metadata includes Same Game Parlay and Parlay Specials in addition to the classic six.',
     });
   }
 

@@ -1038,7 +1038,7 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
   {
     name: 'manager_tools_contract',
     description:
-      'Read-only verified contract for LinePros Manager Tools (LinePros Live plive.sportswidgets.pro / LinePros Props & SGP ppm.sportswidgets.pro): channel/domain mapping (canonical labels + legacy internal ids), signin/session response schema (ganchrowSessionId, nested kebab-case permissions, partner, FLAVOR, lineSetObfuscated, marketsFilterBySport, tickerUrl, agentName), header seams (frontend bundle has no x-gsid; host requestor sends x-gs-session; MCP rotates x-gs-session/x-pfeed and must never echo x-gsid with a GSID cookie), nested permission path evaluation + 32 admin feature gates, 39-route permission matrix, 21-component inventory, wager/bet ID lookup rules (/^\\d{4,15}$/, > 2147483647 => betGroupId only) with batch digit-length distribution, player/risk signal semantics (fVal/fVal_new, ev/evRisk, marketStyleId, behavior, isSuspectedBot, ipAddress, delay, ticker/real-time, branding, platform-rollup), API versioning layers, and latest static bundle provenance. Optionally evaluates permissionKey/permissionKeys against cached session permissions or classifies wagerId/wagerIds.',
+      'Read-only verified contract for LinePros Manager Tools (LinePros Live plive.sportswidgets.pro / LinePros Props & SGP ppm.sportswidgets.pro): channel/domain mapping (canonical labels + legacy internal ids), signin/session response schema (ganchrowSessionId, nested kebab-case permissions, partner, FLAVOR, lineSetObfuscated, marketsFilterBySport, tickerUrl, agentName), header seams (frontend bundle has no x-gsid; host requestor sends x-gs-session; MCP rotates x-gs-session/x-pfeed and must never echo x-gsid with a GSID cookie), nested permission path evaluation + 32 admin feature gates, 39-route permission matrix, 21-component inventory, wager/bet ID lookup rules (/^\\d{4,15}$/, > 2147483647 => betGroupId only) with batch digit-length distribution, player/risk signal semantics (fVal/fVal_new, ev/evRisk, marketStyleId, behavior, isSuspectedBot, ipAddress, delay, ticker/real-time, branding, platform-rollup), customer management & SLE semantics (usersList profile fields groupName/kind, profile kinds agent|custom|line-type|player, manual groupId playerRatings, groupSle flags enableParlays/blockBetBuilder/sgpLiveBetMaxParlay/maxSpreadTotalParlayRatio/blockEventBeforeStartTime/allowHalftimeOnly, eventCoefficients room + rfc6902 patches), API versioning layers, and latest static bundle provenance. Optionally evaluates permissionKey/permissionKeys against cached session permissions or classifies wagerId/wagerIds.',
     inputSchema: objSchema(
       {
         topic: {
@@ -1053,6 +1053,7 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
             'components',
             'id_lookup',
             'player_signals',
+            'customer_management',
             'versioning',
             'inventory',
             'provenance',

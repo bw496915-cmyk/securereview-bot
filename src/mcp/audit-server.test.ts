@@ -103,6 +103,7 @@ describe('Audit MCP JSON-RPC request handler', () => {
     expect(resources.map((r) => r.uri)).toContain('linepros-manager-tools://contract');
     expect(resources.map((r) => r.uri)).toContain('linepros-manager-tools://routes');
     expect(resources.map((r) => r.uri)).toContain('linepros-manager-tools://player-signals');
+    expect(resources.map((r) => r.uri)).toContain('linepros-manager-tools://customer-management');
 
     const read = await h.handleMessage(
       rpc(22, 'resources/read', { uri: 'linepros-manager-tools://routes' }),

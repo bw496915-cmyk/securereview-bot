@@ -1478,6 +1478,259 @@ export const MANAGER_TOOLS_PLAYER_SIGNAL_CONTRACT: readonly ManagerToolsSignalCo
 ];
 
 /* ------------------------------------------------------------------------- */
+/* Wager type, state, Group SLE and SGP/BetBuilder contracts                */
+/* ------------------------------------------------------------------------- */
+
+export const MANAGER_TOOLS_BET_TYPE_NAMES = {
+  0: 'straight',
+  1: 'parlay',
+  2: 'teaser',
+} as const;
+
+export type ManagerToolsBetTypeCode = keyof typeof MANAGER_TOOLS_BET_TYPE_NAMES;
+export type ManagerToolsBetTypeName =
+  (typeof MANAGER_TOOLS_BET_TYPE_NAMES)[ManagerToolsBetTypeCode];
+
+/** Maps Manager Tools `shared.getBetTypeName(Number(type))` to its exact label. */
+export function getManagerToolsBetTypeName(type: unknown): ManagerToolsBetTypeName {
+  const code: ManagerToolsBetTypeCode = Number(type) === 1 ? 1 : Number(type) === 2 ? 2 : 0;
+  return MANAGER_TOOLS_BET_TYPE_NAMES[code];
+}
+
+export const MANAGER_TOOLS_WAGER_STATE_LIFECYCLE = [
+  { constant: 'BET_STATE_REJECTED', value: -1, label: 'reject', terminal: true },
+  { constant: 'BET_STATE_PROCESSING', value: 0, label: 'processing', terminal: false },
+  { constant: 'BET_STATE_PENDING', value: 1, label: 'pending', terminal: false },
+  { constant: 'BET_STATE_COMPLETE', value: 2, label: 'complete', terminal: true },
+  { constant: 'BET_STATE_ECO', value: 3, label: 'cashout', terminal: true },
+] as const;
+
+export type ManagerToolsWagerStateValue =
+  (typeof MANAGER_TOOLS_WAGER_STATE_LIFECYCLE)[number]['value'];
+
+export function getManagerToolsWagerStateLabel(state: unknown): string {
+  const parsed = Number(state);
+  return (
+    MANAGER_TOOLS_WAGER_STATE_LIFECYCLE.find((entry) => entry.value === parsed)?.label ?? 'unknown'
+  );
+}
+
+export interface ManagerToolsGroupSleFieldContract {
+  readonly field: string;
+  readonly label: string;
+  readonly meaning: string;
+}
+
+/**
+ * Live Group SLE setting labels verified from the current `JsModules-Despxt7p.js`
+ * (generated from the Group SLE grid settings map). These are the fields managers edit
+ * per group/profile; `enableParlays=0` disables parlays and `blockBetBuilder` blocks SGP.
+ */
+export const MANAGER_TOOLS_GROUP_SLE_FIELDS: readonly ManagerToolsGroupSleFieldContract[] = [
+  { field: 'liveDelay', label: 'Delay (secs)', meaning: 'Per-group live bet delay in seconds.' },
+  { field: 'liveEventLimit', label: 'Max Bet By Event', meaning: 'Maximum live stake by event.' },
+  { field: 'liveBetMinStraight', label: 'Min Bet', meaning: 'Minimum straight wager.' },
+  { field: 'liveBetMaxStraight', label: 'Max Bet', meaning: 'Maximum straight wager.' },
+  {
+    field: 'enableParlays',
+    label: 'Enable parlays',
+    meaning: 'Boolean/0-1 switch; 0 disables parlays for the group.',
+  },
+  {
+    field: 'blockBetBuilder',
+    label: 'Block Bet Builder',
+    meaning: 'Boolean switch that blocks Bet Builder / SGP wagers.',
+  },
+  {
+    field: 'parlayOnly',
+    label: 'Parlay on blocked markets',
+    meaning: 'Allow a blocked market only when part of a parlay.',
+  },
+  {
+    field: 'sgpParlayOnly',
+    label: 'Same Game Parlay on blocked markets',
+    meaning: 'Allow a blocked market only when part of an SGP.',
+  },
+  { field: 'liveBetMinParlay', label: 'Min bet parlay', meaning: 'Minimum parlay wager.' },
+  { field: 'liveBetMaxParlay', label: 'Max bet parlay', meaning: 'Maximum parlay wager.' },
+  {
+    field: 'sgpLiveBetMaxParlay',
+    label: 'Max bet same game parlay',
+    meaning: 'Maximum SGP/Bet Builder wager.',
+  },
+  {
+    field: 'maxSpreadTotalParlayRatio',
+    label: 'Max Spread/Total parlay ratio',
+    meaning: 'Correlation-risk cap for spread/total combinations in parlays.',
+  },
+  {
+    field: 'maxAllowedParlayOdd',
+    label: 'Max allowed parlay odds',
+    meaning: 'Maximum combined parlay odds.',
+  },
+  {
+    field: 'maxAllowedParlayWinByEvent',
+    label: 'Max allowed parlay win by event',
+    meaning: 'Maximum parlay win attributed to one event.',
+  },
+  { field: 'maxAllowedWinByEvent', label: 'Max Win By Event', meaning: 'Maximum win by event.' },
+  { field: 'maxAllowedWinByBet', label: 'Max Bet Win', meaning: 'Maximum win by bet.' },
+  {
+    field: 'maxBetsAreRisk',
+    label: 'Use risk rather than volume when enforcing limits',
+    meaning: 'Limit-enforcement basis switch.',
+  },
+  {
+    field: 'sgpLiveBetMaxParlay',
+    label: 'Max bet same game parlay',
+    meaning: 'SGP stake ceiling.',
+  },
+];
+
+/** Profile/market-focus categories observed in Manager Tools `marketIdsByCategory`. */
+export const MANAGER_TOOLS_PROFILE_KINDS = [
+  'Main Lines',
+  'Game Props',
+  'Player Props',
+  'Score Props',
+  'Outrights',
+  'Parlay Specials',
+  'Same Game Parlay',
+  'Empty',
+] as const;
+
+export const MANAGER_TOOLS_SGP_CLASSIFICATION_CONTRACT = {
+  sameProduct: true,
+  evidence: [
+    'Multiple legs on the same eventId/eID in one betGroupId.',
+    'betDetails.lg correlated leg group marker (profile correlatedSgpLegs).',
+    'betDetails.ms marketStyleId, falling back to marketTemplatesById[marketId].marketStyleId.',
+    'marketIdsByCategory["Same Game Parlay"] and ["Parlay Specials"] categories.',
+  ],
+  fields: {
+    marketId: 'betDetails.m',
+    marketStyleId: 'betDetails.ms (fallback marketTemplatesById[marketId].marketStyleId)',
+    correlatedLegGroup: 'betDetails.lg',
+  },
+  caution:
+    'The current Manager Tools bundle has no literal marketTemplateId field; m is the marketId and ms is marketStyleId. marketStyleId is not itself an SGP flag, and the only client special-case is [87,633] figure scaling.',
+} as const;
+
+/* ------------------------------------------------------------------------- */
+/* Customer management, profile/rating & SLE/parlay semantics                */
+/* ------------------------------------------------------------------------- */
+
+export const MANAGER_TOOLS_CUSTOMER_MANAGEMENT_CONTRACT: readonly ManagerToolsSignalContractEntry[] =
+  [
+    {
+      signal: 'Group SLE explicit limit fields',
+      verdict: 'Confirmed in live Group SLE settings map',
+      detail:
+        'The Group SLE grid settings include liveBetMaxStraight, liveBetMinStraight, enableParlays, blockBetBuilder, parlayOnly, sgpParlayOnly, liveBetMaxParlay, sgpLiveBetMaxParlay, maxSpreadTotalParlayRatio, maxAllowedParlayOdd and maxAllowedParlayWinByEvent. enableParlays is a Yes/No switch and blockBetBuilder independently blocks Bet Builder/SGP. The correlation cap is labeled "Max Spread/Total parlay ratio".',
+      evidence: 'JsModules-Despxt7p.js group SLE field label map; group-sle-controller',
+    },
+    {
+      signal: 'shared getBetTypeName and BET_STATE lifecycle',
+      verdict: 'Confirmed',
+      detail:
+        'shared.getBetTypeName maps type 0/default -> straight, 1 -> parlay, 2 -> teaser. Wager states are -1 REJECTED, 0 PROCESSING, 1 PENDING, 2 COMPLETE, 3 ECO (rendered as cashout by getBetValues).',
+      evidence: 'JsModules-Despxt7p.js shared.getBetTypeName + BET_STATE_* constants',
+    },
+    {
+      signal: 'SGP / BetBuilder classification',
+      verdict:
+        'Confirmed as same product; use same-event multi-leg + lg/ms/template tags, not a literal marketTemplateId field',
+      detail:
+        'Bet Builder and Same Game Parlay are the same product. SGP legs share an eventId within one betGroupId; the client also carries betDetails.lg (correlated leg group), betDetails.ms (marketStyleId, falling back to marketTemplatesById[marketId].marketStyleId), and marketIdsByCategory has explicit "Same Game Parlay" and "Parlay Specials" buckets. There is no literal marketTemplateId field in the current bundle. marketStyleId is not by itself an SGP flag.',
+      evidence:
+        'JsModules-Despxt7p.js normalizeBet betDetails {k,sk,d,m,ms}; marketIdsByCategory; no marketTemplateId literal',
+    },
+    {
+      signal: 'users-list-controller / usersList',
+      verdict: 'Confirmed List Players grid; profile fields groupName + kind',
+      detail:
+        'List Players grid calls requestor.getJson("/manager-tools/usersList/") (users-list module) and /manager-tools/agents/index.php?name= for sub-agents; search types Agent Name / Profile / Player Name plus include-subagents. Columns include Player username -> users/find, Agent, Profile (field groupName), Profile kind (field kind), Last Bets -> events/bet-history, Profile edit link using groupId -> users/profiles, and Player Report -> reports/users with filterText=username and filterKind=player.',
+      evidence: 'components/usersList/usersList-*.min.js; usersList.html',
+    },
+    {
+      signal: 'group-sle-controller / groupSle',
+      verdict:
+        'Confirmed group SLE grid + market overrides; "Special Limit Entries" expansion unverified',
+      detail:
+        'group-sle-manager uses requestor GET /manager-tools/groups/ with {group, withSle:true} and POST /manager-tools/groups/ {group, onlySle:true, sle, id}. group-sle-model rows carry sleId, type, {type}Id, periodId, marketId and sportId/leagueId; UI has Add by Sport / Add by League / Add by Event buttons plus market columns and GROUP_SLE_FIELDS context options. The literal phrase "Special Limit" does not occur in any asset; SLE expansion is not stated by the bundle.',
+      evidence: 'components/groupSle/groupSle-*.min.js + groupSle.html; host group-sle-model',
+    },
+    {
+      signal: '/manager-tools/groups/ & /manager-tools/usersList/ via requestor',
+      verdict: 'Confirmed',
+      detail:
+        'group-sle-manager calls requestor.getJson/postJson("/manager-tools/groups/"); users-list calls requestor.getJson("/manager-tools/usersList/") and /manager-tools/agents/index.php; host requestor adds x-gs-session and transport semantics documented in plive-contracts.',
+      evidence: 'gsDefine("group-sle-manager"), gsDefine("users-list") module definitions',
+    },
+    {
+      signal: 'Customer rating & profile assignment',
+      verdict:
+        'Partly confirmed: manual rating exists as separate group/profile rating screen; Sharp/Square/VIP labels rejected',
+      detail:
+        'Player Ratings route /users/player-ratings (gated o && users/user-groups && users/player-ratings, where o is the prematch/flavor guard) uses GET/POST /manager-tools/playerRatings/ with {playerRatings:[{groupId, rating}]} and DELETE /manager-tools/playerRatings/index.php; table columns groupId/groupName/rating; reports grid has hidden playerRating column averaging rating by groupName. Separately, player card save sends POST /manager-tools/users/ {userId, sportGroup, isBlocked, comments, frozenGroup} assigning a group/profile from allGroups kind !== "player"; usePlayerProfile is true when the assigned group kind is "player". Player Report is a row link to reports/users?text=<username>&searchBy=player. No "Sharp" or "VIP" strings occur (0 matches); "Square" appears only in vendor geometry code.',
+      evidence:
+        'main bundle Exn/Dvn playerRatings form; Dsn player card save; usersList Player Report link',
+    },
+    {
+      signal: 'Profile kinds',
+      verdict: 'Correction: actual profile kinds are agent | custom | line-type | player',
+      detail:
+        'Bundle constant Ua = { agent: "agent", custom: "custom", lineType: "line-type", player: "player" } with labels Agent, Custom, Line Type, Player; allGroups filter uses kind !== "player" for assignable shared profiles. "Main Lines", "Game Props", "Player Props", "Score Props", "Outrights" and "Empty" are market categories, not profile kinds: only "Main Lines" is a literal (hardcoded default category with preferred ordering Spread/Total/2 way/3 way/Team 1 total/Team 2 total); categories otherwise come from server metadata marketIdsByCategory. Game Props, Score Props and Outrights have 0 occurrences; Player Props appears only in ungradedExotics copy.',
+      evidence: 'main Psn/Ua; host marketIdsByCategory/simpleMarketNamesWithCategory; string scan',
+    },
+    {
+      signal: 'maxSpreadTotalParlayRatio',
+      verdict: 'Field + label confirmed; enforcement/ratio semantics server-side inference',
+      detail:
+        'GROUP_SLE_FIELDS entry: label "Max Spread/Total parlay ratio", formatter n; groupSle isValidValue accepts !isNaN(e) (numeric). The client only displays/formats/validates the input; it does not enforce correlation ratios. The claim that it limits risk ratio between Spread and Total parlays is inferred from the label and must be verified server-side.',
+      evidence: 'host GROUP_SLE_FIELDS.maxSpreadTotalParlayRatio; groupSle isValidValue',
+    },
+    {
+      signal: 'eventCoefficients / rfc6902 SGP updates',
+      verdict:
+        'Partial: room template + diff patches confirmed; one-leg trigger not client-implemented',
+      detail:
+        'LpDataService (websocket prod wss://pandora.ganchrow.com) defines room template {flavor}.{flow}.{lineset}.eventCoefficients.{eventId}; getProcessedDiffPayload applies rfc6902.applyPatch when isDiff is set and timestamps are monotonic, falling back to cache re-fetch on patch miss/error. liveEvents exposes POST /manager-tools/liveEvents/ {eventId, action:"event-coefficients"}. The client does not itself compute correlations or trigger coefficient diffs from leg selection; that is server-side behavior inferred from the room/patch contract.',
+      evidence:
+        'plive-contracts LpDataService section; liveEvents component event-coefficients action; vendor templates/rfc6902',
+    },
+    {
+      signal: 'enableParlays',
+      verdict: 'Field confirmed in GROUP_SLE_FIELDS; "market template" wording inaccurate',
+      detail:
+        'Boolean 0/1 toggle in GROUP_SLE_FIELDS (label "Enable parlays", formatter d; groupSle isValidValue checks [0,1].includes(+e)). It is an SLE row field on a group profile, where rows target sport/league/event plus period/market columns; it is not a global market-template field. Server enforcement is assumed.',
+      evidence: 'host GROUP_SLE_FIELDS.enableParlays; groupSle isValidValue',
+    },
+    {
+      signal: 'sgpLiveBetMaxParlay',
+      verdict: 'Confirmed SLE field; independent-of-straight-limits claim unproven',
+      detail:
+        'GROUP_SLE_FIELDS entry label "Max bet same game parlay"; groupSle isValidValue requires Number(e) >= 0. The client validates/renders the value only; the server enforces the cap. "Independent of standard straight bet limits" is not statically provable from the client.',
+      evidence: 'host GROUP_SLE_FIELDS.sgpLiveBetMaxParlay; groupSle isValidValue',
+    },
+    {
+      signal: 'blockEventBeforeStartTime / allowHalftimeOnly',
+      verdict:
+        'Correction: blockEventBeforeStartTime is prematch numeric hours; allowHalftimeOnly is SLE boolean',
+      detail:
+        'GROUP_SLE_FIELDS flavor-specific spread: live flavor exposes blockTimeBeforeFinal (secs); non-live/prematch exposes blockEventBeforeStartTime (hours). groupSle isValidValue treats blockEventBeforeStartTime as numeric ((e=+e)||0===e), not a 0/1 toggle. allowHalftimeOnly is a 0/1 boolean (label "Allow halftime only wagers").',
+      evidence: 'host GROUP_SLE_FIELDS flavor spread; groupSle isValidValue',
+    },
+    {
+      signal: 'blockBetBuilder',
+      verdict: 'Confirmed SLE boolean; row granularity broader than sport/league',
+      detail:
+        'GROUP_SLE_FIELDS entry label "Block Bet Builder", formatter d; groupSle isValidValue restricts to [0,1]. SLE grid supports Add by Sport, Add by League, Add by Event plus period/market columns, so rows are not limited to sport/league level. "Instantly disables SGP" and profile-wide effect are server-side assumptions not verifiable from the client.',
+      evidence: 'host GROUP_SLE_FIELDS.blockBetBuilder; groupSle.html add buttons; group-sle-model',
+    },
+  ];
+
+/* ------------------------------------------------------------------------- */
 /* Contract report builder (for MCP tool output)                             */
 /* ------------------------------------------------------------------------- */
 
@@ -1491,6 +1744,7 @@ export const MANAGER_TOOLS_CONTRACT_TOPICS = [
   'components',
   'id_lookup',
   'player_signals',
+  'customer_management',
   'versioning',
   'inventory',
   'provenance',
@@ -1730,6 +1984,21 @@ export function buildManagerToolsContractReport(
         'behavior is market-template metadata (local market-registry behavior 9 = odd/even, not a player fingerprint).',
         'No wager-server literal exists; realtime WebSocket host is wss://pandora.ganchrow.com.',
         'Branding uses common.partner <= 120 -> gs theme class vs linepros; it is a theme switch, not channel naming.',
+      ],
+    };
+  }
+
+  if (include('customer_management')) {
+    report.customerManagement = {
+      entries: MANAGER_TOOLS_CUSTOMER_MANAGEMENT_CONTRACT,
+      corrections: [
+        'Profile kinds in the bundle are agent | custom | line-type | player (labels Agent, Custom, Line Type, Player), not market categories.',
+        'Main Lines is the only hardcoded market category literal; other categories come from server marketIdsByCategory.',
+        'Rating is a manual groupId -> rating table on /users/player-ratings via /manager-tools/playerRatings/; Sharp/Square/VIP labels do not exist in the bundle.',
+        'SLE expansion "Special Limit Entries" is not stated in the bundle; groupSle is a per-group SLE grid with sport/league/event/period/market rows.',
+        'maxSpreadTotalParlayRatio, sgpLiveBetMaxParlay, enableParlays and blockBetBuilder are SLE fields validated/displayed client-side; enforcement is server-side.',
+        'blockEventBeforeStartTime is prematch-only numeric hours (live uses blockTimeBeforeFinal secs); allowHalftimeOnly and blockBetBuilder are 0/1 SLE booleans.',
+        'eventCoefficients room + rfc6902 diff patches are vendor/LpDataService behavior; leg-selection-triggered patch push is server-side inference.',
       ],
     };
   }

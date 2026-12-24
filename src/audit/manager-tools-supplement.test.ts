@@ -7,13 +7,13 @@ import {
   extractBotDelayPolicies,
   extractGroupSettings,
   extractGroupSettingSchemas,
+  extractGroupSleLimits,
   extractPartnerRatingTranches,
   extractPlayerRatings,
   extractReportPeriods,
   extractWarehouseLineSnapshots,
   normalizeManagerToolsSupplement,
 } from './manager-tools-supplement.ts';
-
 describe('manager-tools v2.1-deep supplement normalizers', () => {
   test('extractWarehouseLineSnapshots converts keyed event lines and filters invalid odds', () => {
     const result = extractWarehouseLineSnapshots({
@@ -328,5 +328,35 @@ describe('manager-tools v2.1-deep supplement normalizers', () => {
       playerRatings: 'Not permitted to view player-ratings',
       partnerRatingTranches: 'Not permitted to view rating tranches',
     });
+  });
+  test('extracts Group SLE parlay, Bet Builder and correlation limits', () => {
+    expect(
+      extractGroupSleLimits({
+        enableParlays: 0,
+        blockBetBuilder: '1',
+        sgpLiveBetMaxParlay: '50',
+        maxSpreadTotalParlayRatio: '1.25',
+        liveBetMaxStraight: 100,
+        maxBetsAreRisk: 'true',
+      }),
+    ).toEqual({
+      enableParlays: false,
+      blockBetBuilder: true,
+      sgpLiveBetMaxParlay: 50,
+      maxSpreadTotalParlayRatio: 1.25,
+      liveBetMaxStraight: 100,
+      maxBetsAreRisk: true,
+    });
+
+    const [row] = extractGroupSettings([
+      {
+        id: 12,
+        groupName: 'SHARP',
+        kind: 'player',
+        isSLE: true,
+        settings: { enableParlays: 0, maxSpreadTotalParlayRatio: 2 },
+      },
+    ]);
+    expect(row?.limits).toEqual({ enableParlays: false, maxSpreadTotalParlayRatio: 2 });
   });
 });
