@@ -356,7 +356,7 @@ _None._
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
-| `scripts/aot-compile.test.ts` | 223 | — (total 0) | 0 / 0 | — |
+| `scripts/aot-compile.test.ts` | 224 | — (total 0) | 0 / 0 | — |
 | `scripts/audit-manager-tools-components.ts` | 99 | — (total 0) | 0 / 1 | — |
 | `scripts/bench-profile-json-codec.ts` | 160 | — (total 0) | 0 / 3 | — |
 | `scripts/benchmark-timer.test.ts` | 54 | — (total 0) | 0 / 1 | — |
@@ -373,7 +373,7 @@ _None._
 | `scripts/bun-v1.5-build-options-showcase.test.ts` | 76 | — (total 0) | 0 / 1 | — |
 | `scripts/bun-v1.5-build-options-showcase.ts` | 338 | f:2 · I:1 (total 3) | 1 / 0 | — |
 | `scripts/bun-v1.5-build-showcase.test.ts` | 38 | — (total 0) | 0 / 1 | — |
-| `scripts/bun-v1.5-build-showcase.ts` | 323 | f:2 · I:1 (total 3) | 1 / 0 | — |
+| `scripts/bun-v1.5-build-showcase.ts` | 324 | f:2 · I:1 (total 3) | 1 / 0 | — |
 | `scripts/bun-v1.5-compat-showcase.test.ts` | 22 | — (total 0) | 0 / 1 | — |
 | `scripts/bun-v1.5-compat-showcase.ts` | 163 | f:2 · I:1 (total 3) | 1 / 0 | — |
 | `scripts/bun-v1.5-import-suffixes.test.ts` | 17 | — (total 0) | 0 / 1 | — |

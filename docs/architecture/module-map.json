@@ -3251,7 +3251,7 @@
       "path": "scripts/aot-compile.test.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 223,
+      "lineCount": 224,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -4258,7 +4258,7 @@
       "path": "scripts/bun-v1.5-build-showcase.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 323,
+      "lineCount": 324,
       "isTest": false,
       "exportNames": [
         "BuildShowcaseResult",

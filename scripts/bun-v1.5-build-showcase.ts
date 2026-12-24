@@ -196,6 +196,7 @@ export async function runBuildShowcase(): Promise<BuildShowcaseResult> {
     let withOnLoadSeen = false;
     let virtualModuleLoaded = false;
     let resolvedPath = '';
+    const virtualRoot = join(dir, 'virtual-root');
     const plugin: Bun.BunPlugin = {
       name: 'showcase-resolve',
       setup(build) {
@@ -220,7 +221,7 @@ export async function runBuildShowcase(): Promise<BuildShowcaseResult> {
             loader: 'ts',
             // Virtual modules have no directory on disk: tell imports inside the
             // generated source where they resolve from.
-            resolveDir: '/virtual-root',
+            resolveDir: virtualRoot,
           };
         });
         build.onLoad({ filter: /attr\.json$/ }, ({ with: attributes }) => {
@@ -251,7 +252,7 @@ export async function runBuildShowcase(): Promise<BuildShowcaseResult> {
           "import { virtualValue } from '@virtual';\n" +
           'console.log(value, data.ok, virtualValue);\n',
         '/dep.ts': 'export const value = 1;',
-        '/virtual-root/dep.ts': 'export const virtualDep = 5;',
+        [join(virtualRoot, 'dep.ts')]: 'export const virtualDep = 5;',
       },
       plugins: [plugin],
     });

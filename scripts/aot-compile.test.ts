@@ -58,7 +58,8 @@ describe('Bun v1.5 compile / AOT contracts', () => {
       );
       expect(compile.exitCode).toBe(0);
       const files = await readdir(dir);
-      expect(files).toContain('good-bin');
+      const expectedBin = process.platform === 'win32' ? 'good-bin.exe' : 'good-bin';
+      expect(files).toContain(expectedBin);
       expect(files.some((name) => name.endsWith('.map'))).toBe(true);
       expect(files.some((name) => name.endsWith('.map.js'))).toBe(true);
 
