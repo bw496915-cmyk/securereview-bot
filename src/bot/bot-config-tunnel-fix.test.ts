@@ -10,7 +10,11 @@ import {
   resolveMiniappBaseUrl,
   withApiKeyQuery,
 } from './bot-config-url.ts';
-import { createTunnelSupervisor, shouldAcceptChat } from './tunnel-supervisor.ts';
+import {
+  createTunnelSupervisor,
+  shouldAcceptChat,
+  shouldSkipScheduledRefresh,
+} from './tunnel-supervisor.ts';
 
 const tempDirs: string[] = [];
 
@@ -235,5 +239,60 @@ describe('createTunnelSupervisor', () => {
     await first;
     expect(sup.isReconnecting()).toBe(false);
     expect(currentUrl).toBe('https://slow.example.com');
+  });
+
+  test('failureThreshold ignores transient single failure, resets on healthy tick, and reconnects on consecutive failures', async () => {
+    let currentUrl = 'https://steady.example.com';
+    let healthy = false;
+    let createCalls = 0;
+    const menuCalls: Array<string | null> = [];
+    const sup = createTunnelSupervisor({
+      getCurrentUrl: () => currentUrl,
+      autoTunnel: true,
+      failureThreshold: 2,
+      isHealthy: () => healthy,
+      createTunnel: () => {
+        createCalls += 1;
+        return { url: 'https://replacement.example.com', stop: () => {} };
+      },
+      applyTunnel: (url) => {
+        currentUrl = url;
+      },
+      onMenuButton: (url) => {
+        menuCalls.push(url);
+      },
+    });
+
+    await sup.tick();
+    expect(currentUrl).toBe('https://steady.example.com');
+    expect(createCalls).toBe(0);
+    expect(menuCalls).toEqual([]);
+
+    healthy = true;
+    await sup.tick();
+    expect(currentUrl).toBe('https://steady.example.com');
+    expect(createCalls).toBe(0);
+
+    healthy = false;
+    await sup.tick();
+    expect(currentUrl).toBe('https://steady.example.com');
+    expect(createCalls).toBe(0);
+    expect(menuCalls).toEqual([]);
+
+    await sup.tick();
+    expect(currentUrl).toBe('https://replacement.example.com');
+    expect(createCalls).toBe(1);
+    expect(menuCalls).toEqual([null, 'https://replacement.example.com']);
+  });
+});
+
+describe('shouldSkipScheduledRefresh', () => {
+  test('skips within half the interval unless forced or never succeeded', () => {
+    expect(shouldSkipScheduledRefresh(0, 60_000, 100_000)).toBe(false);
+    expect(shouldSkipScheduledRefresh(100_000, 60_000, 110_000)).toBe(true);
+    expect(shouldSkipScheduledRefresh(100_000, 60_000, 129_999)).toBe(true);
+    expect(shouldSkipScheduledRefresh(100_000, 60_000, 130_000)).toBe(false);
+    expect(shouldSkipScheduledRefresh(100_000, 60_000, 110_000, true)).toBe(false);
+    expect(shouldSkipScheduledRefresh(100_000, 0, 100_001)).toBe(false);
   });
 });

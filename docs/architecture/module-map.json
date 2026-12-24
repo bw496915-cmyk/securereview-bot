@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 6485182
+        "bytes": 6490270
       }
     },
     "metafileEdgeSummary": {
@@ -29,8 +29,8 @@
     "modules": 389,
     "sourceModules": 237,
     "testModules": 152,
-    "totalExportedSymbols": 2305,
-    "localFunctions": 942,
+    "totalExportedSymbols": 2306,
+    "localFunctions": 943,
     "classes": 14,
     "interfaces": 597,
     "typeAliases": 195,
@@ -2857,7 +2857,7 @@
       "path": "bot-cli.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 1210,
+      "lineCount": 1265,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
@@ -2896,7 +2896,7 @@
       "fanIn": 0,
       "fanOut": 24,
       "brandingSymbols": [],
-      "bundledBytes": 34706,
+      "bundledBytes": 35913,
       "metafileStaticDeps": [
         "src/audit/config",
         "src/audit/customer-audit",
@@ -19256,7 +19256,7 @@
       "path": "src/bot/bot-config-tunnel-fix.test.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 240,
+      "lineCount": 299,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -22592,14 +22592,15 @@
       "path": "src/bot/tunnel-supervisor.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 99,
+      "lineCount": 129,
       "isTest": false,
       "exportNames": [
         "TunnelHandle",
         "TunnelSupervisor",
         "TunnelSupervisorDeps",
         "createTunnelSupervisor",
-        "shouldAcceptChat"
+        "shouldAcceptChat",
+        "shouldSkipScheduledRefresh"
       ],
       "symbols": [
         {
@@ -22626,6 +22627,11 @@
           "name": "shouldAcceptChat",
           "kind": "function",
           "isTypeOnly": false
+        },
+        {
+          "name": "shouldSkipScheduledRefresh",
+          "kind": "function",
+          "isTypeOnly": false
         }
       ],
       "starReExports": [],
@@ -22635,7 +22641,7 @@
       "fanIn": 2,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 1965,
+      "bundledBytes": 2711,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -25858,7 +25864,7 @@
       "path": "src/mcp/client.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1078,
+      "lineCount": 1091,
       "isTest": false,
       "exportNames": [
         "CloudflareDocChunk",
@@ -26171,7 +26177,7 @@
       "brandingSymbols": [
         "readDeepWikiContents"
       ],
-      "bundledBytes": 72798,
+      "bundledBytes": 73746,
       "metafileStaticDeps": [
         "src/core/coerce",
         "src/mcp/registry",
@@ -26184,7 +26190,7 @@
       "path": "src/mcp/cloudflare-audit.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1047,
+      "lineCount": 1052,
       "isTest": false,
       "exportNames": [
         "AnalyzeConnectionsInput",
@@ -26349,7 +26355,7 @@
       "fanIn": 7,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 97530,
+      "bundledBytes": 98091,
       "metafileStaticDeps": [
         "src/core/coerce",
         "src/mcp/client",
@@ -26524,7 +26530,7 @@
       "path": "src/mcp/manager-tools-session.test.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 693,
+      "lineCount": 725,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -26554,7 +26560,7 @@
       "path": "src/mcp/manager-tools-session.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1217,
+      "lineCount": 1234,
       "isTest": false,
       "exportNames": [
         "CheckSessionResult",
@@ -26697,7 +26703,7 @@
       "fanIn": 7,
       "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 99216,
+      "bundledBytes": 100842,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/audit/ganchrow-flavors",
@@ -26713,7 +26719,7 @@
       "path": "src/mcp/mcp-integrations.test.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1317,
+      "lineCount": 1360,
       "isTest": true,
       "exportNames": [],
       "symbols": [],

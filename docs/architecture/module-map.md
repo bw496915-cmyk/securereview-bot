@@ -9,8 +9,8 @@
 | Metric | Value |
 | --- | --- |
 | Modules scanned | 389 (237 source, 152 test) |
-| Exported symbols (incl. re-exports) | 2305 |
-| Local exported functions / classes | 942 functions · 14 classes |
+| Exported symbols (incl. re-exports) | 2306 |
+| Local exported functions / classes | 943 functions · 14 classes |
 | Exported interfaces / type aliases / consts | 597 · 195 · 242 |
 | Nominal branded types (Brand<T, Tag>) | 19 |
 | Visual branding / palette symbols | 21 |
@@ -466,7 +466,7 @@ _None._
 | `src/bot/audit-handlers.ts` | 3377 | f:2 · K:3 · R:6 (total 11) | 19 / 19 | — |
 | `src/bot/audit-telegram.ts` | 4 | R:3 (total 3) | 4 / 2 | — |
 | `src/bot/audit-workspace.ts` | 198 | f:1 · C:1 · I:2 · T:1 (total 5) | 2 / 4 | — |
-| `src/bot/bot-config-tunnel-fix.test.ts` | 240 | — (total 0) | 0 / 2 | — |
+| `src/bot/bot-config-tunnel-fix.test.ts` | 299 | — (total 0) | 0 / 2 | — |
 | `src/bot/bot-config-url.ts` | 96 | f:5 · I:1 (total 6) | 4 / 0 | — |
 | `src/bot/bot-types.ts` | 44 | I:2 · R:3 (total 5) | 0 / 0 | — |
 | `src/bot/bot-ui.ts` | 89 | f:8 · I:3 · T:1 (total 12) | 9 / 2 | `startKeyboard` |
@@ -508,7 +508,7 @@ _None._
 | `src/bot/telegram-transport.ts` | 154 | f:1 · C:2 · R:4 (total 7) | 6 / 0 | — |
 | `src/bot/telegram-types.ts` | 102 | I:9 · T:1 (total 10) | 0 / 0 | — |
 | `src/bot/telegram.ts` | 70 | f:1 · I:2 · R:10 (total 13) | 1 / 2 | — |
-| `src/bot/tunnel-supervisor.ts` | 99 | f:2 · I:3 (total 5) | 2 / 0 | — |
+| `src/bot/tunnel-supervisor.ts` | 129 | f:3 · I:3 (total 6) | 2 / 0 | — |
 | `src/bot/winner-breakdowns.test.ts` | 550 | — (total 0) | 0 / 7 | — |
 
 ### `bot-runtime-store` (9 modules)
@@ -542,7 +542,7 @@ _None._
 | `audit-mcp-server.ts` | 16 | — (total 0) | 0 / 2 | — |
 | `audit-tools-cli.ts` | 125 | f:2 · I:1 (total 3) | 1 / 3 | — |
 | `bin/securereview.ts` | 56 | f:1 (total 1) | 0 / 1 | — |
-| `bot-cli.ts` | 1210 | — (total 0) | 0 / 24 | — |
+| `bot-cli.ts` | 1265 | — (total 0) | 0 / 24 | — |
 | `bot.ts` | 14 | — (total 0) | 0 / 3 | — |
 | `env.d.ts` | 110 | — (total 0) | 0 / 0 | — |
 | `index.test.ts` | 26 | — (total 0) | 0 / 1 | — |
@@ -623,13 +623,13 @@ _None._
 | `src/mcp/audit-server.test.ts` | 404 | — (total 0) | 0 / 3 | — |
 | `src/mcp/audit-server.ts` | 382 | f:3 · I:2 · K:3 (total 8) | 3 / 6 | `startAuditMcpStdioServer` |
 | `src/mcp/cli.ts` | 588 | f:2 · I:1 (total 3) | 5 / 4 | — |
-| `src/mcp/client.ts` | 1078 | f:34 · I:9 · T:3 · K:1 · R:2 (total 49) | 11 / 3 | `readDeepWikiContents` |
-| `src/mcp/cloudflare-audit.ts` | 1047 | f:10 · I:10 · T:1 · K:3 (total 24) | 7 / 3 | — |
+| `src/mcp/client.ts` | 1091 | f:34 · I:9 · T:3 · K:1 · R:2 (total 49) | 11 / 3 | `readDeepWikiContents` |
+| `src/mcp/cloudflare-audit.ts` | 1052 | f:10 · I:10 · T:1 · K:3 (total 24) | 7 / 3 | — |
 | `src/mcp/codemode.test.ts` | 332 | — (total 0) | 0 / 3 | — |
 | `src/mcp/codemode.ts` | 946 | f:7 · I:5 · T:3 · K:2 (total 17) | 2 / 4 | — |
-| `src/mcp/manager-tools-session.test.ts` | 693 | — (total 0) | 0 / 1 | — |
-| `src/mcp/manager-tools-session.ts` | 1217 | f:15 · I:4 · T:1 (total 20) | 7 / 6 | — |
-| `src/mcp/mcp-integrations.test.ts` | 1317 | — (total 0) | 0 / 4 | — |
+| `src/mcp/manager-tools-session.test.ts` | 725 | — (total 0) | 0 / 1 | — |
+| `src/mcp/manager-tools-session.ts` | 1234 | f:15 · I:4 · T:1 (total 20) | 7 / 6 | — |
+| `src/mcp/mcp-integrations.test.ts` | 1360 | — (total 0) | 0 / 4 | — |
 | `src/mcp/mcp.test.ts` | 1466 | — (total 0) | 0 / 4 | — |
 | `src/mcp/registry.ts` | 611 | f:7 · K:1 (total 8) | 8 / 2 | — |
 | `src/mcp/stdio-command.test.ts` | 55 | — (total 0) | 0 / 1 | — |

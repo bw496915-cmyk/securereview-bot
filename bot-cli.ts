@@ -56,7 +56,11 @@ import {
   loadWatchlist,
   saveWatchlist,
 } from './src/bot/store.ts';
-import { createTunnelSupervisor, shouldAcceptChat } from './src/bot/tunnel-supervisor.ts';
+import {
+  createTunnelSupervisor,
+  shouldAcceptChat,
+  shouldSkipScheduledRefresh,
+} from './src/bot/tunnel-supervisor.ts';
 import { broadcastMiniAppEvent, startMiniAppServer } from './src/bot/webapp.ts';
 import { resolveAuditPaths } from './src/core/audit-paths.ts';
 import { installCrashGuard, safeHandler } from './src/core/crash-guard.ts';
@@ -216,20 +220,24 @@ async function startNativeCloudflareTunnel(
       });
       const scanStream = async (stream: ReadableStream<Uint8Array> | null): Promise<void> => {
         if (!stream) return;
-        const reader = stream.getReader();
-        const decoder = new TextDecoder();
-        let buf = '';
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buf += decoder.decode(value, { stream: true });
-          const match = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/i.exec(buf);
-          if (match && !settled) {
-            settled = true;
-            clearTimeout(timer);
-            resolveUrl(match[0]);
+        try {
+          const reader = stream.getReader();
+          const decoder = new TextDecoder();
+          let buf = '';
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buf += decoder.decode(value, { stream: true });
+            const match = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/i.exec(buf);
+            if (match && !settled) {
+              settled = true;
+              clearTimeout(timer);
+              resolveUrl(match[0]);
+            }
+            if (buf.length > 8192) buf = buf.slice(-2048);
           }
-          if (buf.length > 8192) buf = buf.slice(-2048);
+        } catch {
+          // Ignore stream close errors on tunnel shutdown
         }
       };
       void scanStream(proc.stderr);
@@ -250,6 +258,9 @@ async function startNativeCloudflareTunnel(
   }
 }
 
+const NATIVE_CLOUDFLARE_COOLDOWN_MS = 30 * 60_000;
+let nativeCloudflareCooldownUntilMs = 0;
+
 async function startMiniAppTunnel(
   localPort: number,
   apiKey?: string,
@@ -263,10 +274,17 @@ async function startMiniAppTunnel(
     );
     return startNativeCloudflareTunnel(localPort, apiKey);
   }
+  if (Date.now() < nativeCloudflareCooldownUntilMs) {
+    return startSshTunnel(localPort, apiKey);
+  }
   const native = await startNativeCloudflareTunnel(localPort, apiKey);
-  if (native) return native;
+  if (native) {
+    nativeCloudflareCooldownUntilMs = 0;
+    return native;
+  }
+  nativeCloudflareCooldownUntilMs = Date.now() + NATIVE_CLOUDFLARE_COOLDOWN_MS;
   console.error(
-    'Native Cloudflare Quick Tunnel unreachable (check cloudflared version — installed versions pre-2025 fail trycloudflare.com DNS provisioning); falling back to SSH localhost.run tunnel',
+    'Native Cloudflare Quick Tunnel unreachable (check cloudflared version — installed versions pre-2025 fail trycloudflare.com DNS provisioning); falling back to SSH localhost.run tunnel for 30m',
   );
   return startSshTunnel(localPort, apiKey);
 }
@@ -337,6 +355,7 @@ async function main(): Promise<void> {
   const f402Dir = auditPaths.fantasy402Dir;
   const f402BridgeUrl = process.env.FANTASY402_BRIDGE_URL?.trim() || undefined;
   const f402RefreshMs = Number(process.env.FANTASY402_REFRESH_MS ?? 60_000);
+  const customerAuditRefreshMs = Number(process.env.CUSTOMER_AUDIT_REFRESH_MS ?? 600_000);
   const watchlistPath =
     process.env.BOT_WATCHLIST_PATH?.trim() ||
     join(import.meta.dirname, 'data', 'bot-watchlist.json');
@@ -378,7 +397,9 @@ async function main(): Promise<void> {
   let auditRunning = false;
   let broadcastAuditEvent: ((payload: Record<string, unknown>) => void) | null = null;
   let f402Refreshing = false;
+  let lastF402RefreshOkMs = 0;
   let customerAuditRefreshing = false;
+  let lastCustomerAuditRefreshOkMs = 0;
   let connectionAuditRunning = false;
   const initialCaCaches = await loadCustomerAuditCaches(f402Dir).catch(() => ({
     customerPatterns: null,
@@ -437,8 +458,18 @@ async function main(): Promise<void> {
     };
   };
 
-  const refreshFantasy402Live = async (): Promise<boolean> => {
-    if (f402Refreshing) return false;
+  const refreshFantasy402Live = async (opts: { force?: boolean } = {}): Promise<boolean> => {
+    if (
+      f402Refreshing ||
+      shouldSkipScheduledRefresh(
+        lastF402RefreshOkMs,
+        f402RefreshMs,
+        Date.now(),
+        Boolean(opts.force),
+      )
+    ) {
+      return false;
+    }
     f402Refreshing = true;
     try {
       const bundle = await fetchFantasy402Bundle({ baseUrl: f402BridgeUrl, timeoutMs: 12_000 });
@@ -446,33 +477,47 @@ async function main(): Promise<void> {
       const report = buildFantasy402Report(bundle, peerContextFromStore());
       applyFantasy402Report(store, report);
       await writeFantasy402Outputs(outDir, report);
-      try {
-        const caReport = rebuildCustomerAuditSyncFromCache(
-          store,
-          customerPatternsCache,
-          wagersByStateCache,
-        );
-        await writeCustomerAuditOutputs(outDir, caReport);
-      } catch (caErr) {
-        console.error(
-          'Customer audit rebuild after F402 refresh failed:',
-          caErr instanceof Error ? caErr.message : caErr,
-        );
+      if (!customerAuditRefreshing) {
+        try {
+          const caReport = rebuildCustomerAuditSyncFromCache(
+            store,
+            customerPatternsCache,
+            wagersByStateCache,
+          );
+          await writeCustomerAuditOutputs(outDir, caReport);
+        } catch (caErr) {
+          console.error(
+            'Customer audit rebuild after F402 refresh failed:',
+            caErr instanceof Error ? caErr.message : caErr,
+          );
+        }
       }
+      lastF402RefreshOkMs = Date.now();
       return true;
     } finally {
       f402Refreshing = false;
     }
   };
 
-  const refreshCustomerAuditLive = async (): Promise<boolean> => {
-    if (customerAuditRefreshing) return false;
+  const refreshCustomerAuditLive = async (opts: { force?: boolean } = {}): Promise<boolean> => {
+    if (
+      customerAuditRefreshing ||
+      shouldSkipScheduledRefresh(
+        lastCustomerAuditRefreshOkMs,
+        customerAuditRefreshMs,
+        Date.now(),
+        Boolean(opts.force),
+      )
+    ) {
+      return false;
+    }
     customerAuditRefreshing = true;
     try {
       await refreshCustomerAuditFromMcp(store, f402Dir, outDir);
       const fresh = await loadCustomerAuditCaches(f402Dir);
       customerPatternsCache = fresh.customerPatterns;
       wagersByStateCache = fresh.wagersByState;
+      lastCustomerAuditRefreshOkMs = Date.now();
       return true;
     } finally {
       customerAuditRefreshing = false;
@@ -544,10 +589,10 @@ async function main(): Promise<void> {
       return watchlist;
     },
     runAuditAndReload,
-    refreshFantasy402: refreshFantasy402Live,
+    refreshFantasy402: () => refreshFantasy402Live({ force: true }),
     refreshCustomerAudit: async () => {
       try {
-        return await refreshCustomerAuditLive();
+        return await refreshCustomerAuditLive({ force: true });
       } catch (err) {
         console.error(
           'Mini App customer audit refresh failed:',
@@ -612,6 +657,7 @@ async function main(): Promise<void> {
   const tunnelSupervisor = createTunnelSupervisor({
     getCurrentUrl: () => miniAppUrl,
     autoTunnel,
+    failureThreshold: 2,
     isHealthy: (url) => isTunnelHealthy(url, miniAppApiKey),
     createTunnel: () => startMiniAppTunnel(server.port ?? miniAppPort, miniAppApiKey),
     applyTunnel: (url, stop) => {
@@ -636,7 +682,8 @@ async function main(): Promise<void> {
           : `${msg} ${err instanceof Error ? err.message : JSON.stringify(err)}`,
       ),
   });
-  tunnelSupervisor.start(120_000);
+  const stopTunnelSupervisor = tunnelSupervisor.start(120_000);
+  registerShutdown(stopTunnelSupervisor);
 
   if (f402RefreshMs > 0) {
     void refreshFantasy402Live().catch((err) => {
@@ -656,9 +703,11 @@ async function main(): Promise<void> {
       ),
     );
     f402Job.unref();
+    registerShutdown(() => {
+      f402Job.stop();
+    });
   }
 
-  const customerAuditRefreshMs = Number(process.env.CUSTOMER_AUDIT_REFRESH_MS ?? 600_000);
   if (customerAuditRefreshMs > 0) {
     void refreshCustomerAuditLive().catch((err) => {
       console.error(
@@ -678,6 +727,9 @@ async function main(): Promise<void> {
       ),
     );
     caJob.unref();
+    registerShutdown(() => {
+      caJob.stop();
+    });
   }
 
   if (autoRefreshMs > 0) {
@@ -721,6 +773,9 @@ async function main(): Promise<void> {
       ),
     );
     autoAuditJob.unref();
+    registerShutdown(() => {
+      autoAuditJob.stop();
+    });
   }
 
   console.log(
@@ -947,7 +1002,7 @@ async function main(): Promise<void> {
         return;
       }
       try {
-        await refreshFantasy402Live();
+        await refreshFantasy402Live({ force: true });
         const updated = routeBotMessage(
           '/fantasy402',
           store,
@@ -977,7 +1032,7 @@ async function main(): Promise<void> {
         return;
       }
       try {
-        await refreshCustomerAuditLive();
+        await refreshCustomerAuditLive({ force: true });
         const updated = routeBotMessage(
           '/customers',
           store,

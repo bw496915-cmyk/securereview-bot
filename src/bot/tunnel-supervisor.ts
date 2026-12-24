@@ -20,6 +20,8 @@ export interface TunnelSupervisorDeps {
   applyTunnel: (url: string, stop: (() => void) | null) => void;
   /** Called with null to switch the menu to commands, or a URL for web_app. */
   onMenuButton: (url: string | null) => Promise<void> | void;
+  /** Consecutive failed health checks required before tearing down the current tunnel (default 1). */
+  failureThreshold?: number;
   onLog?: (message: string) => void;
   onError?: (message: string, error?: unknown) => void;
 }
@@ -30,8 +32,23 @@ export interface TunnelSupervisor {
   start: (intervalMs: number) => () => void;
 }
 
+/** Returns true when a non-forced scheduled refresh ran successfully within half the interval. */
+export function shouldSkipScheduledRefresh(
+  lastSuccessMs: number,
+  intervalMs: number,
+  nowMs = Date.now(),
+  force = false,
+): boolean {
+  if (force || lastSuccessMs <= 0 || !Number.isFinite(intervalMs) || intervalMs <= 0) {
+    return false;
+  }
+  const cooldownMs = Math.floor(intervalMs * 0.5);
+  return nowMs - lastSuccessMs < cooldownMs;
+}
+
 export function createTunnelSupervisor(deps: TunnelSupervisorDeps): TunnelSupervisor {
   let reconnecting = false;
+  let consecutiveFailures = 0;
 
   async function tick(): Promise<void> {
     if (reconnecting) return;
@@ -46,7 +63,20 @@ export function createTunnelSupervisor(deps: TunnelSupervisorDeps): TunnelSuperv
           deps.onError?.('Mini App tunnel health check threw:', err);
           healthy = false;
         }
-        if (healthy) return;
+        if (healthy) {
+          consecutiveFailures = 0;
+          return;
+        }
+
+        consecutiveFailures += 1;
+        const threshold = Math.max(1, Math.trunc(deps.failureThreshold ?? 1));
+        if (consecutiveFailures < threshold) {
+          deps.onError?.(
+            `Mini App tunnel health check failed (${consecutiveFailures}/${threshold}); keeping current tunnel: ${current}`,
+          );
+          return;
+        }
+        consecutiveFailures = 0;
 
         deps.onError?.(`Mini App tunnel unhealthy; switching menu to commands: ${current}`);
         try {
