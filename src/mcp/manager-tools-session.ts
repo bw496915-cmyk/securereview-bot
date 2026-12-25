@@ -12,6 +12,8 @@ import {
 import { aggregateSlices } from '../audit/slice-analytics.ts';
 import type { AuditBotStore } from '../bot/store.ts';
 import { getOrBuildStoreProfilingDataset } from '../bot/store.ts';
+import { parseRetryAfterMs } from '../core/api-rate-limit.ts';
+import { buildRemoteTlsFetchOptions } from '../core/remote-url.ts';
 import type { McpEnv } from './types.ts';
 
 export type ManagerToolsDomain = 'gslive' | 'gsbuilder';
@@ -513,8 +515,23 @@ export async function signInManagerTools(
     timeoutMs?: number;
     failureCooldownMs?: number;
     force?: boolean;
+    signal?: AbortSignal;
   } = {},
 ): Promise<SignInResult> {
+  if (options.signal?.aborted) {
+    return {
+      domain,
+      ok: false,
+      httpStatus: null,
+      hasCookie: false,
+      hasSessionId: false,
+      flavor: null,
+      accountRole: null,
+      tickerUrl: null,
+      updatedAt: null,
+      error: 'Aborted',
+    };
+  }
   const env = options.env ?? process.env;
   const status = getManagerToolsAuthStatus(domain, env);
   const flightKey = `${domain}:${status.origin}:${resolveManagerToolsSessionFile(env)}`;
@@ -541,10 +558,18 @@ export async function signInManagerTools(
     }
   }
 
-  const recordFailure = (error: string, httpStatus: number | null): SignInResult => {
-    if (cooldownMs > 0) {
+  const recordFailure = (
+    error: string,
+    httpStatus: number | null,
+    overrideCooldownMs?: number,
+  ): SignInResult => {
+    const effectiveCooldownMs =
+      overrideCooldownMs !== undefined
+        ? Math.max(cooldownMs, Math.floor(overrideCooldownMs))
+        : cooldownMs;
+    if (effectiveCooldownMs > 0) {
       failedSignInCooldowns.set(flightKey, {
-        untilMs: Date.now() + cooldownMs,
+        untilMs: Date.now() + effectiveCooldownMs,
         error,
         httpStatus,
       });
@@ -586,6 +611,11 @@ export async function signInManagerTools(
     const fetchImpl = options.fetch ?? fetch;
     const signinUrl = `${status.origin}${GANCHROW_DOMAINS[domain].signinPath}`;
     try {
+      const timeoutSignal = AbortSignal.timeout(options.timeoutMs ?? 12_000);
+      const requestSignal =
+        options.signal && typeof AbortSignal.any === 'function'
+          ? AbortSignal.any([options.signal, timeoutSignal])
+          : (options.signal ?? timeoutSignal);
       const res = await fetchImpl(signinUrl, {
         method: 'POST',
         headers: {
@@ -597,8 +627,20 @@ export async function signInManagerTools(
           password: creds.password,
         }),
         redirect: 'manual',
-        signal: AbortSignal.timeout(options.timeoutMs ?? 12_000),
+        signal: requestSignal,
+        ...buildRemoteTlsFetchOptions(signinUrl),
       });
+      if (res.status === 429) {
+        const retryAfterMs = parseRetryAfterMs(res.headers.get('retry-after'));
+        await res.text().catch(() => '');
+        const retryNote =
+          retryAfterMs !== null ? ` (Retry-After: ${Math.ceil(retryAfterMs / 1000)}s)` : '';
+        return recordFailure(
+          `Rate limited (HTTP 429) during sign-in on ${status.host}${retryNote}.`,
+          429,
+          retryAfterMs ?? 300_000,
+        );
+      }
       const text = await res.text().catch(() => '');
       let parsed: unknown = null;
       try {
@@ -763,6 +805,7 @@ export async function checkManagerToolsSession(
       body: JSON.stringify({ checkSession: true }),
       redirect: 'manual',
       signal: AbortSignal.timeout(options.timeoutMs ?? 10_000),
+      ...buildRemoteTlsFetchOptions(signinUrl),
     });
     const text = await res.text().catch(() => '');
     let parsed: unknown = null;
@@ -1031,6 +1074,7 @@ export async function fetchManagerToolsJson(
         env,
         fetch: fetchImpl,
         timeoutMs: options.timeoutMs,
+        signal: options.signal,
       });
       if (!signIn.ok) {
         return {
@@ -1076,6 +1120,7 @@ export async function fetchManagerToolsJson(
         ...(serializedBody !== undefined ? { body: serializedBody } : {}),
         redirect: 'manual',
         signal: requestSignal,
+        ...buildRemoteTlsFetchOptions(url),
       });
       const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
       if (res.status === 403) {
@@ -1134,6 +1179,7 @@ export async function fetchManagerToolsJson(
             env,
             fetch: fetchImpl,
             timeoutMs: options.timeoutMs,
+            signal: options.signal,
           });
           if (signIn.ok) return attempt(false, true, true, triedEnvCookie);
           refreshError = signIn.error;
@@ -1165,6 +1211,7 @@ export async function fetchManagerToolsJson(
             env,
             fetch: fetchImpl,
             timeoutMs: options.timeoutMs,
+            signal: options.signal,
           });
           if (signIn.ok) return attempt(false, true, true, triedEnvCookie);
           refreshError = signIn.error;

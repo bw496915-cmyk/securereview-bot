@@ -3,6 +3,7 @@ import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { createCooldownGate, UpstreamRateLimitError } from './api-rate-limit.ts';
 import {
   createTrackedCronRegistry,
   type CronJobLedgerEntry,
@@ -128,6 +129,58 @@ describe('createTrackedCronRegistry', () => {
     expect(afterRecovery.consecutiveFailures).toBe(0);
     expect(afterRecovery.lastError).toBeNull();
     expect(afterRecovery.lastErrorAt).not.toBeNull();
+  });
+
+  test('records coolingDownUntil and cumulative rateLimitedCount across 429, degraded success, and recovery', async () => {
+    let currentMs = Date.parse('2026-12-24T12:00:00.000Z');
+    const registry = createTrackedCronRegistry({
+      now: () => new Date(currentMs).toISOString(),
+    });
+    const gate = createCooldownGate({
+      baseFailureMs: 60_000,
+      minRateLimitMs: 300_000,
+      maxCooldownMs: 600_000,
+    });
+
+    let mode: '429' | 'degraded' | 'ok' = '429';
+    const run = registry.register(
+      'cron:f402',
+      '*/5 * * * *',
+      () => {
+        if (mode === '429') {
+          gate.recordRateLimit(420_000, 'http_429', currentMs);
+          return Promise.reject(new UpstreamRateLimitError('/api/live-wagers', 420_000));
+        }
+        if (mode === 'degraded') {
+          gate.recordFailure('transport_unavailable', currentMs, 300_000);
+          return Promise.resolve();
+        }
+        gate.recordSuccess();
+        return Promise.resolve();
+      },
+      { cooldownGate: gate },
+    );
+
+    await run();
+    let entry = registry.snapshot()[0]!;
+    expect(entry.rateLimitedCount).toBe(1);
+    expect(entry.coolingDownUntil).toBe(new Date(currentMs + 420_000).toISOString());
+
+    // Degraded task resolves without throwing, yet coolingDownUntil still reflects active gate.
+    currentMs += 600_000;
+    mode = 'degraded';
+    await run();
+    entry = registry.snapshot()[0]!;
+    expect(entry.rateLimitedCount).toBe(1);
+    expect(entry.coolingDownUntil).toBe(new Date(currentMs + 300_000).toISOString());
+
+    // Recovery clears coolingDownUntil while keeping cumulative rateLimitedCount.
+    currentMs += 400_000;
+    mode = 'ok';
+    await run();
+    entry = registry.snapshot()[0]!;
+    expect(entry.rateLimitedCount).toBe(1);
+    expect(entry.coolingDownUntil).toBeNull();
   });
 
   test('preserves registration order across multiple jobs', () => {

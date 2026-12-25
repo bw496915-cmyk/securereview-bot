@@ -14,11 +14,11 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 6536996
+        "bytes": 6562235
       }
     },
     "metafileEdgeSummary": {
-      "staticCount": 486,
+      "staticCount": 493,
       "dynamicCount": 0,
       "bundlerOnlyCount": 0,
       "bundlerOnlySample": []
@@ -26,15 +26,15 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 391,
-    "sourceModules": 238,
-    "testModules": 153,
-    "totalExportedSymbols": 2324,
-    "localFunctions": 951,
+    "modules": 393,
+    "sourceModules": 239,
+    "testModules": 154,
+    "totalExportedSymbols": 2338,
+    "localFunctions": 960,
     "classes": 15,
-    "interfaces": 605,
-    "typeAliases": 196,
-    "constExports": 242,
+    "interfaces": 608,
+    "typeAliases": 197,
+    "constExports": 243,
     "brandedTypes": 19,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 0,
@@ -2857,7 +2857,7 @@
       "path": "bot-cli.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 1350,
+      "lineCount": 1354,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
@@ -2886,6 +2886,7 @@
         "src/core/audit-paths",
         "src/core/crash-guard",
         "src/core/cron-scheduler",
+        "src/core/remote-url",
         "src/core/route-contracts",
         "src/core/runtime-telemetry",
         "src/mcp/cloudflare-audit"
@@ -2896,9 +2897,9 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 26,
+      "fanOut": 27,
       "brandingSymbols": [],
-      "bundledBytes": 38645,
+      "bundledBytes": 38773,
       "metafileStaticDeps": [
         "src/audit/config",
         "src/audit/customer-audit",
@@ -2923,6 +2924,7 @@
         "src/core/audit-paths",
         "src/core/crash-guard",
         "src/core/cron-scheduler",
+        "src/core/remote-url",
         "src/core/route-contracts",
         "src/core/runtime-telemetry",
         "src/mcp/cloudflare-audit"
@@ -10600,7 +10602,7 @@
       "path": "src/audit/fantasy402.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 539,
+      "lineCount": 591,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -10609,7 +10611,8 @@
         "src/audit/config",
         "src/audit/domains",
         "src/audit/fantasy402",
-        "src/core/api-rate-limit"
+        "src/core/api-rate-limit",
+        "src/core/remote-url"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -10619,7 +10622,7 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 4,
+      "fanOut": 5,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -10630,7 +10633,7 @@
       "path": "src/audit/fantasy402.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1449,
+      "lineCount": 1493,
       "isTest": false,
       "exportNames": [
         "CROSS_DOMAIN_CONNECTION_COLUMNS",
@@ -10823,7 +10826,8 @@
         "src/audit/domains",
         "src/audit/math",
         "src/core/api-rate-limit",
-        "src/core/coerce"
+        "src/core/coerce",
+        "src/core/remote-url"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -10832,16 +10836,17 @@
         "node:path"
       ],
       "fanIn": 15,
-      "fanOut": 6,
+      "fanOut": 7,
       "brandingSymbols": [],
-      "bundledBytes": 119043,
+      "bundledBytes": 121809,
       "metafileStaticDeps": [
         "src/audit/atomic-write",
         "src/audit/csv",
         "src/audit/domains",
         "src/audit/math",
         "src/core/api-rate-limit",
-        "src/core/coerce"
+        "src/core/coerce",
+        "src/core/remote-url"
       ],
       "metafileDynamicDeps": []
     },
@@ -22344,7 +22349,7 @@
       "path": "src/bot/telegram-transport.test.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 154,
+      "lineCount": 158,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -22357,6 +22362,7 @@
         "src/bot/commands",
         "src/bot/telegram-client",
         "src/bot/telegram-transport",
+        "src/core/remote-url",
         "src/test-support/test-store"
       ],
       "dynamicLocalImports": [],
@@ -22367,7 +22373,7 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 8,
+      "fanOut": 9,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -22378,7 +22384,7 @@
       "path": "src/bot/telegram-transport.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 170,
+      "lineCount": 181,
       "isTest": false,
       "exportNames": [
         "TelegramApiError",
@@ -22427,14 +22433,18 @@
         }
       ],
       "starReExports": [],
-      "localImports": [],
+      "localImports": [
+        "src/core/remote-url"
+      ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 7,
-      "fanOut": 0,
+      "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 4265,
-      "metafileStaticDeps": [],
+      "bundledBytes": 4560,
+      "metafileStaticDeps": [
+        "src/core/remote-url"
+      ],
       "metafileDynamicDeps": []
     },
     {
@@ -22975,7 +22985,7 @@
       "path": "src/cli/data.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 894,
+      "lineCount": 905,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -23002,7 +23012,7 @@
       "path": "src/cli/data.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 967,
+      "lineCount": 1021,
       "isTest": false,
       "exportNames": [
         "CliPaths",
@@ -23139,6 +23149,7 @@
         "scripts/refresh-audit-snapshot",
         "src/audit/live-coverage",
         "src/audit/source-coverage",
+        "src/core/api-rate-limit",
         "src/core/audit-paths",
         "src/core/env-aliases"
       ],
@@ -23155,7 +23166,7 @@
         "node:path"
       ],
       "fanIn": 2,
-      "fanOut": 5,
+      "fanOut": 6,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -23432,7 +23443,7 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 11,
+      "fanIn": 13,
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 19578,
@@ -24938,7 +24949,7 @@
       "path": "src/core/image-webp.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 354,
+      "lineCount": 358,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -24963,7 +24974,7 @@
       "path": "src/core/image-webp.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 505,
+      "lineCount": 512,
       "isTest": false,
       "exportNames": [
         "DEFAULT_MAX_IMAGE_PIXELS",
@@ -25066,14 +25077,16 @@
         }
       ],
       "starReExports": [],
-      "localImports": [],
+      "localImports": [
+        "src/core/remote-url"
+      ],
       "dynamicLocalImports": [],
       "externalImports": [
         "node:dns/promises",
         "node:net"
       ],
       "fanIn": 1,
-      "fanOut": 0,
+      "fanOut": 1,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -25266,7 +25279,7 @@
       "path": "src/core/r2-cas-publish.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 101,
+      "lineCount": 104,
       "isTest": false,
       "exportNames": [
         "CasHeaderOptions",
@@ -25304,14 +25317,147 @@
       ],
       "starReExports": [],
       "localImports": [
-        "src/core/api-rate-limit"
+        "src/core/api-rate-limit",
+        "src/core/remote-url"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
+      "fanOut": 2,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/remote-url.test",
+      "path": "src/core/remote-url.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 158,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/core/remote-url"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
       "fanOut": 1,
       "brandingSymbols": [],
       "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/remote-url",
+      "path": "src/core/remote-url.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 350,
+      "isTest": false,
+      "exportNames": [
+        "ClassifiedRemoteUrl",
+        "REMOTE_URL_PATTERNS",
+        "RemoteEndpointKind",
+        "RemoteTlsOptions",
+        "RequireRemoteHttpUrlOptions",
+        "buildRemoteTlsFetchOptions",
+        "canParseRemoteUrl",
+        "classifyRemoteUrl",
+        "isCloudflareAccessRedirectUrl",
+        "parseRemoteUrl",
+        "readTlsServerName",
+        "requireRemoteHttpUrl",
+        "resolveRemoteTlsServerName",
+        "resolveSameOriginSafeRedirect"
+      ],
+      "symbols": [
+        {
+          "name": "ClassifiedRemoteUrl",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "REMOTE_URL_PATTERNS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "RemoteEndpointKind",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "RemoteTlsOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "RequireRemoteHttpUrlOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "buildRemoteTlsFetchOptions",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "canParseRemoteUrl",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "classifyRemoteUrl",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isCloudflareAccessRedirectUrl",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseRemoteUrl",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "readTlsServerName",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "requireRemoteHttpUrl",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "resolveRemoteTlsServerName",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "resolveSameOriginSafeRedirect",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:net"
+      ],
+      "fanIn": 13,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 12690,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -26036,7 +26182,7 @@
       "path": "src/mcp/client.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1091,
+      "lineCount": 1100,
       "isTest": false,
       "exportNames": [
         "CloudflareDocChunk",
@@ -26339,19 +26485,21 @@
       "starReExports": [],
       "localImports": [
         "src/core/coerce",
+        "src/core/remote-url",
         "src/mcp/registry",
         "src/mcp/types"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 11,
-      "fanOut": 3,
+      "fanOut": 4,
       "brandingSymbols": [
         "readDeepWikiContents"
       ],
-      "bundledBytes": 73746,
+      "bundledBytes": 74757,
       "metafileStaticDeps": [
         "src/core/coerce",
+        "src/core/remote-url",
         "src/mcp/registry",
         "src/mcp/types"
       ],
@@ -26362,7 +26510,7 @@
       "path": "src/mcp/cloudflare-audit.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1064,
+      "lineCount": 1108,
       "isTest": false,
       "exportNames": [
         "AnalyzeConnectionsInput",
@@ -26516,6 +26664,7 @@
       "localImports": [
         "src/core/api-rate-limit",
         "src/core/coerce",
+        "src/core/remote-url",
         "src/mcp/client",
         "src/mcp/registry"
       ],
@@ -26526,12 +26675,13 @@
         "node:url"
       ],
       "fanIn": 7,
-      "fanOut": 4,
+      "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 99585,
+      "bundledBytes": 103920,
       "metafileStaticDeps": [
         "src/core/api-rate-limit",
         "src/core/coerce",
+        "src/core/remote-url",
         "src/mcp/client",
         "src/mcp/registry"
       ],
@@ -26704,12 +26854,13 @@
       "path": "src/mcp/manager-tools-session.test.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 901,
+      "lineCount": 953,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
       "starReExports": [],
       "localImports": [
+        "src/core/remote-url",
         "src/mcp/manager-tools-session"
       ],
       "dynamicLocalImports": [
@@ -26723,7 +26874,7 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 1,
+      "fanOut": 2,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -26734,7 +26885,7 @@
       "path": "src/mcp/manager-tools-session.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1389,
+      "lineCount": 1436,
       "isTest": false,
       "exportNames": [
         "CheckSessionResult",
@@ -26867,7 +27018,9 @@
         "src/audit/lookalikes",
         "src/audit/manager-tools-contract",
         "src/audit/slice-analytics",
-        "src/bot/store"
+        "src/bot/store",
+        "src/core/api-rate-limit",
+        "src/core/remote-url"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -26875,16 +27028,18 @@
         "node:path"
       ],
       "fanIn": 7,
-      "fanOut": 6,
+      "fanOut": 8,
       "brandingSymbols": [],
-      "bundledBytes": 115398,
+      "bundledBytes": 119331,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/audit/ganchrow-flavors",
         "src/audit/lookalikes",
         "src/audit/manager-tools-contract",
         "src/audit/slice-analytics",
-        "src/bot/store"
+        "src/bot/store",
+        "src/core/api-rate-limit",
+        "src/core/remote-url"
       ],
       "metafileDynamicDeps": []
     },
@@ -26893,12 +27048,13 @@
       "path": "src/mcp/mcp-integrations.test.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1385,
+      "lineCount": 1441,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
       "starReExports": [],
       "localImports": [
+        "src/core/remote-url",
         "src/mcp/cli",
         "src/mcp/client",
         "src/mcp/cloudflare-audit",
@@ -26912,7 +27068,7 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 4,
+      "fanOut": 5,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -28845,6 +29001,10 @@
     {
       "from": "src/core/r2-cas-publish.ts",
       "to": "src/core/r2-cas-publish.ts"
+    },
+    {
+      "from": "src/core/remote-url.ts",
+      "to": "src/core/remote-url.ts"
     },
     {
       "from": "src/core/route-contracts.ts",

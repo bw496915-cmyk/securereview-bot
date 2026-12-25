@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
+  broadcastPaced,
   createCooldownGate,
   extractHttpStatusFromError,
   isEnvLiveNetworkDisabled,
   parseRetryAfterMs,
+  shouldRunScheduledRefresh,
   UpstreamRateLimitError,
 } from './api-rate-limit.ts';
 
@@ -115,5 +117,101 @@ describe('api-rate-limit helpers', () => {
     for (const value of ['0', 'false', 'FALSE', ' off ', 'no', 'deny']) {
       expect(isEnvLiveNetworkDisabled({ AUDIT_TOOLS_LIVE_NETWORK: value })).toBe(true);
     }
+  });
+
+  test('shouldRunScheduledRefresh enforces cooldown, half-interval dedupe, and force override', () => {
+    const base = { lastSuccessMs: 100_000, refreshMs: 300_000, coolingDownUntilMs: null };
+    expect(shouldRunScheduledRefresh({ ...base, nowMs: 249_999 })).toBe(false);
+    expect(shouldRunScheduledRefresh({ ...base, nowMs: 250_000 })).toBe(true);
+    expect(
+      shouldRunScheduledRefresh({ ...base, nowMs: 300_000, coolingDownUntilMs: 500_000 }),
+    ).toBe(false);
+    expect(
+      shouldRunScheduledRefresh({ ...base, nowMs: 500_000, coolingDownUntilMs: 500_000 }),
+    ).toBe(true);
+    expect(
+      shouldRunScheduledRefresh({
+        ...base,
+        nowMs: 110_000,
+        coolingDownUntilMs: 900_000,
+        force: true,
+      }),
+    ).toBe(true);
+    expect(
+      shouldRunScheduledRefresh({
+        lastSuccessMs: 0,
+        nowMs: 100_000,
+        refreshMs: 300_000,
+        coolingDownUntilMs: null,
+      }),
+    ).toBe(true);
+  });
+
+  test('broadcastPaced paces sends deterministically, continues on non-429 errors, and halts on 429', async () => {
+    const sleeps: number[] = [];
+    const sent: string[] = [];
+    const fakeSleep = (ms: number): Promise<void> => {
+      sleeps.push(ms);
+      return Promise.resolve();
+    };
+
+    const okResult = await broadcastPaced(
+      ['c1', 'c2', 'c3'],
+      (id) => {
+        sent.push(id);
+        return Promise.resolve();
+      },
+      { sleep: fakeSleep, paceMs: 50 },
+    );
+    expect(okResult).toEqual({ sent: 3, failed: 0, rateLimited: false, abortedAfterIndex: null });
+    expect(sent).toEqual(['c1', 'c2', 'c3']);
+    expect(sleeps).toEqual([50, 50]);
+
+    // Non-429 error logs and continues.
+    sleeps.length = 0;
+    sent.length = 0;
+    const errors: string[] = [];
+    const partialResult = await broadcastPaced(
+      ['c1', 'c2', 'c3'],
+      (id) => {
+        sent.push(id);
+        if (id === 'c2') return Promise.reject(new Error('chat forbidden'));
+        return Promise.resolve();
+      },
+      {
+        sleep: fakeSleep,
+        paceMs: 50,
+        onError: (_err, item) => errors.push(item),
+      },
+    );
+    expect(partialResult).toEqual({
+      sent: 2,
+      failed: 1,
+      rateLimited: false,
+      abortedAfterIndex: null,
+    });
+    expect(errors).toEqual(['c2']);
+    expect(sleeps).toEqual([50, 50]);
+
+    // Rate limit halts immediately and caps wait at maxRetryAfterSec.
+    sleeps.length = 0;
+    sent.length = 0;
+    const limitedResult = await broadcastPaced(
+      ['c1', 'c2', 'c3'],
+      (id) => {
+        sent.push(id);
+        if (id === 'c2') return Promise.reject(new UpstreamRateLimitError('tg', 90_000));
+        return Promise.resolve();
+      },
+      { sleep: fakeSleep, paceMs: 50, maxRetryAfterSec: 30 },
+    );
+    expect(limitedResult).toEqual({
+      sent: 1,
+      failed: 1,
+      rateLimited: true,
+      abortedAfterIndex: 1,
+    });
+    expect(sent).toEqual(['c1', 'c2']);
+    expect(sleeps).toEqual([50, 30_000]);
   });
 });

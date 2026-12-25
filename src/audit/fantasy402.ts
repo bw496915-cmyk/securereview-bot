@@ -8,6 +8,11 @@ import {
   isPlainRecord as isRecord,
   toFiniteNumber as num,
 } from '../core/coerce.ts';
+import {
+  buildRemoteTlsFetchOptions,
+  requireRemoteHttpUrl,
+  resolveSameOriginSafeRedirect,
+} from '../core/remote-url.ts';
 import { writeTextAtomic } from './atomic-write.ts';
 import { toCsv } from './csv.ts';
 import { AUDIT_DOMAINS } from './domains.ts';
@@ -1250,16 +1255,22 @@ export async function fetchFantasy402Bundle(
     env?: EnvLike;
     fetch?: typeof fetch;
     timeoutMs?: number;
+    signal?: AbortSignal;
   } = {},
 ): Promise<Fantasy402Bundle> {
   const env = options.env ?? process.env;
-  const baseUrl = (
+  const rawBaseUrl = (
     options.baseUrl ??
     env.FANTASY402_BRIDGE_URL ??
     'https://dashboard.bookdeskops.com'
   )
     .trim()
     .replace(/\/+$/, '');
+  const parsedBaseUrl = requireRemoteHttpUrl(rawBaseUrl, {
+    allowHttp: true,
+    label: 'FANTASY402_BRIDGE_URL',
+  });
+  const baseUrl = rawBaseUrl;
   const source = resolveFantasy402BridgeSource(options.source, env);
   const fetchImpl = options.fetch ?? fetch;
   const timeoutMs = options.timeoutMs ?? 15_000;
@@ -1268,7 +1279,23 @@ export async function fetchFantasy402Bundle(
     ...cloudflareAccessHeadersFromEnv(env),
   };
 
-  const expectedOrigin = new URL(baseUrl).origin;
+  const expectedOrigin = parsedBaseUrl.origin;
+  const abortController = new AbortController();
+  const fatal: { error: Error | null } = { error: null };
+  const makeRequestSignal = (): AbortSignal => {
+    const signals: AbortSignal[] = [abortController.signal, AbortSignal.timeout(timeoutMs)];
+    if (options.signal) signals.push(options.signal);
+    return typeof AbortSignal.any === 'function'
+      ? AbortSignal.any(signals)
+      : abortController.signal;
+  };
+  const abortSiblings = (err: Error): Error => {
+    fatal.error ??= err;
+    if (!abortController.signal.aborted) {
+      abortController.abort(err);
+    }
+    return err;
+  };
 
   const getJson = async (path: string): Promise<Record<string, unknown>> => {
     let targetUrl = baseUrl + path;
@@ -1277,51 +1304,68 @@ export async function fetchFantasy402Bundle(
         method: 'GET',
         headers,
         redirect: 'manual',
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: makeRequestSignal(),
+        ...buildRemoteTlsFetchOptions(targetUrl),
       });
       if (res.status === 429) {
         const retryAfterMs = parseRetryAfterMs(res.headers.get('retry-after'));
         await res.text().catch(() => '');
-        throw new UpstreamRateLimitError(path, retryAfterMs);
+        throw abortSiblings(new UpstreamRateLimitError(path, retryAfterMs));
       }
       if (res.status >= 300 && res.status < 400) {
         const loc = res.headers.get('location')?.trim();
         await res.text().catch(() => '');
         if (loc && hop < 2) {
-          const next = new URL(loc, targetUrl);
-          if (next.origin === expectedOrigin && !next.pathname.startsWith('/cdn-cgi/access')) {
+          const next = resolveSameOriginSafeRedirect(loc, targetUrl, expectedOrigin);
+          if (next) {
             targetUrl = next.toString();
             continue;
           }
         }
-        throw new Error(
-          `Fantasy402 bridge ${path} failed (HTTP ${res.status}, redirect/Access login response)`,
+        throw abortSiblings(
+          new Error(
+            `Fantasy402 bridge ${path} failed (HTTP ${res.status}, redirect/Access login response)`,
+          ),
         );
       }
       const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
       const text = await res.text();
       if (!res.ok || contentType.includes('text/html') || text.trimStart().startsWith('<')) {
-        throw new Error(
-          `Fantasy402 bridge ${path} failed (HTTP ${res.status}${contentType.includes('text/html') ? ', HTML/Access login response' : ''})`,
+        throw abortSiblings(
+          new Error(
+            `Fantasy402 bridge ${path} failed (HTTP ${res.status}${contentType.includes('text/html') ? ', HTML/Access login response' : ''})`,
+          ),
         );
       }
       const parsed = JSON.parse(text) as unknown;
-      if (!isRecord(parsed)) throw new Error(`Fantasy402 bridge ${path} returned non-object JSON`);
+      if (!isRecord(parsed)) {
+        throw abortSiblings(new Error(`Fantasy402 bridge ${path} returned non-object JSON`));
+      }
       if (parsed.success === false) {
-        throw new Error(
-          `Fantasy402 bridge ${path} returned success=false: ${str(parsed.error, 'unknown error')}`,
+        throw abortSiblings(
+          new Error(
+            `Fantasy402 bridge ${path} returned success=false: ${str(parsed.error, 'unknown error')}`,
+          ),
         );
       }
       return parsed;
     }
-    throw new Error(`Fantasy402 bridge ${path} failed (too many redirects)`);
+    throw abortSiblings(new Error(`Fantasy402 bridge ${path} failed (too many redirects)`));
   };
 
-  const { liveWagers, liveBets, kpis } = await Promise.allKeyed({
-    liveWagers: getJson(`/api/live-wagers?source=${source}`),
-    liveBets: getJson(`/api/live-bets?source=${source}`),
-    kpis: getJson('/api/kpis'),
-  });
+  let liveWagers: Record<string, unknown>;
+  let liveBets: Record<string, unknown>;
+  let kpis: Record<string, unknown>;
+  try {
+    ({ liveWagers, liveBets, kpis } = await Promise.allKeyed({
+      liveWagers: getJson(`/api/live-wagers?source=${source}`),
+      liveBets: getJson(`/api/live-bets?source=${source}`),
+      kpis: getJson('/api/kpis'),
+    }));
+  } catch (err) {
+    if (fatal.error) throw fatal.error;
+    throw err;
+  }
 
   return {
     version: 1,

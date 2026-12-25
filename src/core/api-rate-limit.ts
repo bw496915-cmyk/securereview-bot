@@ -212,3 +212,95 @@ export function isEnvLiveNetworkDisabled(
   const raw = env.AUDIT_TOOLS_LIVE_NETWORK?.trim().toLowerCase();
   return raw !== undefined && LIVE_NETWORK_OFF_VALUES.has(raw);
 }
+
+export interface ScheduledRefreshCheck {
+  readonly lastSuccessMs: number;
+  readonly nowMs: number;
+  readonly refreshMs: number;
+  readonly coolingDownUntilMs: number | null;
+  readonly force?: boolean;
+}
+
+/**
+ * Pure gate for scheduled refreshes: honors an active cooldown deadline first,
+ * then skips duplicate ticks within half the configured refresh interval unless forced.
+ */
+export function shouldRunScheduledRefresh(options: ScheduledRefreshCheck): boolean {
+  if (options.force === true) return true;
+  if (options.coolingDownUntilMs !== null && options.nowMs < options.coolingDownUntilMs) {
+    return false;
+  }
+  if (options.lastSuccessMs <= 0 || !Number.isFinite(options.refreshMs) || options.refreshMs <= 0) {
+    return true;
+  }
+  return options.nowMs - options.lastSuccessMs >= Math.floor(options.refreshMs * 0.5);
+}
+
+export interface BroadcastPacedOptions<T> {
+  /** Injectable sleep function (defaults to `Bun.sleep`). */
+  readonly sleep?: (ms: number) => Promise<void>;
+  /** Inter-message delay in ms when sending to multiple items (default 50ms). */
+  readonly paceMs?: number;
+  /** Maximum Retry-After pause in seconds on rate limit (default 30s). */
+  readonly maxRetryAfterSec?: number;
+  /** Returns retry-after seconds when `err` represents a rate limit, else `null`. */
+  readonly retryAfterSecOf?: (err: unknown) => number | null;
+  readonly onRateLimit?: (waitSec: number, item: T, err: unknown) => void;
+  readonly onError?: (err: unknown, item: T) => void;
+}
+
+export interface BroadcastPacedResult {
+  readonly sent: number;
+  readonly failed: number;
+  readonly rateLimited: boolean;
+  readonly abortedAfterIndex: number | null;
+}
+
+function defaultRetryAfterSecOf(err: unknown): number | null {
+  const { status, retryAfterMs } = extractHttpStatusFromError(err);
+  if (status === 429) {
+    return retryAfterMs !== null ? Math.max(1, Math.ceil(retryAfterMs / 1000)) : 5;
+  }
+  return null;
+}
+
+/**
+ * Sends items sequentially with bounded pacing between messages. On rate limit,
+ * waits the bounded `Retry-After` duration once and stops remaining sends.
+ */
+export async function broadcastPaced<T>(
+  items: readonly T[],
+  send: (item: T) => Promise<void>,
+  options: BroadcastPacedOptions<T> = {},
+): Promise<BroadcastPacedResult> {
+  const sleep = options.sleep ?? ((ms: number) => Bun.sleep(ms));
+  const paceMs = Math.max(0, Math.floor(options.paceMs ?? 50));
+  const maxRetryAfterSec = Math.max(1, Math.floor(options.maxRetryAfterSec ?? 30));
+  const retryAfterSecOf = options.retryAfterSecOf ?? defaultRetryAfterSecOf;
+
+  let sent = 0;
+  let failed = 0;
+
+  for (let i = 0; i < items.length; i += 1) {
+    const item = items[i]!;
+    try {
+      await send(item);
+      sent += 1;
+    } catch (err) {
+      failed += 1;
+      const rawWaitSec = retryAfterSecOf(err);
+      if (rawWaitSec !== null) {
+        const waitSec = Math.min(maxRetryAfterSec, Math.max(1, Math.ceil(rawWaitSec)));
+        options.onRateLimit?.(waitSec, item, err);
+        await sleep(waitSec * 1000);
+        return { sent, failed, rateLimited: true, abortedAfterIndex: i };
+      }
+      options.onError?.(err, item);
+    }
+    if (items.length > 1 && i < items.length - 1 && paceMs > 0) {
+      await sleep(paceMs);
+    }
+  }
+
+  return { sent, failed, rateLimited: false, abortedAfterIndex: null };
+}

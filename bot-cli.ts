@@ -58,13 +58,14 @@ import {
   saveWatchlist,
 } from './src/bot/store.ts';
 import { TelegramApiError } from './src/bot/telegram-transport.ts';
-import {
-  createTunnelSupervisor,
-  shouldAcceptChat,
-  shouldSkipScheduledRefresh,
-} from './src/bot/tunnel-supervisor.ts';
+import { createTunnelSupervisor, shouldAcceptChat } from './src/bot/tunnel-supervisor.ts';
 import { broadcastMiniAppEvent, startMiniAppServer } from './src/bot/webapp.ts';
-import { createCooldownGate, extractHttpStatusFromError } from './src/core/api-rate-limit.ts';
+import {
+  broadcastPaced,
+  createCooldownGate,
+  extractHttpStatusFromError,
+  shouldRunScheduledRefresh,
+} from './src/core/api-rate-limit.ts';
 import { resolveAuditPaths } from './src/core/audit-paths.ts';
 import { installCrashGuard, safeHandler } from './src/core/crash-guard.ts';
 import {
@@ -72,6 +73,7 @@ import {
   msToCron,
   writeRuntimeTelemetrySnapshot,
 } from './src/core/cron-scheduler.ts';
+import { buildRemoteTlsFetchOptions, parseRemoteUrl } from './src/core/remote-url.ts';
 import {
   buildLoopbackOrigin,
   DEFAULT_MINIAPP_HOST,
@@ -98,9 +100,12 @@ function parseUnix(raw?: string): number | undefined {
 
 async function isTunnelHealthy(url: string, apiKey?: string): Promise<boolean> {
   try {
-    const res = await fetch(new URL('/api/health', url), {
+    const healthUrl = parseRemoteUrl('/api/health', url);
+    if (!healthUrl) return false;
+    const res = await fetch(healthUrl, {
       headers: apiKey ? { 'x-api-key': apiKey } : undefined,
       signal: AbortSignal.timeout(6000),
+      ...buildRemoteTlsFetchOptions(healthUrl),
     });
     await res.body?.cancel().catch(() => {});
     return res.ok;
@@ -472,15 +477,17 @@ async function main(): Promise<void> {
   };
 
   const refreshFantasy402Live = async (opts: { force?: boolean } = {}): Promise<boolean> => {
+    const nowMs = Date.now();
+    const f402CoolUntil = f402Cooldown.snapshot(nowMs).blockedUntilMs || null;
     if (
       f402Refreshing ||
-      (!opts.force && f402Cooldown.isCoolingDown()) ||
-      shouldSkipScheduledRefresh(
-        lastF402RefreshOkMs,
-        f402RefreshMs,
-        Date.now(),
-        Boolean(opts.force),
-      )
+      !shouldRunScheduledRefresh({
+        lastSuccessMs: lastF402RefreshOkMs,
+        nowMs,
+        refreshMs: f402RefreshMs,
+        coolingDownUntilMs: f402CoolUntil,
+        force: Boolean(opts.force),
+      })
     ) {
       return false;
     }
@@ -537,15 +544,17 @@ async function main(): Promise<void> {
   };
 
   const refreshCustomerAuditLive = async (opts: { force?: boolean } = {}): Promise<boolean> => {
+    const nowMs = Date.now();
+    const caCoolUntil = customerAuditCooldown.snapshot(nowMs).blockedUntilMs || null;
     if (
       customerAuditRefreshing ||
-      (!opts.force && customerAuditCooldown.isCoolingDown()) ||
-      shouldSkipScheduledRefresh(
-        lastCustomerAuditRefreshOkMs,
-        customerAuditRefreshMs,
-        Date.now(),
-        Boolean(opts.force),
-      )
+      !shouldRunScheduledRefresh({
+        lastSuccessMs: lastCustomerAuditRefreshOkMs,
+        nowMs,
+        refreshMs: customerAuditRefreshMs,
+        coolingDownUntilMs: caCoolUntil,
+        force: Boolean(opts.force),
+      })
     ) {
       return false;
     }
@@ -748,9 +757,14 @@ async function main(): Promise<void> {
       f402CronExpr,
       safeHandler(
         'cron:f402',
-        cronRegistry.register('cron:f402', f402CronExpr, async () => {
-          await refreshFantasy402Live();
-        }),
+        cronRegistry.register(
+          'cron:f402',
+          f402CronExpr,
+          async () => {
+            await refreshFantasy402Live();
+          },
+          { cooldownGate: f402Cooldown },
+        ),
       ),
     );
     f402Job.unref();
@@ -772,9 +786,14 @@ async function main(): Promise<void> {
       caCronExpr,
       safeHandler(
         'cron:customer-audit',
-        cronRegistry.register('cron:customer-audit', caCronExpr, async () => {
-          await refreshCustomerAuditLive();
-        }),
+        cronRegistry.register(
+          'cron:customer-audit',
+          caCronExpr,
+          async () => {
+            await refreshCustomerAuditLive();
+          },
+          { cooldownGate: customerAuditCooldown },
+        ),
       ),
     );
     caJob.unref();
@@ -803,36 +822,34 @@ async function main(): Promise<void> {
                 miniAppApiKey,
                 watchlist,
               });
-              const subscriberList = [...subscribers];
-              for (let i = 0; i < subscriberList.length; i += 1) {
-                const subChatId = subscriberList[i]!;
-                try {
-                  await client.sendMessage(
+              await broadcastPaced(
+                [...subscribers],
+                (subChatId) =>
+                  client.sendMessage(
                     subChatId,
                     '🔔 <b>Automated Audit Refresh Detected Updated Exports</b>\n\n' + digest.text,
                     { parseMode: 'HTML', replyMarkup: digest.replyMarkup },
-                  );
-                } catch (sendErr) {
-                  if (
+                  ),
+                {
+                  sleep: (ms) => Bun.sleep(ms),
+                  paceMs: 50,
+                  maxRetryAfterSec: 30,
+                  retryAfterSecOf: (sendErr) =>
                     sendErr instanceof TelegramApiError &&
                     (sendErr.code === 429 || sendErr.retryAfter)
-                  ) {
-                    const waitSec = Math.min(30, Math.max(1, sendErr.retryAfter ?? 5));
+                      ? (sendErr.retryAfter ?? 5)
+                      : null,
+                  onRateLimit: (waitSec) =>
                     console.warn(
                       `[bot] Telegram 429 during auto-audit broadcast; sleeping ${waitSec}s and aborting remaining sends`,
-                    );
-                    await Bun.sleep(waitSec * 1000);
-                    break;
-                  }
-                  console.error(
-                    '[bot] auto-audit digest send failed:',
-                    sendErr instanceof Error ? sendErr.message : String(sendErr),
-                  );
-                }
-                if (subscriberList.length > 1 && i < subscriberList.length - 1) {
-                  await Bun.sleep(50);
-                }
-              }
+                    ),
+                  onError: (sendErr) =>
+                    console.error(
+                      '[bot] auto-audit digest send failed:',
+                      sendErr instanceof Error ? sendErr.message : String(sendErr),
+                    ),
+                },
+              );
             }
           } catch (err) {
             console.error(

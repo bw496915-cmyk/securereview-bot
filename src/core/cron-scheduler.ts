@@ -1,6 +1,7 @@
 import { mkdir, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { type CooldownGate, extractHttpStatusFromError } from './api-rate-limit.ts';
 import type { DiagnosticsSnapshot } from './diagnostics-telemetry.ts';
 
 export interface CronJobLedgerEntry {
@@ -17,6 +18,10 @@ export interface CronJobLedgerEntry {
   lastErrorAt: string | null;
   lastDurationMs: number | null;
   lastError: string | null;
+  /** ISO timestamp until which scheduled runs are paused, or `null` when active. */
+  coolingDownUntil: string | null;
+  /** Cumulative process-lifetime count of HTTP 429 rate-limit hits (persists across recoveries; resets on restart). */
+  rateLimitedCount: number;
 }
 
 export interface RuntimeTelemetryFile {
@@ -37,8 +42,18 @@ export interface TrackedCronRegistryOptions {
   now?: () => string;
 }
 
+export interface RegisterCronOptions {
+  /** Optional cooldown gate whose active `blockedUntilMs` mirrors into `coolingDownUntil`. */
+  cooldownGate?: CooldownGate;
+}
+
 export interface TrackedCronRegistry {
-  register(id: string, cronExpr: string, task: () => Promise<void>): () => Promise<void>;
+  register(
+    id: string,
+    cronExpr: string,
+    task: () => Promise<void>,
+    registerOptions?: RegisterCronOptions,
+  ): () => Promise<void>;
   snapshot(): CronJobLedgerEntry[];
 }
 
@@ -78,7 +93,18 @@ export function createTrackedCronRegistry(
     return out;
   };
 
-  const register = (id: string, cronExpr: string, task: () => Promise<void>) => {
+  const nowMsFromClock = (): number => {
+    const parsed = Date.parse(now());
+    return Number.isFinite(parsed) ? parsed : Date.now();
+  };
+
+  const register = (
+    id: string,
+    cronExpr: string,
+    task: () => Promise<void>,
+    registerOptions?: RegisterCronOptions,
+  ) => {
+    const cooldownGate = registerOptions?.cooldownGate;
     const entry: CronJobLedgerEntry = {
       id,
       cronExpr,
@@ -93,8 +119,23 @@ export function createTrackedCronRegistry(
       lastErrorAt: null,
       lastDurationMs: null,
       lastError: null,
+      coolingDownUntil: null,
+      rateLimitedCount: 0,
     };
     entries.set(id, entry);
+
+    const syncCooldown = (nowMs: number, fallbackCooldownMs: number | null): void => {
+      if (cooldownGate) {
+        const snap = cooldownGate.snapshot(nowMs);
+        entry.coolingDownUntil = snap.coolingDown
+          ? new Date(snap.blockedUntilMs).toISOString()
+          : null;
+        return;
+      }
+      if (fallbackCooldownMs !== null) {
+        entry.coolingDownUntil = new Date(nowMs + fallbackCooldownMs).toISOString();
+      }
+    };
 
     return async (): Promise<void> => {
       if (entry.running) {
@@ -112,11 +153,25 @@ export function createTrackedCronRegistry(
         entry.consecutiveFailures = 0;
         entry.lastOkAt = now();
         entry.lastError = null;
+        const doneMs = nowMsFromClock();
+        if (cooldownGate) {
+          syncCooldown(doneMs, null);
+        } else {
+          entry.coolingDownUntil = null;
+        }
       } catch (err) {
         entry.failures += 1;
         entry.consecutiveFailures += 1;
-        entry.lastErrorAt = now();
+        const errIso = now();
+        const parsedErrMs = Date.parse(errIso);
+        const errMs = Number.isFinite(parsedErrMs) ? parsedErrMs : Date.now();
+        entry.lastErrorAt = errIso;
         entry.lastError = (err instanceof Error ? err.message : String(err)).slice(0, 240);
+        const { status, retryAfterMs } = extractHttpStatusFromError(err);
+        if (status === 429) {
+          entry.rateLimitedCount += 1;
+        }
+        syncCooldown(errMs, status === 429 ? (retryAfterMs ?? 300_000) : null);
         if (entry.consecutiveFailures >= failureThreshold) {
           options.onFailureStreak?.({ ...entry });
         }

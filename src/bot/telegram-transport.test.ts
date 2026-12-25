@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { runTelegramCommand } from '../audit/audit-tools.ts';
+import { readTlsServerName } from '../core/remote-url.ts';
 import { loadTestStore } from '../test-support/test-store.ts';
 import { BOT_COMMANDS as reExportedCmds } from './audit-handlers.ts';
 import { TelegramClient as ReExportedClient } from './audit-telegram.ts';
@@ -62,10 +63,12 @@ describe('unified TelegramTransport and canonical TelegramClient', () => {
     }
   });
 
-  test('TelegramTransport attaches AbortSignal timeouts to post, getUpdates, and postForm', async () => {
+  test('TelegramTransport attaches AbortSignal timeouts and TLS serverName to post, getUpdates, and postForm', async () => {
     const signals: Array<AbortSignal | null | undefined> = [];
+    const serverNames: Array<string | undefined> = [];
     setMockFetch((_url, init) => {
       signals.push(init?.signal);
+      serverNames.push(readTlsServerName(init));
       return Response.json({ ok: true, result: true });
     });
     const tr = new TelegramTransport('123:TIMEOUTCHECK');
@@ -76,6 +79,7 @@ describe('unified TelegramTransport and canonical TelegramClient', () => {
     await tr.postForm('sendDocument', form);
     expect(signals).toHaveLength(3);
     expect(signals.every((s) => s instanceof AbortSignal)).toBe(true);
+    expect(serverNames).toEqual(['api.telegram.org', 'api.telegram.org', 'api.telegram.org']);
   });
 
   test('TelegramTransport network errors redact token and attach cause', async () => {

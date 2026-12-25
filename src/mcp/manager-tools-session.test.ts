@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { readTlsServerName } from '../core/remote-url.ts';
 import {
   checkManagerToolsSession,
   clearStoredManagerToolsSession,
@@ -896,5 +897,56 @@ describe('manager-tools automated sign-in & session management', () => {
     });
     expect(forced.ok).toBe(false);
     expect(signInCount).toBe(2);
+  });
+
+  test('signInManagerTools honors HTTP 429 Retry-After cooldown and skips fetch when aborted', async () => {
+    const sessionFile = await makeTempSessionFile();
+    const env = {
+      MANAGER_TOOLS_SESSION_FILE: sessionFile,
+      GSLIVE_MT_USERNAME: 'u',
+      GSLIVE_MT_PASSWORD: 'p',
+    };
+    let signInCalls = 0;
+    const rateLimitFetch = asFetch((_input, init) => {
+      signInCalls += 1;
+      expect(readTlsServerName(init)).toBe('plive.sportswidgets.pro');
+      return Promise.resolve(
+        new Response('Too many requests', {
+          status: 429,
+          headers: { 'retry-after': '180' },
+        }),
+      );
+    });
+
+    const controller = new AbortController();
+    controller.abort();
+    const aborted = await signInManagerTools('gslive', {
+      env,
+      fetch: rateLimitFetch,
+      signal: controller.signal,
+    });
+    expect(aborted.ok).toBe(false);
+    expect(aborted.error).toBe('Aborted');
+    expect(signInCalls).toBe(0);
+
+    const first = await signInManagerTools('gslive', {
+      env,
+      fetch: rateLimitFetch,
+      failureCooldownMs: 1000,
+    });
+    expect(first.ok).toBe(false);
+    expect(first.httpStatus).toBe(429);
+    expect(first.error).toContain('Retry-After: 180s');
+    expect(signInCalls).toBe(1);
+
+    const second = await signInManagerTools('gslive', {
+      env,
+      fetch: rateLimitFetch,
+      failureCooldownMs: 1000,
+    });
+    expect(second.ok).toBe(false);
+    expect(second.error).toContain('cooldown');
+    expect(second.error).toMatch(/\b1[78]\d s|\b1[78]\ds/);
+    expect(signInCalls).toBe(1);
   });
 });

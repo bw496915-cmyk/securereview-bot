@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { readTlsServerName } from '../core/remote-url.ts';
 import { runMcpCli } from './cli.ts';
 import {
   callBookdeskOpsTool,
@@ -643,7 +644,9 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     expect(seenAuth.every((h) => h === 'Bearer cf-token')).toBe(true);
 
     // Via Cloudflare MCP execute tool
+    const mcpServerNames: Array<string | undefined> = [];
     const mcpFetch = asFetch((_input, init) => {
+      mcpServerNames.push(readTlsServerName(init));
       const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
         id?: number;
         method: string;
@@ -666,6 +669,8 @@ describe('Cloudflare Docs MCP & connection audit', () => {
       fetch: mcpFetch,
     });
     expect(viaMcp?.zones[0]?.name).toBe('bookdeskops.com');
+    expect(mcpServerNames.length).toBeGreaterThan(0);
+    expect(mcpServerNames.every((n) => n === 'mcp.cloudflare.com')).toBe(true);
     expect(await fetchCloudflareInventoryViaMcp({ env: {} })).toBeNull();
   });
 
@@ -881,7 +886,8 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     ).rejects.toThrow('Cloudflare API /zones failed (HTTP 500)');
 
     let dnsCalls = 0;
-    const rateLimitedRest = asFetch((input) => {
+    const rateLimitedRest = asFetch((input, init) => {
+      expect(readTlsServerName(init)).toBe('api.cloudflare.com');
       const url =
         input instanceof URL ? input.toString() : input instanceof Request ? input.url : input;
       if (url.includes('/dns_records')) dnsCalls += 1;
@@ -904,6 +910,56 @@ describe('Cloudflare Docs MCP & connection audit', () => {
       fetchCloudflareInventoryViaRest({ token: 'tok', accountId: 'acc', fetch: rateLimitedRest }),
     ).rejects.toThrow(/HTTP 429.*Retry-After: 12s/);
     expect(dnsCalls).toBe(0);
+
+    // Sibling in-flight REST requests are aborted via shared AbortSignal on 429.
+    const cfSiblingSignals: AbortSignal[] = [];
+    const cfAbortFetch = asFetch((input, init) => {
+      const url =
+        input instanceof URL ? input.toString() : input instanceof Request ? input.url : input;
+      if (url.includes('/workers/domains')) {
+        return new Promise<Response>((resolve) => {
+          queueMicrotask(() =>
+            resolve(new Response('limit', { status: 429, headers: { 'retry-after': '15' } })),
+          );
+        });
+      }
+      const sig = init?.signal;
+      if (sig) {
+        cfSiblingSignals.push(sig);
+        return new Promise<Response>((_resolve, reject) => {
+          sig.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), {
+            once: true,
+          });
+        });
+      }
+      return Promise.resolve(Response.json({ success: true, result: [] }));
+    });
+    await expect(
+      fetchCloudflareInventoryViaRest({ token: 'tok', accountId: 'acc', fetch: cfAbortFetch }),
+    ).rejects.toThrow(/HTTP 429.*Retry-After: 15s/);
+    expect(cfSiblingSignals.length).toBeGreaterThanOrEqual(3);
+    expect(cfSiblingSignals.every((s) => s.aborted)).toBe(true);
+
+    // analyzeCloudflareConnections flags HTTP 429 probes as high severity.
+    const rateFindings = analyzeCloudflareConnections({
+      probes: [
+        {
+          host: 'dashboard.bookdeskops.com',
+          url: 'https://dashboard.bookdeskops.com/',
+          dnsOk: true,
+          httpStatus: 429,
+          cfAccess: false,
+          authChallenge: false,
+          rateLimited: true,
+          latencyMs: 12,
+        },
+      ],
+    });
+    expect(
+      rateFindings.some(
+        (f) => f.id === 'probe-rate-limited-dashboard.bookdeskops.com' && f.severity === 'high',
+      ),
+    ).toBe(true);
 
     const dir = await mkdtemp(join(tmpdir(), 'cf-inv-bad-'));
     tempDirs.push(dir);

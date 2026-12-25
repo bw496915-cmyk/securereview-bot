@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { parseRetryAfterMs, UpstreamRateLimitError } from '../core/api-rate-limit.ts';
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
+import { buildRemoteTlsFetchOptions, isCloudflareAccessRedirectUrl } from '../core/remote-url.ts';
 import { callBookdeskOpsTool, callMcpTool, extractMcpText } from './client.ts';
 import { findMcpServer, requireMcpServer } from './registry.ts';
 import type { McpEnv } from './types.ts';
@@ -74,6 +75,7 @@ export interface HostProbeResult {
   httpStatus: number | null;
   cfAccess: boolean;
   authChallenge: boolean;
+  rateLimited?: boolean;
   latencyMs: number;
   error?: string;
 }
@@ -227,14 +229,15 @@ export async function probeConnectionHost(
           : undefined,
       redirect: 'manual',
       signal: AbortSignal.timeout(options.timeoutMs ?? 8000),
+      ...buildRemoteTlsFetchOptions(url, { serverName: target.host }),
     });
     const location = res.headers.get('location') ?? '';
     const wwwAuth = res.headers.get('www-authenticate') ?? '';
     const cfAccess =
-      location.toLowerCase().includes('cloudflareaccess.com') ||
-      location.toLowerCase().includes('/cdn-cgi/access/') ||
+      isCloudflareAccessRedirectUrl(location, url) ||
       wwwAuth.toLowerCase().startsWith('cloudflare-access');
     const authChallenge = res.status === 401 && wwwAuth.toLowerCase().startsWith('bearer');
+    const rateLimited = res.status === 429;
     // Drain body without keeping large payloads.
     await res.body?.cancel().catch(() => {});
     return {
@@ -244,6 +247,7 @@ export async function probeConnectionHost(
       httpStatus: res.status,
       cfAccess,
       authChallenge,
+      ...(rateLimited ? { rateLimited: true } : {}),
       latencyMs: Date.now() - started,
     };
   } catch (error) {
@@ -511,6 +515,18 @@ export function analyzeCloudflareConnections(input: AnalyzeConnectionsInput): Co
       .map((f) => f.domain),
   );
   for (const p of probes) {
+    if (p.httpStatus === 429 || p.rateLimited === true) {
+      push({
+        id: `probe-rate-limited-${p.host}`,
+        category: 'http',
+        severity: 'high',
+        domain: p.host,
+        title: `Host "${p.host}" rate limited probe (HTTP 429)`,
+        detail: `Live probe to ${p.url} returned HTTP 429; pause probes/polls against this host until rate-limit window resets.`,
+        recommendation:
+          'Back off polling frequency and respect Retry-After headers before probing this host again.',
+      });
+    }
     if (!p.dnsOk) {
       const alreadyMissing = [...findings.values()].some(
         (f) => f.category === 'dns' && f.domain === p.host,
@@ -745,10 +761,23 @@ export async function fetchCloudflareInventoryViaRest(options: {
   accountId: string;
   fetch?: typeof fetch;
   timeoutMs?: number;
+  signal?: AbortSignal;
 }): Promise<CloudflareInventory> {
   const fetchImpl = options.fetch ?? fetch;
   const base = 'https://api.cloudflare.com/client/v4';
   const headers = { Authorization: 'Bearer ' + options.token, accept: 'application/json' };
+  const abortController = new AbortController();
+  const fatal: { error: UpstreamRateLimitError | null } = { error: null };
+  const makeRequestSignal = (): AbortSignal => {
+    const signals: AbortSignal[] = [
+      abortController.signal,
+      AbortSignal.timeout(options.timeoutMs ?? 15_000),
+    ];
+    if (options.signal) signals.push(options.signal);
+    return typeof AbortSignal.any === 'function'
+      ? AbortSignal.any(signals)
+      : abortController.signal;
+  };
   const request = async (
     path: string,
     query?: Record<string, string | number>,
@@ -761,12 +790,16 @@ export async function fetchCloudflareInventoryViaRest(options: {
     }
     const res = await fetchImpl(base + path + qs, {
       headers,
-      signal: AbortSignal.timeout(options.timeoutMs ?? 15_000),
+      signal: makeRequestSignal(),
+      ...buildRemoteTlsFetchOptions(base),
     });
     if (res.status === 429) {
       const retryAfterMs = parseRetryAfterMs(res.headers.get('retry-after'));
       await res.text().catch(() => '');
-      throw new UpstreamRateLimitError(path, retryAfterMs);
+      const err = new UpstreamRateLimitError(path, retryAfterMs);
+      fatal.error ??= err;
+      if (!abortController.signal.aborted) abortController.abort(err);
+      throw err;
     }
     const parsed = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (!res.ok || parsed.success !== true) {
@@ -778,31 +811,41 @@ export async function fetchCloudflareInventoryViaRest(options: {
     Array.isArray(env.result) ? env.result.filter(isRecord) : [];
 
   const warnings: string[] = [];
-  const { zonesEnv, wdEnv, tunEnv, appsEnv, pagesEnv } = await Promise.allKeyed({
-    zonesEnv: request('/zones', { per_page: 50 }),
-    wdEnv: request(`/accounts/${options.accountId}/workers/domains`).catch((err: unknown) => {
-      if (err instanceof UpstreamRateLimitError) throw err;
-      warnings.push('workers/domains');
-      return { result: [] };
-    }),
-    tunEnv: request(`/accounts/${options.accountId}/cfd_tunnel`).catch((err: unknown) => {
-      if (err instanceof UpstreamRateLimitError) throw err;
-      warnings.push('cfd_tunnel');
-      return { result: [] };
-    }),
-    appsEnv: request(`/accounts/${options.accountId}/access/apps`, { per_page: 100 }).catch(
-      (err: unknown) => {
+  let zonesEnv: Record<string, unknown>;
+  let wdEnv: Record<string, unknown>;
+  let tunEnv: Record<string, unknown>;
+  let appsEnv: Record<string, unknown>;
+  let pagesEnv: Record<string, unknown>;
+  try {
+    ({ zonesEnv, wdEnv, tunEnv, appsEnv, pagesEnv } = await Promise.allKeyed({
+      zonesEnv: request('/zones', { per_page: 50 }),
+      wdEnv: request(`/accounts/${options.accountId}/workers/domains`).catch((err: unknown) => {
         if (err instanceof UpstreamRateLimitError) throw err;
-        warnings.push('access/apps');
+        warnings.push('workers/domains');
         return { result: [] };
-      },
-    ),
-    pagesEnv: request(`/accounts/${options.accountId}/pages/projects`).catch((err: unknown) => {
-      if (err instanceof UpstreamRateLimitError) throw err;
-      warnings.push('pages/projects');
-      return { result: [] };
-    }),
-  });
+      }),
+      tunEnv: request(`/accounts/${options.accountId}/cfd_tunnel`).catch((err: unknown) => {
+        if (err instanceof UpstreamRateLimitError) throw err;
+        warnings.push('cfd_tunnel');
+        return { result: [] };
+      }),
+      appsEnv: request(`/accounts/${options.accountId}/access/apps`, { per_page: 100 }).catch(
+        (err: unknown) => {
+          if (err instanceof UpstreamRateLimitError) throw err;
+          warnings.push('access/apps');
+          return { result: [] };
+        },
+      ),
+      pagesEnv: request(`/accounts/${options.accountId}/pages/projects`).catch((err: unknown) => {
+        if (err instanceof UpstreamRateLimitError) throw err;
+        warnings.push('pages/projects');
+        return { result: [] };
+      }),
+    }));
+  } catch (err) {
+    if (fatal.error) throw fatal.error;
+    throw err;
+  }
 
   const zones = resultArray(zonesEnv).map((z) => ({
     id: strOf(z.id),
@@ -826,7 +869,8 @@ export async function fetchCloudflareInventoryViaRest(options: {
   for (const t of resultArray(tunEnv)) {
     const cfgEnv = await request(
       `/accounts/${options.accountId}/cfd_tunnel/${strOf(t.id)}/configurations`,
-    ).catch(() => {
+    ).catch((err: unknown) => {
+      if (err instanceof UpstreamRateLimitError) throw err;
       warnings.push('cfd_tunnel/configurations');
       return null;
     });

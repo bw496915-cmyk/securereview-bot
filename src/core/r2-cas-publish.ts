@@ -1,4 +1,5 @@
 import { parseRetryAfterMs, UpstreamRateLimitError } from './api-rate-limit.ts';
+import { buildRemoteTlsFetchOptions, requireRemoteHttpUrl } from './remote-url.ts';
 
 export interface CasHeaderOptions {
   ifNoneMatch?: boolean;
@@ -61,6 +62,7 @@ export async function publishTarGzCas(options: {
       'R2 CAS publish requires R2_ENDPOINT (or S3_ENDPOINT), R2_ACCESS_KEY_ID (or AWS_ACCESS_KEY_ID), and R2_SECRET_ACCESS_KEY (or AWS_SECRET_ACCESS_KEY)',
     );
   }
+  requireRemoteHttpUrl(endpoint, { allowHttp: true, label: 'R2_ENDPOINT' });
   const bucket = options.bucket ?? 'sportsdesk-ops-reports';
   const client = new Bun.S3Client({
     accessKeyId,
@@ -82,6 +84,7 @@ export async function publishTarGzCas(options: {
     headers,
     body: new Uint8Array(options.body),
     signal: AbortSignal.timeout(options.timeoutMs ?? 30_000),
+    ...buildRemoteTlsFetchOptions(url),
   });
   if (res.status === 429) {
     const retryAfterMs = parseRetryAfterMs(res.headers.get('retry-after'));

@@ -890,4 +890,15 @@ describe('runDataCommand', () => {
     ).toBe(1);
     expect(badLogs.err.join('\n')).toContain('--max-log-bets must be a non-negative integer');
   });
+
+  test('collect refuses cleanly when AUDIT_TOOLS_LIVE_NETWORK disables live network access', async () => {
+    const capture = captureIo();
+    const code = await runDataCommand(['collect', 'f402', '--no-rebuild'], {
+      env: { AUDIT_TOOLS_LIVE_NETWORK: 'off' },
+      io: capture.io,
+    });
+    expect(code).toBe(1);
+    expect(capture.err.join('\n')).toContain('AUDIT_TOOLS_LIVE_NETWORK');
+    expect(capture.err.join('\n')).toContain('data collect f402');
+  });
 });

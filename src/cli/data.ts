@@ -13,6 +13,11 @@ import {
   type SourceCoverageReport,
   type SourceCoverageStatus,
 } from '../audit/source-coverage.ts';
+import {
+  createCooldownGate,
+  extractHttpStatusFromError,
+  isEnvLiveNetworkDisabled,
+} from '../core/api-rate-limit.ts';
 import { resolveAuditPaths } from '../core/audit-paths.ts';
 import { gsLiveDirEnvWarning, ppmDirEnvWarning } from '../core/env-aliases.ts';
 
@@ -685,16 +690,28 @@ async function cmdCollect(
     return 1;
   }
   const { target, flagArgs, noRebuild } = parsed;
+  if (isEnvLiveNetworkDisabled(env)) {
+    io.err(
+      `Live network access is disabled by AUDIT_TOOLS_LIVE_NETWORK; refusing to run "data collect ${target}".`,
+    );
+    return 1;
+  }
   const paths = resolveCliPaths(flagArgs, env, cwd);
   let refreshPaths = paths;
   try {
     if (target === 'f402') {
-      const { fetchFantasy402Bundle, saveFantasy402Bundle } =
+      const { fetchFantasy402Bundle, inspectFantasy402BridgeHealth, saveFantasy402Bundle } =
         await import('../audit/fantasy402.ts');
-      io.out('Fetching Fantasy402 live bundle...');
+      io.out('Fetching Fantasy402 bridge bundle...');
       const bundle = await fetchFantasy402Bundle({ env, timeoutMs: 15_000 });
       const saved = await saveFantasy402Bundle(paths.f402Dir, bundle);
       io.out(`Saved Fantasy402 bundle: ${saved}`);
+      const health = inspectFantasy402BridgeHealth(bundle);
+      if (health.degraded) {
+        io.err(
+          `warning: Fantasy402 bridge upstream degraded (${health.diagnosticCode ?? health.liveStatus ?? 'unavailable'}); saved cached fallback snapshot`,
+        );
+      }
     } else if (target === 'r2') {
       const { fetchCustomerAuditCachesFromMcp, saveCustomerAuditCaches } =
         await import('../audit/customer-audit.ts');
@@ -829,6 +846,11 @@ async function cmdWatch(
     return 1;
   }
   const once = hasFlag(args, '--once');
+  const collectCooldown = createCooldownGate({
+    baseFailureMs: 120_000,
+    minRateLimitMs: 300_000,
+    maxCooldownMs: 1_800_000,
+  });
   let stopping = false;
   let lastErrorCode = 0;
   const stop = (): void => {
@@ -839,21 +861,53 @@ async function cmdWatch(
   try {
     while (!stopping) {
       if (collectTarget) {
-        io.out(`Collecting ${collectTarget} before checking source coverage...`);
-        const collectArgs = [
-          collectTarget,
-          '--out-dir',
-          paths.outDir,
-          '--f402-dir',
-          paths.f402Dir,
-          '--no-rebuild',
-        ];
-        if (paths.dataDir) collectArgs.push('--data-dir', paths.dataDir);
-        if (paths.ppmDir) collectArgs.push('--ppm-dir', paths.ppmDir);
-        const collectCode = await cmdCollect(collectArgs, io, env, cwd);
-        if (collectCode !== 0) {
-          io.err(`collect ${collectTarget} exited with code ${collectCode}`);
-          lastErrorCode = collectCode;
+        if (collectCooldown.isCoolingDown()) {
+          io.out(
+            `Skipping collect ${collectTarget} (${Math.ceil(collectCooldown.remainingMs() / 1000)}s cooldown remaining)...`,
+          );
+        } else {
+          io.out(`Collecting ${collectTarget} before checking source coverage...`);
+          const collectArgs = [
+            collectTarget,
+            '--out-dir',
+            paths.outDir,
+            '--f402-dir',
+            paths.f402Dir,
+            '--no-rebuild',
+          ];
+          if (paths.dataDir) collectArgs.push('--data-dir', paths.dataDir);
+          if (paths.ppmDir) collectArgs.push('--ppm-dir', paths.ppmDir);
+          const errLines: string[] = [];
+          const teeIo: DataCliIo = {
+            out: (line) => io.out(line),
+            err: (line) => {
+              errLines.push(line);
+              io.err(line);
+            },
+          };
+          const collectCode = await cmdCollect(collectArgs, teeIo, env, cwd);
+          const combinedErr = errLines.join('\n');
+          if (collectCode !== 0) {
+            io.err(`collect ${collectTarget} exited with code ${collectCode}`);
+            lastErrorCode = collectCode;
+            const { status, retryAfterMs } = extractHttpStatusFromError(combinedErr);
+            if (status === 429) {
+              const waitMs = collectCooldown.recordRateLimit(retryAfterMs, combinedErr);
+              io.err(
+                `collect ${collectTarget} hit HTTP 429; cooling down ${Math.round(waitMs / 1000)}s`,
+              );
+            } else {
+              const waitMs = collectCooldown.recordFailure(combinedErr || `exit_${collectCode}`);
+              io.err(`collect ${collectTarget} failed; cooling down ${Math.round(waitMs / 1000)}s`);
+            }
+          } else if (combinedErr.includes('bridge upstream degraded')) {
+            const waitMs = collectCooldown.recordFailure('bridge_degraded', Date.now(), 300_000);
+            io.err(
+              `collect ${collectTarget} saw degraded bridge upstream; cooling down ${Math.round(waitMs / 1000)}s`,
+            );
+          } else {
+            collectCooldown.recordSuccess();
+          }
         }
       }
       let report: SourceCoverageReport | null = null;

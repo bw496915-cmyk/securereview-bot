@@ -1,4 +1,5 @@
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
+import { buildRemoteTlsFetchOptions, type RemoteTlsOptions } from '../core/remote-url.ts';
 import { findMcpServer, requireMcpServer, resolveMcpServers } from './registry.ts';
 import {
   type McpCallResult,
@@ -156,6 +157,7 @@ const NATIVE_MCP_FETCH = globalThis.fetch;
 
 class HttpMcpClient extends BaseMcpClient {
   private readonly server: McpServerConnection;
+  private readonly tlsOptions: RemoteTlsOptions;
   private readonly customFetch: typeof fetch | null;
   private readonly httpSession: Bun.FetchSession | null;
   private readonly timeoutMs: number;
@@ -167,10 +169,13 @@ class HttpMcpClient extends BaseMcpClient {
   constructor(server: McpServerConnection, options: McpClientOptions = {}) {
     super();
     this.server = server;
+    this.tlsOptions = buildRemoteTlsFetchOptions(server.url ?? '');
     this.customFetch = options.fetch ?? null;
     this.httpSession =
       !options.fetch && typeof Bun !== 'undefined' && typeof Bun.FetchSession === 'function'
-        ? new Bun.FetchSession()
+        ? this.tlsOptions.tls
+          ? new Bun.FetchSession({ tls: { serverName: this.tlsOptions.tls.serverName } })
+          : new Bun.FetchSession()
         : null;
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.signal = options.signal;
@@ -179,10 +184,14 @@ class HttpMcpClient extends BaseMcpClient {
   }
 
   private doFetch(url: string, init: RequestInit): Promise<Response> {
-    if (this.customFetch) return this.customFetch(url, init);
-    if (globalThis.fetch !== NATIVE_MCP_FETCH) return globalThis.fetch(url, init);
-    if (this.httpSession) return this.httpSession.fetch(url, init);
-    return fetch(url, init);
+    const nextInit: RequestInit & { tls?: { serverName: string } } = {
+      ...init,
+      ...(this.tlsOptions.tls ? { tls: { serverName: this.tlsOptions.tls.serverName } } : {}),
+    };
+    if (this.customFetch) return this.customFetch(url, nextInit);
+    if (globalThis.fetch !== NATIVE_MCP_FETCH) return globalThis.fetch(url, nextInit);
+    if (this.httpSession) return this.httpSession.fetch(url, nextInit);
+    return fetch(url, nextInit);
   }
 
   private async sendOnce(method: string, message: JsonRpcRequestMessage): Promise<Response> {

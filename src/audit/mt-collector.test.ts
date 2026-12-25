@@ -384,6 +384,84 @@ describe('mt-collector', () => {
     expect(eventLogCalls).toBe(0);
   });
 
+  test('aborts in-flight sibling getBetLog requests via shared AbortSignal on HTTP 429', async () => {
+    const fakeEnv = {
+      MANAGER_TOOLS_SESSION_FILE: join(tmpdir(), 'nonexistent-mt-session-abort-429-test.json'),
+      GSLIVE_MT_COOKIE: 'GSID=valid-cookie',
+    };
+    const siblingSignals: AbortSignal[] = [];
+    const siblingAbortedIds: string[] = [];
+    let eventLogCalls = 0;
+    const bets = Array.from({ length: 6 }, (_, i) => ({
+      id: `B${i + 1}`,
+      eID: `E${i + 1}`,
+      logTime: 1700001000 + i * 200,
+    }));
+
+    const fakeFetch = asFetch((input, init) => {
+      const url = urlOf(input);
+      if (url.endsWith('/manager-tools/partnerConfig/')) return jsonResponse([{ id: '118' }]);
+      if (url.endsWith('/manager-tools/groups/settings/')) return jsonResponse({});
+      if (url.endsWith('/manager-tools/reports/periods/index.php')) return jsonResponse(['today']);
+      if (url.includes('/manager-tools/reports/?')) return jsonResponse({ r: [] });
+      if (url.endsWith('/manager-tools/ajax.php')) {
+        const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as Record<
+          string,
+          unknown
+        >;
+        if (body.action === 'getBetReport') return jsonResponse({ r: { bets } });
+        if (body.action === 'getEventLog') {
+          eventLogCalls += 1;
+          return jsonResponse({ r: [] });
+        }
+        if (body.action === 'getBetLog') {
+          const betId = String(body.betId);
+          if (betId === 'B1') {
+            // Defer 429 by one microtask so sibling B2/B3 requests are genuinely in flight.
+            return new Promise<Response>((resolve) => {
+              queueMicrotask(() => resolve(new Response('Rate limited', { status: 429 })));
+            });
+          }
+          const sig = init?.signal;
+          if (!sig) throw new Error('Expected AbortSignal on getBetLog');
+          siblingSignals.push(sig);
+          return new Promise<Response>((_resolve, reject) => {
+            sig.addEventListener(
+              'abort',
+              () => {
+                siblingAbortedIds.push(betId);
+                reject(new DOMException('Aborted', 'AbortError'));
+              },
+              { once: true },
+            );
+          });
+        }
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const bundle = await collectManagerToolsDomain('gslive', {
+      env: fakeEnv,
+      fetch: fakeFetch,
+      fromUnix: 1700000000,
+      toUnix: 1700005000,
+      dateFilterBys: ['logTime'],
+      logConcurrency: 3,
+      maxLogBets: 6,
+      maxEventLogs: 6,
+      nowIso: '2026-12-24T12:00:00.000Z',
+    });
+
+    expect(bundle.reportErrors._aborted).toContain('429');
+    expect(siblingSignals.length).toBe(2);
+    expect(siblingSignals.every((s) => s.aborted)).toBe(true);
+    expect(siblingAbortedIds.sort()).toEqual(['B2', 'B3']);
+    expect(bundle.reportErrors['betLog:B2']).toBeUndefined();
+    expect(bundle.reportErrors['betLog:B3']).toBeUndefined();
+    expect(bundle.reportErrors['betLog:B4']).toBeUndefined();
+    expect(eventLogCalls).toBe(0);
+  });
+
   test('saveManagerToolsBundle writes canonical atomic bundle filenames', async () => {
     const root = await mkdtemp(join(tmpdir(), 'mt-collector-save-'));
     try {

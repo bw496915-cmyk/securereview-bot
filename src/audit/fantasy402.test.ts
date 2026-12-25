@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { UpstreamRateLimitError } from '../core/api-rate-limit.ts';
+import { readTlsServerName } from '../core/remote-url.ts';
 import { createAuditOptions } from './config.ts';
 import {
   buildDomainRollups,
@@ -341,12 +342,14 @@ describe('fantasy402 domain & cross-domain analysis', () => {
     expect(loaded?.sourceUrl).toBe('https://bridge.example.test');
 
     const seenHeaders: Headers[] = [];
+    const seenServerNames: Array<string | undefined> = [];
     const urls: string[] = [];
     const fakeFetch = ((input: string | URL | Request, init?: RequestInit): Promise<Response> => {
       const path =
         input instanceof URL ? input.toString() : input instanceof Request ? input.url : input;
       urls.push(path);
       seenHeaders.push(new Headers(init?.headers));
+      seenServerNames.push(readTlsServerName(init));
       const body = path.includes('live-wagers')
         ? bundle.liveWagers
         : path.includes('live-bets')
@@ -373,6 +376,11 @@ describe('fantasy402 domain & cross-domain analysis', () => {
     expect(urls).toContain('https://bridge.example.test/api/kpis');
     expect(seenHeaders[0]?.get('cf-access-client-id')).toBe('cid-123');
     expect(seenHeaders[0]?.get('cf-access-client-secret')).toBe('secret-xyz');
+    expect(seenServerNames).toEqual([
+      'bridge.example.test',
+      'bridge.example.test',
+      'bridge.example.test',
+    ]);
 
     expect(resolveFantasy402BridgeSource(undefined, {})).toBe('file');
     expect(resolveFantasy402BridgeSource(undefined, { FANTASY402_BRIDGE_SOURCE: 'AUTO' })).toBe(
@@ -534,5 +542,49 @@ describe('fantasy402 domain & cross-domain analysis', () => {
     await expect(
       fetchFantasy402Bundle({ fetch: failFetch, baseUrl: 'https://bridge.example.test' }),
     ).rejects.toThrow(/token expired/);
+  });
+
+  test('fetchFantasy402Bundle aborts in-flight sibling requests when one endpoint returns HTTP 429', async () => {
+    const siblingSignals: AbortSignal[] = [];
+    const abortedUrls: string[] = [];
+    const fakeFetch = ((input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+      const url =
+        input instanceof URL ? input.toString() : input instanceof Request ? input.url : input;
+      if (url.includes('/api/live-wagers')) {
+        return new Promise<Response>((resolve) => {
+          queueMicrotask(() =>
+            resolve(new Response('slow down', { status: 429, headers: { 'retry-after': '20' } })),
+          );
+        });
+      }
+      const sig = init?.signal;
+      if (!sig) throw new Error('Expected AbortSignal on sibling fetch');
+      siblingSignals.push(sig);
+      return new Promise<Response>((_resolve, reject) => {
+        sig.addEventListener(
+          'abort',
+          () => {
+            abortedUrls.push(url);
+            reject(new DOMException('Aborted', 'AbortError'));
+          },
+          { once: true },
+        );
+      });
+    }) as unknown as typeof fetch;
+
+    try {
+      await fetchFantasy402Bundle({
+        baseUrl: 'https://bridge.example.test',
+        fetch: fakeFetch,
+      });
+      throw new Error('Expected UpstreamRateLimitError');
+    } catch (err) {
+      expect(err).toBeInstanceOf(UpstreamRateLimitError);
+      expect((err as UpstreamRateLimitError).retryAfterMs).toBe(20_000);
+    }
+    expect(siblingSignals).toHaveLength(2);
+    expect(siblingSignals.every((s) => s.aborted)).toBe(true);
+    expect(abortedUrls).toContain('https://bridge.example.test/api/live-bets?source=file');
+    expect(abortedUrls).toContain('https://bridge.example.test/api/kpis');
   });
 });

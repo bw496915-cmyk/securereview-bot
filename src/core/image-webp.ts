@@ -145,6 +145,8 @@ export function isPrivateOrSpecialAddress(rawAddress: string): boolean {
   return false;
 }
 
+import { resolveRemoteTlsServerName } from './remote-url.ts';
+
 export interface PinnedFetchTarget {
   address: string;
   family: 4 | 6;
@@ -154,13 +156,14 @@ export interface PinnedFetchTarget {
 export interface PinnedFetchRequest {
   url: string;
   headers: Record<string, string>;
-  tls?: { servername: string };
+  tls?: { serverName: string };
+  proxy?: false;
 }
 
 /**
  * Builds an outbound request pinned to the already-validated IP.
- * The original hostname is preserved in Host and (for HTTPS) TLS SNI so
- * DNS cannot be re-resolved between validation and fetch (DNS rebinding).
+ * The original hostname is preserved in Host and (for HTTPS) Bun 1.5 canonical `tls.serverName`
+ * with `proxy: false` so DNS cannot be re-resolved or proxied by IP literal.
  */
 export function buildPinnedFetchRequest(
   url: URL,
@@ -169,9 +172,9 @@ export function buildPinnedFetchRequest(
 ): PinnedFetchRequest {
   if (!target) return { url: url.href, headers: { ...baseHeaders } };
   const originalHost = url.host;
-  const originalHostname = url.hostname.replace(/^\[|\]$/g, '');
+  const originalHostname = resolveRemoteTlsServerName(url);
   // An IP-literal URL is already pinned; leave it untouched.
-  if (isIP(originalHostname) !== 0) {
+  if (isIP(url.hostname.replace(/^\[|\]$/g, '')) !== 0) {
     return { url: url.href, headers: { ...baseHeaders } };
   }
   const pinned = new URL(url.href);
@@ -179,7 +182,9 @@ export function buildPinnedFetchRequest(
   return {
     url: pinned.href,
     headers: { ...baseHeaders, Host: originalHost },
-    ...(url.protocol === 'https:' ? { tls: { servername: originalHostname } } : {}),
+    ...(url.protocol === 'https:' && originalHostname
+      ? { tls: { serverName: originalHostname }, proxy: false as const }
+      : {}),
   };
 }
 
@@ -343,13 +348,14 @@ export async function fetchImageAsWebp(
   const pinned = buildPinnedFetchRequest(new URL(url), pinnedTarget, {
     accept: 'image/png, image/webp, image/jpeg;q=0.9, image/*;q=0.5',
   });
-  const fetchInit: RequestInit & { tls?: { servername: string } } = {
+  const fetchInit: RequestInit & { tls?: { serverName: string }; proxy?: false } = {
     method: 'GET',
     redirect: 'error',
     signal,
     headers: pinned.headers,
   };
   if (pinned.tls) fetchInit.tls = pinned.tls;
+  if (pinned.proxy === false) fetchInit.proxy = false;
   const res = await doFetch(pinned.url, fetchInit);
   if (!res.ok) {
     throw new Error(`Image fetch failed with HTTP ${res.status} for ${new URL(url).hostname}`);
@@ -441,12 +447,13 @@ export async function fetchImageWebpProxyResponse(
 
   const doFetch = options.fetchImpl ?? fetch;
   const pinned = buildPinnedFetchRequest(new URL(url), pinnedTarget, {});
-  const fetchInit: RequestInit & { tls?: { servername: string } } = {
+  const fetchInit: RequestInit & { tls?: { serverName: string }; proxy?: false } = {
     signal: AbortSignal.timeout(timeoutMs),
     redirect: 'error',
   };
   if (Object.keys(pinned.headers).length > 0) fetchInit.headers = pinned.headers;
   if (pinned.tls) fetchInit.tls = pinned.tls;
+  if (pinned.proxy === false) fetchInit.proxy = false;
   const res = await doFetch(pinned.url, fetchInit);
 
   if (!res.ok) {

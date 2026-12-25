@@ -198,10 +198,12 @@ export async function collectManagerToolsDomain(
       ? options.dateFilterBys
       : DEFAULT_DATE_FILTER_BYS;
 
+  const abortController = new AbortController();
   const reqOpts = {
     env: options.env,
     fetch: options.fetch,
     timeoutMs: options.timeoutMs,
+    signal: abortController.signal,
   };
 
   const reportErrors: Record<string, string> = {};
@@ -210,6 +212,7 @@ export async function collectManagerToolsDomain(
     if (abortedReason === null) {
       abortedReason = reason;
       reportErrors._aborted = reason;
+      abortController.abort(new Error(reason));
     }
   };
   const checkFatal = (res: {
@@ -258,12 +261,12 @@ export async function collectManagerToolsDomain(
     fetchManagerToolsJson(domain, '/manager-tools/groups/settings/', reqOpts),
     fetchManagerToolsJson(domain, '/manager-tools/reports/periods/index.php', reqOpts),
   ]);
-  if (!groupSettingsRes.ok) {
+  if (!groupSettingsRes.ok && !groupSettingsRes.aborted) {
     reportErrors.groupSettings =
       groupSettingsRes.error ?? `HTTP ${groupSettingsRes.httpStatus ?? 'unknown'}`;
     checkFatal(groupSettingsRes);
   }
-  if (!reportPeriodsRes.ok) {
+  if (!reportPeriodsRes.ok && !reportPeriodsRes.aborted) {
     reportErrors.reportPeriods =
       reportPeriodsRes.error ?? `HTTP ${reportPeriodsRes.httpStatus ?? 'unknown'}`;
     checkFatal(reportPeriodsRes);
@@ -293,7 +296,7 @@ export async function collectManagerToolsDomain(
     if (res.ok) {
       reportResults[key] = res.data;
       reportsOk += 1;
-    } else {
+    } else if (!res.aborted) {
       reportErrors[key] = res.error ?? `HTTP ${res.httpStatus ?? 'unknown'}`;
       reportResults[key] = null;
       checkFatal(res);
@@ -392,8 +395,10 @@ export async function collectManagerToolsDomain(
         },
       });
       if (!res.ok) {
-        reportErrors[`betLog:${betId}`] = res.error ?? `HTTP ${res.httpStatus ?? 'unknown'}`;
-        checkFatal(res);
+        if (!res.aborted) {
+          reportErrors[`betLog:${betId}`] = res.error ?? `HTTP ${res.httpStatus ?? 'unknown'}`;
+          checkFatal(res);
+        }
         return;
       }
       if (isRecord(res.data) && Array.isArray(res.data.r)) {
@@ -432,8 +437,10 @@ export async function collectManagerToolsDomain(
           },
         });
         if (!res.ok) {
-          reportErrors[`eventLog:${betId}`] = res.error ?? `HTTP ${res.httpStatus ?? 'unknown'}`;
-          checkFatal(res);
+          if (!res.aborted) {
+            reportErrors[`eventLog:${betId}`] = res.error ?? `HTTP ${res.httpStatus ?? 'unknown'}`;
+            checkFatal(res);
+          }
           return;
         }
         if (isRecord(res.data) && Array.isArray(res.data.r)) {

@@ -21,6 +21,8 @@ const SAMPLE_CRONS: CronJobLedgerEntry[] = [
     lastErrorAt: '2026-01-01T00:01:01.000Z',
     lastDurationMs: 42.5,
     lastError: null,
+    coolingDownUntil: null,
+    rateLimitedCount: 0,
   },
 ];
 

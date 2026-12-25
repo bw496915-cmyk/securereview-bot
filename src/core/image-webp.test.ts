@@ -345,9 +345,13 @@ describe('SSRF defense-in-depth: allowedHosts allowlist and DNS resolved-IP pre-
     const calledUrl = new URL(String(mock.calls[0]?.url));
     expect(calledUrl.hostname).toBe('93.184.216.34');
     expect(calledUrl.port).toBe('8443');
-    const init = mock.calls[0]?.init as RequestInit & { tls?: { servername?: string } };
+    const init = mock.calls[0]?.init as RequestInit & {
+      tls?: { serverName?: string };
+      proxy?: false;
+    };
     expect((init.headers as Record<string, string>).Host).toBe('cdn.example.com:8443');
-    expect(init.tls?.servername).toBe('cdn.example.com');
+    expect(init.tls?.serverName).toBe('cdn.example.com');
+    expect(init.proxy).toBe(false);
     expect(init.redirect).toBe('error');
   });
 });

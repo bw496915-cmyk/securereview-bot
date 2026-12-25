@@ -1,3 +1,5 @@
+import { buildRemoteTlsFetchOptions, type RemoteTlsOptions } from '../core/remote-url.ts';
+
 export class TelegramApiError extends Error {
   readonly method: string;
   readonly code: number | undefined;
@@ -44,6 +46,7 @@ const NATIVE_FETCH = globalThis.fetch;
 export class TelegramTransport {
   private readonly baseUrl: string;
   private readonly token: string;
+  private readonly tlsOptions: RemoteTlsOptions;
   private readonly session: Bun.FetchSession | null;
   private readonly customFetch: typeof fetch | null;
   private readonly userAgent: string;
@@ -51,6 +54,7 @@ export class TelegramTransport {
   constructor(token: string, baseUrl?: string, customFetch?: typeof fetch) {
     this.token = token;
     this.baseUrl = baseUrl ?? 'https://api.telegram.org/bot' + token;
+    this.tlsOptions = buildRemoteTlsFetchOptions(this.baseUrl);
     this.customFetch = customFetch ?? null;
     this.userAgent =
       typeof Bun !== 'undefined'
@@ -58,7 +62,9 @@ export class TelegramTransport {
         : 'securereview-bot/0.1.0';
     this.session =
       !customFetch && typeof Bun !== 'undefined' && typeof Bun.FetchSession === 'function'
-        ? new Bun.FetchSession()
+        ? this.tlsOptions.tls
+          ? new Bun.FetchSession({ tls: { serverName: this.tlsOptions.tls.serverName } })
+          : new Bun.FetchSession()
         : null;
   }
 
@@ -70,7 +76,12 @@ export class TelegramTransport {
     const signal =
       init.signal ??
       (timeoutMs !== undefined && timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : undefined);
-    const nextInit: RequestInit = { ...init, headers, ...(signal ? { signal } : {}) };
+    const nextInit: RequestInit & { tls?: { serverName: string } } = {
+      ...init,
+      headers,
+      ...(signal ? { signal } : {}),
+      ...(this.tlsOptions.tls ? { tls: { serverName: this.tlsOptions.tls.serverName } } : {}),
+    };
     if (this.customFetch) return this.customFetch(url, nextInit);
     if (globalThis.fetch !== NATIVE_FETCH) return globalThis.fetch(url, nextInit);
     if (this.session) return this.session.fetch(url, nextInit);
