@@ -13,6 +13,12 @@ import { aggregateSlices } from '../audit/slice-analytics.ts';
 import type { AuditBotStore } from '../bot/store.ts';
 import { getOrBuildStoreProfilingDataset } from '../bot/store.ts';
 import { parseRetryAfterMs } from '../core/api-rate-limit.ts';
+import {
+  extractSetCookieHeader,
+  formatRawCookiePair,
+  hasCookieName,
+  mergeCookieHeader,
+} from '../core/cookie-jar.ts';
 import { buildRemoteTlsFetchOptions } from '../core/remote-url.ts';
 import type { McpEnv } from './types.ts';
 
@@ -423,65 +429,6 @@ function extractGanchrowHeaders(headers: Headers): {
   };
 }
 
-function isDeletedCookieValue(value: string): boolean {
-  const trimmed = value.trim().toLowerCase();
-  return trimmed === '' || trimmed === 'deleted';
-}
-
-function parseCookiePairs(header: string | null | undefined): Map<string, string> {
-  const map = new Map<string, string>();
-  if (!header) return map;
-  for (const segment of header.split(';')) {
-    const trimmed = segment.trim();
-    const eqIdx = trimmed.indexOf('=');
-    if (eqIdx <= 0) continue;
-    const name = trimmed.slice(0, eqIdx).trim();
-    const value = trimmed.slice(eqIdx + 1).trim();
-    if (!name || isDeletedCookieValue(value)) continue;
-    map.set(name.toLowerCase(), `${name}=${value}`);
-  }
-  return map;
-}
-
-function mergeCookieHeaders(
-  existing?: string | null,
-  incoming?: string | null,
-): string | undefined {
-  const merged = parseCookiePairs(existing);
-  for (const [key, pair] of parseCookiePairs(incoming)) {
-    merged.set(key, pair);
-  }
-  if (merged.size === 0) return undefined;
-  return [...merged.values()].join('; ');
-}
-
-function extractCookieHeader(headers: Headers): string | null {
-  const withGetSetCookie = headers as { getSetCookie?: (this: Headers) => string[] };
-  const rawList =
-    typeof withGetSetCookie.getSetCookie === 'function'
-      ? withGetSetCookie.getSetCookie.call(headers)
-      : (() => {
-          const single = headers.get('set-cookie');
-          return single ? [single] : [];
-        })();
-  const pairs: string[] = [];
-  for (const raw of rawList) {
-    const segments = raw.split(';');
-    const firstPart = segments[0]?.trim();
-    if (!firstPart) continue;
-    const eqIdx = firstPart.indexOf('=');
-    if (eqIdx <= 0) continue;
-    const value = firstPart.slice(eqIdx + 1).trim();
-    if (isDeletedCookieValue(value)) continue;
-    const isExpiredByMaxAge = segments
-      .slice(1)
-      .some((attr) => /^max-age\s*=\s*0(?:\D|$)/i.test(attr.trim()));
-    if (isExpiredByMaxAge) continue;
-    pairs.push(firstPart);
-  }
-  return pairs.length > 0 ? pairs.join('; ') : null;
-}
-
 function extractEnvelopeError(data: unknown): string | null {
   if (!isRecord(data)) return null;
   if (typeof data.d === 'string' && data.d.trim()) return data.d.trim();
@@ -670,7 +617,7 @@ export async function signInManagerTools(
           res.status,
         );
       }
-      const cookie = extractCookieHeader(res.headers);
+      const cookie = extractSetCookieHeader(res.headers, { requestHost: status.host });
       const customHeaders = extractGanchrowHeaders(res.headers);
       const dataObj = isRecord(parsed.r) ? parsed.r : parsed;
       const sessionId =
@@ -678,6 +625,7 @@ export async function signInManagerTools(
         (typeof dataObj.ganchrowSessionId === 'string'
           ? dataObj.ganchrowSessionId.trim() || undefined
           : undefined);
+      const fallbackCookie = sessionId ? formatRawCookiePair('GSID', sessionId) : null;
       const rawFlavor =
         typeof dataObj.FLAVOR === 'string'
           ? dataObj.FLAVOR
@@ -709,7 +657,7 @@ export async function signInManagerTools(
         origin: status.origin,
         updatedAt,
         username: creds.username,
-        ...(cookie ? { cookie } : sessionId ? { cookie: `GSID=${sessionId}` } : {}),
+        ...(cookie ? { cookie } : fallbackCookie ? { cookie: fallbackCookie } : {}),
         ...(sessionId ? { sessionId } : {}),
         ...(customHeaders.gsSession || sessionId
           ? { gsSession: customHeaders.gsSession ?? sessionId }
@@ -843,7 +791,7 @@ export async function checkManagerToolsSession(
         error: extractEnvelopeError(parsed) ?? `Session rejected by ${status.host}.`,
       };
     }
-    const cookie = extractCookieHeader(res.headers);
+    const cookie = extractSetCookieHeader(res.headers, { requestHost: status.host });
     const customHeaders = extractGanchrowHeaders(res.headers);
     const dataObj = isRecord(parsed.r) ? parsed.r : parsed;
     const sessionId =
@@ -872,7 +820,7 @@ export async function checkManagerToolsSession(
     const marketsFilterBySport =
       contractFields.marketsFilterBySport ?? stored?.marketsFilterBySport;
     const gsSession = customHeaders.gsSession ?? sessionId ?? stored?.gsSession;
-    const mergedCookie = mergeCookieHeaders(stored?.cookie ?? headers.cookie, cookie);
+    const mergedCookie = mergeCookieHeader(stored?.cookie ?? headers.cookie, cookie);
     const updatedAt = new Date().toISOString();
     const nextSession: StoredManagerToolsSession = {
       ...(stored ?? { domain, origin: status.origin, updatedAt }),
@@ -1242,14 +1190,14 @@ export async function fetchManagerToolsJson(
         };
       }
       const rotated = extractGanchrowHeaders(res.headers);
-      const rotatedCookie = extractCookieHeader(res.headers);
+      const rotatedCookie = extractSetCookieHeader(res.headers, { requestHost: status.host });
       if (rotatedCookie || rotated.gsSession || rotated.gsid || rotated.pfeed) {
         const gsidCookieFallback =
-          rotated.gsid && !parseCookiePairs(rotatedCookie).has('gsid')
-            ? `GSID=${rotated.gsid}`
+          rotated.gsid && !hasCookieName(rotatedCookie, 'GSID')
+            ? formatRawCookiePair('GSID', rotated.gsid)
             : undefined;
-        const baseCookie = mergeCookieHeaders(stored?.cookie ?? sentCookie, rotatedCookie);
-        const mergedCookie = mergeCookieHeaders(baseCookie, gsidCookieFallback);
+        const baseCookie = mergeCookieHeader(stored?.cookie ?? sentCookie, rotatedCookie);
+        const mergedCookie = mergeCookieHeader(baseCookie, gsidCookieFallback);
         const nextSession: StoredManagerToolsSession = {
           ...(stored ?? {
             domain,

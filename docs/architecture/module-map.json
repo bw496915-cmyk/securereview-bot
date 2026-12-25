@@ -14,11 +14,11 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 6562184
+        "bytes": 6572919
       }
     },
     "metafileEdgeSummary": {
-      "staticCount": 493,
+      "staticCount": 495,
       "dynamicCount": 0,
       "bundlerOnlyCount": 0,
       "bundlerOnlySample": []
@@ -26,13 +26,13 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 393,
-    "sourceModules": 239,
-    "testModules": 154,
-    "totalExportedSymbols": 2338,
-    "localFunctions": 960,
+    "modules": 395,
+    "sourceModules": 240,
+    "testModules": 155,
+    "totalExportedSymbols": 2356,
+    "localFunctions": 977,
     "classes": 15,
-    "interfaces": 608,
+    "interfaces": 609,
     "typeAliases": 197,
     "constExports": 243,
     "brandedTypes": 19,
@@ -5662,7 +5662,7 @@
       "path": "scripts/dev-server.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 574,
+      "lineCount": 570,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
@@ -5676,6 +5676,7 @@
         "src/bot/store",
         "src/bot/webapp",
         "src/core/compiled-css.generated",
+        "src/core/cookie-jar",
         "src/core/route-contracts"
       ],
       "dynamicLocalImports": [],
@@ -5685,7 +5686,7 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 9,
+      "fanOut": 10,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -21506,7 +21507,7 @@
       "path": "src/bot/miniapp-enhancements.test.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 378,
+      "lineCount": 391,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -22749,7 +22750,7 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 3745,
+      "lineCount": 3730,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
@@ -22889,6 +22890,7 @@
         "src/bot/store",
         "src/core/artifact-provenance",
         "src/core/coerce",
+        "src/core/cookie-jar",
         "src/core/env-aliases",
         "src/core/route-contracts",
         "src/core/runtime-telemetry",
@@ -22906,11 +22908,11 @@
         "node:zlib"
       ],
       "fanIn": 27,
-      "fanOut": 31,
+      "fanOut": 32,
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 127235,
+      "bundledBytes": 126369,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
@@ -22936,6 +22938,7 @@
         "src/bot/store",
         "src/core/artifact-provenance",
         "src/core/coerce",
+        "src/core/cookie-jar",
         "src/core/env-aliases",
         "src/core/route-contracts",
         "src/core/runtime-telemetry",
@@ -24353,6 +24356,160 @@
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/cookie-jar.test",
+      "path": "src/core/cookie-jar.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 199,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/core/cookie-jar"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/cookie-jar",
+      "path": "src/core/cookie-jar.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 284,
+      "isTest": false,
+      "exportNames": [
+        "ExtractSetCookieOptions",
+        "createSafeCookie",
+        "extractActiveSetCookies",
+        "extractSetCookieHeader",
+        "formatCookiePair",
+        "formatRawCookiePair",
+        "hasCookieName",
+        "isCookieDomainMatch",
+        "isDeletedCookieValue",
+        "listCookieNames",
+        "mergeCookieHeader",
+        "parseCookieHeaderPairs",
+        "parseSetCookie",
+        "readUniqueCookieFromMap",
+        "readUniqueCookieHeader",
+        "readUniqueRequestCookie",
+        "replaceSetCookieHeader",
+        "upsertRequestCookieHeader"
+      ],
+      "symbols": [
+        {
+          "name": "ExtractSetCookieOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "createSafeCookie",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "extractActiveSetCookies",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "extractSetCookieHeader",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "formatCookiePair",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "formatRawCookiePair",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "hasCookieName",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isCookieDomainMatch",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isDeletedCookieValue",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "listCookieNames",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "mergeCookieHeader",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseCookieHeaderPairs",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseSetCookie",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "readUniqueCookieFromMap",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "readUniqueCookieHeader",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "readUniqueRequestCookie",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "replaceSetCookieHeader",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "upsertRequestCookieHeader",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 4,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 16233,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -26854,7 +27011,7 @@
       "path": "src/mcp/manager-tools-session.test.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 979,
+      "lineCount": 1023,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -26885,7 +27042,7 @@
       "path": "src/mcp/manager-tools-session.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1436,
+      "lineCount": 1384,
       "isTest": false,
       "exportNames": [
         "CheckSessionResult",
@@ -27020,6 +27177,7 @@
         "src/audit/slice-analytics",
         "src/bot/store",
         "src/core/api-rate-limit",
+        "src/core/cookie-jar",
         "src/core/remote-url"
       ],
       "dynamicLocalImports": [],
@@ -27028,9 +27186,9 @@
         "node:path"
       ],
       "fanIn": 7,
-      "fanOut": 8,
+      "fanOut": 9,
       "brandingSymbols": [],
-      "bundledBytes": 119142,
+      "bundledBytes": 114429,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/audit/ganchrow-flavors",
@@ -27039,6 +27197,7 @@
         "src/audit/slice-analytics",
         "src/bot/store",
         "src/core/api-rate-limit",
+        "src/core/cookie-jar",
         "src/core/remote-url"
       ],
       "metafileDynamicDeps": []
@@ -28957,6 +29116,10 @@
     {
       "from": "src/core/console-toml.ts",
       "to": "src/core/console-toml.ts"
+    },
+    {
+      "from": "src/core/cookie-jar.ts",
+      "to": "src/core/cookie-jar.ts"
     },
     {
       "from": "src/core/crash-guard.ts",

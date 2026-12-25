@@ -46,6 +46,13 @@ import { baseStemOf } from '../audit/profiling-data.ts';
 import { WINNER_DIMENSION_LABELS } from '../audit/winner-breakdowns.ts';
 import { sha256Hex } from '../core/artifact-provenance.ts';
 import { escapeHtmlBasic } from '../core/coerce.ts';
+import {
+  createSafeCookie,
+  readUniqueCookieHeader,
+  readUniqueRequestCookie,
+  replaceSetCookieHeader,
+  upsertRequestCookieHeader,
+} from '../core/cookie-jar.ts';
 import type { CronJobLedgerEntry } from '../core/cron-scheduler.ts';
 import { resolvePpmDirEnv } from '../core/env-aliases.ts';
 import {
@@ -496,7 +503,7 @@ export function buildLocalSessionCookie(
   value: string,
   maxAge = LOCAL_SESSION_MAX_AGE_SEC,
 ): Bun.Cookie {
-  return new Bun.Cookie({
+  return createSafeCookie({
     name: LOCAL_SESSION_COOKIE,
     value,
     path: '/',
@@ -746,21 +753,8 @@ function safeDecodeUriComponent(raw: string): string {
   }
 }
 
-function readUniqueCookie(cookies: Pick<Bun.CookieMap, 'size' | 'entries'>, name: string): string {
-  if (cookies.size === 0) return '';
-  let value: string | null = null;
-  for (const [k, v] of cookies.entries()) {
-    if (k !== name) continue;
-    // Reject ambiguous duplicate cookie names (Bun.CookieMap retains duplicates in size/entries).
-    if (value !== null) return '';
-    value = v;
-  }
-  return value ?? '';
-}
-
 export function readRequestCookie(header: string | null, name: string): string {
-  if (!header) return '';
-  return readUniqueCookie(new Bun.CookieMap(header), name);
+  return readUniqueCookieHeader(header, name);
 }
 
 /** True only for addresses on the machine itself (used for local browser auth bootstrap). */
@@ -993,11 +987,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     const requestUrl = new URL(req.url);
     const queryKey = requestUrl.searchParams.get('api_key')?.trim();
     if (queryKey) return queryKey;
-    const cookieKey =
-      'cookies' in req && req.cookies instanceof Bun.CookieMap && req.cookies.size > 0
-        ? readUniqueCookie(req.cookies, LOCAL_SESSION_COOKIE)
-        : readRequestCookie(req.headers.get('cookie'), LOCAL_SESSION_COOKIE);
-    return cookieKey || null;
+    return readUniqueRequestCookie(req, LOCAL_SESSION_COOKIE) || null;
   };
 
   type RouteHandler = (req: Request, url: URL) => Response | Promise<Response>;
@@ -3331,20 +3321,15 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
 
   const withLocalSessionCookie = (res: Response): Response => {
     const headers = new Headers(res.headers);
-    headers.set('set-cookie', buildLocalSessionCookie(apiKey).toString());
+    replaceSetCookieHeader(headers, buildLocalSessionCookie(apiKey));
     return new Response(res.body, { status: res.status, headers });
   };
 
   const withLocalSessionRequest = (req: Request): Bun.BunRequest<'/reports/*'> => {
-    const sessionPair = buildLocalSessionCookie(apiKey).toString().split(';')[0]!;
-    const priorCookies = (req.headers.get('cookie') ?? '')
-      .split(';')
-      .map((part) => part.trim())
-      .filter((part) => part && !part.startsWith(LOCAL_SESSION_COOKIE + '='));
     const headers = new Headers(req.headers);
     headers.set(
       'cookie',
-      priorCookies.length > 0 ? priorCookies.join('; ') + '; ' + sessionPair : sessionPair,
+      upsertRequestCookieHeader(req.headers.get('cookie'), buildLocalSessionCookie(apiKey)),
     );
     return new Request(req.url, { method: req.method, headers }) as Bun.BunRequest<'/reports/*'>;
   };
@@ -3352,10 +3337,10 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
   const serveAppPage = (req: Request, srv: Bun.Server<MiniAppWsClientData>): Response => {
     const res = applyCors(handlers.handleAppPage());
     if (expectedKeyBytes.byteLength > 0 && isLocalLoopbackRequest(req, srv)) {
-      const existing = readRequestCookie(req.headers.get('cookie'), LOCAL_SESSION_COOKIE);
+      const existing = readUniqueRequestCookie(req, LOCAL_SESSION_COOKIE);
       if (!verifyApiKey(existing, expectedKeyBytes)) {
         const headers = new Headers(res.headers);
-        headers.append('set-cookie', buildLocalSessionCookie(apiKey).toString());
+        replaceSetCookieHeader(headers, buildLocalSessionCookie(apiKey));
         return new Response(res.body, { status: res.status, headers });
       }
     }

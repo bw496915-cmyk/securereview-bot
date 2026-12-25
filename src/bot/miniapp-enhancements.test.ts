@@ -370,6 +370,19 @@ describe('Mini App auth bootstrap, live UI and domain skew', () => {
       });
       expect(proxied.status).toBe(401);
       expect(proxied.headers.get('set-cookie')).toBeNull();
+
+      // A direct browser navigation carrying stale duplicate cookies replaces them
+      // and succeeds while preserving unrelated cookies.
+      const withDupCookie = await fetch(base + '/reports/index.html', {
+        headers: {
+          accept: 'text/html',
+          cookie: 'miniapp_session=wrong-1; other=keep; miniapp_session=wrong-2',
+        },
+      });
+      expect(withDupCookie.status).toBe(200);
+      expect(withDupCookie.headers.getSetCookie()).toEqual([
+        'miniapp_session=loopback-report-secret; Path=/; Max-Age=43200; HttpOnly; SameSite=Strict',
+      ]);
     } finally {
       await server.stop(true);
     }

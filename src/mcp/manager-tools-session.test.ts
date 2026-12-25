@@ -975,4 +975,48 @@ describe('manager-tools automated sign-in & session management', () => {
     expect(afterHeaderless.error).toMatch(/\b(?:29\d|300)s\b/);
     expect(headerlessCalls).toBe(1);
   });
+
+  test('RFC 6265 Set-Cookie filtering ignores past Expires, Max-Age=-1, and cross-domain cookies while preserving tokens and case-insensitive rotation', async () => {
+    const sessionFile = await makeTempSessionFile();
+    const env = {
+      MANAGER_TOOLS_SESSION_FILE: sessionFile,
+      GSLIVE_MT_COOKIE: 'GSID=keep-me',
+    };
+    const checkFetch = asFetch(() => {
+      const headers = new Headers({ 'content-type': 'application/json' });
+      headers.append('set-cookie', 'GSID=expired; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/');
+      headers.append('set-cookie', 'GSID=neg; Max-Age=-1; Path=/');
+      headers.append('set-cookie', 'cross=nope; Domain=evil.example.com; Path=/');
+      headers.append('set-cookie', 'sub=ok%2F1==; Domain=.sportswidgets.pro; Path=/');
+      return Promise.resolve(
+        new Response(JSON.stringify({ ganchrowSessionId: 'gs-1', FLAVOR: 'live' }), {
+          status: 200,
+          headers,
+        }),
+      );
+    });
+    const checked = await checkManagerToolsSession('gslive', { env, fetch: checkFetch });
+    expect(checked.authenticated).toBe(true);
+    const afterCheck = await readStoredManagerToolsSession('gslive', env);
+    expect(afterCheck?.cookie).toContain('GSID=keep-me');
+    expect(afterCheck?.cookie).toContain('sub=ok%2F1==');
+    expect(afterCheck?.cookie).not.toContain('expired');
+    expect(afterCheck?.cookie).not.toContain('neg');
+    expect(afterCheck?.cookie).not.toContain('cross=nope');
+
+    const rotateFetch = asFetch(() => {
+      const headers = new Headers({ 'content-type': 'application/json' });
+      headers.append('set-cookie', 'gsid=rot%2F2==; Domain=.sportswidgets.pro; Path=/');
+      headers.set('x-gsid', 'should-not-duplicate');
+      return Promise.resolve(new Response(JSON.stringify([]), { status: 200, headers }));
+    });
+    await fetchManagerToolsJson('gslive', '/manager-tools/partnerConfig/', {
+      env,
+      fetch: rotateFetch,
+    });
+    const afterRotate = await readStoredManagerToolsSession('gslive', env);
+    expect(afterRotate?.cookie).toBe('gsid=rot%2F2==; sub=ok%2F1==');
+    expect(afterRotate?.cookie).not.toContain('should-not-duplicate');
+    expect(afterRotate?.cookie).not.toContain('keep-me');
+  });
 });

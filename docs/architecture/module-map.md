@@ -8,10 +8,10 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 393 (239 source, 154 test) |
-| Exported symbols (incl. re-exports) | 2338 |
-| Local exported functions / classes | 960 functions · 15 classes |
-| Exported interfaces / type aliases / consts | 608 · 197 · 243 |
+| Modules scanned | 395 (240 source, 155 test) |
+| Exported symbols (incl. re-exports) | 2356 |
+| Local exported functions / classes | 977 functions · 15 classes |
+| Exported interfaces / type aliases / consts | 609 · 197 · 243 |
 | Nominal branded types (Brand<T, Tag>) | 19 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **0** |
@@ -416,7 +416,7 @@ _None._
 | `scripts/compile-audit-pgo.ts` | 80 | — (total 0) | 0 / 0 | — |
 | `scripts/configure-telegram-bot.ts` | 99 | — (total 0) | 0 / 3 | — |
 | `scripts/data-inventory.ts` | 287 | — (total 0) | 0 / 3 | — |
-| `scripts/dev-server.ts` | 574 | — (total 0) | 0 / 9 | — |
+| `scripts/dev-server.ts` | 570 | — (total 0) | 0 / 10 | — |
 | `scripts/export-brand-assets.test.ts` | 74 | — (total 0) | 0 / 4 | — |
 | `scripts/export-brand-assets.ts` | 158 | f:2 · I:2 (total 4) | 2 / 2 | `ExportBrandAssetsOptions`, `ExportedBrandAsset`, `exportBrandAssets` … (+1) |
 | `scripts/jsonl-convert.ts` | 80 | f:1 (total 1) | 0 / 1 | — |
@@ -534,7 +534,7 @@ _None._
 | `src/audit/domain-adapters/gslive.ts` | 242 | K:1 (total 1) | 4 / 4 | — |
 | `src/audit/domain-adapters/types.ts` | 393 | f:6 · I:20 · T:8 · K:6 (total 40) | 10 / 0 | `BrandingContrastPair`, `BrandingContrastPalette`, `BrandingContrastReport` … (+13) |
 
-### `entrypoints` (80 modules)
+### `entrypoints` (82 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -574,6 +574,8 @@ _None._
 | `src/core/compiled-css.generated.ts` | 10 | K:3 (total 3) | 7 / 0 | — |
 | `src/core/console-toml.test.ts` | 66 | — (total 0) | 0 / 1 | — |
 | `src/core/console-toml.ts` | 85 | f:3 · I:2 (total 5) | 1 / 0 | — |
+| `src/core/cookie-jar.test.ts` | 199 | — (total 0) | 0 / 1 | — |
+| `src/core/cookie-jar.ts` | 284 | f:17 · I:1 (total 18) | 4 / 0 | — |
 | `src/core/crash-guard.ts` | 111 | f:4 (total 4) | 1 / 0 | — |
 | `src/core/cron-scheduler.test.ts` | 229 | — (total 0) | 0 / 3 | — |
 | `src/core/cron-scheduler.ts` | 241 | f:5 · I:5 · K:1 (total 11) | 2 / 1 | — |
@@ -631,8 +633,8 @@ _None._
 | `src/mcp/cloudflare-audit.ts` | 1106 | f:10 · I:10 · T:1 · K:3 (total 24) | 7 / 5 | — |
 | `src/mcp/codemode.test.ts` | 332 | — (total 0) | 0 / 3 | — |
 | `src/mcp/codemode.ts` | 946 | f:7 · I:5 · T:3 · K:2 (total 17) | 2 / 4 | — |
-| `src/mcp/manager-tools-session.test.ts` | 979 | — (total 0) | 0 / 2 | — |
-| `src/mcp/manager-tools-session.ts` | 1436 | f:15 · I:4 · T:1 (total 20) | 7 / 8 | — |
+| `src/mcp/manager-tools-session.test.ts` | 1023 | — (total 0) | 0 / 2 | — |
+| `src/mcp/manager-tools-session.ts` | 1384 | f:15 · I:4 · T:1 (total 20) | 7 / 9 | — |
 | `src/mcp/mcp-integrations.test.ts` | 1441 | — (total 0) | 0 / 5 | — |
 | `src/mcp/mcp.test.ts` | 1466 | — (total 0) | 0 / 4 | — |
 | `src/mcp/registry.ts` | 611 | f:7 · K:1 (total 8) | 8 / 2 | — |
@@ -648,12 +650,12 @@ _None._
 | `src/bot/export-bundle.ts` | 68 | f:2 · I:1 · K:1 (total 4) | 4 / 0 | — |
 | `src/bot/miniapp-api-key.test.ts` | 77 | — (total 0) | 0 / 1 | — |
 | `src/bot/miniapp-api-key.ts` | 78 | f:1 · I:1 · K:1 (total 3) | 3 / 0 | — |
-| `src/bot/miniapp-enhancements.test.ts` | 378 | — (total 0) | 0 / 2 | — |
+| `src/bot/miniapp-enhancements.test.ts` | 391 | — (total 0) | 0 / 2 | — |
 | `src/bot/miniapp-html.ts` | 1722 | f:1 (total 1) | 3 / 3 | — |
 | `src/bot/miniapp-http2.test.ts` | 71 | — (total 0) | 0 / 2 | — |
 | `src/bot/webapp-routing-validation.test.ts` | 561 | — (total 0) | 0 / 3 | — |
 | `src/bot/webapp-telemetry.test.ts` | 85 | — (total 0) | 0 / 2 | — |
-| `src/bot/webapp.ts` | 3745 | f:15 · I:2 · T:1 (total 18) | 27 / 31 | `startMiniAppServer` |
+| `src/bot/webapp.ts` | 3730 | f:15 · I:2 · T:1 (total 18) | 27 / 32 | `startMiniAppServer` |
 
 ### `test-support` (4 modules)
 

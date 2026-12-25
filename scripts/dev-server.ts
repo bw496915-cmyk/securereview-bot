@@ -20,6 +20,7 @@ import {
   type MiniAppWsClientData,
 } from '../src/bot/webapp.ts';
 import { DASHBOARD_COMPILED_CSS } from '../src/core/compiled-css.generated.ts';
+import { replaceSetCookieHeader, upsertRequestCookieHeader } from '../src/core/cookie-jar.ts';
 import {
   DEFAULT_DEV_SERVER_PORT,
   DEFAULT_MINIAPP_HOST,
@@ -485,15 +486,10 @@ const devHandler = async (
   const isLocalDevRequest = localHost && !viaProxy;
   let upstreamReq = req;
   if ((isReportHtmlNavigation || isLocalDevRequest) && apiKey) {
-    const sessionPair = buildLocalSessionCookie(apiKey).toString().split(';')[0]!;
     const reqHeaders = new Headers(upstreamReq.headers);
-    const priorCookies = (reqHeaders.get('cookie') ?? '')
-      .split(';')
-      .map((part) => part.trim())
-      .filter((part) => part && !part.startsWith('miniapp_session='));
     reqHeaders.set(
       'cookie',
-      priorCookies.length > 0 ? priorCookies.join('; ') + '; ' + sessionPair : sessionPair,
+      upsertRequestCookieHeader(reqHeaders.get('cookie'), buildLocalSessionCookie(apiKey)),
     );
     upstreamReq = new Request(req.url, { method: req.method, headers: reqHeaders });
   }
@@ -524,7 +520,7 @@ const devHandler = async (
   headers.delete('etag');
   headers.set('cache-control', 'no-store');
   if (isReportHtmlNavigation && apiKey) {
-    headers.append('set-cookie', buildLocalSessionCookie(apiKey).toString());
+    replaceSetCookieHeader(headers, buildLocalSessionCookie(apiKey));
   }
   patchDevCsp(headers);
   return new Response(html, { status: res.status, headers });
