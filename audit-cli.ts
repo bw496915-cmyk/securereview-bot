@@ -1,5 +1,6 @@
 import { join, resolve } from 'node:path';
 
+import { runAuditDeadCodeCli } from './scripts/audit-dead-code.ts';
 import { runAuditDepsCli } from './scripts/audit-deps.ts';
 import { runNewDomainCli } from './scripts/new-domain.ts';
 import {
@@ -116,6 +117,7 @@ export function helpText(): string {
     '       bun audit-cli.ts mcp <status|tools|call|ask|wiki|docs|audit> [options]',
     '       bun audit-cli.ts codehealth [all|branding|collisions|slow|deps] [--json|--format json] [--max-findings=N] [--check]',
     '       bun audit-cli.ts deps [--root <dir>] [--json] [--check] [--strict] [--no-pm] [--live-audit]',
+    '       bun audit-cli.ts deadcode [--root <dir>] [--json] [--check] [--strict] [--no-tsc] [--include-test-only]',
     '',
     'Options:',
     '  --data-dir <path>       Directory containing gsLive bets-*.json, mt-meta.json, events-*.json (default: data/gslive)',
@@ -552,6 +554,9 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
   }
   if (command === 'deps' || command === 'deps-audit' || command === 'pm-audit') {
     return runAuditDepsCli(argv.slice(1));
+  }
+  if (command === 'deadcode' || command === 'dead-code') {
+    return runAuditDeadCodeCli(argv.slice(1));
   }
   if (command === 'rundiff' || command === 'run-diff') {
     return runRunDiffCli(argv.slice(1));

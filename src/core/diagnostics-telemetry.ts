@@ -1,10 +1,12 @@
+import dc from 'node:diagnostics_channel';
+
 /**
  * Fixed-capacity ring-buffer telemetry on Bun 1.5 diagnostics channels.
  * Hot-path subscribers allocate nothing: fetch start times ride on undici's
  * `request` reference under a Symbol; samples go into preallocated Uint32Array
  * rings. Percentiles and plain-object snapshots are computed only in snapshot().
  */
-import dc from 'node:diagnostics_channel';
+import type { int32 } from 'bun';
 
 const T0: unique symbol = Symbol('diagTelemetryT0');
 const MS_TO_US = 1000;
@@ -28,13 +30,13 @@ interface SqliteMsg {
 interface RingMetric {
   readonly ring: Uint32Array;
   readonly scratch: Uint32Array;
-  readonly cap: number;
-  readonly mask: number;
-  readonly slowUs: number;
-  next: number;
-  count: number;
-  maxUs: number;
-  slowCount: number;
+  readonly cap: int32;
+  readonly mask: int32;
+  readonly slowUs: int32;
+  next: int32;
+  count: int32;
+  maxUs: int32;
+  slowCount: int32;
 }
 
 export interface LatencyMetricSnapshot {
@@ -78,12 +80,16 @@ export interface DiagnosticsTelemetry {
   [Symbol.dispose](): void;
 }
 
-function makeRing(cap: number, slowUs: number): RingMetric {
+function clampInt32(value: number): int32 {
+  return Math.min(0x7fff_ffff, Math.max(0, value)) | 0;
+}
+
+function makeRing(cap: int32, slowUs: int32): RingMetric {
   return {
     ring: new Uint32Array(cap),
     scratch: new Uint32Array(cap),
     cap,
-    mask: cap - 1,
+    mask: (cap - 1) | 0,
     slowUs,
     next: 0,
     count: 0,
@@ -92,23 +98,23 @@ function makeRing(cap: number, slowUs: number): RingMetric {
   };
 }
 
-function record(r: RingMetric, us: number): void {
+function record(r: RingMetric, us: int32): void {
   r.ring[r.next] = us;
-  r.next = (r.next + 1) & r.mask;
-  r.count++;
+  r.next = ((r.next + 1) & r.mask) | 0;
+  r.count = (r.count + 1) | 0;
   if (us > r.maxUs) r.maxUs = us;
-  if (us > r.slowUs) r.slowCount++;
+  if (us > r.slowUs) r.slowCount = (r.slowCount + 1) | 0;
 }
 
-function quantile(sorted: Uint32Array, n: number, p: number): number {
+function quantile(sorted: Uint32Array, n: int32, p: number): number {
   if (n === 0) return 0;
   const idx = Math.floor(p * (n - 1));
   return sorted[idx] ?? 0;
 }
 
 function snapshotRing(r: RingMetric): LatencyMetricSnapshot {
-  const n = Math.min(r.count, r.cap);
-  for (let i = 0; i < n; i++) r.scratch[i] = r.ring[i]!;
+  const n: int32 = r.count < r.cap ? r.count : r.cap;
+  for (let i: int32 = 0; i < n; i = (i + 1) | 0) r.scratch[i] = r.ring[i]!;
   const sorted = r.scratch.subarray(0, n);
   sorted.sort();
   return {
@@ -126,16 +132,29 @@ export function installDiagnosticsTelemetry(
   options: DiagnosticsTelemetryOptions = {},
 ): DiagnosticsTelemetry {
   const capacity = options.capacity ?? 1024;
-  if (!Number.isInteger(capacity) || capacity < 2 || (capacity & (capacity - 1)) !== 0) {
+  if (
+    !Number.isInteger(capacity) ||
+    capacity < 2 ||
+    capacity > 0x4000_0000 ||
+    (capacity & (capacity - 1)) !== 0
+  ) {
     throw new RangeError(`capacity must be a power of two >= 2, got ${capacity}`);
   }
-  const slowFetchUs = options.slowFetchUs ?? 500_000;
-  const slowSqliteUs = options.slowSqliteUs ?? 50_000;
+  const cap32: int32 = capacity | 0;
+  const slowFetchUs = clampInt32(options.slowFetchUs ?? 500_000);
+  const slowSqliteUs = clampInt32(options.slowSqliteUs ?? 50_000);
 
-  const fetchTtfb = makeRing(capacity, slowFetchUs);
-  const fetchTotal = makeRing(capacity, slowFetchUs);
-  const sqliteQuery = makeRing(capacity, slowSqliteUs);
-  const fetchStatus = { s1xx: 0, s2xx: 0, s3xx: 0, s4xx: 0, s5xx: 0, errors: 0 };
+  const fetchTtfb = makeRing(cap32, slowFetchUs);
+  const fetchTotal = makeRing(cap32, slowFetchUs);
+  const sqliteQuery = makeRing(cap32, slowSqliteUs);
+  const fetchStatus: {
+    s1xx: int32;
+    s2xx: int32;
+    s3xx: int32;
+    s4xx: int32;
+    s5xx: int32;
+    errors: int32;
+  } = { s1xx: 0, s2xx: 0, s3xx: 0, s4xx: 0, s5xx: 0, errors: 0 };
 
   const onCreate = (raw: unknown): void => {
     (raw as CreateMsg).request[T0] = performance.now();
@@ -143,30 +162,32 @@ export function installDiagnosticsTelemetry(
   const onHeaders = (raw: unknown): void => {
     const { request, response } = raw as HeadersMsg;
     const t0 = request[T0];
-    if (t0 !== undefined) record(fetchTtfb, Math.round((performance.now() - t0) * MS_TO_US));
+    if (t0 !== undefined) {
+      record(fetchTtfb, clampInt32(Math.round((performance.now() - t0) * MS_TO_US)));
+    }
     const s = response.statusCode;
-    if (s >= 100 && s < 200) fetchStatus.s1xx++;
-    else if (s < 300) fetchStatus.s2xx++;
-    else if (s < 400) fetchStatus.s3xx++;
-    else if (s < 500) fetchStatus.s4xx++;
-    else if (s < 600) fetchStatus.s5xx++;
+    if (s >= 100 && s < 200) fetchStatus.s1xx = (fetchStatus.s1xx + 1) | 0;
+    else if (s < 300) fetchStatus.s2xx = (fetchStatus.s2xx + 1) | 0;
+    else if (s < 400) fetchStatus.s3xx = (fetchStatus.s3xx + 1) | 0;
+    else if (s < 500) fetchStatus.s4xx = (fetchStatus.s4xx + 1) | 0;
+    else if (s < 600) fetchStatus.s5xx = (fetchStatus.s5xx + 1) | 0;
   };
   const onTrailers = (raw: unknown): void => {
     const req = (raw as CreateMsg).request;
     const t0 = req[T0];
     if (t0 !== undefined) {
-      record(fetchTotal, Math.round((performance.now() - t0) * MS_TO_US));
+      record(fetchTotal, clampInt32(Math.round((performance.now() - t0) * MS_TO_US)));
       req[T0] = undefined;
     }
   };
   const onError = (raw: unknown): void => {
     const req = (raw as CreateMsg).request;
     req[T0] = undefined;
-    fetchStatus.errors++;
+    fetchStatus.errors = (fetchStatus.errors + 1) | 0;
   };
   const onSqlite = (raw: unknown): void => {
     const d = (raw as SqliteMsg).duration;
-    if (typeof d === 'number' && d >= 0) record(sqliteQuery, Math.floor(d * NS_TO_US));
+    if (typeof d === 'number' && d >= 0) record(sqliteQuery, clampInt32(Math.floor(d * NS_TO_US)));
   };
 
   dc.subscribe('undici:request:create', onCreate);

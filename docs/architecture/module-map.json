@@ -14,11 +14,11 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 6690011
+        "bytes": 6734704
       }
     },
     "metafileEdgeSummary": {
-      "staticCount": 505,
+      "staticCount": 508,
       "dynamicCount": 0,
       "bundlerOnlyCount": 0,
       "bundlerOnlySample": []
@@ -26,26 +26,26 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 403,
+    "modules": 404,
     "sourceModules": 244,
-    "testModules": 159,
-    "totalExportedSymbols": 2417,
-    "localFunctions": 997,
-    "classes": 15,
-    "interfaces": 638,
-    "typeAliases": 203,
-    "constExports": 249,
+    "testModules": 160,
+    "totalExportedSymbols": 2433,
+    "localFunctions": 1004,
+    "classes": 14,
+    "interfaces": 646,
+    "typeAliases": 205,
+    "constExports": 245,
     "brandedTypes": 19,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 0,
     "caseInsensitiveCollisions": 0,
-    "exportedInMultiple": 273,
+    "exportedInMultiple": 287,
     "brandTagCollisions": 0,
     "nearNamePairs": 10,
-    "duplicatedHelpers": 12,
+    "duplicatedHelpers": 13,
     "dependencyCycles": 0,
     "dynamicBackEdgeCycles": 0,
-    "proposedMoves": 128
+    "proposedMoves": 126
   },
   "branding": {
     "visual": [
@@ -486,6 +486,14 @@
         ]
       },
       {
+        "name": "auditDeadCode",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/dead-code-audit"
+        ]
+      },
+      {
         "name": "AuditDomainMetricSpec",
         "kind": "exported-in-multiple",
         "locations": [
@@ -611,7 +619,6 @@
         "locations": [
           "src/bot/audit-handlers",
           "src/bot/bot-types",
-          "src/bot/telegram",
           "src/bot/telegram-types"
         ]
       },
@@ -790,7 +797,6 @@
         "kind": "exported-in-multiple",
         "locations": [
           "src/bot/audit-telegram",
-          "src/bot/telegram",
           "src/bot/telegram-client",
           "src/bot/telegram-transport"
         ]
@@ -898,6 +904,54 @@
         "locations": [
           "index",
           "src/audit/data-completeness"
+        ]
+      },
+      {
+        "name": "DeadCodeAuditOptions",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/dead-code-audit"
+        ]
+      },
+      {
+        "name": "DeadCodeAuditReport",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/dead-code-audit"
+        ]
+      },
+      {
+        "name": "DeadCodeAuditSummary",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/dead-code-audit"
+        ]
+      },
+      {
+        "name": "DeadCodeFinding",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/dead-code-audit"
+        ]
+      },
+      {
+        "name": "DeadCodeKind",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/dead-code-audit"
+        ]
+      },
+      {
+        "name": "DeadCodeSeverity",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/dead-code-audit"
         ]
       },
       {
@@ -1216,6 +1270,14 @@
         ]
       },
       {
+        "name": "formatDeadCodeAuditText",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/dead-code-audit"
+        ]
+      },
+      {
         "name": "FreeBetStatus",
         "kind": "exported-in-multiple",
         "locations": [
@@ -1334,7 +1396,6 @@
         "locations": [
           "src/bot/audit-handlers",
           "src/bot/bot-types",
-          "src/bot/telegram",
           "src/bot/telegram-types"
         ]
       },
@@ -1352,7 +1413,6 @@
         "locations": [
           "src/bot/audit-handlers",
           "src/bot/bot-types",
-          "src/bot/telegram",
           "src/bot/telegram-client",
           "src/bot/telegram-types"
         ]
@@ -1750,6 +1810,38 @@
         ]
       },
       {
+        "name": "ParsedExportEntry",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/dead-code-audit"
+        ]
+      },
+      {
+        "name": "ParsedImportEntry",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/dead-code-audit"
+        ]
+      },
+      {
+        "name": "ParsedModuleGraphInfo",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/dead-code-audit"
+        ]
+      },
+      {
+        "name": "ParsedReExportEntry",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/dead-code-audit"
+        ]
+      },
+      {
         "name": "parseIntStrict",
         "kind": "exported-in-multiple",
         "locations": [
@@ -1763,6 +1855,14 @@
         "locations": [
           "src/audit/live-events",
           "src/audit/upstream-contracts"
+        ]
+      },
+      {
+        "name": "parseModuleImportsAndExports",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/dead-code-audit"
         ]
       },
       {
@@ -2273,7 +2373,6 @@
         "name": "TelegramCallbackQuery",
         "kind": "exported-in-multiple",
         "locations": [
-          "src/bot/telegram",
           "src/bot/telegram-client",
           "src/bot/telegram-transport",
           "src/bot/telegram-types"
@@ -2283,7 +2382,6 @@
         "name": "TelegramCallbackQueryMessage",
         "kind": "exported-in-multiple",
         "locations": [
-          "src/bot/telegram",
           "src/bot/telegram-client",
           "src/bot/telegram-transport",
           "src/bot/telegram-types"
@@ -2293,7 +2391,6 @@
         "name": "TelegramChat",
         "kind": "exported-in-multiple",
         "locations": [
-          "src/bot/telegram",
           "src/bot/telegram-client",
           "src/bot/telegram-types"
         ]
@@ -2311,7 +2408,6 @@
         "kind": "exported-in-multiple",
         "locations": [
           "src/bot/automation-telegram-client",
-          "src/bot/telegram",
           "src/bot/telegram-client",
           "src/bot/telegram-transport",
           "src/bot/telegram-types"
@@ -2323,7 +2419,6 @@
         "locations": [
           "src/bot/audit-telegram",
           "src/bot/automation-telegram-client",
-          "src/bot/telegram",
           "src/bot/telegram-client",
           "src/bot/telegram-transport",
           "src/bot/telegram-types"
@@ -2333,7 +2428,6 @@
         "name": "TelegramUser",
         "kind": "exported-in-multiple",
         "locations": [
-          "src/bot/telegram",
           "src/bot/telegram-client",
           "src/bot/telegram-types"
         ]
@@ -2368,6 +2462,14 @@
         "locations": [
           "index",
           "src/audit/data-completeness"
+        ]
+      },
+      {
+        "name": "TscUnusedCheckResult",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/dead-code-audit"
         ]
       },
       {
@@ -2662,6 +2764,15 @@
           "src/audit/slice-analytics",
           "src/mcp/cloudflare-audit"
         ]
+      },
+      {
+        "helper": "toPosix",
+        "count": 3,
+        "modules": [
+          "scripts/build-module-map",
+          "src/core/bun-deps-audit",
+          "src/core/dead-code-audit"
+        ]
       }
     ],
     "cycles": [],
@@ -2674,7 +2785,7 @@
       "path": "audit-cli.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 651,
+      "lineCount": 656,
       "isTest": false,
       "exportNames": [
         "helpText",
@@ -2706,6 +2817,7 @@
       ],
       "starReExports": [],
       "localImports": [
+        "scripts/audit-dead-code",
         "scripts/audit-deps",
         "scripts/new-domain",
         "src/audit/codebase-insights",
@@ -2726,10 +2838,11 @@
         "node:path"
       ],
       "fanIn": 4,
-      "fanOut": 14,
+      "fanOut": 15,
       "brandingSymbols": [],
-      "bundledBytes": 19230,
+      "bundledBytes": 19458,
       "metafileStaticDeps": [
+        "scripts/audit-dead-code",
         "scripts/audit-deps",
         "scripts/new-domain",
         "src/audit/codebase-insights",
@@ -3006,7 +3119,7 @@
       "path": "index.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 127,
+      "lineCount": 145,
       "isTest": false,
       "exportNames": [
         "AUDIT_DIFF_METRICS",
@@ -3033,6 +3146,12 @@
         "DataCompletenessCounts",
         "DataCompletenessInput",
         "DataCompletenessReport",
+        "DeadCodeAuditOptions",
+        "DeadCodeAuditReport",
+        "DeadCodeAuditSummary",
+        "DeadCodeFinding",
+        "DeadCodeKind",
+        "DeadCodeSeverity",
         "DepAuditFinding",
         "DiscoveredWorkspace",
         "DomainBadgeImage",
@@ -3052,6 +3171,10 @@
         "PATTERN_VARIANT_SPECS",
         "PROFILE_STRING_FIELDS",
         "ParsedBunLock",
+        "ParsedExportEntry",
+        "ParsedImportEntry",
+        "ParsedModuleGraphInfo",
+        "ParsedReExportEntry",
         "PatternMetrics",
         "PatternVariant",
         "PatternVariantCategory",
@@ -3069,6 +3192,7 @@
         "TicketId",
         "TopWinShareBps",
         "TraderActionsCoverage",
+        "TscUnusedCheckResult",
         "UnixSec",
         "UsdAmount",
         "UserGroupId",
@@ -3090,6 +3214,7 @@
         "asUserGroupId",
         "auditBunDependencies",
         "auditBunDependenciesStaticSync",
+        "auditDeadCode",
         "buildDataCompletenessAudit",
         "buildLookalikeExplanation",
         "buildPlatformRollup",
@@ -3102,6 +3227,7 @@
         "fmtPct",
         "fmtSec",
         "formatBunDependencyAuditText",
+        "formatDeadCodeAuditText",
         "getDomainBranding",
         "getEnabledBuildFeatures",
         "isDebugAuditEnabled",
@@ -3110,6 +3236,7 @@
         "loadAuditBotStore",
         "parseBunLockText",
         "parseBunfigInstallPolicy",
+        "parseModuleImportsAndExports",
         "parseProfileNumber",
         "queryLookalikesTool",
         "renderDomainBadgeImage",
@@ -3242,6 +3369,36 @@
           "isTypeOnly": false
         },
         {
+          "name": "DeadCodeAuditOptions",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "DeadCodeAuditReport",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "DeadCodeAuditSummary",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "DeadCodeFinding",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "DeadCodeKind",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "DeadCodeSeverity",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "DepAuditFinding",
           "kind": "reexport",
           "isTypeOnly": false
@@ -3337,6 +3494,26 @@
           "isTypeOnly": false
         },
         {
+          "name": "ParsedExportEntry",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "ParsedImportEntry",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "ParsedModuleGraphInfo",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "ParsedReExportEntry",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "PatternMetrics",
           "kind": "reexport",
           "isTypeOnly": false
@@ -3418,6 +3595,11 @@
         },
         {
           "name": "TraderActionsCoverage",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "TscUnusedCheckResult",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -3527,6 +3709,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "auditDeadCode",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "buildDataCompletenessAudit",
           "kind": "reexport",
           "isTypeOnly": false
@@ -3587,6 +3774,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "formatDeadCodeAuditText",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "getDomainBranding",
           "kind": "reexport",
           "isTypeOnly": false
@@ -3623,6 +3815,11 @@
         },
         {
           "name": "parseBunfigInstallPolicy",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseModuleImportsAndExports",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -3689,12 +3886,13 @@
         "src/audit/run",
         "src/bot/store",
         "src/core/build-features",
-        "src/core/bun-deps-audit"
+        "src/core/bun-deps-audit",
+        "src/core/dead-code-audit"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 1,
-      "fanOut": 16,
+      "fanOut": 17,
       "brandingSymbols": [
         "AUDIT_DOMAIN_BRANDING",
         "Brand",
@@ -3752,6 +3950,64 @@
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/audit-dead-code",
+      "path": "scripts/audit-dead-code.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 195,
+      "isTest": false,
+      "exportNames": [
+        "AuditDeadCodeCliIo",
+        "AuditDeadCodeCliOptions",
+        "auditDeadCodeHelpText",
+        "parseAuditDeadCodeArgs",
+        "runAuditDeadCodeCli"
+      ],
+      "symbols": [
+        {
+          "name": "AuditDeadCodeCliIo",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "AuditDeadCodeCliOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "auditDeadCodeHelpText",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseAuditDeadCodeArgs",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "runAuditDeadCodeCli",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/core/dead-code-audit"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:path"
+      ],
+      "fanIn": 2,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 4638,
+      "metafileStaticDeps": [
+        "src/core/dead-code-audit"
+      ],
       "metafileDynamicDeps": []
     },
     {
@@ -8589,7 +8845,7 @@
       "externalImports": [
         "node:crypto"
       ],
-      "fanIn": 7,
+      "fanIn": 6,
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 15696,
@@ -8827,7 +9083,7 @@
       "brandingSymbols": [
         "BrandingConstantConflict"
       ],
-      "bundledBytes": 61405,
+      "bundledBytes": 61418,
       "metafileStaticDeps": [
         "src/core/artifact-provenance",
         "src/core/bun-deps-audit",
@@ -8864,7 +9120,7 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 11,
+      "fanIn": 10,
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 654,
@@ -9368,7 +9624,7 @@
       "fanIn": 3,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 28778,
+      "bundledBytes": 28798,
       "metafileStaticDeps": [
         "src/audit/data-completeness",
         "src/audit/freshness",
@@ -11887,7 +12143,7 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 13,
+      "fanIn": 12,
       "fanOut": 14,
       "brandingSymbols": [],
       "bundledBytes": 803394,
@@ -12216,7 +12472,7 @@
       "fanIn": 9,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 68773,
+      "bundledBytes": 68787,
       "metafileStaticDeps": [
         "src/audit/activity-log-vigs",
         "src/audit/domains",
@@ -16661,7 +16917,7 @@
         "node:fs/promises",
         "node:path"
       ],
-      "fanIn": 9,
+      "fanIn": 8,
       "fanOut": 30,
       "brandingSymbols": [],
       "bundledBytes": 51550,
@@ -20226,7 +20482,7 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 15,
+      "fanIn": 14,
       "fanOut": 2,
       "brandingSymbols": [
         "BOT_BRAND",
@@ -20567,7 +20823,7 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 7,
+      "fanIn": 6,
       "fanOut": 1,
       "brandingSymbols": [
         "BotCommandBrand"
@@ -20931,7 +21187,7 @@
       "path": "src/bot/format-customer-audit.ts",
       "area": "src/bot",
       "layer": "bot-formatters",
-      "lineCount": 591,
+      "lineCount": 583,
       "isTest": false,
       "exportNames": [
         "handleCustomersCommand"
@@ -20956,7 +21212,7 @@
       "fanIn": 3,
       "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 50008,
+      "bundledBytes": 49896,
       "metafileStaticDeps": [
         "src/audit/customer-audit",
         "src/audit/domains",
@@ -21420,7 +21676,7 @@
       "path": "src/bot/format-winners.ts",
       "area": "src/bot",
       "layer": "bot-formatters",
-      "lineCount": 357,
+      "lineCount": 354,
       "isTest": false,
       "exportNames": [
         "handleWinnersCommand"
@@ -21443,7 +21699,7 @@
       "fanIn": 1,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 29266,
+      "bundledBytes": 29210,
       "metafileStaticDeps": [
         "src/audit/winner-breakdowns",
         "src/core/coerce",
@@ -21590,80 +21846,6 @@
         "src/audit/domains",
         "src/core/coerce"
       ],
-      "metafileDynamicDeps": []
-    },
-    {
-      "id": "src/bot/handlers",
-      "path": "src/bot/handlers.ts",
-      "area": "src/bot",
-      "layer": "bot-handlers-core",
-      "lineCount": 2830,
-      "isTest": false,
-      "exportNames": [
-        "AUTOMATION_BOT_COMMANDS",
-        "AUTOMATION_BOT_DESCRIPTION",
-        "AUTOMATION_BOT_SHORT_DESCRIPTION",
-        "BotRuntimeConfig",
-        "EXPORT_FILES",
-        "SecurityAuditBot",
-        "syncBotProfile"
-      ],
-      "symbols": [
-        {
-          "name": "AUTOMATION_BOT_COMMANDS",
-          "kind": "const",
-          "isTypeOnly": false
-        },
-        {
-          "name": "AUTOMATION_BOT_DESCRIPTION",
-          "kind": "const",
-          "isTypeOnly": false
-        },
-        {
-          "name": "AUTOMATION_BOT_SHORT_DESCRIPTION",
-          "kind": "const",
-          "isTypeOnly": false
-        },
-        {
-          "name": "BotRuntimeConfig",
-          "kind": "interface",
-          "isTypeOnly": true
-        },
-        {
-          "name": "EXPORT_FILES",
-          "kind": "const",
-          "isTypeOnly": false
-        },
-        {
-          "name": "SecurityAuditBot",
-          "kind": "class",
-          "isTypeOnly": false
-        },
-        {
-          "name": "syncBotProfile",
-          "kind": "function",
-          "isTypeOnly": false
-        }
-      ],
-      "starReExports": [],
-      "localImports": [
-        "src/audit/cluster-id",
-        "src/audit/config",
-        "src/audit/html",
-        "src/audit/run",
-        "src/bot/branding",
-        "src/bot/commands",
-        "src/bot/telegram"
-      ],
-      "dynamicLocalImports": [],
-      "externalImports": [
-        "node:path"
-      ],
-      "fanIn": 0,
-      "fanOut": 7,
-      "brandingSymbols": [],
-      "bundledBytes": 0,
-      "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
     {
@@ -22046,7 +22228,7 @@
       "path": "src/bot/miniapp-html.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 1722,
+      "lineCount": 1716,
       "isTest": false,
       "exportNames": [
         "buildMiniAppHtml"
@@ -22069,7 +22251,7 @@
       "fanIn": 3,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 118048,
+      "bundledBytes": 118018,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/audit/theme-tokens",
@@ -23023,7 +23205,7 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 9,
+      "fanIn": 8,
       "fanOut": 1,
       "brandingSymbols": [],
       "bundledBytes": 4741,
@@ -23109,109 +23291,6 @@
       "externalImports": [],
       "fanIn": 0,
       "fanOut": 0,
-      "brandingSymbols": [],
-      "bundledBytes": 0,
-      "metafileStaticDeps": [],
-      "metafileDynamicDeps": []
-    },
-    {
-      "id": "src/bot/telegram",
-      "path": "src/bot/telegram.ts",
-      "area": "src/bot",
-      "layer": "bot-handlers-core",
-      "lineCount": 70,
-      "isTest": false,
-      "exportNames": [
-        "BotDocument",
-        "InlineButton",
-        "InlineKeyboardMarkup",
-        "TelegramAdminClient",
-        "TelegramBotCommand",
-        "TelegramCallbackQuery",
-        "TelegramCallbackQueryMessage",
-        "TelegramChat",
-        "TelegramMessage",
-        "TelegramUpdate",
-        "TelegramUser",
-        "chunkMessage",
-        "tgHtml"
-      ],
-      "symbols": [
-        {
-          "name": "BotDocument",
-          "kind": "reexport",
-          "isTypeOnly": false
-        },
-        {
-          "name": "InlineButton",
-          "kind": "reexport",
-          "isTypeOnly": false
-        },
-        {
-          "name": "InlineKeyboardMarkup",
-          "kind": "reexport",
-          "isTypeOnly": false
-        },
-        {
-          "name": "TelegramAdminClient",
-          "kind": "interface",
-          "isTypeOnly": true
-        },
-        {
-          "name": "TelegramBotCommand",
-          "kind": "interface",
-          "isTypeOnly": true
-        },
-        {
-          "name": "TelegramCallbackQuery",
-          "kind": "reexport",
-          "isTypeOnly": false
-        },
-        {
-          "name": "TelegramCallbackQueryMessage",
-          "kind": "reexport",
-          "isTypeOnly": false
-        },
-        {
-          "name": "TelegramChat",
-          "kind": "reexport",
-          "isTypeOnly": false
-        },
-        {
-          "name": "TelegramMessage",
-          "kind": "reexport",
-          "isTypeOnly": false
-        },
-        {
-          "name": "TelegramUpdate",
-          "kind": "reexport",
-          "isTypeOnly": false
-        },
-        {
-          "name": "TelegramUser",
-          "kind": "reexport",
-          "isTypeOnly": false
-        },
-        {
-          "name": "chunkMessage",
-          "kind": "reexport",
-          "isTypeOnly": false
-        },
-        {
-          "name": "tgHtml",
-          "kind": "function",
-          "isTypeOnly": false
-        }
-      ],
-      "starReExports": [],
-      "localImports": [
-        "src/bot/telegram-transport",
-        "src/core/coerce"
-      ],
-      "dynamicLocalImports": [],
-      "externalImports": [],
-      "fanIn": 1,
-      "fanOut": 2,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -23334,7 +23413,7 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 3745,
+      "lineCount": 3743,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
@@ -23497,7 +23576,7 @@
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 126758,
+      "bundledBytes": 126710,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
@@ -24358,7 +24437,7 @@
       "brandingSymbols": [
         "CANONICAL_BRAND_REL"
       ],
-      "bundledBytes": 13926,
+      "bundledBytes": 13929,
       "metafileStaticDeps": [
         "src/core/env-aliases"
       ],
@@ -24721,7 +24800,7 @@
       "fanIn": 4,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 177896,
+      "bundledBytes": 177952,
       "metafileStaticDeps": [
         "src/core/artifact-provenance",
         "src/core/coerce"
@@ -24823,7 +24902,7 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 52,
+      "fanIn": 51,
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 2664,
@@ -25274,6 +25353,169 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/core/dead-code-audit.test",
+      "path": "src/core/dead-code-audit.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 343,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [
+        "./star.ts"
+      ],
+      "localImports": [
+        "scripts/audit-dead-code",
+        "src/core/dead-code-audit"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 2,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/dead-code-audit",
+      "path": "src/core/dead-code-audit.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 1520,
+      "isTest": false,
+      "exportNames": [
+        "DeadCodeAuditOptions",
+        "DeadCodeAuditReport",
+        "DeadCodeAuditSummary",
+        "DeadCodeFinding",
+        "DeadCodeKind",
+        "DeadCodeSeverity",
+        "ParsedExportEntry",
+        "ParsedImportEntry",
+        "ParsedModuleGraphInfo",
+        "ParsedReExportEntry",
+        "TscUnusedCheckResult",
+        "auditDeadCode",
+        "discoverEntrypoints",
+        "formatDeadCodeAuditText",
+        "parseModuleImportsAndExports",
+        "runTscUnusedCheck",
+        "stripCommentsPreservingStrings"
+      ],
+      "symbols": [
+        {
+          "name": "DeadCodeAuditOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "DeadCodeAuditReport",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "DeadCodeAuditSummary",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "DeadCodeFinding",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "DeadCodeKind",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "DeadCodeSeverity",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ParsedExportEntry",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ParsedImportEntry",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ParsedModuleGraphInfo",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ParsedReExportEntry",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "TscUnusedCheckResult",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "auditDeadCode",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "discoverEntrypoints",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "formatDeadCodeAuditText",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseModuleImportsAndExports",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "runTscUnusedCheck",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "stripCommentsPreservingStrings",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [
+        "..."
+      ],
+      "localImports": [
+        "src/core/transpile"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:fs/promises",
+        "node:path"
+      ],
+      "fanIn": 3,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 38387,
+      "metafileStaticDeps": [
+        "src/core/transpile"
+      ],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/core/diagnostics-telemetry-format.test",
       "path": "src/core/diagnostics-telemetry-format.test.ts",
       "area": "root",
@@ -25378,7 +25620,7 @@
       "path": "src/core/diagnostics-telemetry.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 214,
+      "lineCount": 235,
       "isTest": false,
       "exportNames": [
         "DiagnosticsSnapshot",
@@ -25435,7 +25677,7 @@
       "fanIn": 2,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 11948,
+      "bundledBytes": 13193,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -26723,10 +26965,10 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 2,
+      "fanIn": 3,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 0,
+      "bundledBytes": 180,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -27775,7 +28017,7 @@
       "fanIn": 7,
       "fanOut": 9,
       "brandingSymbols": [],
-      "bundledBytes": 114429,
+      "bundledBytes": 114432,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/audit/ganchrow-flavors",
@@ -28933,6 +29175,10 @@
       "to": "mcp-cli.ts"
     },
     {
+      "from": "scripts/audit-dead-code.ts",
+      "to": "scripts/audit-dead-code.ts"
+    },
+    {
       "from": "scripts/audit-deps.ts",
       "to": "scripts/audit-deps.ts"
     },
@@ -29585,10 +29831,6 @@
       "to": "src/telegram/group-qa.ts"
     },
     {
-      "from": "src/bot/handlers.ts",
-      "to": "src/telegram/handlers.ts"
-    },
-    {
       "from": "src/bot/instance-lock.ts",
       "to": "src/runtime/instance-lock.ts"
     },
@@ -29647,10 +29889,6 @@
     {
       "from": "src/bot/telegram-types.ts",
       "to": "src/telegram/telegram-types.ts"
-    },
-    {
-      "from": "src/bot/telegram.ts",
-      "to": "src/telegram/telegram.ts"
     },
     {
       "from": "src/bot/tunnel-supervisor.ts",
@@ -29731,6 +29969,10 @@
     {
       "from": "src/core/cron-scheduler.ts",
       "to": "src/core/cron-scheduler.ts"
+    },
+    {
+      "from": "src/core/dead-code-audit.ts",
+      "to": "src/core/dead-code-audit.ts"
     },
     {
       "from": "src/core/diagnostics-telemetry-format.ts",

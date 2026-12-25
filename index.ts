@@ -124,3 +124,21 @@ export type {
   DiscoveredWorkspace,
   ParsedBunLock,
 } from './src/core/bun-deps-audit.ts';
+export {
+  auditDeadCode,
+  formatDeadCodeAuditText,
+  parseModuleImportsAndExports,
+} from './src/core/dead-code-audit.ts';
+export type {
+  DeadCodeAuditOptions,
+  DeadCodeAuditReport,
+  DeadCodeAuditSummary,
+  DeadCodeFinding,
+  DeadCodeKind,
+  DeadCodeSeverity,
+  ParsedExportEntry,
+  ParsedImportEntry,
+  ParsedModuleGraphInfo,
+  ParsedReExportEntry,
+  TscUnusedCheckResult,
+} from './src/core/dead-code-audit.ts';
