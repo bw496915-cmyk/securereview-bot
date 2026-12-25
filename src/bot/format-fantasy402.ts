@@ -1,4 +1,8 @@
 import { AUDIT_DOMAIN_ADAPTER_LIST, AUDIT_DOMAINS } from '../audit/domains.ts';
+import {
+  FANTASY402_MANUAL_METADATA,
+  getFantasy402RemediationForRules,
+} from '../audit/fantasy402-manual.ts';
 import { escapeHtmlBasic as esc, toFiniteNumber as num } from '../core/coerce.ts';
 import { formatMoney as money, formatPct as pct } from '../core/format-math.ts';
 import { mcpCatalog } from '../mcp/registry.ts';
@@ -254,6 +258,14 @@ function handleF402Flags(store: AuditBotStore, arg: string, ctx: BotRouteContext
   }
   if (filtered.length === 0) {
     lines.push('<i>No fantasy402 rule flags matched this filter.</i>');
+  }
+
+  const flagRemediations = getFantasy402RemediationForRules(filtered.map((r) => r.rule ?? ''));
+  if (flagRemediations.length > 0) {
+    lines.push('', `<b>🛠 Fantasy402 Controls (v${FANTASY402_MANUAL_METADATA.softwareVersion})</b>`);
+    for (const r of flagRemediations.slice(0, 3)) {
+      lines.push(`• ${esc(r.controlPaths.slice(0, 2).join(' · '))} <i>(${esc(r.manualRef)})</i>`);
+    }
   }
 
   const topPlayerIds: string[] = [];

@@ -14,11 +14,11 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 6572919
+        "bytes": 6627628
       }
     },
     "metafileEdgeSummary": {
-      "staticCount": 495,
+      "staticCount": 500,
       "dynamicCount": 0,
       "bundlerOnlyCount": 0,
       "bundlerOnlySample": []
@@ -26,15 +26,15 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 395,
-    "sourceModules": 240,
-    "testModules": 155,
-    "totalExportedSymbols": 2356,
-    "localFunctions": 977,
+    "modules": 399,
+    "sourceModules": 242,
+    "testModules": 157,
+    "totalExportedSymbols": 2394,
+    "localFunctions": 984,
     "classes": 15,
-    "interfaces": 609,
-    "typeAliases": 197,
-    "constExports": 243,
+    "interfaces": 629,
+    "typeAliases": 203,
+    "constExports": 248,
     "brandedTypes": 19,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 0,
@@ -45,7 +45,7 @@
     "duplicatedHelpers": 12,
     "dependencyCycles": 0,
     "dynamicBackEdgeCycles": 0,
-    "proposedMoves": 126
+    "proposedMoves": 128
   },
   "branding": {
     "visual": [
@@ -6910,7 +6910,7 @@
       "path": "src/audit/audit-tools.test.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 1822,
+      "lineCount": 1831,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -6946,7 +6946,7 @@
       "path": "src/audit/audit-tools.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 1601,
+      "lineCount": 1610,
       "isTest": false,
       "exportNames": [
         "AuditToolContext",
@@ -7091,6 +7091,7 @@
         "src/audit/customer-audit",
         "src/audit/data-completeness",
         "src/audit/domains",
+        "src/audit/fantasy402-manual",
         "src/audit/lookalikes-tool",
         "src/audit/manager-tools-contract",
         "src/audit/platform-rollup",
@@ -7111,15 +7112,16 @@
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 18,
-      "fanOut": 21,
+      "fanOut": 22,
       "brandingSymbols": [],
-      "bundledBytes": 152541,
+      "bundledBytes": 153321,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/codebase-insights",
         "src/audit/customer-audit",
         "src/audit/data-completeness",
         "src/audit/domains",
+        "src/audit/fantasy402-manual",
         "src/audit/lookalikes-tool",
         "src/audit/manager-tools-contract",
         "src/audit/platform-rollup",
@@ -9141,7 +9143,7 @@
       "fanIn": 10,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 76995,
+      "bundledBytes": 77445,
       "metafileStaticDeps": [
         "src/audit/platform-rollup",
         "src/audit/upstream-contracts",
@@ -10599,11 +10601,334 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/audit/fantasy402-exports.test",
+      "path": "src/audit/fantasy402-exports.test.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 140,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/fantasy402-exports"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/fantasy402-exports",
+      "path": "src/audit/fantasy402-exports.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 640,
+      "isTest": false,
+      "exportNames": [
+        "Fantasy402BlockedAttemptReason",
+        "Fantasy402BlockedAttemptsByPlayer",
+        "Fantasy402ClvOptions",
+        "Fantasy402ClvRow",
+        "Fantasy402ClvSummary",
+        "Fantasy402CustomerPerformanceRow",
+        "Fantasy402CustomerPerformanceSummary",
+        "Fantasy402DeletedWagerRow",
+        "Fantasy402DeletedWagerSummary",
+        "Fantasy402ExportInput",
+        "Fantasy402IpTrackerRow",
+        "Fantasy402IpTrackerSummary",
+        "Fantasy402SharedIpEntry",
+        "NormalizedFantasy402ClvReport",
+        "NormalizedFantasy402CustomerPerformanceReport",
+        "NormalizedFantasy402DeletedWagersReport",
+        "NormalizedFantasy402IpTrackerReport",
+        "normalizeFantasy402ClosingLineAnalysis",
+        "normalizeFantasy402CustomerPerformance",
+        "normalizeFantasy402DeletedWagers",
+        "normalizeFantasy402IpTracker"
+      ],
+      "symbols": [
+        {
+          "name": "Fantasy402BlockedAttemptReason",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402BlockedAttemptsByPlayer",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402ClvOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402ClvRow",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402ClvSummary",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402CustomerPerformanceRow",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402CustomerPerformanceSummary",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402DeletedWagerRow",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402DeletedWagerSummary",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402ExportInput",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402IpTrackerRow",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402IpTrackerSummary",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402SharedIpEntry",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "NormalizedFantasy402ClvReport",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "NormalizedFantasy402CustomerPerformanceReport",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "NormalizedFantasy402DeletedWagersReport",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "NormalizedFantasy402IpTrackerReport",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "normalizeFantasy402ClosingLineAnalysis",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "normalizeFantasy402CustomerPerformance",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "normalizeFantasy402DeletedWagers",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "normalizeFantasy402IpTracker",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/math",
+        "src/core/coerce"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 1,
+      "fanOut": 2,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/fantasy402-manual.test",
+      "path": "src/audit/fantasy402-manual.test.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 96,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/audit/fantasy402-manual"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/audit/fantasy402-manual",
+      "path": "src/audit/fantasy402-manual.ts",
+      "area": "src/audit",
+      "layer": "audit-engine",
+      "lineCount": 503,
+      "isTest": false,
+      "exportNames": [
+        "FANTASY402_MANUAL_METADATA",
+        "FANTASY402_PRODUCT_SURFACES",
+        "FANTASY402_REPORT_SURFACES",
+        "FANTASY402_RISK_PITFALLS",
+        "FANTASY402_RULE_REMEDIATION_MAP",
+        "Fantasy402AuditDomainMapping",
+        "Fantasy402ManualSummary",
+        "Fantasy402ProductId",
+        "Fantasy402ProductSurface",
+        "Fantasy402ReportIngestionStatus",
+        "Fantasy402ReportSurface",
+        "Fantasy402RiskPitfall",
+        "Fantasy402RiskPitfallId",
+        "Fantasy402RuleRemediation",
+        "buildFantasy402ManualSummary",
+        "getFantasy402PitfallsForRemediations",
+        "getFantasy402RemediationForRules"
+      ],
+      "symbols": [
+        {
+          "name": "FANTASY402_MANUAL_METADATA",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "FANTASY402_PRODUCT_SURFACES",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "FANTASY402_REPORT_SURFACES",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "FANTASY402_RISK_PITFALLS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "FANTASY402_RULE_REMEDIATION_MAP",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "Fantasy402AuditDomainMapping",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402ManualSummary",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402ProductId",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402ProductSurface",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402ReportIngestionStatus",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402ReportSurface",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402RiskPitfall",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402RiskPitfallId",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402RuleRemediation",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "buildFantasy402ManualSummary",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "getFantasy402PitfallsForRemediations",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "getFantasy402RemediationForRules",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 6,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 47598,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/audit/fantasy402.test",
       "path": "src/audit/fantasy402.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 622,
+      "lineCount": 630,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -10634,7 +10959,7 @@
       "path": "src/audit/fantasy402.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1495,
+      "lineCount": 1528,
       "isTest": false,
       "exportNames": [
         "CROSS_DOMAIN_CONNECTION_COLUMNS",
@@ -10825,6 +11150,7 @@
         "src/audit/atomic-write",
         "src/audit/csv",
         "src/audit/domains",
+        "src/audit/fantasy402-manual",
         "src/audit/math",
         "src/core/api-rate-limit",
         "src/core/coerce",
@@ -10837,13 +11163,14 @@
         "node:path"
       ],
       "fanIn": 15,
-      "fanOut": 7,
+      "fanOut": 8,
       "brandingSymbols": [],
-      "bundledBytes": 122310,
+      "bundledBytes": 125589,
       "metafileStaticDeps": [
         "src/audit/atomic-write",
         "src/audit/csv",
         "src/audit/domains",
+        "src/audit/fantasy402-manual",
         "src/audit/math",
         "src/core/api-rate-limit",
         "src/core/coerce",
@@ -13566,7 +13893,7 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 28,
+      "fanIn": 29,
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 4695,
@@ -18839,7 +19166,7 @@
       "path": "src/bot/audit-handlers.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 3377,
+      "lineCount": 3397,
       "isTest": false,
       "exportNames": [
         "BOT_COMMANDS",
@@ -18915,6 +19242,7 @@
       "localImports": [
         "src/audit/cluster-id",
         "src/audit/domains",
+        "src/audit/fantasy402-manual",
         "src/bot/branding",
         "src/bot/command-help",
         "src/bot/command-parser",
@@ -18939,12 +19267,13 @@
         "node:path"
       ],
       "fanIn": 19,
-      "fanOut": 19,
+      "fanOut": 20,
       "brandingSymbols": [],
-      "bundledBytes": 290824,
+      "bundledBytes": 292056,
       "metafileStaticDeps": [
         "src/audit/cluster-id",
         "src/audit/domains",
+        "src/audit/fantasy402-manual",
         "src/bot/branding",
         "src/bot/command-help",
         "src/bot/command-parser",
@@ -20325,7 +20654,7 @@
       "path": "src/bot/fantasy402-bot.test.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 514,
+      "lineCount": 520,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -20489,7 +20818,7 @@
       "path": "src/bot/format-fantasy402.ts",
       "area": "src/bot",
       "layer": "bot-formatters",
-      "lineCount": 610,
+      "lineCount": 622,
       "isTest": false,
       "exportNames": [
         "formatCrossDomainOverview",
@@ -20522,6 +20851,7 @@
       "starReExports": [],
       "localImports": [
         "src/audit/domains",
+        "src/audit/fantasy402-manual",
         "src/core/coerce",
         "src/core/format-math",
         "src/mcp/registry"
@@ -20529,11 +20859,12 @@
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 3,
-      "fanOut": 4,
+      "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 54458,
+      "bundledBytes": 55334,
       "metafileStaticDeps": [
         "src/audit/domains",
+        "src/audit/fantasy402-manual",
         "src/core/coerce",
         "src/core/format-math",
         "src/mcp/registry"
@@ -22750,7 +23081,7 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 3730,
+      "lineCount": 3745,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
@@ -22873,6 +23204,7 @@
         "src/audit/domain-art",
         "src/audit/domain-ratings",
         "src/audit/domains",
+        "src/audit/fantasy402-manual",
         "src/audit/freshness",
         "src/audit/html",
         "src/audit/platform-rollup",
@@ -22908,11 +23240,11 @@
         "node:zlib"
       ],
       "fanIn": 27,
-      "fanOut": 32,
+      "fanOut": 33,
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 126369,
+      "bundledBytes": 126758,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
@@ -22921,6 +23253,7 @@
         "src/audit/domain-art",
         "src/audit/domain-ratings",
         "src/audit/domains",
+        "src/audit/fantasy402-manual",
         "src/audit/freshness",
         "src/audit/html",
         "src/audit/platform-rollup",
@@ -24236,7 +24569,7 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 51,
+      "fanIn": 52,
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 2664,
@@ -28624,6 +28957,14 @@
     {
       "from": "src/audit/extra-checks.ts",
       "to": "src/engine/extra-checks.ts"
+    },
+    {
+      "from": "src/audit/fantasy402-exports.ts",
+      "to": "src/engine/fantasy402-exports.ts"
+    },
+    {
+      "from": "src/audit/fantasy402-manual.ts",
+      "to": "src/engine/fantasy402-manual.ts"
     },
     {
       "from": "src/audit/fantasy402.ts",

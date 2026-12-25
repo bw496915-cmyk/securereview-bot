@@ -23,7 +23,7 @@ The platform rollup keeps these units separate:
 
 - gsLive = **tickets**
 - gsBuilder = **legs/tickets**
-- fantasy402 = **wagers** (open liability, `metricScope = 'open_liability'`)
+- fantasy402 = **wagers** (open liability, `metricScope = 'open_liability'`; see [`fantasy402-agent-manual-audit.md`](fantasy402-agent-manual-audit.md) for why §12 Agent Performance, §13 14-day Closing Line Analysis, and §17 Deleted Wagers remain uningested gaps)
 
 Overlap is computed by **player/customer identity**, never by summing unlike units. This
 is why "cross-domain" counts answer "how many players appear in more than one book", not
@@ -177,13 +177,14 @@ There are two wager paths:
 
 ## 5. Source anchors
 
-| Concern                                                     | Code                                                                      |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Customer join, rule scoring, enrichment fetch/warning       | `src/audit/customer-audit.ts`                                             |
-| BookDeskOps MCP client and wrappers                         | `src/mcp/client.ts`                                                       |
-| Audit MCP server + tool definitions                         | `src/mcp/audit-server.ts`, `src/audit/audit-tool-definitions.ts`          |
-| Code Mode recipes                                           | `src/mcp/codemode.ts`                                                     |
-| Mini App HTTP routes, auth gate, MCP/Manager Tools handlers | `src/bot/webapp.ts`                                                       |
-| Bot MCP commands and Mini App panels                        | `src/bot/mcp-commands.ts`, `src/bot/miniapp-html.ts`                      |
-| Wagers-by-state independent-window labelling                | `src/audit/winner-breakdowns.ts`, `src/audit/customer-audit.ts`           |
-| Manager Tools contract/session                              | `src/audit/manager-tools-contract.ts`, `src/mcp/manager-tools-session.ts` |
+| Concern                                                     | Code                                                                                   |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Customer join, rule scoring, enrichment fetch/warning       | `src/audit/customer-audit.ts`                                                          |
+| BookDeskOps MCP client and wrappers                         | `src/mcp/client.ts`                                                                    |
+| Audit MCP server + tool definitions                         | `src/mcp/audit-server.ts`, `src/audit/audit-tool-definitions.ts`                       |
+| Code Mode recipes                                           | `src/mcp/codemode.ts`                                                                  |
+| Mini App HTTP routes, auth gate, MCP/Manager Tools handlers | `src/bot/webapp.ts`                                                                    |
+| Bot MCP commands and Mini App panels                        | `src/bot/mcp-commands.ts`, `src/bot/miniapp-html.ts`                                   |
+| Wagers-by-state independent-window labelling                | `src/audit/winner-breakdowns.ts`, `src/audit/customer-audit.ts`                        |
+| Manager Tools contract/session                              | `src/audit/manager-tools-contract.ts`, `src/mcp/manager-tools-session.ts`              |
+| Fantasy402 v43.0.27 platform contract & remediation map     | `src/audit/fantasy402-manual.ts`, `docs/architecture/fantasy402-agent-manual-audit.md` |

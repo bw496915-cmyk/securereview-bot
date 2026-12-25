@@ -12,6 +12,7 @@ import {
   managerToolsBetHistoryUrl,
 } from './domains.ts';
 import {
+  buildFantasy402HtmlReport,
   buildFantasy402Report,
   cloudflareAccessHeadersFromEnv,
   detectFantasy402MoneyUnit,
@@ -236,6 +237,13 @@ describe('fantasy402 domain & cross-domain analysis', () => {
     expect(report.flags[1]?.playerIds).toBe('CAROL3');
     expect(report.flags[1]?.severity).toBe('watch');
     expect(report.flags[1]?.code).toBe('clone_bet');
+
+    const html = buildFantasy402HtmlReport(report);
+    expect(html).toContain('Agent Manual v43.0.27 (PDF)');
+    expect(html).toContain('Recommended Fantasy402 Controls (v43.0.27)');
+    expect(html).toContain('3rd Party Limits → Dynamic Live');
+    expect(html).toContain('Global Team Limit');
+    expect(html).toContain('hide_lines_graphical_only');
   });
 
   test('detects dollar-denominated wagers and preserves explicit cents units', () => {

@@ -8,10 +8,10 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 395 (240 source, 155 test) |
-| Exported symbols (incl. re-exports) | 2356 |
-| Local exported functions / classes | 977 functions · 15 classes |
-| Exported interfaces / type aliases / consts | 609 · 197 · 243 |
+| Modules scanned | 399 (242 source, 157 test) |
+| Exported symbols (incl. re-exports) | 2394 |
+| Local exported functions / classes | 984 functions · 15 classes |
+| Exported interfaces / type aliases / consts | 629 · 203 · 248 |
 | Nominal branded types (Brand<T, Tag>) | 19 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **0** |
@@ -22,7 +22,7 @@
 | Duplicated private helper groups (≥3 modules) | 12 |
 | Static module-init circular import chains | **0** |
 | Lazy dynamic import() back-edge loops (no init deadlock; coupling smell) | **0** |
-| Proposed file moves in target layout | 126 |
+| Proposed file moves in target layout | 128 |
 
 ## 2. Branding & nominal brand inventory
 
@@ -201,7 +201,7 @@ _None._
 
 ## 4. Module inventory by architectural layer
 
-### `audit-engine` (117 modules)
+### `audit-engine` (121 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -241,8 +241,12 @@ _None._
 | `src/audit/domains.ts` | 406 | f:19 · T:2 · K:8 · R:17 (total 46) | 45 / 4 | `APP_BRAND_VIEW`, `AUDIT_DOMAIN_BRANDING`, `DomainBranding` … (+7) |
 | `src/audit/evidence.ts` | 238 | f:2 · I:2 (total 4) | 2 / 3 | — |
 | `src/audit/extra-checks.ts` | 577 | f:12 (total 12) | 3 / 0 | — |
-| `src/audit/fantasy402.test.ts` | 622 | — (total 0) | 0 / 5 | — |
-| `src/audit/fantasy402.ts` | 1495 | f:13 · I:5 · T:7 · K:5 (total 30) | 15 / 7 | — |
+| `src/audit/fantasy402-exports.test.ts` | 140 | — (total 0) | 0 / 1 | — |
+| `src/audit/fantasy402-exports.ts` | 640 | f:4 · I:15 · T:2 (total 21) | 1 / 2 | — |
+| `src/audit/fantasy402-manual.test.ts` | 96 | — (total 0) | 0 / 1 | — |
+| `src/audit/fantasy402-manual.ts` | 503 | f:3 · I:5 · T:4 · K:5 (total 17) | 6 / 0 | — |
+| `src/audit/fantasy402.test.ts` | 630 | — (total 0) | 0 / 5 | — |
+| `src/audit/fantasy402.ts` | 1528 | f:13 · I:5 · T:7 · K:5 (total 30) | 15 / 8 | — |
 | `src/audit/fixed-odds-parlays.test.ts` | 272 | — (total 0) | 0 / 1 | — |
 | `src/audit/fixed-odds-parlays.ts` | 324 | f:4 · I:6 · T:2 (total 12) | 2 / 1 | — |
 | `src/audit/forensics.ts` | 506 | f:3 · I:3 (total 6) | 2 / 4 | — |
@@ -271,7 +275,7 @@ _None._
 | `src/audit/manager-tools-supplement.ts` | 544 | f:12 · I:10 · T:2 (total 24) | 5 / 1 | `PartnerRatingTrancheRow`, `extractPartnerRatingTranches` |
 | `src/audit/manifest-box.test.ts` | 71 | — (total 0) | 0 / 2 | — |
 | `src/audit/market-registry.ts` | 647 | f:3 · I:3 (total 6) | 7 / 0 | — |
-| `src/audit/math.ts` | 64 | f:8 (total 8) | 28 / 0 | — |
+| `src/audit/math.ts` | 64 | f:8 (total 8) | 29 / 0 | — |
 | `src/audit/microstructure.ts` | 436 | f:1 · I:4 · T:1 (total 6) | 3 / 4 | — |
 | `src/audit/mt-collector.test.ts` | 496 | — (total 0) | 0 / 2 | — |
 | `src/audit/mt-collector.ts` | 513 | f:2 · I:3 · K:2 (total 7) | 1 / 4 | — |
@@ -357,8 +361,8 @@ _None._
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
 | `src/audit/audit-tool-definitions.ts` | 1217 | f:2 · I:2 · T:2 · K:3 (total 9) | 8 / 0 | — |
-| `src/audit/audit-tools.test.ts` | 1822 | — (total 0) | 0 / 10 | — |
-| `src/audit/audit-tools.ts` | 1601 | f:11 · R:11 (total 22) | 18 / 21 | — |
+| `src/audit/audit-tools.test.ts` | 1831 | — (total 0) | 0 / 10 | — |
+| `src/audit/audit-tools.ts` | 1610 | f:11 · R:11 (total 22) | 18 / 22 | — |
 | `src/audit/brand-candidates.ts` | 366 | f:3 · I:5 · T:1 · K:1 (total 10) | 4 / 4 | `BRAND_CANDIDATE_COLUMNS`, `BrandCandidateReport`, `BrandCandidateRow` … (+6) |
 | `src/audit/brand-coverage.test.ts` | 242 | — (total 0) | 0 / 4 | — |
 | `src/audit/brand-etag-domain-skew.test.ts` | 102 | — (total 0) | 0 / 4 | — |
@@ -444,7 +448,7 @@ _None._
 | `src/bot/format-anomalies.ts` | 283 | f:2 · I:1 (total 3) | 2 / 2 | — |
 | `src/bot/format-codehealth.ts` | 121 | f:2 (total 2) | 2 / 4 | — |
 | `src/bot/format-customer-audit.ts` | 591 | f:1 (total 1) | 3 / 5 | — |
-| `src/bot/format-fantasy402.ts` | 610 | f:4 (total 4) | 3 / 4 | — |
+| `src/bot/format-fantasy402.ts` | 622 | f:4 (total 4) | 3 / 5 | — |
 | `src/bot/format-markets.ts` | 311 | f:5 · I:1 (total 6) | 3 / 3 | — |
 | `src/bot/format-models.ts` | 218 | f:4 (total 4) | 1 / 2 | — |
 | `src/bot/format-network.ts` | 296 | f:3 (total 3) | 1 / 5 | — |
@@ -463,7 +467,7 @@ _None._
 | `src/bot/api-guard.ts` | 290 | f:8 · I:3 · T:1 · K:1 (total 13) | 4 / 0 | — |
 | `src/bot/audit-bot.test.ts` | 640 | — (total 0) | 0 / 6 | — |
 | `src/bot/audit-commands.ts` | 544 | f:2 (total 2) | 3 / 10 | — |
-| `src/bot/audit-handlers.ts` | 3377 | f:2 · K:3 · R:6 (total 11) | 19 / 19 | — |
+| `src/bot/audit-handlers.ts` | 3397 | f:2 · K:3 · R:6 (total 11) | 19 / 20 | — |
 | `src/bot/audit-telegram.ts` | 4 | R:3 (total 3) | 4 / 2 | — |
 | `src/bot/audit-workspace.ts` | 198 | f:1 · C:1 · I:2 · T:1 (total 5) | 2 / 4 | — |
 | `src/bot/bot-config-tunnel-fix.test.ts` | 299 | — (total 0) | 0 / 2 | — |
@@ -486,7 +490,7 @@ _None._
 | `src/bot/customer-audit-service.ts` | 71 | f:3 (total 3) | 2 / 4 | — |
 | `src/bot/enhancements.test.ts` | 302 | — (total 0) | 0 / 8 | — |
 | `src/bot/fail-fast.test.ts` | 57 | — (total 0) | 0 / 3 | — |
-| `src/bot/fantasy402-bot.test.ts` | 514 | — (total 0) | 0 / 8 | — |
+| `src/bot/fantasy402-bot.test.ts` | 520 | — (total 0) | 0 / 8 | — |
 | `src/bot/group-qa.ts` | 772 | f:14 · I:2 · T:2 (total 18) | 8 / 3 | — |
 | `src/bot/handlers.ts` | 2830 | f:1 · C:1 · I:1 · K:4 (total 7) | 0 / 7 | — |
 | `src/bot/mcp-bot.test.ts` | 778 | — (total 0) | 0 / 4 | — |
@@ -570,7 +574,7 @@ _None._
 | `src/core/bun-deps-audit.ts` | 2017 | f:6 · I:18 · T:5 (total 29) | 4 / 2 | — |
 | `src/core/bun-v1.5-contracts.test.ts` | 253 | — (total 0) | 0 / 0 | — |
 | `src/core/coerce.test.ts` | 60 | — (total 0) | 0 / 1 | — |
-| `src/core/coerce.ts` | 51 | f:5 (total 5) | 51 / 0 | — |
+| `src/core/coerce.ts` | 51 | f:5 (total 5) | 52 / 0 | — |
 | `src/core/compiled-css.generated.ts` | 10 | K:3 (total 3) | 7 / 0 | — |
 | `src/core/console-toml.test.ts` | 66 | — (total 0) | 0 / 1 | — |
 | `src/core/console-toml.ts` | 85 | f:3 · I:2 (total 5) | 1 / 0 | — |
@@ -655,7 +659,7 @@ _None._
 | `src/bot/miniapp-http2.test.ts` | 71 | — (total 0) | 0 / 2 | — |
 | `src/bot/webapp-routing-validation.test.ts` | 561 | — (total 0) | 0 / 3 | — |
 | `src/bot/webapp-telemetry.test.ts` | 85 | — (total 0) | 0 / 2 | — |
-| `src/bot/webapp.ts` | 3730 | f:15 · I:2 · T:1 (total 18) | 27 / 32 | `startMiniAppServer` |
+| `src/bot/webapp.ts` | 3745 | f:15 · I:2 · T:1 (total 18) | 27 / 33 | `startMiniAppServer` |
 
 ### `test-support` (4 modules)
 
@@ -704,6 +708,8 @@ Goal: reduce flat `src/audit/` crowding, separate command views (`format-*` → 
 | `src/audit/domains.ts` | `src/domains/registry.ts` |
 | `src/audit/evidence.ts` | `src/engine/evidence.ts` |
 | `src/audit/extra-checks.ts` | `src/engine/extra-checks.ts` |
+| `src/audit/fantasy402-exports.ts` | `src/engine/fantasy402-exports.ts` |
+| `src/audit/fantasy402-manual.ts` | `src/engine/fantasy402-manual.ts` |
 | `src/audit/fantasy402.ts` | `src/engine/fantasy402.ts` |
 | `src/audit/fixed-odds-parlays.ts` | `src/engine/fixed-odds-parlays.ts` |
 | `src/audit/forensics.ts` | `src/engine/forensics.ts` |

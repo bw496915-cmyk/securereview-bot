@@ -703,7 +703,7 @@ export function buildDataCompletenessAudit(
             : '',
           cpStale === true ? 'Refresh R2 customer-patterns/latest.json producer job.' : '',
           f402HasPendingUnknown ? 'Backfill subSport and agent mapping on /Report/Pending.' : '',
-          'Capture a settled W/L feed if settled F402 win-rate metrics are required.',
+          'Export Fantasy402 §12 Agent Performance (settled W/L), §13 Closing Line Analysis (14-day CLV), or §17 Deleted Wagers (post-off deletions) for fantasy402-exports.ts intake when full settled/CLV coverage is required.',
         ]
           .filter(Boolean)
           .join(' '),

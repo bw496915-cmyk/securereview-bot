@@ -42,6 +42,10 @@ import {
   getDomainAdapterByCommand,
   normalizeAuditDomain,
 } from './domains.ts';
+import {
+  buildFantasy402ManualSummary,
+  getFantasy402RemediationForRules,
+} from './fantasy402-manual.ts';
 import { queryLookalikesTool } from './lookalikes-tool.ts';
 import type { IncludeLookalikesOptions } from './lookalikes-tool.ts';
 import {
@@ -478,6 +482,7 @@ export function queryChannelDomain(
         crossWriterWagers: num(store.fantasy402Summary.crossWriterWagers),
         volumeMismatches: num(store.fantasy402Summary.volumeMismatches),
       };
+      base.manualReference = buildFantasy402ManualSummary();
     }
 
     if (id === 'gsbuilder') {
@@ -1183,6 +1188,10 @@ export function queryPlayerProfile(
         reasons: flagBreakdown.reasons,
       },
       traderAction: flagBreakdown.traderAction,
+      fantasy402Remediation: getFantasy402RemediationForRules([
+        ...str(customerAudit?.rules).split(';'),
+        ...str(store.fantasy402PlayerById.get(key)?.flagRules).split(';'),
+      ]),
       asymmetry: flagBreakdown.asymmetry,
       customerAudit,
       integrity: buildIntegrity(key),

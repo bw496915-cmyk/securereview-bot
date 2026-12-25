@@ -16,6 +16,11 @@ import {
 import { writeTextAtomic } from './atomic-write.ts';
 import { toCsv } from './csv.ts';
 import { AUDIT_DOMAINS } from './domains.ts';
+import {
+  FANTASY402_MANUAL_METADATA,
+  getFantasy402PitfallsForRemediations,
+  getFantasy402RemediationForRules,
+} from './fantasy402-manual.ts';
 import { round2 } from './math.ts';
 
 type EnvLike = Record<string, string | undefined>;
@@ -1410,6 +1415,33 @@ export function buildFantasy402HtmlReport(report: Fantasy402Report): string {
             : '#64748b';
     return `<span style="color:${color};font-weight:600">${escHtml(sev)}</span>`;
   };
+  const remediationRules = [
+    ...report.flags.map((f) => f.rule),
+    ...(s.crossWriterWagers > 0 ? ['cross_domain_unthrottled'] : []),
+  ];
+  const remediations = getFantasy402RemediationForRules(remediationRules);
+  const pitfalls = getFantasy402PitfallsForRemediations(remediations);
+  const remediationHtml =
+    remediations.length > 0
+      ? `<h2>🛠 Recommended Fantasy402 Controls (v${FANTASY402_MANUAL_METADATA.softwareVersion})</h2>
+<div class="card"><ul>
+${remediations
+  .map(
+    (r) =>
+      `<li><b>${escHtml(r.manualRef)}</b> — ${escHtml(r.action)}<br><span class="muted">Paths: ${escHtml(r.controlPaths.join(' · '))}</span></li>`,
+  )
+  .join('')}
+</ul>${
+          pitfalls.length > 0
+            ? `<p class="muted" style="margin-bottom:4px"><b>Known platform pitfalls:</b></p><ul>${pitfalls
+                .map(
+                  (p) =>
+                    `<li><code>${escHtml(p.id)}</code> (${escHtml(p.severity)}, ${escHtml(p.manualRef)}) — ${escHtml(p.summary)}</li>`,
+                )
+                .join('')}</ul>`
+            : ''
+        }</div>`
+      : '';
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fantasy402 Domain &amp; Cross-Domain Audit</title>
@@ -1423,7 +1455,7 @@ table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;p
 a{color:#60a5fa;text-decoration:none}code{color:#e5e7eb}
 </style></head><body>
 <h1>🔵 Fantasy402 Domain &amp; Cross-Domain Audit</h1>
-<div class="muted">Observed: ${escHtml(s.asOf || 'n/a')} · Source: <code>${escHtml(s.source || 'local')}</code> · <a href="${AUDIT_DOMAINS.fantasy402.managerToolsUrl}">Open fantasy402.com Manager ↗</a></div>
+<div class="muted">Observed: ${escHtml(s.asOf || 'n/a')} · Source: <code>${escHtml(s.source || 'local')}</code> · <a href="${AUDIT_DOMAINS.fantasy402.managerToolsUrl}">Open fantasy402.com Manager ↗</a> · <a href="${FANTASY402_MANUAL_METADATA.manualUrl}">Agent Manual v${FANTASY402_MANUAL_METADATA.softwareVersion} (PDF) ↗</a></div>
 <div class="grid" style="margin-top:14px">
   <div class="card"><div class="muted">Counted Open Risk</div><div class="kpi">${moneyText(s.openRisk)}</div><div class="muted">${s.countedWagers} counted wagers / ${s.wagers} total</div></div>
   <div class="card"><div class="muted">Customers / Agents</div><div class="kpi">${s.customers} / ${s.agents}</div><div class="muted">Active in snapshot</div></div>
@@ -1454,6 +1486,7 @@ ${
     .join('') || '<tr><td colspan="5" class="muted">No rule flags loaded.</td></tr>'
 }
 </tbody></table></div>
+${remediationHtml}
 <h2>📡 Bridge &amp; R2 Pipeline Health</h2>
 <div class="card"><p class="muted">${escHtml(c.bridge.jobsText)}</p><ul>
 ${c.bridge.r2Feeds.map((r) => `<li><code>${escHtml(r.key)}</code> — ${escHtml(r.state)} (${r.ageSeconds}s) — ${escHtml(r.reason)}</li>`).join('')}

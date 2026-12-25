@@ -34,6 +34,11 @@ import {
   normalizeAuditDomain,
 } from '../audit/domains.ts';
 import {
+  buildFantasy402ManualSummary,
+  getFantasy402PitfallsForRemediations,
+  getFantasy402RemediationForRules,
+} from '../audit/fantasy402-manual.ts';
+import {
   computeSnapshotFreshness,
   detectPerDomainSnapshotSkew,
   type DomainSnapshotSkewInput,
@@ -1439,11 +1444,21 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         return true;
       });
       const flags = store.fantasy402Flags.filter(matchText);
+      const remediations = getFantasy402RemediationForRules([
+        ...flags.map((f) => f.rule ?? ''),
+        ...(numVal(store.fantasy402Summary.crossWriterWagers) > 0
+          ? ['cross_domain_unthrottled']
+          : []),
+      ]);
+      const pitfalls = getFantasy402PitfallsForRemediations(remediations);
 
       return json({
         updatedAt: store.snapshotUpdatedAt,
         summary: store.fantasy402Summary,
         crossDomain: store.crossDomainSummary,
+        manualReference: buildFantasy402ManualSummary(),
+        remediations,
+        pitfalls,
         view,
         counts: { players: players.length, wagers: wagers.length, flags: flags.length },
         players: view === 'wagers' ? [] : players.slice(0, 120),

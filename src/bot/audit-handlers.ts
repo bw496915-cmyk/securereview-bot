@@ -12,6 +12,7 @@ import {
   managerToolsBetHistoryUrl,
   normalizeAuditDomain,
 } from '../audit/domains.ts';
+import { getFantasy402RemediationForRules } from '../audit/fantasy402-manual.ts';
 import { escapeHtmlBasic as esc, escapeHtmlFull } from '../core/coerce.ts';
 import {
   formatMoney as money,
@@ -820,6 +821,25 @@ function handlePlayer(
     );
     if (f402.flagRules) {
       lines.push(`• F402 rules: <code>${esc(String(f402.flagRules).replaceAll(';', ', '))}</code>`);
+    }
+    const f402RemediationRules = [
+      ...String(f402.flagRules ?? '')
+        .split(';')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      ...String(store.customerAuditById.get(q)?.rules ?? '')
+        .split(';')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      ...(numVal(f402.crossWriterWagers) >= 2 && fCustFlags > 0
+        ? ['cross_domain_unthrottled']
+        : []),
+    ];
+    const f402Remediations = getFantasy402RemediationForRules(f402RemediationRules);
+    for (const r of f402Remediations.slice(0, 2)) {
+      lines.push(
+        `• Controls (${esc(r.manualRef)}): ${esc(r.controlPaths.slice(0, 2).join(' · '))}`,
+      );
     }
     if (f402.siblingIds) {
       lines.push(

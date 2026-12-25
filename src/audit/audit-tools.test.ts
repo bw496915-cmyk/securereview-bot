@@ -1031,6 +1031,12 @@ describe('Audit tool definitions and executors', () => {
         (w) => w.writer === 'unknown',
       ),
     ).toBe(true);
+    expect(f402Unfiltered.domains[0]!.manualReference).toEqual(
+      expect.objectContaining({
+        softwareVersion: '43.0.27',
+        manualUrl: 'https://fantasy402.com/doc/manual-agent.pdf',
+      }),
+    );
 
     const ppm = queryChannelDomain(s, { domain: 'gsbuilder', channel: 'stat_edge' }) as {
       domains: Array<Record<string, unknown>>;
@@ -1395,6 +1401,9 @@ describe('Audit tool definitions and executors', () => {
               : {};
       const out = await callAuditTool(def.name, args, ctx);
       expect(out).toBeDefined();
+      if (def.name === 'player_profile') {
+        expect(Array.isArray((out as Record<string, unknown>).fantasy402Remediation)).toBe(true);
+      }
     }
     await expect(callAuditTool('unknown_tool', {}, ctx)).rejects.toThrow('Unknown audit tool');
     await expect(

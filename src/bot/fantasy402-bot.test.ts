@@ -122,9 +122,9 @@ describe('Fantasy402 Telegram bot domain & cross-domain flows', () => {
         'Fantasy402 Live Ticker Wagers',
       );
       expect(routeBotMessage('/fantasy402 wagers gslive', store, ctx).text).toContain('(gslive)');
-      expect(routeBotMessage('/fantasy402 flags', store, ctx).text).toContain(
-        'Fantasy402 Rule Flags',
-      );
+      const flagsMsg = routeBotMessage('/fantasy402 flags', store, ctx);
+      expect(flagsMsg.text).toContain('Fantasy402 Rule Flags');
+      expect(flagsMsg.text).toContain('Fantasy402 Controls (v43.0.27)');
       expect(routeBotMessage('/fantasy402 pending', store, ctx).text).toContain(
         'Fantasy402 Pending Liability',
       );
@@ -278,9 +278,15 @@ describe('Fantasy402 Telegram bot domain & cross-domain flows', () => {
         summary: { wagers: number };
         wagers: unknown[];
         flags: unknown[];
+        manualReference: { softwareVersion: string };
+        remediations: unknown[];
+        pitfalls: unknown[];
       };
       expect(fJson.summary.wagers).toBeGreaterThan(0);
       expect(fJson.wagers.length).toBeGreaterThan(0);
+      expect(fJson.manualReference.softwareVersion).toBe('43.0.27');
+      expect(Array.isArray(fJson.remediations)).toBe(true);
+      expect(Array.isArray(fJson.pitfalls)).toBe(true);
 
       const wOnly = (await (
         await handler(new Request('http://localhost/api/fantasy402?view=wagers&writer=gslive'))
