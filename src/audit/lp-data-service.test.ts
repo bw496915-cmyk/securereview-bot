@@ -1,8 +1,24 @@
 import { describe, expect, test } from 'bun:test';
 import { deflateRawSync, deflateSync } from 'node:zlib';
 
-import * as fc from 'fast-check';
-
+import {
+  array,
+  assertCommands,
+  assertProperty,
+  boolean,
+  constant,
+  constantFrom,
+  integer,
+  jsonValue,
+  map,
+  type ModelCommand,
+  oneof,
+  record,
+  string,
+  stringFromAlphabet,
+  tuple,
+  uint8Array,
+} from '../test-support/prop-test.ts';
 import {
   applyLpJsonPatch,
   buildLpDataRoomName,
@@ -365,7 +381,7 @@ describe('lp-data-service vendor protocol contract', () => {
 const LP_PROPERTY_SEED = 0x5ec02e01;
 
 describe('lp-data-service command-model cache invariants', () => {
-  test('property: randomized single-room command sequences preserve cache invariants', async () => {
+  test('property: randomized single-room command sequences preserve cache invariants', () => {
     const ROOM = 'model-room';
     const TTL = 100;
     type Model = {
@@ -421,10 +437,10 @@ describe('lp-data-service command-model cache invariants', () => {
       expect(entry!.payload).toEqual(model.payload);
     };
 
-    const lfhArb = fc.constantFrom('lfh-a', 'lfh-b', null);
-    const snapshotArb: fc.Arbitrary<fc.Command<Model, Real>> = fc
-      .tuple(fc.integer({ min: 0, max: 30 }), lfhArb, fc.integer({ min: 0, max: 100 }))
-      .map(([t, lfh, value]) => ({
+    const lfhArb = constantFrom('lfh-a', 'lfh-b', null);
+    const snapshotArb = map(
+      tuple(integer({ min: 0, max: 30 }), lfhArb, integer({ min: 0, max: 100 })),
+      ([t, lfh, value]): ModelCommand<Model, Real> => ({
         check: () => true,
         run(model, real) {
           expireModel(model);
@@ -450,11 +466,12 @@ describe('lp-data-service command-model cache invariants', () => {
           assertInvariants(model, real);
         },
         toString: () => `snapshot(t=${t}, lfh=${String(lfh)}, v=${value})`,
-      }));
+      }),
+    );
 
-    const diffArb: fc.Arbitrary<fc.Command<Model, Real>> = fc
-      .tuple(fc.integer({ min: 0, max: 30 }), lfhArb, fc.integer({ min: 0, max: 100 }))
-      .map(([t, lfh, value]) => ({
+    const diffArb = map(
+      tuple(integer({ min: 0, max: 30 }), lfhArb, integer({ min: 0, max: 100 })),
+      ([t, lfh, value]): ModelCommand<Model, Real> => ({
         check: (model) => model.hasEntry,
         run(model, real) {
           expireModel(model);
@@ -491,9 +508,10 @@ describe('lp-data-service command-model cache invariants', () => {
           assertInvariants(model, real);
         },
         toString: () => `diff(t=${t}, lfh=${String(lfh)}, v=${value})`,
-      }));
+      }),
+    );
 
-    const reconnectArb: fc.Arbitrary<fc.Command<Model, Real>> = fc.constant({
+    const reconnectArb = constant<ModelCommand<Model, Real>>({
       check: () => true,
       run(model, real) {
         real.cache.reconnect();
@@ -501,22 +519,20 @@ describe('lp-data-service command-model cache invariants', () => {
         assertInvariants(model, real);
       },
       toString: () => 'reconnect',
-    } satisfies fc.Command<Model, Real>);
+    });
 
-    const advanceArb: fc.Arbitrary<fc.Command<Model, Real>> = fc
-      .integer({ min: 0, max: 120 })
-      .map((ms) => ({
-        check: () => true,
-        run(model, real) {
-          real.cache.advanceClock(ms);
-          model.now += ms;
-          expireModel(model);
-          assertInvariants(model, real);
-        },
-        toString: () => `advanceClock(${ms})`,
-      }));
+    const advanceArb = map(integer({ min: 0, max: 120 }), (ms): ModelCommand<Model, Real> => ({
+      check: () => true,
+      run(model, real) {
+        real.cache.advanceClock(ms);
+        model.now += ms;
+        expireModel(model);
+        assertInvariants(model, real);
+      },
+      toString: () => `advanceClock(${ms})`,
+    }));
 
-    const triggerArb: fc.Arbitrary<fc.Command<Model, Real>> = fc.constant({
+    const triggerArb = constant<ModelCommand<Model, Real>>({
       check: () => true,
       run(model, real) {
         const expected = model.inFlight < 1;
@@ -528,18 +544,12 @@ describe('lp-data-service command-model cache invariants', () => {
         assertInvariants(model, real);
       },
       toString: () => 'triggerGetCache',
-    } satisfies fc.Command<Model, Real>);
+    });
 
-    await fc.assert(
-      fc.property(
-        fc.commands([snapshotArb, diffArb, reconnectArb, advanceArb, triggerArb], {
-          maxCommands: 30,
-        }),
-        (commands) => {
-          fc.modelRun(() => ({ model: initialState(), real: createReal() }), commands);
-        },
-      ),
-      { numRuns: 100, seed: LP_PROPERTY_SEED },
+    assertCommands(
+      [snapshotArb, diffArb, reconnectArb, advanceArb, triggerArb],
+      () => ({ model: initialState(), real: createReal() }),
+      { numRuns: 100, seed: LP_PROPERTY_SEED, maxCommands: 30 },
     );
   });
 });
@@ -794,9 +804,16 @@ describe('lp-data-service deterministic fixtures and property tests', () => {
     expect(cache.size).toBe(0);
   });
 
-  test('property: lineset round-trip and parser totality', async () => {
-    await fc.assert(
-      fc.property(fc.stringMatching(/^[a-z0-9_ ]{1,64}$/u), fc.string(), (lineset, rawRoom) => {
+  test('property: lineset round-trip and parser totality', () => {
+    assertProperty(
+      [
+        stringFromAlphabet('abcdefghijklmnopqrstuvwxyz0123456789_ ', {
+          minLength: 1,
+          maxLength: 64,
+        }),
+        string(),
+      ],
+      (lineset, rawRoom) => {
         expect(decodeLpDataLineSet(encodeLpDataLineSet(lineset))).toBe(
           lineset.toLowerCase().replaceAll(' ', '_'),
         );
@@ -807,72 +824,70 @@ describe('lp-data-service deterministic fixtures and property tests', () => {
           if (parsed.scope === 'flow') expect(typeof parsed.lineset).toBe('string');
         }
         expect(() => parseLpDataRoom(rawRoom, { alreadyEncoded: true })).not.toThrow();
-      }),
+      },
       { numRuns: LP_PROPERTY_NUM_RUNS, seed: LP_PROPERTY_SEED + 1 },
     );
   });
 
-  test('property: failing multi-op diffs are atomic and getCache is coalesced', async () => {
-    const validOpArb = fc.oneof(
-      fc.record({
-        op: fc.constant('replace' as const),
-        path: fc.constant('/value'),
-        value: fc.jsonValue(),
+  test('property: failing multi-op diffs are atomic and getCache is coalesced', () => {
+    const validOpArb = oneof<JsonPatchOp>(
+      record({
+        op: constant('replace' as const),
+        path: constant('/value'),
+        value: jsonValue(),
       }),
-      fc.record({
-        op: fc.constant('replace' as const),
-        path: fc.constant('/nested/flag'),
-        value: fc.boolean(),
+      record({
+        op: constant('replace' as const),
+        path: constant('/nested/flag'),
+        value: boolean(),
       }),
-      fc.record({
-        op: fc.constant('add' as const),
-        path: fc.constant('/list/-'),
-        value: fc.integer(),
+      record({
+        op: constant('add' as const),
+        path: constant('/list/-'),
+        value: integer(),
       }),
     );
-    const baseArb = fc.record({
-      value: fc.jsonValue(),
-      nested: fc.record({ flag: fc.boolean() }),
-      list: fc.array(fc.integer(), { minLength: 1, maxLength: 4 }),
+    const baseArb = record({
+      value: jsonValue(),
+      nested: record({ flag: boolean() }),
+      list: array(integer(), { minLength: 1, maxLength: 4 }),
     });
-    await fc.assert(
-      fc.property(
-        baseArb,
-        fc.array(validOpArb, { minLength: 1, maxLength: 3 }),
-        (base, validOps) => {
-          const cache = new LpDataServiceTopicCache();
-          const room = 'atomic-room';
-          cache.ingest(room, {
-            ti: { t: 1, lfh: 'lfh-base' },
-            isDiff: false,
-            payload: base,
+    assertProperty(
+      [baseArb, array(validOpArb, { minLength: 1, maxLength: 3 })],
+      (base, validOps) => {
+        const cache = new LpDataServiceTopicCache();
+        const room = 'atomic-room';
+        cache.ingest(room, {
+          ti: { t: 1, lfh: 'lfh-base' },
+          isDiff: false,
+          payload: base,
+        });
+        const before = structuredClone(base);
+        const patch: JsonPatchOp[] = [
+          ...validOps,
+          { op: 'test' as const, path: '/missing_key_for_test', value: true },
+        ];
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const result = cache.ingest(room, {
+            ti: { t: 2, lfh: 'lfh-base' },
+            isDiff: true,
+            payload: patch,
           });
-          const before = structuredClone(base);
-          const patch = [
-            ...validOps,
-            { op: 'test' as const, path: '/missing_key_for_test', value: true },
-          ];
-          for (let attempt = 0; attempt < 3; attempt++) {
-            const result = cache.ingest(room, {
-              ti: { t: 2, lfh: 'lfh-base' },
-              isDiff: true,
-              payload: patch,
-            });
-            expect(result.status).toBe('diff-refetch');
-            expect(result.getCacheRequested).toBe(attempt === 0);
-            expect(cache.get(room)).toEqual(before);
-            expect(cache.getCacheEmissions).toEqual([['atomic-room']]);
-          }
-          expect(cache.inFlightGetCacheCount(room)).toBe(1);
-        },
-      ),
+          expect(result.status).toBe('diff-refetch');
+          expect(result.getCacheRequested).toBe(attempt === 0);
+          expect(cache.get(room)).toEqual(before);
+          expect(cache.getCacheEmissions).toEqual([['atomic-room']]);
+        }
+        expect(cache.inFlightGetCacheCount(room)).toBe(1);
+      },
       { numRuns: LP_PROPERTY_NUM_RUNS, seed: LP_PROPERTY_SEED + 2 },
     );
   });
 
-  test('property: decodeLpFrame is fail-closed for arbitrary binary frames', async () => {
-    await fc.assert(
-      fc.property(fc.uint8Array({ maxLength: 4096 }), (bytes) => {
+  test('property: decodeLpFrame is fail-closed for arbitrary binary frames', () => {
+    assertProperty(
+      [uint8Array({ maxLength: 4096 })],
+      (bytes) => {
         let decoded: LpTopicEnvelope | null = null;
         let error: unknown = null;
         try {
@@ -888,7 +903,7 @@ describe('lp-data-service deterministic fixtures and property tests', () => {
         } else {
           expect(isLpTopicEnvelope(decoded)).toBe(true);
         }
-      }),
+      },
       { numRuns: LP_PROPERTY_NUM_RUNS, seed: LP_PROPERTY_SEED + 3 },
     );
   });

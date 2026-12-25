@@ -4,7 +4,7 @@
       "bun": "1.5.0",
       "revision": "9749a871ac9f4fec0bc51eea60116890314e5e37"
     },
-    "bunLockSha256": "a2edb07c424e18d2088841400d3c20ca1ea1b40d11ae09b89acaedd80a0d77af"
+    "bunLockSha256": "3132dc8712b0e19a6873eb3177b62e874fdc460780519964066522eafccdb901"
   },
   "bundleOverlay": {
     "executableKinds": [
@@ -26,9 +26,9 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 404,
+    "modules": 406,
     "sourceModules": 244,
-    "testModules": 160,
+    "testModules": 162,
     "totalExportedSymbols": 2433,
     "localFunctions": 1004,
     "classes": 14,
@@ -12697,22 +12697,22 @@
       "path": "src/audit/lp-data-service.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 941,
+      "lineCount": 956,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
       "starReExports": [],
       "localImports": [
-        "src/audit/lp-data-service"
+        "src/audit/lp-data-service",
+        "src/test-support/prop-test"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
         "bun:test",
-        "fast-check",
         "node:zlib"
       ],
       "fanIn": 0,
-      "fanOut": 1,
+      "fanOut": 2,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -28414,6 +28414,184 @@
       "externalImports": [],
       "fanIn": 2,
       "fanOut": 6,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/test-support/prop-test.test",
+      "path": "src/test-support/prop-test.test.ts",
+      "area": "src/test-support",
+      "layer": "test-support",
+      "lineCount": 176,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/test-support/prop-test"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/test-support/prop-test",
+      "path": "src/test-support/prop-test.ts",
+      "area": "src/test-support",
+      "layer": "test-support",
+      "lineCount": 457,
+      "isTest": true,
+      "exportNames": [
+        "Arbitrary",
+        "CommandPropertyOptions",
+        "JsonValue",
+        "ModelCommand",
+        "PropertyOptions",
+        "SeededRng",
+        "array",
+        "assertCommands",
+        "assertProperty",
+        "boolean",
+        "constant",
+        "constantFrom",
+        "createRng",
+        "integer",
+        "jsonValue",
+        "map",
+        "oneof",
+        "record",
+        "string",
+        "stringFromAlphabet",
+        "tuple",
+        "uint8Array"
+      ],
+      "symbols": [
+        {
+          "name": "Arbitrary",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "CommandPropertyOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "JsonValue",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ModelCommand",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "PropertyOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "SeededRng",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "array",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "assertCommands",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "assertProperty",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "boolean",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "constant",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "constantFrom",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "createRng",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "integer",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "jsonValue",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "map",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "oneof",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "record",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "string",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "stringFromAlphabet",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "tuple",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "uint8Array",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 2,
+      "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],

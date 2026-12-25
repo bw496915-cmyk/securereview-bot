@@ -4,10 +4,10 @@
     "bun": "1.5.0",
     "revision": "9749a871ac9f4fec0bc51eea60116890314e5e37"
   },
-  "bunLockSha256": "a2edb07c424e18d2088841400d3c20ca1ea1b40d11ae09b89acaedd80a0d77af",
+  "bunLockSha256": "3132dc8712b0e19a6873eb3177b62e874fdc460780519964066522eafccdb901",
   "artifacts": {
-    "module-map.html": "147e09316b0680b7522954aa235ab706bdee1e9f1c9d80c8142843c800bd171e",
-    "module-map.json": "e809761dac064cc8ce264bfc105388cd547260f4b38887003993639736f1bbd5",
-    "module-map.md": "5046b9e19b418860b2db6beb0d6af522147a6948d513b05ca364e0ee74411623"
+    "module-map.html": "2f701e21262d3befd0524fd4b782a095f1d41a3c1ab7ff7a20bcc66a5a5afd19",
+    "module-map.json": "2136b4dd27e043a3deb56588e07e0c7781beab9d25ef9ab7ea87bf632889b867",
+    "module-map.md": "a9e85c85123d17200fe90849d9b4084a947f85989b60659126cf69c85c750a58"
   }
 }

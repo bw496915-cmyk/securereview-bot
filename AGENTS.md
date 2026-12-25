@@ -39,8 +39,8 @@ must stay local and metadata-only.
 
 ## Toolchain and workspace
 
-- Bun is pinned at `1.5.0` in `.bun-version`; TypeScript is pinned exact at
-  `7.1.2` in `package.json`. Keep `bunfig.toml`'s `[install] exact = true`.
+- Bun is pinned at `1.5.0` in `.bun-version`; typechecking uses Bun's built-in
+  `bun check` without a `typescript` devDependency. Keep `bunfig.toml`'s `[install] exact = true`.
 - When running inside the parent `dsh` workspace, `@local/dsh-project-ops`
   provides `project_status`/`project_report` (and `verify_project` on explicit
   request). In standalone `my-app` sessions where that plugin is not installed,

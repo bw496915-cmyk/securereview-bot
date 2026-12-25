@@ -130,8 +130,6 @@
     "bench:micro": "bun scripts/micro-bench-json-map.ts"
   },
   "devDependencies": {
-    "@types/bun": "1.5.0",
-    "fast-check": "5.0.1",
-    "typescript": "7.1.2"
+    "@types/bun": "1.5.0"
   }
 }
