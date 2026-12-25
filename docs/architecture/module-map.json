@@ -14,11 +14,11 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 6627628
+        "bytes": 6690011
       }
     },
     "metafileEdgeSummary": {
-      "staticCount": 500,
+      "staticCount": 505,
       "dynamicCount": 0,
       "bundlerOnlyCount": 0,
       "bundlerOnlySample": []
@@ -26,15 +26,15 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 399,
-    "sourceModules": 242,
-    "testModules": 157,
-    "totalExportedSymbols": 2394,
-    "localFunctions": 984,
+    "modules": 403,
+    "sourceModules": 244,
+    "testModules": 159,
+    "totalExportedSymbols": 2417,
+    "localFunctions": 997,
     "classes": 15,
-    "interfaces": 629,
+    "interfaces": 638,
     "typeAliases": 203,
-    "constExports": 248,
+    "constExports": 249,
     "brandedTypes": 19,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 0,
@@ -2857,7 +2857,7 @@
       "path": "bot-cli.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 1354,
+      "lineCount": 1371,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
@@ -2878,6 +2878,7 @@
         "src/bot/instance-lock",
         "src/bot/mcp-commands",
         "src/bot/miniapp-api-key",
+        "src/bot/poll-backoff",
         "src/bot/store",
         "src/bot/telegram-transport",
         "src/bot/tunnel-supervisor",
@@ -2897,9 +2898,9 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 27,
+      "fanOut": 28,
       "brandingSymbols": [],
-      "bundledBytes": 38773,
+      "bundledBytes": 39475,
       "metafileStaticDeps": [
         "src/audit/config",
         "src/audit/customer-audit",
@@ -2916,6 +2917,7 @@
         "src/bot/instance-lock",
         "src/bot/mcp-commands",
         "src/bot/miniapp-api-key",
+        "src/bot/poll-backoff",
         "src/bot/store",
         "src/bot/telegram-transport",
         "src/bot/tunnel-supervisor",
@@ -3970,6 +3972,116 @@
       "fanOut": 11,
       "brandingSymbols": [
         "startMonotonicTimer"
+      ],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bot-process.test",
+      "path": "scripts/bot-process.test.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 224,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "scripts/bot-process"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "scripts/bot-process",
+      "path": "scripts/bot-process.ts",
+      "area": "scripts",
+      "layer": "automation-scripts",
+      "lineCount": 422,
+      "isTest": false,
+      "exportNames": [
+        "BotCleanResult",
+        "BotProcessCliIo",
+        "BotProcessOptions",
+        "BotProcessStatus",
+        "BotStopResult",
+        "cleanBotArtifacts",
+        "inspectBotProcessStatus",
+        "runBotProcessCli",
+        "stopBotProcesses"
+      ],
+      "symbols": [
+        {
+          "name": "BotCleanResult",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "BotProcessCliIo",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "BotProcessOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "BotProcessStatus",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "BotStopResult",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "cleanBotArtifacts",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "inspectBotProcessStatus",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "runBotProcessCli",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "stopBotProcesses",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/bot/instance-lock"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:fs/promises",
+        "node:path"
+      ],
+      "fanIn": 1,
+      "fanOut": 1,
+      "brandingSymbols": [
+        "cleanBotArtifacts"
       ],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -5662,7 +5774,7 @@
       "path": "scripts/dev-server.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 570,
+      "lineCount": 586,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
@@ -9143,7 +9255,7 @@
       "fanIn": 10,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 77445,
+      "bundledBytes": 77457,
       "metafileStaticDeps": [
         "src/audit/platform-rollup",
         "src/audit/upstream-contracts",
@@ -10768,11 +10880,14 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 1,
+      "fanIn": 2,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 0,
-      "metafileStaticDeps": [],
+      "bundledBytes": 42648,
+      "metafileStaticDeps": [
+        "src/audit/math",
+        "src/core/coerce"
+      ],
       "metafileDynamicDeps": []
     },
     {
@@ -10928,7 +11043,7 @@
       "path": "src/audit/fantasy402.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 630,
+      "lineCount": 693,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -10959,7 +11074,7 @@
       "path": "src/audit/fantasy402.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1528,
+      "lineCount": 1711,
       "isTest": false,
       "exportNames": [
         "CROSS_DOMAIN_CONNECTION_COLUMNS",
@@ -10969,10 +11084,14 @@
         "F402_FLAG_COLUMNS",
         "F402_PLAYER_COLUMNS",
         "F402_WAGER_COLUMNS",
+        "FANTASY402_MANUAL_EXPORT_PATTERNS",
         "Fantasy402BridgeHealth",
         "Fantasy402BridgeSource",
         "Fantasy402Bundle",
         "Fantasy402FlagRow",
+        "Fantasy402ManualExportsBundle",
+        "Fantasy402ManualExportsLoadedFiles",
+        "Fantasy402ManualExportsSummary",
         "Fantasy402MoneyUnit",
         "Fantasy402PeerContext",
         "Fantasy402PlayerRow",
@@ -10989,8 +11108,10 @@
         "inspectFantasy402BridgeHealth",
         "isCustomerTargetedF402Rule",
         "loadFantasy402Bundle",
+        "loadFantasy402ManualExports",
         "resolveFantasy402BridgeSource",
         "saveFantasy402Bundle",
+        "summarizeFantasy402ManualExports",
         "writeFantasy402Outputs"
       ],
       "symbols": [
@@ -11030,6 +11151,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "FANTASY402_MANUAL_EXPORT_PATTERNS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
           "name": "Fantasy402BridgeHealth",
           "kind": "interface",
           "isTypeOnly": true
@@ -11047,6 +11173,21 @@
         {
           "name": "Fantasy402FlagRow",
           "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402ManualExportsBundle",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402ManualExportsLoadedFiles",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "Fantasy402ManualExportsSummary",
+          "kind": "interface",
           "isTypeOnly": true
         },
         {
@@ -11130,12 +11271,22 @@
           "isTypeOnly": false
         },
         {
+          "name": "loadFantasy402ManualExports",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "resolveFantasy402BridgeSource",
           "kind": "function",
           "isTypeOnly": false
         },
         {
           "name": "saveFantasy402Bundle",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "summarizeFantasy402ManualExports",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -11150,6 +11301,7 @@
         "src/audit/atomic-write",
         "src/audit/csv",
         "src/audit/domains",
+        "src/audit/fantasy402-exports",
         "src/audit/fantasy402-manual",
         "src/audit/math",
         "src/core/api-rate-limit",
@@ -11162,14 +11314,15 @@
         "node:fs/promises",
         "node:path"
       ],
-      "fanIn": 15,
-      "fanOut": 8,
+      "fanIn": 16,
+      "fanOut": 9,
       "brandingSymbols": [],
-      "bundledBytes": 125589,
+      "bundledBytes": 142453,
       "metafileStaticDeps": [
         "src/audit/atomic-write",
         "src/audit/csv",
         "src/audit/domains",
+        "src/audit/fantasy402-exports",
         "src/audit/fantasy402-manual",
         "src/audit/math",
         "src/core/api-rate-limit",
@@ -16458,7 +16611,7 @@
       "path": "src/audit/run.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 705,
+      "lineCount": 716,
       "isTest": false,
       "exportNames": [
         "runAudit"
@@ -16511,7 +16664,7 @@
       "fanIn": 9,
       "fanOut": 30,
       "brandingSymbols": [],
-      "bundledBytes": 51272,
+      "bundledBytes": 51550,
       "metafileStaticDeps": [
         "src/audit/betlog-meta",
         "src/audit/checks",
@@ -19432,7 +19585,7 @@
       "path": "src/bot/automation-telegram-client.ts",
       "area": "src/bot",
       "layer": "bot-runtime-store",
-      "lineCount": 124,
+      "lineCount": 136,
       "isTest": false,
       "exportNames": [
         "AutomationTelegramClient",
@@ -21545,7 +21698,7 @@
       "path": "src/bot/instance-lock.ts",
       "area": "src/bot",
       "layer": "bot-runtime-store",
-      "lineCount": 438,
+      "lineCount": 537,
       "isTest": false,
       "exportNames": [
         "AcquirePollerLockOptions",
@@ -21558,10 +21711,15 @@
         "defaultPollerLockPath",
         "describeWindowsProcessDefault",
         "isBotProcessCommandLine",
+        "isDevServerProcessCommandLine",
         "isProcessAliveDefault",
         "isProtectedProcessEntry",
+        "listPosixProcessTreeDefault",
+        "listProcessTreeDefault",
         "listWindowsProcessTreeDefault",
-        "removeLockFileSyncIfOwned"
+        "readPollerLockRecord",
+        "removeLockFileSyncIfOwned",
+        "terminateBotProcessTree"
       ],
       "symbols": [
         {
@@ -21615,6 +21773,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "isDevServerProcessCommandLine",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "isProcessAliveDefault",
           "kind": "function",
           "isTypeOnly": false
@@ -21625,12 +21788,32 @@
           "isTypeOnly": false
         },
         {
+          "name": "listPosixProcessTreeDefault",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "listProcessTreeDefault",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "listWindowsProcessTreeDefault",
           "kind": "function",
           "isTypeOnly": false
         },
         {
+          "name": "readPollerLockRecord",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "removeLockFileSyncIfOwned",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "terminateBotProcessTree",
           "kind": "function",
           "isTypeOnly": false
         }
@@ -21643,10 +21826,10 @@
         "node:fs/promises",
         "node:path"
       ],
-      "fanIn": 3,
+      "fanIn": 4,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 11127,
+      "bundledBytes": 11455,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -22002,6 +22185,75 @@
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/bot/poll-backoff.test",
+      "path": "src/bot/poll-backoff.test.ts",
+      "area": "src/bot",
+      "layer": "bot-handlers-core",
+      "lineCount": 60,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/bot/poll-backoff",
+        "src/bot/telegram-transport"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 2,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/bot/poll-backoff",
+      "path": "src/bot/poll-backoff.ts",
+      "area": "src/bot",
+      "layer": "bot-handlers-core",
+      "lineCount": 55,
+      "isTest": false,
+      "exportNames": [
+        "PollBackoffResult",
+        "computePollErrorBackoffMs",
+        "sleepWithAbort"
+      ],
+      "symbols": [
+        {
+          "name": "PollBackoffResult",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "computePollErrorBackoffMs",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "sleepWithAbort",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/bot/telegram-transport"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 3,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 1191,
+      "metafileStaticDeps": [
+        "src/bot/telegram-transport"
+      ],
       "metafileDynamicDeps": []
     },
     {
@@ -22531,7 +22783,7 @@
       "path": "src/bot/telegram-bot.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 388,
+      "lineCount": 399,
       "isTest": false,
       "exportNames": [
         "TelegramAuditBot",
@@ -22557,12 +22809,13 @@
         "src/bot/automation-telegram-client",
         "src/bot/bot-ui",
         "src/bot/branding",
-        "src/bot/instance-lock"
+        "src/bot/instance-lock",
+        "src/bot/poll-backoff"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 1,
-      "fanOut": 7,
+      "fanOut": 8,
       "brandingSymbols": [
         "startTelegramBot"
       ],
@@ -22575,7 +22828,7 @@
       "path": "src/bot/telegram-client.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 216,
+      "lineCount": 228,
       "isTest": false,
       "exportNames": [
         "InlineKeyboardButton",
@@ -22670,7 +22923,7 @@
       "fanIn": 3,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 4177,
+      "bundledBytes": 4220,
       "metafileStaticDeps": [
         "src/bot/telegram-transport"
       ],
@@ -22681,7 +22934,7 @@
       "path": "src/bot/telegram-transport.test.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 158,
+      "lineCount": 180,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -22716,7 +22969,7 @@
       "path": "src/bot/telegram-transport.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 181,
+      "lineCount": 190,
       "isTest": false,
       "exportNames": [
         "TelegramApiError",
@@ -22770,10 +23023,10 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 7,
+      "fanIn": 9,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 4560,
+      "bundledBytes": 4741,
       "metafileStaticDeps": [
         "src/core/remote-url"
       ],
@@ -23321,7 +23574,7 @@
       "path": "src/cli/data.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 905,
+      "lineCount": 953,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -23348,7 +23601,7 @@
       "path": "src/cli/data.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 1021,
+      "lineCount": 1099,
       "isTest": false,
       "exportNames": [
         "CliPaths",
@@ -23483,6 +23736,7 @@
       "starReExports": [],
       "localImports": [
         "scripts/refresh-audit-snapshot",
+        "src/audit/fantasy402",
         "src/audit/live-coverage",
         "src/audit/source-coverage",
         "src/core/api-rate-limit",
@@ -23502,7 +23756,7 @@
         "node:path"
       ],
       "fanIn": 2,
-      "fanOut": 6,
+      "fanOut": 7,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -28695,6 +28949,10 @@
       "to": "scripts/benchmark.ts"
     },
     {
+      "from": "scripts/bot-process.ts",
+      "to": "scripts/bot-process.ts"
+    },
+    {
       "from": "scripts/build-branding-showcase.ts",
       "to": "scripts/build-branding-showcase.ts"
     },
@@ -29349,6 +29607,10 @@
     {
       "from": "src/bot/player-explainer.ts",
       "to": "src/bot/player-explainer.ts"
+    },
+    {
+      "from": "src/bot/poll-backoff.ts",
+      "to": "src/bot/poll-backoff.ts"
     },
     {
       "from": "src/bot/report-files.ts",

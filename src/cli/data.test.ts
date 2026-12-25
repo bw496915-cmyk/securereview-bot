@@ -901,4 +901,52 @@ describe('runDataCommand', () => {
     expect(capture.err.join('\n')).toContain('AUDIT_TOOLS_LIVE_NETWORK');
     expect(capture.err.join('\n')).toContain('data collect f402');
   });
+
+  test('f402-exports inspects local manual exports offline and where documents filenames', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'cli-f402-exports-'));
+    try {
+      const empty = captureIo();
+      expect(
+        await runDataCommand(['f402-exports', '--json', '--dir', dir], { env: {}, io: empty.io }),
+      ).toBe(0);
+      expect(JSON.parse(empty.out.join('\n'))).toEqual({
+        dir,
+        loaded: false,
+        exports: null,
+      });
+
+      await writeFile(
+        join(dir, 'closing-line-2026-12-24.csv'),
+        'Customer,Beat Line,Total Bets,Percentage,Win/Loss\nP1,12,20,60%,500\n',
+      );
+      await writeFile(
+        join(dir, 'deleted-wagers-2026-12-24.csv'),
+        'Customer ID,Date/Time deleted,Scheduled,Risk\nP1,2026-12-24T20:10:00Z,2026-12-24T20:00:00Z,250\n',
+      );
+      const populated = captureIo();
+      expect(
+        await runDataCommand(['f402-exports', '--json', '--dir', dir], {
+          env: {},
+          io: populated.io,
+        }),
+      ).toBe(0);
+      const parsed = JSON.parse(populated.out.join('\n')) as {
+        loaded: boolean;
+        exports: {
+          closingLineAnalysis: { sharpClvPlayers: number };
+          deletedWagers: { postStartDeleted: number };
+        };
+      };
+      expect(parsed.loaded).toBe(true);
+      expect(parsed.exports.closingLineAnalysis.sharpClvPlayers).toBe(1);
+      expect(parsed.exports.deletedWagers.postStartDeleted).toBe(1);
+
+      const whereOut = captureIo();
+      expect(await runDataCommand(['where'], { env: {}, io: whereOut.io })).toBe(0);
+      expect(whereOut.out.join('\n')).toContain('f402-exports');
+      expect(whereOut.out.join('\n')).toContain('deleted-wagers');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });

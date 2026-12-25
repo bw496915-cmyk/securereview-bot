@@ -17,6 +17,17 @@ import { writeTextAtomic } from './atomic-write.ts';
 import { toCsv } from './csv.ts';
 import { AUDIT_DOMAINS } from './domains.ts';
 import {
+  type Fantasy402ExportInput,
+  type NormalizedFantasy402ClvReport,
+  type NormalizedFantasy402CustomerPerformanceReport,
+  type NormalizedFantasy402DeletedWagersReport,
+  type NormalizedFantasy402IpTrackerReport,
+  normalizeFantasy402ClosingLineAnalysis,
+  normalizeFantasy402CustomerPerformance,
+  normalizeFantasy402DeletedWagers,
+  normalizeFantasy402IpTracker,
+} from './fantasy402-exports.ts';
+import {
   FANTASY402_MANUAL_METADATA,
   getFantasy402PitfallsForRemediations,
   getFantasy402RemediationForRules,
@@ -247,6 +258,50 @@ export interface CrossDomainSummary {
   }>;
 }
 
+export interface Fantasy402ManualExportsLoadedFiles {
+  readonly closingLineAnalysis: string | null;
+  readonly deletedWagers: string | null;
+  readonly customerPerformance: string | null;
+  readonly ipTracker: string | null;
+}
+
+export interface Fantasy402ManualExportsBundle {
+  readonly loadedFiles: Fantasy402ManualExportsLoadedFiles;
+  readonly closingLineAnalysis: NormalizedFantasy402ClvReport | null;
+  readonly deletedWagers: NormalizedFantasy402DeletedWagersReport | null;
+  readonly customerPerformance: NormalizedFantasy402CustomerPerformanceReport | null;
+  readonly ipTracker: NormalizedFantasy402IpTrackerReport | null;
+}
+
+export interface Fantasy402ManualExportsSummary {
+  readonly loadedFiles: Fantasy402ManualExportsLoadedFiles;
+  readonly closingLineAnalysis: NormalizedFantasy402ClvReport['summary'] | null;
+  readonly deletedWagers: NormalizedFantasy402DeletedWagersReport['summary'] | null;
+  readonly customerPerformance: NormalizedFantasy402CustomerPerformanceReport['summary'] | null;
+  readonly ipTracker: NormalizedFantasy402IpTrackerReport['summary'] | null;
+}
+
+export const FANTASY402_MANUAL_EXPORT_PATTERNS = {
+  closingLineAnalysis: /^(?:f402-|fantasy402-)?(?:closing-line|clv|analysis).*\.(?:csv|tsv|json)$/i,
+  deletedWagers: /^(?:f402-|fantasy402-)?deleted-wagers.*\.(?:csv|tsv|json)$/i,
+  customerPerformance:
+    /^(?:f402-|fantasy402-)?(?:customer-performance|agent-performance).*\.(?:csv|tsv|json)$/i,
+  ipTracker: /^(?:f402-|fantasy402-)?ip-tracker.*\.(?:csv|tsv|json)$/i,
+} as const;
+
+export function summarizeFantasy402ManualExports(
+  bundle: Fantasy402ManualExportsBundle | null | undefined,
+): Fantasy402ManualExportsSummary | null {
+  if (!bundle) return null;
+  return {
+    loadedFiles: bundle.loadedFiles,
+    closingLineAnalysis: bundle.closingLineAnalysis?.summary ?? null,
+    deletedWagers: bundle.deletedWagers?.summary ?? null,
+    customerPerformance: bundle.customerPerformance?.summary ?? null,
+    ipTracker: bundle.ipTracker?.summary ?? null,
+  };
+}
+
 export interface Fantasy402Report {
   summary: Fantasy402Summary;
   crossDomain: CrossDomainSummary;
@@ -254,6 +309,7 @@ export interface Fantasy402Report {
   players: Fantasy402PlayerRow[];
   flags: Fantasy402FlagRow[];
   connections: CrossDomainConnectionRow[];
+  manualExports?: Fantasy402ManualExportsSummary | null;
 }
 
 export interface Fantasy402PeerContext {
@@ -496,6 +552,7 @@ function formatLabelBreakdown(
 export function buildFantasy402Report(
   bundle: Fantasy402Bundle | null,
   peers: Fantasy402PeerContext,
+  manualExports?: Fantasy402ManualExportsBundle | null,
 ): Fantasy402Report {
   const liveWagersRaw = bundle ? asRecord(bundle.liveWagers) : {};
   const liveBetsRaw = bundle ? asRecord(bundle.liveBets) : {};
@@ -1089,7 +1146,91 @@ export function buildFantasy402Report(
   }
   connections.sort((a, b) => b.openRisk - a.openRisk);
 
-  return { summary, crossDomain, wagers, players, flags, connections };
+  const manualExportsSummary = summarizeFantasy402ManualExports(manualExports);
+  return manualExportsSummary
+    ? {
+        summary,
+        crossDomain,
+        wagers,
+        players,
+        flags,
+        connections,
+        manualExports: manualExportsSummary,
+      }
+    : { summary, crossDomain, wagers, players, flags, connections };
+}
+
+async function readManualExportInput(
+  dir: string,
+  fileName: string | undefined,
+): Promise<Fantasy402ExportInput | null> {
+  if (!fileName) return null;
+  const file = Bun.file(join(dir, fileName));
+  if (!(await file.exists())) return null;
+  try {
+    if (fileName.toLowerCase().endsWith('.json')) {
+      const parsed: unknown = await file.json();
+      if (Array.isArray(parsed)) return parsed.filter(isRecord);
+      if (isRecord(parsed)) {
+        for (const key of ['rows', 'data', 'items', 'records']) {
+          const val = parsed[key];
+          if (Array.isArray(val)) return val.filter(isRecord);
+        }
+      }
+      return null;
+    }
+    return await file.text();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Loads optional Fantasy402 v43.0.27 manual exports (§12, §13, §14, §17) from `dir`.
+ * Picks the lexicographically latest matching `.csv`/`.tsv`/`.json` per report slot.
+ */
+export async function loadFantasy402ManualExports(
+  dir?: string,
+): Promise<Fantasy402ManualExportsBundle | null> {
+  if (!dir || !existsSync(dir)) return null;
+  const files = await readdir(dir).catch(() => [] as string[]);
+  const latestMatch = (pattern: RegExp): string | undefined =>
+    files
+      .filter((name) => pattern.test(name))
+      .sort()
+      .reverse()[0];
+
+  const clvFile = latestMatch(FANTASY402_MANUAL_EXPORT_PATTERNS.closingLineAnalysis);
+  const deletedFile = latestMatch(FANTASY402_MANUAL_EXPORT_PATTERNS.deletedWagers);
+  const perfFile = latestMatch(FANTASY402_MANUAL_EXPORT_PATTERNS.customerPerformance);
+  const ipFile = latestMatch(FANTASY402_MANUAL_EXPORT_PATTERNS.ipTracker);
+  if (!clvFile && !deletedFile && !perfFile && !ipFile) return null;
+
+  const [clvInput, deletedInput, perfInput, ipInput] = await Promise.all([
+    readManualExportInput(dir, clvFile),
+    readManualExportInput(dir, deletedFile),
+    readManualExportInput(dir, perfFile),
+    readManualExportInput(dir, ipFile),
+  ]);
+
+  const closingLineAnalysis = clvInput ? normalizeFantasy402ClosingLineAnalysis(clvInput) : null;
+  const deletedWagers = deletedInput ? normalizeFantasy402DeletedWagers(deletedInput) : null;
+  const customerPerformance = perfInput ? normalizeFantasy402CustomerPerformance(perfInput) : null;
+  const ipTracker = ipInput ? normalizeFantasy402IpTracker(ipInput) : null;
+  if (!closingLineAnalysis && !deletedWagers && !customerPerformance && !ipTracker) return null;
+
+  return {
+    loadedFiles: {
+      closingLineAnalysis: closingLineAnalysis ? (clvFile ?? null) : null,
+      deletedWagers: deletedWagers ? (deletedFile ?? null) : null,
+      customerPerformance: customerPerformance ? (perfFile ?? null) : null,
+      ipTracker: ipTracker ? (ipFile ?? null) : null,
+    },
+    closingLineAnalysis,
+    deletedWagers,
+    customerPerformance,
+    ipTracker,
+  };
 }
 
 export async function loadFantasy402Bundle(dir?: string): Promise<Fantasy402Bundle | null> {
@@ -1442,6 +1583,39 @@ ${remediations
             : ''
         }</div>`
       : '';
+  const manualExportItems: string[] = [];
+  if (report.manualExports) {
+    const me = report.manualExports;
+    if (me.customerPerformance) {
+      const cp = me.customerPerformance;
+      manualExportItems.push(
+        `<li><b>§12 Customer Performance</b> (<code>${escHtml(me.loadedFiles.customerPerformance ?? '')}</code>) — ${cp.players} players · Net ${moneyText(cp.totalNetUsd)} · Volume ${moneyText(cp.totalVolumeUsd)} · Hold ${cp.overallHoldPct !== null ? cp.overallHoldPct.toFixed(2) + '%' : 'n/a'} · Live-only ${cp.liveBettingOnlyPlayers}</li>`,
+      );
+    }
+    if (me.closingLineAnalysis) {
+      const clv = me.closingLineAnalysis;
+      manualExportItems.push(
+        `<li><b>§13 Closing Line Analysis</b> (<code>${escHtml(me.loadedFiles.closingLineAnalysis ?? '')}</code>) — ${clv.players} players · ${clv.totalBets} bets · Sharp CLV ${clv.sharpClvPlayers} · Avg beat ${clv.avgBeatLinePct.toFixed(1)}% · Net ${moneyText(clv.totalWinLossUsd)}</li>`,
+      );
+    }
+    if (me.ipTracker) {
+      const ip = me.ipTracker;
+      manualExportItems.push(
+        `<li><b>§14 IP Tracker</b> (<code>${escHtml(me.loadedFiles.ipTracker ?? '')}</code>) — ${ip.totalEvents} events · ${ip.sharedIpCount} shared IPs · ${ip.totalBlockedAttempts} blocked attempts (changed line ${ip.changedLineAttempts}, over limit ${ip.overLimitAttempts})</li>`,
+      );
+    }
+    if (me.deletedWagers) {
+      const dw = me.deletedWagers;
+      manualExportItems.push(
+        `<li><b>§17 Deleted Wagers</b> (<code>${escHtml(me.loadedFiles.deletedWagers ?? '')}</code>) — ${dw.totalDeleted} deleted (${dw.buyoutDeleted} buyouts) · <b>${dw.postStartDeleted} post-start</b> (${moneyText(dw.postStartRiskUsd)} risk)</li>`,
+      );
+    }
+  }
+  const manualExportsHtml =
+    manualExportItems.length > 0
+      ? `<h2>📥 Fantasy402 Manual Exports (v${FANTASY402_MANUAL_METADATA.softwareVersion})</h2>
+<div class="card"><ul>${manualExportItems.join('')}</ul></div>`
+      : '';
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fantasy402 Domain &amp; Cross-Domain Audit</title>
@@ -1487,6 +1661,7 @@ ${
 }
 </tbody></table></div>
 ${remediationHtml}
+${manualExportsHtml}
 <h2>📡 Bridge &amp; R2 Pipeline Health</h2>
 <div class="card"><p class="muted">${escHtml(c.bridge.jobsText)}</p><ul>
 ${c.bridge.r2Feeds.map((r) => `<li><code>${escHtml(r.key)}</code> — ${escHtml(r.state)} (${r.ageSeconds}s) — ${escHtml(r.reason)}</li>`).join('')}
@@ -1523,5 +1698,13 @@ export async function writeFantasy402Outputs(
       toCsv(CROSS_DOMAIN_CONNECTION_COLUMNS, report.connections),
     ),
     writeTextAtomic(join(f402Dir, 'index.html'), buildFantasy402HtmlReport(report)),
+    ...(report.manualExports
+      ? [
+          writeTextAtomic(
+            join(outDir, 'fantasy402_manual_exports.json'),
+            JSON.stringify(report.manualExports, null, 2) + '\n',
+          ),
+        ]
+      : []),
   ]);
 }

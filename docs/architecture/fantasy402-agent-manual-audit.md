@@ -109,14 +109,18 @@ Paralleling [`manager-tools-rbac-matrix.md`](manager-tools-rbac-matrix.md) for L
 
 ## 7. Source anchors
 
-| Concern                                                 | Path                                                                                       |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Typed v43.0.27 contract, pitfalls & remediation helpers | [`src/audit/fantasy402-manual.ts`](../../src/audit/fantasy402-manual.ts)                   |
-| Contract tests                                          | [`src/audit/fantasy402-manual.test.ts`](../../src/audit/fantasy402-manual.test.ts)         |
-| Fantasy402 bundle loader, report builder & HTML report  | [`src/audit/fantasy402.ts`](../../src/audit/fantasy402.ts)                                 |
-| Fantasy402 domain adapter                               | [`src/audit/domain-adapters/fantasy402.ts`](../../src/audit/domain-adapters/fantasy402.ts) |
-| Cross-domain customer scoring rules                     | [`src/audit/customer-audit.ts`](../../src/audit/customer-audit.ts)                         |
-| `channel_domain` tool surface (`manualReference`)       | [`src/audit/audit-tools.ts`](../../src/audit/audit-tools.ts)                               |
-| Pure §12/§13/§14/§17 export normalizers                 | [`src/audit/fantasy402-exports.ts`](../../src/audit/fantasy402-exports.ts)                 |
-| Export normalizer unit tests                            | [`src/audit/fantasy402-exports.test.ts`](../../src/audit/fantasy402-exports.test.ts)       |
-| Mini App `/api/fantasy402` (`remediations`, `pitfalls`) | [`src/bot/webapp.ts`](../../src/bot/webapp.ts)                                             |
+| Concern                                                               | Path                                                                                                     |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Typed v43.0.27 contract, pitfalls & remediation helpers               | [`src/audit/fantasy402-manual.ts`](../../src/audit/fantasy402-manual.ts)                                 |
+| Contract tests                                                        | [`src/audit/fantasy402-manual.test.ts`](../../src/audit/fantasy402-manual.test.ts)                       |
+| Fantasy402 bundle loader, report builder & HTML report                | [`src/audit/fantasy402.ts`](../../src/audit/fantasy402.ts)                                               |
+| Fantasy402 domain adapter                                             | [`src/audit/domain-adapters/fantasy402.ts`](../../src/audit/domain-adapters/fantasy402.ts)               |
+| Cross-domain customer scoring rules                                   | [`src/audit/customer-audit.ts`](../../src/audit/customer-audit.ts)                                       |
+| `channel_domain` tool surface (`manualReference`)                     | [`src/audit/audit-tools.ts`](../../src/audit/audit-tools.ts)                                             |
+| Pure §12/§13/§14/§17 export normalizers                               | [`src/audit/fantasy402-exports.ts`](../../src/audit/fantasy402-exports.ts)                               |
+| Export normalizer unit tests                                          | [`src/audit/fantasy402-exports.test.ts`](../../src/audit/fantasy402-exports.test.ts)                     |
+| Mini App `/api/fantasy402` (`remediations`, `pitfalls`)               | [`src/bot/webapp.ts`](../../src/bot/webapp.ts)                                                           |
+| Directory loader & pipeline output (`fantasy402_manual_exports.json`) | [`src/audit/fantasy402.ts`](../../src/audit/fantasy402.ts), [`src/audit/run.ts`](../../src/audit/run.ts) |
+| Local CLI inspector (`securereview data f402-exports`)                | [`src/cli/data.ts`](../../src/cli/data.ts)                                                               |
+
+**Intake filenames (inside `AUDIT_FANTASY402_DIR`, default `data/fantasy402/`):** `customer-performance*.{csv,tsv,json}` / `agent-performance*`, `closing-line*` / `clv*` / `analysis*`, `ip-tracker*`, and `deleted-wagers*`. Each slot loads the lexicographically latest matching file automatically during `runAudit` (aggregate summary written to `fantasy402_manual_exports.json`) and can be inspected offline with `securereview data f402-exports [--json] [--dir <path>]`.

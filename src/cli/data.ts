@@ -3,6 +3,10 @@ import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { runRefreshAuditSnapshot } from '../../scripts/refresh-audit-snapshot.ts';
+import {
+  loadFantasy402ManualExports,
+  summarizeFantasy402ManualExports,
+} from '../audit/fantasy402.ts';
 import { computeLiveSourceCoverage } from '../audit/live-coverage.ts';
 import {
   FEED_THRESHOLDS,
@@ -503,6 +507,7 @@ function printUsage(io: DataCliIo): void {
                                         Fetch agent-safe gsLive Manager Tools bundle, then rebuild
   collect gsbuilder [--from <ts>] [--to <ts>] [--partner-id <n>] [--max-log-bets <n>] [--max-event-logs <n>] [--no-rebuild]
                                         Fetch agent-safe gsBuilder/PPM Manager Tools bundle, then rebuild
+  f402-exports [--json] [--dir <path>]  Inspect local Fantasy402 v43.0.27 manual exports (§12/§13/§14/§17)
   watch [--interval-min <n>] [--once] [--collect f402|r2|gslive|gsbuilder]
                                         Rebuild when local input files are newer; with --collect
                                         also refresh that external feed each tick
@@ -953,6 +958,70 @@ async function cmdWatch(
   }
 }
 
+async function cmdF402Exports(
+  args: readonly string[],
+  io: DataCliIo,
+  env: Readonly<Record<string, string | undefined>>,
+  cwd: string,
+): Promise<number> {
+  const jsonMode = args.includes('--json');
+  let dirOverride: string | undefined;
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === '--dir' && args[i + 1]) {
+      dirOverride = args[i + 1];
+      i += 1;
+    }
+  }
+  const paths = resolveCliPaths(args, env, cwd);
+  const dir = dirOverride ?? paths.f402Dir;
+  const bundle = await loadFantasy402ManualExports(dir);
+  const summary = summarizeFantasy402ManualExports(bundle);
+  if (jsonMode) {
+    io.out(JSON.stringify({ dir, loaded: summary !== null, exports: summary }, null, 2));
+    return 0;
+  }
+  if (!summary) {
+    io.out(
+      [
+        `No Fantasy402 v43.0.27 manual exports found in ${dir}`,
+        'Drop CSV/TSV/JSON exports matching:',
+        '  - customer-performance*.csv  (§12 Agent Performance / settled W/L)',
+        '  - closing-line*.csv          (§13 14-day Closing Line Analysis)',
+        '  - ip-tracker*.csv            (§14 IP Tracker / blocked attempts)',
+        '  - deleted-wagers*.csv        (§17 Deleted Wagers / red "i" post-start)',
+      ].join('\n'),
+    );
+    return 0;
+  }
+  const lines = [`Fantasy402 manual exports (v43.0.27) — ${dir}`];
+  if (summary.customerPerformance) {
+    const cp = summary.customerPerformance;
+    lines.push(
+      `  §12 Customer Performance (${summary.loadedFiles.customerPerformance}): ${cp.players} players · net $${cp.totalNetUsd} · vol $${cp.totalVolumeUsd} · hold ${cp.overallHoldPct ?? 'n/a'}% · live-only ${cp.liveBettingOnlyPlayers}`,
+    );
+  }
+  if (summary.closingLineAnalysis) {
+    const clv = summary.closingLineAnalysis;
+    lines.push(
+      `  §13 Closing Line Analysis (${summary.loadedFiles.closingLineAnalysis}): ${clv.players} players · ${clv.totalBets} bets · sharp CLV ${clv.sharpClvPlayers} · avg beat ${clv.avgBeatLinePct}%`,
+    );
+  }
+  if (summary.ipTracker) {
+    const ip = summary.ipTracker;
+    lines.push(
+      `  §14 IP Tracker (${summary.loadedFiles.ipTracker}): ${ip.totalEvents} events · ${ip.sharedIpCount} shared IPs · ${ip.totalBlockedAttempts} blocked attempts (changed line ${ip.changedLineAttempts}, over limit ${ip.overLimitAttempts})`,
+    );
+  }
+  if (summary.deletedWagers) {
+    const dw = summary.deletedWagers;
+    lines.push(
+      `  §17 Deleted Wagers (${summary.loadedFiles.deletedWagers}): ${dw.totalDeleted} deleted (${dw.buyoutDeleted} buyouts) · ${dw.postStartDeleted} post-start ($${dw.postStartRiskUsd} risk)`,
+    );
+  }
+  io.out(lines.join('\n'));
+  return 0;
+}
+
 function cmdWhere(io: DataCliIo): number {
   io.out(`gsLive (requires an authenticated Manager Tools browser tab — no headless collector):
   1. Open the gsLive Manager Tools page while logged in.
@@ -974,6 +1043,13 @@ R2 feeds (customer-patterns, wagers-by-state, customer-profiles):
 
 Fantasy402 live ticker:
   securereview data collect f402
+
+Fantasy402 v43.0.27 manual exports (optional CSV/TSV/JSON in AUDIT_FANTASY402_DIR):
+  - customer-performance*.csv | agent-performance*.csv  (§12 settled W/L & hold)
+  - closing-line*.csv | clv*.csv | analysis*.csv        (§13 14-day CLV)
+  - ip-tracker*.csv                                     (§14 shared IPs & blocked attempts)
+  - deleted-wagers*.csv                                 (§17 post-start red "i" deletions)
+  Inspect locally: securereview data f402-exports [--json] [--dir <path>]
 
 Environment (never commit secrets):
   AUDIT_GSLIVE_DIR (legacy: AUDIT_DATA_DIR), AUDIT_PPM_DIR (legacy: AUDIT_GSBUILDER_DIR),
@@ -1002,6 +1078,8 @@ export async function runDataCommand(
       return cmdRebuild(rest, io, env, cwd);
     case 'collect':
       return cmdCollect(rest, io, env, cwd);
+    case 'f402-exports':
+      return cmdF402Exports(rest, io, env, cwd);
     case 'watch':
       return cmdWatch(rest, io, env, cwd);
     case 'where':

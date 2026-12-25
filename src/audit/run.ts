@@ -9,7 +9,11 @@ import { buildDataCompletenessAudit } from './data-completeness.ts';
 import { buildDomainRollups } from './domains.ts';
 import { buildAgentSummary, buildPlayerEvidence } from './evidence.ts';
 import { runExtendedAudits } from './extra-checks.ts';
-import { buildFantasy402Report, loadFantasy402Bundle } from './fantasy402.ts';
+import {
+  buildFantasy402Report,
+  loadFantasy402Bundle,
+  loadFantasy402ManualExports,
+} from './fantasy402.ts';
 import {
   buildAccountLinkage,
   buildOddsBucketBreakdown,
@@ -248,21 +252,28 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     microstructureReport,
   );
   markStage('microstructureAndBetlogs');
-  const fantasy402Bundle = options.fantasy402Dir
-    ? await loadFantasy402Bundle(options.fantasy402Dir)
-    : null;
-  const fantasy402Report = buildFantasy402Report(fantasy402Bundle, {
-    gslivePlayers: new Map(
-      playerScores.map((p) => [p.playerId.toUpperCase(), { severity: p.severity }]),
-    ),
-    gsbuilderPlayers: new Map(
-      (ppmReport?.players ?? []).map((p) => [p.playerId.toUpperCase(), { severity: p.severity }]),
-    ),
-    gsliveAgents: new Set(agentSummary.map((a) => (a.agent ?? '').toUpperCase()).filter(Boolean)),
-    gsbuilderAgents: new Set(
-      (ppmReport?.players ?? []).map((p) => (p.agent ?? '').toUpperCase()).filter(Boolean),
-    ),
-  });
+  const [fantasy402Bundle, fantasy402ManualExports] = options.fantasy402Dir
+    ? await Promise.all([
+        loadFantasy402Bundle(options.fantasy402Dir),
+        loadFantasy402ManualExports(options.fantasy402Dir),
+      ])
+    : [null, null];
+  const fantasy402Report = buildFantasy402Report(
+    fantasy402Bundle,
+    {
+      gslivePlayers: new Map(
+        playerScores.map((p) => [p.playerId.toUpperCase(), { severity: p.severity }]),
+      ),
+      gsbuilderPlayers: new Map(
+        (ppmReport?.players ?? []).map((p) => [p.playerId.toUpperCase(), { severity: p.severity }]),
+      ),
+      gsliveAgents: new Set(agentSummary.map((a) => (a.agent ?? '').toUpperCase()).filter(Boolean)),
+      gsbuilderAgents: new Set(
+        (ppmReport?.players ?? []).map((p) => (p.agent ?? '').toUpperCase()).filter(Boolean),
+      ),
+    },
+    fantasy402ManualExports,
+  );
   const customerAuditCaches = options.fantasy402Dir
     ? await loadCustomerAuditCaches(options.fantasy402Dir)
     : { customerPatterns: null, wagersByState: null };

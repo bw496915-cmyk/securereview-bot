@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -22,8 +22,10 @@ import {
   fetchFantasy402Bundle,
   inspectFantasy402BridgeHealth,
   loadFantasy402Bundle,
+  loadFantasy402ManualExports,
   resolveFantasy402BridgeSource,
   saveFantasy402Bundle,
+  writeFantasy402Outputs,
 } from './fantasy402.ts';
 
 const tempDirs: string[] = [];
@@ -625,5 +627,66 @@ describe('fantasy402 domain & cross-domain analysis', () => {
     expect(siblingSignals.every((s) => s.aborted)).toBe(true);
     expect(abortedUrls).toContain('https://bridge.example.test/api/live-bets?source=file');
     expect(abortedUrls).toContain('https://bridge.example.test/api/kpis');
+  });
+
+  test('loads optional v43.0.27 manual exports, renders HTML summary, and writes aggregate JSON', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'f402-manual-exports-'));
+    tempDirs.push(dir);
+    expect(await loadFantasy402ManualExports(dir)).toBeNull();
+    expect(await loadFantasy402ManualExports(join(dir, 'does-not-exist'))).toBeNull();
+
+    await writeFile(
+      join(dir, 'closing-line-2026-12-23.csv'),
+      'Customer,Beat Line,Total Bets,Percentage,Win/Loss\nOLD1,1,2,50%,10\n',
+    );
+    await writeFile(
+      join(dir, 'closing-line-2026-12-24.csv'),
+      'Customer,Beat Line,Total Bets,Percentage,Win/Loss\nNEW1,14,20,70%,800\n',
+    );
+    await writeFile(
+      join(dir, 'deleted-wagers-2026-12-24.json'),
+      JSON.stringify({
+        rows: [
+          {
+            'Customer ID': 'NEW1',
+            'Date/Time deleted': '2026-12-24T20:10:00Z',
+            Scheduled: '2026-12-24T20:00:00Z',
+            Risk: 300,
+          },
+        ],
+      }),
+    );
+    await writeFile(
+      join(dir, 'customer-performance-2026-12-24.csv'),
+      'Customer,Agent,Won,Lost,Volume,Activity\nNEW1,AG1,900,500,2000,Live Betting Only\n',
+    );
+    await writeFile(
+      join(dir, 'ip-tracker-2026-12-24.csv'),
+      'IP,User ID,Action,Reason\n198.51.100.1,NEW1,attempt,changed line\n198.51.100.1,NEW2,attempt,over limit\n',
+    );
+
+    const loaded = await loadFantasy402ManualExports(dir);
+    expect(loaded).not.toBeNull();
+    expect(loaded?.loadedFiles.closingLineAnalysis).toBe('closing-line-2026-12-24.csv');
+    expect(loaded?.closingLineAnalysis?.summary.sharpClvPlayers).toBe(1);
+    expect(loaded?.deletedWagers?.summary.postStartDeleted).toBe(1);
+    expect(loaded?.customerPerformance?.summary.liveBettingOnlyPlayers).toBe(1);
+    expect(loaded?.ipTracker?.summary.sharedIpCount).toBe(1);
+
+    const report = buildFantasy402Report(fixtureBundle(), fixturePeers(), loaded);
+    expect(report.manualExports?.closingLineAnalysis?.players).toBe(1);
+    const html = buildFantasy402HtmlReport(report);
+    expect(html).toContain('Fantasy402 Manual Exports (v43.0.27)');
+    expect(html).toContain('closing-line-2026-12-24.csv');
+    expect(html).toContain('1 post-start');
+
+    const outDir = join(dir, 'out');
+    await mkdir(outDir, { recursive: true });
+    await writeFantasy402Outputs(outDir, report);
+    const written = JSON.parse(
+      await readFile(join(outDir, 'fantasy402_manual_exports.json'), 'utf8'),
+    ) as { loadedFiles: { deletedWagers: string }; deletedWagers: { postStartDeleted: number } };
+    expect(written.loadedFiles.deletedWagers).toBe('deleted-wagers-2026-12-24.json');
+    expect(written.deletedWagers.postStartDeleted).toBe(1);
   });
 });
