@@ -99,6 +99,8 @@ const DOMAIN_AUTH_SPECS: Record<
 };
 
 const DEFAULT_SIGNIN_FAILURE_COOLDOWN_MS = 60_000;
+// Matches createCooldownGate's 5m rate-limit floor when HTTP 429 omits Retry-After.
+const DEFAULT_429_COOLDOWN_MS = 300_000;
 const inFlightSignIns = new Map<string, Promise<SignInResult>>();
 const failedSignInCooldowns = new Map<
   string,
@@ -638,7 +640,7 @@ export async function signInManagerTools(
         return recordFailure(
           `Rate limited (HTTP 429) during sign-in on ${status.host}${retryNote}.`,
           429,
-          retryAfterMs ?? 300_000,
+          retryAfterMs ?? DEFAULT_429_COOLDOWN_MS,
         );
       }
       const text = await res.text().catch(() => '');

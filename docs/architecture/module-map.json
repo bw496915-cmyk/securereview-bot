@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 6562235
+        "bytes": 6562400
       }
     },
     "metafileEdgeSummary": {
@@ -26854,7 +26854,7 @@
       "path": "src/mcp/manager-tools-session.test.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 953,
+      "lineCount": 979,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -26885,7 +26885,7 @@
       "path": "src/mcp/manager-tools-session.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1436,
+      "lineCount": 1438,
       "isTest": false,
       "exportNames": [
         "CheckSessionResult",
@@ -27030,7 +27030,7 @@
       "fanIn": 7,
       "fanOut": 8,
       "brandingSymbols": [],
-      "bundledBytes": 119331,
+      "bundledBytes": 119496,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/audit/ganchrow-flavors",

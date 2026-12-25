@@ -631,8 +631,8 @@ _None._
 | `src/mcp/cloudflare-audit.ts` | 1108 | f:10 · I:10 · T:1 · K:3 (total 24) | 7 / 5 | — |
 | `src/mcp/codemode.test.ts` | 332 | — (total 0) | 0 / 3 | — |
 | `src/mcp/codemode.ts` | 946 | f:7 · I:5 · T:3 · K:2 (total 17) | 2 / 4 | — |
-| `src/mcp/manager-tools-session.test.ts` | 953 | — (total 0) | 0 / 2 | — |
-| `src/mcp/manager-tools-session.ts` | 1436 | f:15 · I:4 · T:1 (total 20) | 7 / 8 | — |
+| `src/mcp/manager-tools-session.test.ts` | 979 | — (total 0) | 0 / 2 | — |
+| `src/mcp/manager-tools-session.ts` | 1438 | f:15 · I:4 · T:1 (total 20) | 7 / 8 | — |
 | `src/mcp/mcp-integrations.test.ts` | 1441 | — (total 0) | 0 / 5 | — |
 | `src/mcp/mcp.test.ts` | 1466 | — (total 0) | 0 / 4 | — |
 | `src/mcp/registry.ts` | 611 | f:7 · K:1 (total 8) | 8 / 2 | — |

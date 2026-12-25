@@ -948,5 +948,31 @@ describe('manager-tools automated sign-in & session management', () => {
     expect(second.error).toContain('cooldown');
     expect(second.error).toMatch(/\b1[78]\d s|\b1[78]\ds/);
     expect(signInCalls).toBe(1);
+
+    let headerlessCalls = 0;
+    const headerless429Fetch = asFetch((_input, init) => {
+      headerlessCalls += 1;
+      expect(readTlsServerName(init)).toBe('plive.sportswidgets.pro');
+      return Promise.resolve(new Response('Too many requests', { status: 429 }));
+    });
+    const forced = await signInManagerTools('gslive', {
+      env,
+      fetch: headerless429Fetch,
+      force: true,
+      failureCooldownMs: 1000,
+    });
+    expect(forced.ok).toBe(false);
+    expect(forced.httpStatus).toBe(429);
+    expect(headerlessCalls).toBe(1);
+
+    const afterHeaderless = await signInManagerTools('gslive', {
+      env,
+      fetch: headerless429Fetch,
+      failureCooldownMs: 1000,
+    });
+    expect(afterHeaderless.ok).toBe(false);
+    expect(afterHeaderless.error).toContain('cooldown');
+    expect(afterHeaderless.error).toMatch(/\b(?:29\d|300)s\b/);
+    expect(headerlessCalls).toBe(1);
   });
 });
