@@ -2,7 +2,6 @@ import { executeBotCommand, parseCallbackData } from './audit-commands.ts';
 import { AuditWorkspace } from './audit-workspace.ts';
 import {
   AutomationTelegramClient,
-  TelegramApiError,
   type TelegramMessage,
   type TelegramUpdate,
 } from './automation-telegram-client.ts';
@@ -18,6 +17,7 @@ import {
 import { type AutomationBotResponse, summaryKeyboard } from './bot-ui.ts';
 import { BOT_BRAND, escapeHtml, parseBotCommand, splitMessage } from './branding.ts';
 import { acquireTelegramPollerLock } from './instance-lock.ts';
+import { computePollErrorBackoffMs, sleepWithAbort } from './poll-backoff.ts';
 
 function parseAllowedChatIds(): Set<string> | null {
   const raw = process.env.TELEGRAM_ALLOWED_CHAT_IDS ?? '';
@@ -36,6 +36,8 @@ export class TelegramAuditBot {
   private readonly monitorEnabled: boolean;
   private offset = 0;
   private running = false;
+  private pollController: AbortController | null = null;
+  private consecutivePollErrors = 0;
   private monitorTimer: ReturnType<typeof setInterval> | null = null;
   private pollerLockRelease: (() => Promise<void>) | null = null;
   private monitorBusy = false;
@@ -347,9 +349,12 @@ export class TelegramAuditBot {
         this.workspace.config.outDir,
     );
     await this.initAutomation();
+    this.pollController = new AbortController();
+    this.consecutivePollErrors = 0;
     while (this.running) {
       try {
-        const updates = await this.client.getUpdates(this.offset, 25);
+        const updates = await this.client.getUpdates(this.offset, 25, this.pollController.signal);
+        this.consecutivePollErrors = 0;
         for (const update of updates) {
           this.offset = Math.max(this.offset, update.update_id + 1);
           try {
@@ -360,16 +365,22 @@ export class TelegramAuditBot {
         }
       } catch (error) {
         if (!this.running) break;
-        const retryAfter =
-          error instanceof TelegramApiError && error.retryAfter ? error.retryAfter : 3;
-        console.error('[bot] poll error:', this.sanitizeError(error));
-        await Bun.sleep(Math.max(1, retryAfter) * 1000);
+        this.consecutivePollErrors += 1;
+        const { delayMs, reason } = computePollErrorBackoffMs(error, this.consecutivePollErrors);
+        console.error(
+          `[bot] poll ${reason === 'rate_limit' ? 'rate-limited' : 'error'} (retry in ${Math.round(delayMs / 1000)}s):`,
+          this.sanitizeError(error),
+        );
+        await sleepWithAbort(delayMs, this.pollController.signal);
       }
     }
   }
 
   stop(): void {
     this.running = false;
+    this.pollController?.abort();
+    this.pollController = null;
+    this.client.close();
     if (this.monitorTimer) {
       clearInterval(this.monitorTimer);
       this.monitorTimer = null;

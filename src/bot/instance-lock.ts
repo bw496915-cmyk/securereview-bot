@@ -50,6 +50,7 @@ export interface PollerLockHandle {
 }
 
 const BOT_CMDLINE_RE = /(?:bot-cli\.ts|src[\\/]bot\.ts|[\\/]bot\.ts|\bbot\.ts\b|telegram-bot)/i;
+const DEV_SERVER_CMDLINE_RE = /scripts[\\/]dev-server\.ts/i;
 const PROTECTED_NAME_RE =
   /^(?:services|svchost|wininit|csrss|lsass|smss|explorer|conhost|dwm|sihost|taskhostw)\.exe$/i;
 
@@ -60,6 +61,11 @@ export function defaultPollerLockPath(): string {
 export function isBotProcessCommandLine(commandLine: string | null | undefined): boolean {
   if (!commandLine) return false;
   return BOT_CMDLINE_RE.test(commandLine);
+}
+
+export function isDevServerProcessCommandLine(commandLine: string | null | undefined): boolean {
+  if (!commandLine) return false;
+  return DEV_SERVER_CMDLINE_RE.test(commandLine);
 }
 
 export function isProtectedProcessEntry(entry: ProcessTreeInfo): boolean {
@@ -213,6 +219,33 @@ export async function listWindowsProcessTreeDefault(): Promise<ProcessTreeInfo[]
   }
 }
 
+export async function listPosixProcessTreeDefault(): Promise<ProcessTreeInfo[]> {
+  if (process.platform === 'win32') return [];
+  const out = await runCommandText(['ps', '-eo', 'pid=,ppid=,comm=,args='], 10_000);
+  if (!out) return [];
+  const result: ProcessTreeInfo[] = [];
+  for (const line of out.split(/\r?\n/)) {
+    const match = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(line);
+    if (!match?.[1]) continue;
+    const pid = Number(match[1]);
+    const parentPid = Number(match[2]);
+    if (!Number.isInteger(pid)) continue;
+    result.push({
+      pid,
+      parentPid: Number.isFinite(parentPid) ? parentPid : 0,
+      name: match[3] ?? '',
+      commandLine: (match[4] ?? '').trim(),
+    });
+  }
+  return result;
+}
+
+export function listProcessTreeDefault(): Promise<ProcessTreeInfo[]> {
+  return process.platform === 'win32'
+    ? listWindowsProcessTreeDefault()
+    : listPosixProcessTreeDefault();
+}
+
 async function stopPidForceDefault(pid: number): Promise<void> {
   if (pid <= 4 || pid === process.pid || process.platform !== 'win32') return;
   await runCommandText(['taskkill.exe', '/PID', String(pid), '/F'], 8_000);
@@ -223,13 +256,17 @@ async function defaultTerminateProcessTree(
   selfPid: number,
   listTree: () => Promise<ProcessTreeInfo[]>,
   stopPid: (pid: number) => Promise<void>,
+  allowDevServer = false,
 ): Promise<boolean> {
   if (rootPid === selfPid || rootPid <= 4) return false;
   const entries = await listTree();
   if (entries.length === 0) return !isProcessAliveDefault(rootPid);
   const rootEntry = entries.find((e) => e.pid === rootPid);
   if (!rootEntry || isProtectedProcessEntry(rootEntry)) return false;
-  if (rootEntry.commandLine && !isBotProcessCommandLine(rootEntry.commandLine)) return false;
+  const allowed =
+    isBotProcessCommandLine(rootEntry.commandLine) ||
+    (allowDevServer && isDevServerProcessCommandLine(rootEntry.commandLine));
+  if (rootEntry.commandLine && !allowed) return false;
   const victims = collectDescendantPids(rootPid, entries, selfPid);
   for (const pid of victims) {
     await stopPid(pid);
@@ -434,4 +471,66 @@ export function removeLockFileSyncIfOwned(lockPath: string, pid: number): void {
   } catch {
     // ignore missing/corrupt lock at exit
   }
+}
+
+export async function readPollerLockRecord(
+  lockPath: string = defaultPollerLockPath(),
+): Promise<PollerLockRecord | null> {
+  const file = Bun.file(lockPath);
+  if (!(await file.exists())) return null;
+  try {
+    return parseLockRecord(await file.text());
+  } catch {
+    return null;
+  }
+}
+
+export async function terminateBotProcessTree(
+  rootPid: number,
+  options: {
+    selfPid?: number;
+    allowDevServer?: boolean;
+    listProcessTree?: () => Promise<ProcessTreeInfo[]>;
+    stopPid?: (pid: number) => Promise<void>;
+  } = {},
+): Promise<boolean> {
+  const selfPid = options.selfPid ?? process.pid;
+  if (!Number.isInteger(rootPid) || rootPid <= 4 || rootPid === selfPid) return false;
+  if (process.platform !== 'win32' && !options.listProcessTree && !options.stopPid) {
+    const entries = await listPosixProcessTreeDefault();
+    if (entries.length > 0) {
+      const rootEntry = entries.find((e) => e.pid === rootPid);
+      if (!rootEntry || isProtectedProcessEntry(rootEntry)) return false;
+      const allowed =
+        isBotProcessCommandLine(rootEntry.commandLine) ||
+        (Boolean(options.allowDevServer) && isDevServerProcessCommandLine(rootEntry.commandLine));
+      if (rootEntry.commandLine && !allowed) return false;
+    }
+    try {
+      process.kill(rootPid, 'SIGTERM');
+    } catch {
+      return !isProcessAliveDefault(rootPid);
+    }
+    for (let i = 0; i < 20; i += 1) {
+      if (!isProcessAliveDefault(rootPid)) return true;
+      await Bun.sleep(150);
+    }
+    try {
+      process.kill(rootPid, 'SIGKILL');
+    } catch {
+      return !isProcessAliveDefault(rootPid);
+    }
+    for (let i = 0; i < 5; i += 1) {
+      if (!isProcessAliveDefault(rootPid)) return true;
+      await Bun.sleep(100);
+    }
+    return !isProcessAliveDefault(rootPid);
+  }
+  return defaultTerminateProcessTree(
+    rootPid,
+    selfPid,
+    options.listProcessTree ?? listProcessTreeDefault,
+    options.stopPid ?? stopPidForceDefault,
+    options.allowDevServer ?? false,
+  );
 }

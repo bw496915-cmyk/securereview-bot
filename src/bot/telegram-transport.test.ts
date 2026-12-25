@@ -82,6 +82,28 @@ describe('unified TelegramTransport and canonical TelegramClient', () => {
     expect(serverNames).toEqual(['api.telegram.org', 'api.telegram.org', 'api.telegram.org']);
   });
 
+  test('TelegramTransport.post rejects promptly when caller AbortSignal fires', async () => {
+    setMockFetch(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          const sig = init?.signal;
+          if (!sig) return;
+          if (sig.aborted) {
+            reject(new DOMException('Aborted', 'AbortError'));
+            return;
+          }
+          sig.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), {
+            once: true,
+          });
+        }),
+    );
+    const controller = new AbortController();
+    const tr = new TelegramTransport('123:ABORTCHECK');
+    const promise = tr.post('getUpdates', { offset: 0, timeout: 25 }, 25_000, controller.signal);
+    controller.abort();
+    await expect(promise).rejects.toThrow();
+  });
+
   test('TelegramTransport network errors redact token and attach cause', async () => {
     const token = '123:LEAKCHECK';
     setMockFetch(() => {

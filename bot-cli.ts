@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { createAuditOptions } from './src/audit/config.ts';
@@ -49,6 +49,7 @@ import {
 import { acquireTelegramPollerLock } from './src/bot/instance-lock.ts';
 import { handleMcpCommandAsync, isMcpBotMessage, parseMcpBotArg } from './src/bot/mcp-commands.ts';
 import { loadOrCreateMiniAppApiKey } from './src/bot/miniapp-api-key.ts';
+import { computePollErrorBackoffMs, sleepWithAbort } from './src/bot/poll-backoff.ts';
 import {
   applyConnectionAuditReport,
   applyFantasy402Report,
@@ -347,6 +348,7 @@ async function main(): Promise<void> {
     console.error('[poller-lock] ' + pollerLock.reason);
     process.exit(1);
   }
+  registerShutdown(() => pollerLock.release());
   console.log(
     '[poller-lock] Acquired single-instance Telegram poller lock (pid ' + process.pid + ')',
   );
@@ -377,6 +379,7 @@ async function main(): Promise<void> {
     process.env.BOT_GROUPS_PATH?.trim() || join(import.meta.dirname, 'data', 'bot-groups.json');
   const pidPath = join(import.meta.dirname, '.bot.pid');
   await Bun.write(pidPath, String(process.pid) + '\n').catch(() => {});
+  registerShutdown(() => rm(pidPath, { force: true }).catch(() => {}));
   const reportFrom = parseUnix(process.env.AUDIT_REPORT_FROM);
   const reportTo = parseUnix(process.env.AUDIT_REPORT_TO);
   const miniAppPort = resolveConfiguredPort(process.env.MINIAPP_PORT, DEFAULT_MINIAPP_PORT);
@@ -1174,10 +1177,18 @@ async function main(): Promise<void> {
     }
   };
 
+  let pollingStopped = false;
+  const pollShutdownController = new AbortController();
+  registerShutdown(() => {
+    pollingStopped = true;
+    pollShutdownController.abort();
+  });
+  let consecutivePollErrors = 0;
   let offset = 0;
-  for (;;) {
+  while (!pollingStopped) {
     try {
-      const updates = await client.getUpdates(offset, 25);
+      const updates = await client.getUpdates(offset, 25, pollShutdownController.signal);
+      consecutivePollErrors = 0;
       for (const upd of updates) {
         offset = Math.max(offset, upd.update_id + 1);
         if (upd.my_chat_member) {
@@ -1328,9 +1339,15 @@ async function main(): Promise<void> {
         }
       }
     } catch (err) {
+      if (pollingStopped) break;
+      consecutivePollErrors += 1;
+      const { delayMs, reason } = computePollErrorBackoffMs(err, consecutivePollErrors);
       const msg = err instanceof Error ? err.message : String(err);
-      console.error('Polling error, retrying in 3s:', msg);
-      await Bun.sleep(3000);
+      console.error(
+        `Polling ${reason === 'rate_limit' ? 'rate-limited' : 'error'}, retrying in ${Math.round(delayMs / 1000)}s:`,
+        msg,
+      );
+      await sleepWithAbort(delayMs, pollShutdownController.signal);
     }
   }
 }

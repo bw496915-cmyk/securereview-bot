@@ -71,6 +71,7 @@ interface DevGlobals {
   __srDevVersion?: number;
   __srDevReloadTimer?: ReturnType<typeof setTimeout>;
   __srDevHandler?: (req: Request, server: Bun.Server<MiniAppWsClientData>) => Promise<Response>;
+  __srDevSignalsInstalled?: boolean;
 }
 
 const g = globalThis as typeof globalThis & DevGlobals;
@@ -566,4 +567,19 @@ if (!g.__srDevServer) {
   });
   console.log(`[dev-server] Hot-reloaded routes, handlers & ws (v${g.__srDevVersion})`);
   scheduleReload('hmr');
+}
+
+if (!g.__srDevSignalsInstalled) {
+  g.__srDevSignalsInstalled = true;
+  const shutdownDevServer = (): void => {
+    if (g.__srDevReloadTimer) {
+      clearTimeout(g.__srDevReloadTimer);
+      g.__srDevReloadTimer = undefined;
+    }
+    closeWatchers();
+    void g.__srDevServer?.stop(true);
+    process.exit(0);
+  };
+  process.once('SIGINT', shutdownDevServer);
+  process.once('SIGTERM', shutdownDevServer);
 }

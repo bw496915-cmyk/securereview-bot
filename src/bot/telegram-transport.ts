@@ -139,12 +139,20 @@ export class TelegramTransport {
     return obj.result as T;
   }
 
-  async post<T>(method: string, payload?: Record<string, unknown>, timeoutMs?: number): Promise<T> {
+  async post<T>(
+    method: string,
+    payload?: Record<string, unknown>,
+    timeoutMs?: number,
+    signal?: AbortSignal,
+  ): Promise<T> {
     const resolvedTimeoutMs =
       timeoutMs ??
       (method === 'getUpdates'
         ? Math.max(15_000, ((Number(payload?.timeout) || 25) + 15) * 1000)
         : 15_000);
+    const requestSignal = signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(resolvedTimeoutMs)])
+      : undefined;
     let res: Response;
     try {
       res = await this.doFetch(
@@ -153,6 +161,7 @@ export class TelegramTransport {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(payload ?? {}),
+          ...(requestSignal ? { signal: requestSignal } : {}),
         },
         resolvedTimeoutMs,
       );

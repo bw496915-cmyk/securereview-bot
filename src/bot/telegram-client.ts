@@ -52,8 +52,12 @@ export class TelegramClient {
     this.close();
   }
 
-  private call<T>(method: string, payload: Record<string, unknown> = {}): Promise<T> {
-    return this.transport.post<T>(method, payload);
+  private call<T>(
+    method: string,
+    payload: Record<string, unknown> = {},
+    signal?: AbortSignal,
+  ): Promise<T> {
+    return this.transport.post<T>(method, payload, undefined, signal);
   }
 
   async getMe(): Promise<{
@@ -141,12 +145,20 @@ export class TelegramClient {
     return this.call('sendChatAction', { chat_id: chatId, action });
   }
 
-  async getUpdates(offset: number, timeoutSec = 25): Promise<TelegramUpdate[]> {
-    return this.call('getUpdates', {
-      offset,
-      timeout: timeoutSec,
-      allowed_updates: ['message', 'edited_message', 'callback_query', 'my_chat_member'],
-    });
+  async getUpdates(
+    offset: number,
+    timeoutSec = 25,
+    signal?: AbortSignal,
+  ): Promise<TelegramUpdate[]> {
+    return this.call<TelegramUpdate[]>(
+      'getUpdates',
+      {
+        offset,
+        timeout: timeoutSec,
+        allowed_updates: ['message', 'edited_message', 'callback_query', 'my_chat_member'],
+      },
+      signal,
+    );
   }
 
   async answerCallbackQuery(callbackQueryId: string, text?: string): Promise<boolean> {

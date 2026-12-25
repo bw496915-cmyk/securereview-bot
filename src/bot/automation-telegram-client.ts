@@ -22,20 +22,32 @@ export class AutomationTelegramClient {
     this.transport = new TelegramTransport(value);
   }
 
-  private call<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
-    return this.transport.post<T>(method, params);
+  close(): void {
+    this.transport.close();
+  }
+
+  private call<T>(
+    method: string,
+    params: Record<string, unknown> = {},
+    signal?: AbortSignal,
+  ): Promise<T> {
+    return this.transport.post<T>(method, params, undefined, signal);
   }
 
   getMe(): Promise<TelegramUser> {
     return this.call<TelegramUser>('getMe');
   }
 
-  getUpdates(offset: number, timeoutSec = 25): Promise<TelegramUpdate[]> {
-    return this.call<TelegramUpdate[]>('getUpdates', {
-      offset,
-      timeout: timeoutSec,
-      allowed_updates: ['message', 'edited_message', 'callback_query'],
-    });
+  getUpdates(offset: number, timeoutSec = 25, signal?: AbortSignal): Promise<TelegramUpdate[]> {
+    return this.call<TelegramUpdate[]>(
+      'getUpdates',
+      {
+        offset,
+        timeout: timeoutSec,
+        allowed_updates: ['message', 'edited_message', 'callback_query'],
+      },
+      signal,
+    );
   }
 
   sendMessage(
