@@ -89,7 +89,6 @@ function customerButtons(rows: CsvRecord[], maxButtons = 6): InlineButton[][] {
 }
 
 function renderTierList(
-  store: AuditBotStore,
   title: string,
   rows: CsvRecord[],
   ctx: BotRouteContext,
@@ -430,7 +429,6 @@ export function handleCustomersCommand(
       ' · Policy ' +
       policy.id;
     return renderTierList(
-      store,
       title,
       filtered,
       ctx,
@@ -454,7 +452,6 @@ export function handleCustomersCommand(
   }
   if (sub === 'high') {
     return renderTierList(
-      store,
       'High-Priority Customer Audit',
       rows.filter((r) => r.tier === 'high'),
       ctx,
@@ -462,7 +459,6 @@ export function handleCustomersCommand(
   }
   if (sub === 'medium') {
     return renderTierList(
-      store,
       'Medium-Priority Customer Audit',
       rows.filter((r) => r.tier === 'medium'),
       ctx,
@@ -470,7 +466,6 @@ export function handleCustomersCommand(
   }
   if (sub === 'watch') {
     return renderTierList(
-      store,
       'Watch-Tier Customer Audit',
       rows.filter((r) => r.tier === 'watch'),
       ctx,
@@ -478,7 +473,6 @@ export function handleCustomersCommand(
   }
   if (sub === 'all' || sub === 'active') {
     return renderTierList(
-      store,
       'All Flagged / Watch Customers',
       rows.filter((r) => r.tier !== 'none'),
       ctx,
@@ -527,7 +521,6 @@ export function handleCustomersCommand(
   }
   if (sub === 'cross') {
     return renderTierList(
-      store,
       'Cross-Domain Flagged Customers',
       rows.filter((r) => rowHasRule(r, 'cross_domain_flagged')),
       ctx,
@@ -536,7 +529,6 @@ export function handleCustomersCommand(
   }
   if (sub === 'sharp') {
     return renderTierList(
-      store,
       'Closing-Line / Sharp Profile Customers',
       rows.filter((r) => rowHasRule(r, 'closing_line_sharp')),
       ctx,

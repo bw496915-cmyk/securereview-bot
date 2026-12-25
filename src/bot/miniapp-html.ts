@@ -76,13 +76,7 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
           ' Dossiers ↗</a>',
       )
       .join('');
-  const brandChip = (
-    spec: (typeof AUDIT_DOMAIN_LIST)[number],
-    brand: ResolvedDomainBranding,
-    attr: string,
-    value: string,
-    active: boolean,
-  ) =>
+  const brandChip = (brand: ResolvedDomainBranding, attr: string, value: string, active: boolean) =>
     '<button class="chip' +
     (active ? ' active' : '') +
     '" data-' +
@@ -99,18 +93,18 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
     brand.label +
     '</button>';
   const profSourceChips =
-    brands.map(({ spec, brand }, i) => brandChip(spec, brand, 'src', spec.id, i === 1)).join('') +
+    brands.map(({ spec, brand }, i) => brandChip(brand, 'src', spec.id, i === 1)).join('') +
     '<button class="chip" data-src="customers">🧾 Customer Audit</button>' +
     '<button class="chip" data-src="canonical">📐 Canonical</button>' +
     '<button class="chip" data-src="watchlist">⭐ Watchlist</button>';
   const winDomainChips =
     '<button class="chip active" data-wdom="">All Domains</button>' +
-    brands.map(({ spec, brand }) => brandChip(spec, brand, 'wdom', spec.id, false)).join('');
+    brands.map(({ spec, brand }) => brandChip(brand, 'wdom', spec.id, false)).join('');
   const sliceDomainChips =
     '<button class="chip active" data-sdom="all">🌐 All Domains</button>' +
-    brands.map(({ spec, brand }) => brandChip(spec, brand, 'sdom', spec.id, false)).join('');
+    brands.map(({ spec, brand }) => brandChip(brand, 'sdom', spec.id, false)).join('');
   const issueSourceChips =
-    brands.map(({ spec, brand }, i) => brandChip(spec, brand, 'src', spec.id, i === 0)).join('') +
+    brands.map(({ spec, brand }, i) => brandChip(brand, 'src', spec.id, i === 0)).join('') +
     '<button class="chip" data-src="all">🌐 All</button>';
   const embeddedDomainBrands = JSON.stringify(
     brands.map(({ spec, brand }) => ({

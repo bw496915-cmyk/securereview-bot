@@ -80,7 +80,6 @@ function winnersKeyboard(ctx: BotRouteContext): NonNullable<BotResponse['replyMa
 }
 
 function renderListCard(
-  store: AuditBotStore,
   title: string,
   rows: CsvRecord[],
   ctx: BotRouteContext,
@@ -219,7 +218,6 @@ export function handleWinnersCommand(
           ? 'Top Buckets Where Book Won Most Net $ (settled)'
           : 'Highest Win-Rate Slices (min 20 settled units)';
     return renderListCard(
-      store,
       title,
       sorted,
       ctx,
@@ -302,7 +300,7 @@ export function handleWinnersCommand(
         : sortMode === 'winrate'
           ? 'Sorted by win rate; small-sample (<20) slices excluded from win-rate sort.'
           : WINNER_DIMENSION_LABELS[dim];
-    return renderListCard(store, title, sorted, ctx, note);
+    return renderListCard(title, sorted, ctx, note);
   }
 
   // Free-text search across slices (e.g. /winners NFL, /winners alert, /winners 2630)
@@ -322,7 +320,6 @@ export function handleWinnersCommand(
   }
   const sorted = sortSlices(matches, sortMode);
   return renderListCard(
-    store,
     `Slice search "${trimmed}"`,
     sorted,
     ctx,

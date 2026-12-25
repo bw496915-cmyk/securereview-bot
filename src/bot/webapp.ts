@@ -570,8 +570,6 @@ export function buildMiniAppManifest(): Record<string, unknown> {
   };
 }
 
-const _MINIAPP_MANIFEST = buildMiniAppManifest();
-
 let moduleMapHtmlCache: {
   size: number;
   mtimeMs: number;
