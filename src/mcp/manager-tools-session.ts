@@ -614,10 +614,9 @@ export async function signInManagerTools(
     const signinUrl = `${status.origin}${GANCHROW_DOMAINS[domain].signinPath}`;
     try {
       const timeoutSignal = AbortSignal.timeout(options.timeoutMs ?? 12_000);
-      const requestSignal =
-        options.signal && typeof AbortSignal.any === 'function'
-          ? AbortSignal.any([options.signal, timeoutSignal])
-          : (options.signal ?? timeoutSignal);
+      const requestSignal = options.signal
+        ? AbortSignal.any([options.signal, timeoutSignal])
+        : timeoutSignal;
       const res = await fetchImpl(signinUrl, {
         method: 'POST',
         headers: {
@@ -1112,10 +1111,9 @@ export async function fetchManagerToolsJson(
       const requestHeaders =
         method === 'POST' ? { ...headers, 'content-type': 'application/json' } : headers;
       const timeoutSignal = AbortSignal.timeout(options.timeoutMs ?? 10_000);
-      const requestSignal =
-        options.signal && typeof AbortSignal.any === 'function'
-          ? AbortSignal.any([options.signal, timeoutSignal])
-          : (options.signal ?? timeoutSignal);
+      const requestSignal = options.signal
+        ? AbortSignal.any([options.signal, timeoutSignal])
+        : timeoutSignal;
       const res = await fetchImpl(url, {
         method,
         headers: requestHeaders,

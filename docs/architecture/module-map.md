@@ -241,8 +241,8 @@ _None._
 | `src/audit/domains.ts` | 406 | f:19 · T:2 · K:8 · R:17 (total 46) | 45 / 4 | `APP_BRAND_VIEW`, `AUDIT_DOMAIN_BRANDING`, `DomainBranding` … (+7) |
 | `src/audit/evidence.ts` | 238 | f:2 · I:2 (total 4) | 2 / 3 | — |
 | `src/audit/extra-checks.ts` | 577 | f:12 (total 12) | 3 / 0 | — |
-| `src/audit/fantasy402.test.ts` | 591 | — (total 0) | 0 / 5 | — |
-| `src/audit/fantasy402.ts` | 1493 | f:13 · I:5 · T:7 · K:5 (total 30) | 15 / 7 | — |
+| `src/audit/fantasy402.test.ts` | 622 | — (total 0) | 0 / 5 | — |
+| `src/audit/fantasy402.ts` | 1495 | f:13 · I:5 · T:7 · K:5 (total 30) | 15 / 7 | — |
 | `src/audit/fixed-odds-parlays.test.ts` | 272 | — (total 0) | 0 / 1 | — |
 | `src/audit/fixed-odds-parlays.ts` | 324 | f:4 · I:6 · T:2 (total 12) | 2 / 1 | — |
 | `src/audit/forensics.ts` | 506 | f:3 · I:3 (total 6) | 2 / 4 | — |
@@ -258,7 +258,7 @@ _None._
 | `src/audit/live-events.test.ts` | 171 | — (total 0) | 0 / 1 | — |
 | `src/audit/live-events.ts` | 243 | f:4 · I:4 · T:3 · K:1 (total 12) | 2 / 1 | — |
 | `src/audit/load.ts` | 777 | f:2 · I:2 (total 4) | 9 / 4 | — |
-| `src/audit/lp-data-service.test.ts` | 939 | — (total 0) | 0 / 1 | — |
+| `src/audit/lp-data-service.test.ts` | 941 | — (total 0) | 0 / 1 | — |
 | `src/audit/lp-data-service.ts` | 1111 | f:18 · C:3 · I:10 · T:21 · K:22 (total 74) | 3 / 2 | — |
 | `src/audit/manager-tools-bundle-inventory.test.ts` | 82 | — (total 0) | 0 / 1 | — |
 | `src/audit/manager-tools-bundle-inventory.ts` | 229 | f:4 · I:5 (total 9) | 2 / 3 | — |
@@ -291,7 +291,7 @@ _None._
 | `src/audit/predictor.ts` | 809 | f:5 · I:12 · T:1 (total 18) | 5 / 1 | — |
 | `src/audit/profile-json-codec.test.ts` | 138 | — (total 0) | 0 / 1 | — |
 | `src/audit/profile-json-codec.ts` | 111 | f:3 · K:2 · R:1 (total 6) | 2 / 0 | — |
-| `src/audit/reconcile-atomic-fix.test.ts` | 187 | — (total 0) | 0 / 5 | — |
+| `src/audit/reconcile-atomic-fix.test.ts` | 195 | — (total 0) | 0 / 5 | — |
 | `src/audit/reconcile.ts` | 258 | f:1 · R:2 (total 3) | 2 / 1 | — |
 | `src/audit/reconciliation-basis.ts` | 33 | f:2 · T:1 · K:1 (total 4) | 3 / 0 | — |
 | `src/audit/reconciliation-diagnostics.ts` | 219 | f:1 · I:1 · R:1 (total 3) | 2 / 1 | — |
@@ -627,12 +627,12 @@ _None._
 | `src/mcp/audit-server.test.ts` | 404 | — (total 0) | 0 / 3 | — |
 | `src/mcp/audit-server.ts` | 382 | f:3 · I:2 · K:3 (total 8) | 3 / 6 | `startAuditMcpStdioServer` |
 | `src/mcp/cli.ts` | 588 | f:2 · I:1 (total 3) | 5 / 4 | — |
-| `src/mcp/client.ts` | 1100 | f:34 · I:9 · T:3 · K:1 · R:2 (total 49) | 11 / 4 | `readDeepWikiContents` |
-| `src/mcp/cloudflare-audit.ts` | 1108 | f:10 · I:10 · T:1 · K:3 (total 24) | 7 / 5 | — |
+| `src/mcp/client.ts` | 1099 | f:34 · I:9 · T:3 · K:1 · R:2 (total 49) | 11 / 4 | `readDeepWikiContents` |
+| `src/mcp/cloudflare-audit.ts` | 1106 | f:10 · I:10 · T:1 · K:3 (total 24) | 7 / 5 | — |
 | `src/mcp/codemode.test.ts` | 332 | — (total 0) | 0 / 3 | — |
 | `src/mcp/codemode.ts` | 946 | f:7 · I:5 · T:3 · K:2 (total 17) | 2 / 4 | — |
 | `src/mcp/manager-tools-session.test.ts` | 979 | — (total 0) | 0 / 2 | — |
-| `src/mcp/manager-tools-session.ts` | 1438 | f:15 · I:4 · T:1 (total 20) | 7 / 8 | — |
+| `src/mcp/manager-tools-session.ts` | 1436 | f:15 · I:4 · T:1 (total 20) | 7 / 8 | — |
 | `src/mcp/mcp-integrations.test.ts` | 1441 | — (total 0) | 0 / 5 | — |
 | `src/mcp/mcp.test.ts` | 1466 | — (total 0) | 0 / 4 | — |
 | `src/mcp/registry.ts` | 611 | f:7 · K:1 (total 8) | 8 / 2 | — |

@@ -1285,9 +1285,7 @@ export async function fetchFantasy402Bundle(
   const makeRequestSignal = (): AbortSignal => {
     const signals: AbortSignal[] = [abortController.signal, AbortSignal.timeout(timeoutMs)];
     if (options.signal) signals.push(options.signal);
-    return typeof AbortSignal.any === 'function'
-      ? AbortSignal.any(signals)
-      : abortController.signal;
+    return AbortSignal.any(signals);
   };
   const abortSiblings = (err: Error): Error => {
     fatal.error ??= err;
@@ -1318,6 +1316,10 @@ export async function fetchFantasy402Bundle(
         if (loc && hop < 2) {
           const next = resolveSameOriginSafeRedirect(loc, targetUrl, expectedOrigin);
           if (next) {
+            const requestedSource = new URL(targetUrl).searchParams.get('source');
+            if (requestedSource && !next.searchParams.has('source')) {
+              next.searchParams.set('source', requestedSource);
+            }
             targetUrl = next.toString();
             continue;
           }

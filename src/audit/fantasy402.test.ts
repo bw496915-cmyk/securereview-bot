@@ -475,6 +475,37 @@ describe('fantasy402 domain & cross-domain analysis', () => {
     expect(v1Urls).toContain('https://bridge.example.test/api/v1/live-bets?source=file');
     expect(v1Inits.every((r) => r === 'manual')).toBe(true);
 
+    // Same-origin 308 redirect that omits query string preserves ?source=file
+    const strippedUrls: string[] = [];
+    const strippedFetch = ((input: string | URL | Request) => {
+      const url =
+        input instanceof URL ? input.toString() : input instanceof Request ? input.url : input;
+      strippedUrls.push(url);
+      if (url === 'https://bridge.example.test/api/live-bets?source=file') {
+        return Promise.resolve(
+          new Response('', {
+            status: 308,
+            headers: { location: '/api/v1/live-bets' },
+          }),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ success: true, from: url }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+    }) as unknown as typeof fetch;
+    const strippedBundle = await fetchFantasy402Bundle({
+      fetch: strippedFetch,
+      baseUrl: 'https://bridge.example.test',
+    });
+    expect(strippedBundle.liveBets?.from).toBe(
+      'https://bridge.example.test/api/v1/live-bets?source=file',
+    );
+    expect(strippedUrls).toContain('https://bridge.example.test/api/v1/live-bets?source=file');
+    expect(strippedUrls).not.toContain('https://bridge.example.test/api/v1/live-bets');
+
     // Same-origin /cdn-cgi/access redirect must still fail closed
     const accessRedirectFetch = (() =>
       Promise.resolve(

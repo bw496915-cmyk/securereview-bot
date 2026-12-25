@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 6562400
+        "bytes": 6562184
       }
     },
     "metafileEdgeSummary": {
@@ -10602,7 +10602,7 @@
       "path": "src/audit/fantasy402.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 591,
+      "lineCount": 622,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -10633,7 +10633,7 @@
       "path": "src/audit/fantasy402.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1493,
+      "lineCount": 1495,
       "isTest": false,
       "exportNames": [
         "CROSS_DOMAIN_CONNECTION_COLUMNS",
@@ -10838,7 +10838,7 @@
       "fanIn": 15,
       "fanOut": 7,
       "brandingSymbols": [],
-      "bundledBytes": 121809,
+      "bundledBytes": 122310,
       "metafileStaticDeps": [
         "src/audit/atomic-write",
         "src/audit/csv",
@@ -11960,7 +11960,7 @@
       "path": "src/audit/lp-data-service.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 939,
+      "lineCount": 941,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -15683,7 +15683,7 @@
       "path": "src/audit/reconcile-atomic-fix.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 187,
+      "lineCount": 195,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -26182,7 +26182,7 @@
       "path": "src/mcp/client.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1100,
+      "lineCount": 1099,
       "isTest": false,
       "exportNames": [
         "CloudflareDocChunk",
@@ -26496,7 +26496,7 @@
       "brandingSymbols": [
         "readDeepWikiContents"
       ],
-      "bundledBytes": 74757,
+      "bundledBytes": 74589,
       "metafileStaticDeps": [
         "src/core/coerce",
         "src/core/remote-url",
@@ -26510,7 +26510,7 @@
       "path": "src/mcp/cloudflare-audit.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1108,
+      "lineCount": 1106,
       "isTest": false,
       "exportNames": [
         "AnalyzeConnectionsInput",
@@ -26677,7 +26677,7 @@
       "fanIn": 7,
       "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 103920,
+      "bundledBytes": 103725,
       "metafileStaticDeps": [
         "src/core/api-rate-limit",
         "src/core/coerce",
@@ -26885,7 +26885,7 @@
       "path": "src/mcp/manager-tools-session.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1438,
+      "lineCount": 1436,
       "isTest": false,
       "exportNames": [
         "CheckSessionResult",
@@ -27030,7 +27030,7 @@
       "fanIn": 7,
       "fanOut": 8,
       "brandingSymbols": [],
-      "bundledBytes": 119496,
+      "bundledBytes": 119142,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/audit/ganchrow-flavors",

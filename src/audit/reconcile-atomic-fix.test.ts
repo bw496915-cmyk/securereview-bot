@@ -146,16 +146,24 @@ describe('atomic report writes and freshness skew', () => {
     const makeDoc = (n: number) => ({ n, blob: 'x'.repeat(50_000 + n * 137) });
     await writeTextAtomic(target, JSON.stringify(makeDoc(0)));
     let reading = true;
+    let reads = 0;
+    const mismatches: string[] = [];
     const reader = (async () => {
       while (reading) {
         const text = await readFile(target, 'utf8');
         const doc = JSON.parse(text) as { n: number; blob: string };
-        expect(text.length).toBe(JSON.stringify(makeDoc(doc.n)).length);
+        reads += 1;
+        const expectedLen = JSON.stringify(makeDoc(doc.n)).length;
+        if (text.length !== expectedLen) {
+          mismatches.push(`n=${doc.n} got=${text.length} expected=${expectedLen}`);
+        }
       }
     })();
     for (let i = 1; i <= 25; i++) await writeTextAtomic(target, JSON.stringify(makeDoc(i)));
     reading = false;
     await reader;
+    expect(reads).toBeGreaterThan(0);
+    expect(mismatches).toEqual([]);
     expect(await readFile(target, 'utf8')).toBe(JSON.stringify(makeDoc(25)));
     const files = await readdir(dir);
     expect(files).toEqual(['data.json']);

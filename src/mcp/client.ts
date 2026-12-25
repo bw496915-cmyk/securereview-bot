@@ -208,10 +208,9 @@ class HttpMcpClient extends BaseMcpClient {
       let res: Response;
       try {
         const timeoutSignal = AbortSignal.timeout(this.timeoutMs);
-        const requestSignal =
-          this.signal && typeof AbortSignal.any === 'function'
-            ? AbortSignal.any([this.signal, timeoutSignal])
-            : (this.signal ?? timeoutSignal);
+        const requestSignal = this.signal
+          ? AbortSignal.any([this.signal, timeoutSignal])
+          : timeoutSignal;
         res = await this.doFetch(this.server.url ?? '', {
           method: 'POST',
           headers,

@@ -362,6 +362,8 @@ describe('lp-data-service vendor protocol contract', () => {
   });
 });
 
+const LP_PROPERTY_SEED = 0x5ec02e01;
+
 describe('lp-data-service command-model cache invariants', () => {
   test('property: randomized single-room command sequences preserve cache invariants', async () => {
     const ROOM = 'model-room';
@@ -537,7 +539,7 @@ describe('lp-data-service command-model cache invariants', () => {
           fc.modelRun(() => ({ model: initialState(), real: createReal() }), commands);
         },
       ),
-      { numRuns: 100 },
+      { numRuns: 100, seed: LP_PROPERTY_SEED },
     );
   });
 });
@@ -806,7 +808,7 @@ describe('lp-data-service deterministic fixtures and property tests', () => {
         }
         expect(() => parseLpDataRoom(rawRoom, { alreadyEncoded: true })).not.toThrow();
       }),
-      { numRuns: LP_PROPERTY_NUM_RUNS },
+      { numRuns: LP_PROPERTY_NUM_RUNS, seed: LP_PROPERTY_SEED + 1 },
     );
   });
 
@@ -864,7 +866,7 @@ describe('lp-data-service deterministic fixtures and property tests', () => {
           expect(cache.inFlightGetCacheCount(room)).toBe(1);
         },
       ),
-      { numRuns: LP_PROPERTY_NUM_RUNS },
+      { numRuns: LP_PROPERTY_NUM_RUNS, seed: LP_PROPERTY_SEED + 2 },
     );
   });
 
@@ -887,7 +889,7 @@ describe('lp-data-service deterministic fixtures and property tests', () => {
           expect(isLpTopicEnvelope(decoded)).toBe(true);
         }
       }),
-      { numRuns: LP_PROPERTY_NUM_RUNS },
+      { numRuns: LP_PROPERTY_NUM_RUNS, seed: LP_PROPERTY_SEED + 3 },
     );
   });
 

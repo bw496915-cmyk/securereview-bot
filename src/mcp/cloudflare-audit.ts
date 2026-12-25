@@ -774,9 +774,7 @@ export async function fetchCloudflareInventoryViaRest(options: {
       AbortSignal.timeout(options.timeoutMs ?? 15_000),
     ];
     if (options.signal) signals.push(options.signal);
-    return typeof AbortSignal.any === 'function'
-      ? AbortSignal.any(signals)
-      : abortController.signal;
+    return AbortSignal.any(signals);
   };
   const request = async (
     path: string,
