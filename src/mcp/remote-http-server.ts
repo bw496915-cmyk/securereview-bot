@@ -12,7 +12,9 @@ import type { McpEnv } from './types.ts';
 export const DEFAULT_REMOTE_MCP_HOST = '127.0.0.1';
 export const DEFAULT_REMOTE_MCP_PORT = 8791;
 export const DEFAULT_REMOTE_MCP_MAX_BODY_BYTES = 64 * 1024;
+export const DEFAULT_REMOTE_MCP_MAX_BATCH_SIZE = 20;
 export const DEFAULT_REMOTE_MCP_RATE_LIMIT_PER_MIN = 120;
+export const DEFAULT_REMOTE_MCP_PRE_AUTH_RATE_LIMIT_PER_MIN = 10;
 export const DEFAULT_REMOTE_MCP_MAX_RATE_BUCKETS = 10_000;
 export const DEFAULT_REMOTE_MCP_TOKEN_FILE = join('data', 'remote-mcp-token.txt');
 
@@ -55,8 +57,12 @@ export interface RemoteAuditMcpHttpOptions extends AuditMcpServerOptions {
   allowedOrigin?: string;
   /** Maximum JSON-RPC request body size in bytes (default 64 KiB). */
   maxBodyBytes?: number;
-  /** Per-client requests per 60-second window (default 120; 0 disables). */
+  /** Maximum number of items allowed in a JSON-RPC batch array (default 20). */
+  maxBatchSize?: number;
+  /** Per-client requests (or batch items) per 60-second window (default 120; 0 disables). */
   rateLimitPerMinute?: number;
+  /** Per-client failed authentication attempts per 60-second window before pre-auth 429 (default 10; 0 disables). */
+  preAuthRateLimitPerMinute?: number;
   /** Max tracked rate-limit client buckets before expired/LRU eviction (default 10,000). */
   maxRateLimitBuckets?: number;
   /** Structured secret-safe log sink (never receives auth headers or tokens). */
@@ -157,6 +163,12 @@ export function extractBearerToken(request: Request): string | null {
   return match?.[1] ?? null;
 }
 
+/**
+ * Presence-only check for Cloudflare Access headers (`CF-Access-Jwt-Assertion`
+ * or Service Token pair). Real cryptographic JWT verification is enforced by
+ * Cloudflare Access / Tunnel at the edge; Bearer token auth
+ * (`verifyBearerTokenConstantTime`) is the server-side authentication gate.
+ */
 export function hasCloudflareAccessHeaders(request: Request): boolean {
   const jwt = request.headers.get('cf-access-jwt-assertion')?.trim();
   if (jwt && jwt.length > 0) return true;
@@ -288,7 +300,16 @@ export function createAuditMcpHttpFetchHandler(options: RemoteAuditMcpHttpOption
     options.allowedOrigin ?? env.REMOTE_MCP_ALLOWED_ORIGIN,
   );
   const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_REMOTE_MCP_MAX_BODY_BYTES;
+  const rawMaxBatchSize =
+    options.maxBatchSize ??
+    Number(env.REMOTE_MCP_MAX_BATCH_SIZE ?? DEFAULT_REMOTE_MCP_MAX_BATCH_SIZE);
+  const maxBatchSize =
+    Number.isFinite(rawMaxBatchSize) && rawMaxBatchSize >= 1
+      ? Math.floor(rawMaxBatchSize)
+      : DEFAULT_REMOTE_MCP_MAX_BATCH_SIZE;
   const rateLimitPerMinute = options.rateLimitPerMinute ?? DEFAULT_REMOTE_MCP_RATE_LIMIT_PER_MIN;
+  const preAuthRateLimitPerMinute =
+    options.preAuthRateLimitPerMinute ?? DEFAULT_REMOTE_MCP_PRE_AUTH_RATE_LIMIT_PER_MIN;
   const maxRateLimitBuckets = Math.max(
     1,
     Math.floor(options.maxRateLimitBuckets ?? DEFAULT_REMOTE_MCP_MAX_RATE_BUCKETS),
@@ -307,35 +328,93 @@ export function createAuditMcpHttpFetchHandler(options: RemoteAuditMcpHttpOption
   });
 
   const buckets = new Map<string, RateBucket>();
+  const preAuthFailureBuckets = new Map<string, RateBucket>();
 
-  const checkRateLimit = (clientKey: string): { ok: boolean; retryAfterSec: number } => {
+  const evictBucketsIfFull = (map: Map<string, RateBucket>, ts: number): void => {
+    if (map.size < maxRateLimitBuckets) return;
+    for (const [key, bucket] of map) {
+      if (ts >= bucket.resetAt) map.delete(key);
+    }
+    while (map.size >= maxRateLimitBuckets) {
+      const oldest = map.keys().next().value;
+      if (oldest === undefined) break;
+      map.delete(oldest);
+    }
+  };
+
+  const checkPreAuthBlocked = (clientKey: string): { ok: boolean; retryAfterSec: number } => {
+    if (preAuthRateLimitPerMinute <= 0) return { ok: true, retryAfterSec: 0 };
+    const ts = now();
+    const existing = preAuthFailureBuckets.get(clientKey);
+    if (!existing) return { ok: true, retryAfterSec: 0 };
+    if (ts >= existing.resetAt) {
+      preAuthFailureBuckets.delete(clientKey);
+      return { ok: true, retryAfterSec: 0 };
+    }
+    if (existing.count >= preAuthRateLimitPerMinute) {
+      preAuthFailureBuckets.delete(clientKey);
+      preAuthFailureBuckets.set(clientKey, existing);
+      return { ok: false, retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - ts) / 1000)) };
+    }
+    return { ok: true, retryAfterSec: 0 };
+  };
+
+  const recordPreAuthFailure = (clientKey: string): void => {
+    if (preAuthRateLimitPerMinute <= 0) return;
+    const ts = now();
+    const existing = preAuthFailureBuckets.get(clientKey);
+    if (existing && ts < existing.resetAt) {
+      preAuthFailureBuckets.delete(clientKey);
+      existing.count += 1;
+      preAuthFailureBuckets.set(clientKey, existing);
+      return;
+    }
+    if (existing) preAuthFailureBuckets.delete(clientKey);
+    evictBucketsIfFull(preAuthFailureBuckets, ts);
+    preAuthFailureBuckets.set(clientKey, { count: 1, resetAt: ts + 60_000 });
+  };
+
+  const peekRateLimit = (clientKey: string): { ok: boolean; retryAfterSec: number } => {
     if (rateLimitPerMinute <= 0) return { ok: true, retryAfterSec: 0 };
+    const ts = now();
+    const existing = buckets.get(clientKey);
+    if (!existing) return { ok: true, retryAfterSec: 0 };
+    if (ts >= existing.resetAt) {
+      buckets.delete(clientKey);
+      return { ok: true, retryAfterSec: 0 };
+    }
+    if (existing.count >= rateLimitPerMinute) {
+      return { ok: false, retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - ts) / 1000)) };
+    }
+    return { ok: true, retryAfterSec: 0 };
+  };
+
+  const consumeRateLimit = (
+    clientKey: string,
+    cost = 1,
+  ): { ok: boolean; retryAfterSec: number } => {
+    if (rateLimitPerMinute <= 0) return { ok: true, retryAfterSec: 0 };
+    const charge = Math.max(1, Math.floor(cost));
     const ts = now();
     const existing = buckets.get(clientKey);
     if (existing && ts < existing.resetAt) {
       // Refresh LRU insertion order so active clients are not evicted before idle ones.
       buckets.delete(clientKey);
       buckets.set(clientKey, existing);
-      if (existing.count >= rateLimitPerMinute) {
+      if (existing.count + charge > rateLimitPerMinute) {
         return { ok: false, retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - ts) / 1000)) };
       }
-      existing.count += 1;
+      existing.count += charge;
       return { ok: true, retryAfterSec: 0 };
     }
     if (existing) {
       buckets.delete(clientKey);
     }
-    if (buckets.size >= maxRateLimitBuckets) {
-      for (const [key, bucket] of buckets) {
-        if (ts >= bucket.resetAt) buckets.delete(key);
-      }
-      while (buckets.size >= maxRateLimitBuckets) {
-        const oldest = buckets.keys().next().value;
-        if (oldest === undefined) break;
-        buckets.delete(oldest);
-      }
+    if (charge > rateLimitPerMinute) {
+      return { ok: false, retryAfterSec: 60 };
     }
-    buckets.set(clientKey, { count: 1, resetAt: ts + 60_000 });
+    evictBucketsIfFull(buckets, ts);
+    buckets.set(clientKey, { count: charge, resetAt: ts + 60_000 });
     return { ok: true, retryAfterSec: 0 };
   };
 
@@ -416,151 +495,214 @@ export function createAuditMcpHttpFetchHandler(options: RemoteAuditMcpHttpOption
     const reqOrigin = request.headers.get('origin');
     const secHeaders = buildSecurityHeaders(allowedOrigin, reqOrigin);
     const cfConnectingIp =
-      request.headers.get('cf-connecting-ip') ??
-      request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
+      request.headers.get('cf-connecting-ip')?.trim() ||
+      request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
       'local';
     const clientTag = cfConnectingIp.slice(0, 48);
 
-    if (request.method === 'OPTIONS') {
+    try {
+      if (request.method === 'OPTIONS') {
+        if (reqOrigin && (!allowedOrigin || reqOrigin !== allowedOrigin)) {
+          emitLog(request, url, 403, startedAt, clientTag);
+          return jsonResponse({ error: 'Origin not allowed' }, 403, secHeaders);
+        }
+        emitLog(request, url, 204, startedAt, clientTag);
+        return new Response(null, { status: 204, headers: secHeaders });
+      }
+
+      if (url.pathname === '/health' && request.method === 'GET') {
+        emitLog(request, url, 200, startedAt, clientTag);
+        return jsonResponse(
+          {
+            ok: true,
+            service: AUDIT_MCP_SERVER_INFO.name,
+            version: AUDIT_MCP_SERVER_INFO.version,
+            transport: 'streamable-http',
+            mode: 'read-only-offline',
+            liveNetwork: 'off',
+            requireCfAccess,
+            allowedToolCount: filteredToolDefs.length,
+          },
+          200,
+          secHeaders,
+        );
+      }
+
+      if (url.pathname !== '/mcp') {
+        emitLog(request, url, 404, startedAt, clientTag);
+        return jsonResponse({ error: 'Not Found' }, 404, secHeaders);
+      }
+
       if (reqOrigin && (!allowedOrigin || reqOrigin !== allowedOrigin)) {
         emitLog(request, url, 403, startedAt, clientTag);
         return jsonResponse({ error: 'Origin not allowed' }, 403, secHeaders);
       }
-      emitLog(request, url, 204, startedAt, clientTag);
-      return new Response(null, { status: 204, headers: secHeaders });
-    }
 
-    if (url.pathname === '/health' && request.method === 'GET') {
-      emitLog(request, url, 200, startedAt, clientTag);
-      return jsonResponse(
-        {
-          ok: true,
-          service: AUDIT_MCP_SERVER_INFO.name,
-          version: AUDIT_MCP_SERVER_INFO.version,
-          transport: 'streamable-http',
-          mode: 'read-only-offline',
-          liveNetwork: 'off',
-          requireCfAccess,
-          allowedToolCount: filteredToolDefs.length,
-        },
-        200,
-        secHeaders,
-      );
-    }
+      const preAuthLimit = checkPreAuthBlocked(clientTag);
+      if (!preAuthLimit.ok) {
+        emitLog(request, url, 429, startedAt, clientTag);
+        return jsonResponse({ error: 'Too many authentication failures' }, 429, secHeaders, {
+          'retry-after': String(preAuthLimit.retryAfterSec),
+        });
+      }
 
-    if (url.pathname !== '/mcp') {
-      emitLog(request, url, 404, startedAt, clientTag);
-      return jsonResponse({ error: 'Not Found' }, 404, secHeaders);
-    }
+      if (requireCfAccess && !hasCloudflareAccessHeaders(request)) {
+        recordPreAuthFailure(clientTag);
+        emitLog(request, url, 401, startedAt, clientTag);
+        return jsonResponse({ error: 'Cloudflare Access credentials required' }, 401, secHeaders);
+      }
 
-    if (reqOrigin && (!allowedOrigin || reqOrigin !== allowedOrigin)) {
-      emitLog(request, url, 403, startedAt, clientTag);
-      return jsonResponse({ error: 'Origin not allowed' }, 403, secHeaders);
-    }
+      const token = extractBearerToken(request);
+      const authed = token ? await verifyBearerTokenConstantTime(token, bearerTokens) : false;
+      if (!authed) {
+        recordPreAuthFailure(clientTag);
+        emitLog(request, url, 401, startedAt, clientTag);
+        return jsonResponse({ error: 'Unauthorized' }, 401, secHeaders, {
+          'www-authenticate': 'Bearer realm="securereview-audit-mcp"',
+        });
+      }
 
-    if (requireCfAccess && !hasCloudflareAccessHeaders(request)) {
-      emitLog(request, url, 401, startedAt, clientTag);
-      return jsonResponse({ error: 'Cloudflare Access credentials required' }, 401, secHeaders);
-    }
+      const peekLimit = peekRateLimit(clientTag);
+      if (!peekLimit.ok) {
+        emitLog(request, url, 429, startedAt, clientTag);
+        return jsonResponse({ error: 'Rate limit exceeded' }, 429, secHeaders, {
+          'retry-after': String(peekLimit.retryAfterSec),
+        });
+      }
 
-    const token = extractBearerToken(request);
-    const authed = token ? await verifyBearerTokenConstantTime(token, bearerTokens) : false;
-    if (!authed) {
-      emitLog(request, url, 401, startedAt, clientTag);
-      return jsonResponse({ error: 'Unauthorized' }, 401, secHeaders, {
-        'www-authenticate': 'Bearer realm="securereview-audit-mcp"',
-      });
-    }
+      const enforceSingleCost = (): Response | null => {
+        const limit = consumeRateLimit(clientTag, 1);
+        if (!limit.ok) {
+          emitLog(request, url, 429, startedAt, clientTag);
+          return jsonResponse({ error: 'Rate limit exceeded' }, 429, secHeaders, {
+            'retry-after': String(limit.retryAfterSec),
+          });
+        }
+        return null;
+      };
 
-    const limit = checkRateLimit(clientTag);
-    if (!limit.ok) {
-      emitLog(request, url, 429, startedAt, clientTag);
-      return jsonResponse({ error: 'Rate limit exceeded' }, 429, secHeaders, {
-        'retry-after': String(limit.retryAfterSec),
-      });
-    }
+      if (request.method === 'GET') {
+        const blocked = enforceSingleCost();
+        if (blocked) return blocked;
+        emitLog(request, url, 405, startedAt, clientTag);
+        return jsonResponse(
+          { error: 'Method Not Allowed: use POST /mcp for Streamable HTTP JSON-RPC' },
+          405,
+          secHeaders,
+          { allow: 'POST, DELETE, OPTIONS' },
+        );
+      }
 
-    if (request.method === 'GET') {
-      emitLog(request, url, 405, startedAt, clientTag);
-      return jsonResponse(
-        { error: 'Method Not Allowed: use POST /mcp for Streamable HTTP JSON-RPC' },
-        405,
-        secHeaders,
-        { allow: 'POST, DELETE, OPTIONS' },
-      );
-    }
+      if (request.method === 'DELETE') {
+        const blocked = enforceSingleCost();
+        if (blocked) return blocked;
+        emitLog(request, url, 204, startedAt, clientTag);
+        return new Response(null, { status: 204, headers: secHeaders });
+      }
 
-    if (request.method === 'DELETE') {
-      emitLog(request, url, 204, startedAt, clientTag);
-      return new Response(null, { status: 204, headers: secHeaders });
-    }
+      if (request.method !== 'POST') {
+        const blocked = enforceSingleCost();
+        if (blocked) return blocked;
+        emitLog(request, url, 405, startedAt, clientTag);
+        return jsonResponse({ error: 'Method Not Allowed' }, 405, secHeaders, {
+          allow: 'POST, DELETE, OPTIONS',
+        });
+      }
 
-    if (request.method !== 'POST') {
-      emitLog(request, url, 405, startedAt, clientTag);
-      return jsonResponse({ error: 'Method Not Allowed' }, 405, secHeaders, {
-        allow: 'POST, DELETE, OPTIONS',
-      });
-    }
+      const contentType = request.headers.get('content-type') ?? '';
+      if (!/application\/json/i.test(contentType)) {
+        const blocked = enforceSingleCost();
+        if (blocked) return blocked;
+        emitLog(request, url, 415, startedAt, clientTag);
+        return jsonResponse(
+          { error: 'Unsupported Media Type: expected application/json' },
+          415,
+          secHeaders,
+        );
+      }
 
-    const contentType = request.headers.get('content-type') ?? '';
-    if (!/application\/json/i.test(contentType)) {
-      emitLog(request, url, 415, startedAt, clientTag);
-      return jsonResponse(
-        { error: 'Unsupported Media Type: expected application/json' },
-        415,
-        secHeaders,
-      );
-    }
+      const rawBody = await readBoundedText(request, maxBodyBytes);
+      if (rawBody === null) {
+        const blocked = enforceSingleCost();
+        if (blocked) return blocked;
+        emitLog(request, url, 413, startedAt, clientTag);
+        return jsonResponse(
+          { error: `Payload Too Large (max ${maxBodyBytes} bytes)` },
+          413,
+          secHeaders,
+        );
+      }
 
-    const rawBody = await readBoundedText(request, maxBodyBytes);
-    if (rawBody === null) {
-      emitLog(request, url, 413, startedAt, clientTag);
-      return jsonResponse(
-        { error: `Payload Too Large (max ${maxBodyBytes} bytes)` },
-        413,
-        secHeaders,
-      );
-    }
-
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(rawBody) as unknown;
-    } catch {
-      emitLog(request, url, 400, startedAt, clientTag);
-      return jsonResponse(jsonRpcError(null, -32700, 'Parse error'), 400, secHeaders);
-    }
-
-    if (Array.isArray(parsed)) {
-      if (parsed.length === 0) {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(rawBody) as unknown;
+      } catch {
+        const blocked = enforceSingleCost();
+        if (blocked) return blocked;
         emitLog(request, url, 400, startedAt, clientTag);
-        return jsonResponse(jsonRpcError(null, -32600, 'Empty batch'), 400, secHeaders);
+        return jsonResponse(jsonRpcError(null, -32700, 'Parse error'), 400, secHeaders);
       }
-      const responses: Record<string, unknown>[] = [];
-      let sessionId: string | undefined;
-      for (const item of parsed) {
-        const res = await dispatchSingleRpc(item);
-        if (res.isInitialize && !sessionId) sessionId = crypto.randomUUID();
-        if (res.response) responses.push(res.response);
+
+      if (Array.isArray(parsed)) {
+        if (parsed.length === 0) {
+          const blocked = enforceSingleCost();
+          if (blocked) return blocked;
+          emitLog(request, url, 400, startedAt, clientTag);
+          return jsonResponse(jsonRpcError(null, -32600, 'Empty batch'), 400, secHeaders);
+        }
+        if (parsed.length > maxBatchSize) {
+          const blocked = enforceSingleCost();
+          if (blocked) return blocked;
+          emitLog(request, url, 413, startedAt, clientTag, 'batch-too-large');
+          return jsonResponse(
+            jsonRpcError(null, -32600, `Batch too large (max ${maxBatchSize} items)`),
+            413,
+            secHeaders,
+          );
+        }
+        const batchLimit = consumeRateLimit(clientTag, parsed.length);
+        if (!batchLimit.ok) {
+          emitLog(request, url, 429, startedAt, clientTag, 'batch-rate-limited');
+          return jsonResponse({ error: 'Rate limit exceeded' }, 429, secHeaders, {
+            'retry-after': String(batchLimit.retryAfterSec),
+          });
+        }
+        const responses: Record<string, unknown>[] = [];
+        let sessionId: string | undefined;
+        for (const item of parsed) {
+          const res = await dispatchSingleRpc(item);
+          if (res.isInitialize && !sessionId) sessionId = crypto.randomUUID();
+          if (res.response) responses.push(res.response);
+        }
+        const extra = sessionId ? { 'mcp-session-id': sessionId } : undefined;
+        if (responses.length === 0) {
+          emitLog(request, url, 202, startedAt, clientTag, 'batch-notification');
+          return new Response(null, { status: 202, headers: secHeaders });
+        }
+        emitLog(request, url, 200, startedAt, clientTag, 'batch');
+        return jsonResponse(responses, 200, secHeaders, extra);
       }
-      const extra = sessionId ? { 'mcp-session-id': sessionId } : undefined;
-      if (responses.length === 0) {
-        emitLog(request, url, 202, startedAt, clientTag, 'batch-notification');
+
+      const blocked = enforceSingleCost();
+      if (blocked) return blocked;
+      const single = await dispatchSingleRpc(parsed);
+      if (!single.response) {
+        emitLog(request, url, 202, startedAt, clientTag, single.rpcMethod, single.toolName);
         return new Response(null, { status: 202, headers: secHeaders });
       }
-      emitLog(request, url, 200, startedAt, clientTag, 'batch');
-      return jsonResponse(responses, 200, secHeaders, extra);
+      const extraHeaders = single.isInitialize
+        ? { 'mcp-session-id': crypto.randomUUID() }
+        : undefined;
+      emitLog(request, url, 200, startedAt, clientTag, single.rpcMethod, single.toolName);
+      return jsonResponse(single.response, 200, secHeaders, extraHeaders);
+    } catch {
+      try {
+        emitLog(request, url, 500, startedAt, clientTag);
+      } catch {
+        // Never allow logging failures to mask the sanitized 500 response.
+      }
+      return jsonResponse({ error: 'Internal Server Error' }, 500, secHeaders);
     }
-
-    const single = await dispatchSingleRpc(parsed);
-    if (!single.response) {
-      emitLog(request, url, 202, startedAt, clientTag, single.rpcMethod, single.toolName);
-      return new Response(null, { status: 202, headers: secHeaders });
-    }
-    const extraHeaders = single.isInitialize
-      ? { 'mcp-session-id': crypto.randomUUID() }
-      : undefined;
-    emitLog(request, url, 200, startedAt, clientTag, single.rpcMethod, single.toolName);
-    return jsonResponse(single.response, 200, secHeaders, extraHeaders);
   };
 
   return {
@@ -568,6 +710,7 @@ export function createAuditMcpHttpFetchHandler(options: RemoteAuditMcpHttpOption
     allowedTools: allowedToolsList,
     requireCfAccess,
     rateBucketCount: () => buckets.size,
+    preAuthBucketCount: () => preAuthFailureBuckets.size,
   };
 }
 
@@ -582,6 +725,12 @@ export async function startAuditMcpHttpServer(
   const hostname = options.hostname ?? env.REMOTE_MCP_HOST?.trim() ?? DEFAULT_REMOTE_MCP_HOST;
   const port = options.port ?? Number(env.REMOTE_MCP_PORT ?? DEFAULT_REMOTE_MCP_PORT);
   const allowNonLoopback = options.allowNonLoopback ?? false;
+
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    throw new Error(
+      `Invalid Remote MCP HTTP port "${String(port)}". Expected an integer between 0 and 65535.`,
+    );
+  }
 
   if (!isLoopbackHostname(hostname) && !allowNonLoopback) {
     throw new Error(

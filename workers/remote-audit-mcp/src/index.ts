@@ -4,6 +4,7 @@ export const WORKER_MCP_SERVER_INFO = {
 } as const;
 
 export const WORKER_MCP_MAX_BODY_BYTES = 64 * 1024;
+export const WORKER_MCP_MAX_BATCH_SIZE = 20;
 
 export interface SnapshotR2ObjectBody {
   text(): Promise<string>;
@@ -202,6 +203,11 @@ function extractBearerToken(request: Request): string | null {
   return match?.[1] ?? null;
 }
 
+/**
+ * Presence-only check for Cloudflare Access headers (`CF-Access-Jwt-Assertion`
+ * or Service Token pair). Real cryptographic JWT verification is enforced by
+ * Cloudflare Access at the edge; Bearer token auth is the Worker-side gate.
+ */
 function hasCfAccessHeaders(request: Request): boolean {
   const jwt = request.headers.get('cf-access-jwt-assertion')?.trim();
   if (jwt && jwt.length > 0) return true;
@@ -598,6 +604,14 @@ export default {
         if (parsed.length === 0) {
           logRequest(400);
           return jsonReply(rpcErr(null, -32600, 'Empty batch'), 400, secHeaders);
+        }
+        if (parsed.length > WORKER_MCP_MAX_BATCH_SIZE) {
+          logRequest(413, 'batch-too-large');
+          return jsonReply(
+            rpcErr(null, -32600, `Batch too large (max ${WORKER_MCP_MAX_BATCH_SIZE} items)`),
+            413,
+            secHeaders,
+          );
         }
         const responses: Record<string, unknown>[] = [];
         let sessionId: string | undefined;

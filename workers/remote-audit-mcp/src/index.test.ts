@@ -204,5 +204,13 @@ describe('Cloudflare Worker remote audit MCP', () => {
 
     const huge = await worker.fetch(postMcp('x'.repeat(70 * 1024)), env);
     expect(huge.status).toBe(413);
+
+    const fiftyItemBatch = Array.from({ length: 50 }, (_, i) => ({
+      jsonrpc: '2.0',
+      id: i + 1,
+      method: 'ping',
+    }));
+    const oversizedBatch = await worker.fetch(postMcp(fiftyItemBatch), env);
+    expect(oversizedBatch.status).toBe(413);
   });
 });

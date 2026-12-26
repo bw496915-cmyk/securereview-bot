@@ -103,4 +103,27 @@ describe('export-sanitized-remote-snapshot', () => {
     };
     expect(freshness.sourceCoverage.scoring.suppressedRules).toEqual(['delay_ratio']);
   });
+
+  test('redacts IPv6 addresses without corrupting ISO timestamps and fails closed on raw IPs', () => {
+    const cleaned = sanitizeForRemoteExport({
+      v6Compressed: 'seen from 2001:db8::1',
+      v6LinkLocal: 'addr fe80::1ff:fe23:4567:890a',
+      v6Loopback: '::1',
+      v6Mapped: '::ffff:192.0.2.1',
+      timestamp: '2026-12-26T12:00:00Z',
+    }) as Record<string, string>;
+
+    expect(cleaned.v6Compressed).toBe('seen from [REDACTED_IP]');
+    expect(cleaned.v6LinkLocal).toBe('addr [REDACTED_IP]');
+    expect(cleaned.v6Loopback).toBe('[REDACTED_IP]');
+    expect(cleaned.v6Mapped).toBe('[REDACTED_IP]');
+    expect(cleaned.timestamp).toBe('2026-12-26T12:00:00Z');
+    expect(() => assertSanitizedPayloadClean(cleaned)).not.toThrow();
+
+    expect(() => assertSanitizedPayloadClean({ raw: '198.51.100.24' })).toThrow(/IP address/i);
+    expect(() => assertSanitizedPayloadClean({ raw: '2001:db8::1' })).toThrow(/IP address/i);
+    expect(() => assertSanitizedPayloadClean({ raw: 'fe80::1ff:fe23:4567:890a' })).toThrow(
+      /IP address/i,
+    );
+  });
 });

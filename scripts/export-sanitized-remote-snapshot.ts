@@ -46,7 +46,12 @@ const FORBIDDEN_KEY_NAMES = new Set([
   'ssn',
 ]);
 
-const IPV4_RE = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
+const IPV4_SOURCE = String.raw`\b(?:\d{1,3}\.){3}\d{1,3}\b`;
+const IPV6_SOURCE = String.raw`(?<![A-Za-z0-9:])(?:(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|(?:[0-9A-Fa-f]{1,4}:){1,7}:|(?:[0-9A-Fa-f]{1,4}:){1,6}:[0-9A-Fa-f]{1,4}|(?:[0-9A-Fa-f]{1,4}:){1,5}(?::[0-9A-Fa-f]{1,4}){1,2}|(?:[0-9A-Fa-f]{1,4}:){1,4}(?::[0-9A-Fa-f]{1,4}){1,3}|(?:[0-9A-Fa-f]{1,4}:){1,3}(?::[0-9A-Fa-f]{1,4}){1,4}|(?:[0-9A-Fa-f]{1,4}:){1,2}(?::[0-9A-Fa-f]{1,4}){1,5}|[0-9A-Fa-f]{1,4}:(?::[0-9A-Fa-f]{1,4}){1,6}|::(?:[Ff]{4}(?::0{1,4})?:)?(?:\d{1,3}\.){3}\d{1,3}|:(?::[0-9A-Fa-f]{1,4}){1,7})(?![A-Za-z0-9:])`;
+const IPV4_REPLACE_RE = new RegExp(IPV4_SOURCE, 'g');
+const IPV6_REPLACE_RE = new RegExp(IPV6_SOURCE, 'g');
+const IPV4_TEST_RE = new RegExp(IPV4_SOURCE);
+const IPV6_TEST_RE = new RegExp(IPV6_SOURCE);
 const SECRET_VALUE_RE =
   /\b(?:ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.)/;
 
@@ -58,7 +63,9 @@ export function sanitizeForRemoteExport(value: unknown): unknown {
   if (value === null || value === undefined) return value;
   if (typeof value === 'string') {
     if (SECRET_VALUE_RE.test(value)) return '[REDACTED_SECRET]';
-    return value.replace(IPV4_RE, '[REDACTED_IP]');
+    return value
+      .replace(IPV6_REPLACE_RE, '[REDACTED_IP]')
+      .replace(IPV4_REPLACE_RE, '[REDACTED_IP]');
   }
   if (typeof value !== 'object') return value;
   if (Array.isArray(value)) {
@@ -77,6 +84,9 @@ export function assertSanitizedPayloadClean(value: unknown, path = '$'): void {
   if (typeof value === 'string') {
     if (SECRET_VALUE_RE.test(value)) {
       throw new Error(`Sanitization gate failed: secret-shaped string survived at ${path}`);
+    }
+    if (IPV6_TEST_RE.test(value) || IPV4_TEST_RE.test(value)) {
+      throw new Error(`Sanitization gate failed: IP address survived at ${path}`);
     }
     return;
   }

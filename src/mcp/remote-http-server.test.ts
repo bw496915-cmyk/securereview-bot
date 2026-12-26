@@ -326,4 +326,214 @@ describe('remote Streamable HTTP MCP server', () => {
     expect(afterExpiry.status).toBe(200);
     expect(handler.rateBucketCount()).toBe(1);
   });
+
+  test('M1: rejects oversized JSON-RPC batches and charges batch length against rate limit atomically', async () => {
+    let calls = 0;
+    const handler = createAuditMcpHttpFetchHandler({
+      bearerTokens: [VALID_TOKEN],
+      requireCfAccess: false,
+      maxBodyBytes: 64 * 1024,
+      maxBatchSize: 20,
+      rateLimitPerMinute: 4,
+      getStore: () => {
+        calls += 1;
+        return Promise.resolve(makeMinimalStore());
+      },
+    });
+
+    const fiftyItems = Array.from({ length: 50 }, (_, i) => ({
+      jsonrpc: '2.0',
+      id: i + 1,
+      method: 'tools/call',
+      params: { name: 'overview', arguments: {} },
+    }));
+    const oversized = await handler.fetch(mcpPost(fiftyItems, { 'x-forwarded-for': '10.0.0.1' }));
+    expect(oversized.status).toBe(413);
+    expect(calls).toBe(0);
+
+    const makePingBatch = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({ jsonrpc: '2.0', id: i + 1, method: 'ping' }));
+    const first = await handler.fetch(mcpPost(makePingBatch(3), { 'x-forwarded-for': '10.0.0.2' }));
+    expect(first.status).toBe(200);
+    expect(((await first.json()) as unknown[]).length).toBe(3);
+
+    const second = await handler.fetch(
+      mcpPost(makePingBatch(3), { 'x-forwarded-for': '10.0.0.2' }),
+    );
+    expect(second.status).toBe(429);
+    expect(Number(second.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
+
+    // Remaining 1 token is untouched by the rejected 3-item batch.
+    const single = await handler.fetch(
+      mcpPost({ jsonrpc: '2.0', id: 99, method: 'ping' }, { 'x-forwarded-for': '10.0.0.2' }),
+    );
+    expect(single.status).toBe(200);
+  });
+
+  test('M2: blocks unauthenticated floods with a separate pre-auth bucket without draining post-auth quota', async () => {
+    const handler = createAuditMcpHttpFetchHandler({
+      bearerTokens: [VALID_TOKEN],
+      requireCfAccess: false,
+      rateLimitPerMinute: 2,
+      preAuthRateLimitPerMinute: 10,
+      getStore: () => Promise.resolve(makeMinimalStore()),
+    });
+
+    const statuses: number[] = [];
+    for (let i = 0; i < 100; i += 1) {
+      const res = await handler.fetch(
+        mcpPost(
+          { jsonrpc: '2.0', id: i, method: 'ping' },
+          {
+            authorization: 'Bearer wrong-token-0123456789abcdef',
+            'x-forwarded-for': '198.51.100.7',
+          },
+        ),
+      );
+      statuses.push(res.status);
+    }
+    expect(statuses.slice(0, 10).every((s) => s === 401)).toBe(true);
+    expect(statuses.slice(10).every((s) => s === 429)).toBe(true);
+    expect(handler.preAuthBucketCount()).toBe(1);
+    expect(handler.rateBucketCount()).toBe(0);
+
+    // Different IP is unaffected; original IP is blocked pre-auth until window expires.
+    const otherIp = await handler.fetch(
+      mcpPost({ jsonrpc: '2.0', id: 101, method: 'ping' }, { 'x-forwarded-for': '198.51.100.8' }),
+    );
+    expect(otherIp.status).toBe(200);
+
+    // Post-auth bucket for the flooded IP was never drained.
+    let clock = 10_000_000;
+    const timed = createAuditMcpHttpFetchHandler({
+      bearerTokens: [VALID_TOKEN],
+      requireCfAccess: false,
+      rateLimitPerMinute: 2,
+      preAuthRateLimitPerMinute: 10,
+      now: () => clock,
+      getStore: () => Promise.resolve(makeMinimalStore()),
+    });
+    for (let i = 0; i < 10; i += 1) {
+      const bad = await timed.fetch(
+        mcpPost(
+          { jsonrpc: '2.0', id: i, method: 'ping' },
+          {
+            authorization: 'Bearer wrong-token-0123456789abcdef',
+            'x-forwarded-for': '198.51.100.9',
+          },
+        ),
+      );
+      expect(bad.status).toBe(401);
+    }
+    clock += 61_000;
+    const ok1 = await timed.fetch(
+      mcpPost({ jsonrpc: '2.0', id: 200, method: 'ping' }, { 'x-forwarded-for': '198.51.100.9' }),
+    );
+    const ok2 = await timed.fetch(
+      mcpPost({ jsonrpc: '2.0', id: 201, method: 'ping' }, { 'x-forwarded-for': '198.51.100.9' }),
+    );
+    expect(ok1.status).toBe(200);
+    expect(ok2.status).toBe(200);
+  });
+
+  test('M3: falls back to x-forwarded-for when cf-connecting-ip is empty or whitespace', async () => {
+    const loggedTags: string[] = [];
+    const handler = createAuditMcpHttpFetchHandler({
+      bearerTokens: [VALID_TOKEN],
+      requireCfAccess: false,
+      rateLimitPerMinute: 1,
+      onLog: (entry) => loggedTags.push(entry.clientTag),
+      getStore: () => Promise.resolve(makeMinimalStore()),
+    });
+
+    const a1 = await handler.fetch(
+      mcpPost(
+        { jsonrpc: '2.0', id: 1, method: 'ping' },
+        { 'cf-connecting-ip': '', 'x-forwarded-for': '1.2.3.4, 9.9.9.9' },
+      ),
+    );
+    expect(a1.status).toBe(200);
+
+    const b1 = await handler.fetch(
+      mcpPost(
+        { jsonrpc: '2.0', id: 2, method: 'ping' },
+        { 'cf-connecting-ip': '   ', 'x-forwarded-for': '5.6.7.8' },
+      ),
+    );
+    expect(b1.status).toBe(200);
+
+    const a2 = await handler.fetch(
+      mcpPost(
+        { jsonrpc: '2.0', id: 3, method: 'ping' },
+        { 'cf-connecting-ip': '', 'x-forwarded-for': '1.2.3.4' },
+      ),
+    );
+    expect(a2.status).toBe(429);
+    expect(loggedTags).toEqual(['1.2.3.4', '5.6.7.8', '1.2.3.4']);
+  });
+
+  test('M4: documents presence-only CF Access header check with Bearer token as server-side gate', async () => {
+    const handler = createAuditMcpHttpFetchHandler({
+      bearerTokens: [VALID_TOKEN],
+      requireCfAccess: true,
+      getStore: () => Promise.resolve(makeMinimalStore()),
+    });
+
+    const missingAccess = await handler.fetch(mcpPost({ jsonrpc: '2.0', id: 1, method: 'ping' }));
+    expect(missingAccess.status).toBe(401);
+
+    const presencePlusBadBearer = await handler.fetch(
+      mcpPost(
+        { jsonrpc: '2.0', id: 2, method: 'ping' },
+        {
+          'cf-access-jwt-assertion': 'edge-verified-jwt-placeholder',
+          authorization: 'Bearer invalid-token-0123456789abcdef',
+        },
+      ),
+    );
+    expect(presencePlusBadBearer.status).toBe(401);
+
+    const presencePlusGoodBearer = await handler.fetch(
+      mcpPost(
+        { jsonrpc: '2.0', id: 3, method: 'ping' },
+        { 'cf-access-jwt-assertion': 'edge-verified-jwt-placeholder' },
+      ),
+    );
+    expect(presencePlusGoodBearer.status).toBe(200);
+  });
+
+  test('rejects out-of-range ports and returns sanitized 500 on unexpected handler errors', async () => {
+    for (const port of [-1, 65536, Number.NaN, 1.5]) {
+      await expect(
+        startAuditMcpHttpServer({
+          hostname: '127.0.0.1',
+          port,
+          bearerTokens: [VALID_TOKEN],
+          getStore: () => Promise.resolve(makeMinimalStore()),
+        }),
+      ).rejects.toThrow(/Invalid Remote MCP HTTP port/i);
+    }
+
+    let callCount = 0;
+    const midFlightThrowHandler = createAuditMcpHttpFetchHandler({
+      bearerTokens: [VALID_TOKEN],
+      requireCfAccess: false,
+      now: () => {
+        callCount += 1;
+        if (callCount === 2) throw new Error('sensitive internal stack detail');
+        return 1_000_000;
+      },
+      onLog: () => {
+        // no-op
+      },
+      getStore: () => Promise.resolve(makeMinimalStore()),
+    });
+    const res = await midFlightThrowHandler.fetch(
+      new Request('http://127.0.0.1:8791/health', { method: 'GET' }),
+    );
+    expect(res.status).toBe(500);
+    const body = (await res.json()) as { error: string };
+    expect(body).toEqual({ error: 'Internal Server Error' });
+    expect(JSON.stringify(body)).not.toContain('sensitive internal stack detail');
+  });
 });
