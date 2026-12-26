@@ -242,6 +242,10 @@ describe('fantasy402 domain & cross-domain analysis', () => {
 
     const html = buildFantasy402HtmlReport(report);
     expect(html).toContain('Agent Manual v43.0.27 (PDF)');
+    expect(html).toContain('Agent Login');
+    expect(html).toContain('https://fantasy402.com');
+    expect(html).toContain('Unverified alternate login host');
+    expect(html).toContain('fantasy402.net');
     expect(html).toContain('Recommended Fantasy402 Controls (v43.0.27)');
     expect(html).toContain('3rd Party Limits → Dynamic Live');
     expect(html).toContain('Global Team Limit');

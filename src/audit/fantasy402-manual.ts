@@ -13,7 +13,144 @@ export const FANTASY402_MANUAL_METADATA = {
   manualUrl: 'https://fantasy402.com/doc/manual-agent.pdf',
   faqUrl: 'https://fantasy402.com/doc/FAQ.pdf',
   managerUrl: 'https://fantasy402.com/manager.html',
+  loginUrl: 'https://fantasy402.com',
 } as const;
+
+export type Fantasy402PortalClassification = 'canonical' | 'unverified_alternate';
+
+export interface Fantasy402AccessPortal {
+  readonly id: 'fantasy402-com' | 'fantasy402-net';
+  readonly label: string;
+  readonly classification: Fantasy402PortalClassification;
+  readonly hosts: readonly string[];
+  /** Canonical HTTPS login URL for this portal; never derived from user input. */
+  readonly loginUrl: string;
+  readonly loginUrls: readonly string[];
+  readonly evidence: string;
+}
+
+/**
+ * Portal hosts observed for agent login. `fantasy402.com` matches the official
+ * manual/FAQ/manager URLs; `fantasy402.net` appears only in search-result
+ * snippets and remains an unverified alternate until DNS/TLS/agent confirmation.
+ */
+export const FANTASY402_ACCESS_PORTALS: readonly Fantasy402AccessPortal[] = [
+  {
+    id: 'fantasy402-com',
+    label: 'Fantasy402 canonical portal',
+    classification: 'canonical',
+    hosts: ['fantasy402.com', 'www.fantasy402.com'],
+    loginUrl: 'https://fantasy402.com',
+    loginUrls: ['https://fantasy402.com', 'https://www.fantasy402.com'],
+    evidence: 'Canonical host for the official Agent Manual, FAQ, and manager URLs.',
+  },
+  {
+    id: 'fantasy402-net',
+    label: 'Fantasy402 alternate portal (unverified)',
+    classification: 'unverified_alternate',
+    hosts: ['fantasy402.net', 'www.fantasy402.net'],
+    loginUrl: 'https://fantasy402.net',
+    loginUrls: ['https://fantasy402.net', 'https://www.fantasy402.net'],
+    evidence:
+      'Observed 2026-12-26 only in a search-result login-portal snippet; not referenced by manual or manager metadata.',
+  },
+];
+
+export type Fantasy402InputScheme = 'https' | 'http' | 'protocol-relative' | 'implicit';
+
+export interface Fantasy402AccessPortalResolution {
+  readonly portal: Fantasy402AccessPortal;
+  /** Scheme supplied by the input, preserved only as advisory metadata. */
+  readonly inputScheme: Fantasy402InputScheme;
+  /** True for explicit cleartext `http://` input (e.g. `.net` over HTTP is doubly suspect). */
+  readonly isCleartext: boolean;
+  /** Always the portal's HTTPS `loginUrl`; never reconstructed from input host/scheme. */
+  readonly loginUrl: string;
+}
+
+/**
+ * Resolves a hostname/URL to portal metadata plus advisory input-scheme info.
+ *
+ * Policy: classify the host identity, flag the scheme, never preserve it.
+ * `http://`, `https://`, protocol-relative (`//`), and scheme-less inputs match
+ * by host; non-http(s) schemes (`ftp://`, `javascript://`, `data:`), non-ASCII/
+ * control/whitespace characters, percent-encoded authorities, userinfo/lookalike
+ * hosts, and malformed authorities (`https://fantasy402.com@`) return `null`.
+ *
+ * Classification uses the post-@ host component and ignores userinfo, valid
+ * ports, and path/query. A single trailing FQDN dot is normalized; multiple
+ * trailing dots are rejected. Input is ASCII-only (outer ASCII spaces trimmed)
+ * to prevent UTS46/IDNA host coercion or parser tab stripping from matching.
+ * Every emitted `loginUrl` is HTTPS from portal metadata, even for `http://`
+ * or scheme-less input.
+ */
+export function resolveFantasy402AccessPortalWithScheme(
+  input: string,
+): Fantasy402AccessPortalResolution | null {
+  if (!/^[\x20-\x7e]*$/.test(input)) return null;
+  const trimmed = input.replace(/^ +| +$/g, '');
+  if (!trimmed) return null;
+
+  let candidate: string;
+  let inputScheme: Fantasy402InputScheme;
+  if (trimmed.startsWith('//')) {
+    candidate = `https:${trimmed}`;
+    inputScheme = 'protocol-relative';
+  } else if (/^https?:\/\//i.test(trimmed)) {
+    candidate = trimmed;
+    inputScheme = trimmed.slice(0, trimmed.indexOf(':')).toLowerCase() as 'http' | 'https';
+  } else if (/^[a-z][a-z\d+.-]*:\/\//i.test(trimmed)) {
+    return null;
+  } else {
+    const schemeMatch = /^([a-z][a-z\d+.-]*):/i.exec(trimmed);
+    if (schemeMatch) {
+      const prefix = schemeMatch[1]!;
+      const rest = trimmed.slice(prefix.length + 1);
+      const isKnownHostPort =
+        /^\d+(?:[/?#]|$)/.test(rest) &&
+        FANTASY402_ACCESS_PORTALS.some((portal) => portal.hosts.includes(prefix.toLowerCase()));
+      if (!isKnownHostPort) return null;
+    }
+    candidate = `https://${trimmed}`;
+    inputScheme = 'implicit';
+  }
+
+  const authorityStart =
+    inputScheme === 'protocol-relative'
+      ? 2
+      : inputScheme === 'http' || inputScheme === 'https'
+        ? trimmed.indexOf('://') + 3
+        : 0;
+  const authorityTail = trimmed.slice(authorityStart);
+  const authorityEnd = authorityTail.search(/[/?#\\]/);
+  const rawAuthority = authorityEnd === -1 ? authorityTail : authorityTail.slice(0, authorityEnd);
+  if (rawAuthority.includes('%')) return null;
+
+  try {
+    const url = new URL(candidate);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    let hostname = url.hostname.toLowerCase();
+    if (hostname.endsWith('.')) {
+      if (hostname.endsWith('..')) return null;
+      hostname = hostname.slice(0, -1);
+    }
+    const portal = FANTASY402_ACCESS_PORTALS.find((entry) => entry.hosts.includes(hostname));
+    if (!portal) return null;
+    return {
+      portal,
+      inputScheme,
+      isCleartext: inputScheme === 'http',
+      loginUrl: portal.loginUrl,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Host-only classifier wrapper; scheme is flagged only by `resolveFantasy402AccessPortalWithScheme`. */
+export function resolveFantasy402AccessPortal(input: string): Fantasy402AccessPortal | null {
+  return resolveFantasy402AccessPortalWithScheme(input)?.portal ?? null;
+}
 
 export type Fantasy402ProductId =
   | 'sportsbook'
@@ -354,7 +491,12 @@ export interface Fantasy402RuleRemediation {
 export const FANTASY402_RULE_REMEDIATION_MAP: readonly Fantasy402RuleRemediation[] = [
   {
     id: 'cross_product_limit_isolation',
-    rules: ['book_alert_clean_elsewhere', 'cross_domain_unthrottled', 'unthrottled_open_liability'],
+    rules: [
+      'book_alert_clean_elsewhere',
+      'cross_domain_unthrottled',
+      'unthrottled_open_liability',
+      'manual_live_winner',
+    ],
     action:
       'Audit and align 3rd-party product limits separately from standard Sportsbook limits; enable delay, cool-off, risk-based limits, and pre-start/halftime blocks.',
     controlPaths: [
@@ -367,7 +509,7 @@ export const FANTASY402_RULE_REMEDIATION_MAP: readonly Fantasy402RuleRemediation
   },
   {
     id: 'bot_steam_and_replay_controls',
-    rules: ['f402_clone_or_replay', 'clone_bet', 'batch_replay'],
+    rules: ['f402_clone_or_replay', 'clone_bet', 'batch_replay', 'manual_blocked_steam_probe'],
     action:
       'Apply non-graphical anti-bot controls (do not rely on Hide Lines alone), inspect blocked wager attempts in IP Tracker, and verify Dynamic Live cool-off.',
     controlPaths: [
@@ -398,7 +540,7 @@ export const FANTASY402_RULE_REMEDIATION_MAP: readonly Fantasy402RuleRemediation
   },
   {
     id: 'sharp_clv_shading_and_circles',
-    rules: ['closing_line_sharp'],
+    rules: ['closing_line_sharp', 'manual_clv_sharp'],
     action:
       'Cross-check 14-day Closing Line Analysis, verify Respect Circle Limits is enabled (Full Wager Limit On All Wagers off), and review Smart Bookie Player Grade weight.',
     controlPaths: [
@@ -411,7 +553,7 @@ export const FANTASY402_RULE_REMEDIATION_MAP: readonly Fantasy402RuleRemediation
   },
   {
     id: 'ring_and_ip_audit',
-    rules: ['ring_cluster_member'],
+    rules: ['ring_cluster_member', 'manual_shared_ip_ring', 'manual_post_start_deletion'],
     action:
       'Run IP Tracker Global IP Match / Acct IP Match across linked accounts and verify agent-level Delete Bets / Place Late Wagers permissions.',
     controlPaths: [
@@ -470,11 +612,167 @@ export function getFantasy402PitfallsForRemediations(
   return matched;
 }
 
+export interface Fantasy402AccountPostureInput {
+  readonly sportsbookLimitSet?: boolean;
+  readonly dynamicLiveEnabled?: boolean;
+  readonly dynamicLiveLimitSet?: boolean;
+  readonly betBuilderLimitSet?: boolean;
+  readonly hideLinesHours?: number;
+  readonly earlyLimitsSet?: boolean;
+  readonly dynamicLiveUsesVolume?: boolean;
+  readonly dynamicLiveIncludeGraded?: boolean;
+  readonly dynamicLiveBlockPreStart?: boolean;
+  readonly dynamicLiveBlockHalftime?: boolean;
+  readonly reversesEnabled?: boolean;
+  readonly reverseLimitRule?: 'standard' | 'true';
+  readonly globalTeamLimitSet?: boolean;
+  readonly applyToWholeGame?: boolean;
+  readonly includeAllPeriods?: boolean;
+  readonly deleteBetsPermission?: 'never' | 'before_off_time' | 'anytime';
+  readonly placeLateWagers?: boolean;
+  readonly respectCircleLimits?: boolean;
+  readonly fullWagerLimitOnAllWagers?: boolean;
+}
+
+export interface Fantasy402PostureFinding {
+  readonly pitfallId: Fantasy402RiskPitfallId;
+  readonly severity: 'high' | 'medium';
+  readonly message: string;
+  readonly controlPath: string;
+  readonly manualRef: string;
+}
+
+export interface Fantasy402AccountPostureAudit {
+  readonly riskLevel: 'high' | 'medium' | 'ok';
+  readonly findingCount: number;
+  readonly findings: readonly Fantasy402PostureFinding[];
+}
+
+/**
+ * Evaluates a Fantasy402 agent/account configuration against documented v43.0.27
+ * risk pitfalls (§5 Limits / Risk Management / Permissions, §11 3rd Party Limits).
+ */
+export function auditFantasy402AccountPosture(
+  input: Fantasy402AccountPostureInput,
+): Fantasy402AccountPostureAudit {
+  const findings: Fantasy402PostureFinding[] = [];
+  const push = (
+    pitfallId: Fantasy402RiskPitfallId,
+    severity: 'high' | 'medium',
+    message: string,
+    controlPath?: string,
+    manualRef?: string,
+  ): void => {
+    const pitfall = PITFALL_BY_ID.get(pitfallId);
+    findings.push({
+      pitfallId,
+      severity,
+      message,
+      controlPath: controlPath ?? pitfall?.controlPath ?? '',
+      manualRef: manualRef ?? pitfall?.manualRef ?? '',
+    });
+  };
+
+  if (
+    input.sportsbookLimitSet === true &&
+    (input.dynamicLiveLimitSet === false || input.betBuilderLimitSet === false)
+  ) {
+    const missing = [
+      input.dynamicLiveLimitSet === false ? 'Dynamic Live' : '',
+      input.betBuilderLimitSet === false ? 'BetBuilder/ExtProps' : '',
+    ].filter(Boolean);
+    push(
+      'sportsbook_limits_skip_third_party',
+      'high',
+      `Standard Sportsbook limits are set without matching 3rd-party limits (${missing.join(', ')}).`,
+    );
+  }
+
+  if ((input.hideLinesHours ?? 0) > 0 && input.earlyLimitsSet !== true) {
+    push(
+      'hide_lines_graphical_only',
+      'high',
+      `Hide Lines (${input.hideLinesHours}h) is graphical only and lacks Early Limits protection against automated bots.`,
+    );
+  }
+
+  if (input.dynamicLiveEnabled === true) {
+    const issues: string[] = [];
+    if (input.dynamicLiveUsesVolume === true) issues.push('measures Volume instead of Risk');
+    if (input.dynamicLiveIncludeGraded === false) issues.push('excludes graded wagers');
+    if (input.dynamicLiveBlockPreStart === false) issues.push('allows pre-start live wagers');
+    if (input.dynamicLiveBlockHalftime === false) issues.push('allows halftime live wagers');
+    if (issues.length > 0) {
+      push(
+        'dynamic_live_volume_and_ungraded_defaults',
+        'high',
+        `Dynamic Live configuration ${issues.join(', ')}.`,
+      );
+    }
+  }
+
+  const reverseStandard = input.reversesEnabled === true && input.reverseLimitRule === 'standard';
+  const narrowGlobalTeam =
+    input.globalTeamLimitSet === true &&
+    (input.applyToWholeGame === false || input.includeAllPeriods === false);
+  if (reverseStandard || narrowGlobalTeam) {
+    const parts: string[] = [];
+    if (reverseStandard) parts.push('Reverse Limit Rule is Standard (under-counts birdcages)');
+    if (narrowGlobalTeam) {
+      parts.push('Global Team Limit does not span Whole Game and all Quarters/Periods');
+    }
+    push('global_team_limit_and_reverse_wheeling', 'medium', parts.join('; ') + '.');
+  }
+
+  if (input.deleteBetsPermission === 'anytime' || input.placeLateWagers === true) {
+    const parts: string[] = [];
+    if (input.deleteBetsPermission === 'anytime') parts.push('Delete Bets: Anytime');
+    if (input.placeLateWagers === true) parts.push('Place Late Wagers enabled');
+    push(
+      'post_off_deletions_and_late_wagers',
+      'high',
+      `Elevated post-start risk permissions: ${parts.join(' and ')}.`,
+    );
+  }
+
+  if (input.respectCircleLimits === false || input.fullWagerLimitOnAllWagers === true) {
+    const parts: string[] = [];
+    if (input.respectCircleLimits === false) parts.push('Respect Circle Limits disabled');
+    if (input.fullWagerLimitOnAllWagers === true) {
+      parts.push('Full Wager Limit On All Wagers bypasses House Limits');
+    }
+    push(
+      'sportsbook_limits_skip_third_party',
+      'medium',
+      `House/circle limit bypass active: ${parts.join(' and ')}.`,
+      'Account Details → Limits / Risk Management → Respect Circle Limits (on), Full Wager Limit On All Wagers (off)',
+      '§5 Limits (p. 16), §5 Risk Management (pp. 20–21)',
+    );
+  }
+
+  findings.sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'high' ? -1 : 1));
+  const riskLevel: Fantasy402AccountPostureAudit['riskLevel'] = findings.some(
+    (f) => f.severity === 'high',
+  )
+    ? 'high'
+    : findings.length > 0
+      ? 'medium'
+      : 'ok';
+
+  return {
+    riskLevel,
+    findingCount: findings.length,
+    findings,
+  };
+}
+
 export interface Fantasy402ManualSummary {
   readonly softwareVersion: string;
   readonly copyrightYear: number;
   readonly manualUrl: string;
   readonly faqUrl: string;
+  readonly loginUrl: string;
+  readonly accessPortals: readonly Fantasy402AccessPortal[];
   readonly separateLimitProducts: readonly Fantasy402ProductId[];
   readonly uningestedReports: readonly Fantasy402ReportSurface['id'][];
   readonly partialReports: readonly Fantasy402ReportSurface['id'][];
@@ -488,6 +786,8 @@ export function buildFantasy402ManualSummary(): Fantasy402ManualSummary {
     copyrightYear: FANTASY402_MANUAL_METADATA.copyrightYear,
     manualUrl: FANTASY402_MANUAL_METADATA.manualUrl,
     faqUrl: FANTASY402_MANUAL_METADATA.faqUrl,
+    loginUrl: FANTASY402_MANUAL_METADATA.loginUrl,
+    accessPortals: FANTASY402_ACCESS_PORTALS,
     separateLimitProducts: FANTASY402_PRODUCT_SURFACES.filter(
       (p) => !p.coveredBySportsbookLimits,
     ).map((p) => p.id),

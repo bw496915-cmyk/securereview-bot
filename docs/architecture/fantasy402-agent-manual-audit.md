@@ -124,3 +124,27 @@ Paralleling [`manager-tools-rbac-matrix.md`](manager-tools-rbac-matrix.md) for L
 | Local CLI inspector (`securereview data f402-exports`)                | [`src/cli/data.ts`](../../src/cli/data.ts)                                                               |
 
 **Intake filenames (inside `AUDIT_FANTASY402_DIR`, default `data/fantasy402/`):** `customer-performance*.{csv,tsv,json}` / `agent-performance*`, `closing-line*` / `clv*` / `analysis*`, `ip-tracker*`, and `deleted-wagers*`. Each slot loads the lexicographically latest matching file automatically during `runAudit` (aggregate summary written to `fantasy402_manual_exports.json`) and can be inspected offline with `securereview data f402-exports [--json] [--dir <path>]`.
+
+**Additional pure helpers:**
+
+- `auditFantasy402AccountPosture(input)` (`src/audit/fantasy402-manual.ts`) — checks agent/account config flags against all v43.0.27 pitfalls (3rd-party limit isolation, graphical-only `Hide Lines`, `Dynamic Live` risk/graded/pre-start/halftime toggles, `Reverse Limit Rule`, `Delete Bets: Anytime` / `Place Late Wagers`, and circle/house-limit bypasses).
+- `correlateFantasy402ManualExports(input)` (`src/audit/fantasy402-exports.ts`) — joins normalized §12/§13/§14/§17 exports by uppercase `customerId`, emits converging `manual_*` risk signals with tiered scores (`high`/`medium`/`watch`/`none`), and attaches deduplicated v43.0.27 remediations and pitfalls.
+- `resolveFantasy402AccessPortal(input)` (`src/audit/fantasy402-manual.ts`) — classifies a hostname or URL against the canonical `fantasy402.com` portal and the observed-but-unverified `fantasy402.net` alternate, returning `null` for unrelated/lookalike hosts.
+- **§13 Excel export caveat:** The §13 Closing Line Analysis report has **two** columns both titled `Customer` (column 1 = account ID, column 2 = website/name). `parseDelimitedRows` disambiguates repeated headers (`Customer__2`, etc.) and skips leading Excel title banners while supporting `,`, `\t`, and `;` delimiters so column 1 is never overwritten.
+
+---
+
+## 8. Portal / login entry points & host verification
+
+Portal inventory mirrored by `FANTASY402_ACCESS_PORTALS` and classified by `resolveFantasy402AccessPortal()` (`src/audit/fantasy402-manual.ts`):
+
+| Portal               | Hosts                               | Login URLs                                                                 | Classification         | Evidence & handling caution                                                                                                                                |
+| -------------------- | ----------------------------------- | -------------------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fantasy402 canonical | `fantasy402.com`, `www.fantasy402.com` | `https://fantasy402.com`, `https://www.fantasy402.com`                     | `canonical`            | Host used by the official Agent Manual / FAQ / manager URLs; search snippet shows a username/password login form.                                          |
+| Fantasy402 alternate | `fantasy402.net`, `www.fantasy402.net` | `https://fantasy402.net`, `https://www.fantasy402.net`                     | `unverified_alternate` | Observed only in a search-result login-portal snippet; not referenced by manual/manager metadata. Verify DNS/TLS/agent ownership before trusting credentials. |
+
+Both portals are HTTPS-only login entry points; lookalike hosts such as `fantasy402.com.evil.example` and userinfo tricks such as `https://fantasy402.com@evil.example` resolve to `null` and must not be treated as Fantasy402 hosts.
+
+**Scheme policy (host identity vs transport):** `resolveFantasy402AccessPortal()` classifies host identity only; `resolveFantasy402AccessPortalWithScheme()` adds advisory `inputScheme` (`https` | `http` | `protocol-relative` | `implicit`) and `isCleartext` (true for explicit `http://`). Scheme is never preserved: `http://fantasy402.com`, `http://fantasy402.net`, `//fantasy402.com`, and bare hosts still return HTTPS `loginUrl` / `loginUrls`. Non-http(s) schemes (`ftp://`, `javascript://`, `data:`, `hxxp://`) and userinfo hosts resolve to `null`. `http://fantasy402.net` is doubly suspect (`classification: 'unverified_alternate'` plus `isCleartext: true`). Consumers building login links must use the portal's `loginUrl` (https), never reconstruct it from user input.
+
+**Host parsing policy:** classification uses only the post-`@` host component; valid userinfo and ports are ignored, paths/queries are ignored, and malformed authorities return `null` without throwing. Input must be printable ASCII (outer ASCII spaces trimmed): control/tab/newline, non-ASCII/IDNA lookalikes, percent-encoded authorities, whitespace inside the host, multiple trailing dots, invalid ports (`:99999`), and suffix/substring lookalike hosts are rejected. A single trailing FQDN dot and case differences normalize to the exact portal host.

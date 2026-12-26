@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { parseRetryAfterMs, UpstreamRateLimitError } from '../core/api-rate-limit.ts';
@@ -9,6 +9,7 @@ import {
   toFiniteNumber as num,
 } from '../core/coerce.ts';
 import {
+  buildQueryParams,
   buildRemoteTlsFetchOptions,
   requireRemoteHttpUrl,
   resolveSameOriginSafeRedirect,
@@ -28,6 +29,7 @@ import {
   normalizeFantasy402IpTracker,
 } from './fantasy402-exports.ts';
 import {
+  FANTASY402_ACCESS_PORTALS,
   FANTASY402_MANUAL_METADATA,
   getFantasy402PitfallsForRemediations,
   getFantasy402RemediationForRules,
@@ -1165,11 +1167,13 @@ async function readManualExportInput(
   fileName: string | undefined,
 ): Promise<Fantasy402ExportInput | null> {
   if (!fileName) return null;
-  const file = Bun.file(join(dir, fileName));
+  const filePath = join(dir, fileName);
+  const file = Bun.file(filePath);
   if (!(await file.exists())) return null;
   try {
     if (fileName.toLowerCase().endsWith('.json')) {
       const parsed: unknown = await file.json();
+      if (parsed === null) return null;
       if (Array.isArray(parsed)) return parsed.filter(isRecord);
       if (isRecord(parsed)) {
         for (const key of ['rows', 'data', 'items', 'records']) {
@@ -1236,14 +1240,11 @@ export async function loadFantasy402ManualExports(
 export async function loadFantasy402Bundle(dir?: string): Promise<Fantasy402Bundle | null> {
   if (!dir || !existsSync(dir)) return null;
   const liveBundlePath = join(dir, 'live-bundle.json');
-  const liveBundleFile = Bun.file(liveBundlePath);
-  if (await liveBundleFile.exists()) {
-    try {
-      const parsed: unknown = await liveBundleFile.json();
-      if (isRecord(parsed)) return parsed as unknown as Fantasy402Bundle;
-    } catch {
-      // Fall through to other files.
-    }
+  const liveBundleParsed: unknown = await Bun.file(liveBundlePath)
+    .json()
+    .catch(() => null);
+  if (isRecord(liveBundleParsed)) {
+    return liveBundleParsed as unknown as Fantasy402Bundle;
   }
 
   const files = await readdir(dir).catch(() => [] as string[]);
@@ -1252,23 +1253,24 @@ export async function loadFantasy402Bundle(dir?: string): Promise<Fantasy402Bund
     .sort()
     .reverse();
   for (const name of bundleFiles) {
-    const file = Bun.file(join(dir, name));
-    if (!(await file.exists())) continue;
+    const bundleFile = Bun.file(join(dir, name));
+    if (!(await bundleFile.exists())) continue;
+    let parsed: unknown;
     try {
-      const parsed: unknown = await file.json();
-      if (isRecord(parsed)) {
-        const rec = asRecord(parsed);
-        return {
-          version: 1,
-          fetchedAt: str(rec.fetchedAt, new Date().toISOString()),
-          sourceUrl: str(rec.sourceUrl),
-          liveWagers: rec.liveWagers ? asRecord(rec.liveWagers) : parsed.wagers ? rec : null,
-          liveBets: rec.liveBets ? asRecord(rec.liveBets) : null,
-          kpis: rec.kpis ? asRecord(rec.kpis) : null,
-        };
-      }
+      parsed = await bundleFile.json();
     } catch {
-      // Try next file.
+      continue;
+    }
+    if (isRecord(parsed)) {
+      const rec = asRecord(parsed);
+      return {
+        version: 1,
+        fetchedAt: str(rec.fetchedAt, new Date().toISOString()),
+        sourceUrl: str(rec.sourceUrl),
+        liveWagers: rec.liveWagers ? asRecord(rec.liveWagers) : parsed.wagers ? rec : null,
+        liveBets: rec.liveBets ? asRecord(rec.liveBets) : null,
+        kpis: rec.kpis ? asRecord(rec.kpis) : null,
+      };
     }
   }
 
@@ -1280,7 +1282,9 @@ export async function loadFantasy402Bundle(dir?: string): Promise<Fantasy402Bund
       .sort()
       .reverse()[0];
 
-  const readJson = async (name: string | undefined): Promise<Record<string, unknown> | null> => {
+  const readOptionalJsonRecord = async (
+    name: string | undefined,
+  ): Promise<Record<string, unknown> | null> => {
     if (!name) return null;
     const file = Bun.file(join(dir, name));
     if (!(await file.exists())) return null;
@@ -1292,9 +1296,9 @@ export async function loadFantasy402Bundle(dir?: string): Promise<Fantasy402Bund
     }
   };
 
-  const liveWagers = await readJson(findLatest(['live-wagers', 'f402-live-wagers']));
-  const liveBets = await readJson(findLatest(['live-bets', 'f402-live-bets']));
-  const kpis = await readJson(findLatest(['kpis', 'f402-kpis']));
+  const liveWagers = await readOptionalJsonRecord(findLatest(['live-wagers', 'f402-live-wagers']));
+  const liveBets = await readOptionalJsonRecord(findLatest(['live-bets', 'f402-live-bets']));
+  const kpis = await readOptionalJsonRecord(findLatest(['kpis', 'f402-kpis']));
   if (!liveWagers && !liveBets && !kpis) return null;
   return {
     version: 1,
@@ -1506,8 +1510,8 @@ export async function fetchFantasy402Bundle(
   let kpis: Record<string, unknown>;
   try {
     ({ liveWagers, liveBets, kpis } = await Promise.allKeyed({
-      liveWagers: getJson(`/api/live-wagers?source=${source}`),
-      liveBets: getJson(`/api/live-bets?source=${source}`),
+      liveWagers: getJson(`/api/live-wagers?${buildQueryParams({ source })}`),
+      liveBets: getJson(`/api/live-bets?${buildQueryParams({ source })}`),
       kpis: getJson('/api/kpis'),
     }));
   } catch (err) {
@@ -1528,9 +1532,7 @@ export async function fetchFantasy402Bundle(
 export async function saveFantasy402Bundle(dir: string, bundle: Fantasy402Bundle): Promise<string> {
   await mkdir(dir, { recursive: true });
   const target = join(dir, 'live-bundle.json');
-  const tmp = join(dir, `live-bundle.${process.pid}.${Date.now()}.tmp`);
-  await writeFile(tmp, JSON.stringify(bundle), 'utf8');
-  await rename(tmp, target);
+  await writeTextAtomic(target, JSON.stringify(bundle));
   return target;
 }
 
@@ -1583,6 +1585,13 @@ ${remediations
             : ''
         }</div>`
       : '';
+  const alternatePortalHosts = FANTASY402_ACCESS_PORTALS.filter(
+    (portal) => portal.classification === 'unverified_alternate',
+  ).map((portal) => portal.hosts[0] ?? portal.id);
+  const alternatePortalNotice =
+    alternatePortalHosts.length > 0
+      ? `<div class="muted">Unverified alternate login host observed outside official metadata: ${escHtml(alternatePortalHosts.join(', '))} - verify ownership before entering credentials.</div>`
+      : '';
   const manualExportItems: string[] = [];
   if (report.manualExports) {
     const me = report.manualExports;
@@ -1629,7 +1638,8 @@ table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;p
 a{color:#60a5fa;text-decoration:none}code{color:#e5e7eb}
 </style></head><body>
 <h1>🔵 Fantasy402 Domain &amp; Cross-Domain Audit</h1>
-<div class="muted">Observed: ${escHtml(s.asOf || 'n/a')} · Source: <code>${escHtml(s.source || 'local')}</code> · <a href="${AUDIT_DOMAINS.fantasy402.managerToolsUrl}">Open fantasy402.com Manager ↗</a> · <a href="${FANTASY402_MANUAL_METADATA.manualUrl}">Agent Manual v${FANTASY402_MANUAL_METADATA.softwareVersion} (PDF) ↗</a></div>
+<div class="muted">Observed: ${escHtml(s.asOf || 'n/a')} · Source: <code>${escHtml(s.source || 'local')}</code> · <a href="${AUDIT_DOMAINS.fantasy402.managerToolsUrl}">Open fantasy402.com Manager ↗</a> · <a href="${FANTASY402_MANUAL_METADATA.loginUrl}">Agent Login</a> - <a href="${FANTASY402_MANUAL_METADATA.manualUrl}">Agent Manual v${FANTASY402_MANUAL_METADATA.softwareVersion} (PDF) ↗</a></div>
+${alternatePortalNotice}
 <div class="grid" style="margin-top:14px">
   <div class="card"><div class="muted">Counted Open Risk</div><div class="kpi">${moneyText(s.openRisk)}</div><div class="muted">${s.countedWagers} counted wagers / ${s.wagers} total</div></div>
   <div class="card"><div class="muted">Customers / Agents</div><div class="kpi">${s.customers} / ${s.agents}</div><div class="muted">Active in snapshot</div></div>
