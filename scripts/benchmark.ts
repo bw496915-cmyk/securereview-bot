@@ -22,6 +22,7 @@ import type {
   ReportingMetadata,
 } from '../src/audit/types.ts';
 import { buildAuditExportBundle } from '../src/bot/export-bundle.ts';
+import { queryWinners } from '../src/tools/winners.ts';
 
 export interface BenchResults {
   storeLoadMs: number;
@@ -32,10 +33,11 @@ export interface BenchResults {
   policySimMs: number;
   zipBundleMs: number;
   replayAndPredictionMs: number;
+  winnersInMemoryP50Ms: number;
   peakRssMb: number;
 }
 
-export type MetricKey = Exclude<keyof BenchResults, 'peakRssMb'>;
+export type MetricKey = Exclude<keyof BenchResults, 'peakRssMb' | 'winnersInMemoryP50Ms'>;
 
 export const GATED_METRICS: readonly MetricKey[] = [
   'storeLoadMs',
@@ -171,6 +173,62 @@ export async function buildBenchStoreDir(): Promise<{ dir: string; legs: Profile
         String(i % 100),
         i % 100 >= 50 ? 'high' : i % 100 >= 25 ? 'medium' : 'watch',
       ]),
+    ),
+  );
+  const wDomains = ['gslive', 'gsbuilder', 'fantasy402'] as const;
+  const wDimensions = ['domain', 'channel', 'subSport', 'marketId', 'subSport_betType'] as const;
+  const wChannels = ['live', 'pregame', 'sgp', 'internet', 'gslive|in'] as const;
+  const wSports = ['NBA', 'NFL', 'NCAAB', 'MLB', 'NHL'] as const;
+  const wBetTypes = ['straight', 'parlay', 'sgp'] as const;
+  const winnerRows: string[][] = [];
+  for (let i = 0; i < 1500; i++) {
+    const dom = wDomains[i % wDomains.length]!;
+    const dim = wDimensions[i % wDimensions.length]!;
+    const ch = wChannels[i % wChannels.length]!;
+    const sport = wSports[(i * 3) % wSports.length]!;
+    const bt = wBetTypes[i % wBetTypes.length]!;
+    const mkt = 'M' + (10 + (i % 40));
+    const openOnly = dom === 'fantasy402';
+    const risk = 1000 + (i % 50) * 250;
+    const net = openOnly ? '' : String(((i * 97) % 9000) - 4000);
+    const openRisk = openOnly ? String(risk) : i % 7 === 0 ? String(Math.round(risk * 0.2)) : '';
+    winnerRows.push([
+      dim,
+      dom,
+      `${dom}|${ch}|${sport}|${mkt}|${i}`,
+      ch,
+      bt,
+      sport,
+      mkt,
+      openOnly ? 'open_liability' : 'settled',
+      String(5 + (i % 200)),
+      net,
+      String(risk),
+      openRisk,
+      openOnly ? '' : (0.35 + (i % 35) * 0.01).toFixed(3),
+      openOnly ? '' : (((i % 25) - 12) * 1.1).toFixed(2),
+    ]);
+  }
+  await writeFile(
+    join(dir, 'winner_breakdowns.csv'),
+    csvOf(
+      [
+        'dimension',
+        'domain',
+        'sliceKey',
+        'channel',
+        'betType',
+        'subSport',
+        'marketId',
+        'metricScope',
+        'count',
+        'playerNetUsd',
+        'riskUsd',
+        'openRiskUsd',
+        'winRate',
+        'bookHoldPct',
+      ],
+      winnerRows,
     ),
   );
   await writeFile(
@@ -399,6 +457,19 @@ export async function runBenchmarks(): Promise<BenchResults> {
       return predicted.backtestSummary.auc;
     }, 7);
 
+    const winnersQueryInput = {
+      dimension: 'channel',
+      domain: 'gslive',
+      sortBy: 'playerNetUsd',
+      sortOrder: 'desc',
+      minCount: 10,
+      limit: 25,
+    };
+    const winnersInMemoryP50Ms = await benchMedian(
+      () => queryWinners(store, winnersQueryInput),
+      15,
+    );
+
     return {
       storeLoadMs,
       sliceNetUsdP50Ms,
@@ -408,6 +479,7 @@ export async function runBenchmarks(): Promise<BenchResults> {
       policySimMs,
       zipBundleMs,
       replayAndPredictionMs,
+      winnersInMemoryP50Ms,
       peakRssMb: Math.round(process.memoryUsage().rss / (1024 * 1024)),
     };
   } finally {
@@ -472,6 +544,9 @@ if (import.meta.main) {
     );
   }
   console.log(`Peak RSS (informational): ${results.peakRssMb} MB`);
+  console.log(
+    `Winners query (informational, 1500 rows): inMemory=${results.winnersInMemoryP50Ms} ms`,
+  );
 
   if ((args.has('--check') || args.has('--ci')) && failed) {
     console.error('Benchmark budget exceeded (regression detected).');

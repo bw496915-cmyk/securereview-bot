@@ -622,24 +622,47 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
   }
 
   console.log('Watching ' + options.dataDir + ' for bet exports. Press Ctrl+C to stop.');
+  const watchAbort = new AbortController();
+  const stopWatch = (): void => {
+    watchAbort.abort();
+  };
+  process.on('SIGINT', stopWatch);
+  process.on('SIGTERM', stopWatch);
   let lastFingerprint = '';
-  for (;;) {
-    let fingerprint = '';
-    try {
-      fingerprint = await fingerprintInputFiles(options.dataDir);
-    } catch (error) {
-      console.error('Watcher could not read data directory: ' + String(error));
-    }
-    if (fingerprint && fingerprint !== lastFingerprint) {
-      lastFingerprint = fingerprint;
+  try {
+    while (!watchAbort.signal.aborted) {
+      let fingerprint = '';
       try {
-        await snapshotPreviousRunSummary(options.outDir);
-        logSummary(await runAudit(options));
+        fingerprint = await fingerprintInputFiles(options.dataDir);
       } catch (error) {
-        console.error('Audit failed: ' + String(error));
+        console.error('Watcher could not read data directory: ' + String(error));
       }
+      if (fingerprint && fingerprint !== lastFingerprint) {
+        lastFingerprint = fingerprint;
+        try {
+          await snapshotPreviousRunSummary(options.outDir);
+          logSummary(await runAudit(options));
+        } catch (error) {
+          console.error('Audit failed: ' + String(error));
+        }
+      }
+      if (watchAbort.signal.aborted) break;
+      await new Promise<void>((resolveSleep) => {
+        const timer = setTimeout(resolveSleep, 15_000);
+        watchAbort.signal.addEventListener(
+          'abort',
+          () => {
+            clearTimeout(timer);
+            resolveSleep();
+          },
+          { once: true },
+        );
+      });
     }
-    await Bun.sleep(15_000);
+    return 0;
+  } finally {
+    process.off('SIGINT', stopWatch);
+    process.off('SIGTERM', stopWatch);
   }
 }
 

@@ -3,18 +3,15 @@ import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
 
 import { AUDIT_TOOL_DEFINITIONS } from '../audit/audit-tool-definitions.ts';
-import { callAuditTool } from '../audit/audit-tools.ts';
 import {
   CUSTOMER_AUDIT_SUMMARY_FILENAME,
   LEGACY_CUSTOMER_AUDIT_SUMMARY_FILENAME,
 } from '../audit/customer-audit.ts';
-import {
-  buildManagerToolsContractReport,
-  type ManagerToolsContractTopic,
-} from '../audit/manager-tools-contract.ts';
-import { routeBotMessage } from '../bot/audit-handlers.ts';
-import { type AuditBotStore, loadAuditBotStore } from '../bot/store.ts';
+import type { ManagerToolsContractTopic } from '../audit/manager-tools-contract.ts';
+import type { AuditBotStore } from '../bot/store.ts';
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
+import { validateAuditToolCall } from '../tools/validate-call.ts';
+import { loadWinnersFromOutDir, queryWinners } from '../tools/winners.ts';
 import type { McpEnv } from './types.ts';
 
 export const AUDIT_MCP_SERVER_INFO = {
@@ -234,9 +231,15 @@ export function createAuditMcpRequestHandler(options: AuditMcpServerOptions = {}
   let cachedFingerprint: string | null = null;
   let inFlight: Promise<AuditBotStore> | null = null;
 
-  const loader = options.loadStore ?? loadAuditBotStore;
+  const loader =
+    options.loadStore ??
+    (async (dir: string) => {
+      const { loadAuditBotStore } = await import('../bot/store.ts');
+      return loadAuditBotStore(dir);
+    });
   const getFingerprint =
     options.fingerprintStore ?? (options.loadStore ? null : defaultStoreFingerprint);
+
   const resolveStore = async (): Promise<AuditBotStore> => {
     if (options.getStore) return options.getStore();
     if (cachedStore && now() - cachedAt < storeTtlMs) return cachedStore;
@@ -312,6 +315,8 @@ export function createAuditMcpRequestHandler(options: AuditMcpServerOptions = {}
         if (!topic) {
           return errorResponse(id, -32602, `Unknown resource: ${uri || '(missing uri)'}`);
         }
+        const { buildManagerToolsContractReport } =
+          await import('../audit/manager-tools-contract.ts');
         const report = buildManagerToolsContractReport({ topic });
         return okResponse(id, {
           contents: [
@@ -332,8 +337,21 @@ export function createAuditMcpRequestHandler(options: AuditMcpServerOptions = {}
           return okResponse(id, toolTextResult('Tool arguments must be a JSON object.', true));
         }
         try {
-          const store = await resolveStore();
-          const result = await callAuditTool(name, rawArgs ?? {}, {
+          const toolArgs = rawArgs ?? {};
+          // Fast path: cold `winners` reads only winner_breakdowns.{csv,summary.json} and skips
+          // loading the full 64-file AuditBotStore or importing the audit-tools monolith.
+          if (name === 'winners' && !options.getStore && !options.loadStore && !cachedStore) {
+            const input = validateAuditToolCall(name, toolArgs, env);
+            const slice = await loadWinnersFromOutDir(outDir);
+            const result = queryWinners(slice, input);
+            return okResponse(id, toolTextResult(JSON.stringify(result, null, 2), false, result));
+          }
+          const [store, { callAuditTool }, { routeBotMessage }] = await Promise.all([
+            resolveStore(),
+            import('../audit/audit-tools.ts'),
+            import('../bot/audit-handlers.ts'),
+          ]);
+          const result = await callAuditTool(name, toolArgs, {
             store,
             mcpEnv: env,
             fetch: options.fetch,

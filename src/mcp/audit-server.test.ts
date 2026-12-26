@@ -470,4 +470,130 @@ describe('MCP stdio transport and real child process', () => {
       client.close();
     }
   }, 30_000);
+
+  test('audit-mcp-server.ts drains piped initialize + winners call before exiting on stdin EOF', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'audit-mcp-eof-'));
+    tempDirs.push(dir);
+    await writeFile(
+      join(dir, 'winner_breakdowns_summary.json'),
+      JSON.stringify({ windowText: 'test window', domainCards: [] }),
+      'utf8',
+    );
+    await writeFile(
+      join(dir, 'winner_breakdowns.csv'),
+      [
+        'dimension,domain,sliceKey,channel,betType,subSport,marketId,metricScope,count,playerNetUsd,riskUsd,openRiskUsd,winRate,bookHoldPct',
+        'subSport,gslive,NBA,live,straight,NBA,,settled,25,1250,5000,0,0.56,-25',
+      ].join('\n') + '\n',
+      'utf8',
+    );
+
+    const payload =
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: { protocolVersion: '2025-11-25' },
+      }) +
+      '\n' +
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: 'winners', arguments: { domain: 'gslive', dimension: 'subSport' } },
+      }) +
+      '\n';
+
+    const proc = Bun.spawn(
+      [process.execPath, join(import.meta.dir, '..', '..', 'audit-mcp-server.ts')],
+      {
+        stdin: new Blob([payload]),
+        stdout: 'pipe',
+        stderr: 'pipe',
+        windowsHide: true,
+        env: { ...process.env, AUDIT_OUT_DIR: dir },
+      },
+    );
+    const [stdout, stderr, exitCode] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    expect(exitCode, stderr).toBe(0);
+    const lines = stdout
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) => JSON.parse(l) as { id?: number; result?: Record<string, unknown> });
+    expect(lines).toHaveLength(2);
+    expect(lines[0]?.id).toBe(1);
+    expect(lines[1]?.id).toBe(2);
+    expect(lines[1]?.result?.isError).toBeFalsy();
+    const structured = lines[1]?.result?.structuredContent as {
+      totalMatched: number;
+      rows: Array<{ sliceKey: string }>;
+    };
+    expect(structured.totalMatched).toBe(1);
+    expect(structured.rows[0]?.sliceKey).toBe('NBA');
+  }, 30_000);
+
+  test('winners cold fast path matches full callAuditTool path across valid, edge-case, and malformed inputs', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'audit-mcp-winners-parity-'));
+    tempDirs.push(dir);
+    await writeFile(
+      join(dir, 'winner_breakdowns_summary.json'),
+      JSON.stringify({
+        windowText: 'parity window',
+        domainCards: [{ domain: 'gslive', label: 'LinePros Live' }],
+        subSportComparison: [{ subSport: 'NBA' }],
+        basisNotes: ['basis note'],
+        sourceWarnings: ['sample warning'],
+      }),
+      'utf8',
+    );
+    await writeFile(
+      join(dir, 'winner_breakdowns.csv'),
+      [
+        'dimension,domain,sliceKey,channel,betType,subSport,marketId,metricScope,unitBasis,count,wins,losses,winRate,riskUsd,playerNetUsd,bookHoldPct,openTickets,openRiskUsd,openToWinUsd,evSumUsd,distinctTickets,customers,sampleFlag',
+        'subSport,gslive,NBA,live,straight,NBA,5,settled,tickets,40,22,18,0.55,10000,1200,-12,0,0,0,300,40,12,ok',
+        'subSport,gslive,NFL,live,parlay,NFL,6,settled,tickets,10,4,6,0.4,5000,-800,16,0,0,0,-100,10,5,low',
+        'channel,gsbuilder,sgp,sgp,sgp,NBA,7,settled,legs,25,10,15,0.4,4000,,,-1,0,0,0,25,9,ok',
+        'domain,fantasy402,fantasy402,internet,straight,MLB,8,open_liability,wagers,15,,,,0,,0,15,7500,9000,0,15,7,open',
+      ].join('\n') + '\n',
+      'utf8',
+    );
+
+    const loadedStore = await loadAuditBotStore(dir);
+    const fastHandler = createAuditMcpRequestHandler({ outDir: dir, env: {} });
+    const fullHandler = createAuditMcpRequestHandler({ getStore: () => loadedStore, env: {} });
+
+    const cases: Array<{ label: string; args: unknown }> = [
+      { label: 'default args', args: {} },
+      {
+        label: 'filtered gslive subSport',
+        args: { domain: 'gslive', dimension: 'subSport', limit: 20 },
+      },
+      { label: 'empty domain', args: { domain: '' } },
+      { label: 'all domains', args: { domain: 'all' } },
+      { label: 'f402 alias', args: { domain: 'f402' } },
+      { label: 'invalid / host-smuggling domain', args: { domain: 'evilbookdeskops.com' } },
+      { label: 'wrong-type limit', args: { limit: 'not-a-number' } },
+      { label: 'out-of-range limit 0', args: { limit: 0 } },
+      { label: 'null sortBy', args: { sortBy: null } },
+      { label: 'bogus sortBy', args: { sortBy: 'bogus' } },
+      { label: 'bogus sortOrder', args: { sortOrder: 'bogus' } },
+      { label: 'negative minCount', args: { minCount: -1 } },
+      { label: 'unknown arg', args: { bogus: 1 } },
+      { label: 'string arguments', args: 'raw-string' },
+      { label: 'array arguments', args: ['a', 'b'] },
+    ];
+
+    for (let i = 0; i < cases.length; i += 1) {
+      const tc = cases[i]!;
+      const req = rpc(100 + i, 'tools/call', { name: 'winners', arguments: tc.args });
+      const fastRes = await fastHandler.handleMessage(req);
+      const fullRes = await fullHandler.handleMessage(req);
+      expect(fastRes, tc.label).toEqual(fullRes);
+    }
+  });
 });

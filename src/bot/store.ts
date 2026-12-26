@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
@@ -30,62 +30,10 @@ import {
   type WinnerBreakdownSummary,
 } from '../audit/winner-breakdowns.ts';
 import { isPlainRecord } from '../core/coerce.ts';
+import { type CsvRecord, parseCsvRecords } from '../core/csv.ts';
 import type { ConnectionAuditReport } from '../mcp/cloudflare-audit.ts';
 
-export type CsvRecord = Record<string, string>;
-
-export function parseCsvRecords(text: string): CsvRecord[] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let field = '';
-  let inQuotes = false;
-
-  for (let i = 0; i < text.length; i += 1) {
-    const ch = text[i]!;
-    if (inQuotes) {
-      if (ch === '"' && text[i + 1] === '"') {
-        field += '"';
-        i += 1;
-      } else if (ch === '"') {
-        inQuotes = false;
-      } else {
-        field += ch;
-      }
-      continue;
-    }
-    if (ch === '"') {
-      inQuotes = true;
-    } else if (ch === ',') {
-      row.push(field);
-      field = '';
-    } else if (ch === '\r') {
-      continue;
-    } else if (ch === '\n') {
-      row.push(field);
-      field = '';
-      if (row.some((cell) => cell !== '')) rows.push(row);
-      row = [];
-    } else {
-      field += ch;
-    }
-  }
-  if (field !== '' || row.length > 0) {
-    row.push(field);
-    if (row.some((cell) => cell !== '')) rows.push(row);
-  }
-  if (rows.length < 2) return [];
-  const header = rows[0]!.map((h) => h.replace(/^\uFEFF/, '').trim());
-  const out: CsvRecord[] = [];
-  for (let r = 1; r < rows.length; r += 1) {
-    const cols = rows[r]!;
-    const obj: CsvRecord = {};
-    for (let c = 0; c < header.length; c += 1) {
-      obj[header[c]!] = cols[c] ?? '';
-    }
-    out.push(obj);
-  }
-  return out;
-}
+export { type CsvRecord, parseCsvRecords } from '../core/csv.ts';
 
 async function readCsvIfExists(path: string): Promise<CsvRecord[]> {
   const file = Bun.file(path);
@@ -244,9 +192,33 @@ export function applyProfilingHarvestCache(
   store.profilingDataset = undefined;
 }
 
+export function hasStoreProfilingLegs(store: AuditBotStore): boolean {
+  return (store.profileLegs?.length ?? 0) > 0 || Boolean(store.profilingLegsPath);
+}
+
+export function ensureStoreProfileLegsLoaded(store: AuditBotStore): ProfileLeg[] {
+  if (store.profileLegs !== undefined) return store.profileLegs;
+  const path = store.profilingLegsPath;
+  if (!path) {
+    store.profileLegs = [];
+    return store.profileLegs;
+  }
+  try {
+    const parsed = JSON.parse(readFileSync(path, 'utf8')) as CachedLegsEnvelope | null;
+    store.profileLegs = Array.isArray(parsed?.legs) ? parsed.legs : [];
+    store.profilingPipelineClvByBetId = new Map<string, number>(
+      Array.isArray(parsed?.pipelineClvEntries) ? parsed.pipelineClvEntries : [],
+    );
+  } catch {
+    store.profileLegs = [];
+    store.profilingPipelineClvByBetId = new Map<string, number>();
+  }
+  return store.profileLegs;
+}
+
 export function getOrBuildStoreProfilingDataset(store: AuditBotStore): ProfilingDataset | null {
   if (store.profilingDataset) return store.profilingDataset;
-  const legs = store.profileLegs ?? [];
+  const legs = ensureStoreProfileLegsLoaded(store);
   if (legs.length === 0) return null;
   const patternRows: Array<Record<string, unknown>> = [];
   for (const r of store.customerAuditRows) {
@@ -413,6 +385,7 @@ export interface AuditBotStore {
   playerProfileById?: Map<string, CsvRecord>;
   sliceBreakdownRows?: CsvRecord[];
   profileLegs?: ProfileLeg[];
+  profilingLegsPath?: string;
   profilingPipelineClvByBetId?: Map<string, number>;
   customerProfilesHarvest?: HarvestProfile[];
   profilingDataset?: ProfilingDataset;
@@ -551,7 +524,6 @@ export async function loadAuditBotStore(outDir: string): Promise<AuditBotStore> 
     profilingSummary,
     playerProfiles,
     sliceBreakdownRows,
-    profilingLegsRaw,
     customerProfilesHarvestRaw,
     gsLinkage,
   } = await Promise.allKeyed({
@@ -659,10 +631,6 @@ export async function loadAuditBotStore(outDir: string): Promise<AuditBotStore> 
     ),
     playerProfiles: readCsvIfExists(join(outDir, 'player_profiles.csv')),
     sliceBreakdownRows: readCsvIfExists(join(outDir, 'slice_breakdowns.csv')),
-    profilingLegsRaw: readJsonOrFallback<CachedLegsEnvelope | null>(
-      join(outDir, 'profiling_legs.json'),
-      null,
-    ),
     customerProfilesHarvestRaw: readFirstJsonOrFallback<CustomerProfilesHarvestCacheFile | null>(
       [
         join(outDir, 'customer-profiles-harvest.json'),
@@ -673,12 +641,8 @@ export async function loadAuditBotStore(outDir: string): Promise<AuditBotStore> 
     gsLinkage: readCsvIfExists(join(outDir, 'account_linkage.csv')),
   });
   const customerAuditSummary = customerAuditSummaryRaw;
-  const profileLegs: ProfileLeg[] = Array.isArray(profilingLegsRaw?.legs)
-    ? profilingLegsRaw.legs
-    : [];
-  const profilingPipelineClvByBetId = new Map<string, number>(
-    Array.isArray(profilingLegsRaw?.pipelineClvEntries) ? profilingLegsRaw.pipelineClvEntries : [],
-  );
+  const candidateLegsPath = join(outDir, 'profiling_legs.json');
+  const profilingLegsPath = existsSync(candidateLegsPath) ? candidateLegsPath : undefined;
   const customerProfilesHarvest: HarvestProfile[] = Array.isArray(customerProfilesHarvestRaw?.rows)
     ? customerProfilesHarvestRaw.rows
     : [];
@@ -794,8 +758,7 @@ export async function loadAuditBotStore(outDir: string): Promise<AuditBotStore> 
     playerProfiles,
     playerProfileById,
     sliceBreakdownRows,
-    profileLegs,
-    profilingPipelineClvByBetId,
+    profilingLegsPath,
     customerProfilesHarvest,
     linkageSummary,
     settlementSummary,

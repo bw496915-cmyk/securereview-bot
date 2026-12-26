@@ -60,7 +60,7 @@ import {
 } from './group-qa.ts';
 import { mcpStatusResponse } from './mcp-commands.ts';
 import { buildCustomerFlagBreakdown, describeGsSignal } from './player-explainer.ts';
-import type { AuditBotStore, CsvRecord } from './store.ts';
+import { type AuditBotStore, type CsvRecord, hasStoreProfilingLegs } from './store.ts';
 
 export type {
   BotDocument,
@@ -996,7 +996,7 @@ function handlePlayer(
   }
   if (actionRow1.length) keyboard.push(actionRow1);
   keyboard.push(actionRow2);
-  if (store.playerProfileById?.has(q) || (store.profileLegs?.length ?? 0) > 0) {
+  if (store.playerProfileById?.has(q) || hasStoreProfilingLegs(store)) {
     keyboard.push([
       {
         text: '📐 Canonical Sibling & Period/Market Slices',

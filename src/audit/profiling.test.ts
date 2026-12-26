@@ -5,7 +5,11 @@ import { join } from 'node:path';
 
 import { routeBotCallback, routeBotMessage } from '../bot/audit-handlers.ts';
 import { classifyAuditQuestion } from '../bot/group-qa.ts';
-import { getOrBuildStoreProfilingDataset, loadAuditBotStore } from '../bot/store.ts';
+import {
+  getOrBuildStoreProfilingDataset,
+  hasStoreProfilingLegs,
+  loadAuditBotStore,
+} from '../bot/store.ts';
 import { createMiniAppFetchHandler } from '../bot/webapp.ts';
 import { callAuditTool } from './audit-tools.ts';
 import { asPlayerId, asScore0To100, deriveAuditWindowSec, toCanonicalStem } from './branded.ts';
@@ -512,7 +516,10 @@ describe('canonical profiling data, 19-dim slices, and cross-domain integration'
       );
 
       const store = await loadAuditBotStore(dir);
+      expect(store.profileLegs).toBeUndefined();
+      expect(hasStoreProfilingLegs(store)).toBe(true);
       const hydrated = getOrBuildStoreProfilingDataset(store);
+      expect(store.profileLegs?.length).toBeGreaterThan(0);
       expect(hydrated).not.toBeNull();
       expect(hydrated?.customerClv.byId.get('SHARP77_0')).toBe(155);
 

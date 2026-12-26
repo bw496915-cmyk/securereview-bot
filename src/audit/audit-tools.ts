@@ -17,10 +17,6 @@ import {
   readAllStoredManagerToolsSessions,
 } from '../mcp/manager-tools-session.ts';
 import type { McpEnv } from '../mcp/types.ts';
-import {
-  assertLiveNetworkAllowed,
-  isLiveNetworkAllowedForContext,
-} from '../tools/live-network-policy.ts';
 import { dispatchExtractedAuditTool } from '../tools/registry.ts';
 import {
   isPlainObject,
@@ -35,15 +31,13 @@ import {
   toolPolicy,
 } from '../tools/shared.ts';
 import { type AuditToolContext, AuditToolInputError, type BotRouterFn } from '../tools/types.ts';
-import { AUDIT_TOOL_DEFINITIONS, getAuditToolDefinition } from './audit-tool-definitions.ts';
+import { validateAuditToolCall } from '../tools/validate-call.ts';
+import { mapWinnerRow, queryWinners } from '../tools/winners.ts';
+import { AUDIT_TOOL_DEFINITIONS } from './audit-tool-definitions.ts';
 import { parseCodebaseInsightsOptions, queryCodebaseInsights } from './codebase-insights.ts';
 import { CUSTOMER_RULE_INFO } from './customer-audit.ts';
 import { buildDataCompletenessAudit } from './data-completeness.ts';
-import {
-  AUDIT_DOMAIN_ADAPTER_LIST,
-  getDomainAdapterByCommand,
-  normalizeAuditDomain,
-} from './domains.ts';
+import { AUDIT_DOMAIN_ADAPTER_LIST, getDomainAdapterByCommand } from './domains.ts';
 import {
   buildFantasy402ManualSummary,
   getFantasy402RemediationForRules,
@@ -90,6 +84,7 @@ export {
   type WagerIssuesQuery,
   type WagerIssuesResult,
 } from '../tools/wager-issues.ts';
+export { queryWinners } from '../tools/winners.ts';
 
 function mapCustomerRow(r: CsvRecord): Record<string, unknown> {
   return {
@@ -267,127 +262,6 @@ export function queryCustomerBase(
     customers: matched
       .slice(0, limit)
       .map((r) => ({ ...mapCustomerRow(r), baselineTier: str(r.tier), policyTier: effTier(r) })),
-  };
-}
-
-function mapWinnerRow(r: CsvRecord): Record<string, unknown> {
-  return {
-    dimension: str(r.dimension),
-    domain: str(r.domain),
-    sliceKey: str(r.sliceKey),
-    marketLabel: str(r.marketLabel),
-    channel: str(r.channel),
-    betType: str(r.betType),
-    subSport: str(r.subSport),
-    marketId: str(r.marketId),
-    metricScope: str(r.metricScope),
-    unitBasis: str(r.unitBasis),
-    count: num(r.count),
-    wins: numOrNull(r.wins),
-    losses: numOrNull(r.losses),
-    winRate: numOrNull(r.winRate),
-    riskUsd: numOrNull(r.riskUsd),
-    playerNetUsd: numOrNull(r.playerNetUsd),
-    bookHoldPct: numOrNull(r.bookHoldPct),
-    openTickets: num(r.openTickets),
-    openRiskUsd: num(r.openRiskUsd),
-    openToWinUsd: num(r.openToWinUsd),
-    evSumUsd: numOrNull(r.evSumUsd),
-    distinctTickets: num(r.distinctTickets),
-    customers: num(r.customers),
-    sampleFlag: str(r.sampleFlag),
-  };
-}
-
-export function queryWinners(
-  store: AuditBotStore,
-  input: Record<string, unknown> = {},
-): Record<string, unknown> {
-  const dimensions = [
-    'domain',
-    'channel',
-    'betType',
-    'subSport',
-    'marketId',
-    'subSport_betType',
-    'channel_betType',
-    'channel_subSport',
-    'subSport_marketId',
-  ];
-  const dimension = optEnum(input, 'dimension', dimensions, '');
-  const rawDomain = optStr(input, 'domain', 30)?.toLowerCase();
-  const domain = rawDomain && rawDomain !== 'all' ? (normalizeAuditDomain(rawDomain) ?? '') : '';
-  if (rawDomain && rawDomain !== 'all' && !domain) {
-    throw new AuditToolInputError('"domain" must be gslive, gsbuilder, fantasy402 or all');
-  }
-  const channel = optStr(input, 'channel', 80)?.toLowerCase();
-  const betType = optStr(input, 'betType', 60)?.toLowerCase();
-  const subSport = optStr(input, 'subSport', 60)?.toLowerCase();
-  const marketId = optStr(input, 'marketId', 40);
-  const sortBy = optEnum(
-    input,
-    'sortBy',
-    ['playerNetUsd', 'winRate', 'bookHoldPct', 'count', 'riskUsd', 'openRiskUsd'],
-    'playerNetUsd',
-  );
-  const sortOrder = optEnum(input, 'sortOrder', ['desc', 'asc'], 'desc');
-  const { policy } = toolPolicy(input);
-  const minCount = optNum(input, 'minCount', 0, 1_000_000_000, policy.winnerMinCount) ?? 0;
-  const limit = optInt(input, 'limit', 1, 200, 25);
-
-  const filtered = store.winnerBreakdownRows.filter((r) => {
-    if (dimension && str(r.dimension) !== dimension) return false;
-    if (domain && str(r.domain) !== domain) return false;
-    if (
-      channel &&
-      !(
-        str(r.channel).toLowerCase().includes(channel) ||
-        str(r.sliceKey).toLowerCase().includes(channel)
-      )
-    ) {
-      return false;
-    }
-    if (betType && !str(r.betType).toLowerCase().includes(betType)) return false;
-    if (subSport && !str(r.subSport).toLowerCase().includes(subSport)) return false;
-    if (marketId && str(r.marketId) !== marketId && str(r.sliceKey) !== marketId) return false;
-    if (num(r.count) < minCount) return false;
-    return true;
-  });
-
-  const sign = sortOrder === 'desc' ? -1 : 1;
-  const metricVal = (r: CsvRecord): number => {
-    const n = numOrNull(r[sortBy]);
-    if (n === null) return sortOrder === 'desc' ? -Number.MAX_VALUE : Number.MAX_VALUE;
-    return n;
-  };
-  const sorted = [...filtered].sort((a, b) => {
-    const diff = (metricVal(a) - metricVal(b)) * sign;
-    return diff !== 0 ? diff : str(a.sliceKey).localeCompare(str(b.sliceKey));
-  });
-
-  const s = store.winnerBreakdownSummary;
-  return {
-    filters: {
-      dimension: dimension || null,
-      domain: domain || null,
-      channel: channel ?? null,
-      betType: betType ?? null,
-      subSport: subSport ?? null,
-      marketId: marketId ?? null,
-      sortBy,
-      sortOrder,
-      minCount,
-      limit,
-    },
-    totalMatched: sorted.length,
-    returned: Math.min(limit, sorted.length),
-    policy: { profile: policy.id, winnerMinCount: policy.winnerMinCount },
-    windowText: s?.windowText ?? null,
-    domainCards: s?.domainCards ?? [],
-    subSportComparison: s?.subSportComparison ?? [],
-    basisNotes: s?.basisNotes ?? [],
-    sourceWarnings: s?.sourceWarnings ?? [],
-    rows: sorted.slice(0, limit).map(mapWinnerRow),
   };
 }
 
@@ -1609,39 +1483,7 @@ export async function callAuditTool(
   args: Record<string, unknown> | undefined,
   ctx: AuditToolContext,
 ): Promise<unknown> {
-  const definition = getAuditToolDefinition(name);
-  if (!definition) {
-    throw new AuditToolInputError(
-      `Unknown audit tool "${name}". Available tools: ${AUDIT_TOOL_DEFINITIONS.map((t) => t.name).join(', ')}`,
-    );
-  }
-  const input: Record<string, unknown> = args === undefined ? {} : args;
-  if (!isPlainObject(input)) {
-    throw new AuditToolInputError('"arguments" must be a JSON object');
-  }
-  const schemaProps = isPlainObject(definition.inputSchema.properties)
-    ? definition.inputSchema.properties
-    : {};
-  const unknownKeys = Object.keys(input).filter((key) => !(key in schemaProps));
-  if (unknownKeys.length > 0) {
-    throw new AuditToolInputError(
-      `Unknown argument(s) for ${name}: ${unknownKeys.join(', ')}. Allowed: ${Object.keys(schemaProps).join(', ') || '(none)'}`,
-    );
-  }
-  const schemaRequired = Array.isArray(definition.inputSchema.required)
-    ? (definition.inputSchema.required as unknown[]).filter(
-        (key): key is string => typeof key === 'string',
-      )
-    : [];
-  const missingKeys = schemaRequired.filter((key) => input[key] === undefined);
-  if (missingKeys.length > 0) {
-    throw new AuditToolInputError(
-      `Missing required argument(s) for ${name}: ${missingKeys.join(', ')}`,
-    );
-  }
-  // Live probes/session checks are explicit (`live: true` / action check|probe|live_meta)
-  // and can be disabled with AUDIT_TOOLS_LIVE_NETWORK=off for offline contexts.
-  assertLiveNetworkAllowed(name, input, isLiveNetworkAllowedForContext(ctx.mcpEnv));
+  const input = validateAuditToolCall(name, args, ctx.mcpEnv);
 
   const extracted = await dispatchExtractedAuditTool(name, ctx, input);
   if (extracted.handled) return extracted.value;

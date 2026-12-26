@@ -128,7 +128,12 @@ import {
 } from './report-files.ts';
 import { createServerErrorResponse } from './server-error.ts';
 import statusPage from './status-page.html';
-import { applyConnectionAuditReport, type AuditBotStore, type CsvRecord } from './store.ts';
+import {
+  applyConnectionAuditReport,
+  type AuditBotStore,
+  type CsvRecord,
+  hasStoreProfilingLegs,
+} from './store.ts';
 
 interface ReportAssetCacheEntry {
   mtimeMs: number;
@@ -2767,11 +2772,10 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       const customerAudit = store.customerAuditById.get(key) ?? null;
       const canonicalProfile =
         store.playerProfileById?.get(key) ?? store.playerProfileById?.get(canonicalKey) ?? null;
-      const crossDomainProfile =
-        (store.profileLegs?.length ?? 0) > 0
-          ? (queryPlayerProfile(store, { playerId: key, includeSiblings: true })
-              .crossDomainProfile ?? null)
-          : null;
+      const crossDomainProfile = hasStoreProfilingLegs(store)
+        ? (queryPlayerProfile(store, { playerId: key, includeSiblings: true }).crossDomainProfile ??
+          null)
+        : null;
       if (
         !gs &&
         !ppm &&

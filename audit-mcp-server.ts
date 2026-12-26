@@ -4,12 +4,21 @@ import { startAuditMcpStdioServer } from './src/mcp/audit-server.ts';
 ensureRuntimeTelemetry();
 const server = startAuditMcpStdioServer();
 
+let shuttingDown = false;
 const shutdown = (): void => {
+  if (shuttingDown) return;
+  shuttingDown = true;
   server.close();
-  process.exit(0);
+  void server.done.finally(() => {
+    process.exit(0);
+  });
 };
 
-process.stdin.on('end', shutdown);
-process.stdin.on('close', shutdown);
+// On normal stdin EOF, let startAuditMcpStdioServer drain queued requests and flush stdout
+// instead of exiting immediately mid-response.
+void server.done.then(() => {
+  process.exitCode = 0;
+});
+
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
