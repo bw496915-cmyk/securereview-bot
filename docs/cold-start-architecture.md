@@ -159,7 +159,10 @@ Moved the sole remaining Effect usage (`lookupHostWithBunDns` using `@effect/pla
 
 - `rg -n "from 'effect|from '@effect" src/ scripts/ index.ts`: matches **only** `src/mcp/bun-dns.ts` (test-only post-split; Effect 4.2.2 pins remain in `package.json` pending an explicit removal decision).
 - `import('./src/audit/audit-tools.ts')` cold (`n=10`): `141.12 ms` → **`75.78 ms` p50** (IQR `6.58`, min `71.85`, max `88.86`).
-- `build:audit` (`dist/audit-meta.json`): D1 removed all Effect `node_modules` from the production audit bundle: `315` → **`142` internal bundler modules** (`143` final after adding `src/tools/overview.ts`), `180` → **`142` `meta.inputs`** (`143` final), `38` → **`0` `node_modules` files**, `audit-cli.js` `2.60 MB` → **`2.45 MB` decimal / `2.34 MiB` (`2,454,458 B`)** after D1 and **`2.46 MB` decimal / `2.35 MiB` (`2,461,574 B`)** final (`-0.14 MB`, `-172` internal modules). Bun had already tree-shaken most unused Effect code bodies (~140 KB runtime remained), while isolating Effect eliminated the 38 `node_modules` files / 173 internal modules and cut cold import latency by `~65 ms`.
+- `build:audit` (`dist/audit-meta.json`): Bun had already tree-shaken most unused Effect code bodies (`~140 KB` runtime remained), so `audit-cli.js` byte size fell modestly (`2.60 MB` → **`2.45 MB` decimal / `2.34 MiB` (`2,454,458 B`)** after D1; **`2.46 MB` decimal / `2.35 MiB` (`2,461,574 B`)** final, `-0.14 MB`). The three primary wins of isolating Effect are:
+  1. **Latency:** `-65 ms` on `audit-tools.ts` cold import (`141.12 ms` → **`75.78 ms` p50**; `-69 ms` vs. `144.81 ms` post-SQLite baseline).
+  2. **Supply chain:** **`38 → 0`** third-party `node_modules` files in `dist/audit-cli.js`.
+  3. **Build/graph:** **`315 → 142`** internal bundler modules after D1 (`143` final after adding `src/tools/overview.ts`; `180 → 143` `meta.inputs`).
 
 ## 10. Phase 3 — D3 (Commit 3): `overview` Cold Fast Path
 
@@ -185,3 +188,7 @@ Narrowed `queryIpLookup` to `IpLookupStoreSlice` and added `loadIpLookupStoreSli
 - **Candidate F (`profiling_legs.json` direct `bun:sqlite`):** parked until single-player cold queries (`player_profile` single-player, `1,020.24 ms`) become hot in production.
 - **Effect 4.2.2 pins (deferred packaging cleanup):** Effect 4.2.2 (`effect`, `@effect/platform-bun`) is test-only post-D1 (`src/mcp/bun-dns.ts` only); removal is a packaging cleanup with zero runtime effect, deferred for a packaging-only commit after running the D1–D3–D4 state in use.
 - **Closing verification polish (`bda038b`, no production behavior change):** added M1 concurrent batch atomicity test (only new observable guarantee), extracted shared `IP_LOOKUP_PLAYER_ID_MAX_LEN = 60` constant, and added two clarifying comments (`-32600` alignment and `'local'` loopback assumption).
+
+## 12. Cold-Start Arc — Final State
+
+From the initial `1,286.52 ms` cold `winners` baseline (full `loadAuditBotStore` + `105.4 MB` of unrelated files) to `~87–119 ms` after fast-path extraction and **`75.78 ms`** `audit-tools.ts` cold import after isolating Effect out of the production bundle. `7` tools now run cold under `150 ms` on their primary paths (`winners`, `manager_tools_contract`, `audit_policy` × 2 modes, `data_inventory`, `customer_base`, `overview`, and `ip_lookup` 4-file at `107.81 ms`; `ip_lookup` 7-file with `playerId` runs at `170.51 ms`). The remaining `5` tools keep the full store load with measured reasons (`lookalikes`, `channel_domain`, `wager_issues` parse `3.88–4.21 MB` of CSVs; `player_profile` and `slice_analytics` are parked on the `profiling_legs.json` SQLite trigger). Final bundle: **`315 → 143` internal modules**, **`38 → 0` third-party files**, **`2.60 MB → 2.46 MB` decimal / `2.35 MiB` (`2,461,574 B`)**, **`144.81 → 75.78 ms`** `audit-tools.ts` cold import. Effect 4.2.2 is test-only post-D1; removal is a deferred packaging-only cleanup.
