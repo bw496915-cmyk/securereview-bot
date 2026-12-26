@@ -86,11 +86,13 @@ export async function loadIpLookupStoreSlice(
   };
 }
 
+const IP_LOOKUP_PLAYER_ID_MAX_LEN = 60;
+
 export async function loadAndQueryIpLookup(
   outDir: string,
   input: Record<string, unknown> = {},
 ): Promise<Record<string, unknown>> {
-  const includePlayerContext = Boolean(optStr(input, 'playerId', 60));
+  const includePlayerContext = Boolean(optStr(input, 'playerId', IP_LOOKUP_PLAYER_ID_MAX_LEN));
   const slice = await loadIpLookupStoreSlice(outDir, { includePlayerContext });
   return queryIpLookup(slice, input);
 }
@@ -100,7 +102,7 @@ export function queryIpLookup(
   input: Record<string, unknown> = {},
 ): Record<string, unknown> {
   const ipRaw = optStr(input, 'ip', 64);
-  const playerRaw = optStr(input, 'playerId', 60)?.toUpperCase();
+  const playerRaw = optStr(input, 'playerId', IP_LOOKUP_PLAYER_ID_MAX_LEN)?.toUpperCase();
   const limit = optInt(input, 'limit', 1, 200, 50);
   const ipNeedle = ipRaw?.toLowerCase();
 

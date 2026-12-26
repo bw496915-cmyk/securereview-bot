@@ -494,6 +494,7 @@ export function createAuditMcpHttpFetchHandler(options: RemoteAuditMcpHttpOption
     const url = new URL(request.url);
     const reqOrigin = request.headers.get('origin');
     const secHeaders = buildSecurityHeaders(allowedOrigin, reqOrigin);
+    // 'local' is loopback-only; headerless external traffic hits 401 before the post-auth bucket when requireCfAccess is enabled.
     const cfConnectingIp =
       request.headers.get('cf-connecting-ip')?.trim() ||
       request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
@@ -654,6 +655,7 @@ export function createAuditMcpHttpFetchHandler(options: RemoteAuditMcpHttpOption
           const blocked = enforceSingleCost();
           if (blocked) return blocked;
           emitLog(request, url, 413, startedAt, clientTag, 'batch-too-large');
+          // Code -32600 is aligned with workers/remote-audit-mcp (HTTP 413 is the primary signal); revisit if strict JSON-RPC clients expect -32000.
           return jsonResponse(
             jsonRpcError(null, -32600, `Batch too large (max ${maxBatchSize} items)`),
             413,

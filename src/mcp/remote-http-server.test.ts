@@ -370,6 +370,45 @@ describe('remote Streamable HTTP MCP server', () => {
     expect(single.status).toBe(200);
   });
 
+  test('M1: enforces atomic batch consumption under concurrent requests', async () => {
+    const handler = createAuditMcpHttpFetchHandler({
+      bearerTokens: [VALID_TOKEN],
+      requireCfAccess: false,
+      maxBodyBytes: 64 * 1024,
+      maxBatchSize: 20,
+      rateLimitPerMinute: 120,
+      getStore: () => Promise.resolve(makeMinimalStore()),
+    });
+
+    const makePingBatch = (count: number, offset = 0) =>
+      Array.from({ length: count }, (_, i) => ({
+        jsonrpc: '2.0',
+        id: offset + i + 1,
+        method: 'ping',
+      }));
+
+    // Warm bucket for 10.0.0.3 to count = 100 (five 20-item batches).
+    for (let i = 0; i < 5; i += 1) {
+      const warm = await handler.fetch(
+        mcpPost(makePingBatch(20, i * 20), { 'x-forwarded-for': '10.0.0.3' }),
+      );
+      expect(warm.status).toBe(200);
+    }
+
+    // Two concurrent 15-item batches compete for the remaining 20 tokens.
+    const [resA, resB] = await Promise.all([
+      handler.fetch(mcpPost(makePingBatch(15, 200), { 'x-forwarded-for': '10.0.0.3' })),
+      handler.fetch(mcpPost(makePingBatch(15, 300), { 'x-forwarded-for': '10.0.0.3' })),
+    ]);
+    expect([resA.status, resB.status].sort((a, b) => a - b)).toEqual([200, 429]);
+
+    // Exactly 5 tokens remain (120 - 100 - 15).
+    const tail = await handler.fetch(
+      mcpPost(makePingBatch(5, 400), { 'x-forwarded-for': '10.0.0.3' }),
+    );
+    expect(tail.status).toBe(200);
+  });
+
   test('M2: blocks unauthenticated floods with a separate pre-auth bucket without draining post-auth quota', async () => {
     const handler = createAuditMcpHttpFetchHandler({
       bearerTokens: [VALID_TOKEN],
