@@ -59,10 +59,10 @@ export async function snapshotPreviousRunSummary(outDir: string): Promise<boolea
 export async function loadRunSummaryJson(path: string): Promise<Record<string, unknown>> {
   if (!(await Bun.file(path).exists())) {
     throw new Error(
-      `run_summary.json not found at ${path} — run an audit first (or specify --latest / --previous).`,
+      `run_summary.json not found at ${path} - run an audit first (or specify --latest / --previous).`,
     );
   }
-  const raw = (await Bun.file(path).json()) as unknown;
+  const raw: unknown = await Bun.file(path).json();
   if (!isPlainRecord(raw)) throw new Error(`Expected JSON object summary at ${path}`);
   return raw;
 }

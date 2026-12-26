@@ -1,3 +1,4 @@
+import { isClvMeasured } from '../audit/grounding.ts';
 import type { AuditOutputs } from '../audit/report.ts';
 import { type BotTextResponse, respond, summaryKeyboard } from './bot-ui.ts';
 import { escapeHtml, money, num, pct, severityBadge, signedPct } from './branding.ts';
@@ -65,6 +66,7 @@ export function formatReconcile(outputs: AuditOutputs): BotTextResponse {
 
 export function formatClv(outputs: AuditOutputs): BotTextResponse {
   const clv = outputs.clvReport.summary;
+  const clvMeasured = isClvMeasured(clv, outputs.summary.sourceCoverage);
   const movement = [...outputs.priceMovement].sort((a, b) => b.legs - a.legs).slice(0, 8);
   const lines = [
     'Price snapshots: <b>' +
@@ -76,12 +78,14 @@ export function formatClv(outputs: AuditOutputs): BotTextResponse {
       ' (' +
       pct(clv.coverageRate) +
       ')',
-    'Average CLV: <b>' +
-      signedPct(clv.averageClv) +
-      '</b> · positive CLV rate ' +
-      pct(clv.positiveClvRate) +
-      ' · avg EV ' +
-      signedPct(clv.averageExpectedValue),
+    clvMeasured
+      ? 'Average CLV: <b>' +
+        signedPct(clv.averageClv) +
+        '</b> · positive CLV rate ' +
+        pct(clv.positiveClvRate) +
+        ' · avg EV ' +
+        signedPct(clv.averageExpectedValue)
+      : 'Average CLV: <b>unavailable</b> (opening→accepted price-movement proxy only)',
     'Implied-probability fallback rows: ' + num(clv.impliedFallbackRows),
   ];
   if (clv.snapshots === 0) {

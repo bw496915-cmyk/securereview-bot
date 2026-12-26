@@ -21,6 +21,7 @@ import {
 import type { AgentSummaryRow, PlayerEvidenceRow } from './evidence.ts';
 import type { Fantasy402Report } from './fantasy402.ts';
 import type { AccountLinkageRow, OddsBucketRow, PlayerForensicRow } from './forensics.ts';
+import { buildGroundingAccounting } from './grounding.ts';
 import type { LinkageClusterRow, LinkageEdgeRow, LinkageReport, ShadowPeerRow } from './linkage.ts';
 import type { MarketRegistryRow, MarketRegistrySummary } from './market-registry.ts';
 import { round } from './math.ts';
@@ -4876,6 +4877,52 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
     htmlEscape(coverageBits.join(' · ')) +
     ' <span class="muted">(computed from raw record timestamps, not artifact mtimes)</span></p>';
 
+  const grounding =
+    summary.groundingAccounting ??
+    buildGroundingAccounting({
+      runSummary: summary,
+      sourceCoverage: scov,
+      nowIso: summary.generatedAt,
+    });
+  const faceState = (status: 'discharged' | 'degraded' | 'blocked'): string =>
+    status === 'discharged' ? 'ok' : status === 'degraded' ? 'warn' : 'bad';
+  const missingExtChannels = grounding.threeSourceAccounting.externalChannels
+    .filter((c) => c.id !== 'human_analyst_boundary' && c.status !== 'available')
+    .map((c) => c.label);
+  const groundingDetails: string[] = [];
+  if (grounding.failClosedScoring.attributedSuppressions.length > 0) {
+    groundingDetails.push(
+      'suppressed: ' +
+        grounding.failClosedScoring.attributedSuppressions
+          .map((s) => s.rule + ' [' + s.face + ']')
+          .join(', '),
+    );
+  }
+  if (missingExtChannels.length > 0) {
+    groundingDetails.push('external E gaps: ' + missingExtChannels.join(', '));
+  }
+  const groundingBanner =
+    '<p class="section-desc"><b>Grounding (D/C/M):</b> ' +
+    '<span class="state-pill" data-state="' +
+    faceState(grounding.faces.determination.status) +
+    '">Determination (D · witness): ' +
+    htmlEscape(grounding.faces.determination.status) +
+    '</span> ' +
+    '<span class="state-pill" data-state="' +
+    faceState(grounding.faces.certifiability.status) +
+    '">Certifiability (C · voucher): ' +
+    htmlEscape(grounding.faces.certifiability.status) +
+    '</span> ' +
+    '<span class="state-pill" data-state="' +
+    faceState(grounding.faces.monotonicity.status) +
+    '">Monotonicity (M · watcher): ' +
+    htmlEscape(grounding.faces.monotonicity.status) +
+    '</span>' +
+    (groundingDetails.length > 0
+      ? ' · <span class="muted">' + htmlEscape(groundingDetails.join(' · ')) + '</span>'
+      : '') +
+    '</p>';
+
   return pageShell('Betting Integrity & Pricing Audit', topbar, [
     '<header class="hero">',
     '<div class="hero-top">' +
@@ -4905,6 +4952,7 @@ export function buildDashboardHtml(outputs: HtmlReportData): string {
       '</div></div>',
     '<div class="hero-domains">' + heroDomainCards + '</div>',
     coverageBanner,
+    groundingBanner,
     '<details class="exports-drawer">' +
       '<summary>Raw CSV &amp; JSON Artifacts (' +
       csvFiles.length +

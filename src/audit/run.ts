@@ -19,6 +19,7 @@ import {
   buildOddsBucketBreakdown,
   buildPlayerForensics,
 } from './forensics.ts';
+import { buildGroundingAccounting } from './grounding.ts';
 import { buildLinkageReport } from './linkage.ts';
 import { loadInput } from './load.ts';
 import { buildMarketRegistry } from './market-registry.ts';
@@ -661,6 +662,12 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
   summary.dataCompletenessScorePct = dataCompleteness.scorePct;
   summary.dataCompletenessCritical = dataCompleteness.counts.critical;
   summary.dataCompletenessWarn = dataCompleteness.counts.warn;
+  summary.groundingAccounting = buildGroundingAccounting({
+    runSummary: summary,
+    sourceCoverage,
+    dataCompleteness,
+    nowIso: summary.generatedAt,
+  });
   markStage('completeness');
   summary.stageTimingsMs = stageTimingsMs;
   summary.totalDurationMs = roundMs(performance.now() - runStartedAt);

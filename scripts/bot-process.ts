@@ -8,11 +8,13 @@ import { rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 import {
+  classifyMcpServerProcessCommandLine,
   describeWindowsProcessDefault,
   isBotProcessCommandLine,
   isDevServerProcessCommandLine,
   isProcessAliveDefault,
   listProcessTreeDefault,
+  type McpServerRole,
   type PollerLockRecord,
   type ProcessTreeInfo,
   readPollerLockRecord,
@@ -31,6 +33,20 @@ export interface BotProcessOptions {
   terminateProcessTree?: (pid: number, allowDevServer?: boolean) => Promise<boolean>;
 }
 
+export const MCP_STALE_AGE_HOURS = 24;
+export const MCP_HIGH_RSS_MB = 512;
+export const MCP_HIGH_PRIV_MB = 2048;
+
+export interface McpServerProcessInfo {
+  pid: number;
+  role: McpServerRole;
+  startedAt: string | null;
+  ageHours: number | null;
+  rssMb: number | null;
+  privMb: number | null;
+  reloadRecommended: boolean;
+}
+
 export interface BotProcessStatus {
   state: 'running' | 'stale' | 'stopped';
   pidPath: string;
@@ -40,6 +56,8 @@ export interface BotProcessStatus {
   runningPids: number[];
   orphanBotPids: number[];
   devServerPids: number[];
+  mcpServerPids: number[];
+  mcpServers: McpServerProcessInfo[];
   stalePids: number[];
   uptimeSec: number | null;
   heartbeatAgeSec: number | null;
@@ -117,13 +135,34 @@ function collectAncestorPids(entries: readonly ProcessTreeInfo[], selfPid: numbe
   return ancestors;
 }
 
+function formatMcpServerSummary(m: McpServerProcessInfo): string {
+  const details: string[] = [m.role];
+  if (m.ageHours !== null) details.push(`${m.ageHours}h`);
+  if (m.rssMb !== null) details.push(`${m.rssMb}MB`);
+  if (m.privMb !== null) details.push(`${m.privMb}MB priv`);
+  return `${m.pid} (${details.join(', ')})${m.reloadRecommended ? ' [RELOAD]' : ''}`;
+}
+
+function bytesToMb(bytes: number | null | undefined): number | null {
+  return typeof bytes === 'number' && Number.isFinite(bytes) && bytes > 0
+    ? Math.round((bytes / (1024 * 1024)) * 10) / 10
+    : null;
+}
+
 function discoverTreePids(
   entries: readonly ProcessTreeInfo[],
   selfPid: number,
-): { botPids: number[]; devServerPids: number[] } {
+  nowMs = Date.now(),
+): {
+  botPids: number[];
+  devServerPids: number[];
+  mcpServerPids: number[];
+  mcpServers: McpServerProcessInfo[];
+} {
   const ancestors = collectAncestorPids(entries, selfPid);
   const botSet = new Set<number>();
   const devSet = new Set<number>();
+  const mcpByPid = new Map<number, McpServerProcessInfo>();
   for (const entry of entries) {
     if (entry.pid <= 4 || ancestors.has(entry.pid)) continue;
     if (!isRuntimeProcessEntry(entry)) continue;
@@ -131,11 +170,39 @@ function discoverTreePids(
       botSet.add(entry.pid);
     } else if (isDevServerProcessCommandLine(entry.commandLine)) {
       devSet.add(entry.pid);
+    } else {
+      const mcpRole = classifyMcpServerProcessCommandLine(entry.commandLine);
+      if (mcpRole) {
+        const startedAt =
+          typeof entry.startedAt === 'string' && entry.startedAt ? entry.startedAt : null;
+        const parsedStartMs = startedAt ? Date.parse(startedAt) : Number.NaN;
+        const ageHours = Number.isFinite(parsedStartMs)
+          ? Math.max(0, Math.round(((nowMs - parsedStartMs) / 3_600_000) * 10) / 10)
+          : null;
+        const rssMb = bytesToMb(entry.rssBytes);
+        const privMb = bytesToMb(entry.privBytes);
+        const reloadRecommended =
+          (ageHours !== null && ageHours >= MCP_STALE_AGE_HOURS) ||
+          (rssMb !== null && rssMb >= MCP_HIGH_RSS_MB) ||
+          (privMb !== null && privMb >= MCP_HIGH_PRIV_MB);
+        mcpByPid.set(entry.pid, {
+          pid: entry.pid,
+          role: mcpRole,
+          startedAt,
+          ageHours,
+          rssMb,
+          privMb,
+          reloadRecommended,
+        });
+      }
     }
   }
+  const mcpServers = [...mcpByPid.values()].sort((a, b) => a.pid - b.pid);
   return {
     botPids: [...botSet].sort((a, b) => a - b),
     devServerPids: [...devSet].sort((a, b) => a - b),
+    mcpServerPids: mcpServers.map((m) => m.pid),
+    mcpServers,
   };
 }
 
@@ -198,7 +265,12 @@ export async function inspectBotProcessStatus(
     else stalePids.push(item.pid);
   }
 
-  const { botPids: discoveredBotPids, devServerPids } = discoverTreePids(treeEntries, process.pid);
+  const {
+    botPids: discoveredBotPids,
+    devServerPids,
+    mcpServerPids,
+    mcpServers,
+  } = discoverTreePids(treeEntries, process.pid, nowMs);
   const orphanBotPids: number[] = [];
   for (const pid of discoveredBotPids) {
     if (!trackedSet.has(pid)) orphanBotPids.push(pid);
@@ -226,6 +298,8 @@ export async function inspectBotProcessStatus(
     runningPids,
     orphanBotPids,
     devServerPids,
+    mcpServerPids,
+    mcpServers,
     stalePids,
     uptimeSec,
     heartbeatAgeSec,
@@ -362,6 +436,9 @@ export async function runBotProcessCli(
       }
       if (status.devServerPids.length > 0) {
         parts.push(`dev-server: ${status.devServerPids.join(', ')}`);
+      }
+      if (status.mcpServers.length > 0) {
+        parts.push(`mcp: ${status.mcpServers.map(formatMcpServerSummary).join(', ')}`);
       }
       if (status.stalePids.length > 0) parts.push(`stale: ${status.stalePids.join(', ')}`);
       if (status.uptimeSec !== null) parts.push(`uptime: ${status.uptimeSec}s`);

@@ -12,7 +12,6 @@
  *
  * Exit: 0 clean, 1 findings, 2 usage/git error.
  */
-import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -123,18 +122,35 @@ export function scanEntries(entries: Iterable<{ path: string; text: string }>): 
   return findings;
 }
 
+function runGit(args: string[], root: string, maxBuffer: number): string {
+  const result = Bun.spawnSync(['git', ...args], {
+    cwd: root,
+    stdout: 'pipe',
+    stderr: 'pipe',
+    windowsHide: true,
+  });
+  if (result.exitCode !== 0) {
+    const stderr = result.stderr.byteLength > 0 ? result.stderr.toString().trim() : '';
+    throw new Error(stderr || `git exited with code ${result.exitCode}`);
+  }
+  if (result.stdout.byteLength > maxBuffer) {
+    throw new Error(`git output exceeded maxBuffer (${maxBuffer} bytes)`);
+  }
+  return result.stdout.toString();
+}
+
 /**
  * Lists repository files to scan. Full mode covers tracked plus unignored
  * untracked files so a new credential cannot slip past a pre-commit verify;
  * staged mode covers only added/modified index entries.
  */
 export function listFiles(root: string, staged: boolean): string[] {
-  const output = execFileSync(
-    'git',
+  const output = runGit(
     staged
       ? ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z']
       : ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
-    { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true },
+    root,
+    64 * 1024 * 1024,
   );
   return output.split('\0').filter(Boolean);
 }
@@ -143,12 +159,7 @@ export function listFiles(root: string, staged: boolean): string[] {
 function readContent(root: string, filePath: string, staged: boolean): string | null {
   try {
     if (staged) {
-      return execFileSync('git', ['show', ':' + filePath], {
-        cwd: root,
-        encoding: 'utf8',
-        maxBuffer: SECRET_SCAN_MAX_BYTES + 1024,
-        windowsHide: true,
-      });
+      return runGit(['show', ':' + filePath], root, SECRET_SCAN_MAX_BYTES + 1024);
     }
     const full = join(root, filePath);
     if (!existsSync(full)) return null;

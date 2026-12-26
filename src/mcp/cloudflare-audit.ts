@@ -1,10 +1,18 @@
 import { mkdir } from 'node:fs/promises';
+import { isIP } from 'node:net';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+
+import * as BunDns from '@effect/platform-bun/BunDns';
+import * as Effect from 'effect/Effect';
+import * as Dns from 'effect/net/Dns';
 
 import { parseRetryAfterMs, UpstreamRateLimitError } from '../core/api-rate-limit.ts';
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
-import { buildRemoteTlsFetchOptions, isCloudflareAccessRedirectUrl } from '../core/remote-url.ts';
+import {
+  buildQueryParams,
+  buildRemoteTlsFetchOptions,
+  isCloudflareAccessRedirectUrl,
+} from '../core/remote-url.ts';
 import { callBookdeskOpsTool, callMcpTool, extractMcpText } from './client.ts';
 import { findMcpServer, requireMcpServer } from './registry.ts';
 import type { McpEnv } from './types.ts';
@@ -145,7 +153,9 @@ const CLOUDFLARE_AUDIT_META = import.meta as { dir?: string; dirname?: string; u
 const CLOUDFLARE_AUDIT_DIR =
   CLOUDFLARE_AUDIT_META.dir ??
   CLOUDFLARE_AUDIT_META.dirname ??
-  (CLOUDFLARE_AUDIT_META.url ? dirname(fileURLToPath(CLOUDFLARE_AUDIT_META.url)) : process.cwd());
+  (CLOUDFLARE_AUDIT_META.url
+    ? dirname(Bun.fileURLToPath(CLOUDFLARE_AUDIT_META.url))
+    : process.cwd());
 
 export const DEFAULT_CACHED_INVENTORY_PATH = resolve(
   CLOUDFLARE_AUDIT_DIR,
@@ -179,13 +189,32 @@ function hostInZones(host: string, zoneNames: readonly string[]): string | null 
 
 export type DnsLookup = (hostname: string) => Promise<readonly unknown[]>;
 
+const BUN_DNS_LAYER = BunDns.layer;
+
+/**
+ * Resolves a hostname through Effect's BunDns service (`Bun.dns.lookup`
+ * system backend). IP literals resolve to themselves because Effect's
+ * `Dns.lookup` rejects them as `BadName`, matching direct `Bun.dns.lookup`.
+ */
+export function lookupHostWithBunDns(hostname: string): Promise<readonly unknown[]> {
+  const bare =
+    hostname.startsWith('[') && hostname.endsWith(']') ? hostname.slice(1, -1) : hostname;
+  if (isIP(bare) !== 0) return Promise.resolve([hostname]);
+  return Effect.runPromise(
+    Effect.gen(function* () {
+      const dns = yield* Dns.Dns;
+      return yield* dns.lookup(hostname);
+    }).pipe(Effect.provide(BUN_DNS_LAYER)),
+  );
+}
+
 export async function probeConnectionHost(
   target: ProbeTarget,
   options: { fetch?: typeof fetch; timeoutMs?: number; dnsLookup?: DnsLookup } = {},
 ): Promise<HostProbeResult> {
   const started = Date.now();
   const url = target.url ?? `https://${target.host}/`;
-  const lookup: DnsLookup = options.dnsLookup ?? ((hostname) => Bun.dns.lookup(hostname));
+  const lookup: DnsLookup = options.dnsLookup ?? lookupHostWithBunDns;
   const dnsOk = await lookup(target.host).then(
     (records) => records.length > 0,
     () => false,
@@ -782,9 +811,8 @@ export async function fetchCloudflareInventoryViaRest(options: {
   ): Promise<Record<string, unknown>> => {
     let qs = '';
     if (query) {
-      const params = new URLSearchParams();
-      for (const [k, v] of Object.entries(query)) params.set(k, String(v));
-      qs = '?' + params.toString();
+      const encoded = buildQueryParams(query).toString();
+      if (encoded) qs = '?' + encoded;
     }
     const res = await fetchImpl(base + path + qs, {
       headers,
@@ -939,9 +967,9 @@ export async function fetchCloudflareInventoryViaRest(options: {
 export async function loadCachedCloudflareInventory(
   path = DEFAULT_CACHED_INVENTORY_PATH,
 ): Promise<CloudflareInventory | null> {
-  const file = Bun.file(path);
-  if (!(await file.exists())) return null;
   try {
+    const file = Bun.file(path);
+    if (!(await file.exists())) return null;
     const parsed: unknown = await file.json();
     if (!isRecord(parsed) || !Array.isArray(parsed.zones)) return null;
     return parsed as unknown as CloudflareInventory;
@@ -955,7 +983,7 @@ export async function saveCachedCloudflareInventory(
   path = DEFAULT_CACHED_INVENTORY_PATH,
 ): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
-  await Bun.write(path, JSON.stringify(inventory, null, 2) + '\n');
+  await Bun.write(path, `${JSON.stringify(inventory, null, 2)}\n`);
 }
 
 export async function runCloudflareConnectionAudit(

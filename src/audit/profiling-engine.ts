@@ -571,10 +571,11 @@ async function readExtendedLegCache(
   pipelineClvLegs: PipelineClvLeg[];
 } | null> {
   const path = legsCachePath(outDir);
-  if (!(await Bun.file(path).exists())) return null;
   try {
-    const parsed = (await Bun.file(path).json()) as ExtendedLegCache;
-    if (!isRecord(parsed) || parsed.version !== 1 || parsed.fingerprint !== fingerprint)
+    const file = Bun.file(path);
+    if (!(await file.exists())) return null;
+    const parsed = (await file.json()) as ExtendedLegCache | null;
+    if (!parsed || !isRecord(parsed) || parsed.version !== 1 || parsed.fingerprint !== fingerprint)
       return null;
     if (!Array.isArray(parsed.legs)) return null;
     const pipeline = new Map<string, number>(

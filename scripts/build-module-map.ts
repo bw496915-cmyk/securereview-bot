@@ -4,7 +4,6 @@ import { dirname, extname, join, resolve } from 'node:path';
 import { AUDIT_DOMAIN_BRANDING } from '../src/audit/domains.ts';
 import { buildDeterministicManifest, sha256Hex } from '../src/core/artifact-provenance.ts';
 import { summarizeTextDrift } from '../src/core/diff-summary.ts';
-import { createTranspiler } from '../src/core/transpile.ts';
 
 export type SymbolKind = 'function' | 'class' | 'interface' | 'type' | 'const' | 'reexport';
 
@@ -271,7 +270,9 @@ export function classifyImports(
  * "marginally less accurate due to its performance optimizations".
  */
 export function scanImportsFast(code: string): Bun.Import[] {
-  return createTranspiler().scanImports(code);
+  return new Bun.Transpiler({ target: 'bun', trimUnusedImports: false, loader: 'ts' }).scanImports(
+    code,
+  );
 }
 
 export type ScriptLoader = 'js' | 'jsx' | 'ts' | 'tsx';
@@ -359,10 +360,10 @@ export async function scanModuleGraph(
   rootDir = process.cwd(),
 ): Promise<Map<string, ModuleGraphNode>> {
   const transpilers: Record<ScriptLoader, Bun.Transpiler> = {
-    js: createTranspiler({ loader: 'js' }),
-    jsx: createTranspiler({ loader: 'jsx' }),
-    ts: createTranspiler({ loader: 'ts' }),
-    tsx: createTranspiler({ loader: 'tsx' }),
+    js: new Bun.Transpiler({ target: 'bun', trimUnusedImports: false, loader: 'js' }),
+    jsx: new Bun.Transpiler({ target: 'bun', trimUnusedImports: false, loader: 'jsx' }),
+    ts: new Bun.Transpiler({ target: 'bun', trimUnusedImports: false, loader: 'ts' }),
+    tsx: new Bun.Transpiler({ target: 'bun', trimUnusedImports: false, loader: 'tsx' }),
   };
   const moduleMap = new Map<string, ModuleGraphNode>();
   const queue = entrypoints.map((ep) => resolve(rootDir, ep));
@@ -1044,7 +1045,7 @@ export async function generateModuleMap(
   rootDir: string,
   options: { write?: boolean } = {},
 ): Promise<{ modules: ModuleRecord[]; summary: MapSummary; files: ModuleMapFiles }> {
-  const transpiler = createTranspiler({ loader: 'ts' });
+  const transpiler = new Bun.Transpiler({ target: 'bun', trimUnusedImports: false, loader: 'ts' });
   const files = [...new Bun.Glob('**/*.ts').scanSync({ cwd: rootDir, onlyFiles: true })]
     .map(toPosix)
     .filter(

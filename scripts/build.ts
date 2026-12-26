@@ -8,9 +8,9 @@
  *   declarations, `.aot.ts` (when eligible), `README.md`, publishable `package.json` (`types`,
  *   conditional `exports`, `files`), and Bun's native `--metafile` + `--metafile-md`.
  */
-import { mkdir, mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, rm, stat, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, posix, relative, resolve } from 'node:path';
+import { dirname, join, posix, relative, resolve } from 'node:path';
 
 import { sha256FileBytes } from '../src/core/artifact-provenance.ts';
 import { BROWSER_CSS_TARGETS } from '../src/core/browser-targets.ts';
@@ -484,11 +484,28 @@ export async function validateLibraryPackage(
  */
 export async function verifyBuiltLibraryConsumer(
   libOutDir: string,
+  projectRoot = process.cwd(),
 ): Promise<AotConsumerVerification> {
   const scratch = await mkdtemp(join(tmpdir(), 'securereview-aot-consumer-'));
   try {
-    const aotEntry = join(libOutDir, 'index.aot.ts').replaceAll('\\', '/');
-    const jsEntry = join(libOutDir, 'index.js').replaceAll('\\', '/');
+    const libPkg = (await Bun.file(join(libOutDir, 'package.json')).json()) as {
+      name?: string;
+      dependencies?: Record<string, string>;
+    };
+    const pkgName = libPkg.name ?? 'securereview-bot';
+    const nmDir = join(scratch, 'node_modules');
+    const pkgDir = join(nmDir, ...pkgName.split('/'));
+    await mkdir(dirname(pkgDir), { recursive: true });
+    await cp(libOutDir, pkgDir, { recursive: true });
+    for (const dep of Object.keys(libPkg.dependencies ?? {})) {
+      const srcDep = join(projectRoot, 'node_modules', ...dep.split('/'));
+      const dstDep = join(nmDir, ...dep.split('/'));
+      await mkdir(dirname(dstDep), { recursive: true });
+      await symlink(srcDep, dstDep, process.platform === 'win32' ? 'junction' : 'dir');
+    }
+
+    const aotEntry = join(pkgDir, 'index.aot.ts').replaceAll('\\', '/');
+    const jsEntry = join(pkgDir, 'index.js').replaceAll('\\', '/');
     const consumerTs = join(scratch, 'consumer.ts');
     const runnerTs = join(scratch, 'run-consumer.ts');
 
@@ -522,7 +539,7 @@ export async function verifyBuiltLibraryConsumer(
     if (checkProc.exitCode !== 0) {
       const stderr = new TextDecoder().decode(checkProc.stderr).trim();
       const stdout = new TextDecoder().decode(checkProc.stdout).trim();
-      throw new Error(`AOT consumer check failed: ${stderr || stdout}`);
+      throw new Error(`AOT consumer check failed: ${[stdout, stderr].filter(Boolean).join('\n')}`);
     }
 
     const runProc = Bun.spawnSync(
@@ -555,7 +572,9 @@ export async function verifyBuiltLibraryConsumer(
     if (runAotProc.exitCode !== 0) {
       const stderr = new TextDecoder().decode(runAotProc.stderr).trim();
       const stdout = new TextDecoder().decode(runAotProc.stdout).trim();
-      throw new Error(`Library consumer bun run --aot check failed: ${stderr || stdout}`);
+      throw new Error(
+        `Library consumer bun run --aot check failed: ${[stdout, stderr].filter(Boolean).join('\n')}`,
+      );
     }
     const parsedAot = JSON.parse(new TextDecoder().decode(runAotProc.stdout).trim()) as {
       pct: string;
@@ -722,7 +741,9 @@ export async function runProductionBuild(
   }
 
   const tarball = pack ? await packLibraryTarball(libOutDir, outDir) : null;
-  const aotVerification = verifyAot ? await verifyBuiltLibraryConsumer(libOutDir) : null;
+  const aotVerification = verifyAot
+    ? await verifyBuiltLibraryConsumer(libOutDir, projectRoot)
+    : null;
 
   // Write deterministic SHA-256 build provenance manifest
   const cliHashes: Record<string, { bytes: number; sha256: string }> = {};

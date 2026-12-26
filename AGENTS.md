@@ -9,22 +9,25 @@ must stay local and metadata-only.
 
 ## Safety boundaries
 
-- Never run `bun run bot`, `bun run dev`, `bun run start`, `bun run bot:automation`,
-  `bun run bot:configure`, `bun run bot:avatar`, or another server/tunnel command
-  during routine checks. They can poll Telegram, start the Mini App/tunnel, take
-  locks, write runtime data, or make live network calls.
-- Never print `.env` secret values or read/print `data/miniapp-api-key.txt`,
-  `data/mt-sessions.json`, or other credential/session/secret files.
-  `.env.example` is the default file for inspecting variable names and
-  placeholders; targeted, non-echoing updates to non-secret `.env` config
-  keys (e.g., `AUDIT_*`, `MINIAPP_HOST`, `MINIAPP_PORT`) are allowed only
-  when explicitly requested by the user and without printing secret values.
-- Do not read `data/` or `reports/` or run `bun run audit` against real
-  customer data during routine checks. Only inspect `data/` or `reports/` (or
-  run offline `bun run audit`) when the user explicitly asks, and report
-  anonymized/aggregate summaries rather than dumping raw customer records.
-- Do not call live audit, MCP probe, refresh, publish, or export paths unless the
-  user explicitly asks. "Read-only" tools can still contact upstream services.
+- **No secret leakage (metadata-only diagnostics allowed):** Never print or echo
+  `.env` / `.env.local` secret values, API keys (`data/miniapp-api-key.txt`), or
+  session cookies/tokens (`data/mt-sessions.json`) to stdout, logs, or chat.
+  Non-echoing, secret-free metadata checks **are** allowed when troubleshooting
+  (e.g., checking env var presence, character length, whitespace/CR/quoting
+  issues, inspecting domain keys, timestamps, and role/flavor metadata in
+  `data/mt-sessions.json`, or clearing a stale domain entry). Use `.env.example`
+  for routine variable lookup; targeted, non-echoing edits to `.env` /
+  `.env.local` are allowed when requested or needed for a fix.
+- **Customer data & live calls:** During routine/unprompted checks, stay local
+  and metadata-only (never run `bun run bot`, `bun run dev`, `bun run start`,
+  `bun run bot:automation`, `bun run bot:configure`, `bun run bot:avatar`, or
+  other server/tunnel commands, and skip live upstream calls or `bun run audit`).
+  When the user asks to inspect, refresh, or troubleshoot auth/feeds/snapshots,
+  non-echoing local metadata checks, aggregate/anonymized `data/` and `reports/`
+  summaries, offline `bun run audit`, and targeted safe diagnostics (HTTP status,
+  headers, cookie *names* only) are allowed — still never dumping raw customer
+  records or secret values, and never starting long-running bots/servers/tunnels
+  unless explicitly requested.
 - Keep the API auth guard, Mini App MCP read-only allowlist, loopback host
   default, remote-image SSRF helper guards, and dotenv ignore rules intact. The
   default workspace `project_status` performs only static, in-memory marker

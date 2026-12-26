@@ -427,8 +427,12 @@ interface BaselinesDoc {
 async function loadDoc(): Promise<BaselinesDoc> {
   const p = join(import.meta.dirname, '..', 'benchmarks', 'baselines.json');
   const file = Bun.file(p);
-  if (await file.exists()) return (await file.json()) as BaselinesDoc;
-  return { coverage: { minLinePct: 75, minFunctionPct: 77 }, benchmarks: {} };
+  return (await file.exists())
+    ? ((await file.json()) as BaselinesDoc)
+    : {
+        coverage: { minLinePct: 75, minFunctionPct: 77 },
+        benchmarks: {},
+      };
 }
 
 if (import.meta.main) {

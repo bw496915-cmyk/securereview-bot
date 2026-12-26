@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test';
-import { execFileSync } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -55,8 +54,8 @@ describe('secret scan rules', () => {
     try {
       const stagedToken = 'ghp_' + 'B'.repeat(36);
       await writeFile(join(dir, 'fixture.ts'), 'const token = "' + stagedToken + '";\n');
-      execFileSync('git', ['init', '-q'], { cwd: dir, windowsHide: true });
-      execFileSync('git', ['add', 'fixture.ts'], { cwd: dir, windowsHide: true });
+      Bun.spawnSync(['git', 'init', '-q'], { cwd: dir, windowsHide: true });
+      Bun.spawnSync(['git', 'add', 'fixture.ts'], { cwd: dir, windowsHide: true });
       // Remove the token from the working tree WITHOUT re-staging.
       await writeFile(join(dir, 'fixture.ts'), 'const token = "";\n');
 

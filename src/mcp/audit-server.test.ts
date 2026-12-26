@@ -10,6 +10,7 @@ import {
   AUDIT_MCP_SERVER_INSTRUCTIONS,
   createAuditMcpRequestHandler,
   defaultAuditOutDir,
+  defaultStoreFingerprint,
   startAuditMcpStdioServer,
 } from './audit-server.ts';
 import { createMcpClient } from './client.ts';
@@ -246,6 +247,75 @@ describe('Audit MCP JSON-RPC request handler', () => {
     });
     await h2.handleMessage(rpc(25, 'tools/call', { name: 'overview' }));
     expect(customLoads).toBe(0);
+
+    // Fingerprint-gated reload skips loadStore when on-disk snapshot is unchanged after TTL.
+    let fp = 'run_summary.json:100:50';
+    let fpLoads = 0;
+    let fpClock = 1000;
+    const h3 = createAuditMcpRequestHandler({
+      outDir: '/unused',
+      storeTtlMs: 100,
+      now: () => fpClock,
+      fingerprintStore: () => Promise.resolve(fp),
+      loadStore: () => {
+        fpLoads += 1;
+        return Promise.resolve(store);
+      },
+    });
+    await h3.resolveStore();
+    expect(fpLoads).toBe(1);
+    fpClock += 500;
+    await h3.resolveStore();
+    expect(fpLoads).toBe(1); // unchanged fingerprint reuses cachedStore
+    fp = 'run_summary.json:200:55';
+    fpClock += 500;
+    await h3.resolveStore();
+    expect(fpLoads).toBe(2); // changed fingerprint triggers reload
+  });
+
+  test('defaultStoreFingerprint tracks canonical summaries and loadAuditBotStore falls back cleanly', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'audit-mcp-fp-'));
+    tempDirs.push(dir);
+    expect(await defaultStoreFingerprint(dir)).toBeNull();
+
+    await writeFile(
+      join(dir, 'customer_audit_summary.json'),
+      JSON.stringify({ totalCustomers: 11, generatedAt: '2026-12-25T00:00:00Z' }),
+      'utf8',
+    );
+    await writeFile(
+      join(dir, 'customer_profiles_harvest.json'),
+      JSON.stringify({ rows: [{ playerId: 'LEGACY1' }] }),
+      'utf8',
+    );
+    const legacyStore = await loadAuditBotStore(dir);
+    expect(legacyStore.customerAuditSummary?.totalCustomers).toBe(11);
+    expect(legacyStore.customerProfilesHarvest).toHaveLength(1);
+
+    const fp1 = await defaultStoreFingerprint(dir);
+    expect(fp1).toContain('customer_audit_summary.json:');
+    await writeFile(
+      join(dir, 'customer-audit-summary.json'),
+      JSON.stringify({ totalCustomers: 22, generatedAt: '2026-12-25T01:00:00Z' }),
+      'utf8',
+    );
+    await writeFile(
+      join(dir, 'customer-profiles-harvest.json'),
+      JSON.stringify({ rows: [{ playerId: 'CANON1' }, { playerId: 'CANON2' }] }),
+      'utf8',
+    );
+    const fp2 = await defaultStoreFingerprint(dir);
+    expect(fp2).not.toBe(fp1);
+    expect(fp2).toContain('customer-audit-summary.json:');
+
+    const canonicalStore = await loadAuditBotStore(dir);
+    expect(canonicalStore.customerAuditSummary?.totalCustomers).toBe(22);
+    expect(canonicalStore.customerProfilesHarvest).toHaveLength(2);
+
+    await writeFile(join(dir, 'fantasy402_summary.json'), JSON.stringify({ openCount: 5 }), 'utf8');
+    const fp3 = await defaultStoreFingerprint(dir);
+    expect(fp3).not.toBe(fp2);
+    expect(fp3).toContain('fantasy402_summary.json:');
   });
 
   test('handleLine parses single, batch, empty and invalid JSON lines', async () => {

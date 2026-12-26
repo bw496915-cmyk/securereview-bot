@@ -1,4 +1,4 @@
-import { mkdir, rename, unlink } from 'node:fs/promises';
+import { mkdir, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { type CooldownGate, extractHttpStatusFromError } from './api-rate-limit.ts';
@@ -200,13 +200,14 @@ export async function writeRuntimeTelemetrySnapshot(
     outDir,
     `${RUNTIME_TELEMETRY_FILENAME}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`,
   );
-  const payload = JSON.stringify(snapshot, null, 2) + '\n';
   try {
-    await Bun.write(tmp, payload);
+    await Bun.write(tmp, `${JSON.stringify(snapshot, null, 2)}\n`);
     await rename(tmp, target);
     return target;
   } catch (err) {
-    await unlink(tmp).catch(() => {});
+    await Bun.file(tmp)
+      .delete()
+      .catch(() => undefined);
     throw err;
   }
 }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { AuditOutputs } from '../audit/report.ts';
+import { buildSourceCoverage } from '../audit/source-coverage.ts';
 import { executeBotCommand } from './audit-commands.ts';
 import type { AuditWorkspace } from './audit-workspace.ts';
 import { groupedClusters } from './format-markets.ts';
@@ -483,6 +484,52 @@ describe('automation bot formatters and command router', () => {
         expect(res.text.length).toBeGreaterThan(10);
         expect(res.text).not.toContain('undefined');
       }
+    }
+  });
+
+  test('renders CLV as unavailable (not +0.0%) and surfaces D/C/M grounding when unmeasured and stale', async () => {
+    const outputs = buildFixtureOutputs();
+    outputs.clvReport.summary = {
+      snapshots: 0,
+      legsConsidered: 50,
+      matchedLegs: 0,
+      coverageRate: 0,
+      averageClv: 0,
+      positiveClvRate: 0,
+      averageExpectedValue: 0,
+      impliedFallbackRows: 0,
+    };
+    outputs.summary.sourceCoverage = buildSourceCoverage({
+      nowMs: Date.parse('2026-12-25T00:00:00.000Z'),
+      gsLive: {
+        logTimes: ['2026-12-20T00:00:00.000Z'],
+        priceSnapshots: 0,
+        eventLogs: 0,
+        betLogs: 0,
+        activityLogs: 0,
+        systemPlayers: 0,
+        collectorBundles: 0,
+      },
+      customerPatterns: { generatedAt: '2026-12-20T00:00:00.000Z', windowDays: 14 },
+    });
+
+    const workspace = stubWorkspace(outputs);
+    const summaryRes = await executeBotCommand('summary', [], workspace, ctx);
+    expect(summaryRes.kind).toBe('text');
+    if (summaryRes.kind === 'text') {
+      expect(summaryRes.text).toContain('Average CLV: unavailable');
+      expect(summaryRes.text).not.toContain('Average CLV: +0.0%');
+      expect(summaryRes.text).toContain('Grounding &amp; verification (D/C/M)');
+      expect(summaryRes.text).toContain('suppressed');
+      expect(summaryRes.text).not.toContain('undefined');
+    }
+
+    const clvRes = await executeBotCommand('clv', [], workspace, ctx);
+    expect(clvRes.kind).toBe('text');
+    if (clvRes.kind === 'text') {
+      expect(clvRes.text).toContain('Average CLV: <b>unavailable</b>');
+      expect(clvRes.text).not.toContain('+0.0%');
+      expect(clvRes.text).not.toContain('undefined');
     }
   });
 });

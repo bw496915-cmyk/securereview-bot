@@ -86,6 +86,8 @@ describe('Mini App auth bootstrap, live UI and domain skew', () => {
     expect(html).toContain('renderFreshness');
     expect(html).toContain('Source coverage');
     expect(html).toContain('sourceCoverage');
+    expect(html).toContain('groundingAccounting');
+    expect(html).toContain('Determination (D)');
     expect(html).toContain('artifactCoherence');
     expect((await handler(new Request('http://localhost/api/summary'))).status).toBe(401);
     expect(

@@ -42,4 +42,24 @@ describe('AuditReportStore memoization and reload', () => {
     const forced = await store.getSnapshot(true);
     expect(forced).not.toBe(afterInvalidate);
   });
+
+  test('coalesces concurrent cold getSnapshot calls into a single shared snapshot', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'audit-report-coalesce-'));
+    tempDirs.push(dir);
+    await writeFile(
+      join(dir, 'run_summary.json'),
+      JSON.stringify({ generatedAt: '2026-12-26T00:00:00.000Z', tickets: 7 }),
+    );
+    const store = new AuditReportStore(dir);
+    const [s1, s2, s3] = await Promise.all([
+      store.getSnapshot(),
+      store.getSnapshot(),
+      store.getSnapshot(),
+    ]);
+    expect(s1).toBe(s2);
+    expect(s2).toBe(s3);
+
+    const forced = await store.getSnapshot(true);
+    expect(forced).not.toBe(s1);
+  });
 });

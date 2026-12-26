@@ -19,8 +19,6 @@
 import { readdir } from 'node:fs/promises';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 
-import { createTranspiler, type TranspileLoader } from './transpile.ts';
-
 export type DeadCodeSeverity = 'error' | 'warning' | 'info';
 
 export type DeadCodeKind =
@@ -606,8 +604,9 @@ export function parseModuleImportsAndExports(
 
   // 6. Augment with Bun.Transpiler.scan() without promoting re-export targets into direct imports.
   try {
-    const scanLoader: TranspileLoader = loader;
-    const scanned = createTranspiler({ loader: scanLoader }).scan(code);
+    const scanned = new Bun.Transpiler({ target: 'bun', trimUnusedImports: false, loader }).scan(
+      code,
+    );
     for (const imp of scanned.imports) {
       if (!imp.path) continue;
       if (reExportSpecifiers.has(imp.path)) continue;
@@ -699,18 +698,16 @@ function addScriptReferencesFromText(
 
 async function readToolingReferenceTexts(rootDir: string): Promise<string[]> {
   const texts: string[] = [];
-  const pkgFile = Bun.file(join(rootDir, 'package.json'));
-  if (await pkgFile.exists()) {
-    try {
-      const pkg = (await pkgFile.json()) as { scripts?: unknown };
-      if (pkg.scripts && typeof pkg.scripts === 'object') {
-        for (const cmd of Object.values(pkg.scripts as Record<string, unknown>)) {
-          if (typeof cmd === 'string') texts.push(cmd);
-        }
+  try {
+    const pkgFile = Bun.file(join(rootDir, 'package.json'));
+    const pkg = (await pkgFile.exists()) ? ((await pkgFile.json()) as { scripts?: unknown }) : null;
+    if (pkg?.scripts && typeof pkg.scripts === 'object') {
+      for (const cmd of Object.values(pkg.scripts as Record<string, unknown>)) {
+        if (typeof cmd === 'string') texts.push(cmd);
       }
-    } catch {
-      // ignore malformed package.json
     }
+  } catch {
+    // ignore malformed package.json
   }
   const scanDir = async (dirRel: string, filterExt: boolean): Promise<void> => {
     const absDir = join(rootDir, dirRel);
@@ -755,33 +752,37 @@ export async function discoverEntrypoints(
   };
 
   // 1. package.json
-  const pkgFile = Bun.file(join(rootDir, 'package.json'));
-  if (await pkgFile.exists()) {
+  {
     try {
-      const pkg = (await pkgFile.json()) as {
-        main?: unknown;
-        module?: unknown;
-        bin?: unknown;
-        files?: unknown;
-        scripts?: unknown;
-      };
-      if (typeof pkg.main === 'string') addIfKnown(pkg.main);
-      if (typeof pkg.module === 'string') addIfKnown(pkg.module);
-      if (typeof pkg.bin === 'string') {
-        addIfKnown(pkg.bin);
-      } else if (pkg.bin && typeof pkg.bin === 'object') {
-        for (const val of Object.values(pkg.bin as Record<string, unknown>)) {
-          if (typeof val === 'string') addIfKnown(val);
+      const pkgFile = Bun.file(join(rootDir, 'package.json'));
+      const pkg = (await pkgFile.exists())
+        ? ((await pkgFile.json()) as {
+            main?: unknown;
+            module?: unknown;
+            bin?: unknown;
+            files?: unknown;
+            scripts?: unknown;
+          })
+        : null;
+      if (pkg) {
+        if (typeof pkg.main === 'string') addIfKnown(pkg.main);
+        if (typeof pkg.module === 'string') addIfKnown(pkg.module);
+        if (typeof pkg.bin === 'string') {
+          addIfKnown(pkg.bin);
+        } else if (pkg.bin && typeof pkg.bin === 'object') {
+          for (const val of Object.values(pkg.bin as Record<string, unknown>)) {
+            if (typeof val === 'string') addIfKnown(val);
+          }
         }
-      }
-      if (Array.isArray(pkg.files)) {
-        for (const item of pkg.files) {
-          if (typeof item === 'string') addIfKnown(item);
+        if (Array.isArray(pkg.files)) {
+          for (const item of pkg.files) {
+            if (typeof item === 'string') addIfKnown(item);
+          }
         }
-      }
-      if (pkg.scripts && typeof pkg.scripts === 'object') {
-        for (const cmd of Object.values(pkg.scripts as Record<string, unknown>)) {
-          if (typeof cmd === 'string') addScriptReferencesFromText(cmd, allFiles, entrypoints);
+        if (pkg.scripts && typeof pkg.scripts === 'object') {
+          for (const cmd of Object.values(pkg.scripts as Record<string, unknown>)) {
+            if (typeof cmd === 'string') addScriptReferencesFromText(cmd, allFiles, entrypoints);
+          }
         }
       }
     } catch {
@@ -790,12 +791,15 @@ export async function discoverEntrypoints(
   }
 
   // 2. bunfig.toml ([test] preload)
-  const bunfigFile = Bun.file(join(rootDir, 'bunfig.toml'));
-  if (await bunfigFile.exists()) {
+  {
     try {
-      const parsed = Bun.TOML.parse(await bunfigFile.text()) as {
-        test?: { preload?: unknown };
-      };
+      const bunfigFile = Bun.file(join(rootDir, 'bunfig.toml'));
+      const bunfigText = (await bunfigFile.exists()) ? await bunfigFile.text() : null;
+      const parsed = bunfigText
+        ? (Bun.TOML.parse(bunfigText) as {
+            test?: { preload?: unknown };
+          })
+        : null;
       if (Array.isArray(parsed?.test?.preload)) {
         for (const item of parsed.test.preload) {
           if (typeof item === 'string') addIfKnown(item);
@@ -1374,13 +1378,15 @@ export async function auditDeadCode(
   }
 
   // Check package.json dependencies and devDependencies for unused packages.
-  const pkgFile = Bun.file(join(rootDir, 'package.json'));
-  if (await pkgFile.exists()) {
-    try {
-      const pkg = (await pkgFile.json()) as {
-        dependencies?: Record<string, string>;
-        devDependencies?: Record<string, string>;
-      };
+  try {
+    const pkgFile = Bun.file(join(rootDir, 'package.json'));
+    const pkg = (await pkgFile.exists())
+      ? ((await pkgFile.json()) as {
+          dependencies?: Record<string, string>;
+          devDependencies?: Record<string, string>;
+        })
+      : null;
+    if (pkg) {
       const declared = new Set<string>([
         ...Object.keys(pkg.dependencies ?? {}),
         ...Object.keys(pkg.devDependencies ?? {}),
@@ -1415,9 +1421,9 @@ export async function auditDeadCode(
           });
         }
       }
-    } catch {
-      // ignore malformed package.json
     }
+  } catch {
+    // ignore malformed package.json
   }
 
   let tscResult: TscUnusedCheckResult = { ran: false, exitCode: 0, findings: [] };

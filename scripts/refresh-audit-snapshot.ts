@@ -141,7 +141,7 @@ function hasAuditInputs(dir: string): boolean {
   }
 }
 
-async function readJsonIfExists(path: string): Promise<Record<string, unknown> | null> {
+async function readSnapshotJsonObject(path: string): Promise<Record<string, unknown> | null> {
   const file = Bun.file(path);
   if (!(await file.exists())) return null;
   let parsed: unknown;
@@ -218,7 +218,7 @@ export async function refreshAuditSnapshot(
   const ppmDir = ppmDirRaw ? resolve(ppmDirRaw) : null;
   const f402Dir = f402DirRaw ? resolve(f402DirRaw) : null;
 
-  const beforePpmSummary = await readJsonIfExists(join(outDir, 'ppm_summary.json'));
+  const beforePpmSummary = await readSnapshotJsonObject(join(outDir, 'ppm_summary.json'));
   const before = beforePpmSummary ? extractPpmSnapshot(beforePpmSummary) : null;
 
   await snapshotPreviousRunSummary(outDir);
@@ -231,7 +231,7 @@ export async function refreshAuditSnapshot(
     }),
   );
 
-  const afterPpmSummary = await readJsonIfExists(join(outDir, 'ppm_summary.json'));
+  const afterPpmSummary = await readSnapshotJsonObject(join(outDir, 'ppm_summary.json'));
   const after = afterPpmSummary
     ? extractPpmSnapshot(afterPpmSummary)
     : extractPpmSnapshot(outputs.ppmReport?.summary);

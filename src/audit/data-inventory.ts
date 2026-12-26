@@ -229,9 +229,9 @@ export async function scanDirectoryInventory(input: {
 }
 
 async function readRunSummaryFromDisk(reportsDir: string): Promise<Record<string, unknown> | null> {
-  const file = Bun.file(join(reportsDir, 'run_summary.json'));
-  if (!(await file.exists())) return null;
   try {
+    const file = Bun.file(join(reportsDir, 'run_summary.json'));
+    if (!(await file.exists())) return null;
     const parsed: unknown = await file.json();
     return isPlainRecord(parsed) ? parsed : null;
   } catch {
@@ -248,9 +248,9 @@ async function embeddedSnapshotWarnings(
   const results = await Promise.all(
     files.map(async (file): Promise<string | null> => {
       const filePath = join(inputDir, file);
-      const bunFile = Bun.file(filePath);
-      if (!(await bunFile.exists())) return null;
       try {
+        const bunFile = Bun.file(filePath);
+        if (!(await bunFile.exists())) return null;
         const parsed: unknown = await bunFile.json();
         if (!isPlainRecord(parsed)) return null;
         const tsRaw = parsed.generatedAt ?? parsed.capturedAt ?? parsed.uploadedAt ?? parsed.asOf;

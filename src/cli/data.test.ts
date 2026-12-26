@@ -459,6 +459,16 @@ describe('data CLI verification', () => {
     expect(text).toContain('lifetimeNet fill 49/2620');
     expect(text).toContain('unmeasured placeholders, not $0');
     expect(text).toContain('does not reach report window end');
+    expect(text).toContain(
+      'Grounding (D/M; pass runSummary or run `securereview data status` with run_summary.json for C): Determination=',
+    );
+    expect(text).not.toContain('Grounding (D/C/M):');
+
+    const withSummary = formatCoverageLines(coverageFixture(), {
+      runSummary: { reconciliationGatePassed: true, settlementMismatches: 0 },
+    }).join('\n');
+    expect(withSummary).toContain('Grounding (D/C/M): Determination=');
+    expect(withSummary).toContain('Certifiability=discharged (voucher)');
   });
 
   test('formats threshold rationale with --verbose', () => {

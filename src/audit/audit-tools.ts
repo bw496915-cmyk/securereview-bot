@@ -10,8 +10,10 @@ import {
   checkManagerToolsSession,
   fetchManagerToolsJson,
   getManagerToolsAuthStatusAsync,
+  inspectManagerToolsEnvMetadata,
   type ManagerToolsDomain,
   probeManagerToolsSession,
+  pruneManagerToolsSessions,
   readAllStoredManagerToolsSessions,
 } from '../mcp/manager-tools-session.ts';
 import type { McpEnv } from '../mcp/types.ts';
@@ -46,6 +48,11 @@ import {
   buildFantasy402ManualSummary,
   getFantasy402RemediationForRules,
 } from './fantasy402-manual.ts';
+import {
+  buildGroundingAccounting,
+  buildPlayerGroundingContext,
+  type LifetimeFieldsObservation,
+} from './grounding.ts';
 import { queryLookalikesTool } from './lookalikes-tool.ts';
 import type { IncludeLookalikesOptions } from './lookalikes-tool.ts';
 import {
@@ -67,6 +74,7 @@ import {
   type SliceDomainScope,
   type SliceSortField,
 } from './slice-analytics.ts';
+import { normalizeSourceCoverageReport } from './source-coverage.ts';
 
 export {
   AuditToolInputError,
@@ -644,6 +652,24 @@ export function queryOverview(
         : []),
     ]),
   ];
+  const dataCompleteness = buildDataCompletenessAudit({
+    runSummary: store.runSummary,
+    ppmSummary: store.ppmSummary,
+    betlogSummary: store.betlogSummary,
+    fantasy402Summary: store.fantasy402Summary,
+    crossDomainSummary: store.crossDomainSummary,
+    customerAuditSummary: store.customerAuditSummary,
+    profilingSummary: store.profilingSummary,
+  });
+  const groundingAccounting = buildGroundingAccounting({
+    runSummary: store.runSummary,
+    sourceCoverage: normalizeSourceCoverageReport(store.runSummary.sourceCoverage),
+    dataCompleteness,
+    nowIso:
+      typeof store.runSummary.generatedAt === 'string'
+        ? store.runSummary.generatedAt
+        : store.loadedAt,
+  });
   return {
     loadedAt: store.loadedAt,
     snapshotUpdatedAt: store.snapshotUpdatedAt,
@@ -664,15 +690,8 @@ export function queryOverview(
     },
     domains: store.domainsSummary,
     platformRollup: buildPlatformRollup(store.runSummary),
-    dataCompleteness: buildDataCompletenessAudit({
-      runSummary: store.runSummary,
-      ppmSummary: store.ppmSummary,
-      betlogSummary: store.betlogSummary,
-      fantasy402Summary: store.fantasy402Summary,
-      crossDomainSummary: store.crossDomainSummary,
-      customerAuditSummary: store.customerAuditSummary,
-      profilingSummary: store.profilingSummary,
-    }),
+    dataCompleteness,
+    groundingAccounting,
     customerAudit: s
       ? {
           totalCustomers: s.totalCustomers,
@@ -1118,6 +1137,14 @@ export function queryPlayerProfile(
   const includeSiblings = optBool(input, 'includeSiblings', true);
   const includeLookalikes = parseIncludeLookalikes(input.includeLookalikes);
   const ds = getOrBuildStoreProfilingDataset(store);
+  const groundingReport = buildGroundingAccounting({
+    runSummary: store.runSummary,
+    sourceCoverage: normalizeSourceCoverageReport(store.runSummary.sourceCoverage),
+    nowIso:
+      typeof store.runSummary.generatedAt === 'string'
+        ? store.runSummary.generatedAt
+        : store.loadedAt,
+  });
 
   const buildIntegrity = (key: string): Record<string, unknown> => {
     const pIssues = store.issues.filter((r) => str(r.playerId).toUpperCase() === key);
@@ -1168,6 +1195,22 @@ export function queryPlayerProfile(
     const csvProfile = store.playerProfileById?.get(key) ?? null;
     const flagBreakdown = buildCustomerFlagBreakdown(store, key);
     const customerAudit = store.customerAuditById.get(key) ?? null;
+    const harvest =
+      (crossProfile as { harvestProfile?: Record<string, unknown> | null } | null)
+        ?.harvestProfile ?? null;
+    const lifetimeFieldsObservation: LifetimeFieldsObservation = !harvest
+      ? 'absent'
+      : Number(harvest.lifetimeNetUsd ?? 0) !== 0 ||
+          Number(harvest.lifetimeVolumeUsd ?? 0) !== 0 ||
+          Number(harvest.measuredClvBps ?? 0) !== 0
+        ? 'observed_nonzero'
+        : 'unmeasured_placeholder';
+    const grounding = buildPlayerGroundingContext(groundingReport, {
+      inGsLive: store.gsPlayerById.has(key),
+      inGsBuilder: store.ppmPlayerById.has(key),
+      inF402Live: store.fantasy402PlayerById.has(key),
+      lifetimeFieldsObservation,
+    });
     const out: Record<string, unknown> = {
       found: Boolean(
         crossProfile?.found ||
@@ -1181,6 +1224,7 @@ export function queryPlayerProfile(
       includeSiblings,
       crossDomainProfile: crossProfile,
       csvProfileFallback: crossProfile?.found ? null : csvProfile,
+      grounding,
       whyFlagged: {
         isFlagged: flagBreakdown.isFlagged,
         headline: flagBreakdown.headline,
@@ -1336,7 +1380,18 @@ export async function queryManagerToolsSession(
   const action = optEnum(
     input,
     'action',
-    ['status', 'check', 'probe', 'live_meta', 'permissions', 'registry', 'profiles', 'apply_plan'],
+    [
+      'status',
+      'diagnose',
+      'check',
+      'probe',
+      'prune',
+      'live_meta',
+      'permissions',
+      'registry',
+      'profiles',
+      'apply_plan',
+    ],
     'status',
   );
   const rawDomain = optStr(input, 'domain', 80);
@@ -1356,8 +1411,25 @@ export async function queryManagerToolsSession(
       action,
       auth,
       setupGuide:
-        'Add GSLIVE_MT_USERNAME / GSLIVE_MT_PASSWORD / PLIVE_MT_* (LinePros Live) and/or GSBUILDER_MT_* / PPM_MT_* (LinePros Props & SGP) in gitignored .env.local and run `bun scripts/mt-session.ts login --domain=plive` (or set GSLIVE_MT_COOKIE directly). Sessions are cached without passwords in data/mt-sessions.json. Use action="check" (checkSession) or action="probe" to verify, and action="permissions" to evaluate stored permissions.',
+        'Add GSLIVE_MT_USERNAME / GSLIVE_MT_PASSWORD / PLIVE_MT_* (LinePros Live) and/or GSBUILDER_MT_* / PPM_MT_* (LinePros Props & SGP) in gitignored .env.local and run `bun run mt:session login --domain=plive` (or set GSLIVE_MT_COOKIE directly). Sessions are cached without passwords in data/mt-sessions.json. Use action="diagnose" (offline secret-free env/session metadata), action="check" (checkSession), action="prune" (remove expired sessions; supports dryRun), action="probe", or action="permissions".',
     };
+  }
+  if (action === 'diagnose') {
+    return {
+      action,
+      auth,
+      envMetadata: domains.map((d) => inspectManagerToolsEnvMetadata(d, env)),
+    };
+  }
+  if (action === 'prune') {
+    const dryRun = optBool(input, 'dryRun', false);
+    const results = await pruneManagerToolsSessions(domains, {
+      dryRun,
+      env,
+      fetch: ctx.fetch,
+    });
+    const authAfter = await Promise.all(domains.map((d) => getManagerToolsAuthStatusAsync(d, env)));
+    return { action, dryRun, auth: authAfter, results };
   }
   if (action === 'check') {
     const checks = await Promise.all(

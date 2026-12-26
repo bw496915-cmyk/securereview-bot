@@ -9,8 +9,11 @@ import {
   clearStoredManagerToolsSession,
   ensureManagerToolsSession,
   fetchManagerToolsJson,
+  getManagerToolsAuthStatus,
   getManagerToolsAuthStatusAsync,
+  inspectManagerToolsEnvMetadata,
   probeManagerToolsSession,
+  pruneManagerToolsSessions,
   readStoredManagerToolsSession,
   signInManagerTools,
 } from './manager-tools-session.ts';
@@ -1018,5 +1021,178 @@ describe('manager-tools automated sign-in & session management', () => {
     expect(afterRotate?.cookie).toBe('gsid=rot%2F2==; sub=ok%2F1==');
     expect(afterRotate?.cookie).not.toContain('should-not-duplicate');
     expect(afterRotate?.cookie).not.toContain('keep-me');
+  });
+
+  test('reports sessionAgeHours and sessionLikelyExpired deterministically', () => {
+    const baseMs = Date.parse('2026-12-25T12:00:00.000Z');
+    const noneStatus = getManagerToolsAuthStatus('gsbuilder', {}, null, baseMs);
+    expect(noneStatus.sessionAgeHours).toBeNull();
+    expect(noneStatus.sessionLikelyExpired).toBe(false);
+
+    const freshStatus = getManagerToolsAuthStatus(
+      'gslive',
+      {},
+      {
+        domain: 'gslive',
+        origin: 'https://plive.sportswidgets.pro',
+        cookie: 'GSID=fresh',
+        updatedAt: '2026-12-25T11:00:00.000Z',
+      },
+      baseMs,
+    );
+    expect(freshStatus.sessionAgeHours).toBe(1);
+    expect(freshStatus.sessionLikelyExpired).toBe(false);
+
+    const oldStatus = getManagerToolsAuthStatus(
+      'gslive',
+      {},
+      {
+        domain: 'gslive',
+        origin: 'https://plive.sportswidgets.pro',
+        cookie: 'GSID=old',
+        updatedAt: '2026-12-24T01:00:00.000Z',
+      },
+      baseMs,
+    );
+    expect(oldStatus.sessionAgeHours).toBe(35);
+    expect(oldStatus.sessionLikelyExpired).toBe(true);
+  });
+
+  test('signInManagerTools includes safe cookie-name/pwLen diagnostics on empty 200 and strips query on 302', async () => {
+    const sessionFile = await makeTempSessionFile();
+    const env = {
+      MANAGER_TOOLS_SESSION_FILE: sessionFile,
+      GSBUILDER_MT_USERNAME: 'ppmuser',
+      GSBUILDER_MT_PASSWORD: 's3cr3t$#Password',
+    };
+
+    const emptyRes = await signInManagerTools('gsbuilder', {
+      env,
+      force: true,
+      fetch: asFetch(() => {
+        const headers = new Headers({ 'content-type': 'text/html' });
+        headers.append('set-cookie', 'GSID=secret-cookie-val-999; Path=/');
+        return Promise.resolve(new Response('', { status: 200, headers }));
+      }),
+    });
+    expect(emptyRes.ok).toBe(false);
+    expect(emptyRes.error).toContain(`pwLen=${env.GSBUILDER_MT_PASSWORD.length}`);
+    expect(emptyRes.error).toContain('setCookies=GSID');
+    expect(emptyRes.error).toContain('single quotes');
+    expect(emptyRes.error).not.toContain('s3cr3t$#Password');
+    expect(emptyRes.error).not.toContain('secret-cookie-val-999');
+
+    const redirectRes = await signInManagerTools('gsbuilder', {
+      env,
+      force: true,
+      fetch: asFetch(() =>
+        Promise.resolve(
+          new Response('', {
+            status: 302,
+            headers: { location: '/login?token=secret123#frag' },
+          }),
+        ),
+      ),
+    });
+    expect(redirectRes.ok).toBe(false);
+    expect(redirectRes.httpStatus).toBe(302);
+    expect(redirectRes.error).toContain('location=/login');
+    expect(redirectRes.error).not.toContain('secret123');
+    expect(redirectRes.error).not.toContain('#frag');
+  });
+
+  test('inspectManagerToolsEnvMetadata reports secret-free lengths, whitespace/CR, and incomplete pairs', () => {
+    const meta = inspectManagerToolsEnvMetadata('gsbuilder', {
+      GSBUILDER_MT_USERNAME: ' alice_ppm ',
+      GSBUILDER_MT_PASSWORD: 'pw$#123\r',
+      GSBUILDER_MT_COOKIE: 'GSID=never-echo-me',
+    });
+    expect(meta).toEqual({
+      domain: 'gsbuilder',
+      usernameEnv: 'GSBUILDER_MT_USERNAME',
+      usernameLen: 11,
+      passwordEnv: 'GSBUILDER_MT_PASSWORD',
+      passwordLen: 8,
+      hasEdgeSpace: true,
+      hasCR: true,
+      hasCookieEnv: true,
+      hasTokenEnv: false,
+      incompletePair: null,
+    });
+    const serialized = JSON.stringify(meta);
+    expect(serialized).not.toContain('alice_ppm');
+    expect(serialized).not.toContain('pw$#123');
+    expect(serialized).not.toContain('never-echo-me');
+
+    const incomplete = inspectManagerToolsEnvMetadata('gslive', {
+      GSLIVE_MT_USERNAME: 'onlyuser',
+    });
+    expect(incomplete.incompletePair).toEqual({
+      setEnv: 'GSLIVE_MT_USERNAME',
+      missingEnv: 'GSLIVE_MT_PASSWORD',
+    });
+    expect(incomplete.usernameLen).toBe(8);
+    expect(incomplete.passwordLen).toBeNull();
+  });
+
+  test('pruneManagerToolsSessions supports dryRun and removes only expired sessions', async () => {
+    const sessionFile = await makeTempSessionFile();
+    await writeFile(
+      sessionFile,
+      JSON.stringify({
+        gslive: {
+          domain: 'gslive',
+          origin: 'https://plive.sportswidgets.pro',
+          cookie: 'GSID=live-cookie',
+          updatedAt: '2026-12-25T10:00:00.000Z',
+        },
+        gsbuilder: {
+          domain: 'gsbuilder',
+          origin: 'https://ppm.sportswidgets.pro',
+          cookie: 'GSID=dead-cookie',
+          updatedAt: '2026-12-24T01:00:00.000Z',
+        },
+      }),
+    );
+    const env = { MANAGER_TOOLS_SESSION_FILE: sessionFile };
+    const mockFetch = asFetch((input) => {
+      const url = urlOf(input);
+      if (url.includes('plive.sportswidgets.pro')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ r: { ganchrowSessionId: 'live-sess' } }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+        );
+      }
+      return Promise.resolve(new Response('', { status: 403 }));
+    });
+
+    const dry = await pruneManagerToolsSessions(['gslive', 'gsbuilder'], {
+      dryRun: true,
+      env,
+      fetch: mockFetch,
+    });
+    expect(
+      dry.map((r) => ({ domain: r.domain, status: r.status, httpStatus: r.httpStatus })),
+    ).toEqual([
+      { domain: 'gslive', status: 'alive', httpStatus: 200 },
+      { domain: 'gsbuilder', status: 'would_prune', httpStatus: 403 },
+    ]);
+    expect(await readStoredManagerToolsSession('gsbuilder', env)).not.toBeNull();
+
+    const real = await pruneManagerToolsSessions(['gslive', 'gsbuilder'], {
+      dryRun: false,
+      env,
+      fetch: mockFetch,
+    });
+    expect(
+      real.map((r) => ({ domain: r.domain, status: r.status, httpStatus: r.httpStatus })),
+    ).toEqual([
+      { domain: 'gslive', status: 'alive', httpStatus: 200 },
+      { domain: 'gsbuilder', status: 'pruned', httpStatus: 403 },
+    ]);
+    expect(await readStoredManagerToolsSession('gslive', env)).not.toBeNull();
+    expect(await readStoredManagerToolsSession('gsbuilder', env)).toBeNull();
   });
 });

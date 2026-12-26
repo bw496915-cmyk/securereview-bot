@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import {
@@ -1167,16 +1167,11 @@ export async function writeWinnerBreakdownOutputs(
   const dir = join(outDir, 'winner_breakdowns');
   await mkdir(dir, { recursive: true });
   await Promise.all([
-    writeFile(
+    Bun.write(
       join(outDir, 'winner_breakdowns_summary.json'),
-      JSON.stringify(report.summary, null, 2) + '\n',
-      'utf8',
+      `${JSON.stringify(report.summary, null, 2)}\n`,
     ),
-    writeFile(
-      join(outDir, 'winner_breakdowns.csv'),
-      toCsv(WINNER_BREAKDOWN_COLUMNS, report.rows),
-      'utf8',
-    ),
-    writeFile(join(dir, 'index.html'), buildWinnerBreakdownsHtml(report), 'utf8'),
+    Bun.write(join(outDir, 'winner_breakdowns.csv'), toCsv(WINNER_BREAKDOWN_COLUMNS, report.rows)),
+    Bun.write(join(dir, 'index.html'), buildWinnerBreakdownsHtml(report)),
   ]);
 }

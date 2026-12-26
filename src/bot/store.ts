@@ -88,21 +88,27 @@ export function parseCsvRecords(text: string): CsvRecord[] {
 }
 
 async function readCsvIfExists(path: string): Promise<CsvRecord[]> {
-  if (!existsSync(path)) return [];
-  const txt = await Bun.file(path).text();
-  return parseCsvRecords(txt);
+  const file = Bun.file(path);
+  return (await file.exists()) ? parseCsvRecords(await file.text()) : [];
 }
 
-async function readJsonIfExists<T>(path: string, fallback: T): Promise<T> {
+async function readJsonOrFallback<T>(path: string, fallback: T): Promise<T> {
   if (!existsSync(path)) return fallback;
   try {
-    return JSON.parse(await Bun.file(path).text()) as T;
+    return (await Bun.file(path).json()) as T;
   } catch (err) {
     throw new Error(
       'Corrupt JSON report ' + path + ': ' + (err instanceof Error ? err.message : String(err)),
       { cause: err },
     );
   }
+}
+
+async function readFirstJsonOrFallback<T>(paths: readonly string[], fallback: T): Promise<T> {
+  for (const path of paths) {
+    if (existsSync(path)) return readJsonOrFallback(path, fallback);
+  }
+  return fallback;
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -549,50 +555,50 @@ export async function loadAuditBotStore(outDir: string): Promise<AuditBotStore> 
     customerProfilesHarvestRaw,
     gsLinkage,
   } = await Promise.allKeyed({
-    runSummary: readJsonIfExists<Record<string, unknown>>(join(outDir, 'run_summary.json'), {}),
-    domainsSummaryRaw: readJsonIfExists<unknown>(join(outDir, 'domains_summary.json'), null),
-    ppmSummary: readJsonIfExists<Record<string, unknown>>(join(outDir, 'ppm_summary.json'), {}),
-    fantasy402Summary: readJsonIfExists<Record<string, unknown>>(
+    runSummary: readJsonOrFallback<Record<string, unknown>>(join(outDir, 'run_summary.json'), {}),
+    domainsSummaryRaw: readJsonOrFallback<unknown>(join(outDir, 'domains_summary.json'), null),
+    ppmSummary: readJsonOrFallback<Record<string, unknown>>(join(outDir, 'ppm_summary.json'), {}),
+    fantasy402Summary: readJsonOrFallback<Record<string, unknown>>(
       join(outDir, 'fantasy402_summary.json'),
       {},
     ),
-    crossDomainSummary: readJsonIfExists<CrossDomainSummary | null>(
+    crossDomainSummary: readJsonOrFallback<CrossDomainSummary | null>(
       join(outDir, 'cross_domain_audit.json'),
       null,
     ),
-    connectionAudit: readJsonIfExists<ConnectionAuditReport | null>(
+    connectionAudit: readJsonOrFallback<ConnectionAuditReport | null>(
       join(outDir, 'cloudflare_connection_audit.json'),
       null,
     ),
-    linkageSummary: readJsonIfExists<Record<string, unknown>>(
+    linkageSummary: readJsonOrFallback<Record<string, unknown>>(
       join(outDir, 'linkage_summary.json'),
       {},
     ),
-    settlementSummary: readJsonIfExists<Record<string, unknown>>(
+    settlementSummary: readJsonOrFallback<Record<string, unknown>>(
       join(outDir, 'settlement_oracle_summary.json'),
       {},
     ),
-    marketRegistrySummary: readJsonIfExists<Record<string, unknown>>(
+    marketRegistrySummary: readJsonOrFallback<Record<string, unknown>>(
       join(outDir, 'market_registry_summary.json'),
       {},
     ),
-    betlogSummary: readJsonIfExists<Record<string, unknown>>(
+    betlogSummary: readJsonOrFallback<Record<string, unknown>>(
       join(outDir, 'betlog_meta_summary.json'),
       {},
     ),
-    replaySummary: readJsonIfExists<Record<string, unknown>>(
+    replaySummary: readJsonOrFallback<Record<string, unknown>>(
       join(outDir, 'replay_summary.json'),
       {},
     ),
-    predictionBacktestSummary: readJsonIfExists<Record<string, unknown>>(
+    predictionBacktestSummary: readJsonOrFallback<Record<string, unknown>>(
       join(outDir, 'prediction_backtest_summary.json'),
       {},
     ),
-    snapshotBacktestSummary: readJsonIfExists<Record<string, unknown>>(
+    snapshotBacktestSummary: readJsonOrFallback<Record<string, unknown>>(
       join(outDir, 'snapshot_prediction_backtest_summary.json'),
       {},
     ),
-    clvSummary: readJsonIfExists<Record<string, unknown>>(join(outDir, 'clv_summary.json'), {}),
+    clvSummary: readJsonOrFallback<Record<string, unknown>>(join(outDir, 'clv_summary.json'), {}),
     playerScores: readCsvIfExists(join(outDir, 'player_scores.csv')),
     playerAlerts: readCsvIfExists(join(outDir, 'winning_player_anomalies.csv')),
     playerForensics: readCsvIfExists(join(outDir, 'player_forensics.csv')),
@@ -634,40 +640,36 @@ export async function loadAuditBotStore(outDir: string): Promise<AuditBotStore> 
     fantasy402Players: readCsvIfExists(join(outDir, 'fantasy402_players.csv')),
     fantasy402Flags: readCsvIfExists(join(outDir, 'fantasy402_flags.csv')),
     crossDomainConnections: readCsvIfExists(join(outDir, 'cross_domain_connections.csv')),
-    customerAuditSummaryRaw:
-      readJsonIfExists<CustomerAuditSummary | null>(
+    customerAuditSummaryRaw: readFirstJsonOrFallback<CustomerAuditSummary | null>(
+      [
         join(outDir, CUSTOMER_AUDIT_SUMMARY_FILENAME),
-        null,
-      ) ??
-      readJsonIfExists<CustomerAuditSummary | null>(
         join(outDir, LEGACY_CUSTOMER_AUDIT_SUMMARY_FILENAME),
-        null,
-      ),
+      ],
+      null,
+    ),
     customerAuditRows: readCsvIfExists(join(outDir, 'customer_audit.csv')),
-    winnerBreakdownSummary: readJsonIfExists<WinnerBreakdownSummary | null>(
+    winnerBreakdownSummary: readJsonOrFallback<WinnerBreakdownSummary | null>(
       join(outDir, 'winner_breakdowns_summary.json'),
       null,
     ),
     winnerBreakdownRows: readCsvIfExists(join(outDir, 'winner_breakdowns.csv')),
-    profilingSummary: readJsonIfExists<Record<string, unknown> | null>(
+    profilingSummary: readJsonOrFallback<Record<string, unknown> | null>(
       join(outDir, 'profiling_summary.json'),
       null,
     ),
     playerProfiles: readCsvIfExists(join(outDir, 'player_profiles.csv')),
     sliceBreakdownRows: readCsvIfExists(join(outDir, 'slice_breakdowns.csv')),
-    profilingLegsRaw: readJsonIfExists<CachedLegsEnvelope | null>(
+    profilingLegsRaw: readJsonOrFallback<CachedLegsEnvelope | null>(
       join(outDir, 'profiling_legs.json'),
       null,
     ),
-    customerProfilesHarvestRaw:
-      readJsonIfExists<CustomerProfilesHarvestCacheFile | null>(
+    customerProfilesHarvestRaw: readFirstJsonOrFallback<CustomerProfilesHarvestCacheFile | null>(
+      [
         join(outDir, 'customer-profiles-harvest.json'),
-        null,
-      ) ??
-      readJsonIfExists<CustomerProfilesHarvestCacheFile | null>(
         join(outDir, 'customer_profiles_harvest.json'),
-        null,
-      ),
+      ],
+      null,
+    ),
     gsLinkage: readCsvIfExists(join(outDir, 'account_linkage.csv')),
   });
   const customerAuditSummary = customerAuditSummaryRaw;
@@ -868,25 +870,21 @@ export async function loadAuditBotStore(outDir: string): Promise<AuditBotStore> 
 }
 
 export async function loadWatchlist(path: string): Promise<string[]> {
-  const file = Bun.file(path);
-  if (!(await file.exists())) return [];
-  try {
-    const parsed: unknown = await file.json();
-    if (!Array.isArray(parsed)) return [];
-    return [
-      ...new Set(
-        parsed.map((x) => (typeof x === 'string' ? x.trim().toUpperCase() : '')).filter(Boolean),
-      ),
-    ];
-  } catch {
-    return [];
-  }
+  const parsed: unknown = await Bun.file(path)
+    .json()
+    .catch(() => null);
+  if (!Array.isArray(parsed)) return [];
+  return [
+    ...new Set(
+      parsed.map((x) => (typeof x === 'string' ? x.trim().toUpperCase() : '')).filter(Boolean),
+    ),
+  ];
 }
 
 export async function saveWatchlist(path: string, items: readonly string[]): Promise<string[]> {
   const clean = [...new Set(items.map((x) => x.trim().toUpperCase()).filter(Boolean))].sort();
   await mkdir(dirname(path), { recursive: true });
-  await Bun.write(path, JSON.stringify(clean, null, 2) + '\n');
+  await Bun.write(path, `${JSON.stringify(clean, null, 2)}\n`);
   return clean;
 }
 

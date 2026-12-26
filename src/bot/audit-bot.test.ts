@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'bun:test';
-import { createHmac } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
+import { buildSourceCoverage } from '../audit/source-coverage.ts';
 import { HAS_AUDIT_SNAPSHOT, loadTestStore } from '../test-support/test-store.ts';
 import {
   BOT_COMMANDS,
@@ -20,7 +23,7 @@ import {
   shouldHandleGroupMessage,
   upsertConnectedGroup,
 } from './group-qa.ts';
-import { normalizeDomainsRollup, parseCsvRecords } from './store.ts';
+import { loadAuditBotStore, normalizeDomainsRollup, parseCsvRecords } from './store.ts';
 import { createMiniAppFetchHandler, verifyTelegramInitData } from './webapp.ts';
 
 describe('Telegram audit bot & Mini App', () => {
@@ -40,8 +43,8 @@ describe('Telegram audit bot & Mini App', () => {
 
     const token = '123456:TEST_TOKEN';
     const dataCheck = 'auth_date=1700000000\nquery_id=AAHdF6IQ\nuser={"id":42}';
-    const secret = createHmac('sha256', 'WebAppData').update(token).digest();
-    const hash = createHmac('sha256', secret).update(dataCheck).digest('hex');
+    const secret = new Bun.CryptoHasher('sha256', 'WebAppData').update(token).digest();
+    const hash = new Bun.CryptoHasher('sha256', secret).update(dataCheck).digest('hex');
     const validInit = `auth_date=1700000000&query_id=AAHdF6IQ&user=${encodeURIComponent('{"id":42}')}&hash=${hash}`;
     expect(verifyTelegramInitData(validInit, token)).toBe(true);
     expect(verifyTelegramInitData(validInit + '0', token)).toBe(false);
@@ -636,4 +639,123 @@ describe('Telegram audit bot & Mini App', () => {
       expect(travRes.status).toBe(404);
     },
   );
+
+  test('routes /clv as unavailable when unmeasured and surfaces D/C/M grounding on /summary', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'audit-bot-grounding-'));
+    try {
+      const store = await loadAuditBotStore(dir);
+      const nowIso = '2026-12-25T00:00:00.000Z';
+      const nowMs = Date.parse(nowIso);
+
+      // Case 1: unmeasured CLV + stale sourceCoverage
+      store.clvSummary = { snapshots: 0, matchedLegs: 0, coverageRate: 0, averageClv: 0 };
+      store.runSummary = {
+        generatedAt: nowIso,
+        reconciliationGatePassed: true,
+        sourceCoverage: buildSourceCoverage({
+          nowMs,
+          gsLive: {
+            logTimes: ['2026-12-20T00:00:00.000Z'],
+            priceSnapshots: 0,
+            eventLogs: 0,
+            betLogs: 0,
+            activityLogs: 0,
+            systemPlayers: 0,
+            collectorBundles: 0,
+          },
+          customerPatterns: { generatedAt: '2026-12-20T00:00:00.000Z', windowDays: 14 },
+        }),
+      };
+
+      const clvUnmeasured = routeBotMessage('/clv', store);
+      expect(clvUnmeasured.text).toContain('Avg CLV: <b>unavailable (proxy only)</b>');
+      expect(clvUnmeasured.text).not.toContain('Avg CLV: <b>0.0%</b>');
+      expect(clvUnmeasured.text).not.toContain('undefined');
+
+      const summaryStale = routeBotMessage('/summary', store);
+      expect(summaryStale.text).toContain('<b>🧭 Grounding &amp; Verification (D/C/M)</b>');
+      expect(summaryStale.text).toContain('Monotonicity (M)=blocked');
+      expect(summaryStale.text).toContain('scoring suppressed');
+      expect(summaryStale.text).not.toContain('undefined');
+
+      // Case 2: measured CLV
+      store.clvSummary = { snapshots: 20, matchedLegs: 12, coverageRate: 0.24, averageClv: 0.015 };
+      store.runSummary = {
+        generatedAt: nowIso,
+        reconciliationGatePassed: true,
+        sourceCoverage: buildSourceCoverage({
+          nowMs,
+          gsLive: {
+            logTimes: ['2026-12-24T23:50:00.000Z'],
+            priceSnapshots: 20,
+            eventLogs: 5,
+            betLogs: 1,
+            activityLogs: 0,
+            systemPlayers: 0,
+            collectorBundles: 1,
+          },
+        }),
+      };
+
+      const clvMeasured = routeBotMessage('/clv', store);
+      expect(clvMeasured.text).toContain('Avg CLV: <b>1.5%</b>');
+      expect(clvMeasured.text).not.toContain('unavailable');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('/api/health fails closed when sourceCoverage is absent and exposes groundingAccounting on /api/health and /api/summary', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'audit-health-grounding-'));
+    try {
+      const store = await loadAuditBotStore(dir);
+      // Coherent artifact file without sourceCoverage must NOT certify dataStatus as fresh.
+      await Bun.write(join(dir, 'run_summary.json'), JSON.stringify({ tickets: 1 }));
+      store.outDir = dir;
+      store.runSummary = { tickets: 1 };
+
+      const handler = createMiniAppFetchHandler({
+        apiKey: 'test-key',
+        getStore: () => store,
+        getWatchlist: () => [],
+        addWatch: () => Promise.resolve([]),
+        removeWatch: () => Promise.resolve([]),
+        runAuditAndReload: async () => {},
+      });
+
+      const healthRes = await handler(
+        new Request('http://localhost/api/health', { headers: { 'x-api-key': 'test-key' } }),
+      );
+      expect(healthRes.status).toBe(200);
+      const health = (await healthRes.json()) as {
+        dataStatus: string;
+        stale: boolean;
+        coherent: boolean;
+        groundingAccounting: {
+          schemaVersion: number;
+          faces: { monotonicity: { status: string; sourceCoverageStatus: string } };
+        };
+      };
+      expect(health.dataStatus).toBe('missing');
+      expect(health.stale).toBe(true);
+      expect(health.coherent).toBe(false);
+      expect(health.groundingAccounting.schemaVersion).toBe(1);
+      expect(health.groundingAccounting.faces.monotonicity.status).toBe('blocked');
+      expect(health.groundingAccounting.faces.monotonicity.sourceCoverageStatus).toBe(
+        'unavailable',
+      );
+
+      const summaryRes = await handler(
+        new Request('http://localhost/api/summary', { headers: { 'x-api-key': 'test-key' } }),
+      );
+      expect(summaryRes.status).toBe(200);
+      const summary = (await summaryRes.json()) as {
+        groundingAccounting: { schemaVersion: number; overallStatus: string };
+      };
+      expect(summary.groundingAccounting.schemaVersion).toBe(1);
+      expect(summary.groundingAccounting.overallStatus).toBe('blocked');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });

@@ -1,4 +1,4 @@
-import { chmod, mkdir, rename, unlink } from 'node:fs/promises';
+import { chmod, mkdir, rename } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
 import { AUDIT_DOMAINS, type AuditDomainId } from '../audit/domains.ts';
@@ -43,6 +43,8 @@ export interface StoredManagerToolsSession {
   updatedAt: string;
 }
 
+export const SESSION_STALE_HINT_HOURS = 12;
+
 export interface ManagerToolsAuthStatus {
   domain: ManagerToolsDomain;
   channel: ManagerToolsChannelLabel;
@@ -64,6 +66,8 @@ export interface ManagerToolsAuthStatus {
   hasLineSetObfuscated: boolean;
   marketsFilterBySportSports: number | null;
   sessionUpdatedAt: string | null;
+  sessionAgeHours: number | null;
+  sessionLikelyExpired: boolean;
   sessionFile: string;
 }
 
@@ -134,11 +138,10 @@ export async function readAllStoredManagerToolsSessions(
   env: McpEnv = process.env,
 ): Promise<Partial<Record<ManagerToolsDomain, StoredManagerToolsSession>>> {
   const filePath = resolveManagerToolsSessionFile(env);
-  const file = Bun.file(filePath);
-  if (!(await file.exists())) return {};
+  if (!(await Bun.file(filePath).exists())) return {};
   let parsed: unknown;
   try {
-    parsed = await file.json();
+    parsed = await Bun.file(filePath).json();
   } catch (error) {
     throw new Error(
       `Corrupt Manager Tools session store at ${filePath}: ${error instanceof Error ? error.message : String(error)}. Refusing to treat as empty or overwrite it; repair or remove the file before retrying.`,
@@ -223,13 +226,15 @@ async function writeSessionsFileAtomic(
   await mkdir(dirname(filePath), { recursive: true });
   const tempPath = `${filePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
   try {
-    await Bun.write(tempPath, JSON.stringify(all, null, 2) + '\n');
+    await Bun.write(tempPath, `${JSON.stringify(all, null, 2)}\n`);
     // Bun.write's documented two-argument form has no mode option; restrict the
     // credential store separately (best-effort on platforms where chmod is limited).
     await chmod(tempPath, 0o600).catch(() => undefined);
     await rename(tempPath, filePath);
   } catch (error) {
-    await unlink(tempPath).catch(() => undefined);
+    await Bun.file(tempPath)
+      .delete()
+      .catch(() => undefined);
     throw error;
   }
 }
@@ -253,13 +258,17 @@ export async function clearStoredManagerToolsSession(
   const filePath = resolveManagerToolsSessionFile(env);
   await enqueueSessionStoreWrite(async () => {
     if (domain === 'all') {
-      await unlink(filePath).catch(() => undefined);
+      await Bun.file(filePath)
+        .delete()
+        .catch(() => undefined);
       return;
     }
     const all = await readAllStoredManagerToolsSessions(env);
     delete all[domain];
     if (Object.keys(all).length === 0) {
-      await unlink(filePath).catch(() => undefined);
+      await Bun.file(filePath)
+        .delete()
+        .catch(() => undefined);
       return;
     }
     await writeSessionsFileAtomic(filePath, all);
@@ -295,10 +304,79 @@ function findIncompleteCredentialPair(
   return null;
 }
 
+export interface ManagerToolsEnvMetadata {
+  domain: ManagerToolsDomain;
+  usernameEnv: string | null;
+  usernameLen: number | null;
+  passwordEnv: string | null;
+  passwordLen: number | null;
+  hasEdgeSpace: boolean;
+  hasCR: boolean;
+  hasCookieEnv: boolean;
+  hasTokenEnv: boolean;
+  incompletePair: { setEnv: string; missingEnv: string } | null;
+}
+
+/**
+ * Returns strictly secret-free credential/env metadata for troubleshooting
+ * `.env.local` quoting, whitespace, CRLF, or incomplete-pair issues.
+ */
+export function inspectManagerToolsEnvMetadata(
+  domain: ManagerToolsDomain,
+  env: McpEnv = process.env,
+): ManagerToolsEnvMetadata {
+  const spec = DOMAIN_AUTH_SPECS[domain];
+  const incompletePair = findIncompleteCredentialPair(domain, env);
+  let usernameEnv: string | null = null;
+  let passwordEnv: string | null = null;
+  let rawUser: string | undefined;
+  let rawPass: string | undefined;
+  for (const [uEnv, pEnv] of spec.credentialPairs) {
+    const u = env[uEnv];
+    const p = env[pEnv];
+    if (u?.trim() && p?.trim()) {
+      usernameEnv = uEnv;
+      passwordEnv = pEnv;
+      rawUser = u;
+      rawPass = p;
+      break;
+    }
+  }
+  if (!usernameEnv && incompletePair) {
+    const pair = spec.credentialPairs.find(
+      ([uEnv, pEnv]) => uEnv === incompletePair.setEnv || pEnv === incompletePair.setEnv,
+    );
+    if (pair) {
+      usernameEnv = env[pair[0]]?.trim() ? pair[0] : null;
+      passwordEnv = env[pair[1]]?.trim() ? pair[1] : null;
+      rawUser = usernameEnv ? env[usernameEnv] : undefined;
+      rawPass = passwordEnv ? env[passwordEnv] : undefined;
+    }
+  }
+  const hasEdgeSpace = Boolean(
+    (rawUser !== undefined && rawUser !== rawUser.trim()) ||
+    (rawPass !== undefined && rawPass !== rawPass.trim()),
+  );
+  const hasCR = Boolean(rawUser?.includes('\r') || rawPass?.includes('\r'));
+  return {
+    domain,
+    usernameEnv,
+    usernameLen: rawUser !== undefined ? rawUser.length : null,
+    passwordEnv,
+    passwordLen: rawPass !== undefined ? rawPass.length : null,
+    hasEdgeSpace,
+    hasCR,
+    hasCookieEnv: firstEnv(env, spec.cookieEnvs) !== null,
+    hasTokenEnv: firstEnv(env, spec.tokenEnvs) !== null,
+    incompletePair,
+  };
+}
+
 export function getManagerToolsAuthStatus(
   domain: ManagerToolsDomain,
   env: McpEnv = process.env,
   storedSession: StoredManagerToolsSession | null = null,
+  nowMs = Date.now(),
 ): ManagerToolsAuthStatus {
   const spec = DOMAIN_AUTH_SPECS[domain];
   const domainMeta = AUDIT_DOMAINS[domain as AuditDomainId];
@@ -328,6 +406,13 @@ export function getManagerToolsAuthStatus(
           ? 'credentials'
           : 'none';
   const summary = summarizeManagerToolsSession(domain, storedSession);
+  const parsedUpdatedMs =
+    hasStoredSession && storedSession?.updatedAt ? Date.parse(storedSession.updatedAt) : Number.NaN;
+  const sessionAgeHours = Number.isFinite(parsedUpdatedMs)
+    ? Math.max(0, Math.round(((nowMs - parsedUpdatedMs) / 3_600_000) * 10) / 10)
+    : null;
+  const sessionLikelyExpired =
+    sessionAgeHours !== null && sessionAgeHours >= SESSION_STALE_HINT_HOURS;
   return {
     domain,
     channel: summary.channel,
@@ -352,6 +437,8 @@ export function getManagerToolsAuthStatus(
     hasLineSetObfuscated: summary.hasLineSetObfuscated,
     marketsFilterBySportSports: summary.marketsFilterBySportSports,
     sessionUpdatedAt: storedSession?.updatedAt ?? null,
+    sessionAgeHours,
+    sessionLikelyExpired,
     sessionFile: resolveManagerToolsSessionFile(env),
   };
 }
@@ -362,6 +449,71 @@ export async function getManagerToolsAuthStatusAsync(
 ): Promise<ManagerToolsAuthStatus> {
   const stored = await readStoredManagerToolsSession(domain, env);
   return getManagerToolsAuthStatus(domain, env, stored);
+}
+
+export interface PruneSessionEntry {
+  domain: ManagerToolsDomain;
+  status: 'none' | 'alive' | 'would_prune' | 'pruned';
+  httpStatus: number | null;
+  updatedAt: string | null;
+  error: string | null;
+}
+
+/**
+ * Checks every stored session for the requested domains, keeping live ones and
+ * pruning (or reporting with `dryRun: true`) expired/rejected entries.
+ */
+export async function pruneManagerToolsSessions(
+  domains: readonly ManagerToolsDomain[],
+  options: { dryRun?: boolean; env?: McpEnv; fetch?: typeof fetch; timeoutMs?: number } = {},
+): Promise<PruneSessionEntry[]> {
+  const env = options.env ?? process.env;
+  const results: PruneSessionEntry[] = [];
+  for (const d of domains) {
+    const st = await getManagerToolsAuthStatusAsync(d, env);
+    if (!st.hasStoredSession) {
+      results.push({
+        domain: d,
+        status: 'none',
+        httpStatus: null,
+        updatedAt: null,
+        error: null,
+      });
+      continue;
+    }
+    const checked = await checkManagerToolsSession(d, {
+      env,
+      fetch: options.fetch,
+      timeoutMs: options.timeoutMs,
+    });
+    if (checked.authenticated) {
+      results.push({
+        domain: d,
+        status: 'alive',
+        httpStatus: checked.httpStatus,
+        updatedAt: checked.updatedAt,
+        error: null,
+      });
+    } else if (options.dryRun) {
+      results.push({
+        domain: d,
+        status: 'would_prune',
+        httpStatus: checked.httpStatus,
+        updatedAt: st.sessionUpdatedAt,
+        error: checked.error,
+      });
+    } else {
+      await clearStoredManagerToolsSession(d, env);
+      results.push({
+        domain: d,
+        status: 'pruned',
+        httpStatus: checked.httpStatus,
+        updatedAt: st.sessionUpdatedAt,
+        error: checked.error,
+      });
+    }
+  }
+  return results;
 }
 
 function buildHeadersFromSources(
@@ -456,6 +608,33 @@ export interface SignInResult {
  * and optional `ganchrowSessionId`, and persists ONLY the session state (never the password)
  * to `data/mt-sessions.json` (or `MANAGER_TOOLS_SESSION_FILE`).
  */
+function extractSetCookieNames(headers: Headers): string[] {
+  const rawList =
+    typeof headers.getSetCookie === 'function'
+      ? headers.getSetCookie()
+      : headers.get('set-cookie')
+        ? [headers.get('set-cookie')!]
+        : [];
+  const names = new Set<string>();
+  for (const raw of rawList) {
+    const eq = raw.indexOf('=');
+    const name = (eq === -1 ? raw : raw.slice(0, eq)).trim();
+    if (name) names.add(name);
+  }
+  return [...names];
+}
+
+function sanitizeRedirectLocation(raw: string | null): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed, 'https://invalid.local');
+    return /^https?:\/\//i.test(trimmed) ? `${parsed.origin}${parsed.pathname}` : parsed.pathname;
+  } catch {
+    return trimmed.split(/[?#]/, 1)[0] || null;
+  }
+}
+
 export async function signInManagerTools(
   domain: ManagerToolsDomain,
   options: {
@@ -597,8 +776,14 @@ export async function signInManagerTools(
         parsed = null;
       }
       if (!res.ok) {
+        const redirectLoc =
+          res.status >= 300 && res.status < 400
+            ? sanitizeRedirectLocation(res.headers.get('location'))
+            : null;
+        const locNote = redirectLoc ? ` (location=${redirectLoc})` : '';
         return recordFailure(
-          extractEnvelopeError(parsed) ?? `Sign-in failed for ${status.host} (HTTP ${res.status}).`,
+          extractEnvelopeError(parsed) ??
+            `Sign-in failed for ${status.host} (HTTP ${res.status})${locNote}.`,
           res.status,
         );
       }
@@ -611,9 +796,10 @@ export async function signInManagerTools(
       if (!text.trim() || !isRecord(parsed)) {
         const contentType = res.headers.get('content-type') || 'none';
         const cfMitigated = res.headers.get('cf-mitigated')?.trim();
-        const diag = `bodyLen=${text.length}, contentType=${contentType}${cfMitigated ? `, cfMitigated=${cfMitigated}` : ''}, creds=${creds.usernameEnv}+${creds.passwordEnv}`;
+        const cookieNames = extractSetCookieNames(res.headers);
+        const diag = `bodyLen=${text.length}, contentType=${contentType}${cfMitigated ? `, cfMitigated=${cfMitigated}` : ''}, setCookies=${cookieNames.length > 0 ? cookieNames.join(',') : 'none'}, pwLen=${creds.password.length}, creds=${creds.usernameEnv}+${creds.passwordEnv}`;
         return recordFailure(
-          `Sign-in returned HTTP ${res.status} with an empty or non-JSON body from ${status.host} (Ganchrow returns an empty 200 when credentials are rejected; ${diag}); verify ${creds.usernameEnv}/${creds.passwordEnv} or set ${status.cookieEnv} in .env.local.`,
+          `Sign-in returned HTTP ${res.status} with an empty or non-JSON body from ${status.host} (Ganchrow returns an empty 200 when credentials are rejected; ${diag}); verify ${creds.usernameEnv}/${creds.passwordEnv} (quote passwords containing $ or # in single quotes) or set ${status.cookieEnv} in .env.local.`,
           res.status,
         );
       }

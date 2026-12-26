@@ -207,8 +207,7 @@ export class TelegramClient {
     doc: BotDocument,
     options: { messageThreadId?: number; replyToMessageId?: number } = {},
   ): Promise<void> {
-    const file = Bun.file(doc.path);
-    const bytes = await file.arrayBuffer();
+    const bytes = await Bun.file(doc.path).arrayBuffer();
     const form = new FormData();
     form.append('chat_id', String(chatId));
     if (options.messageThreadId !== undefined) {

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -854,7 +854,13 @@ describe('Audit tool definitions and executors', () => {
     expect(toolInvocationRequiresLiveNetwork('manager_tools_session', { action: 'status' })).toBe(
       false,
     );
+    expect(toolInvocationRequiresLiveNetwork('manager_tools_session', { action: 'diagnose' })).toBe(
+      false,
+    );
     expect(toolInvocationRequiresLiveNetwork('manager_tools_session', { action: 'check' })).toBe(
+      true,
+    );
+    expect(toolInvocationRequiresLiveNetwork('manager_tools_session', { action: 'prune' })).toBe(
       true,
     );
 
@@ -880,7 +886,7 @@ describe('Audit tool definitions and executors', () => {
         'Live network access is disabled',
       );
     }
-    for (const action of ['check', 'probe', 'live_meta']) {
+    for (const action of ['check', 'probe', 'live_meta', 'prune']) {
       await expect(callAuditTool('manager_tools_session', { action }, offlineCtx)).rejects.toThrow(
         'Live network access is disabled',
       );
@@ -890,6 +896,90 @@ describe('Audit tool definitions and executors', () => {
     expect(
       await callAuditTool('manager_tools_session', { action: 'status' }, offlineCtx),
     ).toBeDefined();
+    expect(
+      await callAuditTool('manager_tools_session', { action: 'diagnose' }, offlineCtx),
+    ).toBeDefined();
+
+    // diagnose returns secret-free env metadata; prune honors dryRun and removes only expired sessions.
+    const tmpDir = await mkdtemp(join(tmpdir(), 'mt-tool-prune-'));
+    try {
+      const sessionFile = join(tmpDir, 'mt-sessions.json');
+      await Bun.write(
+        sessionFile,
+        JSON.stringify({
+          gslive: {
+            domain: 'gslive',
+            origin: 'https://plive.sportswidgets.pro',
+            cookie: 'GSID=live-val-secret',
+            updatedAt: '2026-12-25T10:00:00.000Z',
+          },
+          gsbuilder: {
+            domain: 'gsbuilder',
+            origin: 'https://ppm.sportswidgets.pro',
+            cookie: 'GSID=dead-val-secret',
+            updatedAt: '2026-12-24T01:00:00.000Z',
+          },
+        }),
+      );
+      const toolEnv = {
+        MANAGER_TOOLS_SESSION_FILE: sessionFile,
+        GSBUILDER_MT_USERNAME: 'user_ppm',
+        GSBUILDER_MT_PASSWORD: 'pw$#secret ',
+      };
+      const diag = (await callAuditTool(
+        'manager_tools_session',
+        { action: 'diagnose', domain: 'gsbuilder' },
+        {
+          store,
+          mcpEnv: { ...toolEnv, AUDIT_TOOLS_LIVE_NETWORK: 'off' },
+          routeBot: routeBotMessage,
+        },
+      )) as { envMetadata: Array<{ passwordLen: number; hasEdgeSpace: boolean }> };
+      expect(diag.envMetadata[0]?.passwordLen).toBe(11);
+      expect(diag.envMetadata[0]?.hasEdgeSpace).toBe(true);
+      expect(JSON.stringify(diag)).not.toContain('pw$#secret');
+      expect(JSON.stringify(diag)).not.toContain('dead-val-secret');
+
+      const mockFetch = ((input: string | URL | Request) => {
+        const u = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        if (u.includes('plive.sportswidgets.pro')) {
+          return Promise.resolve(
+            new Response(JSON.stringify({ r: { ganchrowSessionId: 'live-sess' } }), {
+              status: 200,
+              headers: { 'content-type': 'application/json' },
+            }),
+          );
+        }
+        return Promise.resolve(new Response('', { status: 403 }));
+      }) as typeof fetch;
+
+      const dry = (await callAuditTool(
+        'manager_tools_session',
+        { action: 'prune', dryRun: true },
+        { store, mcpEnv: toolEnv, fetch: mockFetch, routeBot: routeBotMessage },
+      )) as { dryRun: boolean; results: Array<{ domain: string; status: string }> };
+      expect(dry.dryRun).toBe(true);
+      expect(dry.results.map((r) => [r.domain, r.status])).toEqual([
+        ['gslive', 'alive'],
+        ['gsbuilder', 'would_prune'],
+      ]);
+      expect(await Bun.file(sessionFile).json()).toHaveProperty('gsbuilder');
+
+      const real = (await callAuditTool(
+        'manager_tools_session',
+        { action: 'prune', dryRun: false },
+        { store, mcpEnv: toolEnv, fetch: mockFetch, routeBot: routeBotMessage },
+      )) as { dryRun: boolean; results: Array<{ domain: string; status: string }> };
+      expect(real.dryRun).toBe(false);
+      expect(real.results.map((r) => [r.domain, r.status])).toEqual([
+        ['gslive', 'alive'],
+        ['gsbuilder', 'pruned'],
+      ]);
+      const storedAfter = (await Bun.file(sessionFile).json()) as Record<string, unknown>;
+      expect(Object.keys(storedAfter)).toEqual(['gslive']);
+    } finally {
+      await rm(tmpDir, { recursive: true, force: true });
+    }
   });
 
   test('overview returns domain, customer, winner and backend sections (null & populated)', async () => {
@@ -923,6 +1013,18 @@ describe('Audit tool definitions and executors', () => {
     };
     expect(comp.counts.total).toBe(8);
     expect(comp.traderActionsCoverage.mode).toBeDefined();
+    const g1 = r1.groundingAccounting as {
+      schemaVersion: number;
+      faces: {
+        determination: { status: string };
+        certifiability: { status: string };
+        monotonicity: { status: string };
+      };
+    };
+    expect(g1.schemaVersion).toBe(1);
+    expect(g1.faces.determination.status).toBeDefined();
+    expect(g1.faces.certifiability.status).toBeDefined();
+    expect(g1.faces.monotonicity.status).toBeDefined();
     const emptyConn = queryOverview(makeStore(), {});
     expect(
       (emptyConn.backendHealth as Record<string, unknown>).connectionAuditGeneratedAt,
@@ -955,6 +1057,10 @@ describe('Audit tool definitions and executors', () => {
       (dq.sourceWarnings as string[]).some((w) => w.includes('Reconciliation gate failed')),
     ).toBe(true);
     expect((dq.sourceWarnings as string[]).some((w) => w.includes('summary'))).toBe(true);
+    const gateGrounding = gateOverview.groundingAccounting as {
+      faces: { certifiability: { status: string } };
+    };
+    expect(gateGrounding.faces.certifiability.status).toBe('blocked');
   });
 
   test('customer_base filters by tier, rule, agent, query, score, domains and handles empty summary', () => {
@@ -1403,6 +1509,20 @@ describe('Audit tool definitions and executors', () => {
       expect(out).toBeDefined();
       if (def.name === 'player_profile') {
         expect(Array.isArray((out as Record<string, unknown>).fantasy402Remediation)).toBe(true);
+        const pg = (out as Record<string, unknown>).grounding as {
+          faces: { determination: string; certifiability: string; monotonicity: string };
+          lifetimeFieldsObservation: string;
+          applicableSuppressions: unknown[];
+          unmeasuredSignals: unknown[];
+        };
+        expect(pg.faces.determination).toBeDefined();
+        expect(pg.faces.certifiability).toBeDefined();
+        expect(pg.faces.monotonicity).toBeDefined();
+        expect(['observed_nonzero', 'unmeasured_placeholder', 'absent']).toContain(
+          pg.lifetimeFieldsObservation,
+        );
+        expect(Array.isArray(pg.applicableSuppressions)).toBe(true);
+        expect(Array.isArray(pg.unmeasuredSignals)).toBe(true);
       }
     }
     await expect(callAuditTool('unknown_tool', {}, ctx)).rejects.toThrow('Unknown audit tool');

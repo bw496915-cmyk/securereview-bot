@@ -414,6 +414,8 @@ Private registry auth (one-time per machine, never commit the token):
 
 `/api/data-inventory` exposes the same `sourceCoverage` (loaded from `run_summary.json`) and `artifactCoherence`. A rebuild from old inputs can therefore have `artifactCoherence.coherent: true` while `sourceCoverage.status: "stale"`.
 
+`run_summary.json` also carries an additive `groundingAccounting` object (`schemaVersion: 1`, computed by `src/audit/grounding.ts` and exposed on the read-only MCP `overview` tool) mapping the **Three-Source Accounting Law** and orthogonal **D/C/M verification faces** (Determination/witness, Certifiability/voucher, Monotonicity/watcher) onto `sourceCoverage`, reconciliation/settlement gates, RBAC boundaries, and unmeasured-placeholder guards; see [`docs/architecture/grounding-and-verification.md`](docs/architecture/grounding-and-verification.md).
+
 ### Current limitations and next data requirements
 
 - The break-even odds null is not a true no-vig fair-value model. To measure genuine closing-line value, add timestamped pre-bet and closing line snapshots from the pricing feed. When `priceSnapshots=0` and `eventLogs=0`, `sourceCoverage.clv` reports `unavailable: no price snapshots / event logs` rather than zero CLV.

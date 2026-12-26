@@ -44,10 +44,12 @@ import {
   type DomainSnapshotSkewInput,
   type DomainSnapshotSkewReport,
 } from '../audit/freshness.ts';
+import { buildGroundingAccounting } from '../audit/grounding.ts';
 import { safeFileName, sanitizeDisplaySourcePath } from '../audit/html.ts';
 import { buildPlatformRollup } from '../audit/platform-rollup.ts';
 import { resolveAuditPolicy, tierForScore } from '../audit/policy.ts';
 import { baseStemOf } from '../audit/profiling-data.ts';
+import { normalizeSourceCoverageReport } from '../audit/source-coverage.ts';
 import { WINNER_DIMENSION_LABELS } from '../audit/winner-breakdowns.ts';
 import { sha256Hex } from '../core/artifact-provenance.ts';
 import { escapeHtmlBasic } from '../core/coerce.ts';
@@ -1093,22 +1095,17 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
           ? store.runSummary.outDir
           : store.outDir;
       const freshness = computeSnapshotFreshness(outDir);
+      const normalizedCoverage = normalizeSourceCoverageReport(store.runSummary.sourceCoverage);
       const sourceCoverage =
         store.runSummary.sourceCoverage && typeof store.runSummary.sourceCoverage === 'object'
           ? store.runSummary.sourceCoverage
           : null;
-      const sourceStatus =
-        sourceCoverage && typeof (sourceCoverage as { status?: unknown }).status === 'string'
-          ? (sourceCoverage as { status: string }).status
-          : null;
-      const dataStatus: 'fresh' | 'missing' | 'stale' =
-        sourceStatus === 'fresh' || sourceStatus === 'missing' || sourceStatus === 'stale'
-          ? sourceStatus
-          : freshness.coherent
-            ? 'fresh'
-            : freshness.batchUpdatedAt === null
-              ? 'missing'
-              : 'stale';
+      // Fail closed: artifact mtime coherence must never certify dataStatus as fresh.
+      const dataStatus: 'fresh' | 'missing' | 'stale' = normalizedCoverage?.status ?? 'missing';
+      const groundingAccounting = buildGroundingAccounting({
+        runSummary: store.runSummary,
+        sourceCoverage: normalizedCoverage,
+      });
       return json({
         ok: true,
         loadedAt: store.loadedAt,
@@ -1117,14 +1114,11 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         stale: dataStatus !== 'fresh',
         dataStatus,
         // Artifact mtime coherence must not mask stale source records.
-        coherent:
-          domainSkew.coherent &&
-          freshness.coherent &&
-          sourceStatus !== null &&
-          sourceStatus === 'fresh',
+        coherent: domainSkew.coherent && freshness.coherent && dataStatus === 'fresh',
         artifactCoherent: freshness.coherent,
         artifactCoherence: freshness,
         sourceCoverage,
+        groundingAccounting,
         domainSkew,
         freshness,
       });
@@ -1331,17 +1325,22 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       const domainSkew = buildDomainSkewReport(store);
       let brandCoverage: unknown = store.customerAuditSummary?.byDomain ?? null;
       try {
-        const file = Bun.file(resolve(store.outDir, 'brand_coverage.json'));
-        if (await file.exists()) {
-          const parsed = (await file.json()) as { brands?: unknown };
-          brandCoverage = parsed.brands ?? brandCoverage;
-        }
+        const brandFile = Bun.file(resolve(store.outDir, 'brand_coverage.json'));
+        const parsed = (await brandFile.exists())
+          ? ((await brandFile.json()) as { brands?: unknown } | null)
+          : null;
+        if (parsed) brandCoverage = parsed.brands ?? brandCoverage;
       } catch {
         // Keep summary available even if brand artifacts are mid-write.
       }
       const artifactCoherence = computeSnapshotFreshness(
         typeof s.outDir === 'string' && s.outDir.trim() ? s.outDir : store.outDir,
       );
+      const normalizedCoverage = normalizeSourceCoverageReport(s.sourceCoverage);
+      const groundingAccounting = buildGroundingAccounting({
+        runSummary: s,
+        sourceCoverage: normalizedCoverage,
+      });
       return json({
         domainSkew,
         brandMap: allBrandMapFields(),
@@ -1352,6 +1351,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
         freshness: artifactCoherence,
         sourceCoverage:
           s.sourceCoverage && typeof s.sourceCoverage === 'object' ? s.sourceCoverage : null,
+        groundingAccounting,
         gsTickets: numVal(s.tickets),
         gsPlayers: numVal(s.scoredPlayers),
         gsAlerts: numVal(s.playerAlerts),
@@ -1626,6 +1626,17 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       const limitResult = parseQueryInt(url, 'limit', 25, { min: 1, max: 200 });
       if (!limitResult.ok) return queryEnumError(limitResult.error);
       const limit = limitResult.value;
+      const isPrune = action === 'prune';
+      const rawDryRun = url.searchParams.get('dryRun')?.trim().toLowerCase();
+      if (isPrune && (rawDryRun === 'false' || rawDryRun === '0')) {
+        return json(
+          {
+            error:
+              'Destructive session pruning is not allowed on GET; use dryRun=true or run `bun run mt:prune`.',
+          },
+          405,
+        );
+      }
       try {
         const result = await callAuditTool(
           'manager_tools_session',
@@ -1633,6 +1644,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
             action,
             domain,
             limit,
+            ...(isPrune ? { dryRun: true } : {}),
             ...(permissionKey ? { permissionKey } : {}),
             ...(permissionKeys.length ? { permissionKeys } : {}),
           },

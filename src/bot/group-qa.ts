@@ -31,11 +31,11 @@ export interface ConnectedGroup {
 }
 
 export async function loadConnectedGroups(path: string): Promise<ConnectedGroup[]> {
-  const file = Bun.file(path);
-  if (!(await file.exists())) return [];
+  const parsed: unknown = await Bun.file(path)
+    .json()
+    .catch(() => null);
+  if (!Array.isArray(parsed)) return [];
   try {
-    const parsed: unknown = await file.json();
-    if (!Array.isArray(parsed)) return [];
     return parsed
       .filter((item): item is ConnectedGroup => {
         if (!item || typeof item !== 'object') return false;
@@ -85,7 +85,7 @@ export async function saveConnectedGroups(
   }
   const sorted = [...byId.values()].sort((a, b) => a.chatId - b.chatId);
   await mkdir(dirname(path), { recursive: true });
-  await Bun.write(path, JSON.stringify(sorted, null, 2) + '\n');
+  await Bun.write(path, `${JSON.stringify(sorted, null, 2)}\n`);
   return sorted;
 }
 

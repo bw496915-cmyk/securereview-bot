@@ -29,6 +29,7 @@ import {
   fetchCloudflareInventoryViaMcp,
   fetchCloudflareInventoryViaRest,
   loadCachedCloudflareInventory,
+  lookupHostWithBunDns,
   probeConnectionHost,
   type ProbeTarget,
   runCloudflareConnectionAudit,
@@ -584,6 +585,12 @@ describe('Cloudflare Docs MCP & connection audit', () => {
       host: `nxdomain-${Date.now()}.invalid`,
     });
     expect(nx.dnsOk).toBe(false);
+  });
+
+  test('resolves hosts through Effect BunDns and preserves IP-literal behavior', async () => {
+    expect(await lookupHostWithBunDns('127.0.0.1')).toEqual(['127.0.0.1']);
+    expect(await lookupHostWithBunDns('[::1]')).toEqual(['[::1]']);
+    expect((await lookupHostWithBunDns('localhost')).length).toBeGreaterThan(0);
   });
 
   test('fetches Cloudflare inventory via REST and via Cloudflare MCP execute tool', async () => {

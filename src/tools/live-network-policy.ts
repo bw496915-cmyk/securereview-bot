@@ -19,7 +19,7 @@ export function isLiveNetworkAllowed(env: Readonly<Record<string, string | undef
  * True only for audit-tool inputs that ask for an explicit live network
  * probe/session operation. Cached/local reads return false:
  * - connection_health { live: true }
- * - manager_tools_session { action: check | probe | live_meta }
+ * - manager_tools_session { action: check | probe | live_meta | prune }
  */
 export function toolInvocationRequiresLiveNetwork(
   name: string,
@@ -32,7 +32,7 @@ export function toolInvocationRequiresLiveNetwork(
   if (name === 'manager_tools_session') {
     const raw = input.action;
     const action = typeof raw === 'string' ? raw.trim().toLowerCase() : 'status';
-    return action === 'check' || action === 'probe' || action === 'live_meta';
+    return action === 'check' || action === 'probe' || action === 'live_meta' || action === 'prune';
   }
   return false;
 }

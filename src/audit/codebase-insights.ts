@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { sha256Hex } from '../core/artifact-provenance.ts';
 import { auditBunDependenciesStaticSync, type DepAuditFinding } from '../core/bun-deps-audit.ts';
@@ -525,7 +524,7 @@ function assembleInsights(params: {
 function defaultRootDir(): string {
   const meta = import.meta as { dir?: string; dirname?: string; url?: string };
   const baseDir =
-    meta.dir ?? meta.dirname ?? (meta.url ? dirname(fileURLToPath(meta.url)) : process.cwd());
+    meta.dir ?? meta.dirname ?? (meta.url ? dirname(Bun.fileURLToPath(meta.url)) : process.cwd());
   if (/^B:\\~BUN/i.test(baseDir) || baseDir.startsWith('/$bunfs')) {
     return process.cwd();
   }

@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import {
   BRANDING_ARTIFACT_NAMES,
@@ -150,7 +149,7 @@ describe('branding showcase map generator', () => {
         .update(await buildBrandingAuditZip('<html>', new Uint8Array([1, 2, 3]), '{}'))
         .digest('hex');
     const expected = await buildHash();
-    const moduleUrl = pathToFileURL(
+    const moduleUrl = Bun.pathToFileURL(
       resolve(import.meta.dirname, 'build-branding-showcase.ts'),
     ).href;
     const script =

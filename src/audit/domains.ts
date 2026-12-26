@@ -1,6 +1,7 @@
 // Domain Adapter Registry — canonical audit domains, adapters, branding, and SVG icons.
 // Managed by scripts/new-domain.ts; imports stay sorted under Bun 1.5 `bun fmt --sort-imports`.
 
+import { buildQueryParams } from '../core/remote-url.ts';
 import { fantasy402Adapter } from './domain-adapters/fantasy402.ts';
 import { gsbuilderAdapter } from './domain-adapters/gsbuilder.ts';
 import { gsliveAdapter } from './domain-adapters/gslive.ts';
@@ -389,16 +390,17 @@ export function managerToolsBetHistoryUrl(
     return adapter.playerUrl(params.partnerUserId ?? '');
   }
   const base = AUDIT_DOMAINS[domain].managerToolsUrl + '#/events/bet-history';
-  const qs = new URLSearchParams();
-  qs.set('minVolume', '0');
-  qs.set('maxTimeUntilScore', '0');
-  if (params.from !== undefined) qs.set('from', String(Math.floor(params.from)));
-  if (params.to !== undefined) qs.set('to', String(Math.floor(params.to)));
-  qs.set('toTime', String(params.toTime ?? 86399));
-  qs.set('dateFilterBy', params.dateFilterBy ?? 'calcTime');
-  if (params.eventId) qs.set('eventId', params.eventId);
-  if (params.betGroupId) qs.set('betGroupId', params.betGroupId);
-  if (params.partnerUserId) qs.set('partnerUserId', params.partnerUserId);
+  const qs = buildQueryParams({
+    minVolume: 0,
+    maxTimeUntilScore: 0,
+    from: params.from !== undefined ? Math.floor(params.from) : undefined,
+    to: params.to !== undefined ? Math.floor(params.to) : undefined,
+    toTime: params.toTime ?? 86399,
+    dateFilterBy: params.dateFilterBy ?? 'calcTime',
+    eventId: params.eventId || undefined,
+    betGroupId: params.betGroupId || undefined,
+    partnerUserId: params.partnerUserId || undefined,
+  });
   return base + '?' + qs.toString();
 }
 

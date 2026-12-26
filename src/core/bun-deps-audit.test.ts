@@ -7,7 +7,9 @@ import { parseAuditDepsArgs, runAuditDepsCli } from '../../scripts/audit-deps.ts
 import {
   auditBunDependencies,
   auditBunDependenciesStaticSync,
+  BUN_NATIVE_REPLACEABLE_DEPS,
   type BunPmCommandRunner,
+  findReplaceableBunDependencies,
   formatBunDependencyAuditText,
   parseBunfigInstallPolicy,
   parseBunLockText,
@@ -442,6 +444,91 @@ describe('Bun dependency, workspace, catalog, and Bun.JSONC lockfile audit', () 
     expect(report.pm.licenses?.totalPackages).toBeGreaterThan(0);
     expect(report.pm.pruneCheck?.ok).toBe(true);
     expect(report.pm.dedupeCheck?.ok).toBe(true);
+    expect(report.replaceable.count).toBe(0);
+    expect(report.replaceable.totalRemovablePackages).toBe(0);
+  });
+
+  test('detects replaceable Bun-native deps and exclusive transitives without counting shared deps', async () => {
+    const root = await makeTempDir('bun-deps-replaceable-');
+    await writeFile(
+      join(root, 'package.json'),
+      JSON.stringify({
+        name: 'replaceable-app',
+        dependencies: {
+          dotenv: '16.4.5',
+          glob: '11.0.0',
+        },
+        devDependencies: {
+          '@types/bun': '1.5.0',
+          'fast-check': '5.0.1',
+          typescript: '7.1.2',
+        },
+      }),
+    );
+    await writeFile(
+      join(root, 'bun.lock'),
+      `{
+        "lockfileVersion": 2,
+        "configVersion": 1,
+        "workspaces": {
+          "": {
+            "name": "replaceable-app",
+            "dependencies": { "dotenv": "16.4.5", "glob": "11.0.0" },
+            "devDependencies": { "@types/bun": "1.5.0", "fast-check": "5.0.1", "typescript": "7.1.2" },
+          },
+        },
+        "packages": {
+          "@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-aaa=="],
+          "bun-types": ["bun-types@1.5.0", "", { "dependencies": { "undici-types": "8.9.0" } }, "sha512-bbb=="],
+          "undici-types": ["undici-types@8.9.0", "", {}, "sha512-ccc=="],
+          "dotenv": ["dotenv@16.4.5", "", { "dependencies": { "undici-types": "8.9.0" } }, "sha512-ddd=="],
+          "glob": ["glob@11.0.0", "", { "dependencies": { "minipass": "7.1.2" } }, "sha512-eee=="],
+          "minipass": ["minipass@7.1.2", "", {}, "sha512-fff=="],
+          "fast-check": ["fast-check@5.0.1", "", { "dependencies": { "pure-rand": "8.4.2" } }, "sha512-ggg=="],
+          "pure-rand": ["pure-rand@8.4.2", "", {}, "sha512-hhh=="],
+          "typescript": ["typescript@7.1.2", "", { "optionalDependencies": { "@typescript/typescript-linux-x64": "7.1.2" } }, "sha512-iii=="],
+          "@typescript/typescript-linux-x64": ["@typescript/typescript-linux-x64@7.1.2", "", { "os": "linux", "cpu": "x64" }, "sha512-jjj=="],
+        },
+      }`,
+    );
+
+    expect(BUN_NATIVE_REPLACEABLE_DEPS.typescript?.category).toBe('typecheck');
+    expect(BUN_NATIVE_REPLACEABLE_DEPS['fast-check']?.category).toBe('test-property');
+
+    const report = auditBunDependenciesStaticSync(root);
+    expect(report.replaceable.count).toBe(4);
+    expect(report.replaceable.totalRemovablePackages).toBe(7);
+
+    const byPkg = new Map(report.replaceable.entries.map((entry) => [entry.packageName, entry]));
+    // undici-types is shared with @types/bun -> bun-types so it must NOT be counted as exclusive to dotenv.
+    expect(byPkg.get('dotenv')?.exclusiveTransitivePackages).toEqual([]);
+    expect(byPkg.get('glob')?.exclusiveTransitivePackages).toEqual(['minipass']);
+    expect(byPkg.get('fast-check')?.exclusiveTransitivePackages).toEqual(['pure-rand']);
+    expect(byPkg.get('typescript')?.exclusiveTransitivePackages).toEqual([
+      '@typescript/typescript-linux-x64',
+    ]);
+    expect(report.findings.filter((f) => f.code === 'replaceable-bun-native-dep')).toHaveLength(4);
+    expect(formatBunDependencyAuditText(report)).toContain(
+      'Replaceable: 4 direct (7 total incl. exclusive transitives)',
+    );
+
+    const directCheck = findReplaceableBunDependencies(
+      [
+        {
+          relPath: '',
+          name: 'empty',
+          version: '1.0.0',
+          private: true,
+          isRoot: true,
+          dependencies: {},
+          devDependencies: {},
+          optionalDependencies: {},
+          peerDependencies: {},
+        },
+      ],
+      null,
+    );
+    expect(directCheck).toEqual([]);
   });
 
   test('detects workspace-name-drift and fails --strict on synthetic fixture', async () => {

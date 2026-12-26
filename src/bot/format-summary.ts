@@ -1,3 +1,4 @@
+import { buildGroundingAccounting, isClvMeasured } from '../audit/grounding.ts';
 import type { AuditOutputs } from '../audit/report.ts';
 import type { AuditIssue } from '../audit/types.ts';
 import { type BotTextResponse, respond, summaryKeyboard } from './bot-ui.ts';
@@ -31,6 +32,7 @@ export function formatSummary(outputs: AuditOutputs): BotTextResponse {
   const settle = outputs.settlementOracle.summary;
   const reg = outputs.marketRegistry.summary;
   const clv = outputs.clvReport.summary;
+  const clvMeasured = isClvMeasured(clv, s.sourceCoverage);
   const replay = outputs.replaySummary;
   const pattern = outputs.predictionBacktestSummary;
   const snapshot = outputs.snapshotPredictionBacktestSummary;
@@ -106,10 +108,13 @@ export function formatSummary(outputs: AuditOutputs): BotTextResponse {
       ' (' +
       pct(clv.coverageRate) +
       ')',
-    '• Average CLV: ' +
-      signedPct(clv.averageClv) +
-      ' · price-movement rows ' +
-      num(outputs.priceMovement.length),
+    clvMeasured
+      ? '• Average CLV: ' +
+        signedPct(clv.averageClv) +
+        ' · price-movement rows ' +
+        num(outputs.priceMovement.length)
+      : '• Average CLV: unavailable (opening→accepted price-movement proxy only) · proxy rows ' +
+        num(outputs.priceMovement.length),
     '',
     '<b>Replay & prediction</b>',
     '• Replay: ' +
@@ -176,6 +181,32 @@ export function formatSummary(outputs: AuditOutputs): BotTextResponse {
         num(betlog.supplementalConfirmLegs) +
         ' · rejected ' +
         num(betlog.supplementalRejectedLegs),
+    );
+  }
+  if (s.groundingAccounting || s.sourceCoverage) {
+    const grounding =
+      s.groundingAccounting ??
+      buildGroundingAccounting({
+        runSummary: s,
+        sourceCoverage: s.sourceCoverage,
+        dataCompleteness: outputs.dataCompleteness,
+        nowIso: s.generatedAt,
+      });
+    const suppressedCount = grounding.failClosedScoring.suppressedRules.length;
+    lines.push(
+      '',
+      '<b>Grounding &amp; verification (D/C/M)</b>',
+      '• Faces: Determination (D)=' +
+        escapeHtml(grounding.faces.determination.status) +
+        ' · Certifiability (C)=' +
+        escapeHtml(grounding.faces.certifiability.status) +
+        ' · Monotonicity (M)=' +
+        escapeHtml(grounding.faces.monotonicity.status),
+      '• Source coverage: <b>' +
+        escapeHtml(grounding.faces.monotonicity.sourceCoverageStatus) +
+        '</b> · scoring ' +
+        escapeHtml(grounding.failClosedScoring.status) +
+        (suppressedCount > 0 ? ' (' + num(suppressedCount) + ' suppressed)' : ''),
     );
   }
   return respond('Audit summary', lines.join('\n'), summaryKeyboard());

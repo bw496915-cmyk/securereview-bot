@@ -8,11 +8,19 @@
  * Leaf module: zero I/O, imports only `../core/coerce.ts` and `./math.ts`.
  */
 import { isPlainRecord } from '../core/coerce.ts';
+import {
+  type Fantasy402RiskPitfall,
+  type Fantasy402RuleRemediation,
+  getFantasy402PitfallsForRemediations,
+  getFantasy402RemediationForRules,
+} from './fantasy402-manual.ts';
 import { round2 } from './math.ts';
 
 export type Fantasy402ExportInput = string | readonly Record<string, unknown>[];
 
-function parseDelimitedLine(line: string, delimiter: ',' | '\t'): string[] {
+type CsvDelimiter = ',' | '\t' | ';';
+
+function parseDelimitedLine(line: string, delimiter: CsvDelimiter): string[] {
   const fields: string[] = [];
   let current = '';
   let inQuotes = false;
@@ -42,6 +50,27 @@ function parseDelimitedLine(line: string, delimiter: ',' | '\t'): string[] {
   return fields;
 }
 
+function detectDelimiter(line: string): CsvDelimiter {
+  const tabCount = (line.match(/\t/g) ?? []).length;
+  const semiCount = (line.match(/;/g) ?? []).length;
+  const commaCount = (line.match(/,/g) ?? []).length;
+  if (tabCount >= semiCount && tabCount >= commaCount && tabCount > 0) return '\t';
+  if (semiCount > commaCount && semiCount > 0) return ';';
+  return ',';
+}
+
+function disambiguateHeaders(rawHeaders: readonly string[]): string[] {
+  const counts = new Map<string, number>();
+  return rawHeaders.map((raw) => {
+    const trimmed = raw.trim();
+    if (!trimmed) return '';
+    const norm = trimmed.toLowerCase();
+    const seen = (counts.get(norm) ?? 0) + 1;
+    counts.set(norm, seen);
+    return seen === 1 ? trimmed : `${trimmed}__${seen}`;
+  });
+}
+
 function parseDelimitedRows(text: string): Record<string, unknown>[] {
   const lines = text
     .replace(/^\uFEFF/, '')
@@ -49,13 +78,26 @@ function parseDelimitedRows(text: string): Record<string, unknown>[] {
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
   if (lines.length < 2) return [];
-  const headerLine = lines[0]!;
-  const tabCount = (headerLine.match(/\t/g) ?? []).length;
-  const commaCount = (headerLine.match(/,/g) ?? []).length;
-  const delimiter: ',' | '\t' = tabCount > commaCount ? '\t' : ',';
-  const headers = parseDelimitedLine(headerLine, delimiter);
+
+  // Skip leading Excel title/banner lines until the first multi-column header row.
+  let headerIdx = -1;
+  let delimiter: CsvDelimiter = ',';
+  for (let i = 0; i < lines.length - 1; i += 1) {
+    const candidate = lines[i]!;
+    const delim = detectDelimiter(candidate);
+    const cols = parseDelimitedLine(candidate, delim);
+    if (cols.length >= 2) {
+      headerIdx = i;
+      delimiter = delim;
+      break;
+    }
+  }
+  if (headerIdx === -1) return [];
+
+  // Disambiguate repeated headers (e.g. §13 Closing Line Analysis has two "Customer" columns).
+  const headers = disambiguateHeaders(parseDelimitedLine(lines[headerIdx]!, delimiter));
   const rows: Record<string, unknown>[] = [];
-  for (let i = 1; i < lines.length; i += 1) {
+  for (let i = headerIdx + 1; i < lines.length; i += 1) {
     const values = parseDelimitedLine(lines[i]!, delimiter);
     const rec: Record<string, unknown> = {};
     for (let c = 0; c < headers.length; c += 1) {
@@ -188,6 +230,7 @@ function normalizePctValue(raw: unknown): number | null {
 
 export interface Fantasy402ClvRow {
   readonly customerId: string;
+  readonly customerName?: string;
   readonly points: number | null;
   readonly price: number | null;
   readonly beatLine: number;
@@ -238,8 +281,10 @@ export function normalizeFantasy402ClosingLineAnalysis(
     const derivedPct = totalBets > 0 ? round2((beatLine / totalBets) * 100) : 0;
     const beatLinePct = normalizePctValue(rawPct) ?? derivedPct;
     const winLossUsd = round2(readNumber(lk, ['winLoss', 'winLossUsd', 'net', 'profit']) ?? 0);
+    const customerName = readString(lk, ['customer2', 'customerName', 'website', 'name']);
     rows.push({
       customerId,
+      ...(customerName ? { customerName } : {}),
       points: readNumber(lk, ['points', 'avgPoints']),
       price: readNumber(lk, ['price', 'avgPrice']),
       beatLine,
@@ -634,6 +679,201 @@ export function normalizeFantasy402IpTracker(
       totalBlockedAttempts,
       changedLineAttempts,
       overLimitAttempts,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Cross-export customer correlation (§12 + §13 + §14 + §17)
+// ---------------------------------------------------------------------------
+
+export type Fantasy402ManualSignalCode =
+  | 'manual_clv_sharp'
+  | 'manual_post_start_deletion'
+  | 'manual_blocked_steam_probe'
+  | 'manual_shared_ip_ring'
+  | 'manual_live_winner';
+
+export type Fantasy402CorrelationTier = 'high' | 'medium' | 'watch' | 'none';
+
+export interface Fantasy402ManualExportsCorrelationInput {
+  readonly closingLineAnalysis?: NormalizedFantasy402ClvReport | null;
+  readonly deletedWagers?: NormalizedFantasy402DeletedWagersReport | null;
+  readonly customerPerformance?: NormalizedFantasy402CustomerPerformanceReport | null;
+  readonly ipTracker?: NormalizedFantasy402IpTrackerReport | null;
+}
+
+export interface Fantasy402CorrelatedCustomer {
+  readonly customerId: string;
+  readonly score: number;
+  readonly tier: Fantasy402CorrelationTier;
+  readonly signals: readonly Fantasy402ManualSignalCode[];
+  readonly beatLinePct: number | null;
+  readonly clvBets: number;
+  readonly postStartDeleted: number;
+  readonly postStartRiskUsd: number;
+  readonly changedLineAttempts: number;
+  readonly overLimitAttempts: number;
+  readonly sharedIpPeers: number;
+  readonly liveOnlyNetUsd: number | null;
+  readonly remediations: readonly Fantasy402RuleRemediation[];
+  readonly pitfalls: readonly Fantasy402RiskPitfall[];
+}
+
+export interface Fantasy402ManualCorrelationSummary {
+  readonly totalCustomers: number;
+  readonly highTier: number;
+  readonly mediumTier: number;
+  readonly watchTier: number;
+  readonly signalCounts: Readonly<Record<Fantasy402ManualSignalCode, number>>;
+}
+
+export interface Fantasy402ManualCorrelationReport {
+  readonly customers: readonly Fantasy402CorrelatedCustomer[];
+  readonly summary: Fantasy402ManualCorrelationSummary;
+}
+
+/**
+ * Joins normalized §12, §13, §14, and §17 Fantasy402 exports by uppercase `customerId`,
+ * scores converging risk signals, and attaches deduplicated v43.0.27 remediations.
+ */
+export function correlateFantasy402ManualExports(
+  input: Fantasy402ManualExportsCorrelationInput,
+): Fantasy402ManualCorrelationReport {
+  const clvById = new Map<string, Fantasy402ClvRow>();
+  for (const row of input.closingLineAnalysis?.rows ?? []) {
+    clvById.set(row.customerId.toUpperCase(), row);
+  }
+
+  const perfById = new Map<string, Fantasy402CustomerPerformanceRow>();
+  for (const row of input.customerPerformance?.rows ?? []) {
+    perfById.set(row.customerId.toUpperCase(), row);
+  }
+
+  const postStartById = new Map<string, { count: number; riskUsd: number }>();
+  for (const row of input.deletedWagers?.summary.topPostStartPlayers ?? []) {
+    postStartById.set(row.customerId.toUpperCase(), { count: row.count, riskUsd: row.riskUsd });
+  }
+
+  const blockedById = new Map<string, Fantasy402BlockedAttemptsByPlayer>();
+  for (const row of input.ipTracker?.blockedAttemptsByPlayer ?? []) {
+    blockedById.set(row.customerId.toUpperCase(), row);
+  }
+
+  const sharedPeersById = new Map<string, Set<string>>();
+  for (const shared of input.ipTracker?.sharedIps ?? []) {
+    for (const id of shared.customerIds) {
+      const upper = id.toUpperCase();
+      const peers = sharedPeersById.get(upper) ?? new Set<string>();
+      for (const peer of shared.customerIds) {
+        const peerUpper = peer.toUpperCase();
+        if (peerUpper !== upper) peers.add(peerUpper);
+      }
+      sharedPeersById.set(upper, peers);
+    }
+  }
+
+  const allIds = new Set<string>();
+  for (const k of clvById.keys()) allIds.add(k);
+  for (const k of perfById.keys()) allIds.add(k);
+  for (const k of postStartById.keys()) allIds.add(k);
+  for (const k of blockedById.keys()) allIds.add(k);
+  for (const k of sharedPeersById.keys()) allIds.add(k);
+  for (const row of input.deletedWagers?.rows ?? []) allIds.add(row.customerId.toUpperCase());
+  for (const row of input.ipTracker?.rows ?? []) allIds.add(row.customerId.toUpperCase());
+
+  const signalCounts: Record<Fantasy402ManualSignalCode, number> = {
+    manual_clv_sharp: 0,
+    manual_post_start_deletion: 0,
+    manual_blocked_steam_probe: 0,
+    manual_shared_ip_ring: 0,
+    manual_live_winner: 0,
+  };
+
+  const customers: Fantasy402CorrelatedCustomer[] = [];
+  for (const customerId of allIds) {
+    const clv = clvById.get(customerId);
+    const perf = perfById.get(customerId);
+    const postStart = postStartById.get(customerId);
+    const blocked = blockedById.get(customerId);
+    const peers = sharedPeersById.get(customerId);
+
+    const signals: Fantasy402ManualSignalCode[] = [];
+    let score = 0;
+
+    if (clv?.sharpClv === true) {
+      signals.push('manual_clv_sharp');
+      score += 28;
+    }
+    if (postStart && postStart.count > 0) {
+      signals.push('manual_post_start_deletion');
+      score += 35 + (postStart.count >= 2 ? 10 : 0);
+    }
+    const changedLineAttempts = blocked?.changedLine ?? 0;
+    const overLimitAttempts = blocked?.overLimit ?? 0;
+    if (changedLineAttempts >= 3 || overLimitAttempts >= 3) {
+      signals.push('manual_blocked_steam_probe');
+      score += 22;
+    }
+    const sharedIpPeers = peers?.size ?? 0;
+    if (sharedIpPeers >= 1) {
+      signals.push('manual_shared_ip_ring');
+      score += 20;
+    }
+    const isLiveWinner =
+      perf !== undefined && /live\s*betting/i.test(perf.activity) && perf.netUsd > 0;
+    if (isLiveWinner) {
+      signals.push('manual_live_winner');
+      score += 18;
+    }
+
+    for (const s of signals) signalCounts[s] += 1;
+    const cappedScore = Math.min(100, score);
+    const tier: Fantasy402CorrelationTier =
+      cappedScore >= 50
+        ? 'high'
+        : cappedScore >= 25
+          ? 'medium'
+          : cappedScore >= 10
+            ? 'watch'
+            : 'none';
+    const remediations = getFantasy402RemediationForRules(signals);
+    const pitfalls = getFantasy402PitfallsForRemediations(remediations);
+
+    customers.push({
+      customerId,
+      score: cappedScore,
+      tier,
+      signals,
+      beatLinePct: clv?.beatLinePct ?? null,
+      clvBets: clv?.totalBets ?? 0,
+      postStartDeleted: postStart?.count ?? 0,
+      postStartRiskUsd: postStart?.riskUsd ?? 0,
+      changedLineAttempts,
+      overLimitAttempts,
+      sharedIpPeers,
+      liveOnlyNetUsd: isLiveWinner && perf ? perf.netUsd : null,
+      remediations,
+      pitfalls,
+    });
+  }
+
+  customers.sort(
+    (a, b) =>
+      b.score - a.score ||
+      b.postStartDeleted - a.postStartDeleted ||
+      (b.beatLinePct ?? -1) - (a.beatLinePct ?? -1) ||
+      a.customerId.localeCompare(b.customerId),
+  );
+
+  return {
+    customers,
+    summary: {
+      totalCustomers: customers.length,
+      highTier: customers.filter((c) => c.tier === 'high').length,
+      mediumTier: customers.filter((c) => c.tier === 'medium').length,
+      watchTier: customers.filter((c) => c.tier === 'watch').length,
+      signalCounts,
     },
   };
 }

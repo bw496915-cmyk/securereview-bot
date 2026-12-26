@@ -13,6 +13,8 @@ import {
   normalizeAuditDomain,
 } from '../audit/domains.ts';
 import { getFantasy402RemediationForRules } from '../audit/fantasy402-manual.ts';
+import { buildGroundingAccounting, isClvMeasured } from '../audit/grounding.ts';
+import { normalizeSourceCoverageReport } from '../audit/source-coverage.ts';
 import { escapeHtmlBasic as esc, escapeHtmlFull } from '../core/coerce.ts';
 import {
   formatMoney as money,
@@ -572,6 +574,19 @@ function handleSummary(store: AuditBotStore, ctx: BotRouteContext = {}): BotResp
     `• Overlap: fantasy402∩gsLive <b>${numVal(store.fantasy402Summary.overlapGsLive)}</b> · fantasy402∩gsBuilder <b>${numVal(store.fantasy402Summary.overlapGsBuilder)}</b> · <b>3-way ${numVal(store.fantasy402Summary.overlapPlayers)}</b>`,
     `• Cross-domain flagged: <b>${numVal(store.fantasy402Summary.crossDomainFlaggedPlayers)}</b> · Writer bridge into F402: <b>${numVal(store.fantasy402Summary.crossWriterWagers)}</b> tickets · Bridge gates: <b>${numVal(store.fantasy402Summary.gatesPass)}</b> pass / ${numVal(store.fantasy402Summary.gatesFail)} fail`,
   ];
+  if (store.runSummary.sourceCoverage || store.runSummary.groundingAccounting) {
+    const grounding = buildGroundingAccounting({
+      runSummary: store.runSummary,
+      sourceCoverage: normalizeSourceCoverageReport(store.runSummary.sourceCoverage),
+    });
+    const suppressedCount = grounding.failClosedScoring.suppressedRules.length;
+    lines.push(
+      '',
+      '<b>🧭 Grounding &amp; Verification (D/C/M)</b>',
+      `• Faces: Determination (D)=${esc(grounding.faces.determination.status)} · Certifiability (C)=${esc(grounding.faces.certifiability.status)} · Monotonicity (M)=${esc(grounding.faces.monotonicity.status)}`,
+      `• Source coverage: <b>${esc(grounding.faces.monotonicity.sourceCoverageStatus)}</b> · scoring ${esc(grounding.failClosedScoring.status)}${suppressedCount > 0 ? ` (${suppressedCount} suppressed)` : ''}`,
+    );
+  }
   return { parseMode: 'HTML', text: lines.join('\n'), replyMarkup: mainMenuKeyboard(ctx) };
 }
 
@@ -2441,9 +2456,13 @@ function handleClv(store: AuditBotStore): BotResponse {
         numVal(b.legs) - numVal(a.legs),
     )
     .slice(0, 12);
+  const clvMeasured = isClvMeasured(
+    { snapshots: numVal(c.snapshots), matchedLegs: numVal(c.matchedLegs) },
+    normalizeSourceCoverageReport(store.runSummary.sourceCoverage),
+  );
   const lines = [
     '📈 <b>CLV Coverage &amp; Opening-to-Accepted Price Movement Proxy</b>',
-    `• Price snapshots loaded: <b>${numVal(c.snapshots)}</b> · Matched legs: <b>${numVal(c.matchedLegs)}</b> (${pct(numVal(c.coverageRate))}) · Avg CLV: <b>${pct(numVal(c.averageClv))}</b>`,
+    `• Price snapshots loaded: <b>${numVal(c.snapshots)}</b> · Matched legs: <b>${numVal(c.matchedLegs)}</b> (${pct(numVal(c.coverageRate))}) · Avg CLV: <b>${clvMeasured ? pct(numVal(c.averageClv)) : 'unavailable (proxy only)'}</b>`,
     numVal(c.snapshots) === 0
       ? '<i>Note: Closing-line snapshots are 0 in standalone exports; run <code>/collect</code> in Manager Tools to derive timestamped <code>priceSnapshots</code> from <code>getEventLog</code>. Showing opening→accepted line movement proxy below:</i>'
       : '',

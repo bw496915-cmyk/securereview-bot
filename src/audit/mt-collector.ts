@@ -1,4 +1,4 @@
-import { mkdir, rename, unlink } from 'node:fs/promises';
+import { mkdir, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { UpstreamRateLimitError } from '../core/api-rate-limit.ts';
@@ -506,7 +506,9 @@ export async function saveManagerToolsBundle(
     await rename(tmpPath, targetPath);
     return targetPath;
   } catch (error) {
-    await unlink(tmpPath).catch(() => undefined);
+    await Bun.file(tmpPath)
+      .delete()
+      .catch(() => undefined);
     throw error;
   }
 }

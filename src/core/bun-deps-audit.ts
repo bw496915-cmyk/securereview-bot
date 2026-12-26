@@ -221,6 +221,274 @@ export interface BunDependencyAuditOptions {
   pmRunner?: BunPmCommandRunner;
 }
 
+export type ReplaceableDepCategory =
+  'typecheck' | 'lint-format' | 'runtime-builtin' | 'test-property';
+
+export interface ReplaceableDepSpec {
+  category: ReplaceableDepCategory;
+  replacement: string;
+}
+
+export interface ReplaceableDepFindingDetail {
+  workspace: string;
+  depGroup: DepGroupName;
+  packageName: string;
+  spec: string;
+  category: ReplaceableDepCategory;
+  replacement: string;
+  exclusiveTransitivePackages: string[];
+  exclusiveTransitiveCount: number;
+  totalRemovablePackages: number;
+}
+
+/**
+ * Packages superseded by Bun 1.5 built-in toolchain/runtime APIs or repo-local helpers.
+ */
+export const BUN_NATIVE_REPLACEABLE_DEPS: Readonly<Record<string, ReplaceableDepSpec>> = {
+  typescript: {
+    category: 'typecheck',
+    replacement: 'Use built-in `bun check` instead of installing the `typescript` package.',
+  },
+  prettier: {
+    category: 'lint-format',
+    replacement: 'Use built-in `bun fmt` instead of `prettier`.',
+  },
+  eslint: {
+    category: 'lint-format',
+    replacement: 'Use built-in `bun lint --type-aware` instead of `eslint`.',
+  },
+  oxlint: {
+    category: 'lint-format',
+    replacement: 'Use built-in `bun lint` instead of `oxlint`.',
+  },
+  '@biomejs/biome': {
+    category: 'lint-format',
+    replacement: 'Use built-in `bun fmt` and `bun lint` instead of `@biomejs/biome`.',
+  },
+  dotenv: {
+    category: 'runtime-builtin',
+    replacement: 'Bun loads `.env` files natively (and supports `--env-file` / `--no-env-file`).',
+  },
+  'dotenv-expand': {
+    category: 'runtime-builtin',
+    replacement: 'Bun expands `.env` variables natively.',
+  },
+  'node-fetch': {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `fetch` / `Bun.FetchSession`.',
+  },
+  'cross-fetch': {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `fetch` / `Bun.FetchSession`.',
+  },
+  'isomorphic-fetch': {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `fetch` / `Bun.FetchSession`.',
+  },
+  undici: {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `fetch` / `Bun.FetchSession`.',
+  },
+  ws: {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `WebSocket` / `Bun.serve` WebSocket handlers.',
+  },
+  glob: {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `new Bun.Glob(...)`.',
+  },
+  'fast-glob': {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `new Bun.Glob(...)`.',
+  },
+  tinyglobby: {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `new Bun.Glob(...)`.',
+  },
+  uuid: {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `crypto.randomUUID()`.',
+  },
+  bcryptjs: {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `Bun.password`.',
+  },
+  bcrypt: {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `Bun.password`.',
+  },
+  argon2: {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `Bun.password`.',
+  },
+  'better-sqlite3': {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `bun:sqlite`.',
+  },
+  sqlite3: {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `bun:sqlite`.',
+  },
+  'sql.js': {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `bun:sqlite`.',
+  },
+  yaml: {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `Bun.YAML.parse`.',
+  },
+  'js-yaml': {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `Bun.YAML.parse`.',
+  },
+  toml: {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `Bun.TOML.parse`.',
+  },
+  '@iarna/toml': {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `Bun.TOML.parse`.',
+  },
+  'jsonc-parser': {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `Bun.JSONC.parse`.',
+  },
+  'strip-json-comments': {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `Bun.JSONC.parse`.',
+  },
+  'fast-check': {
+    category: 'test-property',
+    replacement:
+      'Use the zero-dependency `src/test-support/prop-test.ts` helper instead of `fast-check`.',
+  },
+  chokidar: {
+    category: 'runtime-builtin',
+    replacement: 'Use `node:fs` `watch` or `bun --watch`.',
+  },
+  chalk: {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `Bun.color` / ANSI escape helpers.',
+  },
+  kleur: {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `Bun.color` / ANSI escape helpers.',
+  },
+  picocolors: {
+    category: 'runtime-builtin',
+    replacement: 'Use built-in `Bun.color` / ANSI escape helpers.',
+  },
+};
+
+function collectReachablePackages(
+  roots: Iterable<string>,
+  adjacency: ReadonlyMap<string, ReadonlySet<string>>,
+): Set<string> {
+  const visited = new Set<string>();
+  const queue: string[] = [];
+  for (const root of roots) {
+    if (!visited.has(root)) {
+      visited.add(root);
+      queue.push(root);
+    }
+  }
+  let idx = 0;
+  while (idx < queue.length) {
+    const current = queue[idx]!;
+    idx += 1;
+    const neighbors = adjacency.get(current);
+    if (!neighbors) continue;
+    for (const next of neighbors) {
+      if (!visited.has(next)) {
+        visited.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  return visited;
+}
+
+/**
+ * Identifies direct dependencies replaceable by Bun 1.5 built-ins or repo-local helpers
+ * and computes exclusive transitive packages that would also be removed from `bun.lock`.
+ */
+export function findReplaceableBunDependencies(
+  workspaces: readonly DiscoveredWorkspace[],
+  parsedLock: ParsedBunLock | null,
+): ReplaceableDepFindingDetail[] {
+  const adjacency = new Map<string, Set<string>>();
+  for (const pkg of parsedLock?.packages ?? []) {
+    const deps = adjacency.get(pkg.name) ?? new Set<string>();
+    for (const depName of Object.keys(pkg.dependencies)) {
+      deps.add(depName);
+    }
+    for (const depName of Object.keys(pkg.optionalDependencies)) {
+      deps.add(depName);
+    }
+    adjacency.set(pkg.name, deps);
+  }
+
+  const keptRoots = new Set<string>();
+  const candidateEntries: Array<{
+    workspace: string;
+    depGroup: DepGroupName;
+    packageName: string;
+    spec: string;
+    meta: ReplaceableDepSpec;
+  }> = [];
+
+  for (const ws of workspaces) {
+    const wsLabel = ws.relPath === '' ? '<root>' : ws.relPath;
+    for (const group of DEP_GROUPS) {
+      const deps = getWorkspaceDepGroup(ws, group);
+      for (const [packageName, spec] of Object.entries(deps)) {
+        const meta = BUN_NATIVE_REPLACEABLE_DEPS[packageName];
+        if (meta) {
+          candidateEntries.push({
+            workspace: wsLabel,
+            depGroup: group,
+            packageName,
+            spec,
+            meta,
+          });
+        } else {
+          keptRoots.add(packageName);
+        }
+      }
+    }
+  }
+
+  const keptReachable = collectReachablePackages(keptRoots, adjacency);
+  const results: ReplaceableDepFindingDetail[] = [];
+
+  for (const entry of candidateEntries) {
+    const directDeps = adjacency.get(entry.packageName) ?? new Set<string>();
+    const transitiveReachable = collectReachablePackages(directDeps, adjacency);
+    const exclusiveTransitivePackages = [...transitiveReachable]
+      .filter((name) => name !== entry.packageName && !keptReachable.has(name))
+      .sort(cmpStr);
+    const exclusiveTransitiveCount = exclusiveTransitivePackages.length;
+    results.push({
+      workspace: entry.workspace,
+      depGroup: entry.depGroup,
+      packageName: entry.packageName,
+      spec: entry.spec,
+      category: entry.meta.category,
+      replacement: entry.meta.replacement,
+      exclusiveTransitivePackages,
+      exclusiveTransitiveCount,
+      totalRemovablePackages: 1 + exclusiveTransitiveCount,
+    });
+  }
+
+  return results.sort(
+    (a, b) =>
+      cmpStr(a.workspace, b.workspace) ||
+      cmpStr(a.depGroup, b.depGroup) ||
+      cmpStr(a.packageName, b.packageName),
+  );
+}
+
 export interface BunDependencyAuditReport {
   provenance: {
     rootDir: string;
@@ -271,6 +539,11 @@ export interface BunDependencyAuditReport {
       specsByWorkspace: Record<string, string>;
       divergent: boolean;
     }>;
+  };
+  replaceable: {
+    count: number;
+    totalRemovablePackages: number;
+    entries: ReplaceableDepFindingDetail[];
   };
   pm: BunPmAuditSection;
   findings: DepAuditFinding[];
@@ -1859,6 +2132,28 @@ export function auditBunDependenciesStaticSync(rootDir: string): BunDependencyAu
     }
   }
 
+  // Replaceable dependencies (Bun 1.5 built-ins / repo-local helpers) + exclusive transitive impact
+  const replaceableEntries = findReplaceableBunDependencies(discovery.workspaces, parsedLock);
+  const uniqueRemovablePackages = new Set<string>();
+  for (const entry of replaceableEntries) {
+    uniqueRemovablePackages.add(entry.packageName);
+    for (const transitive of entry.exclusiveTransitivePackages) {
+      uniqueRemovablePackages.add(transitive);
+    }
+    const transitiveNote =
+      entry.exclusiveTransitiveCount > 0
+        ? ` (removes ${entry.totalRemovablePackages} packages incl. exclusive transitives: ${entry.exclusiveTransitivePackages.slice(0, 5).join(', ')}${entry.exclusiveTransitiveCount > 5 ? ', ...' : ''})`
+        : '';
+    findings.push({
+      code: 'replaceable-bun-native-dep',
+      severity: 'warn',
+      scope: 'toolchain',
+      target: `${entry.workspace}:${entry.depGroup}.${entry.packageName}`,
+      message: `Dependency "${entry.packageName}" (${entry.category}) is replaceable without third-party packages${transitiveNote}.`,
+      recommendation: entry.replacement,
+    });
+  }
+
   const sortedFindings = sortFindings(findings);
   const errors = sortedFindings.filter((f) => f.severity === 'error').length;
   const warnings = sortedFindings.filter((f) => f.severity === 'warn').length;
@@ -1917,6 +2212,11 @@ export function auditBunDependenciesStaticSync(rootDir: string): BunDependencyAu
       references: catalogRefs,
       unusedEntries,
       uncatalogedSharedDeps,
+    },
+    replaceable: {
+      count: replaceableEntries.length,
+      totalRemovablePackages: uniqueRemovablePackages.size,
+      entries: replaceableEntries,
     },
     pm: emptyPmSection(),
     findings: sortedFindings,
@@ -1984,6 +2284,11 @@ export function formatBunDependencyAuditText(report: BunDependencyAuditReport): 
   ];
   if (report.provenance.bunLockSha256) {
     lines.push(`bun.lock sha256: ${report.provenance.bunLockSha256}`);
+  }
+  if (report.replaceable.count > 0) {
+    lines.push(
+      `Replaceable: ${report.replaceable.count} direct (${report.replaceable.totalRemovablePackages} total incl. exclusive transitives)`,
+    );
   }
   if (report.pm.executed) {
     const licSummary = report.pm.licenses

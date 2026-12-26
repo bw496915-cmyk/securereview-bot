@@ -1,4 +1,5 @@
 import type { AuditDomainId } from './domains.ts';
+import type { GroundingAccountingReport } from './grounding.ts';
 import type { SourceCoverageReport } from './source-coverage.ts';
 
 export interface RawBet {
@@ -680,6 +681,8 @@ export interface AuditRunSummary {
   issueCounts: Record<string, number>;
   /** Source-record coverage (actual latest records), separate from artifact rebuild mtimes. */
   sourceCoverage?: SourceCoverageReport;
+  /** Grounding & D/C/M verification accounting derived from sourceCoverage, gates, and RBAC. */
+  groundingAccounting?: GroundingAccountingReport;
   stageTimingsMs?: Record<string, number>;
   totalDurationMs?: number;
 }

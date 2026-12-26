@@ -540,9 +540,10 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
     if (!el) return;
     const sk = d && d.domainSkew;
     const sc = d && d.sourceCoverage;
+    const ga = d && d.groundingAccounting;
     const fr = d && (d.artifactCoherence || d.freshness);
-    if (!sk && !fr && !sc) { el.innerHTML = ''; return; }
-    const bad = Boolean(sc && sc.status && sc.status !== 'fresh');
+    if (!sk && !fr && !sc && !ga) { el.innerHTML = ''; return; }
+    const bad = Boolean(!sc || (sc.status && sc.status !== 'fresh') || (ga && ga.overallStatus === 'blocked'));
     const bits = [];
     const fmtAgeH = function (h) { if (h === null || h === undefined) return 'n/a'; return h >= 48 ? (h / 24).toFixed(1) + 'd' : Number(h).toFixed(1) + 'h'; };
     if (sc) {
@@ -559,6 +560,17 @@ export function buildMiniAppHtml(options?: { publicBaseUrl?: string }): string {
       if (ms.length) bits.push('Missing streams: ' + esc(ms.join(', ')));
     } else {
       bits.push('Source coverage not computed — rerun the audit');
+    }
+    if (ga && ga.faces) {
+      const supCount = ga.failClosedScoring && Array.isArray(ga.failClosedScoring.suppressedRules)
+        ? ga.failClosedScoring.suppressedRules.length
+        : 0;
+      bits.push(
+        'Grounding: <b>Determination (D)=' + esc(ga.faces.determination.status) +
+        '</b> · <b>Certifiability (C)=' + esc(ga.faces.certifiability.status) +
+        '</b> · <b>Monotonicity (M)=' + esc(ga.faces.monotonicity.status) + '</b>' +
+        (supCount > 0 ? ' · scoring suppressed (' + supCount + ')' : '')
+      );
     }
     if (fr) {
       const missingFiles = Array.isArray(fr.artifacts)

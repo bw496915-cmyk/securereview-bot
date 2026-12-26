@@ -1,4 +1,3 @@
-import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { toCsv } from './csv.ts';
@@ -403,11 +402,11 @@ export async function writeProfilingOutputs(
     pipelineClvEntries: [...report.dataset.pipelineClvByBetId.entries()],
   };
   await Promise.all([
-    writeFile(join(outDir, 'slice_breakdowns.csv'), toCsv(SLICE_BREAKDOWN_COLUMNS, sliceCsvRows)),
-    writeFile(join(outDir, 'player_profiles.csv'), toCsv(PLAYER_PROFILE_COLUMNS, profileCsvRows)),
-    writeFile(
+    Bun.write(join(outDir, 'slice_breakdowns.csv'), toCsv(SLICE_BREAKDOWN_COLUMNS, sliceCsvRows)),
+    Bun.write(join(outDir, 'player_profiles.csv'), toCsv(PLAYER_PROFILE_COLUMNS, profileCsvRows)),
+    Bun.write(
       join(outDir, 'profiling_summary.json'),
-      JSON.stringify(report.summary, null, 2) + '\n',
+      `${JSON.stringify(report.summary, null, 2)}\n`,
     ),
     writeCachedProfileLegs(outDir, envelope),
   ]);

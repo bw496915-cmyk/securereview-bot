@@ -24,6 +24,9 @@ export interface ProcessTreeInfo {
   parentPid: number;
   name: string;
   commandLine: string;
+  startedAt?: string | null;
+  rssBytes?: number | null;
+  privBytes?: number | null;
 }
 
 export interface AcquirePollerLockOptions {
@@ -51,6 +54,10 @@ export interface PollerLockHandle {
 
 const BOT_CMDLINE_RE = /(?:bot-cli\.ts|src[\\/]bot\.ts|[\\/]bot\.ts|\bbot\.ts\b|telegram-bot)/i;
 const DEV_SERVER_CMDLINE_RE = /scripts[\\/]dev-server\.ts/i;
+const AUDIT_MCP_CMDLINE_RE = /audit-mcp-server\.ts/i;
+const DATA_OPS_MCP_CMDLINE_RE = /securebot-data-ops[\\/]bin[\\/]mcp-entry\.ts/i;
+
+export type McpServerRole = 'audit-mcp' | 'data-ops-mcp';
 const PROTECTED_NAME_RE =
   /^(?:services|svchost|wininit|csrss|lsass|smss|explorer|conhost|dwm|sihost|taskhostw)\.exe$/i;
 
@@ -66,6 +73,19 @@ export function isBotProcessCommandLine(commandLine: string | null | undefined):
 export function isDevServerProcessCommandLine(commandLine: string | null | undefined): boolean {
   if (!commandLine) return false;
   return DEV_SERVER_CMDLINE_RE.test(commandLine);
+}
+
+export function classifyMcpServerProcessCommandLine(
+  commandLine: string | null | undefined,
+): McpServerRole | null {
+  if (!commandLine) return null;
+  if (AUDIT_MCP_CMDLINE_RE.test(commandLine)) return 'audit-mcp';
+  if (DATA_OPS_MCP_CMDLINE_RE.test(commandLine)) return 'data-ops-mcp';
+  return null;
+}
+
+export function isMcpServerProcessCommandLine(commandLine: string | null | undefined): boolean {
+  return classifyMcpServerProcessCommandLine(commandLine) !== null;
 }
 
 export function isProtectedProcessEntry(entry: ProcessTreeInfo): boolean {
@@ -186,7 +206,9 @@ export async function listWindowsProcessTreeDefault(): Promise<ProcessTreeInfo[]
   if (process.platform !== 'win32') return [];
   const ps =
     `Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | ` +
-    `Select-Object ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json -Compress -Depth 2`;
+    `Select-Object ProcessId,ParentProcessId,Name,CommandLine,WorkingSetSize,PrivatePageCount,` +
+    `@{N='StartedAt';E={if($_.CreationDate){$_.CreationDate.ToUniversalTime().ToString('o')}else{$null}}} | ` +
+    `ConvertTo-Json -Compress -Depth 2`;
   const out = await runCommandText(
     ['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', ps],
     15_000,
@@ -206,11 +228,16 @@ export async function listWindowsProcessTreeDefault(): Promise<ProcessTreeInfo[]
       const pid = Number(rec.ProcessId);
       const parentPid = Number(rec.ParentProcessId);
       if (!Number.isInteger(pid)) continue;
+      const rssRaw = Number(rec.WorkingSetSize);
+      const privRaw = Number(rec.PrivatePageCount);
       result.push({
         pid,
         parentPid: Number.isFinite(parentPid) ? parentPid : 0,
         name: typeof rec.Name === 'string' ? rec.Name : '',
         commandLine: typeof rec.CommandLine === 'string' ? rec.CommandLine : '',
+        startedAt: typeof rec.StartedAt === 'string' && rec.StartedAt ? rec.StartedAt : null,
+        rssBytes: Number.isFinite(rssRaw) && rssRaw > 0 ? rssRaw : null,
+        privBytes: Number.isFinite(privRaw) && privRaw > 0 ? privRaw : null,
       });
     }
     return result;
@@ -219,25 +246,65 @@ export async function listWindowsProcessTreeDefault(): Promise<ProcessTreeInfo[]
   }
 }
 
-export async function listPosixProcessTreeDefault(): Promise<ProcessTreeInfo[]> {
-  if (process.platform === 'win32') return [];
-  const out = await runCommandText(['ps', '-eo', 'pid=,ppid=,comm=,args='], 10_000);
-  if (!out) return [];
+export function parsePosixPsOutput(
+  out: string,
+  options: { withMetrics?: boolean; nowMs?: number } = {},
+): ProcessTreeInfo[] {
+  const withMetrics = options.withMetrics === true;
+  const nowMs = options.nowMs ?? Date.now();
   const result: ProcessTreeInfo[] = [];
   for (const line of out.split(/\r?\n/)) {
-    const match = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(line);
-    if (!match?.[1]) continue;
-    const pid = Number(match[1]);
-    const parentPid = Number(match[2]);
-    if (!Number.isInteger(pid)) continue;
-    result.push({
-      pid,
-      parentPid: Number.isFinite(parentPid) ? parentPid : 0,
-      name: match[3] ?? '',
-      commandLine: (match[4] ?? '').trim(),
-    });
+    if (withMetrics) {
+      const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(line);
+      if (!match?.[1]) continue;
+      const pid = Number(match[1]);
+      const parentPid = Number(match[2]);
+      if (!Number.isInteger(pid)) continue;
+      const rssKb = Number(match[3]);
+      const etimesSec = Number(match[4]);
+      result.push({
+        pid,
+        parentPid: Number.isFinite(parentPid) ? parentPid : 0,
+        name: match[5] ?? '',
+        commandLine: (match[6] ?? '').trim(),
+        startedAt:
+          Number.isFinite(etimesSec) && etimesSec >= 0
+            ? new Date(nowMs - etimesSec * 1000).toISOString()
+            : null,
+        rssBytes: Number.isFinite(rssKb) && rssKb > 0 ? rssKb * 1024 : null,
+        privBytes: null,
+      });
+    } else {
+      const match = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(line);
+      if (!match?.[1]) continue;
+      const pid = Number(match[1]);
+      const parentPid = Number(match[2]);
+      if (!Number.isInteger(pid)) continue;
+      result.push({
+        pid,
+        parentPid: Number.isFinite(parentPid) ? parentPid : 0,
+        name: match[3] ?? '',
+        commandLine: (match[4] ?? '').trim(),
+        startedAt: null,
+        rssBytes: null,
+        privBytes: null,
+      });
+    }
   }
   return result;
+}
+
+export async function listPosixProcessTreeDefault(): Promise<ProcessTreeInfo[]> {
+  if (process.platform === 'win32') return [];
+  const withMetricsOut = await runCommandText(
+    ['ps', '-eo', 'pid=,ppid=,rss=,etimes=,comm=,args='],
+    10_000,
+  );
+  if (withMetricsOut) {
+    return parsePosixPsOutput(withMetricsOut, { withMetrics: true });
+  }
+  const fallbackOut = await runCommandText(['ps', '-eo', 'pid=,ppid=,comm=,args='], 10_000);
+  return fallbackOut ? parsePosixPsOutput(fallbackOut, { withMetrics: false }) : [];
 }
 
 export function listProcessTreeDefault(): Promise<ProcessTreeInfo[]> {

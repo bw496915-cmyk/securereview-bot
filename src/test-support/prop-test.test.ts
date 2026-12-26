@@ -2,22 +2,27 @@ import { describe, expect, test } from 'bun:test';
 
 import {
   array,
+  assertAsyncProperty,
   assertCommands,
   assertProperty,
   boolean,
   constant,
   constantFrom,
   createRng,
+  filter,
+  float,
   integer,
   jsonValue,
   map,
   type ModelCommand,
   oneof,
+  option,
   record,
   string,
   stringFromAlphabet,
   tuple,
   uint8Array,
+  uniqueArray,
 } from './prop-test.ts';
 
 describe('prop-test zero-dependency helper', () => {
@@ -103,9 +108,59 @@ describe('prop-test zero-dependency helper', () => {
 
     expect(() => stringFromAlphabet('')).toThrow(RangeError);
     expect(() => integer({ min: 10, max: 5 })).toThrow(RangeError);
+    expect(() => float({ min: Number.NaN, max: 1 })).toThrow(RangeError);
+    expect(() => option(integer(), { freq: 0 })).toThrow(RangeError);
   });
 
-  test('assertProperty passes valid invariants and reports seed + run on failure', () => {
+  test('float, option, filter, and uniqueArray satisfy invariants on generation and shrinking', () => {
+    const rng = createRng(0x4242);
+    const fltArb = float({ min: -5, max: 5 });
+    for (let i = 0; i < 60; i += 1) {
+      const f = fltArb.generate(rng);
+      expect(Number.isFinite(f)).toBe(true);
+      expect(Object.is(f, -0)).toBe(false);
+      expect(f).toBeGreaterThanOrEqual(-5);
+      expect(f).toBeLessThanOrEqual(5);
+    }
+    expect([...(fltArb.shrink?.(3.75) ?? [])]).toContain(0);
+
+    const optArb = option(integer({ min: 1, max: 20 }), { nil: null, freq: 2 });
+    const seenNull = { yes: false, no: false };
+    for (let i = 0; i < 40; i += 1) {
+      const v = optArb.generate(rng);
+      if (v === null) seenNull.yes = true;
+      else seenNull.no = true;
+    }
+    expect(seenNull).toEqual({ yes: true, no: true });
+    expect([...(optArb.shrink?.(10) ?? [])][0]).toBeNull();
+
+    const evenArb = filter(integer({ min: 0, max: 100 }), (n) => n % 2 === 0);
+    for (let i = 0; i < 40; i += 1) {
+      expect(evenArb.generate(rng) % 2).toBe(0);
+    }
+    for (const shrunk of evenArb.shrink?.(44) ?? []) {
+      expect(shrunk % 2).toBe(0);
+    }
+    expect(() => filter(constant(1), (n) => n === 2, 10).generate(rng)).toThrow(
+      'could not satisfy predicate',
+    );
+
+    const uniqArb = uniqueArray(integer({ min: 0, max: 20 }), { minLength: 2, maxLength: 5 });
+    for (let i = 0; i < 40; i += 1) {
+      const items = uniqArb.generate(rng);
+      expect(items.length).toBeGreaterThanOrEqual(2);
+      expect(items.length).toBeLessThanOrEqual(5);
+      expect(new Set(items).size).toBe(items.length);
+    }
+    for (const shrunk of uniqArb.shrink?.([5, 10, 15]) ?? []) {
+      expect(new Set(shrunk).size).toBe(shrunk.length);
+    }
+    expect(() => uniqueArray(constant(1), { minLength: 2, maxLength: 3 }).generate(rng)).toThrow(
+      'could not generate 2 unique items',
+    );
+  });
+
+  test('assertProperty passes valid invariants and shrinks failing inputs to minimal counterexamples', () => {
     assertProperty(
       [integer({ min: -50, max: 50 }), integer({ min: -50, max: 50 })],
       (a, b) => {
@@ -114,7 +169,7 @@ describe('prop-test zero-dependency helper', () => {
       { numRuns: 40, seed: 0x2026 },
     );
 
-    let caught: Error | null = null;
+    let intErr: Error | null = null;
     try {
       assertProperty(
         [integer({ min: 0, max: 100 }), uint8Array({ maxLength: 8 })],
@@ -124,13 +179,78 @@ describe('prop-test zero-dependency helper', () => {
         { numRuns: 100, seed: 0xbeef },
       );
     } catch (error) {
+      intErr = error as Error;
+    }
+    expect(intErr).toBeInstanceOf(Error);
+    expect(intErr?.message).toContain('seed=0xbeef');
+    expect(intErr?.message).toContain('run=');
+    expect(intErr?.message).toContain('shrunk=');
+    expect(intErr?.message).toContain('boom');
+    expect(intErr?.message).toContain('Inputs: [81, Uint8Array(0)]');
+
+    let strErr: Error | null = null;
+    try {
+      assertProperty(
+        [string({ maxLength: 20 })],
+        (s) => {
+          if (s.length >= 3) throw new Error('too long');
+        },
+        { numRuns: 50, seed: 0x777 },
+      );
+    } catch (error) {
+      strErr = error as Error;
+    }
+    expect(strErr?.message).toContain('Inputs: ["aaa"]');
+
+    let recErr: Error | null = null;
+    try {
+      assertProperty(
+        [
+          tuple(
+            record({
+              count: integer({ min: 0, max: 50 }),
+              list: array(integer({ min: 0, max: 10 })),
+            }),
+            jsonValue(2),
+          ),
+        ],
+        ([rec]) => {
+          if (rec.count >= 10) throw new Error('overflow');
+        },
+        { numRuns: 100, seed: 0x999 },
+      );
+    } catch (error) {
+      recErr = error as Error;
+    }
+    expect(recErr?.message).toContain('[{"count":10,"list":[]},null]');
+  });
+
+  test('assertAsyncProperty passes valid async checks and shrinks failing async counterexamples', async () => {
+    await assertAsyncProperty(
+      [integer({ min: 0, max: 20 })],
+      async (n) => {
+        await Promise.resolve();
+        expect(n).toBeGreaterThanOrEqual(0);
+      },
+      { numRuns: 20, seed: 0x55 },
+    );
+
+    let caught: Error | null = null;
+    try {
+      await assertAsyncProperty(
+        [integer({ min: 0, max: 100 })],
+        async (n) => {
+          await Promise.resolve();
+          if (n >= 25) throw new Error('async fail');
+        },
+        { numRuns: 50, seed: 0xabc },
+      );
+    } catch (error) {
       caught = error as Error;
     }
     expect(caught).toBeInstanceOf(Error);
-    expect(caught?.message).toContain('seed=0xbeef');
-    expect(caught?.message).toContain('run=');
-    expect(caught?.message).toContain('boom');
-    expect(caught?.message).toContain('Uint8Array(');
+    expect(caught?.message).toContain('async fail');
+    expect(caught?.message).toContain('Inputs: [25]');
   });
 
   test('assertCommands respects check preconditions and shrinks failing sequences', () => {

@@ -142,8 +142,8 @@ async function ensureDevState(): Promise<{
 async function rebuildCssIfChanged(): Promise<boolean> {
   const outPath = resolve(PROJECT_ROOT, GENERATED_CSS_REL_PATH);
   const expected = await renderCompiledCssModule(PROJECT_ROOT);
-  const file = Bun.file(outPath);
-  const current = (await file.exists()) ? await file.text() : '';
+  const outFile = Bun.file(outPath);
+  const current = (await outFile.exists()) ? await outFile.text() : '';
   if (current === expected) return false;
   await Bun.write(outPath, expected);
   console.log(

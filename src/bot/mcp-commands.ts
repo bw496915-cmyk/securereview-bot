@@ -1,5 +1,3 @@
-import { writeFile } from 'node:fs/promises';
-
 import {
   askDeepWiki,
   callBookdeskOpsTool,
@@ -669,10 +667,9 @@ async function handleConnectionAuditCommand(options: McpCommandOptions): Promise
     });
     if (options.store) {
       applyConnectionAuditReport(options.store, report);
-      await writeFile(
+      await Bun.write(
         defaultConnectionAuditReportPath(options.store.outDir),
         JSON.stringify(report, null, 2) + '\n',
-        'utf8',
       ).catch(() => {});
     }
     const s = report.summary;

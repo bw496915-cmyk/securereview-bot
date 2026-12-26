@@ -1,4 +1,4 @@
-import { rename, unlink } from 'node:fs/promises';
+import { rename } from 'node:fs/promises';
 
 let sequence = 0;
 
@@ -24,7 +24,9 @@ export async function writeTextAtomic(path: string, content: string): Promise<vo
       }
     }
   } catch (err) {
-    await unlink(tmp).catch(() => undefined);
+    await Bun.file(tmp)
+      .delete()
+      .catch(() => undefined);
     throw err;
   }
 }

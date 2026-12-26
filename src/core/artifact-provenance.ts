@@ -1,10 +1,5 @@
 import { CryptoHasher } from 'bun';
 
-export interface ArtifactProvenanceInfo {
-  readonly runtime: { readonly bun: string; readonly revision: string };
-  readonly bunLockSha256: string;
-}
-
 export interface DeterministicManifest {
   readonly schemaVersion: 1;
   readonly runtime: { readonly bun: string; readonly revision: string };
@@ -22,12 +17,18 @@ export function sha256Hex(data: Uint8Array | string): string {
 }
 
 export async function sha256FileBytes(absPath: string): Promise<string> {
-  const bytes = await Bun.file(absPath).bytes();
-  return sha256Hex(bytes);
-}
-
-export async function computeBunLockSha256(bunLockAbsPath: string): Promise<string> {
-  return sha256FileBytes(bunLockAbsPath);
+  const hasher = new CryptoHasher('sha256');
+  const reader = Bun.file(absPath).stream().getReader();
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      hasher.update(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return hasher.digest('hex');
 }
 
 /** Deterministic manifest — safe to commit because artifact bytes are hashed externally and no timestamp is stored. */

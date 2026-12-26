@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
+  correlateFantasy402ManualExports,
   normalizeFantasy402ClosingLineAnalysis,
   normalizeFantasy402CustomerPerformance,
   normalizeFantasy402DeletedWagers,
@@ -135,5 +136,96 @@ describe('Fantasy402 v43.0.27 export normalizers', () => {
       { customerId: 'P2', changedLine: 0, overLimit: 1, other: 0, total: 1 },
       { customerId: 'P3', changedLine: 0, overLimit: 0, other: 1, total: 1 },
     ]);
+  });
+
+  test('handles §13 Excel title banner, semicolon delimiter, and duplicate Customer columns', () => {
+    const csv = [
+      'Closing Line Analysis - Last 14 Days',
+      'Customer;Customer;Points;Price;Beat Line;Total Bets;Percentage;Win/Loss',
+      'acct1;Site Alpha;0.35;-2.5;14;20;70%;$900',
+      'acct2;Site Beta;-0.10;1.0;4;10;40%;-$200',
+    ].join('\n');
+    const report = normalizeFantasy402ClosingLineAnalysis(csv);
+    expect(report.rows).toHaveLength(2);
+    expect(report.rows[0]?.customerId).toBe('ACCT1');
+    expect(report.rows[0]?.customerName).toBe('Site Alpha');
+    expect(report.rows[0]?.sharpClv).toBe(true);
+    expect(report.rows[1]?.customerId).toBe('ACCT2');
+    expect(report.rows[1]?.customerName).toBe('Site Beta');
+    expect(report.rows[1]?.winLossUsd).toBe(-200);
+  });
+
+  test('correlates §12/§13/§14/§17 exports by player with tiered signals and remediations', () => {
+    const closingLineAnalysis = normalizeFantasy402ClosingLineAnalysis([
+      { customerId: 'sharp1', beatLine: 14, totalBets: 20, percentage: 70, winLoss: 1200 },
+      { customerId: 'rec1', beatLine: 4, totalBets: 10, percentage: 40, winLoss: -300 },
+    ]);
+    const deletedWagers = normalizeFantasy402DeletedWagers([
+      {
+        'Customer ID': 'sharp1',
+        'Date/Time deleted': '2026-12-24T20:10:00Z',
+        Scheduled: '2026-12-24T20:00:00Z',
+        Risk: 400,
+      },
+      {
+        'Customer ID': 'sharp1',
+        'Date/Time deleted': '2026-12-24T20:15:00Z',
+        Scheduled: '2026-12-24T20:00:00Z',
+        Risk: 250,
+      },
+    ]);
+    const customerPerformance = normalizeFantasy402CustomerPerformance([
+      {
+        customerId: 'sharp1',
+        agent: 'AG1',
+        won: 2000,
+        lost: 1000,
+        volume: 5000,
+        activity: 'Live Betting Only',
+      },
+      { customerId: 'rec1', agent: 'AG1', won: 200, lost: 500, volume: 1000, activity: 'Sports' },
+    ]);
+    const ipTracker = normalizeFantasy402IpTracker([
+      { IP: '198.51.100.9', 'User ID': 'sharp1', Action: 'attempt', Reason: 'changed line' },
+      { IP: '198.51.100.9', 'User ID': 'sharp1', Action: 'attempt', Reason: 'changed line' },
+      { IP: '198.51.100.9', 'User ID': 'sharp1', Action: 'attempt', Reason: 'changed line' },
+      { IP: '198.51.100.9', 'User ID': 'peer2', Action: 'login', Reason: '' },
+    ]);
+
+    const correlated = correlateFantasy402ManualExports({
+      closingLineAnalysis,
+      deletedWagers,
+      customerPerformance,
+      ipTracker,
+    });
+    expect(correlated.summary).toEqual({
+      totalCustomers: 3,
+      highTier: 1,
+      mediumTier: 0,
+      watchTier: 1,
+      signalCounts: {
+        manual_clv_sharp: 1,
+        manual_post_start_deletion: 1,
+        manual_blocked_steam_probe: 1,
+        manual_shared_ip_ring: 2,
+        manual_live_winner: 1,
+      },
+    });
+    expect(correlated.customers[0]?.customerId).toBe('SHARP1');
+    expect(correlated.customers[0]?.tier).toBe('high');
+    expect(correlated.customers[0]?.score).toBe(100);
+    expect(correlated.customers[0]?.postStartDeleted).toBe(2);
+    expect(correlated.customers[0]?.sharedIpPeers).toBe(1);
+    expect(correlated.customers[0]?.liveOnlyNetUsd).toBe(1000);
+    expect(correlated.customers[0]?.remediations.map((r) => r.id)).toEqual([
+      'sharp_clv_shading_and_circles',
+      'ring_and_ip_audit',
+      'bot_steam_and_replay_controls',
+      'cross_product_limit_isolation',
+    ]);
+    expect(correlated.customers[1]?.customerId).toBe('PEER2');
+    expect(correlated.customers[1]?.tier).toBe('watch');
+    expect(correlated.customers[2]?.customerId).toBe('REC1');
+    expect(correlated.customers[2]?.tier).toBe('none');
   });
 });

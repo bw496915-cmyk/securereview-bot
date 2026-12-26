@@ -35,6 +35,7 @@ describe('scripts/bot-process', () => {
     expect(stopped.runningPids).toEqual([]);
     expect(stopped.orphanBotPids).toEqual([]);
     expect(stopped.devServerPids).toEqual([]);
+    expect(stopped.mcpServerPids).toEqual([]);
     expect(stopped.stalePids).toEqual([]);
     expect(stopped.heartbeatStale).toBe(false);
 
@@ -67,6 +68,18 @@ describe('scripts/bot-process', () => {
             commandLine: 'bun scripts/dev-server.ts --port=8788',
           },
           {
+            pid: 9101,
+            parentPid: 1,
+            name: 'bun.exe',
+            commandLine: 'bun --cwd C:\\repo audit-mcp-server.ts',
+          },
+          {
+            pid: 9102,
+            parentPid: 1,
+            name: 'bun.exe',
+            commandLine: 'bun C:/plugins/securebot-data-ops/bin/mcp-entry.ts',
+          },
+          {
             pid: 9001,
             parentPid: 1,
             name: 'pwsh.exe',
@@ -78,6 +91,27 @@ describe('scripts/bot-process', () => {
     expect(running.runningPids).toEqual([4242, 7777]);
     expect(running.orphanBotPids).toEqual([7777]);
     expect(running.devServerPids).toEqual([8888]);
+    expect(running.mcpServerPids).toEqual([9101, 9102]);
+    expect(running.mcpServers).toEqual([
+      {
+        pid: 9101,
+        role: 'audit-mcp',
+        startedAt: null,
+        ageHours: null,
+        rssMb: null,
+        privMb: null,
+        reloadRecommended: false,
+      },
+      {
+        pid: 9102,
+        role: 'data-ops-mcp',
+        startedAt: null,
+        ageHours: null,
+        rssMb: null,
+        privMb: null,
+        reloadRecommended: false,
+      },
+    ]);
     expect(running.stalePids).toEqual([]);
     expect(running.uptimeSec).toBe(300);
     expect(running.heartbeatAgeSec).toBe(240);
@@ -141,7 +175,7 @@ describe('scripts/bot-process', () => {
       }),
     );
 
-    const alive = new Set([5001, 5002, 5003, 5004]);
+    const alive = new Set([5001, 5002, 5003, 5004, 5005]);
     const killed: Array<{ pid: number; allowDevServer: boolean }> = [];
     const res = await stopBotProcesses({
       rootDir: dir,
@@ -159,6 +193,12 @@ describe('scripts/bot-process', () => {
             name: 'bun.exe',
             commandLine: 'bun scripts/dev-server.ts --port=8788',
           },
+          {
+            pid: 5005,
+            parentPid: 1,
+            name: 'bun.exe',
+            commandLine: 'bun audit-mcp-server.ts',
+          },
         ]),
       terminateProcessTree: (pid, allowDevServer = false) => {
         killed.push({ pid, allowDevServer });
@@ -173,6 +213,7 @@ describe('scripts/bot-process', () => {
     ]);
     expect(res.stoppedPids).toEqual([5001, 5003]);
     expect(res.stoppedDevServerPids).toEqual([5004]);
+    expect(alive.has(5005)).toBe(true);
     expect(res.skippedNonBotPids).toEqual([5002]);
     expect(res.remainingRunningPids).toEqual([]);
     expect(res.cleanedFiles).toHaveLength(2);
@@ -200,6 +241,125 @@ describe('scripts/bot-process', () => {
     out.length = 0;
     expect(await runBotProcessCli(['status', '--json'], io)).toBe(0);
     expect(JSON.parse(out.join('\n'))).toMatchObject({ state: 'stopped' });
+
+    out.length = 0;
+    const mcpIo = {
+      ...io,
+      options: {
+        ...io.options,
+        listProcessTree: () =>
+          Promise.resolve([
+            { pid: 9101, parentPid: 1, name: 'bun.exe', commandLine: 'bun audit-mcp-server.ts' },
+            {
+              pid: 9102,
+              parentPid: 1,
+              name: 'bun.exe',
+              commandLine: 'bun C:/plugins/securebot-data-ops/bin/mcp-entry.ts',
+            },
+          ]),
+      },
+    };
+    expect(await runBotProcessCli(['status'], mcpIo)).toBe(0);
+    expect(out.join('\n')).toContain('9101 (audit-mcp), 9102 (data-ops-mcp)');
+
+    out.length = 0;
+    const telemetryNowMs = Date.parse('2026-12-25T12:00:00.000Z');
+    const mcpHealthyIo = {
+      ...io,
+      options: {
+        ...io.options,
+        now: () => telemetryNowMs,
+        listProcessTree: () =>
+          Promise.resolve([
+            {
+              pid: 9101,
+              parentPid: 1,
+              name: 'bun.exe',
+              commandLine: 'bun audit-mcp-server.ts',
+              startedAt: '2026-12-25T10:00:00.000Z',
+              rssBytes: 128 * 1024 * 1024,
+              privBytes: 256 * 1024 * 1024,
+            },
+          ]),
+      },
+    };
+    expect(await runBotProcessCli(['status'], mcpHealthyIo)).toBe(0);
+    expect(out.join('\n')).toContain('9101 (audit-mcp, 2h, 128MB, 256MB priv)');
+    expect(out.join('\n')).not.toContain('[RELOAD]');
+
+    out.length = 0;
+    expect(await runBotProcessCli(['status', '--json'], mcpHealthyIo)).toBe(0);
+    expect(JSON.parse(out.join('\n'))).toMatchObject({
+      mcpServers: [
+        {
+          pid: 9101,
+          role: 'audit-mcp',
+          startedAt: '2026-12-25T10:00:00.000Z',
+          ageHours: 2,
+          rssMb: 128,
+          privMb: 256,
+          reloadRecommended: false,
+        },
+      ],
+    });
+
+    out.length = 0;
+    const mcpReloadIo = {
+      ...io,
+      options: {
+        ...io.options,
+        now: () => telemetryNowMs,
+        listProcessTree: () =>
+          Promise.resolve([
+            {
+              pid: 9101,
+              parentPid: 1,
+              name: 'bun.exe',
+              commandLine: 'bun audit-mcp-server.ts',
+              startedAt: '2026-12-24T12:00:00.000Z',
+              rssBytes: 256 * 1024 * 1024,
+              privBytes: 512 * 1024 * 1024,
+            },
+            {
+              pid: 9102,
+              parentPid: 1,
+              name: 'bun.exe',
+              commandLine: 'bun C:/plugins/securebot-data-ops/bin/mcp-entry.ts',
+              startedAt: '2026-12-25T11:00:00.000Z',
+              rssBytes: 256 * 1024 * 1024,
+              privBytes: 3072 * 1024 * 1024,
+            },
+          ]),
+      },
+    };
+    expect(await runBotProcessCli(['status'], mcpReloadIo)).toBe(0);
+    expect(out.join('\n')).toContain('9101 (audit-mcp, 24h, 256MB, 512MB priv) [RELOAD]');
+    expect(out.join('\n')).toContain('9102 (data-ops-mcp, 1h, 256MB, 3072MB priv) [RELOAD]');
+
+    out.length = 0;
+    expect(await runBotProcessCli(['status', '--json'], mcpReloadIo)).toBe(0);
+    expect(JSON.parse(out.join('\n'))).toMatchObject({
+      mcpServers: [
+        {
+          pid: 9101,
+          role: 'audit-mcp',
+          startedAt: '2026-12-24T12:00:00.000Z',
+          ageHours: 24,
+          rssMb: 256,
+          privMb: 512,
+          reloadRecommended: true,
+        },
+        {
+          pid: 9102,
+          role: 'data-ops-mcp',
+          startedAt: '2026-12-25T11:00:00.000Z',
+          ageHours: 1,
+          rssMb: 256,
+          privMb: 3072,
+          reloadRecommended: true,
+        },
+      ],
+    });
 
     out.length = 0;
     expect(await runBotProcessCli(['clean', '--json'], io)).toBe(0);

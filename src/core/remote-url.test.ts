@@ -1,15 +1,18 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
+  buildQueryParams,
   buildRemoteTlsFetchOptions,
   canParseRemoteUrl,
   classifyRemoteUrl,
   isCloudflareAccessRedirectUrl,
   parseRemoteUrl,
+  redactUrlQueryParams,
   REMOTE_URL_PATTERNS,
   requireRemoteHttpUrl,
   resolveRemoteTlsServerName,
   resolveSameOriginSafeRedirect,
+  withUrlQuery,
 } from './remote-url.ts';
 
 describe('remote-url Bun 1.5 global URL, URLPattern, and TLS serverName helpers', () => {
@@ -153,5 +156,31 @@ describe('remote-url Bun 1.5 global URL, URLPattern, and TLS serverName helpers'
     );
     expect(classifyRemoteUrl('https://example.org/unknown').kind).toBe('other');
     expect(classifyRemoteUrl('invalid').kind).toBe('other');
+  });
+
+  test('query helpers build params, clone URLs, remove null keys, and redact sensitive values', () => {
+    expect(
+      buildQueryParams({ a: 'x y', b: 2, c: true, skip: undefined, nil: null }).toString(),
+    ).toBe('a=x+y&b=2&c=true');
+
+    const original = new URL('https://example.test/path?keep=1&drop=2#frag');
+    const updated = withUrlQuery(original, { drop: undefined, added: 'a b', keep: 3 });
+    expect(updated?.toString()).toBe('https://example.test/path?keep=3&added=a+b#frag');
+    expect(original.toString()).toBe('https://example.test/path?keep=1&drop=2#frag');
+    expect(withUrlQuery('/rel', { x: 1 }, 'https://example.test/base/')?.href).toBe(
+      'https://example.test/rel?x=1',
+    );
+    expect(withUrlQuery('not a url', { x: 1 })).toBeNull();
+
+    expect(redactUrlQueryParams('https://example.test/p?api_key=secret&x=1', ['api_key'])).toBe(
+      'https://example.test/p?api_key=REDACTED&x=1',
+    );
+    expect(redactUrlQueryParams('https://example.test/p?x=1', ['api_key'])).toBe(
+      'https://example.test/p?x=1',
+    );
+    expect(redactUrlQueryParams('not a url', ['api_key'])).toBe('not a url');
+    expect(
+      redactUrlQueryParams(new URL('https://example.test/p?token=abc&token=def'), ['token'], '***'),
+    ).toBe('https://example.test/p?token=***');
   });
 });

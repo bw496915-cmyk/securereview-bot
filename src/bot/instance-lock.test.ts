@@ -8,6 +8,7 @@ import {
   collectDescendantPids,
   isBotProcessCommandLine,
   isProtectedProcessEntry,
+  parsePosixPsOutput,
   type PollerLockIo,
   type ProcessTreeInfo,
 } from './instance-lock.ts';
@@ -258,5 +259,47 @@ describe('telegram poller single-instance lock', () => {
     expect(isBotProcessCommandLine('bun.exe bot-cli.ts')).toBe(true);
     expect(isBotProcessCommandLine('bun.exe bot.ts')).toBe(true);
     expect(isBotProcessCommandLine('cloudflared.exe tunnel run --token abc')).toBe(false);
+  });
+
+  test('parsePosixPsOutput parses metrics-enabled and legacy ps output cleanly', () => {
+    const nowMs = Date.parse('2026-12-26T00:00:00.000Z');
+    const metricsSample = [
+      '  420   1 131072 7200 bun bun --cwd /srv audit-mcp-server.ts',
+      '  421 420      0   60 bun bun bot-cli.ts',
+      'malformed header line',
+    ].join('\n');
+    expect(parsePosixPsOutput(metricsSample, { withMetrics: true, nowMs })).toEqual([
+      {
+        pid: 420,
+        parentPid: 1,
+        name: 'bun',
+        commandLine: 'bun --cwd /srv audit-mcp-server.ts',
+        startedAt: '2026-12-25T22:00:00.000Z',
+        rssBytes: 131072 * 1024,
+        privBytes: null,
+      },
+      {
+        pid: 421,
+        parentPid: 420,
+        name: 'bun',
+        commandLine: 'bun bot-cli.ts',
+        startedAt: '2026-12-25T23:59:00.000Z',
+        rssBytes: null,
+        privBytes: null,
+      },
+    ]);
+
+    const legacySample = '  510   1 bun bun --no-orphans bot-cli.ts\n';
+    expect(parsePosixPsOutput(legacySample, { withMetrics: false })).toEqual([
+      {
+        pid: 510,
+        parentPid: 1,
+        name: 'bun',
+        commandLine: 'bun --no-orphans bot-cli.ts',
+        startedAt: null,
+        rssBytes: null,
+        privBytes: null,
+      },
+    ]);
   });
 });

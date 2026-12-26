@@ -398,10 +398,10 @@ export function automationStatePath(outDir: string): string {
 }
 
 export async function loadAutomationState(outDir: string): Promise<AutomationState | null> {
-  const file = Bun.file(automationStatePath(outDir));
-  if (!(await file.exists())) return null;
   try {
-    const parsed = (await file.json()) as Partial<AutomationState>;
+    const file = Bun.file(automationStatePath(outDir));
+    if (!(await file.exists())) return null;
+    const parsed = (await file.json()) as Partial<AutomationState> | null;
     if (!parsed || parsed.version !== 1 || !parsed.snapshot || !parsed.inputFingerprint)
       return null;
     return parsed as AutomationState;
@@ -412,7 +412,7 @@ export async function loadAutomationState(outDir: string): Promise<AutomationSta
 
 export async function saveAutomationState(outDir: string, state: AutomationState): Promise<void> {
   await mkdir(outDir, { recursive: true });
-  await Bun.write(automationStatePath(outDir), JSON.stringify(state, null, 2) + '\n');
+  await Bun.write(automationStatePath(outDir), `${JSON.stringify(state, null, 2)}\n`);
 }
 
 export async function fingerprintWorkspaceInputs(

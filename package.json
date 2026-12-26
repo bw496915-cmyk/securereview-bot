@@ -36,7 +36,7 @@
     "start": "bun --no-orphans bot-cli.ts",
     "test": "bun --no-env-file scripts/test.ts",
     "test:coverage": "bun test --coverage --coverage-reporter=text --coverage-reporter=lcov && bun scripts/check-coverage.ts",
-    "test:aot": "bun test --aot --path-ignore-patterns=src/core/static-glob.test.ts",
+    "test:aot": "bun test --aot",
     "typecheck": "bun check --no-script",
     "typecheck:inc": "bun check --no-script --incremental",
     "check:changed": "bun run typecheck:inc && bun run lint:changed",
@@ -79,6 +79,9 @@
     "lookalikes": "bun audit-cli.ts lookalikes",
     "mt:status": "bun audit-tools-cli.ts call manager_tools_session '{\"action\":\"status\"}'",
     "mt:check": "bun audit-tools-cli.ts call manager_tools_session '{\"action\":\"check\"}'",
+    "mt:session": "bun scripts/mt-session.ts",
+    "mt:diagnose": "bun scripts/mt-session.ts diagnose",
+    "mt:prune": "bun scripts/mt-session.ts prune",
     "mt:contract": "bun audit-tools-cli.ts call manager_tools_contract '{}'",
     "mt:plan": "bun audit-tools-cli.ts call manager_tools_session '{\"action\":\"apply_plan\"}'",
     "new-domain": "bun scripts/new-domain.ts",
@@ -131,5 +134,9 @@
   },
   "devDependencies": {
     "@types/bun": "1.5.0"
+  },
+  "dependencies": {
+    "@effect/platform-bun": "4.2.2",
+    "effect": "4.2.2"
   }
 }

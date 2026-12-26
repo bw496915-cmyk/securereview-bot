@@ -1,4 +1,3 @@
-import { stat } from 'node:fs/promises';
 import { normalize, resolve, sep } from 'node:path';
 
 import { diff } from 'bun';
@@ -91,7 +90,8 @@ export function createCachedAuditZipResponder(files: readonly string[] = DEFAULT
         files.map(async (name) => {
           const resolved = safeBundleTarget(baseDir, name);
           if (!resolved) return null;
-          const info = await stat(resolved.fullPath).catch(() => null);
+          const file = Bun.file(resolved.fullPath);
+          const info = (await file.exists()) ? await file.stat() : null;
           return info ? `${resolved.safeName}:${info.mtimeMs}:${info.size}` : null;
         }),
       )

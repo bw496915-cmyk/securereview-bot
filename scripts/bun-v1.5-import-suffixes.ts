@@ -10,7 +10,6 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import { renderDomainBadgeImage } from '../src/audit/domain-art.ts';
 
@@ -34,7 +33,7 @@ export async function runImportSuffixShowcase(): Promise<ImportSuffixShowcaseRes
     if (!badge) throw new Error('Could not render PNG badge fixture');
     const logoPath = join(dir, 'logo.png');
     await writeFile(logoPath, badge.bytes);
-    const logoModule = (await import(pathToFileURL(logoPath).href + '?inline')) as unknown as {
+    const logoModule = (await import(Bun.pathToFileURL(logoPath).href + '?inline')) as unknown as {
       default: string;
     };
     const logo = logoModule.default;
@@ -45,7 +44,7 @@ export async function runImportSuffixShowcase(): Promise<ImportSuffixShowcaseRes
     // 2. ?init on a real WebAssembly module exporting add(i32, i32) -> i32
     const wasmPath = join(dir, 'add.wasm');
     await writeFile(wasmPath, ADD_WASM);
-    const wasmModule = (await import(pathToFileURL(wasmPath).href + '?init')) as unknown as {
+    const wasmModule = (await import(Bun.pathToFileURL(wasmPath).href + '?init')) as unknown as {
       default: () => Promise<WebAssembly.Instance>;
     };
     const init = wasmModule.default;
@@ -63,7 +62,9 @@ export async function runImportSuffixShowcase(): Promise<ImportSuffixShowcaseRes
         '};',
       ].join('\n'),
     );
-    const workerModule = (await import(pathToFileURL(workerPath).href + '?worker')) as unknown as {
+    const workerModule = (await import(
+      Bun.pathToFileURL(workerPath).href + '?worker'
+    )) as unknown as {
       default: new () => Worker;
     };
     const Resize = workerModule.default;
@@ -85,7 +86,7 @@ export async function runImportSuffixShowcase(): Promise<ImportSuffixShowcaseRes
     // 4. CSS modules scope class names
     const cssPath = join(dir, 'button.module.css');
     await writeFile(cssPath, '.button { color: red; }');
-    const styleModule = (await import(pathToFileURL(cssPath).href)) as unknown as {
+    const styleModule = (await import(Bun.pathToFileURL(cssPath).href)) as unknown as {
       default: Record<string, string>;
     };
     const styles = styleModule.default;

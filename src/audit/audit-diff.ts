@@ -122,7 +122,7 @@ export async function writeAuditRunDiff(
   await mkdir(outDir, { recursive: true });
   await Promise.all([
     Bun.write(join(outDir, 'audit_diff.patch'), diff.patch),
-    Bun.write(join(outDir, 'audit_diff.json'), JSON.stringify(diff, null, 2) + '\n'),
+    Bun.write(join(outDir, 'audit_diff.json'), `${JSON.stringify(diff, null, 2)}\n`),
   ]);
   return diff;
 }

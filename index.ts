@@ -106,6 +106,29 @@ export type {
   DataCompletenessReport,
   TraderActionsCoverage,
 } from './src/audit/data-completeness.ts';
+export {
+  buildGroundingAccounting,
+  buildPlayerGroundingContext,
+  GROUNDING_ACCOUNTING_SCHEMA_VERSION,
+  isClvMeasured,
+} from './src/audit/grounding.ts';
+export type {
+  AttributedSuppression,
+  CertifiabilityFace,
+  ClosedInputChannel,
+  DeterminationFace,
+  ExternalChannelAccounting,
+  ExternalChannelAvailability,
+  GroundingAccountingInput,
+  GroundingAccountingReport,
+  GroundingAccountingSchemaVersion,
+  LifetimeFieldsObservation,
+  MonotonicityFace,
+  PlayerGroundingContext,
+  PlayerGroundingInput,
+  VerificationFace,
+  VerificationFaceStatus,
+} from './src/audit/grounding.ts';
 export { getEnabledBuildFeatures, isDebugAuditEnabled } from './src/core/build-features.ts';
 export type { BuildFeatureFlagsSnapshot } from './src/core/build-features.ts';
 export {

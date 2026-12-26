@@ -69,6 +69,7 @@ ignorePatterns = ["bun.lock", "docs/architecture/*", "src/core/compiled-css.gene
 
 [test]
 preload = ["./src/test-support/snapshot-serializers.ts"]
+onlyFailures = true
 coverageSkipTestFiles = true
 coveragePathIgnorePatterns = ["**/dist/**"]
 

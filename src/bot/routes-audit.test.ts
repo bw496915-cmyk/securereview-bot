@@ -1,10 +1,14 @@
 import { describe, expect, test as baseTest } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { loadMiniAppFixtureStore } from '../test-support/test-store.ts';
 import { createApiGuard } from './api-guard.ts';
 import { buildMiniAppHtml } from './miniapp-html.ts';
 import {
   buildAllowedWebSocketOrigins,
+  createMiniAppFetchHandler,
   isAllowedWebSocketOrigin,
   resolveMiniAppTlsFromEnv,
   startMiniAppServer,
@@ -493,4 +497,83 @@ describe('webapp.ts Bun.serve routing audit checklist (test.extend)', () => {
     expect(typeof status?.connectedAt).toBe('number');
     expect(status?.connectedAt).toBe(connected?.connectedAt);
   });
+
+  baseTest(
+    'GET /api/manager-tools supports offline diagnose and forces dryRun on prune',
+    async () => {
+      const tmpDir = await mkdtemp(join(tmpdir(), 'mt-webapp-guard-'));
+      try {
+        const sessionFile = join(tmpDir, 'mt-sessions.json');
+        await Bun.write(
+          sessionFile,
+          JSON.stringify({
+            gsbuilder: {
+              domain: 'gsbuilder',
+              origin: 'https://ppm.sportswidgets.pro',
+              cookie: 'GSID=never-leak-cookie',
+              updatedAt: '2026-12-24T01:00:00.000Z',
+            },
+          }),
+        );
+        const store = await loadMiniAppFixtureStore();
+        const apiKey = 'test-key-manager-tools-guard';
+        const handler = createMiniAppFetchHandler({
+          getStore: () => store,
+          getWatchlist: () => [],
+          addWatch: () => Promise.resolve([]),
+          removeWatch: () => Promise.resolve([]),
+          runAuditAndReload: () => Promise.resolve(),
+          apiKey,
+          mcpEnv: {
+            MANAGER_TOOLS_SESSION_FILE: sessionFile,
+            GSBUILDER_MT_USERNAME: 'ppmuser',
+            GSBUILDER_MT_PASSWORD: 'pw$#never-leak',
+          },
+          mcpFetch: (() =>
+            Promise.resolve(new Response('', { status: 403 }))) as unknown as typeof fetch,
+        });
+        const authHeaders = { 'x-api-key': apiKey };
+
+        const diagRes = await handler(
+          new Request('http://localhost/api/manager-tools?action=diagnose&domain=gsbuilder', {
+            headers: authHeaders,
+          }),
+        );
+        expect(diagRes.status).toBe(200);
+        const diagText = await diagRes.text();
+        expect(diagText).not.toContain('pw$#never-leak');
+        expect(diagText).not.toContain('never-leak-cookie');
+        const diagJson = JSON.parse(diagText) as {
+          action: string;
+          envMetadata: Array<{ passwordLen: number }>;
+        };
+        expect(diagJson.action).toBe('diagnose');
+        expect(diagJson.envMetadata[0]?.passwordLen).toBe(14);
+
+        const blockRes = await handler(
+          new Request('http://localhost/api/manager-tools?action=prune&dryRun=false', {
+            headers: authHeaders,
+          }),
+        );
+        expect(blockRes.status).toBe(405);
+        expect(await Bun.file(sessionFile).json()).toHaveProperty('gsbuilder');
+
+        const pruneRes = await handler(
+          new Request('http://localhost/api/manager-tools?action=prune&domain=gsbuilder', {
+            headers: authHeaders,
+          }),
+        );
+        expect(pruneRes.status).toBe(200);
+        const pruneJson = (await pruneRes.json()) as {
+          dryRun: boolean;
+          results: Array<{ domain: string; status: string }>;
+        };
+        expect(pruneJson.dryRun).toBe(true);
+        expect(pruneJson.results).toMatchObject([{ domain: 'gsbuilder', status: 'would_prune' }]);
+        expect(await Bun.file(sessionFile).json()).toHaveProperty('gsbuilder');
+      } finally {
+        await rm(tmpDir, { recursive: true, force: true });
+      }
+    },
+  );
 });

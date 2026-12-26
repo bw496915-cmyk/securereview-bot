@@ -9,7 +9,7 @@
  * Audit/data tools are read-only against sportsbook state. Two operational tools perform
  * local/auth side effects and therefore advertise readOnlyHint:false:
  * - connection_health { live:true } probes infrastructure and writes its cached inventory file.
- * - manager_tools_session { check|probe } signs in, rotates and persists local session state.
+ * - manager_tools_session { check|probe|prune } signs in, rotates, prunes and persists local session state.
  * None of these tools place/modify bets, change bot configuration, send Telegram messages,
  * or mutate watchlists.
  */
@@ -408,7 +408,7 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
   {
     name: 'overview',
     description:
-      'Summarize the loaded sportsbook audit snapshot: freshness timestamps, per-domain KPIs (gsLive, gsBuilder/PPM, Fantasy402), Buckeye platformRollup (with settledDataScope, leg counts, legsPerWager, and deduplicated flagged overlap), 8-check dataCompleteness audit (with traderActionsCoverage), customer-audit tiers and top rules, winner-breakdown domain cards, signal counts by category, and backend bridge/oracle/R2 health flags. Start here to orient an investigation.',
+      'Summarize the loaded sportsbook audit snapshot: freshness timestamps, per-domain KPIs (gsLive, gsBuilder/PPM, Fantasy402), Buckeye platformRollup (with settledDataScope, leg counts, legsPerWager, and deduplicated flagged overlap), 8-check dataCompleteness audit (with traderActionsCoverage), groundingAccounting (D/C/M verification faces, fail-closed suppressions, and external-channel status), customer-audit tiers and top rules, winner-breakdown domain cards, signal counts by category, and backend bridge/oracle/R2 health flags. Start here to orient an investigation.',
     inputSchema: objSchema({
       includeRules: {
         type: 'boolean',
@@ -1019,8 +1019,10 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
           type: 'string',
           enum: [
             'status',
+            'diagnose',
             'check',
             'probe',
+            'prune',
             'live_meta',
             'permissions',
             'registry',
@@ -1029,7 +1031,13 @@ export const AUDIT_TOOL_DEFINITIONS: readonly AuditToolDefinition[] = [
           ],
           default: 'status',
           description:
-            'status (auth readiness incl. stored session/permissions summary), check (POST signin { checkSession: true } and persist session contract fields), probe (verify /manager-tools/partnerConfig/), live_meta (read-only partnerConfig/settings/periods snapshot), permissions (evaluate nested permissions or list allowed keys), registry (market registry), profiles (AGENT_*/PLAYER_* templates), or apply_plan (dry-run remediation plan).',
+            'status (auth readiness incl. stored session/permissions summary), diagnose (offline status + secret-free env metadata), check (POST signin { checkSession: true } and persist session contract fields), probe (verify /manager-tools/partnerConfig/), prune (check stored sessions and remove expired ones; supports dryRun), live_meta (read-only partnerConfig/settings/periods snapshot), permissions (evaluate nested permissions or list allowed keys), registry (market registry), profiles (AGENT_*/PLAYER_* templates), or apply_plan (dry-run remediation plan).',
+        },
+        dryRun: {
+          type: 'boolean',
+          default: false,
+          description:
+            'For action=prune: report expired sessions without deleting them from data/mt-sessions.json.',
         },
         domain: {
           type: 'string',

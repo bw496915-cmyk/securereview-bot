@@ -52,19 +52,15 @@ function parseCsv(text: string): CsvRow[] {
 }
 
 async function csv(outDir: string, file: string): Promise<CsvRow[]> {
-  const input = Bun.file(join(outDir, file));
-  if (!(await input.exists())) return [];
-  return parseCsv(await input.text());
+  const f = Bun.file(join(outDir, file));
+  return (await f.exists()) ? parseCsv(await f.text()) : [];
 }
 
 async function json(outDir: string, file: string): Promise<Record<string, unknown>> {
-  const input = Bun.file(join(outDir, file));
-  if (!(await input.exists())) return {};
-  try {
-    return (await input.json()) as Record<string, unknown>;
-  } catch {
-    return {};
-  }
+  const parsed = (await Bun.file(join(outDir, file))
+    .json()
+    .catch(() => null)) as Record<string, unknown> | null;
+  return parsed ?? {};
 }
 
 export interface PlayerSnapshotBundle {
@@ -298,6 +294,7 @@ async function loadSnapshot(outDir: string): Promise<AuditSnapshot> {
 export class AuditReportStore {
   private readonly reportDir: string;
   private snapshot: AuditSnapshot | null = null;
+  private inFlight: Promise<AuditSnapshot> | null = null;
 
   constructor(reportDir: string) {
     this.reportDir = reportDir;
@@ -308,12 +305,32 @@ export class AuditReportStore {
   }
 
   invalidate(): void {
+    const hadSnapshot = this.snapshot !== null;
     this.snapshot = null;
+    this.inFlight = null;
+    if (hadSnapshot && typeof Bun.gc === 'function') {
+      Bun.gc(false);
+    }
   }
 
   async getSnapshot(force = false): Promise<AuditSnapshot> {
     if (!force && this.snapshot) return this.snapshot;
-    this.snapshot = await loadSnapshot(this.reportDir);
-    return this.snapshot;
+    if (!force && this.inFlight) return this.inFlight;
+    const prev = this.snapshot;
+    const p: Promise<AuditSnapshot> = loadSnapshot(this.reportDir)
+      .then((next) => {
+        if (this.inFlight === p) {
+          this.snapshot = next;
+          if (prev && typeof Bun.gc === 'function') {
+            Bun.gc(false);
+          }
+        }
+        return next;
+      })
+      .finally(() => {
+        if (this.inFlight === p) this.inFlight = null;
+      });
+    this.inFlight = p;
+    return p;
   }
 }

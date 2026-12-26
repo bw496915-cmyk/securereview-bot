@@ -128,6 +128,61 @@ export function canParseRemoteUrl(raw: string, base?: string): boolean {
   return base !== undefined ? URL.canParse(trimmed, base) : URL.canParse(trimmed);
 }
 
+/** Valid scalar values accepted by the URL query helpers (null/undefined delete/skip). */
+export type QueryParamValue = string | number | boolean | null | undefined;
+
+/** Builds `URLSearchParams` from a record, skipping null/undefined entries. */
+export function buildQueryParams(
+  params: Readonly<Record<string, QueryParamValue>>,
+): URLSearchParams {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null) continue;
+    search.set(key, String(value));
+  }
+  return search;
+}
+
+/**
+ * Clones `rawUrl` and sets/deletes query parameters. `null`/`undefined` delete the key.
+ * Returns `null` when the URL cannot be parsed; never mutates a caller-owned URL.
+ */
+export function withUrlQuery(
+  rawUrl: string | URL,
+  updates: Readonly<Record<string, QueryParamValue>>,
+  base?: string,
+): URL | null {
+  const url = rawUrl instanceof URL ? new URL(rawUrl.href) : parseRemoteUrl(rawUrl, base);
+  if (!url) return null;
+  for (const [key, value] of Object.entries(updates)) {
+    if (value === undefined || value === null) url.searchParams.delete(key);
+    else url.searchParams.set(key, String(value));
+  }
+  return url;
+}
+
+/**
+ * Replaces values of the named query parameters with `replacement` (default `REDACTED`).
+ * Returns the input unchanged when it cannot be parsed or contains none of the keys.
+ */
+export function redactUrlQueryParams(
+  rawUrl: string | URL,
+  keys: Iterable<string>,
+  replacement = 'REDACTED',
+): string {
+  const raw = rawUrl instanceof URL ? rawUrl.href : rawUrl;
+  const url = rawUrl instanceof URL ? new URL(rawUrl.href) : parseRemoteUrl(rawUrl);
+  if (!url) return raw;
+  let changed = false;
+  for (const key of keys) {
+    if (url.searchParams.has(key)) {
+      url.searchParams.set(key, replacement);
+      changed = true;
+    }
+  }
+  return changed ? url.toString() : raw;
+}
+
 /**
  * Parses and enforces HTTP(S) rules for a configured remote URL.
  * Rejects embedded credentials and plain HTTP unless explicitly opted in.

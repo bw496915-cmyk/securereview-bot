@@ -7,6 +7,7 @@ import {
   loadFantasy402ManualExports,
   summarizeFantasy402ManualExports,
 } from '../audit/fantasy402.ts';
+import { buildGroundingAccounting } from '../audit/grounding.ts';
 import { computeLiveSourceCoverage } from '../audit/live-coverage.ts';
 import {
   FEED_THRESHOLDS,
@@ -53,6 +54,7 @@ export interface LoadedCoverage {
   report: SourceCoverageReport;
   runGeneratedAt: string | null;
   outDir: string;
+  runSummary?: Readonly<Record<string, unknown>> | null;
 }
 
 export interface CoverageVerifyResult {
@@ -225,7 +227,7 @@ export async function loadCoverage(outDir: string): Promise<LoadedCoverage> {
       `No run_summary.json at ${outDir}. Run an audit first or set AUDIT_OUT_DIR / --out-dir.`,
     );
   }
-  const parsed = (await Bun.file(file).json()) as unknown;
+  const parsed: unknown = await Bun.file(file).json();
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error(`Invalid run_summary.json at ${file}`);
   }
@@ -240,6 +242,7 @@ export async function loadCoverage(outDir: string): Promise<LoadedCoverage> {
     report,
     runGeneratedAt: typeof record.generatedAt === 'string' ? record.generatedAt : null,
     outDir,
+    runSummary: record,
   };
 }
 
@@ -433,6 +436,7 @@ export function formatCoverageLines(
     outDir?: string;
     verbose?: boolean;
     env?: Readonly<Record<string, string | undefined>>;
+    runSummary?: Readonly<Record<string, unknown>> | null;
   } = {},
 ): string[] {
   const lines: string[] = [];
@@ -482,6 +486,22 @@ export function formatCoverageLines(
         ? ` — suppressed: ${report.scoring.suppressedRules.join(', ')}`
         : ''),
   );
+  const grounding = buildGroundingAccounting({
+    runSummary: meta.runSummary ?? null,
+    sourceCoverage: report,
+  });
+  if (meta.runSummary) {
+    lines.push(
+      `  Grounding (D/C/M): Determination=${grounding.faces.determination.status} (witness) · ` +
+        `Certifiability=${grounding.faces.certifiability.status} (voucher) · ` +
+        `Monotonicity=${grounding.faces.monotonicity.status} (watcher)`,
+    );
+  } else {
+    lines.push(
+      `  Grounding (D/M; pass runSummary or run \`securereview data status\` with run_summary.json for C): Determination=${grounding.faces.determination.status} (witness) · ` +
+        `Monotonicity=${grounding.faces.monotonicity.status} (watcher)`,
+    );
+  }
   if (report.warnings.length > 0) {
     lines.push('  Warnings:');
     for (const warning of report.warnings) lines.push(`    - ${warning}`);
@@ -545,6 +565,7 @@ async function cmdStatus(
       outDir: loaded.outDir,
       verbose: hasFlag(args, '--verbose') || hasFlag(args, '-v'),
       env,
+      runSummary: loaded.runSummary,
     })) {
       io.out(line);
     }

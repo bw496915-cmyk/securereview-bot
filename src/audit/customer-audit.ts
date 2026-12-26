@@ -1,4 +1,4 @@
-import { mkdir, rename } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import {
@@ -1300,21 +1300,12 @@ export async function loadCustomerAuditCaches(dir?: string): Promise<{
   wagersByState: Record<string, unknown> | null;
 }> {
   if (!dir) return { customerPatterns: null, wagersByState: null };
-  const dirFile = Bun.file(join(dir, 'customer-patterns.json'));
-  if (!(await dirFile.exists()) && !(await Bun.file(join(dir, 'wagers-by-state.json')).exists())) {
-    return { customerPatterns: null, wagersByState: null };
-  }
-  const readJson = async (name: string): Promise<unknown> => {
-    const file = Bun.file(join(dir, name));
-    if (!(await file.exists())) return null;
-    try {
-      return await file.json();
-    } catch {
-      return null;
-    }
-  };
-  const cpRaw = await readJson('customer-patterns.json');
-  const wbsRaw = await readJson('wagers-by-state.json');
+  const cpRaw: unknown = await Bun.file(join(dir, 'customer-patterns.json'))
+    .json()
+    .catch(() => null);
+  const wbsRaw: unknown = await Bun.file(join(dir, 'wagers-by-state.json'))
+    .json()
+    .catch(() => null);
   let customerPatterns: CustomerPatternsCache | null = null;
   if (isRecord(cpRaw) && Array.isArray(cpRaw.rows)) {
     customerPatterns = {
@@ -1329,12 +1320,6 @@ export async function loadCustomerAuditCaches(dir?: string): Promise<{
   return { customerPatterns, wagersByState };
 }
 
-async function writeJsonAtomic(path: string, value: unknown): Promise<void> {
-  const tmp = `${path}.${process.pid}.${Date.now()}.tmp`;
-  await Bun.write(tmp, JSON.stringify(value));
-  await rename(tmp, path);
-}
-
 export async function saveCustomerAuditCaches(
   dir: string,
   customerPatterns: CustomerPatternsCache | null,
@@ -1343,10 +1328,12 @@ export async function saveCustomerAuditCaches(
   await mkdir(dir, { recursive: true });
   const jobs: Promise<void>[] = [];
   if (customerPatterns) {
-    jobs.push(writeJsonAtomic(join(dir, 'customer-patterns.json'), customerPatterns));
+    jobs.push(
+      writeTextAtomic(join(dir, 'customer-patterns.json'), JSON.stringify(customerPatterns)),
+    );
   }
   if (wagersByState) {
-    jobs.push(writeJsonAtomic(join(dir, 'wagers-by-state.json'), wagersByState));
+    jobs.push(writeTextAtomic(join(dir, 'wagers-by-state.json'), JSON.stringify(wagersByState)));
   }
   await Promise.all(jobs);
 }

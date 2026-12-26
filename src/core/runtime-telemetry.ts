@@ -15,22 +15,8 @@ export function ensureRuntimeTelemetry(
   return runtimeTelemetry;
 }
 
-/** Attach or replace the runtime telemetry handle (useful for app context/tests). */
-export function setRuntimeTelemetry(telemetry: DiagnosticsTelemetry | null): void {
-  runtimeTelemetry = telemetry;
-}
-
-export function getRuntimeTelemetry(): DiagnosticsTelemetry | null {
-  return runtimeTelemetry;
-}
-
 export function getRuntimeTelemetrySnapshot(): TelemetrySnapshot | null {
   return runtimeTelemetry ? runtimeTelemetry.snapshot() : null;
-}
-
-export function disposeRuntimeTelemetry(): void {
-  runtimeTelemetry?.dispose();
-  runtimeTelemetry = null;
 }
 
 export function createEmptyTelemetrySnapshot(): TelemetrySnapshot {

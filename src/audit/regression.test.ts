@@ -333,6 +333,8 @@ describe('integrated audit run', () => {
     expect(agents).toContain('AGENT_REGRESSION');
     expect(exceptions).toContain('SOCCER');
     expect(html).toContain('Betting Integrity');
+    expect(html).toContain('Grounding (D/C/M):');
+    expect(html).toContain('Determination (D · witness):');
   });
 
   test('reconciles ticket rollups against users-report rows', async () => {
@@ -372,6 +374,10 @@ describe('integrated audit run', () => {
     expect(outputs.profilingReport?.summary.window.fromIso).toBe('2026-12-13T05:00:00.000Z');
     expect(outputs.profilingReport?.summary.window.toIso).not.toBeNull();
     expect(outputs.summary.sourceCoverage?.status).toBeDefined();
+    expect(outputs.summary.groundingAccounting?.schemaVersion).toBe(1);
+    expect(outputs.summary.groundingAccounting?.faces.determination.status).toBeDefined();
+    expect(outputs.summary.groundingAccounting?.faces.certifiability.status).toBeDefined();
+    expect(outputs.summary.groundingAccounting?.faces.monotonicity.status).toBeDefined();
   });
 });
 

@@ -5,6 +5,10 @@ import type { Readable, Writable } from 'node:stream';
 import { AUDIT_TOOL_DEFINITIONS } from '../audit/audit-tool-definitions.ts';
 import { callAuditTool } from '../audit/audit-tools.ts';
 import {
+  CUSTOMER_AUDIT_SUMMARY_FILENAME,
+  LEGACY_CUSTOMER_AUDIT_SUMMARY_FILENAME,
+} from '../audit/customer-audit.ts';
+import {
   buildManagerToolsContractReport,
   type ManagerToolsContractTopic,
 } from '../audit/manager-tools-contract.ts';
@@ -148,6 +152,7 @@ export interface AuditMcpServerOptions {
   outDir?: string;
   getStore?: () => AuditBotStore | Promise<AuditBotStore>;
   loadStore?: (outDir: string) => Promise<AuditBotStore>;
+  fingerprintStore?: (outDir: string) => Promise<string | null>;
   storeTtlMs?: number;
   env?: McpEnv;
   fetch?: typeof fetch;
@@ -189,6 +194,35 @@ function toolTextResult(
   };
 }
 
+const STORE_FINGERPRINT_FILES = [
+  'run_summary.json',
+  CUSTOMER_AUDIT_SUMMARY_FILENAME,
+  LEGACY_CUSTOMER_AUDIT_SUMMARY_FILENAME,
+  'ppm_summary.json',
+  'fantasy402_summary.json',
+  'winner_breakdowns_summary.json',
+  'profiling_summary.json',
+  'profiling_legs.json',
+  'customer-profiles-harvest.json',
+  'customer_profiles_harvest.json',
+  'cloudflare_connection_audit.json',
+] as const;
+
+export async function defaultStoreFingerprint(outDir: string): Promise<string | null> {
+  const parts = await Promise.all(
+    STORE_FINGERPRINT_FILES.map(async (name) => {
+      try {
+        const st = await Bun.file(join(outDir, name)).stat();
+        return `${name}:${st.mtimeMs}:${st.size}`;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  const present = parts.filter((part): part is string => part !== null);
+  return present.length > 0 ? present.join('|') : null;
+}
+
 export function createAuditMcpRequestHandler(options: AuditMcpServerOptions = {}) {
   const outDir = options.outDir?.trim() || defaultAuditOutDir(options.env ?? process.env);
   const storeTtlMs = options.storeTtlMs ?? 15_000;
@@ -197,25 +231,40 @@ export function createAuditMcpRequestHandler(options: AuditMcpServerOptions = {}
 
   let cachedStore: AuditBotStore | null = null;
   let cachedAt = 0;
+  let cachedFingerprint: string | null = null;
   let inFlight: Promise<AuditBotStore> | null = null;
 
   const loader = options.loadStore ?? loadAuditBotStore;
+  const getFingerprint =
+    options.fingerprintStore ?? (options.loadStore ? null : defaultStoreFingerprint);
   const resolveStore = async (): Promise<AuditBotStore> => {
     if (options.getStore) return options.getStore();
     if (cachedStore && now() - cachedAt < storeTtlMs) return cachedStore;
     if (inFlight) return inFlight;
-    const p = loader(outDir).then(
-      (store) => {
-        cachedStore = store;
+    const p = (async () => {
+      const nextFp = getFingerprint ? await getFingerprint(outDir) : null;
+      if (
+        cachedStore &&
+        getFingerprint &&
+        nextFp !== null &&
+        cachedFingerprint !== null &&
+        nextFp === cachedFingerprint
+      ) {
         cachedAt = now();
-        inFlight = null;
-        return store;
-      },
-      (err: unknown) => {
-        inFlight = null;
-        throw err;
-      },
-    );
+        return cachedStore;
+      }
+      const store = await loader(outDir);
+      const prevStore = cachedStore;
+      cachedStore = store;
+      cachedAt = now();
+      cachedFingerprint = nextFp;
+      if (prevStore && typeof Bun.gc === 'function') {
+        Bun.gc(false);
+      }
+      return store;
+    })().finally(() => {
+      inFlight = null;
+    });
     inFlight = p;
     return p;
   };

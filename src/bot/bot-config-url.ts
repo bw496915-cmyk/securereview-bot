@@ -1,29 +1,15 @@
-import { readFile } from 'node:fs/promises';
+import { parseRemoteUrl, redactUrlQueryParams, withUrlQuery } from '../core/remote-url.ts';
 
 type EnvLike = Record<string, string | undefined>;
 
 export function withApiKeyQuery(url: string, apiKey: string): string {
   if (!apiKey) return url;
-  try {
-    const u = new URL(url);
-    u.searchParams.set('api_key', apiKey);
-    return u.toString();
-  } catch {
-    return url;
-  }
+  return withUrlQuery(url, { api_key: apiKey })?.toString() ?? url;
 }
 
 export function redactApiKey(url: string): string {
-  try {
-    const u = new URL(url);
-    if (u.searchParams.has('api_key')) {
-      u.searchParams.set('api_key', 'REDACTED');
-      return u.toString();
-    }
-    return url;
-  } catch {
-    return url.replace(/([?&]api_key=)[^&\s]+/g, '$1REDACTED');
-  }
+  if (parseRemoteUrl(url)) return redactUrlQueryParams(url, ['api_key']);
+  return url.replace(/([?&]api_key=)[^&\s]+/g, '$1REDACTED');
 }
 
 export function resolveMiniappBaseUrl(env: EnvLike = process.env): string | null {
@@ -45,7 +31,8 @@ export async function readMiniAppApiKeyReadOnly(
   if (fromEnv) return fromEnv;
   if (!keyFilePath) return '';
   try {
-    return (await readFile(keyFilePath, 'utf8')).trim();
+    const file = Bun.file(keyFilePath);
+    return (await file.exists()) ? (await file.text()).trim() : '';
   } catch {
     return '';
   }

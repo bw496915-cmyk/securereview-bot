@@ -1,6 +1,5 @@
 import { readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { isPlainRecord } from '../core/coerce.ts';
 import { writeTextAtomic } from './atomic-write.ts';
@@ -49,7 +48,9 @@ export class StaleWriterError extends Error {
 
 function currentModuleDir(): string {
   const meta = import.meta as { dir?: string; dirname?: string; url?: string };
-  return meta.dir ?? meta.dirname ?? (meta.url ? dirname(fileURLToPath(meta.url)) : process.cwd());
+  return (
+    meta.dir ?? meta.dirname ?? (meta.url ? dirname(Bun.fileURLToPath(meta.url)) : process.cwd())
+  );
 }
 
 function readGitShortSha(): string {
@@ -155,10 +156,11 @@ function parseSidecar(raw: unknown): WriterGuardSidecar | null {
 }
 
 export async function readWriterGuard(outDir: string): Promise<WriterGuardSidecar | null> {
-  const file = Bun.file(join(outDir, WRITER_GUARD_FILENAME));
-  if (!(await file.exists())) return null;
   try {
-    return parseSidecar(await file.json());
+    const file = Bun.file(join(outDir, WRITER_GUARD_FILENAME));
+    if (!(await file.exists())) return null;
+    const raw: unknown = await file.json();
+    return raw === null ? null : parseSidecar(raw);
   } catch {
     return null;
   }

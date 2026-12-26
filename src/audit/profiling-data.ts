@@ -1,7 +1,5 @@
-import { createHash } from 'node:crypto';
-import { mkdir, readdir, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { resolveAuditPaths } from '../core/audit-paths.ts';
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
@@ -529,7 +527,7 @@ export function resolveProfilingPaths(options: ProfilingPathOptions = {}): {
   const env = options.env ?? process.env;
   const meta = import.meta as { dir?: string; dirname?: string; url?: string };
   const baseDir =
-    meta.dir ?? meta.dirname ?? (meta.url ? dirname(fileURLToPath(meta.url)) : process.cwd());
+    meta.dir ?? meta.dirname ?? (meta.url ? dirname(Bun.fileURLToPath(meta.url)) : process.cwd());
   const paths = resolveAuditPaths({
     rootDir: options.rootDir ? resolve(options.rootDir) : join(baseDir, '..', '..'),
     env,
@@ -581,9 +579,9 @@ export async function fingerprintProfilingSources(
     fingerprintFiles(paths.ppmDir, (n) => /^.*\.csv$/i.test(n) || isGsBuilderBundleFile(n)),
     fingerprintFiles(paths.fantasy402Dir, (n) => /^live-bundle\.json$/i.test(n)),
   ]);
-  const hash = createHash('sha256');
-  hash.update(JSON.stringify({ fromSec, toSec, gsFiles, ppmFiles, f402Files }));
-  return hash.digest('hex');
+  return new Bun.CryptoHasher('sha256')
+    .update(JSON.stringify({ fromSec, toSec, gsFiles, ppmFiles, f402Files }))
+    .digest('hex');
 }
 
 export interface CachedLegsEnvelope {
@@ -604,10 +602,16 @@ export async function readCachedProfileLegs(
   expectedFingerprint: string,
 ): Promise<ProfileLeg[] | null> {
   const path = legsCachePath(outDir);
-  if (!(await Bun.file(path).exists())) return null;
   try {
-    const parsed = (await Bun.file(path).json()) as CachedLegsEnvelope;
-    if (!isRecord(parsed) || parsed.version !== 1 || parsed.fingerprint !== expectedFingerprint) {
+    const file = Bun.file(path);
+    if (!(await file.exists())) return null;
+    const parsed = (await file.json()) as CachedLegsEnvelope | null;
+    if (
+      !parsed ||
+      !isRecord(parsed) ||
+      parsed.version !== 1 ||
+      parsed.fingerprint !== expectedFingerprint
+    ) {
       return null;
     }
     return Array.isArray(parsed.legs) ? parsed.legs : null;
@@ -622,7 +626,7 @@ export async function writeCachedProfileLegs(
 ): Promise<void> {
   const path = legsCachePath(outDir);
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, JSON.stringify(envelope), 'utf8');
+  await Bun.write(path, JSON.stringify(envelope));
 }
 
 export interface CustomerProfilesHarvestCacheFile {
@@ -650,19 +654,22 @@ export async function readCachedHarvest(
   const canonical = harvestCachePath(outDir);
   const legacy = legacyHarvestCachePath(outDir);
   for (const path of [canonical, legacy]) {
-    if (!(await Bun.file(path).exists())) continue;
+    const file = Bun.file(path);
+    if (!(await file.exists())) continue;
+    let parsed: CustomerProfilesHarvestCacheFile | null;
+    try {
+      parsed = (await file.json()) as CustomerProfilesHarvestCacheFile | null;
+    } catch {
+      return null;
+    }
+    if (parsed === null) continue;
     if (path === legacy) {
       console.warn(
         `warning: ${LEGACY_HARVEST_CACHE_FILENAME} is deprecated; rename it to ${HARVEST_CACHE_FILENAME}.`,
       );
     }
-    try {
-      const parsed = (await Bun.file(path).json()) as CustomerProfilesHarvestCacheFile;
-      if (!isRecord(parsed) || !Array.isArray(parsed.rows)) return null;
-      return parsed;
-    } catch {
-      return null;
-    }
+    if (!isRecord(parsed) || !Array.isArray(parsed.rows)) return null;
+    return parsed;
   }
   return null;
 }
@@ -673,7 +680,7 @@ export async function writeCachedHarvest(
 ): Promise<void> {
   const path = harvestCachePath(outDir);
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, JSON.stringify(cache, null, 2) + '\n', 'utf8');
+  await Bun.write(path, `${JSON.stringify(cache, null, 2)}\n`);
 }
 
 export type { CustomerPatternsCache };

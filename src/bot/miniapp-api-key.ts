@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
@@ -7,6 +6,11 @@ export const MINIAPP_API_KEY_MIN_LENGTH = 24;
 
 const MINIAPP_KEY_DIR_MODE = 0o700;
 const MINIAPP_KEY_FILE_MODE = 0o600;
+
+function generateMiniAppApiKey(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
 
 export interface LoadOrCreateMiniAppApiKeyOptions {
   /** Injectable generator for deterministic tests. */
@@ -55,7 +59,7 @@ export async function loadOrCreateMiniAppApiKey(
   await mkdir(dir, { recursive: true, mode: MINIAPP_KEY_DIR_MODE });
   await enforceMode(dir, MINIAPP_KEY_DIR_MODE, chmodFn, platform);
 
-  const generated = options.generate?.() ?? randomBytes(24).toString('hex');
+  const generated = options.generate?.() ?? generateMiniAppApiKey();
   if (generated.length < MINIAPP_API_KEY_MIN_LENGTH) {
     throw new Error('Generated Mini App API key is shorter than the minimum length');
   }
