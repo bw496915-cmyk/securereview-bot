@@ -1,0 +1,21 @@
+# Named Cloudflare Tunnel template for SecureBot local Windows Streamable HTTP MCP.
+# Copy outside version control (for example %USERPROFILE%\.cloudflared\securereview-mcp.yml)
+# and fill in your real Tunnel UUID, credentials file path, hostname, and Cloudflare Access AUD tag.
+# Never commit real tunnel credentials or Access tokens.
+
+tunnel: REPLACE_WITH_TUNNEL_UUID
+credentials-file: C:\Users\YOUR_USER\.cloudflared\REPLACE_WITH_TUNNEL_UUID.json
+
+ingress:
+  - hostname: securereview-mcp.bookdeskops.com
+    service: http://127.0.0.1:8791
+    originRequest:
+      noTLSVerify: false
+      connectTimeout: 10s
+      # Enforce Cloudflare Access JWT verification at the tunnel edge as well as the Access app.
+      access:
+        required: true
+        teamName: bookdeskops
+        audTag:
+          - REPLACE_WITH_ACCESS_APPLICATION_AUD_TAG
+  - service: http_status:404
