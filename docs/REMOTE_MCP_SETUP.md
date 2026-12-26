@@ -18,8 +18,8 @@ Use this option when authorized teammates or remote sandboxes need live access t
 - Fails closed without Bearer token auth (`REMOTE_MCP_BEARER_TOKENS`, comma-separated for zero-downtime rotation, or persisted `data/remote-mcp-token.txt`). Compares tokens via SHA-256 + `timingSafeEqual` so length differences never leak.
 - Forces `AUDIT_TOOLS_LIVE_NETWORK=off` on every remote call so remote sandboxes never trigger upstream sportsbook/Manager Tools probes.
 - Restricts exposed tools to `REMOTE_MCP_DEFAULT_TOOL_ALLOWLIST` (excludes `manager_tools_session` and `telegram_command` unless explicitly opted in via `REMOTE_MCP_ALLOWED_TOOLS`; wildcards ignored).
-- Optional edge header gate (`REMOTE_MCP_REQUIRE_CF_ACCESS=true`) requires `CF-Access-Jwt-Assertion` or `CF-Access-Client-Id` + `CF-Access-Client-Secret`.
-- Limits body size to `64 KiB` (`413`), requires `application/json` (`415`), enforces single-origin CORS (never `*`), and rate-limits per client (`120 req/min` default, `429` + `Retry-After`).
+- Edge header gate (`REMOTE_MCP_REQUIRE_CF_ACCESS`, **defaults to `true`** — fail-closed, matching `workers/remote-audit-mcp`) requires `CF-Access-Jwt-Assertion` or `CF-Access-Client-Id` + `CF-Access-Client-Secret`. Set `REMOTE_MCP_REQUIRE_CF_ACCESS=false` only for local loopback testing without Access.
+- Limits body size to `64 KiB` (`413`), requires `application/json` (`415`), enforces single-origin CORS (never `*`), and rate-limits per client (`120 req/min` default, `429` + `Retry-After`) in a bounded `10,000`-entry bucket map with expired-first LRU eviction.
 
 ### Windows setup steps
 

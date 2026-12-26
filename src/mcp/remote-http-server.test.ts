@@ -136,6 +136,7 @@ describe('remote Streamable HTTP MCP server', () => {
     const logs: Array<{ status: number; rpcMethod?: string; toolName?: string }> = [];
     const handler = createAuditMcpHttpFetchHandler({
       bearerTokens: [VALID_TOKEN],
+      requireCfAccess: false,
       getStore: () => Promise.resolve(makeMinimalStore()),
       onLog: (entry) => logs.push(entry),
     });
@@ -193,6 +194,7 @@ describe('remote Streamable HTTP MCP server', () => {
     let clock = 1_000_000;
     const handler = createAuditMcpHttpFetchHandler({
       bearerTokens: [VALID_TOKEN],
+      requireCfAccess: false,
       allowedOrigin: 'https://sandbox.example.com',
       maxBodyBytes: 128,
       rateLimitPerMinute: 3,
@@ -250,5 +252,78 @@ describe('remote Streamable HTTP MCP server', () => {
       'winners',
     ]);
     expect(parseRemoteMcpToolAllowlist('*')).toEqual([...REMOTE_MCP_DEFAULT_TOOL_ALLOWLIST]);
+  });
+
+  test('fails closed on requireCfAccess by default (matching Worker) and honors REMOTE_MCP_REQUIRE_CF_ACCESS=false', async () => {
+    const defaultHandler = createAuditMcpHttpFetchHandler({
+      bearerTokens: [VALID_TOKEN],
+      env: {},
+      getStore: () => Promise.resolve(makeMinimalStore()),
+    });
+    expect(defaultHandler.requireCfAccess).toBe(true);
+
+    const noAccess = await defaultHandler.fetch(mcpPost({ jsonrpc: '2.0', id: 1, method: 'ping' }));
+    expect(noAccess.status).toBe(401);
+
+    const withAccess = await defaultHandler.fetch(
+      mcpPost(
+        { jsonrpc: '2.0', id: 1, method: 'ping' },
+        {
+          'cf-access-client-id': 'test-client-id',
+          'cf-access-client-secret': 'test-client-secret',
+        },
+      ),
+    );
+    expect(withAccess.status).toBe(200);
+
+    const optedOutHandler = createAuditMcpHttpFetchHandler({
+      bearerTokens: [VALID_TOKEN],
+      env: { REMOTE_MCP_REQUIRE_CF_ACCESS: 'false' },
+      getStore: () => Promise.resolve(makeMinimalStore()),
+    });
+    expect(optedOutHandler.requireCfAccess).toBe(false);
+    const optedOutRes = await optedOutHandler.fetch(
+      mcpPost({ jsonrpc: '2.0', id: 2, method: 'ping' }),
+    );
+    expect(optedOutRes.status).toBe(200);
+  });
+
+  test('bounds rate-limit buckets against spoofed x-forwarded-for floods with expired-first LRU eviction', async () => {
+    let clock = 5_000_000;
+    const handler = createAuditMcpHttpFetchHandler({
+      bearerTokens: [VALID_TOKEN],
+      requireCfAccess: false,
+      rateLimitPerMinute: 2,
+      maxRateLimitBuckets: 3,
+      now: () => clock,
+      getStore: () => Promise.resolve(makeMinimalStore()),
+    });
+
+    for (let i = 0; i < 10; i += 1) {
+      const res = await handler.fetch(
+        mcpPost({ jsonrpc: '2.0', id: i, method: 'ping' }, { 'x-forwarded-for': `203.0.113.${i}` }),
+      );
+      expect(res.status).toBe(200);
+      expect(handler.rateBucketCount()).toBeLessThanOrEqual(3);
+    }
+    expect(handler.rateBucketCount()).toBe(3);
+
+    // Active client in the retained LRU window still hits 429 on its 3rd request.
+    const r2 = await handler.fetch(
+      mcpPost({ jsonrpc: '2.0', id: 20, method: 'ping' }, { 'x-forwarded-for': '203.0.113.9' }),
+    );
+    expect(r2.status).toBe(200);
+    const r3 = await handler.fetch(
+      mcpPost({ jsonrpc: '2.0', id: 21, method: 'ping' }, { 'x-forwarded-for': '203.0.113.9' }),
+    );
+    expect(r3.status).toBe(429);
+
+    // Advancing past the 60s window prunes expired entries before inserting the next client.
+    clock += 61_000;
+    const afterExpiry = await handler.fetch(
+      mcpPost({ jsonrpc: '2.0', id: 22, method: 'ping' }, { 'x-forwarded-for': '198.51.100.1' }),
+    );
+    expect(afterExpiry.status).toBe(200);
+    expect(handler.rateBucketCount()).toBe(1);
   });
 });

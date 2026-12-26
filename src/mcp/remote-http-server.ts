@@ -13,6 +13,7 @@ export const DEFAULT_REMOTE_MCP_HOST = '127.0.0.1';
 export const DEFAULT_REMOTE_MCP_PORT = 8791;
 export const DEFAULT_REMOTE_MCP_MAX_BODY_BYTES = 64 * 1024;
 export const DEFAULT_REMOTE_MCP_RATE_LIMIT_PER_MIN = 120;
+export const DEFAULT_REMOTE_MCP_MAX_RATE_BUCKETS = 10_000;
 export const DEFAULT_REMOTE_MCP_TOKEN_FILE = join('data', 'remote-mcp-token.txt');
 
 /**
@@ -48,7 +49,7 @@ export interface RemoteAuditMcpHttpOptions extends AuditMcpServerOptions {
   bearerTokens?: readonly string[];
   /** Explicit allowlist of MCP tool names (defaults to `REMOTE_MCP_DEFAULT_TOOL_ALLOWLIST`). */
   allowedTools?: readonly string[];
-  /** When true, require Cloudflare Access headers (`CF-Access-Jwt-Assertion` or Service Token pair). */
+  /** Require Cloudflare Access headers (`CF-Access-Jwt-Assertion` or Service Token pair). Defaults to `true` (fail-closed, matching `workers/remote-audit-mcp`). */
   requireCfAccess?: boolean;
   /** Optional single allowed browser `Origin` (never accepts `*`). */
   allowedOrigin?: string;
@@ -56,6 +57,8 @@ export interface RemoteAuditMcpHttpOptions extends AuditMcpServerOptions {
   maxBodyBytes?: number;
   /** Per-client requests per 60-second window (default 120; 0 disables). */
   rateLimitPerMinute?: number;
+  /** Max tracked rate-limit client buckets before expired/LRU eviction (default 10,000). */
+  maxRateLimitBuckets?: number;
   /** Structured secret-safe log sink (never receives auth headers or tokens). */
   onLog?: (entry: RemoteMcpLogEntry) => void;
 }
@@ -280,12 +283,16 @@ export function createAuditMcpHttpFetchHandler(options: RemoteAuditMcpHttpOption
 
   const requireCfAccess =
     options.requireCfAccess ??
-    /^(?:1|true|yes|on)$/i.test((env.REMOTE_MCP_REQUIRE_CF_ACCESS ?? '').trim());
+    !/^(?:0|false|no|off)$/i.test((env.REMOTE_MCP_REQUIRE_CF_ACCESS ?? 'true').trim());
   const allowedOrigin = normalizeAllowedOrigin(
     options.allowedOrigin ?? env.REMOTE_MCP_ALLOWED_ORIGIN,
   );
   const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_REMOTE_MCP_MAX_BODY_BYTES;
   const rateLimitPerMinute = options.rateLimitPerMinute ?? DEFAULT_REMOTE_MCP_RATE_LIMIT_PER_MIN;
+  const maxRateLimitBuckets = Math.max(
+    1,
+    Math.floor(options.maxRateLimitBuckets ?? DEFAULT_REMOTE_MCP_MAX_RATE_BUCKETS),
+  );
   const now = options.now ?? (() => Date.now());
 
   // Force offline local-snapshot mode for all remote MCP invocations.
@@ -305,14 +312,30 @@ export function createAuditMcpHttpFetchHandler(options: RemoteAuditMcpHttpOption
     if (rateLimitPerMinute <= 0) return { ok: true, retryAfterSec: 0 };
     const ts = now();
     const existing = buckets.get(clientKey);
-    if (!existing || ts >= existing.resetAt) {
-      buckets.set(clientKey, { count: 1, resetAt: ts + 60_000 });
+    if (existing && ts < existing.resetAt) {
+      // Refresh LRU insertion order so active clients are not evicted before idle ones.
+      buckets.delete(clientKey);
+      buckets.set(clientKey, existing);
+      if (existing.count >= rateLimitPerMinute) {
+        return { ok: false, retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - ts) / 1000)) };
+      }
+      existing.count += 1;
       return { ok: true, retryAfterSec: 0 };
     }
-    if (existing.count >= rateLimitPerMinute) {
-      return { ok: false, retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - ts) / 1000)) };
+    if (existing) {
+      buckets.delete(clientKey);
     }
-    existing.count += 1;
+    if (buckets.size >= maxRateLimitBuckets) {
+      for (const [key, bucket] of buckets) {
+        if (ts >= bucket.resetAt) buckets.delete(key);
+      }
+      while (buckets.size >= maxRateLimitBuckets) {
+        const oldest = buckets.keys().next().value;
+        if (oldest === undefined) break;
+        buckets.delete(oldest);
+      }
+    }
+    buckets.set(clientKey, { count: 1, resetAt: ts + 60_000 });
     return { ok: true, retryAfterSec: 0 };
   };
 
@@ -544,6 +567,7 @@ export function createAuditMcpHttpFetchHandler(options: RemoteAuditMcpHttpOption
     fetch,
     allowedTools: allowedToolsList,
     requireCfAccess,
+    rateBucketCount: () => buckets.size,
   };
 }
 
