@@ -338,13 +338,27 @@ export function createAuditMcpRequestHandler(options: AuditMcpServerOptions = {}
         }
         try {
           const toolArgs = rawArgs ?? {};
-          // Fast path: cold `winners` reads only winner_breakdowns.{csv,summary.json} and skips
-          // loading the full 64-file AuditBotStore or importing the audit-tools monolith.
-          if (name === 'winners' && !options.getStore && !options.loadStore && !cachedStore) {
-            const input = validateAuditToolCall(name, toolArgs, env);
-            const slice = await loadWinnersFromOutDir(outDir);
-            const result = queryWinners(slice, input);
-            return okResponse(id, toolTextResult(JSON.stringify(result, null, 2), false, result));
+          // Fast paths: cold single-domain tools skip loading the full 64-file AuditBotStore
+          // and importing the audit-tools monolith, sharing validateAuditToolCall with callAuditTool.
+          if (!options.getStore && !options.loadStore && !cachedStore) {
+            if (name === 'winners') {
+              const input = validateAuditToolCall(name, toolArgs, env);
+              const slice = await loadWinnersFromOutDir(outDir);
+              const result = queryWinners(slice, input);
+              return okResponse(id, toolTextResult(JSON.stringify(result, null, 2), false, result));
+            }
+            if (name === 'customer_base') {
+              const input = validateAuditToolCall(name, toolArgs, env);
+              const { loadAndQueryCustomerBase } = await import('../tools/customer-base.ts');
+              const result = await loadAndQueryCustomerBase(outDir, input, { now });
+              return okResponse(id, toolTextResult(JSON.stringify(result, null, 2), false, result));
+            }
+            if (name === 'audit_policy') {
+              const input = validateAuditToolCall(name, toolArgs, env);
+              const { loadAndQueryAuditPolicy } = await import('../tools/audit-policy.ts');
+              const result = await loadAndQueryAuditPolicy(outDir, input);
+              return okResponse(id, toolTextResult(JSON.stringify(result, null, 2), false, result));
+            }
           }
           const [store, { callAuditTool }, { routeBotMessage }] = await Promise.all([
             resolveStore(),

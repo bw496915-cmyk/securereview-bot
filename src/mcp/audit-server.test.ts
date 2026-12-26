@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 
 import { type AuditBotStore, loadAuditBotStore } from '../bot/store.ts';
+import { readCustomerAuditRows } from '../tools/customer-audit-rows.ts';
 import {
   AUDIT_MCP_SERVER_INFO,
   AUDIT_MCP_SERVER_INSTRUCTIONS,
@@ -591,6 +592,169 @@ describe('MCP stdio transport and real child process', () => {
     for (let i = 0; i < cases.length; i += 1) {
       const tc = cases[i]!;
       const req = rpc(100 + i, 'tools/call', { name: 'winners', arguments: tc.args });
+      const fastRes = await fastHandler.handleMessage(req);
+      const fullRes = await fullHandler.handleMessage(req);
+      expect(fastRes, tc.label).toEqual(fullRes);
+    }
+  });
+
+  test('readCustomerAuditRows prefers canonical summary, falls back to legacy, and checks required columns', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'audit-customer-rows-'));
+    tempDirs.push(dir);
+    await writeFile(
+      join(dir, 'customer_audit.csv'),
+      'customerId,agent,tier,auditScore,domainsCount,rules\nC1,AG1,high,80,2,closing_line_sharp\n',
+      'utf8',
+    );
+    await writeFile(
+      join(dir, 'customer_audit_summary.json'),
+      JSON.stringify({ totalCustomers: 1, flaggedOrWatchCustomers: 1, byTier: { high: 1 } }),
+      'utf8',
+    );
+    const legacy = await readCustomerAuditRows(dir);
+    expect(legacy.customerAuditRows).toHaveLength(1);
+    expect(legacy.customerAuditSummary?.totalCustomers).toBe(1);
+
+    await writeFile(
+      join(dir, 'customer-audit-summary.json'),
+      JSON.stringify({ totalCustomers: 99, flaggedOrWatchCustomers: 2, byTier: { high: 2 } }),
+      'utf8',
+    );
+    const canonical = await readCustomerAuditRows(dir);
+    expect(canonical.customerAuditSummary?.totalCustomers).toBe(99);
+
+    const noSummary = await readCustomerAuditRows(dir, { includeSummary: false });
+    expect(noSummary.customerAuditSummary).toBeNull();
+
+    const badDir = await mkdtemp(join(tmpdir(), 'audit-customer-rows-bad-'));
+    tempDirs.push(badDir);
+    await writeFile(join(badDir, 'customer_audit.csv'), 'customerId,agent\nC1,AG1\n', 'utf8');
+    await expect(readCustomerAuditRows(badDir)).rejects.toThrow(/schema mismatch/i);
+  });
+
+  test('customer_base cold fast path matches full callAuditTool path across valid, edge-case, and malformed inputs', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'audit-mcp-customer-parity-'));
+    tempDirs.push(dir);
+    await writeFile(
+      join(dir, 'customer-audit-summary.json'),
+      JSON.stringify({
+        totalCustomers: 4,
+        flaggedOrWatchCustomers: 3,
+        byTier: { high: 1, medium: 1, watch: 1, none: 1 },
+        bookAlertCleanElsewhereCount: 0,
+        crossDomainFlaggedCount: 1,
+        closingLineSharpCount: 1,
+        ringCustomerCount: 0,
+        unthrottledSharpCount: 1,
+        customerPatternsAgeDays: 1,
+        customerPatternsStale: false,
+        customerPatternsGeneratedAt: '2026-12-26T00:00:00Z',
+        f402TickerAsOf: '2026-12-26T00:00:00Z',
+        sourceWarnings: ['parity warning'],
+      }),
+      'utf8',
+    );
+    await writeFile(
+      join(dir, 'customer_audit.csv'),
+      [
+        'priorityRank,customerId,agent,masterAgent,baseStem,handles,tier,auditScore,ruleCount,rules,reasons,domainsCount,inGsLive,inGsBuilder,inF402Live,inCustomerPatterns,cpStyles,cpSharpAxis,cpClvBps,cpNetUsd,gsSeverity,gsProfit,gsThrottle,ppmSeverity,ppmProfit,ppmPosEvLegs,f402Wagers,f402OpenRisk,f402AlertWagers,f402BlockedWagers,f402CrossWriterWagers,f402Flags,f402Rules',
+        '1,CUST1,AG1,MA1,CUST1,CUST1,high,85,1,closing_line_sharp,Strong CLV,3,true,true,true,true,sharp,90,120,5000,high,1000,none,medium,200,5,4,300,1,0,0,1,alert',
+        '2,CUST2,AG1,MA1,CUST2,CUST2,medium,55,1,cross_domain_flagged,Two domains,2,true,true,false,false,,0,,,medium,400,none,watch,100,2,0,0,0,0,0,0,',
+        '3,CUST3,AG2,MA2,CUST3,CUST3,watch,30,1,settlement_or_profile_anomaly,Check profile,1,true,false,false,false,,0,,,watch,50,none,none,0,0,0,0,0,0,0,0,',
+        '4,CUST4,AG3,MA3,CUST4,CUST4,none,5,0,,Clean,1,true,false,false,false,,0,,,none,-20,none,none,0,0,0,0,0,0,0,0,',
+      ].join('\n') + '\n',
+      'utf8',
+    );
+
+    const loadedStore = await loadAuditBotStore(dir);
+    const fastHandler = createAuditMcpRequestHandler({ outDir: dir, env: {} });
+    const fullHandler = createAuditMcpRequestHandler({ getStore: () => loadedStore, env: {} });
+
+    const normalize = (res: Record<string, unknown> | null) => {
+      if (!res) return res;
+      const result = res.result as
+        | {
+            isError?: boolean;
+            content?: Array<{ type: string; text: string }>;
+            structuredContent?: Record<string, unknown>;
+          }
+        | undefined;
+      if (!result || result.isError || !result.structuredContent) return res;
+      const clone = structuredClone(res) as {
+        result: {
+          content: Array<{ type: string; text: string }>;
+          structuredContent: Record<string, unknown>;
+        };
+      };
+      expect(typeof clone.result.structuredContent.snapshotLoadedAt).toBe('string');
+      clone.result.structuredContent.snapshotLoadedAt = '<ISO>';
+      clone.result.content[0]!.text = JSON.stringify(clone.result.structuredContent, null, 2);
+      return clone;
+    };
+
+    const cases: Array<{ label: string; args: unknown }> = [
+      { label: 'default args', args: {} },
+      { label: 'tier high', args: { tier: 'high' } },
+      { label: 'tier flagged', args: { tier: 'flagged' } },
+      { label: 'rule filter', args: { rule: 'closing_line_sharp' } },
+      { label: 'agent filter', args: { agent: 'ag1' } },
+      { label: 'query filter', args: { query: 'strong clv' } },
+      { label: 'minScore filter', args: { minScore: 50 } },
+      { label: 'minDomains filter', args: { minDomains: 3 } },
+      { label: 'limit 2', args: { limit: 2 } },
+      { label: 'aggressive policy', args: { policyProfile: 'aggressive' } },
+      { label: 'malformed tier evilbookdeskops.com', args: { tier: 'evilbookdeskops.com' } },
+      { label: 'limit 0', args: { limit: 0 } },
+      { label: 'negative minScore', args: { minScore: -1 } },
+      { label: 'unknown arg', args: { bogus: 1 } },
+      { label: 'non-object args', args: 'raw-string' },
+    ];
+
+    for (let i = 0; i < cases.length; i += 1) {
+      const tc = cases[i]!;
+      const req = rpc(200 + i, 'tools/call', { name: 'customer_base', arguments: tc.args });
+      const fastRes = await fastHandler.handleMessage(req);
+      const fullRes = await fullHandler.handleMessage(req);
+      expect(normalize(fastRes), tc.label).toEqual(normalize(fullRes));
+    }
+  });
+
+  test('audit_policy cold fast path matches full callAuditTool path across valid, edge-case, and malformed inputs', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'audit-mcp-policy-parity-'));
+    tempDirs.push(dir);
+    await writeFile(
+      join(dir, 'customer_audit.csv'),
+      ['customerId,tier,auditScore', 'C1,high,75', 'C2,medium,50', 'C3,watch,25', 'C4,none,5'].join(
+        '\n',
+      ) + '\n',
+      'utf8',
+    );
+
+    const loadedStore = await loadAuditBotStore(dir);
+    const fastHandler = createAuditMcpRequestHandler({ outDir: dir, env: {} });
+    const fullHandler = createAuditMcpRequestHandler({ getStore: () => loadedStore, env: {} });
+
+    const cases: Array<{ label: string; args: unknown }> = [
+      { label: 'default args (simulate true)', args: {} },
+      { label: 'simulate false (0 files)', args: { simulate: false } },
+      { label: 'conservative simulate true', args: { profile: 'conservative', simulate: true } },
+      { label: 'aggressive simulate false', args: { profile: 'aggressive', simulate: false } },
+      {
+        label: 'custom overrides',
+        args: {
+          profile: 'balanced',
+          overrides: { tierCutoffs: { high: 60, medium: 35, watch: 15 } },
+        },
+      },
+      { label: 'invalid profile evilbookdeskops.com', args: { profile: 'evilbookdeskops.com' } },
+      { label: 'wrong-type simulate', args: { simulate: 'maybe' } },
+      { label: 'unknown arg', args: { bogus: 1 } },
+      { label: 'non-object args', args: ['a'] },
+    ];
+
+    for (let i = 0; i < cases.length; i += 1) {
+      const tc = cases[i]!;
+      const req = rpc(300 + i, 'tools/call', { name: 'audit_policy', arguments: tc.args });
       const fastRes = await fastHandler.handleMessage(req);
       const fullRes = await fullHandler.handleMessage(req);
       expect(fastRes, tc.label).toEqual(fullRes);

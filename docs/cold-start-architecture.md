@@ -132,3 +132,14 @@ The `311` number printed by `bun build` is Bun's internal bundler module counter
 - **Lazy `winners` (selected design):** _This breaks if_ `winner_breakdowns.csv` grows past ~10–20 MB (making cold JS CSV parsing exceed `100 ms`), in which case a direct `bun:sqlite` read-only table for that file alone becomes justified.
 - **Lazy `profiling_legs.json`:** _This breaks if_ a cold caller invokes `player_profile` or `slice_analytics` repeatedly across fresh processes (paying `~325 ms` per call to `JSON.parse()`), in which case Candidate F (direct `bun:sqlite` index of `profiling_legs.json` only) should be implemented.
 - **Deleted Effect SQLite index (`snapshot-index.ts`):** _Broke_ by paying `+0.30 MB` bundle size, `221.56 ms` sync cost, `10.32 MB` derived DB state, and Windows WAL handle disposal hazards without removing the upstream import wall or beating lazy `Bun.file` on total simplicity.
+
+## 7. Direction A (Commit 1): `customer_base` + `audit_policy`
+
+Extracted `readCustomerAuditRows` (with `assertCustomerAuditColumns` schema check and canonical `customer-audit-summary.json` → legacy `customer_audit_summary.json` precedence) into `src/tools/customer-audit-rows.ts`, `queryCustomerBase` / `loadAndQueryCustomerBase` into `src/tools/customer-base.ts`, and `queryAuditPolicy` / `loadAndQueryAuditPolicy` into `src/tools/audit-policy.ts`. Both cold fast paths in `src/mcp/audit-server.ts` reuse `validateAuditToolCall`, lazily import their standalone modules (never `audit-tools.ts`), and are covered by fast-vs-full parity matrices in `src/mcp/audit-server.test.ts`.
+
+| Tool (piped `audit-mcp-server.ts`, `n=10`) | Baseline (`p50`) |     Fast path `p50` (IQR) |    Range (min–max) | Files read                                     |    Speedup |
+| ------------------------------------------ | ---------------: | ------------------------: | -----------------: | ---------------------------------------------- | ---------: |
+| `audit_policy` (`simulate: false`)         |      `687.67 ms` |   **`89.52 ms`** (`6.40`) |  `75.94–139.41 ms` | **0 files / `0 B`**                            | **`7.7×`** |
+| `audit_policy` (`simulate: true`)          |      `687.67 ms` | **`122.87 ms`** (`22.57`) | `115.50–147.66 ms` | `customer_audit.csv` (`942.0 KB`)              | **`5.6×`** |
+| `customer_base` (`limit: 20`)              |      `660.51 ms` | **`135.09 ms`** (`33.15`) | `115.41–164.19 ms` | `customer_audit.{csv,summary}` (`963.7 KB`)    | **`4.9×`** |
+| `winners` (control)                        |      `122.09 ms` | **`118.84 ms`** (`24.21`) | `105.64–147.69 ms` | `winner_breakdowns.{csv,summary}` (`839.1 KB`) |  Unchanged |

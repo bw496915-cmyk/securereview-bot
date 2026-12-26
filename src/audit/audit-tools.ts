@@ -1,9 +1,5 @@
 import { buildCustomerFlagBreakdown } from '../bot/player-explainer.ts';
-import {
-  type AuditBotStore,
-  type CsvRecord,
-  getOrBuildStoreProfilingDataset,
-} from '../bot/store.ts';
+import { type AuditBotStore, getOrBuildStoreProfilingDataset } from '../bot/store.ts';
 import { toFiniteNumber as num } from '../core/coerce.ts';
 import {
   buildManagerToolsApplyPlan,
@@ -17,6 +13,8 @@ import {
   readAllStoredManagerToolsSessions,
 } from '../mcp/manager-tools-session.ts';
 import type { McpEnv } from '../mcp/types.ts';
+import { queryAuditPolicy } from '../tools/audit-policy.ts';
+import { queryCustomerBase } from '../tools/customer-base.ts';
 import { dispatchExtractedAuditTool } from '../tools/registry.ts';
 import {
   isPlainObject,
@@ -58,7 +56,6 @@ import {
   resolveManagerToolsDomainScope,
 } from './manager-tools-contract.ts';
 import { buildPlatformRollup } from './platform-rollup.ts';
-import { AUDIT_POLICIES, simulatePolicyOnCustomers, tierForScore } from './policy.ts';
 import { buildCrossDomainPlayerProfile, resolveProfileIdentity } from './profiling-engine.ts';
 import {
   aggregateSlices,
@@ -77,6 +74,8 @@ export {
   type SeverityLabel,
 } from '../tools/types.ts';
 export { queryConnectionHealth, queryIpLookup } from '../tools/network-tools.ts';
+export { queryAuditPolicy } from '../tools/audit-policy.ts';
+export { queryCustomerBase } from '../tools/customer-base.ts';
 export {
   queryWagerIssues,
   type SlowFeedContext,
@@ -85,185 +84,6 @@ export {
   type WagerIssuesResult,
 } from '../tools/wager-issues.ts';
 export { queryWinners } from '../tools/winners.ts';
-
-function mapCustomerRow(r: CsvRecord): Record<string, unknown> {
-  return {
-    priorityRank: numOrNull(r.priorityRank),
-    customerId: str(r.customerId),
-    agent: str(r.agent),
-    masterAgent: str(r.masterAgent),
-    baseStem: str(r.baseStem),
-    handles: str(r.handles).split(';').filter(Boolean),
-    tier: str(r.tier),
-    auditScore: num(r.auditScore),
-    ruleCount: num(r.ruleCount),
-    rules: str(r.rules).split(';').filter(Boolean),
-    reasons: str(r.reasons),
-    domainsCount: num(r.domainsCount),
-    inGsLive: str(r.inGsLive) === 'true',
-    inGsBuilder: str(r.inGsBuilder) === 'true',
-    inF402Live: str(r.inF402Live) === 'true',
-    inCustomerPatterns: str(r.inCustomerPatterns) === 'true',
-    cpStyles: str(r.cpStyles),
-    cpSharpAxis: num(r.cpSharpAxis),
-    cpClvBps: numOrNull(r.cpClvBps),
-    cpNetUsd: numOrNull(r.cpNetUsd),
-    gsSeverity: str(r.gsSeverity),
-    gsProfit: num(r.gsProfit),
-    gsThrottle: str(r.gsThrottle),
-    ppmSeverity: str(r.ppmSeverity),
-    ppmProfit: num(r.ppmProfit),
-    ppmPosEvLegs: num(r.ppmPosEvLegs),
-    f402Wagers: num(r.f402Wagers),
-    f402OpenRisk: num(r.f402OpenRisk),
-    f402AlertWagers: num(r.f402AlertWagers),
-    f402BlockedWagers: num(r.f402BlockedWagers),
-    f402CrossWriterWagers: num(r.f402CrossWriterWagers),
-    f402Flags: num(r.f402Flags),
-    f402Rules: str(r.f402Rules),
-  };
-}
-
-export function queryCustomerBase(
-  store: AuditBotStore,
-  input: Record<string, unknown> = {},
-): Record<string, unknown> {
-  const tier = optEnum(input, 'tier', ['high', 'medium', 'watch', 'none', 'flagged'], '');
-  const rule = optStr(input, 'rule', 80)?.toLowerCase();
-  const agent = optStr(input, 'agent', 80)?.toLowerCase();
-  const query = optStr(input, 'query', 120)?.toLowerCase();
-  const minScore = optNum(input, 'minScore', 0, 100_000, undefined);
-  const minDomains = optNum(input, 'minDomains', 1, 4, undefined);
-  const limit = optInt(input, 'limit', 1, 200, 25);
-  const { policy } = toolPolicy(input);
-  const effTier = (r: CsvRecord): string => tierForScore(num(r.auditScore), policy.tierCutoffs);
-
-  const matched = store.customerAuditRows.filter((r) => {
-    if (tier === 'flagged' && !['high', 'medium', 'watch'].includes(effTier(r))) return false;
-    if (tier && tier !== 'flagged' && effTier(r) !== tier) return false;
-    if (rule) {
-      const rules = str(r.rules)
-        .split(';')
-        .map((s) => s.trim().toLowerCase());
-      if (!rules.includes(rule)) return false;
-    }
-    if (agent) {
-      const a = (str(r.agent) + ' ' + str(r.masterAgent)).toLowerCase();
-      if (!a.includes(agent)) return false;
-    }
-    if (minScore !== undefined && num(r.auditScore) < minScore) return false;
-    if (minDomains !== undefined && num(r.domainsCount) < minDomains) return false;
-    if (query) {
-      const hay = [
-        r.customerId,
-        r.baseStem,
-        r.agent,
-        r.masterAgent,
-        r.rules,
-        r.cpStyles,
-        r.f402Rules,
-        r.reasons,
-      ]
-        .join(' ')
-        .toLowerCase();
-      if (!hay.includes(query)) return false;
-    }
-    return true;
-  });
-
-  const tierCounts = { high: 0, medium: 0, watch: 0, none: 0 };
-  const ruleCounts = new Map<string, number>();
-  const agentStats = new Map<
-    string,
-    { agent: string; high: number; medium: number; watch: number; none: number; total: number }
-  >();
-  for (const r of matched) {
-    const t = effTier(r);
-    if (t === 'high' || t === 'medium' || t === 'watch' || t === 'none') tierCounts[t] += 1;
-    for (const code of str(r.rules).split(';').filter(Boolean)) {
-      ruleCounts.set(code, (ruleCounts.get(code) ?? 0) + 1);
-    }
-    const aName = str(r.agent) || 'UNKNOWN';
-    const entry = agentStats.get(aName) ?? {
-      agent: aName,
-      high: 0,
-      medium: 0,
-      watch: 0,
-      none: 0,
-      total: 0,
-    };
-    if (t === 'high' || t === 'medium' || t === 'watch' || t === 'none') entry[t] += 1;
-    entry.total += 1;
-    agentStats.set(aName, entry);
-  }
-
-  const sortedRules = [...ruleCounts.entries()].sort((a, b) => b[1] - a[1]);
-  const ruleInfoEntries = sortedRules.slice(0, 20);
-  const ruleInfo = Object.fromEntries(
-    ruleInfoEntries.map(([code]) => [
-      code,
-      CUSTOMER_RULE_INFO[code] ?? { label: code, description: 'Custom audit rule code.' },
-    ]),
-  );
-  const s = store.customerAuditSummary;
-
-  return {
-    snapshotLoadedAt: store.loadedAt,
-    policy: {
-      profile: policy.id,
-      baseProfile: policy.baseProfile,
-      tierCutoffs: policy.tierCutoffs,
-    },
-    reclassifiedCount: matched.filter((r) => effTier(r) !== str(r.tier)).length,
-    filters: {
-      tier: tier || null,
-      rule: rule ?? null,
-      agent: agent ?? null,
-      query: query ?? null,
-      minScore: minScore ?? null,
-      minDomains: minDomains ?? null,
-      limit,
-    },
-    totalMatched: matched.length,
-    returned: Math.min(limit, matched.length),
-    matchedTierCounts: tierCounts,
-    overallSummary: s
-      ? {
-          totalCustomers: s.totalCustomers,
-          flaggedOrWatchCustomers: s.flaggedOrWatchCustomers,
-          byTier: s.byTier,
-          bookAlertCleanElsewhereCount: s.bookAlertCleanElsewhereCount,
-          crossDomainFlaggedCount: s.crossDomainFlaggedCount,
-          closingLineSharpCount: s.closingLineSharpCount,
-          ringCustomerCount: s.ringCustomerCount,
-          unthrottledSharpCount: s.unthrottledSharpCount,
-          customerPatternsAgeDays: s.customerPatternsAgeDays,
-          customerPatternsStale: s.customerPatternsStale,
-          customerPatternsGeneratedAt: s.customerPatternsGeneratedAt,
-          f402TickerAsOf: s.f402TickerAsOf,
-        }
-      : null,
-    topRulesInMatched: sortedRules.slice(0, 12).map(([code, count]) => ({
-      rule: code,
-      label: CUSTOMER_RULE_INFO[code]?.label ?? code,
-      count,
-    })),
-    topRulesTotal: sortedRules.length,
-    topRulesReturned: Math.min(12, sortedRules.length),
-    ruleInfo,
-    ruleInfoTotal: ruleInfoEntries.length,
-    ruleInfoAvailable: sortedRules.length,
-    topAgentsTotal: agentStats.size,
-    topAgentsReturned: Math.min(10, agentStats.size),
-    topAgentsInMatched: [...agentStats.values()]
-      .sort((a, b) => b.high - a.high || b.medium - a.medium || b.total - a.total)
-      .slice(0, 10),
-    sourceWarnings: s?.sourceWarnings ?? [],
-    customers: matched
-      .slice(0, limit)
-      .map((r) => ({ ...mapCustomerRow(r), baselineTier: str(r.tier), policyTier: effTier(r) })),
-  };
-}
 
 export function queryChannelDomain(
   store: AuditBotStore,
@@ -1211,39 +1031,6 @@ function fieldVal(obj: unknown, key: string, fallback: number): number {
   const v = (obj as Record<string, unknown>)[key];
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;
-}
-
-export function queryAuditPolicy(
-  store: AuditBotStore,
-  input: Record<string, unknown> = {},
-): Record<string, unknown> {
-  const { policy } = toolPolicy({
-    policyProfile: input.profile ?? input.policyProfile,
-    policyOverrides: input.overrides ?? input.policyOverrides,
-  });
-  const simulate = optBool(input, 'simulate', true);
-  return {
-    policy,
-    presets: Object.values(AUDIT_POLICIES).map((p) => ({
-      id: p.id,
-      label: p.label,
-      description: p.description,
-      tierCutoffs: p.tierCutoffs,
-      wagerMinSeverity: p.wagerMinSeverity,
-      wagerMinConfidence: p.wagerMinConfidence,
-      sliceMinCount: p.sliceMinCount,
-      winnerMinCount: p.winnerMinCount,
-    })),
-    precedence:
-      'Explicit per-call arguments (tier, minSeverity, minConfidence, minCount, limit) take precedence over policy defaults; policy profile/overrides take precedence over built-in defaults (balanced).',
-    basisNotes: [
-      'Tiers here are triage priority for manual customer review, never proof of wrongdoing.',
-      'customer_base uses policy tierCutoffs on auditScore for tier filters, counts, and policyTier fields.',
-      'wager_issues uses policy wagerMinSeverity/wagerMinConfidence only when the caller did not pass them.',
-      'slice_analytics and winners use policy sliceMinCount/winnerMinCount defaults when minCount is omitted.',
-    ],
-    simulation: simulate ? simulatePolicyOnCustomers(store.customerAuditRows, policy) : null,
-  };
 }
 
 export async function queryManagerToolsSession(
