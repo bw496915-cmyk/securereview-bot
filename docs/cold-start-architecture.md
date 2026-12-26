@@ -173,3 +173,18 @@ Moved `normalizeDomainsRollup` from `src/bot/store.ts` into `src/audit/domains.t
 | Tool (piped `audit-mcp-server.ts`, `n=10`) | Baseline (`p50`) |     Fast path `p50` (IQR) |   Range (min–max) | Files read                                           |    Speedup |
 | ------------------------------------------ | ---------------: | ------------------------: | ----------------: | ---------------------------------------------------- | ---------: |
 | `overview`                                 |      `684.13 ms` | **`102.91 ms`** (`10.35`) | `95.79–143.22 ms` | 17 files (`11` JSON + `6` CSV, `556.7 KB`, `0` Maps) | **`6.6×`** |
+
+## 11. Phase 3 — D3 (Commit 4): `ip_lookup` Cold Fast Path & Closing Direction A2
+
+Narrowed `queryIpLookup` to `IpLookupStoreSlice` and added `loadIpLookupStoreSlice` / `loadAndQueryIpLookup` in `src/tools/network-tools.ts` (now zero-Effect after D1). Wired the cold fast path in `src/mcp/audit-server.ts` reusing `validateAuditToolCall`, with a 12-case labeled parity matrix covering both the 4-file and 7-file branches plus custom-store override in `src/mcp/audit-server.test.ts`.
+
+| Tool (piped `audit-mcp-server.ts`, `n=10`) | Baseline (`p50`) |     Fast path `p50` (IQR) |    Range (min–max) | Files read                                                    |    Speedup |
+| ------------------------------------------ | ---------------: | ------------------------: | -----------------: | ------------------------------------------------------------- | ---------: |
+| `ip_lookup` (no `playerId`, 4-file branch) |      `669.27 ms` |  **`107.81 ms`** (`5.09`) |  `90.83–185.20 ms` | 4 CSVs (`233 KB`, `0` Maps)                                   | **`6.2×`** |
+| `ip_lookup` (with `playerId`, 7-file)      |      `669.27 ms` | **`170.51 ms`** (`34.31`) | `135.56–201.07 ms` | 7 CSVs (`1.43 MB`, `2` Maps: `gsLinkageById`, `gsPlayerById`) | **`3.9×`** |
+
+### Closed / Parked Follow-Ups
+
+- **Direction A2 — CLOSED for remaining 3 tools:** `lookalikes` (`8` CSVs, `4.21 MB`, `227.37 ms` CSV floor), `channel_domain` (`10` files, `3.88 MB`, `232.66 ms` CSV floor), and `wager_issues` (`21` files, `3.98 MB`, `235.50 ms` CSV floor) remain on full `loadAuditBotStore` due to their fundamental CSV parse floors; all three automatically gained `~65–74 ms` from D1's Effect split (`audit-tools.ts` cold import `141.12 → 75.78 ms`).
+- **Direction D2 (lazy per-Map `loadAuditBotStore`):** permanently parked.
+- **Candidate F (`profiling_legs.json` direct `bun:sqlite`):** parked until single-player cold queries (`player_profile` single-player, `1,020.24 ms`) become hot in production.

@@ -1,13 +1,102 @@
+import { join } from 'node:path';
+
 import { computeSnapshotFreshness } from '../audit/freshness.ts';
 import { classifySharedIp, isKnownRelayOrCgnatIp } from '../audit/linkage.ts';
 import type { AuditBotStore } from '../bot/store.ts';
 import { toFiniteNumber as num } from '../core/coerce.ts';
+import { type CsvRecord, parseCsvRecords } from '../core/csv.ts';
 import { runCloudflareConnectionAudit } from '../mcp/cloudflare-audit.ts';
 import type { McpEnv } from '../mcp/types.ts';
 import { numOrNull, optBool, optEnum, optInt, optStr, splitTokens, str } from './shared.ts';
 
+export type IpLookupStoreSlice = Pick<
+  AuditBotStore,
+  | 'ppmCoBetLinks'
+  | 'linkageEdges'
+  | 'ppmCoBetEvidence'
+  | 'linkageClusters'
+  | 'gsLinkageById'
+  | 'gsPlayerById'
+  | 'playerForensics'
+>;
+
+async function readCsvIfExists(path: string): Promise<CsvRecord[]> {
+  const file = Bun.file(path);
+  return (await file.exists()) ? parseCsvRecords(await file.text()) : [];
+}
+
+function toUpperMap(rows: readonly CsvRecord[], key: string): Map<string, CsvRecord> {
+  const map = new Map<string, CsvRecord>();
+  for (const r of rows) {
+    const k = (r[key] ?? '').trim().toUpperCase();
+    if (k) map.set(k, r);
+  }
+  return map;
+}
+
+/**
+ * Loads only the CSV slices needed by `queryIpLookup`:
+ * - Always reads 4 base CSVs (`ppm_cobet_linkage.csv`, `linkage_edges.csv`,
+ *   `ppm_cobet_evidence.csv`, `linkage_clusters.csv`).
+ * - When `includePlayerContext` is true (i.e. `playerId` is provided), also
+ *   reads `account_linkage.csv`, `player_scores.csv`, and `player_forensics.csv`
+ *   and builds `gsLinkageById` / `gsPlayerById`.
+ */
+export async function loadIpLookupStoreSlice(
+  outDir: string,
+  options: { includePlayerContext?: boolean } = {},
+): Promise<IpLookupStoreSlice> {
+  const includePlayerContext = options.includePlayerContext === true;
+  const {
+    ppmCoBetLinks,
+    linkageEdges,
+    ppmCoBetEvidence,
+    linkageClusters,
+    gsLinkage,
+    playerScores,
+    playerForensics,
+  } = await Promise.allKeyed({
+    ppmCoBetLinks: readCsvIfExists(join(outDir, 'ppm_cobet_linkage.csv')),
+    linkageEdges: readCsvIfExists(join(outDir, 'linkage_edges.csv')),
+    ppmCoBetEvidence: readCsvIfExists(join(outDir, 'ppm_cobet_evidence.csv')),
+    linkageClusters: readCsvIfExists(join(outDir, 'linkage_clusters.csv')),
+    gsLinkage: includePlayerContext
+      ? readCsvIfExists(join(outDir, 'account_linkage.csv'))
+      : Promise.resolve<CsvRecord[]>([]),
+    playerScores: includePlayerContext
+      ? readCsvIfExists(join(outDir, 'player_scores.csv'))
+      : Promise.resolve<CsvRecord[]>([]),
+    playerForensics: includePlayerContext
+      ? readCsvIfExists(join(outDir, 'player_forensics.csv'))
+      : Promise.resolve<CsvRecord[]>([]),
+  });
+
+  return {
+    ppmCoBetLinks,
+    linkageEdges,
+    ppmCoBetEvidence,
+    linkageClusters,
+    gsLinkageById: includePlayerContext
+      ? toUpperMap(gsLinkage, 'playerId')
+      : new Map<string, CsvRecord>(),
+    gsPlayerById: includePlayerContext
+      ? toUpperMap(playerScores, 'playerId')
+      : new Map<string, CsvRecord>(),
+    playerForensics,
+  };
+}
+
+export async function loadAndQueryIpLookup(
+  outDir: string,
+  input: Record<string, unknown> = {},
+): Promise<Record<string, unknown>> {
+  const includePlayerContext = Boolean(optStr(input, 'playerId', 60));
+  const slice = await loadIpLookupStoreSlice(outDir, { includePlayerContext });
+  return queryIpLookup(slice, input);
+}
+
 export function queryIpLookup(
-  store: AuditBotStore,
+  store: IpLookupStoreSlice,
   input: Record<string, unknown> = {},
 ): Record<string, unknown> {
   const ipRaw = optStr(input, 'ip', 64);

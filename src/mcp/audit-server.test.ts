@@ -1009,4 +1009,101 @@ describe('MCP stdio transport and real child process', () => {
       999,
     );
   });
+
+  test('ip_lookup cold fast path matches full callAuditTool path across 4-file, 7-file, edge, and malformed inputs', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'audit-mcp-ip-parity-'));
+    tempDirs.push(dir);
+    await writeFile(
+      join(dir, 'ppm_cobet_linkage.csv'),
+      [
+        'sharpPlayerId,peerPlayerId,sharpAgent,peerAgent,ipCrossRefStatus,dedicatedSharedIps,relaySharedIps,matchingPlays,medianDeltaSec,timingRole,confidenceScore',
+        'P1,P2,AG1,AG2,dedicated_ip_match,5.5.5.5,,4,12,leader,92',
+        'P3,P4,AG3,AG4,relay_only,,10.0.0.1,2,30,follower,55',
+      ].join('\n'),
+      'utf8',
+    );
+    await writeFile(
+      join(dir, 'linkage_edges.csv'),
+      [
+        'playerA,playerB,agentA,agentB,dedicatedIps,relayIps,confidenceScore,primarySignal,syncCoBets',
+        'P1,P2,AG1,AG2,1.2.3.4,,88,shared_ip,3',
+        'P3,P4,AG3,AG4,,10.0.0.1,42,relay_ip,1',
+      ].join('\n'),
+      'utf8',
+    );
+    await writeFile(
+      join(dir, 'ppm_cobet_evidence.csv'),
+      [
+        'eventId,sharedIp,sharpPlayerId,peerPlayerId,leaderId,followerId,leaderBetTimeIso,followerBetTimeIso,deltaSec,oddsMove,priceImpact,market',
+        'E1,5.5.5.5,P1,P2,P1,P2,2026-12-26T12:00:00Z,2026-12-26T12:00:12Z,12,5,high,points',
+        'E2,10.0.0.1,P3,P4,P3,P4,2026-12-26T12:05:00Z,2026-12-26T12:05:30Z,30,2,low,rebounds',
+      ].join('\n'),
+      'utf8',
+    );
+    await writeFile(
+      join(dir, 'linkage_clusters.csv'),
+      [
+        'clusterId,label,members,dedicatedIps,combinedProfit',
+        'C1,Cluster One,P1;P2,5.5.5.5,1200',
+      ].join('\n'),
+      'utf8',
+    );
+    await writeFile(
+      join(dir, 'account_linkage.csv'),
+      ['playerId,canonicalKey,linkedCount', 'P1,CAN_P1,2'].join('\n'),
+      'utf8',
+    );
+    await writeFile(
+      join(dir, 'player_scores.csv'),
+      ['playerId,agent,severity,tickets,profit', 'P1,AG1,high,25,1500'].join('\n'),
+      'utf8',
+    );
+    await writeFile(
+      join(dir, 'player_forensics.csv'),
+      ['playerId,ipCount,sameIpFlaggedPeers,userGroupIds', 'P1,3,P2,G1'].join('\n'),
+      'utf8',
+    );
+
+    const loadedStore = await loadAuditBotStore(dir);
+    const fastHandler = createAuditMcpRequestHandler({ outDir: dir, env: {} });
+    const fullHandler = createAuditMcpRequestHandler({ getStore: () => loadedStore, env: {} });
+
+    const cases: Array<{ label: string; args: unknown }> = [
+      { label: '4-file default args', args: {} },
+      { label: '4-file ip 5.5.5.5', args: { ip: '5.5.5.5' } },
+      { label: '4-file ip 10.0.0.1 limit 2', args: { ip: '10.0.0.1', limit: 2 } },
+      { label: '4-file ip no match', args: { ip: '192.0.2.99' } },
+      { label: '7-file playerId P1', args: { playerId: 'P1' } },
+      {
+        label: '7-file lowercase p1 + ip + limit 1',
+        args: { playerId: 'p1', ip: '1.2.3.4', limit: 1 },
+      },
+      { label: '7-file unknown playerId', args: { playerId: 'UNKNOWN_X' } },
+      { label: 'malformed limit 0', args: { limit: 0 } },
+      { label: 'malformed limit 201', args: { limit: 201 } },
+      { label: 'ip evilbookdeskops.com', args: { ip: 'evilbookdeskops.com' } },
+      { label: 'unknown arg', args: { unknownKey: 1 } },
+      { label: 'non-object args', args: 'raw' },
+    ];
+
+    for (let i = 0; i < cases.length; i += 1) {
+      const tc = cases[i]!;
+      const req = rpc(700 + i, 'tools/call', { name: 'ip_lookup', arguments: tc.args });
+      const fastRes = await fastHandler.handleMessage(req);
+      const fullRes = await fullHandler.handleMessage(req);
+      expect(fastRes, tc.label).toEqual(fullRes);
+    }
+
+    // Custom-store override defers to injected store instead of disk fast path.
+    const customStore = { ...loadedStore, ppmCoBetLinks: [] };
+    const customHandler = createAuditMcpRequestHandler({
+      outDir: dir,
+      getStore: () => customStore,
+      env: {},
+    });
+    const customRes = (await customHandler.handleMessage(
+      rpc(720, 'tools/call', { name: 'ip_lookup', arguments: { ip: '5.5.5.5' } }),
+    )) as { result: { structuredContent: { summary: { ppmLinksMatched: number } } } };
+    expect(customRes.result.structuredContent.summary.ppmLinksMatched, 'custom getStore').toBe(0);
+  });
 });

@@ -387,6 +387,12 @@ export function createAuditMcpRequestHandler(options: AuditMcpServerOptions = {}
               const result = await loadAndQueryOverview(outDir, input, { now });
               return okResponse(id, toolTextResult(JSON.stringify(result, null, 2), false, result));
             }
+            if (name === 'ip_lookup') {
+              const input = validateAuditToolCall(name, toolArgs, env);
+              const { loadAndQueryIpLookup } = await import('../tools/network-tools.ts');
+              const result = await loadAndQueryIpLookup(outDir, input);
+              return okResponse(id, toolTextResult(JSON.stringify(result, null, 2), false, result));
+            }
           }
           const [store, { callAuditTool }, { routeBotMessage }] = await Promise.all([
             resolveStore(),
