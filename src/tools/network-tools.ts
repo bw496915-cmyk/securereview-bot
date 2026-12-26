@@ -2,7 +2,6 @@ import { computeSnapshotFreshness } from '../audit/freshness.ts';
 import { classifySharedIp, isKnownRelayOrCgnatIp } from '../audit/linkage.ts';
 import type { AuditBotStore } from '../bot/store.ts';
 import { toFiniteNumber as num } from '../core/coerce.ts';
-// TODO(bun-1.5): Keep static import until Bun --library --dts .aot.ts emitter fixes TS1005 on dynamic import() (scripts/build.test.ts --strict-aot). Adds ~77 ms to cold audit-tools.ts imports; alternatively inject runCloudflareConnectionAudit across a function boundary.
 import { runCloudflareConnectionAudit } from '../mcp/cloudflare-audit.ts';
 import type { McpEnv } from '../mcp/types.ts';
 import { numOrNull, optBool, optEnum, optInt, optStr, splitTokens, str } from './shared.ts';

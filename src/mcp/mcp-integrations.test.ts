@@ -7,6 +7,7 @@ const LIVE_ENV = { AUDIT_TOOLS_LIVE_NETWORK: '1', FANTASY402_ALLOW_LIVE: '1' };
 
 import { publishTarGzCas } from '../core/r2-cas-publish.ts';
 import { readTlsServerName } from '../core/remote-url.ts';
+import { lookupHostWithBunDns } from './bun-dns.ts';
 import { runMcpCli } from './cli.ts';
 import {
   callBookdeskOpsTool,
@@ -32,7 +33,7 @@ import {
   fetchCloudflareInventoryViaMcp,
   fetchCloudflareInventoryViaRest,
   loadCachedCloudflareInventory,
-  lookupHostWithBunDns,
+  lookupHostDirect,
   probeConnectionHost,
   type ProbeTarget,
   runCloudflareConnectionAudit,
@@ -614,6 +615,12 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     expect(await lookupHostWithBunDns('127.0.0.1')).toEqual(['127.0.0.1']);
     expect(await lookupHostWithBunDns('[::1]')).toEqual(['[::1]']);
     expect((await lookupHostWithBunDns('localhost')).length).toBeGreaterThan(0);
+  });
+
+  test('resolves hosts through native Bun.dns.lookup and preserves IP-literal behavior', async () => {
+    expect(await lookupHostDirect('127.0.0.1')).toEqual(['127.0.0.1']);
+    expect(await lookupHostDirect('[::1]')).toEqual(['[::1]']);
+    expect((await lookupHostDirect('localhost')).length).toBeGreaterThan(0);
   });
 
   test('fetches Cloudflare inventory via REST and via Cloudflare MCP execute tool', async () => {

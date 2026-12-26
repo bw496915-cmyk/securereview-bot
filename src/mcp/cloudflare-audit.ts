@@ -2,10 +2,6 @@ import { mkdir } from 'node:fs/promises';
 import { isIP } from 'node:net';
 import { dirname, resolve } from 'node:path';
 
-import * as BunDns from '@effect/platform-bun/BunDns';
-import * as Effect from 'effect/Effect';
-import * as Dns from 'effect/net/Dns';
-
 import { isFantasy402Host, isFantasy402LivePaused } from '../audit/fantasy402.ts';
 import { parseRetryAfterMs, UpstreamRateLimitError } from '../core/api-rate-limit.ts';
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
@@ -191,23 +187,15 @@ function hostInZones(host: string, zoneNames: readonly string[]): string | null 
 
 export type DnsLookup = (hostname: string) => Promise<readonly unknown[]>;
 
-const BUN_DNS_LAYER = BunDns.layer;
-
 /**
- * Resolves a hostname through Effect's BunDns service (`Bun.dns.lookup`
- * system backend). IP literals resolve to themselves because Effect's
- * `Dns.lookup` rejects them as `BadName`, matching direct `Bun.dns.lookup`.
+ * Resolves a hostname directly through `Bun.dns.lookup`. IP literals resolve
+ * to themselves without a DNS round-trip (preserving bracketed IPv6 strings).
  */
-export function lookupHostWithBunDns(hostname: string): Promise<readonly unknown[]> {
+export async function lookupHostDirect(hostname: string): Promise<readonly unknown[]> {
   const bare =
     hostname.startsWith('[') && hostname.endsWith(']') ? hostname.slice(1, -1) : hostname;
-  if (isIP(bare) !== 0) return Promise.resolve([hostname]);
-  return Effect.runPromise(
-    Effect.gen(function* () {
-      const dns = yield* Dns.Dns;
-      return yield* dns.lookup(hostname);
-    }).pipe(Effect.provide(BUN_DNS_LAYER)),
-  );
+  if (isIP(bare) !== 0) return [hostname];
+  return Bun.dns.lookup(hostname);
 }
 
 export async function probeConnectionHost(
@@ -245,7 +233,7 @@ export async function probeConnectionHost(
       error: '[PAUSED] Fantasy402 probing paused (set FANTASY402_ALLOW_LIVE=1 to re-enable)',
     };
   }
-  const lookup: DnsLookup = options.dnsLookup ?? lookupHostWithBunDns;
+  const lookup: DnsLookup = options.dnsLookup ?? lookupHostDirect;
   const dnsOk = await lookup(target.host).then(
     (records) => records.length > 0,
     () => false,
