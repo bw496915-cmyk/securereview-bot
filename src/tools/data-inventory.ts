@@ -1,5 +1,10 @@
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 
+import {
+  CUSTOMER_AUDIT_SUMMARY_FILENAME,
+  type CustomerAuditSummary,
+  LEGACY_CUSTOMER_AUDIT_SUMMARY_FILENAME,
+} from '../audit/customer-audit.ts';
 import { buildDataCompletenessAudit } from '../audit/data-completeness.ts';
 import { buildDataInventory, type DataInventoryReport } from '../audit/data-inventory.ts';
 import type { AuditBotStore } from '../bot/store.ts';
@@ -58,12 +63,77 @@ function summarizeSessionStatus(status: ManagerToolsAuthStatus): DataInventorySe
   };
 }
 
+export type DataInventoryStoreSlice = Pick<
+  AuditBotStore,
+  | 'outDir'
+  | 'runSummary'
+  | 'ppmSummary'
+  | 'betlogSummary'
+  | 'fantasy402Summary'
+  | 'crossDomainSummary'
+  | 'customerAuditSummary'
+  | 'profilingSummary'
+>;
+
+async function readJsonSummaryIfExists<T>(path: string): Promise<T | null> {
+  const file = Bun.file(path);
+  if (!(await file.exists())) return null;
+  try {
+    return (await file.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function loadDataInventoryStoreSlice(
+  outDir: string,
+): Promise<DataInventoryStoreSlice> {
+  const readCustomerSummary = async (): Promise<CustomerAuditSummary | null> => {
+    const canonical = await readJsonSummaryIfExists<CustomerAuditSummary>(
+      join(outDir, CUSTOMER_AUDIT_SUMMARY_FILENAME),
+    );
+    if (canonical !== null) return canonical;
+    return readJsonSummaryIfExists<CustomerAuditSummary>(
+      join(outDir, LEGACY_CUSTOMER_AUDIT_SUMMARY_FILENAME),
+    );
+  };
+  const [
+    runSummary,
+    ppmSummary,
+    betlogSummary,
+    fantasy402Summary,
+    crossDomainSummary,
+    customerAuditSummary,
+    profilingSummary,
+  ] = await Promise.all([
+    readJsonSummaryIfExists<Record<string, unknown>>(join(outDir, 'run_summary.json')),
+    readJsonSummaryIfExists<Record<string, unknown>>(join(outDir, 'ppm_summary.json')),
+    readJsonSummaryIfExists<Record<string, unknown>>(join(outDir, 'betlog_meta_summary.json')),
+    readJsonSummaryIfExists<Record<string, unknown>>(join(outDir, 'fantasy402_summary.json')),
+    readJsonSummaryIfExists<AuditBotStore['crossDomainSummary']>(
+      join(outDir, 'cross_domain_audit.json'),
+    ),
+    readCustomerSummary(),
+    readJsonSummaryIfExists<Record<string, unknown>>(join(outDir, 'profiling_summary.json')),
+  ]);
+  return {
+    outDir,
+    runSummary: runSummary ?? {},
+    ppmSummary: ppmSummary ?? {},
+    betlogSummary: betlogSummary ?? {},
+    fantasy402Summary: fantasy402Summary ?? {},
+    crossDomainSummary,
+    customerAuditSummary,
+    profilingSummary,
+  };
+}
+
 /**
  * Read-only MCP/CLI/API query for intake directory inventory, report snapshot freshness,
  * optional Buckeye platform rollup, and Manager Tools session readiness (no secrets).
  */
 export async function queryDataInventory(
-  store: AuditBotStore,
+  store: DataInventoryStoreSlice,
   input: Record<string, unknown> = {},
   options: DataInventoryQueryOptions = {},
 ): Promise<DataInventoryToolResult> {

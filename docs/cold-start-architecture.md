@@ -143,3 +143,17 @@ Extracted `readCustomerAuditRows` (with `assertCustomerAuditColumns` schema chec
 | `audit_policy` (`simulate: true`)          |      `687.67 ms` | **`122.87 ms`** (`22.57`) | `115.50–147.66 ms` | `customer_audit.csv` (`942.0 KB`)              | **`5.6×`** |
 | `customer_base` (`limit: 20`)              |      `660.51 ms` | **`135.09 ms`** (`33.15`) | `115.41–164.19 ms` | `customer_audit.{csv,summary}` (`963.7 KB`)    | **`4.9×`** |
 | `winners` (control)                        |      `122.09 ms` | **`118.84 ms`** (`24.21`) | `105.64–147.69 ms` | `winner_breakdowns.{csv,summary}` (`839.1 KB`) |  Unchanged |
+
+## 8. Direction A (Commit 2): `manager_tools_contract` + `data_inventory`
+
+Both tools already lived in standalone modules (`src/tools/manager-tools-contract.ts`, `src/tools/data-inventory.ts`) with no `store.ts` / `audit-tools.ts` / `cloudflare-audit.ts` imports. Narrowed `queryDataInventory`'s `store` type to `DataInventoryStoreSlice` and added `loadDataInventoryStoreSlice(outDir)` (reads only the 7 JSON summaries, zero CSVs). Wired both cold fast paths in `src/mcp/audit-server.ts` reusing `validateAuditToolCall`, with parity matrices in `src/mcp/audit-server.test.ts`.
+
+| Tool (piped `audit-mcp-server.ts`, `n=10`) | Baseline (`p50`) |     Fast path `p50` (IQR) |    Range (min–max) | Files read                                    |    Speedup |
+| ------------------------------------------ | ---------------: | ------------------------: | -----------------: | --------------------------------------------- | ---------: |
+| `manager_tools_contract` (`channels`)      |      `652.74 ms` |   **`83.49 ms`** (`3.55`) |  `79.22–118.92 ms` | **0 files / `0 B`**                           | **`7.8×`** |
+| `data_inventory`                           |      `620.70 ms` | **`117.29 ms`** (`18.01`) | `101.45–131.38 ms` | 7 JSON summaries (`111.4 KB`) + `stat()` walk | **`5.3×`** |
+
+### Parked Follow-Ups
+
+- **Direction A2 (remaining cross-domain tools):** `overview` (`684.13 ms`), `ip_lookup` (`669.27 ms`), `lookalikes` (`675.36 ms`), `channel_domain` (`693.27 ms`), and `wager_issues` (`762.49 ms`) remain on full `loadAuditBotStore` because each reads `> 4` files or joins across domains. Revisit only with a measured experiment proving `> 300 ms` savings without duplicating cross-domain joins.
+- **Candidate F (`profiling_legs.json` direct `bun:sqlite`):** `player_profile` single-player cold (`1,020.24 ms`, `174` legs) crosses the `100 ms` single-file parse trigger recorded in §4; stays parked until single-player cold queries become hot.

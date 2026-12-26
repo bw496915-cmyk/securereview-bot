@@ -359,6 +359,28 @@ export function createAuditMcpRequestHandler(options: AuditMcpServerOptions = {}
               const result = await loadAndQueryAuditPolicy(outDir, input);
               return okResponse(id, toolTextResult(JSON.stringify(result, null, 2), false, result));
             }
+            if (name === 'manager_tools_contract') {
+              const input = validateAuditToolCall(name, toolArgs, env);
+              const { queryManagerToolsContract } =
+                await import('../tools/manager-tools-contract.ts');
+              const result = await queryManagerToolsContract(input, { mcpEnv: env });
+              return okResponse(id, toolTextResult(JSON.stringify(result, null, 2), false, result));
+            }
+            if (name === 'data_inventory') {
+              const input = validateAuditToolCall(name, toolArgs, env);
+              const { loadDataInventoryStoreSlice, queryDataInventory } =
+                await import('../tools/data-inventory.ts');
+              const slice = await loadDataInventoryStoreSlice(outDir);
+              const result = await queryDataInventory(slice, input, { mcpEnv: env });
+              return okResponse(
+                id,
+                toolTextResult(
+                  JSON.stringify(result, null, 2),
+                  false,
+                  result as unknown as Record<string, unknown>,
+                ),
+              );
+            }
           }
           const [store, { callAuditTool }, { routeBotMessage }] = await Promise.all([
             resolveStore(),

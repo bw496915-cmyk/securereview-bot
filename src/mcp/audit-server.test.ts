@@ -760,4 +760,115 @@ describe('MCP stdio transport and real child process', () => {
       expect(fastRes, tc.label).toEqual(fullRes);
     }
   });
+
+  test('manager_tools_contract cold fast path matches full callAuditTool path across valid, edge-case, and malformed inputs', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'audit-mcp-contract-parity-'));
+    tempDirs.push(dir);
+    const loadedStore = await loadAuditBotStore(dir);
+    const fastHandler = createAuditMcpRequestHandler({ outDir: dir, env: {} });
+    const fullHandler = createAuditMcpRequestHandler({ getStore: () => loadedStore, env: {} });
+
+    const cases: Array<{ label: string; args: unknown }> = [
+      { label: 'default args', args: {} },
+      { label: 'channels topic', args: { topic: 'channels' } },
+      { label: 'routes + gslive domain', args: { topic: 'routes', domain: 'gslive' } },
+      { label: 'wagerId classification', args: { wagerId: '123456' } },
+      { label: 'invalid topic', args: { topic: 'bogus' } },
+      { label: 'invalid domain evilbookdeskops.com', args: { domain: 'evilbookdeskops.com' } },
+      { label: 'unknown arg', args: { bogus: 1 } },
+      { label: 'non-object args', args: 'raw' },
+    ];
+
+    for (let i = 0; i < cases.length; i += 1) {
+      const tc = cases[i]!;
+      const req = rpc(400 + i, 'tools/call', {
+        name: 'manager_tools_contract',
+        arguments: tc.args,
+      });
+      const fastRes = await fastHandler.handleMessage(req);
+      const fullRes = await fullHandler.handleMessage(req);
+      expect(fastRes, tc.label).toEqual(fullRes);
+    }
+  });
+
+  test('data_inventory cold fast path matches full callAuditTool path across valid, edge-case, and malformed inputs', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'audit-mcp-inventory-parity-'));
+    tempDirs.push(dir);
+    await writeFile(
+      join(dir, 'run_summary.json'),
+      JSON.stringify({
+        generatedAt: '2026-12-26T12:00:00Z',
+        tickets: 10,
+        sourceCoverage: {
+          reportWindow: { from: '2026-12-20T00:00:00Z', to: '2026-12-26T00:00:00Z' },
+          sourceWindowShortfalls: [],
+          scoring: { suppressedRules: [], reasons: [] },
+        },
+      }),
+      'utf8',
+    );
+    await writeFile(join(dir, 'ppm_summary.json'), JSON.stringify({ tickets: 5 }), 'utf8');
+    await writeFile(
+      join(dir, 'customer-audit-summary.json'),
+      JSON.stringify({ totalCustomers: 2 }),
+      'utf8',
+    );
+    await writeFile(join(dir, 'profiling_summary.json'), JSON.stringify({ legs: 10 }), 'utf8');
+
+    const loadedStore = await loadAuditBotStore(dir);
+    const fastHandler = createAuditMcpRequestHandler({ outDir: dir, env: {} });
+    const fullHandler = createAuditMcpRequestHandler({ getStore: () => loadedStore, env: {} });
+
+    const normalize = (res: Record<string, unknown> | null) => {
+      if (!res) return res;
+      const result = res.result as
+        | {
+            isError?: boolean;
+            content?: Array<{ type: string; text: string }>;
+            structuredContent?: Record<string, unknown>;
+          }
+        | undefined;
+      if (!result || result.isError || !result.structuredContent) return res;
+      const clone = structuredClone(res) as {
+        result: {
+          content: Array<{ type: string; text: string }>;
+          structuredContent: Record<string, unknown>;
+        };
+      };
+      const scrub = (obj: unknown): void => {
+        if (!obj || typeof obj !== 'object') return;
+        const rec = obj as Record<string, unknown>;
+        for (const [k, v] of Object.entries(rec)) {
+          if (
+            (k === 'generatedAt' || k === 'checkedAt' || k === 'ageSec' || k === 'ageSeconds') &&
+            (typeof v === 'string' || typeof v === 'number')
+          ) {
+            rec[k] = '<NOW>';
+          } else if (v && typeof v === 'object') {
+            scrub(v);
+          }
+        }
+      };
+      scrub(clone.result.structuredContent);
+      clone.result.content[0]!.text = JSON.stringify(clone.result.structuredContent, null, 2);
+      return clone;
+    };
+
+    const cases: Array<{ label: string; args: unknown }> = [
+      { label: 'default args', args: {} },
+      { label: 'no rollup no sessions', args: { includeRollup: false, includeSessions: false } },
+      { label: 'custom staleAfterHours and maxDepth', args: { staleAfterHours: 12, maxDepth: 2 } },
+      { label: 'out-of-range maxDepth', args: { maxDepth: 99 } },
+      { label: 'unknown arg', args: { bogus: 1 } },
+      { label: 'non-object args', args: 'raw' },
+    ];
+
+    for (let i = 0; i < cases.length; i += 1) {
+      const tc = cases[i]!;
+      const req = rpc(500 + i, 'tools/call', { name: 'data_inventory', arguments: tc.args });
+      const fastRes = await fastHandler.handleMessage(req);
+      const fullRes = await fullHandler.handleMessage(req);
+      expect(normalize(fastRes), tc.label).toEqual(normalize(fullRes));
+    }
+  });
 });
