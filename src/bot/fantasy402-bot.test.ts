@@ -328,11 +328,28 @@ describe('Fantasy402 Telegram bot domain & cross-domain flows', () => {
       expect(pJson.fantasy402).not.toBeNull();
       expect(pJson.managerToolsUrls.fantasy402).toContain('manager.html?player=');
 
-      const refRes = await handler(
+      const pausedRefRes = await handler(
         new Request('http://localhost/api/fantasy402/refresh', { method: 'POST' }),
       );
-      expect(refRes.status).toBe(200);
-      expect(refreshed).toBe(1);
+      expect(pausedRefRes.status).toBe(503);
+      expect(refreshed).toBe(0);
+
+      const prevLive = process.env.AUDIT_TOOLS_LIVE_NETWORK;
+      const prevF402 = process.env.FANTASY402_ALLOW_LIVE;
+      process.env.AUDIT_TOOLS_LIVE_NETWORK = '1';
+      process.env.FANTASY402_ALLOW_LIVE = '1';
+      try {
+        const refRes = await handler(
+          new Request('http://localhost/api/fantasy402/refresh', { method: 'POST' }),
+        );
+        expect(refRes.status).toBe(200);
+        expect(refreshed).toBe(1);
+      } finally {
+        if (prevLive === undefined) delete process.env.AUDIT_TOOLS_LIVE_NETWORK;
+        else process.env.AUDIT_TOOLS_LIVE_NETWORK = prevLive;
+        if (prevF402 === undefined) delete process.env.FANTASY402_ALLOW_LIVE;
+        else process.env.FANTASY402_ALLOW_LIVE = prevF402;
+      }
 
       const htmlRes = await handler(new Request('http://localhost/reports/fantasy402/index.html'));
       expect(htmlRes.status).toBe(200);
@@ -387,7 +404,7 @@ describe('MCP Telegram commands for Cloudflare & BookDeskOps', () => {
     const res = await handleMcpCommandAsync(
       'docs service tokens',
       {},
-      { fetch: fakeFetch, env: {} },
+      { fetch: fakeFetch, env: { AUDIT_TOOLS_LIVE_NETWORK: '1' } },
     );
     expect(res.text).toContain('Cloudflare Docs MCP');
     expect(res.text).toContain('Service Tokens &amp; Access');
@@ -411,6 +428,8 @@ describe('MCP Telegram commands for Cloudflare & BookDeskOps', () => {
     const env = {
       BOOKDESKOPS_CF_ACCESS_CLIENT_ID: 'bot-cid',
       BOOKDESKOPS_CF_ACCESS_CLIENT_SECRET: 'bot-sec',
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
+      FANTASY402_ALLOW_LIVE: '1',
     };
     const res = await handleMcpCommandAsync('f402 freshness', {}, { env, fetch: fakeFetch });
     expect(res.text).toContain('Ops R2 Freshness Summary');
@@ -446,7 +465,7 @@ describe('MCP Telegram commands for Cloudflare & BookDeskOps', () => {
         {},
         {
           store,
-          env: {},
+          env: { AUDIT_TOOLS_LIVE_NETWORK: '1' },
           auditTargets: [{ host: '127.0.0.1', url: `http://127.0.0.1:${srv.port}/` }],
           auditInventoryPath: join(cacheDir, 'missing-cache.json'),
         },

@@ -129,6 +129,12 @@ export type {
   VerificationFace,
   VerificationFaceStatus,
 } from './src/audit/grounding.ts';
+export {
+  assertFantasy402LiveAllowed,
+  FANTASY402_ALLOW_LIVE_ENV,
+  isFantasy402Host,
+  isFantasy402LivePaused,
+} from './src/audit/fantasy402.ts';
 export { getEnabledBuildFeatures, isDebugAuditEnabled } from './src/core/build-features.ts';
 export type { BuildFeatureFlagsSnapshot } from './src/core/build-features.ts';
 export {

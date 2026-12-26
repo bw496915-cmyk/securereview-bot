@@ -1398,6 +1398,75 @@ export function inspectFantasy402BridgeHealth(bundle: Fantasy402Bundle): Fantasy
   };
 }
 
+export const FANTASY402_ALLOW_LIVE_ENV = 'FANTASY402_ALLOW_LIVE';
+
+export function isFantasy402LivePaused(env: EnvLike = process.env): boolean {
+  const raw = env[FANTASY402_ALLOW_LIVE_ENV]?.trim().toLowerCase();
+  return raw !== '1' && raw !== 'true';
+}
+
+export function assertFantasy402LiveAllowed(
+  env: EnvLike = process.env,
+  context = 'Fantasy402 API/bridge',
+): void {
+  if (isFantasy402LivePaused(env)) {
+    throw new Error(
+      `[PAUSED] ${context} is paused. Set ${FANTASY402_ALLOW_LIVE_ENV}=1 to re-enable live Fantasy402 requests.`,
+    );
+  }
+}
+
+const PAUSED_FANTASY402_BRIDGE_HOSTS = new Set<string>([
+  'dashboard.bookdeskops.com',
+  'ticker.bookdeskops.com',
+  'feeds.bookdeskops.com',
+  'desk.bookdeskops.com',
+  'desk-ws.bookdeskops.com',
+  'portal.bookdeskops.com',
+  'ads.bookdeskops.com',
+  'terminal.factory-wager.com',
+]);
+
+/**
+ * Returns true if the given hostname or URL points at Fantasy402 itself
+ * (`fantasy402.com`, `*.fantasy402.com`, `fantasy402.net`, `*.fantasy402.net`),
+ * a known Fantasy402 bridge/poller/proxy host (`dashboard.bookdeskops.com`,
+ * `ticker.bookdeskops.com`, `feeds.bookdeskops.com`, `desk.bookdeskops.com`,
+ * `desk-ws.bookdeskops.com`, `portal.bookdeskops.com`, `ads.bookdeskops.com`,
+ * `terminal.factory-wager.com`), or the configured `FANTASY402_BRIDGE_URL` origin.
+ */
+export function isFantasy402Host(hostOrUrl: string, env: EnvLike = process.env): boolean {
+  const raw = hostOrUrl.trim().toLowerCase();
+  if (!raw) return false;
+  let host: string;
+  try {
+    host = raw.includes('://') ? new URL(raw).hostname.toLowerCase() : (raw.split('/')[0] ?? raw);
+  } catch {
+    host = raw.split('/')[0] ?? raw;
+  }
+  host = host.replace(/:\d+$/, '').replace(/\.$/, '');
+  if (!host) return false;
+  if (
+    host === 'fantasy402.com' ||
+    host.endsWith('.fantasy402.com') ||
+    host === 'fantasy402.net' ||
+    host.endsWith('.fantasy402.net') ||
+    host === 'bookdeskops.com' ||
+    host.endsWith('.bookdeskops.com')
+  ) {
+    return true;
+  }
+  if (PAUSED_FANTASY402_BRIDGE_HOSTS.has(host)) return true;
+  const rawBridge = (env.FANTASY402_BRIDGE_URL ?? 'https://dashboard.bookdeskops.com').trim();
+  try {
+    const bridgeHost = new URL(rawBridge).hostname.toLowerCase().replace(/\.$/, '');
+    if (bridgeHost && host === bridgeHost) return true;
+  } catch {
+    // Ignore malformed custom bridge URL when matching hosts.
+  }
+  return false;
+}
+
 export async function fetchFantasy402Bundle(
   options: {
     baseUrl?: string;
@@ -1409,6 +1478,7 @@ export async function fetchFantasy402Bundle(
   } = {},
 ): Promise<Fantasy402Bundle> {
   const env = options.env ?? process.env;
+  assertFantasy402LiveAllowed(env, 'fetchFantasy402Bundle');
   const rawBaseUrl = (
     options.baseUrl ??
     env.FANTASY402_BRIDGE_URL ??

@@ -543,7 +543,11 @@ describe('customer-audit rule engine', () => {
       );
     }) as typeof fetch;
 
-    const env = { MCP_BOOKDESKOPS_URL: 'https://mock-mcp.local/mcp', MCP_BOOKDESKOPS_TOKEN: 'tok' };
+    const env = {
+      MCP_BOOKDESKOPS_URL: 'https://mock-mcp.local/mcp',
+      MCP_BOOKDESKOPS_TOKEN: 'tok',
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
+    };
     const res = await fetchCustomerAuditCachesFromMcp({ env, fetch: mockFetch, timeoutMs: 5000 });
     expect(res.customerPatterns?.rows).toHaveLength(1);
     expect(res.customerPatterns?.uploadedAt).toBe('2026-12-15T22:16:00Z');

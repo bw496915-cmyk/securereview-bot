@@ -29,6 +29,8 @@ import {
 } from './registry.ts';
 import type { McpServerConnection } from './types.ts';
 
+const LIVE_ENV = { AUDIT_TOOLS_LIVE_NETWORK: '1', FANTASY402_ALLOW_LIVE: '1' };
+
 type JsonRpcRequest = {
   jsonrpc: string;
   id?: number;
@@ -151,7 +153,7 @@ function stdioServer(
     headers: {},
     command: process.execPath,
     args: [fixture, ...extraArgs],
-    env: {},
+    env: LIVE_ENV,
     status: 'ready',
     requiresToken: false,
     tokenEnvs: [],
@@ -504,7 +506,7 @@ describe('MCP client primitives', () => {
     });
     const server = httpServer({ headers: { 'X-Custom': '1' } });
 
-    const tools = await listMcpTools(server, { fetch: fetchImpl, env: {} });
+    const tools = await listMcpTools(server, { fetch: fetchImpl, env: LIVE_ENV });
     expect(tools.server).toBe('test');
     expect(tools.serverInfo).toEqual({ name: 'fake', version: '1.2.3' });
     expect(tools.tools).toEqual([
@@ -520,10 +522,15 @@ describe('MCP client primitives', () => {
       'tools/list',
     ]);
 
-    const called = await callMcpTool(server, 'echo', { text: 'hi' }, { fetch: fetchImpl, env: {} });
+    const called = await callMcpTool(
+      server,
+      'echo',
+      { text: 'hi' },
+      { fetch: fetchImpl, env: LIVE_ENV },
+    );
     expect(called.content?.[0]?.text).toBe('called:echo');
 
-    const client = createMcpClient(server, { fetch: fetchImpl, timeoutMs: 1000 });
+    const client = createMcpClient(server, { fetch: fetchImpl, timeoutMs: 1000, env: LIVE_ENV });
     const init = await client.initialize();
     expect(await client.initialize()).toBe(init);
     expect(await client.callTool('echo')).toEqual({
@@ -540,7 +547,7 @@ describe('MCP client primitives', () => {
         capabilities: undefined,
         tools: [{ name: 'only' }, { description: 'no name' }, null, { name: 5 }],
       }),
-      env: {},
+      env: LIVE_ENV,
     });
     expect(minimal.serverInfo).toBeUndefined();
     expect(minimal.tools).toEqual([{ name: 'only' }]);
@@ -551,13 +558,13 @@ describe('MCP client primitives', () => {
         fetch: makeRpcFetch({
           rawOverride: () => jsonResponse(1, { result: { protocolVersion: 5 } }),
         }),
-        env: {},
+        env: LIVE_ENV,
       }),
     ).rejects.toMatchObject({ code: 'rpc_error', message: 'Invalid MCP initialize result' });
 
     const invalidTools = httpServer();
     await expect(
-      listMcpTools(invalidTools, { fetch: makeRpcFetch({ tools: 'nope' }), env: {} }),
+      listMcpTools(invalidTools, { fetch: makeRpcFetch({ tools: 'nope' }), env: LIVE_ENV }),
     ).rejects.toMatchObject({ code: 'rpc_error', message: 'Invalid MCP tools/list result' });
 
     const invalidCall = httpServer();
@@ -571,19 +578,19 @@ describe('MCP client primitives', () => {
             rawOverride: (req) =>
               req.method === 'tools/call' ? jsonResponse(req.id, { result: [] }) : undefined,
           }),
-          env: {},
+          env: LIVE_ENV,
         },
       ),
     ).rejects.toMatchObject({ code: 'rpc_error', message: 'Invalid MCP tools/call result' });
 
     const sparseInfo = await listMcpTools(httpServer(), {
       fetch: makeRpcFetch({ serverInfo: { name: 'only-name' } }),
-      env: {},
+      env: LIVE_ENV,
     });
     expect(sparseInfo.serverInfo).toEqual({ name: 'only-name' });
     const emptyInfo = await listMcpTools(httpServer(), {
       fetch: makeRpcFetch({ serverInfo: {} }),
-      env: {},
+      env: LIVE_ENV,
     });
     expect(emptyInfo.serverInfo).toEqual({});
   });
@@ -613,10 +620,10 @@ describe('MCP client primitives', () => {
     });
 
     const server = httpServer();
-    const tools = await listMcpTools(server, { fetch: fetchSse, env: {} });
+    const tools = await listMcpTools(server, { fetch: fetchSse, env: LIVE_ENV });
     expect(tools.serverInfo).toEqual({ name: 'sse' });
     expect(tools.tools).toEqual([{ name: 'sse_tool' }]);
-    const called = await callMcpTool(server, 'sse_tool', {}, { fetch: fetchSse, env: {} });
+    const called = await callMcpTool(server, 'sse_tool', {}, { fetch: fetchSse, env: LIVE_ENV });
     expect(extractMcpText(called)).toBe('sse-ok');
 
     const noMatchFetch = asFetch((_input, init) => {
@@ -639,7 +646,7 @@ describe('MCP client primitives', () => {
       );
     });
     await expect(
-      callMcpTool(server, 'x', {}, { fetch: noMatchFetch, env: {} }),
+      callMcpTool(server, 'x', {}, { fetch: noMatchFetch, env: LIVE_ENV }),
     ).rejects.toMatchObject({
       code: 'rpc_error',
       message: 'MCP tools/call returned no matching event',
@@ -656,7 +663,7 @@ describe('MCP client primitives', () => {
     await expect(
       listMcpTools(server, {
         fetch: invalidJsonFetch,
-        env: {},
+        env: LIVE_ENV,
       }),
     ).rejects.toMatchObject({
       code: 'rpc_error',
@@ -678,7 +685,7 @@ describe('MCP client primitives', () => {
     await expect(
       listMcpTools(server, {
         fetch: invalidPayloadFetch,
-        env: {},
+        env: LIVE_ENV,
       }),
     ).rejects.toMatchObject({
       code: 'rpc_error',
@@ -689,26 +696,32 @@ describe('MCP client primitives', () => {
   test('reports HTTP, transport and RPC failures with MCP error codes', async () => {
     const server = httpServer();
     const unauthorized = asFetch(() => Promise.resolve(new Response('denied', { status: 401 })));
-    await expect(listMcpTools(server, { fetch: unauthorized, env: {} })).rejects.toMatchObject({
+    await expect(
+      listMcpTools(server, { fetch: unauthorized, env: LIVE_ENV }),
+    ).rejects.toMatchObject({
       code: 'unauthorized',
       message: 'MCP initialize failed: HTTP 401',
     });
 
     const forbidden = asFetch(() => Promise.resolve(new Response('denied', { status: 403 })));
-    await expect(callMcpTool(server, 'x', {}, { fetch: forbidden, env: {} })).rejects.toMatchObject(
+    await expect(
+      callMcpTool(server, 'x', {}, { fetch: forbidden, env: LIVE_ENV }),
+    ).rejects.toMatchObject({
+      code: 'unauthorized',
+    });
+
+    const serverError = asFetch(() => Promise.resolve(new Response('oops', { status: 500 })));
+    await expect(listMcpTools(server, { fetch: serverError, env: LIVE_ENV })).rejects.toMatchObject(
       {
-        code: 'unauthorized',
+        code: 'http_error',
+        message: 'MCP initialize failed: HTTP 500',
       },
     );
 
-    const serverError = asFetch(() => Promise.resolve(new Response('oops', { status: 500 })));
-    await expect(listMcpTools(server, { fetch: serverError, env: {} })).rejects.toMatchObject({
-      code: 'http_error',
-      message: 'MCP initialize failed: HTTP 500',
-    });
-
     const networkError = asFetch(() => Promise.reject(new Error('network down')));
-    await expect(listMcpTools(server, { fetch: networkError, env: {} })).rejects.toMatchObject({
+    await expect(
+      listMcpTools(server, { fetch: networkError, env: LIVE_ENV }),
+    ).rejects.toMatchObject({
       code: 'transport_error',
       message: 'MCP initialize request failed: network down',
     });
@@ -719,7 +732,9 @@ describe('MCP client primitives', () => {
           ? jsonResponse(req.id, { error: { code: -1, message: 'bad initialize' } })
           : undefined,
     });
-    await expect(listMcpTools(server, { fetch: rpcErrorFetch, env: {} })).rejects.toMatchObject({
+    await expect(
+      listMcpTools(server, { fetch: rpcErrorFetch, env: LIVE_ENV }),
+    ).rejects.toMatchObject({
       code: 'rpc_error',
       message: 'MCP initialize error: bad initialize',
     });
@@ -729,7 +744,7 @@ describe('MCP client primitives', () => {
         req.method === 'tools/call' ? jsonResponse(req.id, { error: {} }) : undefined,
     });
     await expect(
-      callMcpTool(server, 'x', {}, { fetch: bareErrorFetch, env: {} }),
+      callMcpTool(server, 'x', {}, { fetch: bareErrorFetch, env: LIVE_ENV }),
     ).rejects.toMatchObject({
       code: 'rpc_error',
       message: 'MCP tools/call error: Unknown MCP error',
@@ -762,27 +777,27 @@ describe('MCP client primitives', () => {
   test('runs DeepWiki convenience workflows and error paths', async () => {
     const fetchImpl = deepWikiFetch();
     expect(
-      await askDeepWiki('owner/repo', ' how does it work? ', { fetch: fetchImpl, env: {} }),
+      await askDeepWiki('owner/repo', ' how does it work? ', { fetch: fetchImpl, env: LIVE_ENV }),
     ).toBe('ask_wiki_question:{"repoName":"owner/repo","question":"how does it work?"}');
-    expect(await readDeepWikiStructure(' owner/repo ', { fetch: fetchImpl, env: {} })).toBe(
+    expect(await readDeepWikiStructure(' owner/repo ', { fetch: fetchImpl, env: LIVE_ENV })).toBe(
       'read_wiki_structure:{"repoName":"owner/repo"}',
     );
-    expect(await readDeepWikiContents('owner/repo', { fetch: fetchImpl, env: {} })).toBe(
+    expect(await readDeepWikiContents('owner/repo', { fetch: fetchImpl, env: LIVE_ENV })).toBe(
       'read_wiki_contents:{"repoName":"owner/repo"}',
     );
 
-    await expect(askDeepWiki('bad repo', 'q', { fetch: fetchImpl, env: {} })).rejects.toThrow(
+    await expect(askDeepWiki('bad repo', 'q', { fetch: fetchImpl, env: LIVE_ENV })).rejects.toThrow(
       'Invalid repository name "bad repo" (expected owner/repo)',
     );
-    await expect(askDeepWiki('owner/repo', '   ', { fetch: fetchImpl, env: {} })).rejects.toThrow(
-      'Provide a DeepWiki question',
-    );
+    await expect(
+      askDeepWiki('owner/repo', '   ', { fetch: fetchImpl, env: LIVE_ENV }),
+    ).rejects.toThrow('Provide a DeepWiki question');
 
     const plainText = await askDeepWiki('owner/repo', 'q', {
       fetch: makeRpcFetch({
         toolResult: () => ({ content: [{ type: 'text', text: 'plain answer' }] }),
       }),
-      env: {},
+      env: LIVE_ENV,
     });
     expect(plainText).toBe('plain answer');
 
@@ -790,7 +805,7 @@ describe('MCP client primitives', () => {
       fetch: makeRpcFetch({
         toolResult: () => ({ content: [{ type: 'text', text: '{"other":"value"}' }] }),
       }),
-      env: {},
+      env: LIVE_ENV,
     });
     expect(noResult).toBe('{"other":"value"}');
 
@@ -802,14 +817,14 @@ describe('MCP client primitives', () => {
             content: [{ type: 'text', text: 'deepwiki broke' }],
           }),
         }),
-        env: {},
+        env: LIVE_ENV,
       }),
     ).rejects.toThrow('DeepWiki ask_wiki_question failed: deepwiki broke');
 
     await expect(
       askDeepWiki('owner/repo', 'q', {
         fetch: makeRpcFetch({ toolResult: () => ({ isError: true }) }),
-        env: {},
+        env: LIVE_ENV,
       }),
     ).rejects.toThrow('DeepWiki ask_wiki_question failed: unknown error');
   });
@@ -818,7 +833,7 @@ describe('MCP client primitives', () => {
     const entries: DeepWikiLogEntry[] = [];
     await askDeepWiki('owner/repo', 'q', {
       fetch: deepWikiFetch(),
-      env: {},
+      env: LIVE_ENV,
       log: { sink: (entry) => entries.push(entry) },
     });
     expect(entries).toHaveLength(1);
@@ -841,7 +856,7 @@ describe('MCP client primitives', () => {
             content: [{ type: 'text', text: 'deepwiki broke' }],
           }),
         }),
-        env: {},
+        env: LIVE_ENV,
         log: { sink: (entry) => errorEntries.push(entry) },
       }),
     ).rejects.toThrow('DeepWiki ask_wiki_question failed: deepwiki broke');
@@ -857,7 +872,7 @@ describe('MCP client primitives', () => {
     const sampledOut: DeepWikiLogEntry[] = [];
     await readDeepWikiStructure('owner/repo', {
       fetch: deepWikiFetch(),
-      env: {},
+      env: LIVE_ENV,
       log: { successSampleRate: 0, sink: (entry) => sampledOut.push(entry) },
     });
     expect(sampledOut).toEqual([]);
@@ -868,7 +883,7 @@ describe('MCP client primitives', () => {
           content: [{ type: 'text', text: 'nope' }],
         }),
       }),
-      env: {},
+      env: LIVE_ENV,
       log: { errorSampleRate: 0, sink: (entry) => sampledOut.push(entry) },
     }).catch(() => undefined);
     expect(sampledOut).toEqual([]);
@@ -909,7 +924,7 @@ describe('MCP client primitives', () => {
 
     const okProbe = await probeMcpServer(httpServer(), {
       fetch: makeRpcFetch(),
-      env: {},
+      env: LIVE_ENV,
     });
     expect(okProbe.ok).toBe(true);
     expect(okProbe.status).toBe('ready');
@@ -919,21 +934,21 @@ describe('MCP client primitives', () => {
 
     const authProbe = await probeMcpServer(httpServer(), {
       fetch: asFetch(() => Promise.resolve(new Response('nope', { status: 401 }))),
-      env: {},
+      env: LIVE_ENV,
     });
     expect(authProbe.ok).toBe(false);
     expect(authProbe.status).toBe('needs_token');
     expect(authProbe.error).toContain('HTTP 401');
 
     const notReadyProbe = await probeMcpServer(httpServer({ command: '', transport: 'stdio' }), {
-      env: {},
+      env: LIVE_ENV,
     });
     expect(notReadyProbe.ok).toBe(false);
     expect(notReadyProbe.status).toBe('misconfigured');
 
     const unreachableProbe = await probeMcpServer(httpServer(), {
       fetch: asFetch(() => Promise.reject(new Error('offline'))),
-      env: {},
+      env: LIVE_ENV,
     });
     expect(unreachableProbe.ok).toBe(false);
     expect(unreachableProbe.status).toBe('unreachable');
@@ -942,11 +957,11 @@ describe('MCP client primitives', () => {
 
   test('refuses calls to servers that are not ready', async () => {
     const github = findMcpServer('github', {})!;
-    await expect(listMcpTools(github, { env: {} })).rejects.toThrow(
+    await expect(listMcpTools(github, { env: LIVE_ENV })).rejects.toThrow(
       'github is needs_token: Set one of',
     );
     const bare = httpServer({ status: 'misconfigured' });
-    await expect(callMcpTool(bare, 'x', {}, { env: {} })).rejects.toMatchObject({
+    await expect(callMcpTool(bare, 'x', {}, { env: LIVE_ENV })).rejects.toMatchObject({
       code: 'not_ready',
       message: 'test is misconfigured',
     });
@@ -1006,19 +1021,19 @@ describe('MCP stdio client', () => {
   test('handles minimal initialize results and invalid tool lists', async () => {
     const minimal = await listMcpTools(
       stdioServer(['--quiet', '--no-capabilities', '--no-server-info']),
-      { env: {}, timeoutMs: 5000 },
+      { env: LIVE_ENV, timeoutMs: 5000 },
     );
     expect(minimal.serverInfo).toBeUndefined();
     expect(minimal.tools).toHaveLength(5);
 
     const nameOnly = await listMcpTools(stdioServer(['--name-only']), {
-      env: {},
+      env: LIVE_ENV,
       timeoutMs: 5000,
     });
     expect(nameOnly.serverInfo).toEqual({ name: 'fixture' });
 
     await expect(
-      listMcpTools(stdioServer(['--bad-tools']), { env: {}, timeoutMs: 5000 }),
+      listMcpTools(stdioServer(['--bad-tools']), { env: LIVE_ENV, timeoutMs: 5000 }),
     ).rejects.toMatchObject({ code: 'rpc_error', message: 'Invalid MCP tools/list result' });
   });
 
@@ -1079,10 +1094,10 @@ describe('MCP CLI', () => {
     const { out, err, io } = capture();
     expect(mcpHelpText()).toContain('Usage: bun mcp-cli.ts');
     expect(mcpHelpText()).toContain('MCP_SERVERS');
-    expect(await runMcpCli([], { ...io, env: {} })).toBe(1);
-    expect(await runMcpCli(['help'], { ...io, env: {} })).toBe(0);
-    expect(await runMcpCli(['--help'], { ...io, env: {} })).toBe(0);
-    expect(await runMcpCli(['-h'], { ...io, env: {} })).toBe(0);
+    expect(await runMcpCli([], { ...io, env: LIVE_ENV })).toBe(1);
+    expect(await runMcpCli(['help'], { ...io, env: LIVE_ENV })).toBe(0);
+    expect(await runMcpCli(['--help'], { ...io, env: LIVE_ENV })).toBe(0);
+    expect(await runMcpCli(['-h'], { ...io, env: LIVE_ENV })).toBe(0);
     expect(out.join('\n')).toContain('MCP servers');
     expect(err).toEqual([]);
 
@@ -1101,8 +1116,8 @@ describe('MCP CLI', () => {
     };
     try {
       expect(await runAuditCli(['mcp', '--help'])).toBe(0);
-      expect(await runMcpCli(['--help'], { env: {} })).toBe(0);
-      expect(await runMcpCli(['unknown-command'], { env: {} })).toBe(1);
+      expect(await runMcpCli(['--help'], { env: LIVE_ENV })).toBe(0);
+      expect(await runMcpCli(['unknown-command'], { env: LIVE_ENV })).toBe(1);
     } finally {
       console.log = originalLog;
       console.error = originalError;
@@ -1115,7 +1130,7 @@ describe('MCP CLI', () => {
     const fetchImpl = deepWikiFetch();
 
     const statusCapture = capture();
-    expect(await runMcpCli(['status'], { ...statusCapture.io, env: {} })).toBe(0);
+    expect(await runMcpCli(['status'], { ...statusCapture.io, env: LIVE_ENV })).toBe(0);
     expect(statusCapture.out.join('\n')).toContain('deepwiki');
     expect(statusCapture.out.join('\n')).toContain('needs_token');
 
@@ -1123,7 +1138,7 @@ describe('MCP CLI', () => {
     expect(
       await runMcpCli(['status', '--probe'], {
         ...probeCapture.io,
-        env: {},
+        env: LIVE_ENV,
         fetch: fetchImpl,
       }),
     ).toBe(0);
@@ -1136,7 +1151,7 @@ describe('MCP CLI', () => {
     expect(
       await runMcpCli(['status', '--probe', '--json'], {
         ...jsonCapture.io,
-        env: {},
+        env: LIVE_ENV,
         fetch: fetchImpl,
       }),
     ).toBe(0);
@@ -1146,7 +1161,7 @@ describe('MCP CLI', () => {
     expect(payload.servers.find((s) => s.id === 'deepwiki')?.probe?.ok).toBe(true);
 
     const jsonNoProbe = capture();
-    expect(await runMcpCli(['status', '--json'], { ...jsonNoProbe.io, env: {} })).toBe(0);
+    expect(await runMcpCli(['status', '--json'], { ...jsonNoProbe.io, env: LIVE_ENV })).toBe(0);
     const noProbe = JSON.parse(jsonNoProbe.out[0] ?? '') as {
       servers: { id: string; probe?: unknown }[];
     };
@@ -1156,7 +1171,7 @@ describe('MCP CLI', () => {
     expect(
       await runMcpCli(['tools', 'deepwiki'], {
         ...toolsCapture.io,
-        env: {},
+        env: LIVE_ENV,
         fetch: fetchImpl,
       }),
     ).toBe(0);
@@ -1168,25 +1183,25 @@ describe('MCP CLI', () => {
     expect(
       await runMcpCli(['tools', 'deepwiki'], {
         ...toolsNoInfo.io,
-        env: {},
+        env: LIVE_ENV,
         fetch: makeRpcFetch({ serverInfo: null, tools: [{ name: 'only' }] }),
       }),
     ).toBe(0);
     expect(toolsNoInfo.out.join('\n')).toContain('Tools on deepwiki: 1');
 
     const toolsMissing = capture();
-    expect(await runMcpCli(['tools'], { ...toolsMissing.io, env: {} })).toBe(1);
+    expect(await runMcpCli(['tools'], { ...toolsMissing.io, env: LIVE_ENV })).toBe(1);
     expect(toolsMissing.err.join('\n')).toContain('Usage: bun mcp-cli.ts tools <server>');
 
     const toolsUnknown = capture();
-    expect(await runMcpCli(['tools', 'nope'], { ...toolsUnknown.io, env: {} })).toBe(1);
+    expect(await runMcpCli(['tools', 'nope'], { ...toolsUnknown.io, env: LIVE_ENV })).toBe(1);
     expect(toolsUnknown.err.join('\n')).toContain('Unknown MCP server: nope');
 
     const toolsError = capture();
     expect(
       await runMcpCli(['tools', 'deepwiki'], {
         ...toolsError.io,
-        env: {},
+        env: LIVE_ENV,
         fetch: asFetch(() => Promise.resolve(new Response('', { status: 500 }))),
       }),
     ).toBe(1);
@@ -1196,7 +1211,7 @@ describe('MCP CLI', () => {
     expect(
       await runMcpCli(['call', 'deepwiki', 'echo', '{"x":1}'], {
         ...callCapture.io,
-        env: {},
+        env: LIVE_ENV,
         fetch: fetchImpl,
       }),
     ).toBe(0);
@@ -1206,7 +1221,7 @@ describe('MCP CLI', () => {
     expect(
       await runMcpCli(['call', 'deepwiki', 'echo'], {
         ...callDefaultArgs.io,
-        env: {},
+        env: LIVE_ENV,
         fetch: fetchImpl,
       }),
     ).toBe(0);
@@ -1215,7 +1230,7 @@ describe('MCP CLI', () => {
     expect(
       await runMcpCli(['call', 'deepwiki', 'echo'], {
         ...callToolError.io,
-        env: {},
+        env: LIVE_ENV,
         fetch: makeRpcFetch({
           toolResult: () => ({ isError: true, content: [{ type: 'text', text: 'failed tool' }] }),
         }),
@@ -1227,7 +1242,7 @@ describe('MCP CLI', () => {
     expect(
       await runMcpCli(['call', 'deepwiki', 'echo'], {
         ...callToolErrorNoText.io,
-        env: {},
+        env: LIVE_ENV,
         fetch: makeRpcFetch({ toolResult: () => ({ isError: true }) }),
       }),
     ).toBe(1);
@@ -1237,37 +1252,37 @@ describe('MCP CLI', () => {
     expect(
       await runMcpCli(['call', 'deepwiki', 'echo'], {
         ...callEmptyResult.io,
-        env: {},
+        env: LIVE_ENV,
         fetch: makeRpcFetch({ toolResult: () => ({}) }),
       }),
     ).toBe(0);
     expect(callEmptyResult.out[0]).toBe('{}');
 
     const callMissing = capture();
-    expect(await runMcpCli(['call', 'deepwiki'], { ...callMissing.io, env: {} })).toBe(1);
+    expect(await runMcpCli(['call', 'deepwiki'], { ...callMissing.io, env: LIVE_ENV })).toBe(1);
     expect(callMissing.err.join('\n')).toContain('Usage: bun mcp-cli.ts call <server> <tool>');
 
     const callBadJson = capture();
     expect(
-      await runMcpCli(['call', 'deepwiki', 'echo', '{bad'], { ...callBadJson.io, env: {} }),
+      await runMcpCli(['call', 'deepwiki', 'echo', '{bad'], { ...callBadJson.io, env: LIVE_ENV }),
     ).toBe(1);
     expect(callBadJson.err.join('\n')).toContain('Invalid JSON arguments');
 
     const callNonObject = capture();
     expect(
-      await runMcpCli(['call', 'deepwiki', 'echo', '[]'], { ...callNonObject.io, env: {} }),
+      await runMcpCli(['call', 'deepwiki', 'echo', '[]'], { ...callNonObject.io, env: LIVE_ENV }),
     ).toBe(1);
     expect(callNonObject.err.join('\n')).toContain('Tool arguments must be a JSON object');
 
     const callUnknown = capture();
-    expect(await runMcpCli(['call', 'nope', 'echo'], { ...callUnknown.io, env: {} })).toBe(1);
+    expect(await runMcpCli(['call', 'nope', 'echo'], { ...callUnknown.io, env: LIVE_ENV })).toBe(1);
     expect(callUnknown.err.join('\n')).toContain('Unknown MCP server: nope');
 
     const callRpcError = capture();
     expect(
       await runMcpCli(['call', 'deepwiki', 'echo'], {
         ...callRpcError.io,
-        env: {},
+        env: LIVE_ENV,
         fetch: asFetch(() => Promise.resolve(new Response('', { status: 500 }))),
       }),
     ).toBe(1);
@@ -1277,25 +1292,25 @@ describe('MCP CLI', () => {
     expect(
       await runMcpCli(['ask', 'owner/repo', 'how', 'does', 'it', 'work'], {
         ...askCapture.io,
-        env: {},
+        env: LIVE_ENV,
         fetch: fetchImpl,
       }),
     ).toBe(0);
     expect(askCapture.out[0]).toContain('ask_wiki_question:');
 
     const askMissing = capture();
-    expect(await runMcpCli(['ask'], { ...askMissing.io, env: {} })).toBe(1);
+    expect(await runMcpCli(['ask'], { ...askMissing.io, env: LIVE_ENV })).toBe(1);
     expect(askMissing.err.join('\n')).toContain('Usage: bun mcp-cli.ts ask');
 
     const askError = capture();
-    expect(await runMcpCli(['ask', 'bad', 'question'], { ...askError.io, env: {} })).toBe(1);
+    expect(await runMcpCli(['ask', 'bad', 'question'], { ...askError.io, env: LIVE_ENV })).toBe(1);
     expect(askError.err.join('\n')).toContain('Invalid repository name');
 
     const askNetworkError = capture();
     expect(
       await runMcpCli(['ask', 'owner/repo', 'question'], {
         ...askNetworkError.io,
-        env: {},
+        env: LIVE_ENV,
         fetch: asFetch(() => Promise.resolve(new Response('', { status: 500 }))),
       }),
     ).toBe(1);
@@ -1305,7 +1320,7 @@ describe('MCP CLI', () => {
     expect(
       await runMcpCli(['wiki', 'owner/repo'], {
         ...wikiStructure.io,
-        env: {},
+        env: LIVE_ENV,
         fetch: fetchImpl,
       }),
     ).toBe(0);
@@ -1315,24 +1330,24 @@ describe('MCP CLI', () => {
     expect(
       await runMcpCli(['wiki', 'owner/repo', 'CONTENTS'], {
         ...wikiContents.io,
-        env: {},
+        env: LIVE_ENV,
         fetch: fetchImpl,
       }),
     ).toBe(0);
     expect(wikiContents.out[0]).toContain('read_wiki_contents:');
 
     const wikiMissing = capture();
-    expect(await runMcpCli(['wiki'], { ...wikiMissing.io, env: {} })).toBe(1);
+    expect(await runMcpCli(['wiki'], { ...wikiMissing.io, env: LIVE_ENV })).toBe(1);
     expect(wikiMissing.err.join('\n')).toContain('Usage: bun mcp-cli.ts wiki');
 
     const wikiBadMode = capture();
-    expect(await runMcpCli(['wiki', 'owner/repo', 'badmode'], { ...wikiBadMode.io, env: {} })).toBe(
-      1,
-    );
+    expect(
+      await runMcpCli(['wiki', 'owner/repo', 'badmode'], { ...wikiBadMode.io, env: LIVE_ENV }),
+    ).toBe(1);
     expect(wikiBadMode.err.join('\n')).toContain('Unknown wiki mode: badmode');
 
     const wikiError = capture();
-    expect(await runMcpCli(['wiki', 'bad repo'], { ...wikiError.io, env: {} })).toBe(1);
+    expect(await runMcpCli(['wiki', 'bad repo'], { ...wikiError.io, env: LIVE_ENV })).toBe(1);
     expect(wikiError.err.join('\n')).toContain('Invalid repository name');
 
     const effectiveServer = httpServer({
@@ -1378,7 +1393,9 @@ describe('MCP CLI', () => {
     });
 
     try {
-      using client = createMcpClient(httpServer({ url: server.url.origin + '/mcp' }));
+      using client = createMcpClient(httpServer({ url: server.url.origin + '/mcp' }), {
+        env: LIVE_ENV,
+      });
       const tools = await client.listTools();
       expect(tools.map((t) => t.name)).toEqual(['ping_tool']);
     } finally {

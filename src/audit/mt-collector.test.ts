@@ -76,6 +76,7 @@ describe('mt-collector', () => {
     const requestedUrls: string[] = [];
     const ajaxActions: Array<{ action: string; body: Record<string, unknown> }> = [];
     const fakeEnv = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: join(tmpdir(), 'nonexistent-mt-session-collector-test.json'),
       GSLIVE_MT_COOKIE: 'GSID=test-cookie',
     };
@@ -192,6 +193,7 @@ describe('mt-collector', () => {
 
   test('splits getBetReport window recursively on 504 down to minSpanSeconds', async () => {
     const fakeEnv = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: join(tmpdir(), 'nonexistent-mt-session-split-test.json'),
       GSBUILDER_MT_COOKIE: 'GSID=test-cookie',
     };
@@ -247,6 +249,7 @@ describe('mt-collector', () => {
 
   test('captures partial endpoint errors in reportErrors without aborting', async () => {
     const fakeEnv = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: join(tmpdir(), 'nonexistent-mt-session-partial-test.json'),
       GSLIVE_MT_COOKIE: 'GSID=test-cookie',
     };
@@ -299,6 +302,7 @@ describe('mt-collector', () => {
 
   test('fails fast when initial auth probe returns authExpired', async () => {
     const fakeEnv = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: join(tmpdir(), 'nonexistent-mt-session-auth-test.json'),
       GSLIVE_MT_COOKIE: 'GSID=expired',
     };
@@ -316,6 +320,7 @@ describe('mt-collector', () => {
 
   test('fails fast on initial partnerConfig HTTP 429', async () => {
     const fakeEnv = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: join(tmpdir(), 'nonexistent-mt-session-429-test.json'),
       GSLIVE_MT_COOKIE: 'GSID=valid-cookie',
     };
@@ -333,6 +338,7 @@ describe('mt-collector', () => {
 
   test('aborts betLogs pool and skips eventLogs when getBetLog hits HTTP 429', async () => {
     const fakeEnv = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: join(tmpdir(), 'nonexistent-mt-session-pool-429-test.json'),
       GSLIVE_MT_COOKIE: 'GSID=valid-cookie',
     };
@@ -386,6 +392,7 @@ describe('mt-collector', () => {
 
   test('aborts in-flight sibling getBetLog requests via shared AbortSignal on HTTP 429', async () => {
     const fakeEnv = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: join(tmpdir(), 'nonexistent-mt-session-abort-429-test.json'),
       GSLIVE_MT_COOKIE: 'GSID=valid-cookie',
     };

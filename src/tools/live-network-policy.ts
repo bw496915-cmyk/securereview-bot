@@ -2,17 +2,25 @@ import type { McpEnv } from '../mcp/types.ts';
 import { AuditToolInputError } from './types.ts';
 
 /**
- * Environment kill switch for audit-tool live network operations. Unset or
- * any value other than the explicit off-values keeps the historical default
- * (live operations allowed when the caller explicitly asks for them).
+ * Environment opt-in switch for outbound live network operations.
+ * Fail-closed by default: unset or unrecognized values disable all outbound
+ * API calls. Set to `1`, `true`, `on`, `yes`, or `allow` to explicitly opt in.
  */
 export const AUDIT_TOOLS_LIVE_NETWORK_ENV = 'AUDIT_TOOLS_LIVE_NETWORK';
 
 const OFF_VALUES = new Set(['0', 'false', 'off', 'no', 'deny']);
+const ON_VALUES = new Set(['1', 'true', 'on', 'yes', 'allow']);
 
-export function isLiveNetworkAllowed(env: Readonly<Record<string, string | undefined>>): boolean {
+function isExplicitlyDisabled(env: Readonly<Record<string, string | undefined>>): boolean {
   const raw = env[AUDIT_TOOLS_LIVE_NETWORK_ENV]?.trim().toLowerCase();
-  return !(raw !== undefined && OFF_VALUES.has(raw));
+  return raw !== undefined && OFF_VALUES.has(raw);
+}
+
+export function isLiveNetworkAllowed(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): boolean {
+  const raw = env[AUDIT_TOOLS_LIVE_NETWORK_ENV]?.trim().toLowerCase();
+  return raw !== undefined && ON_VALUES.has(raw);
 }
 
 /**
@@ -38,22 +46,25 @@ export function toolInvocationRequiresLiveNetwork(
 }
 
 /**
- * Live I/O is allowed only when neither the process environment nor the
- * call-scoped MCP environment explicitly disables it. A partial `mcpEnv`
- * therefore cannot accidentally bypass the process-level kill switch.
+ * Live I/O is allowed only when an explicit opt-in is present and neither the
+ * process environment nor the call-scoped MCP environment explicitly disables it.
+ * A partial `mcpEnv` therefore cannot bypass a process-level kill switch, and
+ * unset environments fail closed by default.
  */
 export function isLiveNetworkAllowedForContext(
   mcpEnv: McpEnv | undefined,
   processEnv: Readonly<Record<string, string | undefined>> = process.env,
 ): boolean {
-  if (!isLiveNetworkAllowed(processEnv)) return false;
-  return mcpEnv === undefined || isLiveNetworkAllowed(mcpEnv);
+  if (isExplicitlyDisabled(processEnv)) return false;
+  if (mcpEnv !== undefined && isExplicitlyDisabled(mcpEnv)) return false;
+  if (isLiveNetworkAllowed(processEnv)) return true;
+  return mcpEnv !== undefined && isLiveNetworkAllowed(mcpEnv);
 }
 
 /**
- * Throws a client-facing validation error when the kill switch is off and the
- * invocation would perform a live network operation. Never touches the
- * network itself.
+ * Throws a client-facing validation error when live network access is not
+ * explicitly enabled and the invocation would perform a live network operation.
+ * Never touches the network itself.
  */
 export function assertLiveNetworkAllowed(
   name: string,
@@ -63,7 +74,7 @@ export function assertLiveNetworkAllowed(
   if (!toolInvocationRequiresLiveNetwork(name, input)) return;
   if (allowed) return;
   throw new AuditToolInputError(
-    `Live network access is disabled by ${AUDIT_TOOLS_LIVE_NETWORK_ENV}. ` +
-      `"${name}" was not executed; use a cached/local read or re-enable live network access explicitly.`,
+    `Live network access is disabled by default (${AUDIT_TOOLS_LIVE_NETWORK_ENV}). ` +
+      `"${name}" was not executed; use a cached/local read or set ${AUDIT_TOOLS_LIVE_NETWORK_ENV}=1 to explicitly opt in.`,
   );
 }

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { runRefreshAuditSnapshot } from '../../scripts/refresh-audit-snapshot.ts';
 import {
+  isFantasy402LivePaused,
   loadFantasy402ManualExports,
   summarizeFantasy402ManualExports,
 } from '../audit/fantasy402.ts';
@@ -716,9 +717,15 @@ async function cmdCollect(
     return 1;
   }
   const { target, flagArgs, noRebuild } = parsed;
+  if (target === 'f402' && isFantasy402LivePaused(env)) {
+    io.err(
+      '[PAUSED] Fantasy402 live collection is paused. Set FANTASY402_ALLOW_LIVE=1 to re-enable.',
+    );
+    return 1;
+  }
   if (isEnvLiveNetworkDisabled(env)) {
     io.err(
-      `Live network access is disabled by AUDIT_TOOLS_LIVE_NETWORK; refusing to run "data collect ${target}".`,
+      `Live network access is disabled by default (AUDIT_TOOLS_LIVE_NETWORK); refusing to run "data collect ${target}".`,
     );
     return 1;
   }
@@ -869,6 +876,18 @@ async function cmdWatch(
   const collectTarget = readFlag(args, '--collect');
   if (hasCollect && (collectTarget === undefined || !isCollectTarget(collectTarget))) {
     io.err('--collect must be f402, r2, gslive, or gsbuilder');
+    return 1;
+  }
+  if (collectTarget === 'f402' && isFantasy402LivePaused(env)) {
+    io.err(
+      '[PAUSED] Fantasy402 live collection is paused. Set FANTASY402_ALLOW_LIVE=1 to re-enable.',
+    );
+    return 1;
+  }
+  if (collectTarget && isEnvLiveNetworkDisabled(env)) {
+    io.err(
+      `Live network access is disabled by default (AUDIT_TOOLS_LIVE_NETWORK); refusing to run "data watch --collect ${collectTarget}".`,
+    );
     return 1;
   }
   const once = hasFlag(args, '--once');

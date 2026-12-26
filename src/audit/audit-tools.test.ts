@@ -864,8 +864,9 @@ describe('Audit tool definitions and executors', () => {
       true,
     );
 
-    expect(isLiveNetworkAllowed({})).toBe(true);
+    expect(isLiveNetworkAllowed({})).toBe(false);
     expect(isLiveNetworkAllowed({ AUDIT_TOOLS_LIVE_NETWORK: 'ON' })).toBe(true);
+    expect(isLiveNetworkAllowed({ AUDIT_TOOLS_LIVE_NETWORK: '1' })).toBe(true);
     expect(isLiveNetworkAllowed({ AUDIT_TOOLS_LIVE_NETWORK: 'off' })).toBe(false);
     expect(isLiveNetworkAllowedForContext(undefined, { AUDIT_TOOLS_LIVE_NETWORK: 'off' })).toBe(
       false,
@@ -873,7 +874,14 @@ describe('Audit tool definitions and executors', () => {
     expect(
       isLiveNetworkAllowedForContext({ OTHER: 'value' }, { AUDIT_TOOLS_LIVE_NETWORK: 'off' }),
     ).toBe(false);
-    expect(isLiveNetworkAllowedForContext({}, {})).toBe(true);
+    expect(
+      isLiveNetworkAllowedForContext(
+        { AUDIT_TOOLS_LIVE_NETWORK: '1' },
+        { AUDIT_TOOLS_LIVE_NETWORK: 'off' },
+      ),
+    ).toBe(false);
+    expect(isLiveNetworkAllowedForContext({}, {})).toBe(false);
+    expect(isLiveNetworkAllowedForContext({ AUDIT_TOOLS_LIVE_NETWORK: '1' }, {})).toBe(true);
 
     const store = richStore();
     const offlineCtx = {
@@ -925,6 +933,7 @@ describe('Audit tool definitions and executors', () => {
         MANAGER_TOOLS_SESSION_FILE: sessionFile,
         GSBUILDER_MT_USERNAME: 'user_ppm',
         GSBUILDER_MT_PASSWORD: 'pw$#secret ',
+        AUDIT_TOOLS_LIVE_NETWORK: '1',
       };
       const diag = (await callAuditTool(
         'manager_tools_session',

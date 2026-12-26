@@ -6,6 +6,7 @@ import * as BunDns from '@effect/platform-bun/BunDns';
 import * as Effect from 'effect/Effect';
 import * as Dns from 'effect/net/Dns';
 
+import { isFantasy402Host, isFantasy402LivePaused } from '../audit/fantasy402.ts';
 import { parseRetryAfterMs, UpstreamRateLimitError } from '../core/api-rate-limit.ts';
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import {
@@ -13,6 +14,7 @@ import {
   buildRemoteTlsFetchOptions,
   isCloudflareAccessRedirectUrl,
 } from '../core/remote-url.ts';
+import { isLiveNetworkAllowed } from '../tools/live-network-policy.ts';
 import { callBookdeskOpsTool, callMcpTool, extractMcpText } from './client.ts';
 import { findMcpServer, requireMcpServer } from './registry.ts';
 import type { McpEnv } from './types.ts';
@@ -210,10 +212,39 @@ export function lookupHostWithBunDns(hostname: string): Promise<readonly unknown
 
 export async function probeConnectionHost(
   target: ProbeTarget,
-  options: { fetch?: typeof fetch; timeoutMs?: number; dnsLookup?: DnsLookup } = {},
+  options: { fetch?: typeof fetch; timeoutMs?: number; dnsLookup?: DnsLookup; env?: McpEnv } = {},
 ): Promise<HostProbeResult> {
   const started = Date.now();
   const url = target.url ?? `https://${target.host}/`;
+  const env = options.env ?? process.env;
+  if (!isLiveNetworkAllowed(env)) {
+    return {
+      host: target.host,
+      url,
+      dnsOk: false,
+      httpStatus: null,
+      cfAccess: false,
+      authChallenge: false,
+      latencyMs: 0,
+      error:
+        '[PAUSED] Live network probes are disabled by default (set AUDIT_TOOLS_LIVE_NETWORK=1 to opt in)',
+    };
+  }
+  if (
+    isFantasy402LivePaused(env) &&
+    (isFantasy402Host(target.host, env) || isFantasy402Host(url, env))
+  ) {
+    return {
+      host: target.host,
+      url,
+      dnsOk: true,
+      httpStatus: null,
+      cfAccess: false,
+      authChallenge: false,
+      latencyMs: 0,
+      error: '[PAUSED] Fantasy402 probing paused (set FANTASY402_ALLOW_LIVE=1 to re-enable)',
+    };
+  }
   const lookup: DnsLookup = options.dnsLookup ?? lookupHostWithBunDns;
   const dnsOk = await lookup(target.host).then(
     (records) => records.length > 0,
@@ -788,10 +819,17 @@ export async function fetchCloudflareInventoryViaMcp(
 export async function fetchCloudflareInventoryViaRest(options: {
   token: string;
   accountId: string;
+  env?: McpEnv;
   fetch?: typeof fetch;
   timeoutMs?: number;
   signal?: AbortSignal;
 }): Promise<CloudflareInventory> {
+  const env = options.env ?? process.env;
+  if (!isLiveNetworkAllowed(env)) {
+    throw new Error(
+      '[PAUSED] Cloudflare REST API calls are disabled by default. Set AUDIT_TOOLS_LIVE_NETWORK=1 to opt in.',
+    );
+  }
   const fetchImpl = options.fetch ?? fetch;
   const base = 'https://api.cloudflare.com/client/v4';
   const headers = { Authorization: 'Bearer ' + options.token, accept: 'application/json' };
@@ -1020,6 +1058,7 @@ export async function runCloudflareConnectionAudit(
           inventory = await fetchCloudflareInventoryViaRest({
             token,
             accountId,
+            env,
             fetch: options.fetch,
             timeoutMs: options.timeoutMs ?? 15_000,
           });
@@ -1067,6 +1106,7 @@ export async function runCloudflareConnectionAudit(
           fetch: options.fetch,
           timeoutMs: options.timeoutMs ?? 8000,
           dnsLookup: options.dnsLookup,
+          env: options.env,
         }),
       ),
     );

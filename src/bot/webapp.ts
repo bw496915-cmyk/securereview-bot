@@ -38,6 +38,7 @@ import {
   getFantasy402PitfallsForRemediations,
   getFantasy402RemediationForRules,
 } from '../audit/fantasy402-manual.ts';
+import { isFantasy402LivePaused } from '../audit/fantasy402.ts';
 import {
   computeSnapshotFreshness,
   detectPerDomainSnapshotSkew,
@@ -98,6 +99,7 @@ import {
   isWebMcpToolAllowed,
   WEB_MCP_CALL_ALLOWLIST_ENV,
 } from '../mcp/web-allowlist.ts';
+import { isLiveNetworkAllowed } from '../tools/live-network-policy.ts';
 import {
   createApiGuard,
   encodeApiKeyBytes,
@@ -1259,6 +1261,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       const probes = await Promise.all(
         resolved.map((srv) =>
           probeMcpServer(srv, {
+            env: options.mcpEnv,
             fetch: options.mcpFetch,
             timeoutMs: options.mcpTimeoutMs ?? 8000,
           }),
@@ -1280,6 +1283,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       if (!server) return json({ error: 'Unknown MCP server: ' + serverId }, 404);
       try {
         const result = await listMcpTools(server, {
+          env: options.mcpEnv,
           fetch: options.mcpFetch,
           timeoutMs: options.mcpTimeoutMs ?? 12_000,
         });
@@ -2289,6 +2293,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
           toolName,
           (rawArgs as Record<string, unknown> | undefined) ?? {},
           {
+            env: options.mcpEnv,
             fetch: options.mcpFetch,
             timeoutMs: options.mcpTimeoutMs ?? 15_000,
           },
@@ -2451,6 +2456,19 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       return json({ ok: true, loadedAt: options.getStore().loadedAt });
     },
     '/api/fantasy402/refresh': async (_req, _url) => {
+      if (!isLiveNetworkAllowed(process.env) || isFantasy402LivePaused(process.env)) {
+        return json(
+          {
+            ok: false,
+            paused: true,
+            refreshed: false,
+            error:
+              '[PAUSED] Fantasy402 live refresh is paused. Set AUDIT_TOOLS_LIVE_NETWORK=1 and FANTASY402_ALLOW_LIVE=1 to re-enable.',
+            summary: options.getStore().fantasy402Summary,
+          },
+          503,
+        );
+      }
       if (options.refreshFantasy402) {
         await options.refreshFantasy402();
       }
@@ -2461,6 +2479,19 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       });
     },
     '/api/customers/refresh': async (_req, _url) => {
+      if (!isLiveNetworkAllowed(process.env) || isFantasy402LivePaused(process.env)) {
+        return json(
+          {
+            ok: false,
+            paused: true,
+            refreshed: false,
+            error:
+              '[PAUSED] Customer audit R2 refresh is paused. Set AUDIT_TOOLS_LIVE_NETWORK=1 and FANTASY402_ALLOW_LIVE=1 to re-enable.',
+            summary: options.getStore().customerAuditSummary,
+          },
+          503,
+        );
+      }
       if (options.refreshCustomerAudit) {
         await options.refreshCustomerAudit();
       }

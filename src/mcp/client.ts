@@ -1,5 +1,7 @@
+import { isFantasy402Host, isFantasy402LivePaused } from '../audit/fantasy402.ts';
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import { buildRemoteTlsFetchOptions, type RemoteTlsOptions } from '../core/remote-url.ts';
+import { isLiveNetworkAllowed } from '../tools/live-network-policy.ts';
 import { findMcpServer, requireMcpServer, resolveMcpServers } from './registry.ts';
 import {
   type McpCallResult,
@@ -164,6 +166,7 @@ class HttpMcpClient extends BaseMcpClient {
   private readonly signal: AbortSignal | undefined;
   private readonly maxRetries: number;
   private readonly retryDelayMs: number;
+  private readonly env: McpEnv;
   private sessionId = '';
 
   constructor(server: McpServerConnection, options: McpClientOptions = {}) {
@@ -171,6 +174,7 @@ class HttpMcpClient extends BaseMcpClient {
     this.server = server;
     this.tlsOptions = buildRemoteTlsFetchOptions(server.url ?? '');
     this.customFetch = options.fetch ?? null;
+    this.env = options.env ?? process.env;
     this.httpSession =
       !options.fetch && typeof Bun !== 'undefined' && typeof Bun.FetchSession === 'function'
         ? this.tlsOptions.tls
@@ -184,6 +188,22 @@ class HttpMcpClient extends BaseMcpClient {
   }
 
   private doFetch(url: string, init: RequestInit): Promise<Response> {
+    if (!isLiveNetworkAllowed(this.env)) {
+      return Promise.reject(
+        new McpError(
+          '[PAUSED] Outbound MCP HTTP requests are disabled by default. Set AUDIT_TOOLS_LIVE_NETWORK=1 to opt in.',
+          'transport_error',
+        ),
+      );
+    }
+    if (isFantasy402Host(url, this.env) && isFantasy402LivePaused(this.env)) {
+      return Promise.reject(
+        new McpError(
+          `[PAUSED] Outbound request to ${url} is paused. Set FANTASY402_ALLOW_LIVE=1 to re-enable.`,
+          'transport_error',
+        ),
+      );
+    }
     const nextInit: RequestInit & { tls?: { serverName: string } } = {
       ...init,
       ...(this.tlsOptions.tls ? { tls: { serverName: this.tlsOptions.tls.serverName } } : {}),

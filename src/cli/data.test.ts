@@ -885,7 +885,7 @@ describe('runDataCommand', () => {
     const badFrom = captureIo();
     expect(
       await runDataCommand(['collect', 'gslive', '--from', 'not-a-date', '--no-rebuild'], {
-        env: {},
+        env: { AUDIT_TOOLS_LIVE_NETWORK: '1' },
         io: badFrom.io,
       }),
     ).toBe(1);
@@ -894,7 +894,7 @@ describe('runDataCommand', () => {
     const badLogs = captureIo();
     expect(
       await runDataCommand(['collect', 'gsbuilder', '--max-log-bets', '-1', '--no-rebuild'], {
-        env: {},
+        env: { AUDIT_TOOLS_LIVE_NETWORK: '1' },
         io: badLogs.io,
       }),
     ).toBe(1);
@@ -903,13 +903,35 @@ describe('runDataCommand', () => {
 
   test('collect refuses cleanly when AUDIT_TOOLS_LIVE_NETWORK disables live network access', async () => {
     const capture = captureIo();
-    const code = await runDataCommand(['collect', 'f402', '--no-rebuild'], {
-      env: { AUDIT_TOOLS_LIVE_NETWORK: 'off' },
+    const code = await runDataCommand(['collect', 'r2', '--no-rebuild'], {
+      env: {},
       io: capture.io,
     });
     expect(code).toBe(1);
     expect(capture.err.join('\n')).toContain('AUDIT_TOOLS_LIVE_NETWORK');
-    expect(capture.err.join('\n')).toContain('data collect f402');
+    expect(capture.err.join('\n')).toContain('data collect r2');
+
+    const offCapture = captureIo();
+    const offCode = await runDataCommand(['collect', 'r2', '--no-rebuild'], {
+      env: { AUDIT_TOOLS_LIVE_NETWORK: 'off' },
+      io: offCapture.io,
+    });
+    expect(offCode).toBe(1);
+    expect(offCapture.err.join('\n')).toContain('AUDIT_TOOLS_LIVE_NETWORK');
+  });
+
+  test('collect f402 and watch --collect f402 fail closed with [PAUSED] when FANTASY402_ALLOW_LIVE is unset', async () => {
+    const c1 = captureIo();
+    expect(await runDataCommand(['collect', 'f402', '--no-rebuild'], { env: {}, io: c1.io })).toBe(
+      1,
+    );
+    expect(c1.err.join('\n')).toContain('[PAUSED]');
+
+    const c2 = captureIo();
+    expect(
+      await runDataCommand(['watch', '--once', '--collect', 'f402'], { env: {}, io: c2.io }),
+    ).toBe(1);
+    expect(c2.err.join('\n')).toContain('[PAUSED]');
   });
 
   test('f402-exports inspects local manual exports offline and where documents filenames', async () => {

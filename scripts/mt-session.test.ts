@@ -113,7 +113,7 @@ describe('scripts/mt-session CLI', () => {
         },
       }),
     );
-    const env = { MANAGER_TOOLS_SESSION_FILE: sessionFile };
+    const env = { MANAGER_TOOLS_SESSION_FILE: sessionFile, AUDIT_TOOLS_LIVE_NETWORK: '1' };
     const mockFetch = ((input: string | URL | Request) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       if (url.includes('plive.sportswidgets.pro')) {

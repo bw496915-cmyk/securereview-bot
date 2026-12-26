@@ -110,11 +110,12 @@ describe('api-rate-limit helpers', () => {
     });
   });
 
-  test('isEnvLiveNetworkDisabled recognizes explicit off values only', () => {
-    expect(isEnvLiveNetworkDisabled({})).toBe(false);
+  test('isEnvLiveNetworkDisabled fails closed unless explicitly opted in', () => {
+    expect(isEnvLiveNetworkDisabled({})).toBe(true);
     expect(isEnvLiveNetworkDisabled({ AUDIT_TOOLS_LIVE_NETWORK: 'on' })).toBe(false);
     expect(isEnvLiveNetworkDisabled({ AUDIT_TOOLS_LIVE_NETWORK: '1' })).toBe(false);
-    for (const value of ['0', 'false', 'FALSE', ' off ', 'no', 'deny']) {
+    expect(isEnvLiveNetworkDisabled({ AUDIT_TOOLS_LIVE_NETWORK: 'true' })).toBe(false);
+    for (const value of ['0', 'false', 'FALSE', ' off ', 'no', 'deny', 'maybe']) {
       expect(isEnvLiveNetworkDisabled({ AUDIT_TOOLS_LIVE_NETWORK: value })).toBe(true);
     }
   });

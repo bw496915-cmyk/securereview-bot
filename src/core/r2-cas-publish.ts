@@ -1,4 +1,8 @@
-import { parseRetryAfterMs, UpstreamRateLimitError } from './api-rate-limit.ts';
+import {
+  isEnvLiveNetworkDisabled,
+  parseRetryAfterMs,
+  UpstreamRateLimitError,
+} from './api-rate-limit.ts';
 import { buildRemoteTlsFetchOptions, requireRemoteHttpUrl } from './remote-url.ts';
 
 export interface CasHeaderOptions {
@@ -52,8 +56,14 @@ export async function publishTarGzCas(options: {
   ifMatch?: string;
   writeId?: string;
   timeoutMs?: number;
+  env?: Readonly<Record<string, string | undefined>>;
 }): Promise<CasPublishResult> {
-  const env = process.env;
+  const env = options.env ?? process.env;
+  if (isEnvLiveNetworkDisabled(env)) {
+    throw new Error(
+      '[PAUSED] R2 CAS upload is disabled by default. Set AUDIT_TOOLS_LIVE_NETWORK=1 to opt in.',
+    );
+  }
   const accessKeyId = (env.R2_ACCESS_KEY_ID ?? env.AWS_ACCESS_KEY_ID ?? '').trim();
   const secretAccessKey = (env.R2_SECRET_ACCESS_KEY ?? env.AWS_SECRET_ACCESS_KEY ?? '').trim();
   const endpoint = (env.R2_ENDPOINT ?? env.S3_ENDPOINT ?? '').trim();

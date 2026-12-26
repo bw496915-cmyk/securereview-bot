@@ -109,6 +109,7 @@ export async function runMcpCli(
   const err = io.err ?? ((line: string) => console.error(line));
   const env = io.env;
   const clientOptions: McpClientOptions = {
+    env,
     fetch: io.fetch,
     timeoutMs: io.timeoutMs,
   };

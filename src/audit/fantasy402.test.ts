@@ -21,6 +21,7 @@ import {
   type Fantasy402PeerContext,
   fetchFantasy402Bundle,
   inspectFantasy402BridgeHealth,
+  isFantasy402Host,
   loadFantasy402Bundle,
   loadFantasy402ManualExports,
   resolveFantasy402BridgeSource,
@@ -379,7 +380,11 @@ describe('fantasy402 domain & cross-domain analysis', () => {
 
     const fetched = await fetchFantasy402Bundle({
       baseUrl: 'https://bridge.example.test/',
-      env: { CF_ACCESS_CLIENT_ID: 'cid-123', CF_ACCESS_CLIENT_SECRET: 'secret-xyz' },
+      env: {
+        CF_ACCESS_CLIENT_ID: 'cid-123',
+        CF_ACCESS_CLIENT_SECRET: 'secret-xyz',
+        FANTASY402_ALLOW_LIVE: '1',
+      },
       fetch: fakeFetch,
     });
     expect(fetched.liveWagers).not.toBeNull();
@@ -419,7 +424,7 @@ describe('fantasy402 domain & cross-domain analysis', () => {
     }) as unknown as typeof fetch;
     await fetchFantasy402Bundle({
       baseUrl: 'https://bridge.example.test',
-      env: { FANTASY402_BRIDGE_SOURCE: 'auto' },
+      env: { FANTASY402_BRIDGE_SOURCE: 'auto', FANTASY402_ALLOW_LIVE: '1' },
       fetch: autoFetch,
     });
     expect(autoUrls).toContain('https://bridge.example.test/api/live-wagers?source=auto');
@@ -433,6 +438,7 @@ describe('fantasy402 domain & cross-domain analysis', () => {
       await fetchFantasy402Bundle({
         fetch: rateLimitFetch,
         baseUrl: 'https://bridge.example.test',
+        env: { FANTASY402_ALLOW_LIVE: '1' },
       });
       throw new Error('expected UpstreamRateLimitError');
     } catch (err) {
@@ -452,7 +458,11 @@ describe('fantasy402 domain & cross-domain analysis', () => {
       );
     }) as unknown as typeof fetch;
     await expect(
-      fetchFantasy402Bundle({ fetch: redirectFetch, baseUrl: 'https://bridge.example.test' }),
+      fetchFantasy402Bundle({
+        fetch: redirectFetch,
+        baseUrl: 'https://bridge.example.test',
+        env: { FANTASY402_ALLOW_LIVE: '1' },
+      }),
     ).rejects.toThrow(/HTTP 302, redirect\/Access login response/);
     expect(redirectInits.every((r) => r === 'manual')).toBe(true);
 
@@ -482,6 +492,7 @@ describe('fantasy402 domain & cross-domain analysis', () => {
     const v1Bundle = await fetchFantasy402Bundle({
       fetch: v1Fetch,
       baseUrl: 'https://bridge.example.test',
+      env: { FANTASY402_ALLOW_LIVE: '1' },
     });
     expect(v1Bundle.liveBets?.from).toBe(
       'https://bridge.example.test/api/v1/live-bets?source=file',
@@ -513,6 +524,7 @@ describe('fantasy402 domain & cross-domain analysis', () => {
     const strippedBundle = await fetchFantasy402Bundle({
       fetch: strippedFetch,
       baseUrl: 'https://bridge.example.test',
+      env: { FANTASY402_ALLOW_LIVE: '1' },
     });
     expect(strippedBundle.liveBets?.from).toBe(
       'https://bridge.example.test/api/v1/live-bets?source=file',
@@ -529,7 +541,11 @@ describe('fantasy402 domain & cross-domain analysis', () => {
         }),
       )) as unknown as typeof fetch;
     await expect(
-      fetchFantasy402Bundle({ fetch: accessRedirectFetch, baseUrl: 'https://bridge.example.test' }),
+      fetchFantasy402Bundle({
+        fetch: accessRedirectFetch,
+        baseUrl: 'https://bridge.example.test',
+        env: { FANTASY402_ALLOW_LIVE: '1' },
+      }),
     ).rejects.toThrow(/HTTP 302, redirect\/Access login response/);
 
     expect(inspectFantasy402BridgeHealth(bundle)).toEqual({
@@ -574,7 +590,11 @@ describe('fantasy402 domain & cross-domain analysis', () => {
         }),
       )) as unknown as typeof fetch;
     await expect(
-      fetchFantasy402Bundle({ fetch: htmlFetch, baseUrl: 'https://bridge.example.test' }),
+      fetchFantasy402Bundle({
+        fetch: htmlFetch,
+        baseUrl: 'https://bridge.example.test',
+        env: { FANTASY402_ALLOW_LIVE: '1' },
+      }),
     ).rejects.toThrow(/HTML\/Access login response/);
 
     const failFetch = (() =>
@@ -585,7 +605,11 @@ describe('fantasy402 domain & cross-domain analysis', () => {
         }),
       )) as unknown as typeof fetch;
     await expect(
-      fetchFantasy402Bundle({ fetch: failFetch, baseUrl: 'https://bridge.example.test' }),
+      fetchFantasy402Bundle({
+        fetch: failFetch,
+        baseUrl: 'https://bridge.example.test',
+        env: { FANTASY402_ALLOW_LIVE: '1' },
+      }),
     ).rejects.toThrow(/token expired/);
   });
 
@@ -620,6 +644,7 @@ describe('fantasy402 domain & cross-domain analysis', () => {
     try {
       await fetchFantasy402Bundle({
         baseUrl: 'https://bridge.example.test',
+        env: { FANTASY402_ALLOW_LIVE: '1' },
         fetch: fakeFetch,
       });
       throw new Error('Expected UpstreamRateLimitError');
@@ -692,5 +717,61 @@ describe('fantasy402 domain & cross-domain analysis', () => {
     ) as { loadedFiles: { deletedWagers: string }; deletedWagers: { postStartDeleted: number } };
     expect(written.loadedFiles.deletedWagers).toBe('deleted-wagers-2026-12-24.json');
     expect(written.deletedWagers.postStartDeleted).toBe(1);
+  });
+
+  test('fetchFantasy402Bundle fails closed with [PAUSED] by default without calling fetch', async () => {
+    let called = false;
+    const fakeFetch = (() => {
+      called = true;
+      return Promise.resolve(new Response('{}'));
+    }) as unknown as typeof fetch;
+    await expect(
+      fetchFantasy402Bundle({
+        baseUrl: 'https://bridge.example.test',
+        env: {},
+        fetch: fakeFetch,
+      }),
+    ).rejects.toThrow(/\[PAUSED\] fetchFantasy402Bundle/);
+    expect(called).toBe(false);
+  });
+
+  test('isFantasy402Host matches Fantasy402 domains and bridge origins only', () => {
+    expect(isFantasy402Host('fantasy402.com', {})).toBe(true);
+    expect(isFantasy402Host('sub.fantasy402.com', {})).toBe(true);
+    expect(
+      isFantasy402Host('https://fantasy402.com/cloud/api/System/authenticateCustomer', {}),
+    ).toBe(true);
+    expect(isFantasy402Host('fantasy402.net', {})).toBe(true);
+    expect(isFantasy402Host('www.fantasy402.net', {})).toBe(true);
+    expect(isFantasy402Host('https://fantasy402.net/manager', {})).toBe(true);
+    expect(
+      isFantasy402Host('dashboard.bookdeskops.com', {
+        FANTASY402_BRIDGE_URL: 'https://bridge.custom.test',
+      }),
+    ).toBe(true);
+    for (const bridgeHost of [
+      'ticker.bookdeskops.com',
+      'feeds.bookdeskops.com',
+      'desk.bookdeskops.com',
+      'desk-ws.bookdeskops.com',
+      'portal.bookdeskops.com',
+      'ads.bookdeskops.com',
+      'terminal.factory-wager.com',
+    ]) {
+      expect(isFantasy402Host(bridgeHost, {})).toBe(true);
+    }
+    expect(
+      isFantasy402Host('bridge.custom.test', {
+        FANTASY402_BRIDGE_URL: 'https://bridge.custom.test',
+      }),
+    ).toBe(true);
+    expect(isFantasy402Host('plive.sportswidgets.pro', {})).toBe(false);
+    expect(isFantasy402Host('ppm.sportswidgets.pro', {})).toBe(false);
+    expect(isFantasy402Host('bookdeskops.com', {})).toBe(true);
+    expect(isFantasy402Host('www.bookdeskops.com', {})).toBe(true);
+    expect(isFantasy402Host('mcp.bookdeskops.com', {})).toBe(true);
+    expect(isFantasy402Host('mcp-portal.bookdeskops.com', {})).toBe(true);
+    expect(isFantasy402Host('api.bookdeskops.com', {})).toBe(true);
+    expect(isFantasy402Host('', {})).toBe(false);
   });
 });

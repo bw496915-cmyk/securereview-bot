@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -12,6 +12,21 @@ import { formatInfraConnectionAudit } from './format-fantasy402.ts';
 import { handleMcpCommandAsync, mcpStatusResponse } from './mcp-commands.ts';
 import { applyFantasy402Report } from './store.ts';
 import { createMiniAppFetchHandler } from './webapp.ts';
+
+let prevLiveNetEnv: string | undefined;
+let prevF402AllowEnv: string | undefined;
+beforeAll(() => {
+  prevLiveNetEnv = process.env.AUDIT_TOOLS_LIVE_NETWORK;
+  prevF402AllowEnv = process.env.FANTASY402_ALLOW_LIVE;
+  process.env.AUDIT_TOOLS_LIVE_NETWORK = '1';
+  process.env.FANTASY402_ALLOW_LIVE = '1';
+});
+afterAll(() => {
+  if (prevLiveNetEnv === undefined) delete process.env.AUDIT_TOOLS_LIVE_NETWORK;
+  else process.env.AUDIT_TOOLS_LIVE_NETWORK = prevLiveNetEnv;
+  if (prevF402AllowEnv === undefined) delete process.env.FANTASY402_ALLOW_LIVE;
+  else process.env.FANTASY402_ALLOW_LIVE = prevF402AllowEnv;
+});
 
 function mcpToolFetch(resultPayload: unknown): typeof fetch {
   return ((_input: string | URL | Request, init?: RequestInit): Promise<Response> => {
@@ -47,6 +62,8 @@ describe('R2 SLA integration and freshness visibility', () => {
     const env = {
       BOOKDESKOPS_CF_ACCESS_CLIENT_ID: 'cid',
       BOOKDESKOPS_CF_ACCESS_CLIENT_SECRET: 'sec',
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
+      FANTASY402_ALLOW_LIVE: '1',
     };
     const card = await handleMcpCommandAsync('f402 freshness', {}, { env, fetch: fakeFetch });
     expect(card.text).toContain('Non-fresh / missing keys (3)');
@@ -94,7 +111,7 @@ describe('R2 SLA integration and freshness visibility', () => {
     const dir = await mkdtemp(join(tmpdir(), 'r2-audit-test-'));
     try {
       const report = await runCloudflareConnectionAudit({
-        env: {},
+        env: { AUDIT_TOOLS_LIVE_NETWORK: '1', FANTASY402_ALLOW_LIVE: '1' },
         targets: [],
         inventory: null,
         r2Freshness: slaFixture,
@@ -118,7 +135,7 @@ describe('R2 SLA integration and freshness visibility', () => {
         {},
         {
           store,
-          env: {},
+          env: { AUDIT_TOOLS_LIVE_NETWORK: '1', FANTASY402_ALLOW_LIVE: '1' },
           r2Freshness: null,
           auditTargets: [],
           auditInventoryPath: join(dir, 'no-cache-2.json'),
@@ -138,6 +155,8 @@ describe('R2 SLA integration and freshness visibility', () => {
       const env = {
         BOOKDESKOPS_CF_ACCESS_CLIENT_ID: 'cid',
         BOOKDESKOPS_CF_ACCESS_CLIENT_SECRET: 'sec',
+        AUDIT_TOOLS_LIVE_NETWORK: '1',
+        FANTASY402_ALLOW_LIVE: '1',
       };
       const report = await runCloudflareConnectionAudit({
         env,

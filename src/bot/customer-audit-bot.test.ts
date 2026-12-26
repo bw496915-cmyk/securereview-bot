@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -21,6 +21,20 @@ import {
 import { createMiniAppFetchHandler } from './webapp.ts';
 
 const tempDirs: string[] = [];
+let prevLiveNetEnv: string | undefined;
+let prevF402AllowEnv: string | undefined;
+beforeAll(() => {
+  prevLiveNetEnv = process.env.AUDIT_TOOLS_LIVE_NETWORK;
+  prevF402AllowEnv = process.env.FANTASY402_ALLOW_LIVE;
+  process.env.AUDIT_TOOLS_LIVE_NETWORK = '1';
+  process.env.FANTASY402_ALLOW_LIVE = '1';
+});
+afterAll(() => {
+  if (prevLiveNetEnv === undefined) delete process.env.AUDIT_TOOLS_LIVE_NETWORK;
+  else process.env.AUDIT_TOOLS_LIVE_NETWORK = prevLiveNetEnv;
+  if (prevF402AllowEnv === undefined) delete process.env.FANTASY402_ALLOW_LIVE;
+  else process.env.FANTASY402_ALLOW_LIVE = prevF402AllowEnv;
+});
 
 afterEach(async () => {
   for (const d of tempDirs.splice(0)) {
@@ -515,6 +529,8 @@ describe('customer audit bot, Mini App and MCP integration', () => {
     const env = {
       MCP_BOOKDESKOPS_URL: 'https://mock-bookdeskops.local/mcp',
       MCP_BOOKDESKOPS_TOKEN: 'test-token',
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
+      FANTASY402_ALLOW_LIVE: '1',
     };
 
     const res = await handleMcpCommandAsync(
@@ -598,7 +614,12 @@ describe('customer audit bot, Mini App and MCP integration', () => {
       );
     }) as typeof fetch;
 
-    const env = { MCP_BOOKDESKOPS_URL: 'https://mock-bdo.local/mcp', MCP_BOOKDESKOPS_TOKEN: 'tok' };
+    const env = {
+      MCP_BOOKDESKOPS_URL: 'https://mock-bdo.local/mcp',
+      MCP_BOOKDESKOPS_TOKEN: 'tok',
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
+      FANTASY402_ALLOW_LIVE: '1',
+    };
     const report = await refreshCustomerAuditFromMcp(store, cacheDir, outDir, {
       env,
       fetch: mockFetch,

@@ -12,6 +12,8 @@ import {
 } from './mcp-commands.ts';
 import { createMiniAppFetchHandler } from './webapp.ts';
 
+const LIVE_ENV = { AUDIT_TOOLS_LIVE_NETWORK: '1', FANTASY402_ALLOW_LIVE: '1' };
+
 type JsonRpcRequest = {
   id?: number;
   method: string;
@@ -131,13 +133,13 @@ describe('MCP bot commands', () => {
     const denied = await handleMcpCommandAsync('status', { groupAdmin: false });
     expect(denied.text).toContain('Only Telegram group admins');
 
-    const defaultStatus = await handleMcpCommandAsync('', {}, { env: {} });
+    const defaultStatus = await handleMcpCommandAsync('', {}, { env: LIVE_ENV });
     expect(defaultStatus.text).toContain('MCP Integrations');
 
-    const help = await handleMcpCommandAsync('help', {}, { env: {} });
+    const help = await handleMcpCommandAsync('help', {}, { env: LIVE_ENV });
     expect(help.text).toContain('/mcp ask');
 
-    const unknown = await handleMcpCommandAsync('badaction arg', {}, { env: {} });
+    const unknown = await handleMcpCommandAsync('badaction arg', {}, { env: LIVE_ENV });
     expect(unknown.text).toContain('Unknown');
     expect(unknown.text).toContain('badaction');
   });
@@ -147,24 +149,24 @@ describe('MCP bot commands', () => {
     const ask = await handleMcpCommandAsync(
       'ask owner/repo how does auth work?',
       {},
-      { env: {}, fetch: fetchImpl },
+      { env: LIVE_ENV, fetch: fetchImpl },
     );
     expect(ask.text).toContain('DeepWiki');
     expect(ask.text).toContain('ask_wiki_question');
 
-    const askMissing = await handleMcpCommandAsync('ask owner/repo', {}, { env: {} });
+    const askMissing = await handleMcpCommandAsync('ask owner/repo', {}, { env: LIVE_ENV });
     expect(askMissing.text).toContain('Usage:');
-    const askEmpty = await handleMcpCommandAsync('ask', {}, { env: {} });
+    const askEmpty = await handleMcpCommandAsync('ask', {}, { env: LIVE_ENV });
     expect(askEmpty.text).toContain('Usage:');
 
-    const askError = await handleMcpCommandAsync('ask bad question', {}, { env: {} });
+    const askError = await handleMcpCommandAsync('ask bad question', {}, { env: LIVE_ENV });
     expect(askError.text).toContain('MCP error');
     expect(askError.text).toContain('Invalid repository name');
 
     const wikiDefault = await handleMcpCommandAsync(
       'wiki owner/repo',
       {},
-      { env: {}, fetch: fetchImpl },
+      { env: LIVE_ENV, fetch: fetchImpl },
     );
     expect(wikiDefault.text).toContain('structure');
     expect(wikiDefault.text).toContain('read_wiki_structure');
@@ -172,24 +174,24 @@ describe('MCP bot commands', () => {
     const wikiContents = await handleMcpCommandAsync(
       'wiki owner/repo CONTENTS',
       {},
-      { env: {}, fetch: fetchImpl },
+      { env: LIVE_ENV, fetch: fetchImpl },
     );
     expect(wikiContents.text).toContain('contents');
     expect(wikiContents.text).toContain('read_wiki_contents');
 
-    const wikiMissing = await handleMcpCommandAsync('wiki', {}, { env: {} });
+    const wikiMissing = await handleMcpCommandAsync('wiki', {}, { env: LIVE_ENV });
     expect(wikiMissing.text).toContain('Usage:');
-    const wikiBadMode = await handleMcpCommandAsync('wiki owner/repo other', {}, { env: {} });
+    const wikiBadMode = await handleMcpCommandAsync('wiki owner/repo other', {}, { env: LIVE_ENV });
     expect(wikiBadMode.text).toContain('Usage:');
 
-    const wikiError = await handleMcpCommandAsync('wiki bad', {}, { env: {} });
+    const wikiError = await handleMcpCommandAsync('wiki bad', {}, { env: LIVE_ENV });
     expect(wikiError.text).toContain('MCP error');
 
     const askServerError = await handleMcpCommandAsync(
       'ask owner/repo question',
       {},
       {
-        env: {},
+        env: LIVE_ENV,
         fetch: asFetch(() => Promise.resolve(new Response('', { status: 500 }))),
       },
     );
@@ -212,30 +214,34 @@ describe('MCP bot commands', () => {
       },
     });
 
-    const tools = await handleMcpCommandAsync('tools deepwiki', {}, { env: {}, fetch: fetchImpl });
+    const tools = await handleMcpCommandAsync(
+      'tools deepwiki',
+      {},
+      { env: LIVE_ENV, fetch: fetchImpl },
+    );
     expect(tools.text).toContain('MCP tools');
     expect(tools.text).toContain('echo');
     expect(tools.text).toContain('Echo text');
     expect(tools.text).toContain('plain');
 
-    const toolsMissing = await handleMcpCommandAsync('tools', {}, { env: {} });
+    const toolsMissing = await handleMcpCommandAsync('tools', {}, { env: LIVE_ENV });
     expect(toolsMissing.text).toContain('Usage:');
 
-    const toolsUnknown = await handleMcpCommandAsync('tools nope', {}, { env: {} });
+    const toolsUnknown = await handleMcpCommandAsync('tools nope', {}, { env: LIVE_ENV });
     expect(toolsUnknown.text).toContain('Unknown MCP server');
     expect(toolsUnknown.text).toContain('deepwiki');
 
     const toolsUnavailable = await handleMcpCommandAsync(
       'tools deepwiki',
       {},
-      { env: {}, fetch: asFetch(() => Promise.resolve(new Response('', { status: 500 }))) },
+      { env: LIVE_ENV, fetch: asFetch(() => Promise.resolve(new Response('', { status: 500 }))) },
     );
     expect(toolsUnavailable.text).toContain('MCP error');
 
     const call = await handleMcpCommandAsync(
       'call deepwiki echo {"a":1}',
       {},
-      { env: {}, fetch: fetchImpl },
+      { env: LIVE_ENV, fetch: fetchImpl },
     );
     expect(call.text).toContain('MCP deepwiki');
     expect(call.text).toContain('called:echo');
@@ -243,26 +249,34 @@ describe('MCP bot commands', () => {
     const callDefaultArgs = await handleMcpCommandAsync(
       'call deepwiki echo',
       {},
-      { env: {}, fetch: fetchImpl },
+      { env: LIVE_ENV, fetch: fetchImpl },
     );
     expect(callDefaultArgs.text).toContain('called:echo');
 
-    const callMissing = await handleMcpCommandAsync('call deepwiki', {}, { env: {} });
+    const callMissing = await handleMcpCommandAsync('call deepwiki', {}, { env: LIVE_ENV });
     expect(callMissing.text).toContain('Usage:');
 
-    const callBadJson = await handleMcpCommandAsync('call deepwiki echo {oops', {}, { env: {} });
+    const callBadJson = await handleMcpCommandAsync(
+      'call deepwiki echo {oops',
+      {},
+      { env: LIVE_ENV },
+    );
     expect(callBadJson.text).toContain('Invalid JSON arguments');
 
-    const callNotObject = await handleMcpCommandAsync('call deepwiki echo []', {}, { env: {} });
+    const callNotObject = await handleMcpCommandAsync(
+      'call deepwiki echo []',
+      {},
+      { env: LIVE_ENV },
+    );
     expect(callNotObject.text).toContain('JSON object');
 
-    const callUnknown = await handleMcpCommandAsync('call nope echo', {}, { env: {} });
+    const callUnknown = await handleMcpCommandAsync('call nope echo', {}, { env: LIVE_ENV });
     expect(callUnknown.text).toContain('Unknown MCP server');
 
     const callToolError = await handleMcpCommandAsync(
       'call deepwiki fail',
       {},
-      { env: {}, fetch: fetchImpl },
+      { env: LIVE_ENV, fetch: fetchImpl },
     );
     expect(callToolError.text).toContain('MCP tool error');
     expect(callToolError.text).toContain('deepwiki/fail');
@@ -271,14 +285,14 @@ describe('MCP bot commands', () => {
     const callEmpty = await handleMcpCommandAsync(
       'call deepwiki empty',
       {},
-      { env: {}, fetch: fetchImpl },
+      { env: LIVE_ENV, fetch: fetchImpl },
     );
     expect(callEmpty.text).toContain('MCP deepwiki');
 
     const callError = await handleMcpCommandAsync(
       'call deepwiki echo',
       {},
-      { env: {}, fetch: asFetch(() => Promise.resolve(new Response('', { status: 500 }))) },
+      { env: LIVE_ENV, fetch: asFetch(() => Promise.resolve(new Response('', { status: 500 }))) },
     );
     expect(callError.text).toContain('MCP error');
   });
@@ -297,23 +311,25 @@ describe('MCP bot commands', () => {
     const docs = await handleMcpCommandAsync(
       'docs access tokens',
       {},
-      { env: {}, fetch: docsFetch },
+      { env: LIVE_ENV, fetch: docsFetch },
     );
     expect(docs.text).toContain('Cloudflare Docs MCP');
     expect(docs.text).toContain('CF-Access-Client-Id');
 
-    const docsEmpty = await handleMcpCommandAsync('docs', {}, { env: {} });
+    const docsEmpty = await handleMcpCommandAsync('docs', {}, { env: LIVE_ENV });
     expect(docsEmpty.text).toContain('Usage:');
     const docsFail = await handleMcpCommandAsync(
       'docs access',
       {},
-      { env: {}, fetch: asFetch(() => Promise.resolve(new Response('', { status: 500 }))) },
+      { env: LIVE_ENV, fetch: asFetch(() => Promise.resolve(new Response('', { status: 500 }))) },
     );
     expect(docsFail.text).toContain('MCP error');
 
     const env = {
       BOOKDESKOPS_CF_ACCESS_CLIENT_ID: 'cid',
       BOOKDESKOPS_CF_ACCESS_CLIENT_SECRET: 'sec',
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
+      FANTASY402_ALLOW_LIVE: '1',
     };
     const texts: Record<string, string> = {
       f402_pending_summary: JSON.stringify({
@@ -475,7 +491,7 @@ describe('MCP bot commands', () => {
       'audit',
       {},
       {
-        env: {},
+        env: LIVE_ENV,
         auditInventory: inventory,
         auditTargets: [{ host: 'dashboard.example.test' }],
         auditDnsLookup: () => Promise.resolve([{}]),
@@ -494,7 +510,7 @@ describe('MCP bot commands', () => {
       'audit',
       {},
       {
-        env: {},
+        env: LIVE_ENV,
         auditInventory: null,
         r2Freshness: null,
         auditTargets: {
@@ -543,6 +559,7 @@ describe('Mini App MCP endpoints', () => {
       runAuditAndReload: () => Promise.resolve(),
       mcpEnv: {
         MCP_SERVERS: JSON.stringify([{ id: 'broken' }]),
+        AUDIT_TOOLS_LIVE_NETWORK: '1',
       },
       mcpFetch: fetchImpl,
       mcpTimeoutMs: 2000,
@@ -650,6 +667,8 @@ describe('Mini App MCP endpoints', () => {
       SPORTSDESK_CF_ACCESS_CLIENT_ID: 'cid',
       SPORTSDESK_CF_ACCESS_CLIENT_SECRET: 'sec',
       CLOUDFLARE_API_TOKEN: 'cf-tok',
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
+      FANTASY402_ALLOW_LIVE: '1',
     };
     const rpcFetch = makeRpcFetch({
       tools: [

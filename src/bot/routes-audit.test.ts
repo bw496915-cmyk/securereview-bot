@@ -528,6 +528,7 @@ describe('webapp.ts Bun.serve routing audit checklist (test.extend)', () => {
             MANAGER_TOOLS_SESSION_FILE: sessionFile,
             GSBUILDER_MT_USERNAME: 'ppmuser',
             GSBUILDER_MT_PASSWORD: 'pw$#never-leak',
+            AUDIT_TOOLS_LIVE_NETWORK: '1',
           },
           mcpFetch: (() =>
             Promise.resolve(new Response('', { status: 403 }))) as unknown as typeof fetch,

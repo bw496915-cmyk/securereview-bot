@@ -3,6 +3,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+const LIVE_ENV = { AUDIT_TOOLS_LIVE_NETWORK: '1', FANTASY402_ALLOW_LIVE: '1' };
+
+import { publishTarGzCas } from '../core/r2-cas-publish.ts';
 import { readTlsServerName } from '../core/remote-url.ts';
 import { runMcpCli } from './cli.ts';
 import {
@@ -36,6 +39,12 @@ import {
   saveCachedCloudflareInventory,
   summarizeConnectionAudit,
 } from './cloudflare-audit.ts';
+import {
+  checkManagerToolsSession,
+  fetchManagerToolsJson,
+  probeManagerToolsSession,
+  signInManagerTools,
+} from './manager-tools-session.ts';
 import { findMcpServer, mcpStatusView, resolveMcpServers } from './registry.ts';
 
 type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
@@ -184,6 +193,8 @@ function fixtureInventory(): CloudflareInventory {
 describe('MCP registry Cloudflare Access & header env auth', () => {
   test('resolves BookDeskOps MCP via CF Access service token headers, bearer token or partial state', () => {
     const cfEnv = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
+      FANTASY402_ALLOW_LIVE: '1',
       BOOKDESKOPS_CF_ACCESS_CLIENT_ID: 'cid',
       BOOKDESKOPS_CF_ACCESS_CLIENT_SECRET: 'sec',
     };
@@ -254,7 +265,7 @@ describe('MCP registry Cloudflare Access & header env auth', () => {
         }),
       ),
     );
-    const probe = await probeMcpServer(server, { fetch: loginFetch });
+    const probe = await probeMcpServer(server, { fetch: loginFetch, env: LIVE_ENV });
     expect(probe.ok).toBe(false);
     expect(probe.status).toBe('needs_token');
     expect(probe.error).toContain('Cloudflare Access');
@@ -286,7 +297,7 @@ describe('MCP registry Cloudflare Access & header env auth', () => {
         }),
       ),
     );
-    await expect(listMcpTools(server, { fetch: cfAccessFetch })).rejects.toThrow(
+    await expect(listMcpTools(server, { fetch: cfAccessFetch, env: LIVE_ENV })).rejects.toThrow(
       'blocked by Cloudflare Access',
     );
     const oauthFetch = asFetch(() =>
@@ -297,7 +308,7 @@ describe('MCP registry Cloudflare Access & header env auth', () => {
         }),
       ),
     );
-    await expect(listMcpTools(server, { fetch: oauthFetch })).rejects.toThrow(
+    await expect(listMcpTools(server, { fetch: oauthFetch, env: LIVE_ENV })).rejects.toThrow(
       'OAuth/Bearer required',
     );
   });
@@ -335,7 +346,7 @@ describe('Cloudflare Docs MCP & connection audit', () => {
         ),
       );
     });
-    const chunks = await searchCloudflareDocs('access tokens', { fetch: fakeFetch });
+    const chunks = await searchCloudflareDocs('access tokens', { fetch: fakeFetch, env: LIVE_ENV });
     expect(chunks).toHaveLength(2);
     expect(chunks[0]?.url).toBe('https://developers.cloudflare.com/a/');
   });
@@ -365,11 +376,11 @@ describe('Cloudflare Docs MCP & connection audit', () => {
         );
       });
 
-    await expect(searchCloudflareDocs('   ', { env: {} })).rejects.toThrow(
+    await expect(searchCloudflareDocs('   ', { env: LIVE_ENV })).rejects.toThrow(
       'Provide a search query',
     );
     await expect(
-      searchCloudflareDocs('docs', { env: {}, fetch: mcpTextFetch('denied', true) }),
+      searchCloudflareDocs('docs', { env: LIVE_ENV, fetch: mcpTextFetch('denied', true) }),
     ).rejects.toThrow('Cloudflare Docs search failed: denied');
 
     const rawArray = JSON.stringify([
@@ -378,7 +389,7 @@ describe('Cloudflare Docs MCP & connection audit', () => {
       42,
     ]);
     const jsonChunks = await searchCloudflareDocs('docs', {
-      env: {},
+      env: LIVE_ENV,
       fetch: mcpTextFetch(rawArray),
     });
     expect(jsonChunks).toHaveLength(2);
@@ -389,12 +400,14 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     });
 
     const plainChunks = await searchCloudflareDocs('docs', {
-      env: {},
+      env: LIVE_ENV,
       fetch: mcpTextFetch('plain docs answer'),
     });
     expect(plainChunks).toEqual([{ url: '', title: 'Cloudflare Docs', text: 'plain docs answer' }]);
 
     const env = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
+      FANTASY402_ALLOW_LIVE: '1',
       BOOKDESKOPS_CF_ACCESS_CLIENT_ID: 'cid',
       BOOKDESKOPS_CF_ACCESS_CLIENT_SECRET: 'sec',
     };
@@ -565,25 +578,35 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     });
     try {
       const base = `http://127.0.0.1:${srv.port}`;
-      const ok = await probeConnectionHost({ host: '127.0.0.1', url: base + '/ok' });
+      const ok = await probeConnectionHost(
+        { host: '127.0.0.1', url: base + '/ok' },
+        { env: LIVE_ENV },
+      );
       expect(ok.dnsOk).toBe(true);
       expect(ok.httpStatus).toBe(200);
       expect(ok.cfAccess).toBe(false);
 
-      const login = await probeConnectionHost({ host: '127.0.0.1', url: base + '/login' });
+      const login = await probeConnectionHost(
+        { host: '127.0.0.1', url: base + '/login' },
+        { env: LIVE_ENV },
+      );
       expect(login.cfAccess).toBe(true);
       expect(login.httpStatus).toBe(302);
 
-      const oauth = await probeConnectionHost({ host: '127.0.0.1', url: base + '/oauth' });
+      const oauth = await probeConnectionHost(
+        { host: '127.0.0.1', url: base + '/oauth' },
+        { env: LIVE_ENV },
+      );
       expect(oauth.authChallenge).toBe(true);
       expect(oauth.httpStatus).toBe(401);
     } finally {
       await srv.stop(true);
     }
 
-    const nx = await probeConnectionHost({
-      host: `nxdomain-${Date.now()}.invalid`,
-    });
+    const nx = await probeConnectionHost(
+      { host: `nxdomain-${Date.now()}.invalid` },
+      { env: LIVE_ENV },
+    );
     expect(nx.dnsOk).toBe(false);
   });
 
@@ -638,6 +661,7 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     });
 
     const inv = await fetchCloudflareInventoryViaRest({
+      env: LIVE_ENV,
       token: 'cf-token',
       accountId: 'acc1',
       fetch: restFetch,
@@ -672,13 +696,13 @@ describe('Cloudflare Docs MCP & connection audit', () => {
       return Promise.resolve(Response.json({ jsonrpc: '2.0', id: body.id, result }));
     });
     const viaMcp = await fetchCloudflareInventoryViaMcp({
-      env: { CLOUDFLARE_API_TOKEN: 'cf-token' },
+      env: { CLOUDFLARE_API_TOKEN: 'cf-token', AUDIT_TOOLS_LIVE_NETWORK: '1' },
       fetch: mcpFetch,
     });
     expect(viaMcp?.zones[0]?.name).toBe('bookdeskops.com');
     expect(mcpServerNames.length).toBeGreaterThan(0);
     expect(mcpServerNames.every((n) => n === 'mcp.cloudflare.com')).toBe(true);
-    expect(await fetchCloudflareInventoryViaMcp({ env: {} })).toBeNull();
+    expect(await fetchCloudflareInventoryViaMcp({ env: LIVE_ENV })).toBeNull();
   });
 
   test('runCloudflareConnectionAudit works from cached inventory with explicit target overrides', async () => {
@@ -691,7 +715,7 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     expect(await loadCachedCloudflareInventory(join(dir, 'missing.json'))).toBeNull();
 
     const report = await runCloudflareConnectionAudit({
-      env: {},
+      env: LIVE_ENV,
       targets: [],
       cachedInventoryPath: cachePath,
     });
@@ -792,7 +816,7 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     });
     const mcpProbe = await probeConnectionHost(
       { host: 'mcp.example.test', url: 'https://mcp.example.test/mcp' },
-      { fetch: okFetch, dnsLookup: () => Promise.resolve([{}]) },
+      { fetch: okFetch, dnsLookup: () => Promise.resolve([{}]), env: LIVE_ENV },
     );
     expect(posted).toBe(true);
     expect(mcpProbe.httpStatus).toBe(200);
@@ -800,7 +824,7 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     const throwFetch = asFetch(() => Promise.reject(new Error('socket hang up')));
     const failedProbe = await probeConnectionHost(
       { host: 'fail.example.test' },
-      { fetch: throwFetch, dnsLookup: () => Promise.resolve([{}]) },
+      { fetch: throwFetch, dnsLookup: () => Promise.resolve([{}]), env: LIVE_ENV },
     );
     expect(failedProbe.httpStatus).toBeNull();
     expect(failedProbe.error).toBe('socket hang up');
@@ -810,9 +834,36 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     const stringThrowFetch = asFetch(() => Promise.reject(nonErrorReason));
     const stringFailedProbe = await probeConnectionHost(
       { host: 'fail2.example.test' },
-      { fetch: stringThrowFetch, dnsLookup: () => Promise.resolve([{}]) },
+      { fetch: stringThrowFetch, dnsLookup: () => Promise.resolve([{}]), env: LIVE_ENV },
     );
     expect(stringFailedProbe.error).toBe('plain-fetch-failure');
+
+    let dnsCalled = false;
+    let fetchCalled = false;
+    const guardDns = () => {
+      dnsCalled = true;
+      return Promise.resolve([{}]);
+    };
+    const guardFetch = asFetch(() => {
+      fetchCalled = true;
+      return Promise.resolve(Response.json({ ok: true }));
+    });
+    for (const pausedHost of [
+      'fantasy402.com',
+      'fantasy402.net',
+      'dashboard.bookdeskops.com',
+      'ticker.bookdeskops.com',
+      'terminal.factory-wager.com',
+    ]) {
+      const pausedProbe = await probeConnectionHost(
+        { host: pausedHost },
+        { env: { AUDIT_TOOLS_LIVE_NETWORK: '1' }, dnsLookup: guardDns, fetch: guardFetch },
+      );
+      expect(pausedProbe.error).toContain('[PAUSED]');
+      expect(pausedProbe.httpStatus).toBeNull();
+    }
+    expect(dnsCalled).toBe(false);
+    expect(fetchCalled).toBe(false);
   });
 
   test('covers Cloudflare REST/MCP edge cases and inventory cache failures', async () => {
@@ -878,6 +929,7 @@ describe('Cloudflare Docs MCP & connection audit', () => {
       return Promise.resolve(Response.json({ success: true, result }));
     });
     const sparse = await fetchCloudflareInventoryViaRest({
+      env: LIVE_ENV,
       token: 'tok',
       accountId: 'acc',
       fetch: sparseFetch,
@@ -889,7 +941,12 @@ describe('Cloudflare Docs MCP & connection audit', () => {
 
     const failedRest = asFetch(() => Promise.resolve(new Response('{}', { status: 500 })));
     await expect(
-      fetchCloudflareInventoryViaRest({ token: 'tok', accountId: 'acc', fetch: failedRest }),
+      fetchCloudflareInventoryViaRest({
+        token: 'tok',
+        accountId: 'acc',
+        fetch: failedRest,
+        env: LIVE_ENV,
+      }),
     ).rejects.toThrow('Cloudflare API /zones failed (HTTP 500)');
 
     let dnsCalls = 0;
@@ -914,7 +971,12 @@ describe('Cloudflare Docs MCP & connection audit', () => {
       return Promise.resolve(Response.json({ success: true, result: [] }));
     });
     await expect(
-      fetchCloudflareInventoryViaRest({ token: 'tok', accountId: 'acc', fetch: rateLimitedRest }),
+      fetchCloudflareInventoryViaRest({
+        token: 'tok',
+        accountId: 'acc',
+        fetch: rateLimitedRest,
+        env: LIVE_ENV,
+      }),
     ).rejects.toThrow(/HTTP 429.*Retry-After: 12s/);
     expect(dnsCalls).toBe(0);
 
@@ -942,7 +1004,12 @@ describe('Cloudflare Docs MCP & connection audit', () => {
       return Promise.resolve(Response.json({ success: true, result: [] }));
     });
     await expect(
-      fetchCloudflareInventoryViaRest({ token: 'tok', accountId: 'acc', fetch: cfAbortFetch }),
+      fetchCloudflareInventoryViaRest({
+        token: 'tok',
+        accountId: 'acc',
+        fetch: cfAbortFetch,
+        env: LIVE_ENV,
+      }),
     ).rejects.toThrow(/HTTP 429.*Retry-After: 15s/);
     expect(cfSiblingSignals.length).toBeGreaterThanOrEqual(3);
     expect(cfSiblingSignals.every((s) => s.aborted)).toBe(true);
@@ -996,7 +1063,11 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     });
     const mcpCache = join(dir, 'mcp-cache.json');
     const viaMcp = await runCloudflareConnectionAudit({
-      env: { CLOUDFLARE_API_TOKEN: 'cf-token', CLOUDFLARE_ACCOUNT_ID: 'acc1' },
+      env: {
+        CLOUDFLARE_API_TOKEN: 'cf-token',
+        CLOUDFLARE_ACCOUNT_ID: 'acc1',
+        AUDIT_TOOLS_LIVE_NETWORK: '1',
+      },
       fetch: mcpInventoryFetch,
       targets: [],
       cachedInventoryPath: mcpCache,
@@ -1034,7 +1105,11 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     });
     const restCache = join(dir, 'rest-cache.json');
     const viaRest = await runCloudflareConnectionAudit({
-      env: { CLOUDFLARE_API_TOKEN: 'cf-token', CLOUDFLARE_ACCOUNT_ID: 'acc1' },
+      env: {
+        CLOUDFLARE_API_TOKEN: 'cf-token',
+        CLOUDFLARE_ACCOUNT_ID: 'acc1',
+        AUDIT_TOOLS_LIVE_NETWORK: '1',
+      },
       fetch: restFetch,
       targets: [],
       cachedInventoryPath: restCache,
@@ -1064,7 +1139,11 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     });
     const failedCache = join(dir, 'missing-cache.json');
     const restFailure = await runCloudflareConnectionAudit({
-      env: { CLOUDFLARE_API_TOKEN: 'cf-token', CLOUDFLARE_ACCOUNT_ID: 'acc1' },
+      env: {
+        CLOUDFLARE_API_TOKEN: 'cf-token',
+        CLOUDFLARE_ACCOUNT_ID: 'acc1',
+        AUDIT_TOOLS_LIVE_NETWORK: '1',
+      },
       fetch: failingRestFetch,
       targets: [],
       cachedInventoryPath: failedCache,
@@ -1075,7 +1154,7 @@ describe('Cloudflare Docs MCP & connection audit', () => {
 
     // Auto-expanded CNAME targets with mocked DNS and probes.
     const expanded = await runCloudflareConnectionAudit({
-      env: {},
+      env: LIVE_ENV,
       inventory: inv,
       fetch: asFetch(() => Promise.resolve(Response.json({ ok: true }))),
       dnsLookup: () => Promise.resolve([]),
@@ -1087,6 +1166,8 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     // R2 auto lookup failure is swallowed and key-only summaries are counted.
     const r2Failure = await runCloudflareConnectionAudit({
       env: {
+        AUDIT_TOOLS_LIVE_NETWORK: '1',
+        FANTASY402_ALLOW_LIVE: '1',
         BOOKDESKOPS_CF_ACCESS_CLIENT_ID: 'cid',
         BOOKDESKOPS_CF_ACCESS_CLIENT_SECRET: 'sec',
       },
@@ -1098,7 +1179,7 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     expect(r2Failure.summary.r2SlaSummary).toBeUndefined();
 
     const keyOnly = await runCloudflareConnectionAudit({
-      env: {},
+      env: LIVE_ENV,
       targets: [],
       inventory: null,
       cachedInventoryPath: failedCache,
@@ -1154,14 +1235,14 @@ describe('Cloudflare Docs MCP & connection audit', () => {
       });
 
     const docsMissing = capture();
-    expect(await runMcpCli(['docs'], { ...docsMissing.io, env: {} })).toBe(1);
+    expect(await runMcpCli(['docs'], { ...docsMissing.io, env: LIVE_ENV })).toBe(1);
     expect(docsMissing.err.join('\n')).toContain('Usage: bun mcp-cli.ts docs <query>');
 
     const docsOk = capture();
     expect(
       await runMcpCli(['docs', 'access', 'tokens'], {
         ...docsOk.io,
-        env: {},
+        env: LIVE_ENV,
         fetch: mcpTextFetch(
           '<result><url>https://developers.cloudflare.com/access/</url><title>Access</title><text>Use CF-Access-Client-Id</text></result>',
         ),
@@ -1174,7 +1255,7 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     expect(
       await runMcpCli(['docs', 'access'], {
         ...docsFail.io,
-        env: {},
+        env: LIVE_ENV,
         fetch: asFetch(() => Promise.resolve(new Response('', { status: 500 }))),
       }),
     ).toBe(1);
@@ -1186,7 +1267,7 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     expect(
       await runMcpCli(['audit', '--json'], {
         ...auditJson.io,
-        env: {},
+        env: LIVE_ENV,
         auditTargets: [],
         auditInventory: null,
         auditInventoryPath: join(dir, 'missing.json'),
@@ -1200,7 +1281,7 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     expect(
       await runMcpCli(['audit'], {
         ...auditText.io,
-        env: {},
+        env: LIVE_ENV,
         auditTargets: [{ host: 'dashboard.example.test' }],
         auditInventory: fixtureInventory(),
         auditInventoryPath: join(dir, 'missing.json'),
@@ -1221,7 +1302,7 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     expect(
       await runMcpCli(['audit'], {
         ...auditFail.io,
-        env: {},
+        env: LIVE_ENV,
         auditInventory: null,
         auditInventoryPath: join(dir, 'missing.json'),
         auditR2Freshness: null,
@@ -1237,6 +1318,8 @@ describe('Cloudflare Docs MCP & connection audit', () => {
 
   test('resolves sportsdesk/cf/portal aliases, retries transient 503, recovers expired 404 session, and wraps CF/Portal/SportsDesk tools', async () => {
     const aliasEnv = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
+      FANTASY402_ALLOW_LIVE: '1',
       SPORTSDESK_CF_ACCESS_CLIENT_ID: 'sd-id',
       SPORTSDESK_CF_ACCESS_CLIENT_SECRET: 'sd-sec',
       CF_API_TOKEN: 'cf-tok',
@@ -1319,7 +1402,7 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     });
 
     const tally = (await getBookdeskOpsGsLiveTally(true, {
-      env: aliasEnv,
+      env: { ...aliasEnv, AUDIT_TOOLS_LIVE_NETWORK: '1', FANTASY402_ALLOW_LIVE: '1' },
       fetch: resilientFetch,
     })) as { ok: boolean; tool: string };
     expect(tally.ok).toBe(true);
@@ -1432,7 +1515,7 @@ describe('Cloudflare Docs MCP & connection audit', () => {
           statusDetail: 'test',
           source: 'custom',
         },
-        { fetch: rateLimitedFetch, retries: 3, retryDelayMs: 1 },
+        { fetch: rateLimitedFetch, retries: 3, retryDelayMs: 1, env: LIVE_ENV },
       );
     } catch (err) {
       caught = err;
@@ -1443,5 +1526,78 @@ describe('Cloudflare Docs MCP & connection audit', () => {
     expect((caught as McpError).message).toContain('Retry-After: 60');
     expect((caught as McpError).message).toContain('not retrying');
     expect(fetchCount).toBe(1);
+  });
+
+  test('all outbound API clients fail closed by default with zero fetch invocations', async () => {
+    let calls = 0;
+    const spyFetch = asFetch(() => {
+      calls += 1;
+      return Promise.reject(new Error('unexpected outbound fetch'));
+    });
+
+    await expect(
+      listMcpTools(
+        {
+          id: 'offline-test',
+          label: 'Offline Test',
+          description: 'Fail-closed regression server',
+          transport: 'http',
+          url: 'https://mcp.example.test/mcp',
+          headers: {},
+          requiresToken: false,
+          tokenEnvs: [],
+          capabilities: [],
+          status: 'ready',
+          statusDetail: 'test',
+          source: 'custom',
+        },
+        { env: {}, fetch: spyFetch },
+      ),
+    ).rejects.toThrow(/AUDIT_TOOLS_LIVE_NETWORK/);
+
+    const signIn = await signInManagerTools('gslive', { env: {}, fetch: spyFetch });
+    expect(signIn.ok).toBe(false);
+    expect(signIn.error).toContain('AUDIT_TOOLS_LIVE_NETWORK');
+
+    const check = await checkManagerToolsSession('gslive', { env: {}, fetch: spyFetch });
+    expect(check.authenticated).toBe(false);
+    expect(check.error).toContain('AUDIT_TOOLS_LIVE_NETWORK');
+
+    const probeMt = await probeManagerToolsSession('gslive', { env: {}, fetch: spyFetch });
+    expect(probeMt.authenticated).toBe(false);
+    expect(probeMt.detail).toContain('AUDIT_TOOLS_LIVE_NETWORK');
+
+    const mtJson = await fetchManagerToolsJson('gslive', '/manager-tools/partnerConfig/', {
+      env: {},
+      fetch: spyFetch,
+    });
+    expect(mtJson.ok).toBe(false);
+    expect(mtJson.error).toContain('AUDIT_TOOLS_LIVE_NETWORK');
+
+    const probeHost = await probeConnectionHost(
+      { host: 'example.com' },
+      { env: {}, fetch: spyFetch, dnsLookup: () => Promise.resolve([{}]) },
+    );
+    expect(probeHost.dnsOk).toBe(false);
+    expect(probeHost.error).toContain('AUDIT_TOOLS_LIVE_NETWORK');
+
+    await expect(
+      fetchCloudflareInventoryViaRest({
+        token: 'tok',
+        accountId: 'acc',
+        env: {},
+        fetch: spyFetch,
+      }),
+    ).rejects.toThrow(/AUDIT_TOOLS_LIVE_NETWORK/);
+
+    await expect(
+      publishTarGzCas({
+        key: 'test/artifact.tar.gz',
+        body: new Uint8Array([1, 2, 3]),
+        env: {},
+      }),
+    ).rejects.toThrow(/AUDIT_TOOLS_LIVE_NETWORK/);
+
+    expect(calls).toBe(0);
   });
 });

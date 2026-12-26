@@ -12,6 +12,7 @@ import {
   type Fantasy402PeerContext,
   fetchFantasy402Bundle,
   inspectFantasy402BridgeHealth,
+  isFantasy402LivePaused,
   saveFantasy402Bundle,
   writeFantasy402Outputs,
 } from './src/audit/fantasy402.ts';
@@ -90,6 +91,7 @@ import {
   defaultConnectionAuditReportPath,
   runCloudflareConnectionAudit,
 } from './src/mcp/cloudflare-audit.ts';
+import { isLiveNetworkAllowed } from './src/tools/live-network-policy.ts';
 
 function parseUnix(raw?: string): number | undefined {
   if (!raw) return undefined;
@@ -480,6 +482,7 @@ async function main(): Promise<void> {
   };
 
   const refreshFantasy402Live = async (opts: { force?: boolean } = {}): Promise<boolean> => {
+    if (!isLiveNetworkAllowed(process.env) || isFantasy402LivePaused(process.env)) return false;
     const nowMs = Date.now();
     const f402CoolUntil = f402Cooldown.snapshot(nowMs).blockedUntilMs || null;
     if (
@@ -547,6 +550,7 @@ async function main(): Promise<void> {
   };
 
   const refreshCustomerAuditLive = async (opts: { force?: boolean } = {}): Promise<boolean> => {
+    if (!isLiveNetworkAllowed(process.env) || isFantasy402LivePaused(process.env)) return false;
     const nowMs = Date.now();
     const caCoolUntil = customerAuditCooldown.snapshot(nowMs).blockedUntilMs || null;
     if (
@@ -588,6 +592,7 @@ async function main(): Promise<void> {
   };
 
   const refreshConnectionAuditLive = async (): Promise<void> => {
+    if (!isLiveNetworkAllowed(process.env)) return;
     if (connectionAuditRunning) return;
     connectionAuditRunning = true;
     try {
@@ -748,7 +753,11 @@ async function main(): Promise<void> {
   const stopTunnelSupervisor = tunnelSupervisor.start(120_000);
   registerShutdown(stopTunnelSupervisor);
 
-  if (f402RefreshMs > 0) {
+  if (
+    f402RefreshMs > 0 &&
+    isLiveNetworkAllowed(process.env) &&
+    !isFantasy402LivePaused(process.env)
+  ) {
     void refreshFantasy402Live().catch((err) => {
       console.error(
         'Initial fantasy402 bridge pull failed:',
@@ -774,9 +783,17 @@ async function main(): Promise<void> {
     registerShutdown(() => {
       f402Job.stop();
     });
+  } else if (f402RefreshMs > 0) {
+    console.log(
+      '[paused] Fantasy402 bridge polling paused (set FANTASY402_ALLOW_LIVE=1 to resume)',
+    );
   }
 
-  if (customerAuditRefreshMs > 0) {
+  if (
+    customerAuditRefreshMs > 0 &&
+    isLiveNetworkAllowed(process.env) &&
+    !isFantasy402LivePaused(process.env)
+  ) {
     void refreshCustomerAuditLive().catch((err) => {
       console.error(
         'Initial customer audit R2 refresh failed (using cached R2 data if present):',
@@ -803,6 +820,10 @@ async function main(): Promise<void> {
     registerShutdown(() => {
       caJob.stop();
     });
+  } else if (customerAuditRefreshMs > 0) {
+    console.log(
+      '[paused] Customer audit R2 refresh paused (set AUDIT_TOOLS_LIVE_NETWORK=1 and FANTASY402_ALLOW_LIVE=1 to resume)',
+    );
   }
 
   if (autoRefreshMs > 0) {
@@ -1094,7 +1115,15 @@ async function main(): Promise<void> {
         return;
       }
       try {
-        await refreshFantasy402Live({ force: true });
+        const refreshed = await refreshFantasy402Live({ force: true });
+        if (!refreshed) {
+          await client.sendMessage(
+            chatId,
+            '⏸ Fantasy402 live refresh is paused (set AUDIT_TOOLS_LIVE_NETWORK=1 and FANTASY402_ALLOW_LIVE=1 to re-enable).',
+            { messageThreadId: meta.messageThreadId },
+          );
+          return;
+        }
         const updated = routeBotMessage(
           '/fantasy402',
           store,
@@ -1124,7 +1153,15 @@ async function main(): Promise<void> {
         return;
       }
       try {
-        await refreshCustomerAuditLive({ force: true });
+        const refreshed = await refreshCustomerAuditLive({ force: true });
+        if (!refreshed) {
+          await client.sendMessage(
+            chatId,
+            '⏸ Customer audit R2 refresh is paused (set AUDIT_TOOLS_LIVE_NETWORK=1 and FANTASY402_ALLOW_LIVE=1 to re-enable).',
+            { messageThreadId: meta.messageThreadId },
+          );
+          return;
+        }
         const updated = routeBotMessage(
           '/customers',
           store,

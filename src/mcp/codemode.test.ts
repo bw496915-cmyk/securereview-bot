@@ -12,6 +12,8 @@ import {
   wrapPortalCodeMode,
 } from './codemode.ts';
 
+const LIVE_ENV = { AUDIT_TOOLS_LIVE_NETWORK: '1', FANTASY402_ALLOW_LIVE: '1' };
+
 function asFetch(
   impl: (input: string | URL | Request, init?: RequestInit) => Promise<Response>,
 ): typeof fetch {
@@ -155,7 +157,7 @@ describe('Code Mode recipe registry, guards, and CLI', () => {
     const overview = await runCodeModeRecipe(
       'audit.overview',
       { includeRules: false },
-      { store, env: {} },
+      { store, env: LIVE_ENV },
     );
     expect(overview.ok).toBe(true);
     expect(overview.target).toBe('audit');
@@ -166,7 +168,7 @@ describe('Code Mode recipe registry, guards, and CLI', () => {
     const domain = await runCodeModeRecipe(
       'domains.breakdown',
       { domain: 'gslive', limit: 2 },
-      { store, env: {} },
+      { store, env: LIVE_ENV },
     );
     expect(domain.ok).toBe(true);
     expect(domain.target).toBe('domains');
@@ -176,13 +178,17 @@ describe('Code Mode recipe registry, guards, and CLI', () => {
     const contract = await runCodeModeRecipe(
       'customer.management_contract',
       {},
-      { store, env: {} },
+      { store, env: LIVE_ENV },
     );
     expect(contract.ok).toBe(true);
     expect(contract.target).toBe('customer');
     expect(contract.data).toBeTruthy();
 
-    const missingProfile = await runCodeModeRecipe('customer.profile', {}, { store, env: {} });
+    const missingProfile = await runCodeModeRecipe(
+      'customer.profile',
+      {},
+      { store, env: LIVE_ENV },
+    );
     expect(missingProfile.ok).toBe(false);
     expect(missingProfile.error).toContain('requires params.playerId or params.name');
     expect(missingProfile.errorCode).toBe('rpc_error');
@@ -190,7 +196,7 @@ describe('Code Mode recipe registry, guards, and CLI', () => {
     const liveDisabled = await runCodeModeRecipe(
       'audit.connection_health',
       { live: true },
-      { store, env: {} },
+      { store, env: LIVE_ENV },
     );
     expect(liveDisabled.ok).toBe(false);
     expect(liveDisabled.error).toContain('live probes are disabled');
@@ -254,6 +260,8 @@ describe('Code Mode recipe registry, guards, and CLI', () => {
       MCP_BOOKDESKOPS_PORTAL_TOKEN: 'portal-tok',
       CLOUDFLARE_API_TOKEN: 'cf-tok',
       CLOUDFLARE_ACCOUNT_ID: 'acct-123',
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
+      FANTASY402_ALLOW_LIVE: '1',
     };
 
     const portalRes = await runCodeModeRecipe(
@@ -288,7 +296,7 @@ describe('Code Mode recipe registry, guards, and CLI', () => {
     const code = await runMcpCli(['codemode', 'list', '--json'], {
       out: (line) => out.push(line),
       err: (line) => err.push(line),
-      env: {},
+      env: LIVE_ENV,
     });
     expect(code).toBe(0);
     expect(err).toEqual([]);
@@ -308,7 +316,7 @@ describe('Code Mode recipe registry, guards, and CLI', () => {
     const auditListCode = await runMcpCli(['codemode', 'list', '--target=audit', '--json'], {
       out: (line) => auditOut.push(line),
       err: (line) => auditErr.push(line),
-      env: {},
+      env: LIVE_ENV,
     });
     expect(auditListCode).toBe(0);
     const auditRecipes = JSON.parse(auditOut.join('\n')) as Array<{
@@ -323,7 +331,7 @@ describe('Code Mode recipe registry, guards, and CLI', () => {
     const failCode = await runMcpCli(['codemode', 'run', 'cf.list_zones'], {
       out: (line) => out2.push(line),
       err: (line) => err2.push(line),
-      env: {},
+      env: LIVE_ENV,
     });
     expect(failCode).toBe(1);
     expect(err2.join('\n').length).toBeGreaterThan(0);

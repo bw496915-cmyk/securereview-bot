@@ -49,6 +49,7 @@ describe('manager-tools automated sign-in & session management', () => {
   test('signInManagerTools persists GSID cookie and ganchrowSessionId without ever storing password', async () => {
     const sessionFile = await makeTempSessionFile();
     const env = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: sessionFile,
       GSLIVE_MT_USERNAME: 'staff-user',
       GSLIVE_MT_PASSWORD: 'super-secret-password-123',
@@ -96,6 +97,7 @@ describe('manager-tools automated sign-in & session management', () => {
   test('fetchManagerToolsJson auto-refreshes once on 401 and retries request with new cookie', async () => {
     const sessionFile = await makeTempSessionFile();
     const env = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: sessionFile,
       GSLIVE_MT_USERNAME: 'staff-user',
       GSLIVE_MT_PASSWORD: 'pw',
@@ -145,6 +147,7 @@ describe('manager-tools automated sign-in & session management', () => {
   test('fetchManagerToolsJson prefers freshly refreshed stored session over stale env cookie', async () => {
     const sessionFile = await makeTempSessionFile();
     const env = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: sessionFile,
       GSLIVE_MT_COOKIE: 'GSID=stale-env-cookie',
       GSLIVE_MT_USERNAME: 'staff-user',
@@ -193,6 +196,7 @@ describe('manager-tools automated sign-in & session management', () => {
   test('fetchManagerToolsJson separates HTTP 403 RBAC from 401 expiry without retrying sign-in', async () => {
     const sessionFile = await makeTempSessionFile();
     const env = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: sessionFile,
       GSLIVE_MT_USERNAME: 'agent-user',
       GSLIVE_MT_PASSWORD: 'pw',
@@ -227,6 +231,7 @@ describe('manager-tools automated sign-in & session management', () => {
   test('fetchManagerToolsJson fails closed on HTTP 429 HTML without retrying or refreshing sign-in', async () => {
     const sessionFile = await makeTempSessionFile();
     const env = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: sessionFile,
       GSLIVE_MT_USERNAME: 'agent-user',
       GSLIVE_MT_PASSWORD: 'pw',
@@ -259,6 +264,7 @@ describe('manager-tools automated sign-in & session management', () => {
   test('probeManagerToolsSession detects HTML login pages as unauthenticated', async () => {
     const sessionFile = await makeTempSessionFile();
     const env = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: sessionFile,
       GSLIVE_MT_COOKIE: 'GSID=expired',
     };
@@ -279,6 +285,7 @@ describe('manager-tools automated sign-in & session management', () => {
   test('concurrent signInManagerTools calls deduplicate into a single HTTP POST', async () => {
     const sessionFile = await makeTempSessionFile();
     const env = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: sessionFile,
       GSLIVE_MT_USERNAME: 'staff-user',
       GSLIVE_MT_PASSWORD: 'pw',
@@ -307,6 +314,7 @@ describe('manager-tools automated sign-in & session management', () => {
   test('captures and rotates x-gsid, x-gs-session, and x-pfeed headers on gsBuilder (ppm)', async () => {
     const sessionFile = await makeTempSessionFile();
     const env = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: sessionFile,
       GSBUILDER_MT_USERNAME: 'staff-user',
       GSBUILDER_MT_PASSWORD: 'pw',
@@ -377,6 +385,7 @@ describe('manager-tools automated sign-in & session management', () => {
   test('accepts JSON payloads labeled text/html by PHP and rejects empty 200 signin bodies', async () => {
     const sessionFile = await makeTempSessionFile();
     const env = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: sessionFile,
       GSLIVE_MT_COOKIE: 'GSID=valid-php-session',
     };
@@ -393,6 +402,7 @@ describe('manager-tools automated sign-in & session management', () => {
     expect(probe.partnerCount).toBe(1);
 
     const emptySigninEnv = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: sessionFile,
       GSBUILDER_MT_USERNAME: 'u',
       GSBUILDER_MT_PASSWORD: 'p',
@@ -413,6 +423,7 @@ describe('manager-tools automated sign-in & session management', () => {
   test('parses live top-level FLAVOR, tickerUrl, agentName role and does not echo x-gsid with cookie', async () => {
     const sessionFile = await makeTempSessionFile();
     const env = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: sessionFile,
       GSLIVE_MT_USERNAME: 'agent-u',
       GSLIVE_MT_PASSWORD: 'p',
@@ -462,6 +473,7 @@ describe('manager-tools automated sign-in & session management', () => {
   test('falls back x-gs-session to ganchrowSessionId matching JsModules requestor', async () => {
     const sessionFile = await makeTempSessionFile();
     const env = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: sessionFile,
       GSLIVE_MT_USERNAME: 'u',
       GSLIVE_MT_PASSWORD: 'p',
@@ -500,6 +512,7 @@ describe('manager-tools automated sign-in & session management', () => {
   test('checkManagerToolsSession posts { checkSession: true } and handles valid & empty 200', async () => {
     const sessionFile = await makeTempSessionFile();
     const env = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: sessionFile,
       GSLIVE_MT_COOKIE: 'GSID=existing-cookie',
     };
@@ -538,6 +551,7 @@ describe('manager-tools automated sign-in & session management', () => {
   test('persists session contract fields (nested permissions, partner, lineSetObfuscated, marketsFilterBySport) and summarizes them', async () => {
     const sessionFile = await makeTempSessionFile();
     const env = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: sessionFile,
       GSLIVE_MT_USERNAME: 'contract-user',
       GSLIVE_MT_PASSWORD: 'pw',
@@ -616,6 +630,7 @@ describe('manager-tools automated sign-in & session management', () => {
   test('fetchManagerToolsJson supports POST JSON body with auth refresh and preserves 403 separation', async () => {
     const sessionFile = await makeTempSessionFile();
     const env = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: sessionFile,
       GSLIVE_MT_COOKIE: 'GSID=stale-post-cookie',
       GSLIVE_MT_USERNAME: 'post-user',
@@ -711,7 +726,7 @@ describe('manager-tools automated sign-in & session management', () => {
       const sessionFile = join(dir, 'mt-sessions.json');
       const corrupt = '{"gslive": {"origin": "https://plive.sportswidgets.pro"';
       await writeFile(sessionFile, corrupt, 'utf8');
-      const env = { MANAGER_TOOLS_SESSION_FILE: sessionFile };
+      const env = { AUDIT_TOOLS_LIVE_NETWORK: '1', MANAGER_TOOLS_SESSION_FILE: sessionFile };
       const { clearStoredManagerToolsSession, readAllStoredManagerToolsSessions } =
         await import('./manager-tools-session.ts');
       await expect(readAllStoredManagerToolsSessions(env)).rejects.toThrow(
@@ -729,6 +744,7 @@ describe('manager-tools automated sign-in & session management', () => {
   test('subsequent fetchManagerToolsJson calls reuse fresh stored session over stale env cookie', async () => {
     const sessionFile = await makeTempSessionFile();
     const env = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: sessionFile,
       GSLIVE_MT_COOKIE: 'GSID=stale-env-v1',
       GSLIVE_MT_USERNAME: 'u',
@@ -783,6 +799,7 @@ describe('manager-tools automated sign-in & session management', () => {
   test('checkManagerToolsSession merges cookies and ignores deleted/Max-Age=0 headers; API calls rotate Set-Cookie and x-gsid', async () => {
     const sessionFile = await makeTempSessionFile();
     const env = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: sessionFile,
       GSLIVE_MT_COOKIE: 'GSID=keep-me',
     };
@@ -835,6 +852,7 @@ describe('manager-tools automated sign-in & session management', () => {
   test('does not silently pair mismatched credential prefixes', async () => {
     const sessionFile = await makeTempSessionFile();
     const env = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: sessionFile,
       GSBUILDER_MT_USERNAME: 'ppm-user',
       MANAGER_TOOLS_PASSWORD: 'shared-password-wrong-pair',
@@ -855,6 +873,7 @@ describe('manager-tools automated sign-in & session management', () => {
   test('surfaces auto sign-in failure diagnostics and enforces failure cooldown unless forced', async () => {
     const sessionFile = await makeTempSessionFile();
     const env = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: sessionFile,
       GSLIVE_MT_COOKIE: 'GSID=expired',
       GSLIVE_MT_USERNAME: 'u',
@@ -905,6 +924,7 @@ describe('manager-tools automated sign-in & session management', () => {
   test('signInManagerTools honors HTTP 429 Retry-After cooldown and skips fetch when aborted', async () => {
     const sessionFile = await makeTempSessionFile();
     const env = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: sessionFile,
       GSLIVE_MT_USERNAME: 'u',
       GSLIVE_MT_PASSWORD: 'p',
@@ -982,6 +1002,7 @@ describe('manager-tools automated sign-in & session management', () => {
   test('RFC 6265 Set-Cookie filtering ignores past Expires, Max-Age=-1, and cross-domain cookies while preserving tokens and case-insensitive rotation', async () => {
     const sessionFile = await makeTempSessionFile();
     const env = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: sessionFile,
       GSLIVE_MT_COOKIE: 'GSID=keep-me',
     };
@@ -1061,6 +1082,7 @@ describe('manager-tools automated sign-in & session management', () => {
   test('signInManagerTools includes safe cookie-name/pwLen diagnostics on empty 200 and strips query on 302', async () => {
     const sessionFile = await makeTempSessionFile();
     const env = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
       MANAGER_TOOLS_SESSION_FILE: sessionFile,
       GSBUILDER_MT_USERNAME: 'ppmuser',
       GSBUILDER_MT_PASSWORD: 's3cr3t$#Password',
@@ -1154,7 +1176,7 @@ describe('manager-tools automated sign-in & session management', () => {
         },
       }),
     );
-    const env = { MANAGER_TOOLS_SESSION_FILE: sessionFile };
+    const env = { AUDIT_TOOLS_LIVE_NETWORK: '1', MANAGER_TOOLS_SESSION_FILE: sessionFile };
     const mockFetch = asFetch((input) => {
       const url = urlOf(input);
       if (url.includes('plive.sportswidgets.pro')) {

@@ -758,4 +758,54 @@ describe('Telegram audit bot & Mini App', () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  test('POST /api/fantasy402/refresh fails closed with 503 when FANTASY402_ALLOW_LIVE is unset', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'audit-f402-paused-route-'));
+    try {
+      const store = await loadAuditBotStore(dir);
+      let refreshCalled = false;
+      const handler = createMiniAppFetchHandler({
+        apiKey: 'test-key',
+        getStore: () => store,
+        getWatchlist: () => [],
+        addWatch: () => Promise.resolve([]),
+        removeWatch: () => Promise.resolve([]),
+        runAuditAndReload: async () => {},
+        refreshFantasy402: () => {
+          refreshCalled = true;
+          return Promise.resolve(true);
+        },
+      });
+      const res = await handler(
+        new Request('http://localhost/api/fantasy402/refresh', {
+          method: 'POST',
+          headers: { 'x-api-key': 'test-key' },
+        }),
+      );
+      expect(res.status).toBe(503);
+      const body = (await res.json()) as { ok: boolean; paused: boolean; refreshed: boolean };
+      expect(body.ok).toBe(false);
+      expect(body.paused).toBe(true);
+      expect(body.refreshed).toBe(false);
+      expect(refreshCalled).toBe(false);
+
+      const custRes = await handler(
+        new Request('http://localhost/api/customers/refresh', {
+          method: 'POST',
+          headers: { 'x-api-key': 'test-key' },
+        }),
+      );
+      expect(custRes.status).toBe(503);
+      const custBody = (await custRes.json()) as {
+        ok: boolean;
+        paused: boolean;
+        refreshed: boolean;
+      };
+      expect(custBody.ok).toBe(false);
+      expect(custBody.paused).toBe(true);
+      expect(custBody.refreshed).toBe(false);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });

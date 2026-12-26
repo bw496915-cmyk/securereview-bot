@@ -20,6 +20,7 @@ import {
   mergeCookieHeader,
 } from '../core/cookie-jar.ts';
 import { buildRemoteTlsFetchOptions } from '../core/remote-url.ts';
+import { isLiveNetworkAllowed } from '../tools/live-network-policy.ts';
 import type { McpEnv } from './types.ts';
 
 export type ManagerToolsDomain = 'gslive' | 'gsbuilder';
@@ -661,6 +662,21 @@ export async function signInManagerTools(
     };
   }
   const env = options.env ?? process.env;
+  if (!isLiveNetworkAllowed(env)) {
+    return {
+      domain,
+      ok: false,
+      httpStatus: null,
+      hasCookie: false,
+      hasSessionId: false,
+      flavor: null,
+      accountRole: null,
+      tickerUrl: null,
+      updatedAt: null,
+      error:
+        '[PAUSED] Outbound Manager Tools sign-in is disabled by default. Set AUDIT_TOOLS_LIVE_NETWORK=1 to opt in.',
+    };
+  }
   const status = getManagerToolsAuthStatus(domain, env);
   const flightKey = `${domain}:${status.origin}:${resolveManagerToolsSessionFile(env)}`;
   const cooldownMs = Math.max(0, options.failureCooldownMs ?? DEFAULT_SIGNIN_FAILURE_COOLDOWN_MS);
@@ -912,6 +928,20 @@ export async function checkManagerToolsSession(
   options: { env?: McpEnv; fetch?: typeof fetch; timeoutMs?: number } = {},
 ): Promise<CheckSessionResult> {
   const env = options.env ?? process.env;
+  if (!isLiveNetworkAllowed(env)) {
+    return {
+      domain,
+      authenticated: false,
+      httpStatus: null,
+      flavor: null,
+      accountRole: null,
+      tickerUrl: null,
+      hasSessionId: false,
+      updatedAt: null,
+      error:
+        '[PAUSED] Outbound Manager Tools session check is disabled by default. Set AUDIT_TOOLS_LIVE_NETWORK=1 to opt in.',
+    };
+  }
   const stored = await readStoredManagerToolsSession(domain, env);
   const status = getManagerToolsAuthStatus(domain, env, stored);
   const headers = buildManagerToolsAuthHeaders(domain, env, stored);
@@ -1064,6 +1094,17 @@ export async function probeManagerToolsSession(
   detail: string;
 }> {
   const env = options.env ?? process.env;
+  if (!isLiveNetworkAllowed(env)) {
+    return {
+      domain,
+      authenticated: false,
+      httpStatus: null,
+      refreshed: false,
+      partnerCount: null,
+      detail:
+        '[PAUSED] Outbound Manager Tools session probe is disabled by default. Set AUDIT_TOOLS_LIVE_NETWORK=1 to opt in.',
+    };
+  }
   const stored = await readStoredManagerToolsSession(domain, env);
   const status = getManagerToolsAuthStatus(domain, env, stored);
   const creds = getManagerToolsCredentials(domain, env);
@@ -1171,6 +1212,19 @@ export async function fetchManagerToolsJson(
   error: string | null;
 }> {
   const env = options.env ?? process.env;
+  if (!isLiveNetworkAllowed(env)) {
+    return {
+      ok: false,
+      authExpired: false,
+      permissionDenied: false,
+      refreshed: false,
+      httpStatus: null,
+      url: path.startsWith('/') ? path : '/' + path,
+      data: null,
+      error:
+        '[PAUSED] Outbound Manager Tools API request is disabled by default. Set AUDIT_TOOLS_LIVE_NETWORK=1 to opt in.',
+    };
+  }
   const cleanPath = path.startsWith('/') ? path : '/' + path;
   const fetchImpl = options.fetch ?? fetch;
   const creds = getManagerToolsCredentials(domain, env);

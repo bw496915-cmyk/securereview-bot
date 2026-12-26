@@ -734,6 +734,7 @@ async function handleProbeCommand(rest: string, options: McpCommandOptions): Pro
         };
       }
       const probe = await probeMcpServer(server, {
+        env: options.env,
         fetch: options.fetch,
         timeoutMs: options.timeoutMs ?? 8000,
       });

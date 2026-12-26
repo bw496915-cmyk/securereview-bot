@@ -6,7 +6,7 @@
 const MIN_RETRY_AFTER_MS = 0;
 const MAX_RETRY_AFTER_MS = 3_600_000;
 
-const LIVE_NETWORK_OFF_VALUES = new Set(['0', 'false', 'off', 'no', 'deny']);
+const LIVE_NETWORK_ON_VALUES = new Set(['1', 'true', 'on', 'yes', 'allow']);
 
 /**
  * Parses an HTTP `Retry-After` header value (delta-seconds or RFC 9110 HTTP-date)
@@ -203,14 +203,15 @@ export function extractHttpStatusFromError(err: unknown): {
 }
 
 /**
- * Returns `true` when `AUDIT_TOOLS_LIVE_NETWORK` explicitly disables live network access.
+ * Returns `true` when `AUDIT_TOOLS_LIVE_NETWORK` does not explicitly opt in to
+ * live network access (fail-closed by default).
  * Uses a distinct name from `src/tools/live-network-policy.ts`'s `isLiveNetworkAllowed`.
  */
 export function isEnvLiveNetworkDisabled(
   env: Readonly<Record<string, string | undefined>>,
 ): boolean {
   const raw = env.AUDIT_TOOLS_LIVE_NETWORK?.trim().toLowerCase();
-  return raw !== undefined && LIVE_NETWORK_OFF_VALUES.has(raw);
+  return !(raw !== undefined && LIVE_NETWORK_ON_VALUES.has(raw));
 }
 
 export interface ScheduledRefreshCheck {
