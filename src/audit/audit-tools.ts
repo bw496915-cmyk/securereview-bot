@@ -15,10 +15,9 @@ import {
 import type { McpEnv } from '../mcp/types.ts';
 import { queryAuditPolicy } from '../tools/audit-policy.ts';
 import { queryCustomerBase } from '../tools/customer-base.ts';
+import { queryOverview } from '../tools/overview.ts';
 import { dispatchExtractedAuditTool } from '../tools/registry.ts';
 import {
-  isPlainObject,
-  numOrNull,
   optBool,
   optEnum,
   optInt,
@@ -31,10 +30,7 @@ import {
 import { type AuditToolContext, AuditToolInputError, type BotRouterFn } from '../tools/types.ts';
 import { validateAuditToolCall } from '../tools/validate-call.ts';
 import { mapWinnerRow, queryWinners } from '../tools/winners.ts';
-import { AUDIT_TOOL_DEFINITIONS } from './audit-tool-definitions.ts';
 import { parseCodebaseInsightsOptions, queryCodebaseInsights } from './codebase-insights.ts';
-import { CUSTOMER_RULE_INFO } from './customer-audit.ts';
-import { buildDataCompletenessAudit } from './data-completeness.ts';
 import { AUDIT_DOMAIN_ADAPTER_LIST, getDomainAdapterByCommand } from './domains.ts';
 import {
   buildFantasy402ManualSummary,
@@ -55,7 +51,6 @@ import {
   MANAGER_TOOLS_PERMISSION_KEYS,
   resolveManagerToolsDomainScope,
 } from './manager-tools-contract.ts';
-import { buildPlatformRollup } from './platform-rollup.ts';
 import { buildCrossDomainPlayerProfile, resolveProfileIdentity } from './profiling-engine.ts';
 import {
   aggregateSlices,
@@ -76,6 +71,7 @@ export {
 export { queryConnectionHealth, queryIpLookup } from '../tools/network-tools.ts';
 export { queryAuditPolicy } from '../tools/audit-policy.ts';
 export { queryCustomerBase } from '../tools/customer-base.ts';
+export { queryOverview } from '../tools/overview.ts';
 export {
   queryWagerIssues,
   type SlowFeedContext,
@@ -306,141 +302,6 @@ export function queryChannelDomain(
         }
       : null,
     crossDomainConnectionsCount: store.crossDomainConnections.length,
-  };
-}
-
-export function queryOverview(
-  store: AuditBotStore,
-  input: Record<string, unknown> = {},
-): Record<string, unknown> {
-  const includeRules = optBool(input, 'includeRules', false);
-  const codeCounts = new Map<string, number>();
-  for (const r of store.issues) {
-    const c = str(r.code) || 'UNKNOWN';
-    codeCounts.set(c, (codeCounts.get(c) ?? 0) + 1);
-  }
-  const s = store.customerAuditSummary;
-  const w = store.winnerBreakdownSummary;
-  const runSummary = store.runSummary;
-  const gatePassed =
-    typeof runSummary.reconciliationGatePassed === 'boolean'
-      ? runSummary.reconciliationGatePassed
-      : null;
-  const gateReason =
-    typeof runSummary.reconciliationGateReason === 'string'
-      ? runSummary.reconciliationGateReason
-      : null;
-  const reportErrors =
-    isPlainObject(runSummary.reportErrors) && Object.keys(runSummary.reportErrors).length > 0
-      ? (runSummary.reportErrors as Record<string, string>)
-      : {};
-  const sourceWarnings = [
-    ...new Set([
-      ...(s?.sourceWarnings ?? []),
-      ...(w?.sourceWarnings ?? []),
-      ...(gatePassed === false
-        ? [`Reconciliation gate failed: ${gateReason ?? 'see run_summary.json'}`]
-        : []),
-      ...(Object.keys(reportErrors).length > 0
-        ? [`Collector reported errors: ${Object.keys(reportErrors).join(', ')}`]
-        : []),
-    ]),
-  ];
-  const dataCompleteness = buildDataCompletenessAudit({
-    runSummary: store.runSummary,
-    ppmSummary: store.ppmSummary,
-    betlogSummary: store.betlogSummary,
-    fantasy402Summary: store.fantasy402Summary,
-    crossDomainSummary: store.crossDomainSummary,
-    customerAuditSummary: store.customerAuditSummary,
-    profilingSummary: store.profilingSummary,
-  });
-  const groundingAccounting = buildGroundingAccounting({
-    runSummary: store.runSummary,
-    sourceCoverage: normalizeSourceCoverageReport(store.runSummary.sourceCoverage),
-    dataCompleteness,
-    nowIso:
-      typeof store.runSummary.generatedAt === 'string'
-        ? store.runSummary.generatedAt
-        : store.loadedAt,
-  });
-  return {
-    loadedAt: store.loadedAt,
-    snapshotUpdatedAt: store.snapshotUpdatedAt,
-    reportGeneratedAt: store.runSummary.generatedAt ?? null,
-    outDir: store.outDir,
-    reconciliationGate: { passed: gatePassed, reason: gateReason },
-    dataQuality: {
-      reconciliationGatePassed: gatePassed,
-      reconciliationGateReason: gateReason,
-      reportErrors,
-      droppedBetRows: num(runSummary.droppedBetRows),
-      duplicateLegsSkipped: num(runSummary.duplicateLegsSkipped),
-      clvCoverageRate: numOrNull(runSummary.clvCoverageRate),
-      settlementCoverageRate: numOrNull(runSummary.settlementCoverageRate),
-      settlementSkipped: num(runSummary.settlementSkipped),
-      registryUnsupportedObservedMarkets: num(runSummary.registryUnsupportedObservedMarkets),
-      sourceWarnings,
-    },
-    domains: store.domainsSummary,
-    platformRollup: buildPlatformRollup(store.runSummary),
-    dataCompleteness,
-    groundingAccounting,
-    customerAudit: s
-      ? {
-          totalCustomers: s.totalCustomers,
-          flaggedOrWatchCustomers: s.flaggedOrWatchCustomers,
-          byTier: s.byTier,
-          bookAlertCleanElsewhereCount: s.bookAlertCleanElsewhereCount,
-          crossDomainFlaggedCount: s.crossDomainFlaggedCount,
-          closingLineSharpCount: s.closingLineSharpCount,
-          ringCustomerCount: s.ringCustomerCount,
-          unthrottledSharpCount: s.unthrottledSharpCount,
-          customerPatternsStale: s.customerPatternsStale,
-          customerPatternsAgeDays: s.customerPatternsAgeDays,
-          topAgentsByHigh: s.topAgentsByHigh.slice(0, 5),
-        }
-      : null,
-    winners: w
-      ? {
-          generatedAt: w.generatedAt,
-          windowText: w.windowText,
-          domainCards: w.domainCards,
-          byDimensionCounts: w.byDimensionCounts,
-        }
-      : null,
-    wagerSignalTotals: {
-      gsLiveIssues: store.issues.length,
-      gsBuilderPpmIssues: store.ppmIssues.length,
-      fantasy402Flags: store.fantasy402Flags.length,
-      ppmCoBetLinks: store.ppmCoBetLinks.length,
-      ppmCoBetChains: store.ppmCoBetChains.length,
-      linkageClusters: store.linkageClusters.length,
-      dedicatedIpCoBetLinks: store.ppmCoBetLinks.filter(
-        (r) => r.ipCrossRefStatus === 'dedicated_ip_match',
-      ).length,
-      topGsIssueCodes: [...codeCounts.entries()]
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 10)
-        .map(([code, count]) => ({ code, count })),
-    },
-    backendHealth: {
-      f402BridgeJobs: `${str(store.fantasy402Summary.bridgeJobsOk)}/${str(store.fantasy402Summary.bridgeJobsTotal)}`,
-      f402GatesPassFail: `${str(store.fantasy402Summary.gatesPass)}/${str(store.fantasy402Summary.gatesFail)}`,
-      f402R2Fresh: `${str(store.fantasy402Summary.r2Fresh)}/${str(store.fantasy402Summary.r2Total)}`,
-      f402AsOf: store.fantasy402Summary.asOf ?? null,
-      settlementOracleCoverageRate: numOrNull(store.settlementSummary.coverageRate),
-      settlementOracleMismatches: num(store.settlementSummary.mismatches),
-      connectionAuditGeneratedAt: store.connectionAudit?.summary.generatedAt ?? null,
-      connectionAuditCriticalHigh: store.connectionAudit
-        ? store.connectionAudit.summary.criticalCount + store.connectionAudit.summary.highCount
-        : null,
-    },
-    availableTools: AUDIT_TOOL_DEFINITIONS.map((t) => ({
-      name: t.name,
-      description: t.description.split('.')[0],
-    })),
-    ...(includeRules ? { customerRuleInfo: CUSTOMER_RULE_INFO } : {}),
   };
 }
 

@@ -381,6 +381,12 @@ export function createAuditMcpRequestHandler(options: AuditMcpServerOptions = {}
                 ),
               );
             }
+            if (name === 'overview') {
+              const input = validateAuditToolCall(name, toolArgs, env);
+              const { loadAndQueryOverview } = await import('../tools/overview.ts');
+              const result = await loadAndQueryOverview(outDir, input, { now });
+              return okResponse(id, toolTextResult(JSON.stringify(result, null, 2), false, result));
+            }
           }
           const [store, { callAuditTool }, { routeBotMessage }] = await Promise.all([
             resolveStore(),

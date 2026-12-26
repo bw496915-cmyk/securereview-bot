@@ -11,9 +11,9 @@ import {
   LEGACY_CUSTOMER_AUDIT_SUMMARY_FILENAME,
 } from '../audit/customer-audit.ts';
 import {
-  AUDIT_DOMAIN_ADAPTER_LIST,
   buildSnapshotDomainRollups,
   getDomainAdapter,
+  normalizeDomainsRollup,
 } from '../audit/domains.ts';
 import { type CrossDomainSummary, type Fantasy402Report } from '../audit/fantasy402.ts';
 import { safeFileName } from '../audit/html.ts';
@@ -62,11 +62,6 @@ async function readFirstJsonOrFallback<T>(paths: readonly string[], fallback: T)
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   return value as Record<string, unknown>;
-}
-
-function numField(rec: Record<string, unknown>, key: string): number {
-  const n = Number(rec[key] ?? 0);
-  return Number.isFinite(n) ? n : 0;
 }
 
 function toCsvRows(rows: readonly object[]): CsvRecord[] {
@@ -334,30 +329,7 @@ export function buildCustomerAuditFromStore(
   });
 }
 
-export function normalizeDomainsRollup(raw: unknown): AuditDomainRollup | null {
-  const root = asRecord(raw);
-  if (!root) return null;
-  // Require the original core domains; newer domains default cleanly on pre-upgrade snapshots.
-  if (!asRecord(root.gslive) || !asRecord(root.gsbuilder)) return null;
-  const entries: Record<string, AuditDomainRollup[string]> = {};
-  for (const adapter of AUDIT_DOMAIN_ADAPTER_LIST) {
-    const spec = adapter.spec;
-    const source = asRecord(root[spec.id]) ?? {};
-    const entry: AuditDomainRollup[string] = {
-      id: spec.id,
-      label: typeof source.label === 'string' && source.label ? source.label : spec.label,
-      managerToolsOrigin:
-        typeof source.managerToolsOrigin === 'string' && source.managerToolsOrigin
-          ? source.managerToolsOrigin
-          : spec.managerToolsOrigin,
-    };
-    for (const key of adapter.rollupKeys) {
-      entry[key] = numField(source, key);
-    }
-    entries[spec.id] = entry;
-  }
-  return entries as AuditDomainRollup;
-}
+export { normalizeDomainsRollup } from '../audit/domains.ts';
 
 export interface AuditBotStore {
   outDir: string;

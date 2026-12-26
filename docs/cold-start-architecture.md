@@ -155,5 +155,21 @@ Both tools already lived in standalone modules (`src/tools/manager-tools-contrac
 
 ### Parked Follow-Ups
 
-- **Direction A2 (remaining cross-domain tools):** `overview` (`684.13 ms`), `ip_lookup` (`669.27 ms`), `lookalikes` (`675.36 ms`), `channel_domain` (`693.27 ms`), and `wager_issues` (`762.49 ms`) remain on full `loadAuditBotStore` because each reads `> 4` files or joins across domains. Revisit only with a measured experiment proving `> 300 ms` savings without duplicating cross-domain joins.
+- **Direction A2 (remaining cross-domain tools):** `ip_lookup` (`669.27 ms`), `lookalikes` (`675.36 ms`), `channel_domain` (`693.27 ms`), and `wager_issues` (`762.49 ms`) remain on full `loadAuditBotStore` pending Commit 4 (`ip_lookup` fast path + closing A2 for the remaining 3 CSV-floor tools).
 - **Candidate F (`profiling_legs.json` direct `bun:sqlite`):** `player_profile` single-player cold (`1,020.24 ms`, `174` legs) crosses the `100 ms` single-file parse trigger recorded in §4; stays parked until single-player cold queries become hot.
+
+## 9. Phase 3 — D1: Structural `cloudflare-audit` → Native `Bun.dns.lookup` Split (`98f211d`)
+
+Moved the sole remaining Effect usage (`lookupHostWithBunDns` using `@effect/platform-bun/BunDns`, `effect/Effect`, `effect/net/Dns`) into test-only `src/mcp/bun-dns.ts` and switched `src/mcp/cloudflare-audit.ts` to native `Bun.dns.lookup` (`lookupHostDirect`, preserving the `isIP(bare) !== 0` literal passthrough). Removed the obsolete `TODO(bun-1.5)` comment from `src/tools/network-tools.ts` (no dynamic `import()`, so `--strict-aot` stays clean).
+
+- `rg -n "from 'effect|from '@effect" src/ scripts/ index.ts`: matches **only** `src/mcp/bun-dns.ts` (test-only post-split; Effect 4.2.2 pins remain in `package.json` pending an explicit removal decision).
+- `import('./src/audit/audit-tools.ts')` cold (`n=10`): `141.12 ms` → **`75.78 ms` p50** (IQR `6.58`, min `71.85`, max `88.86`).
+- `build:audit` (`dist/audit-meta.json`): `180` → **`142` `meta.inputs`** (`38` → **`0` `node_modules` files**), `audit-cli.js` `2.60 MB` → **`2.34 MiB` (`2,454,458 B`)**.
+
+## 10. Phase 3 — D3 (Commit 3): `overview` Cold Fast Path
+
+Moved `normalizeDomainsRollup` from `src/bot/store.ts` into `src/audit/domains.ts` (re-exported from `store.ts` for compatibility), extracted `queryOverview` + `loadOverviewStoreSlice` (17 files: 11 JSON summaries + 6 small CSVs, `0` Maps, legacy `ppm_player_scores.csv` fallback only when pre-computed domain rollups are absent) into `src/tools/overview.ts`, and wired the cold fast path in `src/mcp/audit-server.ts` reusing `validateAuditToolCall`.
+
+| Tool (piped `audit-mcp-server.ts`, `n=10`) | Baseline (`p50`) |     Fast path `p50` (IQR) |   Range (min–max) | Files read                                           |    Speedup |
+| ------------------------------------------ | ---------------: | ------------------------: | ----------------: | ---------------------------------------------------- | ---------: |
+| `overview`                                 |      `684.13 ms` | **`102.91 ms`** (`10.35`) | `95.79–143.22 ms` | 17 files (`11` JSON + `6` CSV, `556.7 KB`, `0` Maps) | **`6.6×`** |

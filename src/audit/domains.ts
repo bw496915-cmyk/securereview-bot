@@ -1,6 +1,7 @@
 // Domain Adapter Registry — canonical audit domains, adapters, branding, and SVG icons.
 // Managed by scripts/new-domain.ts; imports stay sorted under Bun 1.5 `bun fmt --sort-imports`.
 
+import { isPlainRecord, toFiniteNumber } from '../core/coerce.ts';
 import { buildQueryParams } from '../core/remote-url.ts';
 import { fantasy402Adapter } from './domain-adapters/fantasy402.ts';
 import { gsbuilderAdapter } from './domain-adapters/gsbuilder.ts';
@@ -371,6 +372,32 @@ export function buildSnapshotDomainRollups(context: DomainSnapshotContext): Audi
     };
   }
   return rollups as AuditDomainRollup;
+}
+
+export function normalizeDomainsRollup(raw: unknown): AuditDomainRollup | null {
+  const root = isPlainRecord(raw) ? raw : null;
+  if (!root) return null;
+  // Require the original core domains; newer domains default cleanly on pre-upgrade snapshots.
+  if (!isPlainRecord(root.gslive) || !isPlainRecord(root.gsbuilder)) return null;
+  const entries: Record<string, AuditDomainRollup[string]> = {};
+  for (const adapter of AUDIT_DOMAIN_ADAPTER_LIST) {
+    const spec = adapter.spec;
+    const rawSource = root[spec.id];
+    const source: Record<string, unknown> = isPlainRecord(rawSource) ? rawSource : {};
+    const entry: AuditDomainRollup[string] = {
+      id: spec.id,
+      label: typeof source.label === 'string' && source.label ? source.label : spec.label,
+      managerToolsOrigin:
+        typeof source.managerToolsOrigin === 'string' && source.managerToolsOrigin
+          ? source.managerToolsOrigin
+          : spec.managerToolsOrigin,
+    };
+    for (const key of adapter.rollupKeys) {
+      entry[key] = toFiniteNumber(source[key] ?? 0);
+    }
+    entries[spec.id] = entry;
+  }
+  return entries as AuditDomainRollup;
 }
 
 export function managerToolsBetHistoryUrl(

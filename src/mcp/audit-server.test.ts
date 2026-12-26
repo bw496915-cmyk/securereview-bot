@@ -871,4 +871,142 @@ describe('MCP stdio transport and real child process', () => {
       expect(normalize(fastRes), tc.label).toEqual(normalize(fullRes));
     }
   });
+
+  test('overview cold fast path matches full callAuditTool path across valid, edge-case, fallback, and malformed inputs', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'audit-mcp-overview-parity-'));
+    tempDirs.push(dir);
+    await writeFile(
+      join(dir, 'run_summary.json'),
+      JSON.stringify({
+        generatedAt: '2026-12-26T12:00:00Z',
+        reconciliationGatePassed: false,
+        reconciliationGateReason: 'synthetic gap',
+        reportErrors: { ppm: 'sample warning' },
+        droppedBetRows: 3,
+        sourceCoverage: {
+          reportWindow: { from: '2026-12-20T00:00:00Z', to: '2026-12-26T00:00:00Z' },
+          sourceWindowShortfalls: [],
+          scoring: { suppressedRules: [], reasons: [] },
+        },
+      }),
+      'utf8',
+    );
+    await writeFile(
+      join(dir, 'data_quality_issues.csv'),
+      'code,severity\nPAST_POST,high\nPAST_POST,medium\nREGRADE,low\n',
+      'utf8',
+    );
+    await writeFile(
+      join(dir, 'ppm_player_scores.csv'),
+      'playerId,severity\nP1,high\nP2,none\n',
+      'utf8',
+    );
+    await writeFile(
+      join(dir, 'ppm_cobet_linkage.csv'),
+      'sharpPlayerId,peerPlayerId,ipCrossRefStatus\nP1,P2,dedicated_ip_match\n',
+      'utf8',
+    );
+    await writeFile(join(dir, 'linkage_clusters.csv'), 'clusterId,members\nC1,P1;P2\n', 'utf8');
+
+    const loadedStore = await loadAuditBotStore(dir);
+    const fastHandler = createAuditMcpRequestHandler({ outDir: dir, env: {} });
+    const fullHandler = createAuditMcpRequestHandler({ getStore: () => loadedStore, env: {} });
+
+    const normalize = (res: Record<string, unknown> | null) => {
+      if (!res) return res;
+      const result = res.result as
+        | {
+            isError?: boolean;
+            content?: Array<{ type: string; text: string }>;
+            structuredContent?: Record<string, unknown>;
+          }
+        | undefined;
+      if (!result || result.isError || !result.structuredContent) return res;
+      const clone = structuredClone(res) as {
+        result: {
+          content: Array<{ type: string; text: string }>;
+          structuredContent: Record<string, unknown>;
+        };
+      };
+      clone.result.structuredContent.loadedAt = '<NOW>';
+      const dc = clone.result.structuredContent.dataCompleteness as
+        Record<string, unknown> | undefined;
+      if (dc && typeof dc.generatedAt === 'string') dc.generatedAt = '<NOW>';
+      clone.result.content[0]!.text = JSON.stringify(clone.result.structuredContent, null, 2);
+      return clone;
+    };
+
+    const cases: Array<{ label: string; args: unknown }> = [
+      { label: 'default args (no domains_summary fallback)', args: {} },
+      { label: 'includeRules true', args: { includeRules: true } },
+      { label: 'includeRules false', args: { includeRules: false } },
+      { label: 'includeRules string true', args: { includeRules: 'true' } },
+      { label: 'malformed includeRules', args: { includeRules: 'maybe' } },
+      { label: 'unknown arg', args: { bogus: 1 } },
+      { label: 'evilbookdeskops.com domain arg', args: { domain: 'evilbookdeskops.com' } },
+      { label: 'non-object args', args: 'raw' },
+    ];
+
+    for (let i = 0; i < cases.length; i += 1) {
+      const tc = cases[i]!;
+      const req = rpc(600 + i, 'tools/call', { name: 'overview', arguments: tc.args });
+      const fastRes = await fastHandler.handleMessage(req);
+      const fullRes = await fullHandler.handleMessage(req);
+      expect(normalize(fastRes), tc.label).toEqual(normalize(fullRes));
+    }
+
+    // With domains_summary.json present, fast path matches full path directly without reading ppm_player_scores.csv.
+    const withRollupDir = await mkdtemp(join(tmpdir(), 'audit-mcp-overview-rollup-'));
+    tempDirs.push(withRollupDir);
+    await writeFile(
+      join(withRollupDir, 'run_summary.json'),
+      JSON.stringify({
+        generatedAt: '2026-12-26T12:00:00Z',
+        sourceCoverage: {
+          reportWindow: { from: '2026-12-20T00:00:00Z', to: '2026-12-26T00:00:00Z' },
+          sourceWindowShortfalls: [],
+          scoring: { suppressedRules: [], reasons: [] },
+        },
+      }),
+      'utf8',
+    );
+    await writeFile(
+      join(withRollupDir, 'domains_summary.json'),
+      JSON.stringify({
+        gslive: { label: 'LinePros Live', tickets: 42 },
+        gsbuilder: { label: 'LinePros Props & SGP', tickets: 7 },
+      }),
+      'utf8',
+    );
+    const rollupStore = await loadAuditBotStore(withRollupDir);
+    const rollupFast = createAuditMcpRequestHandler({ outDir: withRollupDir, env: {} });
+    const rollupFull = createAuditMcpRequestHandler({ getStore: () => rollupStore, env: {} });
+    expect(
+      normalize(
+        await rollupFast.handleMessage(rpc(620, 'tools/call', { name: 'overview', arguments: {} })),
+      ),
+      'with domains_summary.json',
+    ).toEqual(
+      normalize(
+        await rollupFull.handleMessage(rpc(620, 'tools/call', { name: 'overview', arguments: {} })),
+      ),
+    );
+
+    // Custom-store override defers to injected store instead of disk fast path.
+    const customStore = {
+      ...rollupStore,
+      runSummary: { ...rollupStore.runSummary, droppedBetRows: 999 },
+    };
+    const customHandler = createAuditMcpRequestHandler({
+      outDir: withRollupDir,
+      getStore: () => customStore,
+      env: {},
+    });
+    const customRes = (await customHandler.handleMessage(
+      rpc(621, 'tools/call', { name: 'overview', arguments: {} }),
+    )) as { result: { structuredContent: { dataQuality: { droppedBetRows: number } } } };
+    expect(customRes.result.structuredContent.dataQuality.droppedBetRows, 'custom getStore').toBe(
+      999,
+    );
+  });
 });
