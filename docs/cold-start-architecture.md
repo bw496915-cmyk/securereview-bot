@@ -153,18 +153,13 @@ Both tools already lived in standalone modules (`src/tools/manager-tools-contrac
 | `manager_tools_contract` (`channels`)      |      `652.74 ms` |   **`83.49 ms`** (`3.55`) |  `79.22–118.92 ms` | **0 files / `0 B`**                           | **`7.8×`** |
 | `data_inventory`                           |      `620.70 ms` | **`117.29 ms`** (`18.01`) | `101.45–131.38 ms` | 7 JSON summaries (`111.4 KB`) + `stat()` walk | **`5.3×`** |
 
-### Parked Follow-Ups
-
-- **Direction A2 (remaining cross-domain tools):** `ip_lookup` (`669.27 ms`), `lookalikes` (`675.36 ms`), `channel_domain` (`693.27 ms`), and `wager_issues` (`762.49 ms`) remain on full `loadAuditBotStore` pending Commit 4 (`ip_lookup` fast path + closing A2 for the remaining 3 CSV-floor tools).
-- **Candidate F (`profiling_legs.json` direct `bun:sqlite`):** `player_profile` single-player cold (`1,020.24 ms`, `174` legs) crosses the `100 ms` single-file parse trigger recorded in §4; stays parked until single-player cold queries become hot.
-
 ## 9. Phase 3 — D1: Structural `cloudflare-audit` → Native `Bun.dns.lookup` Split (`98f211d`)
 
 Moved the sole remaining Effect usage (`lookupHostWithBunDns` using `@effect/platform-bun/BunDns`, `effect/Effect`, `effect/net/Dns`) into test-only `src/mcp/bun-dns.ts` and switched `src/mcp/cloudflare-audit.ts` to native `Bun.dns.lookup` (`lookupHostDirect`, preserving the `isIP(bare) !== 0` literal passthrough). Removed the obsolete `TODO(bun-1.5)` comment from `src/tools/network-tools.ts` (no dynamic `import()`, so `--strict-aot` stays clean).
 
 - `rg -n "from 'effect|from '@effect" src/ scripts/ index.ts`: matches **only** `src/mcp/bun-dns.ts` (test-only post-split; Effect 4.2.2 pins remain in `package.json` pending an explicit removal decision).
 - `import('./src/audit/audit-tools.ts')` cold (`n=10`): `141.12 ms` → **`75.78 ms` p50** (IQR `6.58`, min `71.85`, max `88.86`).
-- `build:audit` (`dist/audit-meta.json`): `180` → **`142` `meta.inputs`** (`38` → **`0` `node_modules` files**), `audit-cli.js` `2.60 MB` → **`2.34 MiB` (`2,454,458 B`)**.
+- `build:audit` (`dist/audit-meta.json`): D1 removed all Effect `node_modules` from the production audit bundle: `315` → **`142` internal bundler modules** (`143` final after adding `src/tools/overview.ts`), `180` → **`142` `meta.inputs`** (`143` final), `38` → **`0` `node_modules` files**, `audit-cli.js` `2.60 MB` → **`2.45 MB` decimal / `2.34 MiB` (`2,454,458 B`)** after D1 and **`2.46 MB` decimal / `2.35 MiB` (`2,461,574 B`)** final (`-0.14 MB`, `-172` internal modules). Bun had already tree-shaken most unused Effect code bodies (~140 KB runtime remained), while isolating Effect eliminated the 38 `node_modules` files / 173 internal modules and cut cold import latency by `~65 ms`.
 
 ## 10. Phase 3 — D3 (Commit 3): `overview` Cold Fast Path
 
@@ -188,3 +183,5 @@ Narrowed `queryIpLookup` to `IpLookupStoreSlice` and added `loadIpLookupStoreSli
 - **Direction A2 — CLOSED for remaining 3 tools:** `lookalikes` (`8` CSVs, `4.21 MB`, `227.37 ms` CSV floor), `channel_domain` (`10` files, `3.88 MB`, `232.66 ms` CSV floor), and `wager_issues` (`21` files, `3.98 MB`, `235.50 ms` CSV floor) remain on full `loadAuditBotStore` due to their fundamental CSV parse floors; all three automatically gained `~65–74 ms` from D1's Effect split (`audit-tools.ts` cold import `141.12 → 75.78 ms`).
 - **Direction D2 (lazy per-Map `loadAuditBotStore`):** permanently parked.
 - **Candidate F (`profiling_legs.json` direct `bun:sqlite`):** parked until single-player cold queries (`player_profile` single-player, `1,020.24 ms`) become hot in production.
+- **Effect 4.2.2 pins (deferred packaging cleanup):** Effect 4.2.2 (`effect`, `@effect/platform-bun`) is test-only post-D1 (`src/mcp/bun-dns.ts` only); removal is a packaging cleanup with zero runtime effect, deferred for a packaging-only commit after running the D1–D3–D4 state in use.
+- **Closing verification polish (`bda038b`, no production behavior change):** added M1 concurrent batch atomicity test (only new observable guarantee), extracted shared `IP_LOOKUP_PLAYER_ID_MAX_LEN = 60` constant, and added two clarifying comments (`-32600` alignment and `'local'` loopback assumption).
