@@ -121,6 +121,7 @@
     "deps:strict": "bun scripts/audit-deps.ts --strict",
     "deadcode:audit": "bun scripts/audit-dead-code.ts",
     "deadcode:check": "bun scripts/audit-dead-code.ts --check",
+    "deadcode:ratchet": "bun scripts/audit-dead-code.ts --baseline",
     "deadcode:strict": "bun scripts/audit-dead-code.ts --strict",
     "pm:licenses": "bun pm licenses",
     "pm:untrusted": "bun pm untrusted",

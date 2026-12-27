@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 7318190
+        "bytes": 7325882
       }
     },
     "metafileEdgeSummary": {
@@ -29,12 +29,12 @@
     "modules": 398,
     "sourceModules": 241,
     "testModules": 157,
-    "totalExportedSymbols": 2556,
-    "localFunctions": 1042,
+    "totalExportedSymbols": 2565,
+    "localFunctions": 1047,
     "classes": 14,
-    "interfaces": 677,
+    "interfaces": 680,
     "typeAliases": 224,
-    "constExports": 254,
+    "constExports": 255,
     "brandedTypes": 19,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 0,
@@ -4343,7 +4343,7 @@
       "path": "scripts/audit-dead-code.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 195,
+      "lineCount": 271,
       "isTest": false,
       "exportNames": [
         "AuditDeadCodeCliIo",
@@ -4385,12 +4385,13 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [
+        "node:fs/promises",
         "node:path"
       ],
       "fanIn": 2,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 4638,
+      "bundledBytes": 7568,
       "metafileStaticDeps": [
         "src/core/dead-code-audit"
       ],
@@ -11932,7 +11933,7 @@
       "fanIn": 20,
       "fanOut": 10,
       "brandingSymbols": [],
-      "bundledBytes": 151857,
+      "bundledBytes": 151869,
       "metafileStaticDeps": [
         "src/audit/atomic-write",
         "src/audit/csv",
@@ -16090,7 +16091,7 @@
       "fanIn": 16,
       "fanOut": 14,
       "brandingSymbols": [],
-      "bundledBytes": 321204,
+      "bundledBytes": 321215,
       "metafileStaticDeps": [
         "src/audit/activity-log-vigs",
         "src/audit/cluster-id",
@@ -17343,7 +17344,7 @@
       "fanIn": 4,
       "fanOut": 13,
       "brandingSymbols": [],
-      "bundledBytes": 99758,
+      "bundledBytes": 99762,
       "metafileStaticDeps": [
         "src/audit/atomic-write",
         "src/audit/brand-candidates",
@@ -22570,7 +22571,7 @@
       "fanIn": 8,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 45886,
+      "bundledBytes": 45888,
       "metafileStaticDeps": [
         "src/audit/cluster-id",
         "src/audit/domains",
@@ -25958,7 +25959,7 @@
       "path": "src/core/dead-code-audit.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 343,
+      "lineCount": 423,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -25988,14 +25989,18 @@
       "path": "src/core/dead-code-audit.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 1526,
+      "lineCount": 1701,
       "isTest": false,
       "exportNames": [
+        "DEFAULT_DEADCODE_BASELINE_REL_PATH",
         "DeadCodeAuditOptions",
         "DeadCodeAuditReport",
         "DeadCodeAuditSummary",
+        "DeadCodeBaseline",
         "DeadCodeFinding",
         "DeadCodeKind",
+        "DeadCodeRatchetDelta",
+        "DeadCodeRatchetResult",
         "DeadCodeSeverity",
         "ParsedExportEntry",
         "ParsedImportEntry",
@@ -26003,13 +26008,23 @@
         "ParsedReExportEntry",
         "TscUnusedCheckResult",
         "auditDeadCode",
+        "buildDeadCodeBaseline",
+        "deadCodeModuleGroup",
         "discoverEntrypoints",
+        "evaluateDeadCodeRatchet",
         "formatDeadCodeAuditText",
+        "formatDeadCodeRatchetText",
+        "parseDeadCodeBaseline",
         "parseModuleImportsAndExports",
         "runTscUnusedCheck",
         "stripCommentsPreservingStrings"
       ],
       "symbols": [
+        {
+          "name": "DEFAULT_DEADCODE_BASELINE_REL_PATH",
+          "kind": "const",
+          "isTypeOnly": false
+        },
         {
           "name": "DeadCodeAuditOptions",
           "kind": "interface",
@@ -26026,6 +26041,11 @@
           "isTypeOnly": true
         },
         {
+          "name": "DeadCodeBaseline",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
           "name": "DeadCodeFinding",
           "kind": "interface",
           "isTypeOnly": true
@@ -26033,6 +26053,16 @@
         {
           "name": "DeadCodeKind",
           "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "DeadCodeRatchetDelta",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "DeadCodeRatchetResult",
+          "kind": "interface",
           "isTypeOnly": true
         },
         {
@@ -26071,12 +26101,37 @@
           "isTypeOnly": false
         },
         {
+          "name": "buildDeadCodeBaseline",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "deadCodeModuleGroup",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "discoverEntrypoints",
           "kind": "function",
           "isTypeOnly": false
         },
         {
+          "name": "evaluateDeadCodeRatchet",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "formatDeadCodeAuditText",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "formatDeadCodeRatchetText",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseDeadCodeBaseline",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -26108,7 +26163,7 @@
       "fanIn": 3,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 38527,
+      "bundledBytes": 43260,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },

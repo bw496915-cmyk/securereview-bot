@@ -9,9 +9,9 @@
 | Metric | Value |
 | --- | --- |
 | Modules scanned | 398 (241 source, 157 test) |
-| Exported symbols (incl. re-exports) | 2556 |
-| Local exported functions / classes | 1042 functions · 14 classes |
-| Exported interfaces / type aliases / consts | 677 · 224 · 254 |
+| Exported symbols (incl. re-exports) | 2565 |
+| Local exported functions / classes | 1047 functions · 14 classes |
+| Exported interfaces / type aliases / consts | 680 · 224 · 255 |
 | Nominal branded types (Brand<T, Tag>) | 19 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **0** |
@@ -373,7 +373,7 @@ _None._
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
 | `scripts/aot-compile.test.ts` | 224 | — (total 0) | 0 / 0 | — |
-| `scripts/audit-dead-code.ts` | 195 | f:3 · I:2 (total 5) | 2 / 1 | — |
+| `scripts/audit-dead-code.ts` | 271 | f:3 · I:2 (total 5) | 2 / 1 | — |
 | `scripts/audit-deps.ts` | 167 | f:3 · I:2 (total 5) | 2 / 1 | — |
 | `scripts/audit-manager-tools-components.ts` | 99 | — (total 0) | 0 / 1 | — |
 | `scripts/benchmark-timer.test.ts` | 54 | — (total 0) | 0 / 1 | — |
@@ -576,8 +576,8 @@ _None._
 | `src/core/cron-scheduler.test.ts` | 229 | — (total 0) | 0 / 3 | — |
 | `src/core/cron-scheduler.ts` | 242 | f:5 · I:5 · K:1 (total 11) | 2 / 1 | — |
 | `src/core/csv.ts` | 55 | f:1 · T:1 (total 2) | 5 / 0 | — |
-| `src/core/dead-code-audit.test.ts` | 343 | — (total 0) | 0 / 2 | — |
-| `src/core/dead-code-audit.ts` | 1526 | f:6 · I:9 · T:2 (total 17) | 3 / 0 | — |
+| `src/core/dead-code-audit.test.ts` | 423 | — (total 0) | 0 / 2 | — |
+| `src/core/dead-code-audit.ts` | 1701 | f:11 · I:12 · T:2 · K:1 (total 26) | 3 / 0 | — |
 | `src/core/diagnostics-telemetry-format.test.ts` | 72 | — (total 0) | 0 / 1 | — |
 | `src/core/diagnostics-telemetry-format.ts` | 169 | f:5 · I:2 · T:1 · K:1 (total 9) | 4 / 0 | — |
 | `src/core/diagnostics-telemetry.ts` | 235 | f:1 · I:4 · T:2 (total 7) | 2 / 0 | — |

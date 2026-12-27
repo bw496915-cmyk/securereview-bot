@@ -1523,3 +1523,178 @@ export function formatDeadCodeAuditText(
   lines.push(`Summary: ${s.errors} error(s), ${s.warnings} warning(s), ${s.info} info`);
   return lines.join('\n');
 }
+
+export const DEFAULT_DEADCODE_BASELINE_REL_PATH = 'docs/architecture/deadcode-baseline.json';
+
+export interface DeadCodeBaseline {
+  readonly schemaVersion: 1;
+  readonly totalWarnings: number;
+  readonly byGroup: Readonly<Record<string, number>>;
+  readonly byModule: Readonly<Record<string, number>>;
+}
+
+export interface DeadCodeRatchetDelta {
+  readonly module: string;
+  readonly group: string;
+  readonly baseline: number;
+  readonly current: number;
+  readonly delta: number;
+}
+
+export interface DeadCodeRatchetResult {
+  readonly passed: boolean;
+  readonly errors: number;
+  readonly baselineTotalWarnings: number;
+  readonly currentTotalWarnings: number;
+  readonly regressions: readonly DeadCodeRatchetDelta[];
+  readonly burnedDown: readonly DeadCodeRatchetDelta[];
+  readonly byGroupCurrent: Readonly<Record<string, number>>;
+}
+
+export function deadCodeModuleGroup(file: string): string {
+  const posix = toPosix(file).replace(/^\.\//, '');
+  const parts = posix.split('/');
+  if (parts.length <= 1) return 'root';
+  if ((parts[0] === 'src' || parts[0] === 'workers') && parts.length >= 2) {
+    return `${parts[0]}/${parts[1]}`;
+  }
+  return parts[0] ?? 'root';
+}
+
+export function buildDeadCodeBaseline(report: DeadCodeAuditReport): DeadCodeBaseline {
+  const moduleCounts = new Map<string, number>();
+  const groupCounts = new Map<string, number>();
+  let totalWarnings = 0;
+  for (const finding of report.findings) {
+    if (finding.severity !== 'warning') continue;
+    totalWarnings += 1;
+    const mod = toPosix(finding.file);
+    moduleCounts.set(mod, (moduleCounts.get(mod) ?? 0) + 1);
+    const grp = deadCodeModuleGroup(mod);
+    groupCounts.set(grp, (groupCounts.get(grp) ?? 0) + 1);
+  }
+  const byGroup: Record<string, number> = {};
+  for (const key of [...groupCounts.keys()].sort(compareStrings)) {
+    byGroup[key] = groupCounts.get(key) ?? 0;
+  }
+  const byModule: Record<string, number> = {};
+  for (const key of [...moduleCounts.keys()].sort(compareStrings)) {
+    byModule[key] = moduleCounts.get(key) ?? 0;
+  }
+  return {
+    schemaVersion: 1,
+    totalWarnings,
+    byGroup,
+    byModule,
+  };
+}
+
+export function parseDeadCodeBaseline(raw: unknown): DeadCodeBaseline {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    throw new TypeError('Invalid deadcode baseline: expected JSON object');
+  }
+  const obj = raw as Record<string, unknown>;
+  if (obj.schemaVersion !== 1) {
+    throw new Error(`Unsupported deadcode baseline schemaVersion: ${String(obj.schemaVersion)}`);
+  }
+  if (typeof obj.totalWarnings !== 'number' || !Number.isInteger(obj.totalWarnings)) {
+    throw new TypeError('Invalid deadcode baseline: totalWarnings must be an integer');
+  }
+  const readMap = (field: string): Record<string, number> => {
+    const value = obj[field];
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      throw new TypeError(`Invalid deadcode baseline: ${field} must be an object`);
+    }
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) {
+        throw new TypeError(
+          `Invalid deadcode baseline: ${field}[${k}] must be a non-negative integer`,
+        );
+      }
+      out[k] = v;
+    }
+    return out;
+  };
+  return {
+    schemaVersion: 1,
+    totalWarnings: obj.totalWarnings,
+    byGroup: readMap('byGroup'),
+    byModule: readMap('byModule'),
+  };
+}
+
+export function evaluateDeadCodeRatchet(
+  report: DeadCodeAuditReport,
+  baseline: DeadCodeBaseline,
+): DeadCodeRatchetResult {
+  const current = buildDeadCodeBaseline(report);
+  const allModules = new Set<string>([
+    ...Object.keys(baseline.byModule),
+    ...Object.keys(current.byModule),
+  ]);
+  const regressions: DeadCodeRatchetDelta[] = [];
+  const burnedDown: DeadCodeRatchetDelta[] = [];
+  for (const mod of [...allModules].sort(compareStrings)) {
+    const baseCount = baseline.byModule[mod] ?? 0;
+    const curCount = current.byModule[mod] ?? 0;
+    if (curCount > baseCount) {
+      regressions.push({
+        module: mod,
+        group: deadCodeModuleGroup(mod),
+        baseline: baseCount,
+        current: curCount,
+        delta: curCount - baseCount,
+      });
+    } else if (curCount < baseCount) {
+      burnedDown.push({
+        module: mod,
+        group: deadCodeModuleGroup(mod),
+        baseline: baseCount,
+        current: curCount,
+        delta: curCount - baseCount,
+      });
+    }
+  }
+  const passed =
+    report.summary.errors === 0 &&
+    current.totalWarnings <= baseline.totalWarnings &&
+    regressions.length === 0;
+  return {
+    passed,
+    errors: report.summary.errors,
+    baselineTotalWarnings: baseline.totalWarnings,
+    currentTotalWarnings: current.totalWarnings,
+    regressions,
+    burnedDown,
+    byGroupCurrent: current.byGroup,
+  };
+}
+
+export function formatDeadCodeRatchetText(result: DeadCodeRatchetResult): string {
+  const status = result.passed ? 'PASS' : 'FAIL';
+  const lines: string[] = [
+    `Ratchet [${status}]: errors=${result.errors}, warnings=${result.currentTotalWarnings}/${result.baselineTotalWarnings} baseline`,
+  ];
+  const groups = Object.entries(result.byGroupCurrent)
+    .sort(([a], [b]) => compareStrings(a, b))
+    .map(([g, n]) => `${g}=${n}`);
+  if (groups.length > 0) {
+    lines.push(`  By group: ${groups.join(', ')}`);
+  }
+  if (result.regressions.length > 0) {
+    lines.push(`  Regressions (${result.regressions.length} module(s)):`);
+    for (const r of result.regressions) {
+      lines.push(`    + ${r.module} (${r.group}): ${r.baseline} -> ${r.current} (+${r.delta})`);
+    }
+  }
+  if (result.burnedDown.length > 0) {
+    lines.push(
+      `  Burned down (${result.burnedDown.length} module(s); run --write-baseline to lock lower watermark):`,
+    );
+    for (const b of result.burnedDown.slice(0, 15)) {
+      lines.push(`    - ${b.module} (${b.group}): ${b.baseline} -> ${b.current} (${b.delta})`);
+    }
+  }
+  return lines.join('\n');
+}

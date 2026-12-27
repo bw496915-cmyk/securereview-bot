@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "totalWarnings": 159,
+  "byGroup": {
+    "scripts": 1,
+    "src/audit": 130,
+    "src/bot": 17,
+    "src/core": 1,
+    "src/mcp": 10
+  },
+  "byModule": {
+    "scripts/dev-server.ts": 1,
+    "src/audit/brand-candidates.ts": 1,
+    "src/audit/cluster-calibration.ts": 1,
+    "src/audit/domain-art.ts": 2,
+    "src/audit/domain-ratings.ts": 1,
+    "src/audit/domains.ts": 4,
+    "src/audit/fixed-odds-parlays.ts": 1,
+    "src/audit/freshness.ts": 1,
+    "src/audit/live-events.ts": 1,
+    "src/audit/lp-data-service.ts": 7,
+    "src/audit/reconciliation-diagnostics.ts": 1,
+    "src/audit/slice-analytics.ts": 2,
+    "src/audit/source-coverage.ts": 2,
+    "src/audit/upstream-contracts.ts": 104,
+    "src/audit/upstream-row-normalizers.ts": 1,
+    "src/audit/writer-guard.ts": 1,
+    "src/bot/audit-telegram.ts": 1,
+    "src/bot/automation-telegram-client.ts": 1,
+    "src/bot/branding.ts": 1,
+    "src/bot/command-help.ts": 1,
+    "src/bot/customer-audit-service.ts": 1,
+    "src/bot/instance-lock.ts": 2,
+    "src/bot/server-error.ts": 1,
+    "src/bot/telegram-client.ts": 5,
+    "src/bot/telegram-transport.ts": 4,
+    "src/core/image-webp.ts": 1,
+    "src/mcp/bun-dns.ts": 1,
+    "src/mcp/client.ts": 9
+  }
+}

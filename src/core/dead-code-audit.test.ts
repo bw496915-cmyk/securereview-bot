@@ -6,7 +6,10 @@ import { dirname, join } from 'node:path';
 import { parseAuditDeadCodeArgs, runAuditDeadCodeCli } from '../../scripts/audit-dead-code.ts';
 import {
   auditDeadCode,
+  buildDeadCodeBaseline,
   type DeadCodeAuditReport,
+  evaluateDeadCodeRatchet,
+  parseDeadCodeBaseline,
   parseModuleImportsAndExports,
   stripCommentsPreservingStrings,
   type TscUnusedCheckResult,
@@ -335,6 +338,83 @@ describe('scripts/audit-dead-code CLI', () => {
           tscRunner: cleanTsc,
         }),
       ).toBe(1);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test('deadcode ratchet baseline passes at watermark, fails on per-module regression, and reports burn-down', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'deadcode-ratchet-'));
+    try {
+      await writeFixtureFiles(root, {
+        'package.json': JSON.stringify({
+          name: 'ratchet-fixture',
+          module: 'src/index.ts',
+        }),
+        'src/index.ts': 'import { live } from "./util.ts"; console.log(live);\n',
+        'src/util.ts': 'export const live = 1;\nexport const legacyDead = 2;\n',
+      });
+      const cleanTsc = (): TscUnusedCheckResult => ({ ran: true, exitCode: 0, findings: [] });
+
+      // 1. Write baseline via CLI
+      const writeLines: string[] = [];
+      const writeCode = await runAuditDeadCodeCli(['--root', root, '--write-baseline'], {
+        out: (l) => writeLines.push(l),
+        err: () => {},
+        tscRunner: cleanTsc,
+      });
+      expect(writeCode).toBe(0);
+      expect(writeLines.join('\n')).toContain('1 warning(s)');
+
+      // 2. Check ratchet passes at exact baseline
+      const passLines: string[] = [];
+      const passCode = await runAuditDeadCodeCli(['--root', root, '--baseline'], {
+        out: (l) => passLines.push(l),
+        err: () => {},
+        tscRunner: cleanTsc,
+      });
+      expect(passCode).toBe(0);
+      expect(passLines.join('\n')).toContain('Ratchet [PASS]');
+
+      // 3. Adding a new dead export regresses that module -> exit 1
+      await writeFixtureFiles(root, {
+        'src/util.ts':
+          'export const live = 1;\nexport const legacyDead = 2;\nexport const regressed = 3;\n',
+      });
+      const failLines: string[] = [];
+      const failCode = await runAuditDeadCodeCli(['--root', root, '--baseline'], {
+        out: (l) => failLines.push(l),
+        err: () => {},
+        tscRunner: cleanTsc,
+      });
+      expect(failCode).toBe(1);
+      expect(failLines.join('\n')).toContain('Ratchet [FAIL]');
+      expect(failLines.join('\n')).toContain('src/util.ts');
+
+      // 4. Burning down legacyDead -> passes and notes burned-down module
+      await writeFixtureFiles(root, {
+        'src/util.ts': 'export const live = 1;\n',
+      });
+      const burnReport = await auditDeadCode({ rootDir: root, tscRunner: cleanTsc });
+      const savedBaseline = parseDeadCodeBaseline(
+        await Bun.file(join(root, 'docs/architecture/deadcode-baseline.json')).json(),
+      );
+      expect(savedBaseline.totalWarnings).toBe(1);
+      expect(savedBaseline.byModule['src/util.ts']).toBe(1);
+      const ratchet = evaluateDeadCodeRatchet(burnReport, savedBaseline);
+      expect(ratchet.passed).toBe(true);
+      expect(ratchet.burnedDown).toHaveLength(1);
+      expect(ratchet.burnedDown[0]?.module).toBe('src/util.ts');
+      expect(buildDeadCodeBaseline(burnReport).totalWarnings).toBe(0);
+
+      // 5. Missing baseline path returns exit code 2
+      const missingErr: string[] = [];
+      const missingCode = await runAuditDeadCodeCli(
+        ['--root', root, '--baseline', 'missing-baseline.json'],
+        { out: () => {}, err: (l) => missingErr.push(l), tscRunner: cleanTsc },
+      );
+      expect(missingCode).toBe(2);
+      expect(missingErr.join('\n')).toContain('Failed to load deadcode baseline');
     } finally {
       await rm(root, { recursive: true, force: true });
     }
