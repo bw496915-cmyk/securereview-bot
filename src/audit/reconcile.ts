@@ -1,4 +1,7 @@
 import {
+  HOURLY_ROLLUP_BASES,
+  hourlyRollupStart,
+  isReconcilableTicket,
   RECONCILIATION_BASES,
   type ReconciliationBasis,
   ticketInReconciliationWindow,
@@ -72,10 +75,15 @@ export function reconcilePlayerReport(
   to: number,
 ): { rows: ReportReconciliationRow[]; summary: ReportReconciliationSummary } {
   const rawByBasis = createBasisMaps();
+  const hourlyFrom = hourlyRollupStart(from);
+  const hourlyByBasis: Partial<Record<ReconciliationBasis, Map<string, Totals>>> = {};
+  if (hourlyFrom !== null && hourlyFrom <= to) {
+    for (const basis of HOURLY_ROLLUP_BASES) hourlyByBasis[basis] = new Map();
+  }
   const metaByPlayer = new Map<string, { userId: string; agent: string }>();
 
   for (const ticket of tickets) {
-    if (ticket.isFree || ticket.legCount <= 0) continue;
+    if (!isReconcilableTicket(ticket)) continue;
     const meta = metaByPlayer.get(ticket.playerId);
     if (!meta) {
       metaByPlayer.set(ticket.playerId, { userId: ticket.userId, agent: ticket.agent });
@@ -100,6 +108,15 @@ export function reconcilePlayerReport(
       const totals = rawByBasis[basis].get(ticket.playerId) ?? emptyTotals();
       rawByBasis[basis].set(ticket.playerId, totals);
       addTotals(totals, contribution);
+    }
+    if (hourlyFrom !== null && hourlyFrom <= to) {
+      for (const basis of HOURLY_ROLLUP_BASES) {
+        if (!ticketInReconciliationWindow(ticket, basis, hourlyFrom, to)) continue;
+        const map = hourlyByBasis[basis]!;
+        const totals = map.get(ticket.playerId) ?? emptyTotals();
+        map.set(ticket.playerId, totals);
+        addTotals(totals, contribution);
+      }
     }
   }
 
@@ -139,9 +156,7 @@ export function reconcilePlayerReport(
     const report = reportByPlayer.get(playerId) ?? emptyTotals();
 
     let raw = primary;
-    let matchedBasis: ReconciliationBasis | null = totalsMatch(primary, report)
-      ? PRIMARY_BASIS
-      : null;
+    let matchedBasis: string | null = totalsMatch(primary, report) ? PRIMARY_BASIS : null;
     if (!matchedBasis) {
       for (const basis of RECONCILIATION_BASES) {
         if (basis === PRIMARY_BASIS) continue;
@@ -149,6 +164,16 @@ export function reconcilePlayerReport(
         if (candidate && totalsMatch(candidate, report)) {
           raw = candidate;
           matchedBasis = basis;
+          break;
+        }
+      }
+    }
+    if (!matchedBasis && hourlyFrom !== null && hourlyFrom <= to) {
+      for (const basis of HOURLY_ROLLUP_BASES) {
+        const candidate = hourlyByBasis[basis]?.get(playerId) ?? emptyTotals();
+        if (totalsMatch(candidate, report)) {
+          raw = candidate;
+          matchedBasis = basis + '_hourly_rollup';
           break;
         }
       }

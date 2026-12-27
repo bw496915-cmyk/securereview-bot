@@ -185,8 +185,12 @@ export async function collectManagerToolsDomain(
   if (!Number.isFinite(nowMs)) {
     throw new TypeError(`Invalid nowIso timestamp: ${nowIso}`);
   }
+  // Default collection windows snap to whole UTC hours so Manager Tools'
+  // hourly-rollup `/manager-tools/reports/` tables align cleanly with `getBetReport`.
   const toUnix =
-    options.toUnix !== undefined ? Math.floor(options.toUnix) : Math.floor(nowMs / 1000);
+    options.toUnix !== undefined
+      ? Math.floor(options.toUnix)
+      : Math.floor(nowMs / 3_600_000) * 3600;
   const fromUnix =
     options.fromUnix !== undefined
       ? Math.floor(options.fromUnix)

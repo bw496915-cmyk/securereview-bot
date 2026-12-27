@@ -540,4 +540,47 @@ describe('mt-collector', () => {
       await rm(root, { recursive: true, force: true });
     }
   });
+
+  test('snaps default toUnix to whole UTC hours while passing explicit non-hour toUnix through verbatim', async () => {
+    const fakeEnv = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
+      MANAGER_TOOLS_SESSION_FILE: join(tmpdir(), 'nonexistent-mt-session-hour-snap.json'),
+      GSLIVE_MT_COOKIE: 'GSID=test-cookie',
+    };
+    const fakeFetch = asFetch((input) => {
+      const url = urlOf(input);
+      if (url.endsWith('/manager-tools/partnerConfig/')) return jsonResponse([{ id: '118' }]);
+      if (url.endsWith('/manager-tools/groups/settings/')) return jsonResponse([]);
+      if (url.endsWith('/manager-tools/reports/periods/index.php')) return jsonResponse([]);
+      if (url.includes('/manager-tools/reports/?')) return jsonResponse({ r: [] });
+      if (url.endsWith('/manager-tools/ajax.php')) return jsonResponse({ r: { bets: [] } });
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const defaulted = await collectManagerToolsDomain('gslive', {
+      env: fakeEnv,
+      fetch: fakeFetch,
+      dateFilterBys: ['logTime'],
+      maxLogBets: 0,
+      maxEventLogs: 0,
+      nowIso: '2026-12-24T17:14:29.500Z',
+    });
+    const expectedHour = Math.floor(Date.parse('2026-12-24T17:00:00.000Z') / 1000);
+    expect(defaulted.source.toUnix).toBe(expectedHour);
+    expect(defaulted.source.toUnix % 3600).toBe(0);
+    expect(defaulted.source.fromUnix).toBe(expectedHour - 7 * 86_400);
+
+    const explicit = await collectManagerToolsDomain('gslive', {
+      env: fakeEnv,
+      fetch: fakeFetch,
+      fromUnix: expectedHour - 1234,
+      toUnix: expectedHour + 14,
+      dateFilterBys: ['logTime'],
+      maxLogBets: 0,
+      maxEventLogs: 0,
+      nowIso: '2026-12-24T17:14:29.500Z',
+    });
+    expect(explicit.source.fromUnix).toBe(expectedHour - 1234);
+    expect(explicit.source.toUnix).toBe(expectedHour + 14);
+  });
 });

@@ -1,4 +1,7 @@
 import {
+  HOURLY_ROLLUP_BASES,
+  hourlyRollupStart,
+  isReconcilableTicket,
   RECONCILIATION_BASES,
   type ReconciliationBasis,
   ticketInReconciliationWindow,
@@ -100,9 +103,14 @@ export function reconcileSummaryReport(
   to: number,
 ): { rows: SummaryReconciliationRow[]; summary: SummaryReconciliationSummary } {
   const rawByBasis = createSegmentMaps();
+  const hourlyFrom = hourlyRollupStart(from);
+  const hourlyByBasis: Partial<Record<ReconciliationBasis, Map<string, Totals>>> = {};
+  if (hourlyFrom !== null && hourlyFrom <= to) {
+    for (const basis of HOURLY_ROLLUP_BASES) hourlyByBasis[basis] = new Map();
+  }
 
   for (const ticket of tickets) {
-    if (ticket.isFree || ticket.legCount <= 0) continue;
+    if (!isReconcilableTicket(ticket)) continue;
     const n = ticket.legCount;
     const gbet = Number.isFinite(ticket.bet) ? ticket.bet : 0;
     const gtw = Number.isFinite(ticket.toWin) ? ticket.toWin : 0;
@@ -117,9 +125,7 @@ export function reconcileSummaryReport(
     const legBet = Math.min(gbet, gtw) / n;
     const legWagerCount = Math.round(10000 / n) / 10000;
 
-    for (const basis of RECONCILIATION_BASES) {
-      if (!ticketInReconciliationWindow(ticket, basis, from, to)) continue;
-      const rawBySegment = rawByBasis[basis];
+    const addTicketLegs = (rawBySegment: Map<string, Totals>): void => {
       for (let i = 0; i < ticket.legs.length; i += 1) {
         const leg = ticket.legs[i];
         if (!leg) continue;
@@ -135,6 +141,17 @@ export function reconcileSummaryReport(
           wagerCount: legWagerCount,
           legCount: 1,
         });
+      }
+    };
+
+    for (const basis of RECONCILIATION_BASES) {
+      if (!ticketInReconciliationWindow(ticket, basis, from, to)) continue;
+      addTicketLegs(rawByBasis[basis]);
+    }
+    if (hourlyFrom !== null && hourlyFrom <= to) {
+      for (const basis of HOURLY_ROLLUP_BASES) {
+        if (!ticketInReconciliationWindow(ticket, basis, hourlyFrom, to)) continue;
+        addTicketLegs(hourlyByBasis[basis]!);
       }
     }
   }
@@ -168,9 +185,7 @@ export function reconcileSummaryReport(
     const primary = rawByBasis[PRIMARY_BASIS].get(key) ?? emptyTotals();
     const report = reportBySegment.get(key) ?? emptyTotals();
     let raw = primary;
-    let matchedBasis: ReconciliationBasis | null = matchTotals(primary, report)
-      ? PRIMARY_BASIS
-      : null;
+    let matchedBasis: string | null = matchTotals(primary, report) ? PRIMARY_BASIS : null;
     if (!matchedBasis) {
       for (const basis of RECONCILIATION_BASES) {
         if (basis === PRIMARY_BASIS) continue;
@@ -178,6 +193,16 @@ export function reconcileSummaryReport(
         if (candidate && matchTotals(candidate, report)) {
           raw = candidate;
           matchedBasis = basis;
+          break;
+        }
+      }
+    }
+    if (!matchedBasis && hourlyFrom !== null && hourlyFrom <= to) {
+      for (const basis of HOURLY_ROLLUP_BASES) {
+        const candidate = hourlyByBasis[basis]?.get(key) ?? emptyTotals();
+        if (matchTotals(candidate, report)) {
+          raw = candidate;
+          matchedBasis = basis + '_hourly_rollup';
           break;
         }
       }

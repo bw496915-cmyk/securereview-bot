@@ -8,7 +8,10 @@ import { writeTextAtomic } from './atomic-write.ts';
 import { createAuditOptions } from './config.ts';
 import { computeSnapshotFreshness } from './freshness.ts';
 import { loadInput } from './load.ts';
+import { buildMarketContext, normalizeTickets } from './normalize.ts';
+import { reconcilePlayerReport } from './reconcile.ts';
 import { runAudit } from './run.ts';
+import { reconcileSummaryReport } from './summary-reconciliation.ts';
 
 const roots: string[] = [];
 async function tempDir(label: string): Promise<string> {
@@ -223,5 +226,101 @@ describe('atomic report writes and freshness skew', () => {
 
     await rm(join(dir, 'run_summary.json'));
     expect(computeSnapshotFreshness(dir).coherent).toBe(false);
+  });
+
+  test('reconciliation excludes pending tickets and aligns mid-hour windows to hourly rollups', () => {
+    // Window starts 14s after 17:00:00Z -> Manager Tools hourly rollup begins at 18:00:00Z.
+    const from = 1797872414; // 2026-12-21T17:00:14Z
+    const to = 1797886814; // 2026-12-21T21:00:14Z
+    const ctx = buildMarketContext(
+      {
+        marketTemplatesById: { '5': { description: 'TOTAL', category: 'Main Lines' } },
+      },
+      new Map([['E1', { eventId: 'E1', sport: 'SOCCER', league: 'L', isMajorLeague: false }]]),
+    );
+    const tickets = normalizeTickets(
+      [
+        // Settled in partial opening hour (17:30Z) -> excluded from hourly rollup
+        {
+          ...validBet('early'),
+          betGroupId: 'tg-early',
+          betDetails: JSON.stringify({ m: 5, k: 2.5, sk: 1 }),
+          eventStartTime: '1797870000',
+          logTime: '1797873000',
+          resultTime: '1797874200',
+          calcTime: '1797874210',
+          betGroupToWin: '100',
+          betGroupResult: '100',
+        },
+        // Settled after 18:00:00Z -> included in hourly rollup
+        {
+          ...validBet('main'),
+          betGroupId: 'tg-main',
+          betDetails: JSON.stringify({ m: 5, k: 2.5, sk: 1 }),
+          eventStartTime: '1797872000',
+          logTime: '1797876100',
+          resultTime: '1797877200',
+          calcTime: '1797877210',
+          betGroupToWin: '100',
+          betGroupResult: '100',
+        },
+        // Pending ticket (state='1') inside window -> must be excluded from settled reconciliation
+        {
+          ...validBet('pending'),
+          betGroupId: 'tg-pending',
+          betDetails: JSON.stringify({ m: 5, k: 2.5, sk: 1 }),
+          state: '1',
+          eventStartTime: '1797878000',
+          logTime: '1797878000',
+          resultTime: '',
+          calcTime: '',
+          betGroupToWin: '100',
+          betGroupResult: '',
+        },
+      ] as unknown as Parameters<typeof normalizeTickets>[0],
+      ctx,
+    );
+
+    const playerRec = reconcilePlayerReport(
+      tickets,
+      [
+        {
+          partnerUserId: 'P1',
+          userId: '42',
+          agent: '',
+          risk: 100,
+          bet: 100,
+          toWin: 100,
+          profit: -100,
+          wagerCount: 1,
+          legCount: 1,
+        },
+      ],
+      from,
+      to,
+    );
+    expect(playerRec.summary.mismatches).toBe(0);
+    expect(playerRec.rows[0]?.note).toBe('timing_basis_matched:resultTime_hourly_rollup');
+
+    const summaryRec = reconcileSummaryReport(
+      tickets,
+      [
+        {
+          sport: 'SOCCER',
+          marketTypeCategory: 'MAIN LINES',
+          wagerType: 'TOTAL',
+          risk: 100,
+          bet: 100,
+          toWin: 100,
+          profit: -100,
+          wagerCount: 1,
+          legCount: 1,
+        },
+      ],
+      from,
+      to,
+    );
+    expect(summaryRec.summary.mismatches).toBe(0);
+    expect(summaryRec.rows[0]?.note).toBe('timing_basis_matched:resultTime_hourly_rollup');
   });
 });

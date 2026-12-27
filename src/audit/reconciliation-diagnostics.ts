@@ -1,4 +1,7 @@
 import {
+  HOURLY_ROLLUP_BASES,
+  hourlyRollupStart,
+  isReconcilableTicket,
   RECONCILIATION_BASES,
   type ReconciliationBasis,
   ticketInReconciliationWindow,
@@ -122,10 +125,15 @@ export function diagnoseReconciliation(
     logTime: new Map(),
     resultTime: new Map(),
   };
+  const hourlyFrom = hourlyRollupStart(from);
+  const hourlyByBasis: Partial<Record<ReconciliationBasis, Map<string, Totals>>> = {};
+  if (hourlyFrom !== null && hourlyFrom <= to) {
+    for (const basis of HOURLY_ROLLUP_BASES) hourlyByBasis[basis] = new Map();
+  }
   const metaByPlayer = new Map<string, { userId: string; agent: string }>();
 
   for (const ticket of tickets) {
-    if (ticket.isFree || ticket.legCount <= 0) continue;
+    if (!isReconcilableTicket(ticket)) continue;
     const meta = metaByPlayer.get(ticket.playerId);
     if (!meta) {
       metaByPlayer.set(ticket.playerId, { userId: ticket.userId, agent: ticket.agent });
@@ -136,6 +144,15 @@ export function diagnoseReconciliation(
       const totals = map.get(ticket.playerId) ?? emptyTotals();
       map.set(ticket.playerId, totals);
       addTicket(totals, ticket);
+    }
+    if (hourlyFrom !== null && hourlyFrom <= to) {
+      for (const basis of HOURLY_ROLLUP_BASES) {
+        if (!inWindow(ticket, basis, hourlyFrom, to)) continue;
+        const map = hourlyByBasis[basis]!;
+        const totals = map.get(ticket.playerId) ?? emptyTotals();
+        map.set(ticket.playerId, totals);
+        addTicket(totals, ticket);
+      }
     }
   }
 
@@ -176,10 +193,23 @@ export function diagnoseReconciliation(
     const result = rawByBasis.resultTime.get(playerId) ?? emptyTotals();
     const legDiff = reportTotals.legCount - eventTotals.legCount;
     const profitDiff = reportTotals.profit - eventTotals.profit;
-    const bestMatchingBasis = closestBasis(rawByBasis, playerId, reportTotals);
+    let bestMatchingBasis = closestBasis(rawByBasis, playerId, reportTotals);
+    let hourlyMatchedBasis: ReconciliationBasis | null = null;
+    if (bestMatchingBasis === 'none' && hourlyFrom !== null && hourlyFrom <= to) {
+      for (const basis of HOURLY_ROLLUP_BASES) {
+        const candidate = hourlyByBasis[basis]?.get(playerId) ?? emptyTotals();
+        if (matchesReport(candidate, reportTotals)) {
+          bestMatchingBasis = basis;
+          hourlyMatchedBasis = basis;
+          break;
+        }
+      }
+    }
 
     let causeHint = 'mixed_time_basis';
-    if (bestMatchingBasis === 'calcTime') causeHint = 'report_matches_settlement_time';
+    if (hourlyMatchedBasis !== null) {
+      causeHint = `report_matches_hourly_rollup_${hourlyMatchedBasis}`;
+    } else if (bestMatchingBasis === 'calcTime') causeHint = 'report_matches_settlement_time';
     else if (bestMatchingBasis === 'logTime') causeHint = 'report_matches_log_time';
     else if (bestMatchingBasis === 'resultTime') causeHint = 'report_matches_result_time';
     else if (legDiff > 0.001) causeHint = 'report_has_extra_legs_or_raw_missing';
