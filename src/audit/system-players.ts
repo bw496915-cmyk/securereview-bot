@@ -439,6 +439,16 @@ function linearPercentile(sorted: readonly number[], p: number): number {
   return sorted[lo]! + (sorted[hi]! - sorted[lo]!) * frac;
 }
 
+function popcount24(mask: number): number {
+  let n = mask;
+  let count = 0;
+  while (n !== 0) {
+    n &= n - 1;
+    count += 1;
+  }
+  return count;
+}
+
 function computePlayerLocalBotResult(
   playerId: string,
   rows: readonly LocalBotDetectorBetRow[],
@@ -453,10 +463,14 @@ function computePlayerLocalBotResult(
   // SUB_SECOND: earliest finite betTimeSec per ticket (so multi-leg parlays never yield 0s gaps).
   const ticketEarliestTime = new Map<string, number>();
   const unticketedTimes: number[] = [];
-  // LONG_DAYS: UTC date -> set of distinct UTC hours.
-  const hoursByDay = new Map<string, Set<number>>();
+  // LONG_DAYS: UTC day index -> 24-bit mask of distinct UTC hours.
+  const hourMaskByDay = new Map<number, number>();
   // REACTION_CONSISTENT: pre-goal offset in [0, 60] seconds.
   const reactionOffsets: number[] = [];
+  // Track whether FAST_RETRY / BURST work is needed.
+  let hasRejected = false;
+  let acceptedSelCount = 0;
+  let maxAcceptedTime = Number.NEGATIVE_INFINITY;
 
   for (const row of rows) {
     const tid = typeof row.ticketId === 'string' ? row.ticketId.trim() : '';
@@ -471,14 +485,19 @@ function computePlayerLocalBotResult(
       } else {
         unticketedTimes.push(ts);
       }
-      const d = new Date(ts * 1000);
-      const dayKey = d.toISOString().slice(0, 10);
-      let hours = hoursByDay.get(dayKey);
-      if (!hours) {
-        hours = new Set<number>();
-        hoursByDay.set(dayKey, hours);
+      const ms = Math.trunc(ts * 1000);
+      const dayIdx = Math.floor(ms / 86_400_000);
+      const utcHour = Math.floor((ms - dayIdx * 86_400_000) / 3_600_000);
+      hourMaskByDay.set(dayIdx, (hourMaskByDay.get(dayIdx) ?? 0) | (1 << utcHour));
+
+      const hasSel = row.selectionKey.trim().length > 0;
+      if (hasSel) {
+        if (row.isRejected) hasRejected = true;
+        if (row.isAccepted) {
+          acceptedSelCount += 1;
+          if (ts > maxAcceptedTime) maxAcceptedTime = ts;
+        }
       }
-      hours.add(d.getUTCHours());
     }
 
     const tus = row.timeUntilScoreSec;
@@ -501,52 +520,52 @@ function computePlayerLocalBotResult(
 
   // 2. LONG_DAYS: bets in >= 16 distinct UTC hours on >= 5 days.
   let longDays = 0;
-  for (const hours of hoursByDay.values()) {
-    if (hours.size >= 16) longDays += 1;
+  for (const mask of hourMaskByDay.values()) {
+    if (popcount24(mask) >= 16) longDays += 1;
   }
 
   // 3. FAST_RETRY: resubmits same selection within 2s of rejection in >= 20% of cases (min 20).
-  const timedSelRows: Array<{
-    readonly betTimeSec: number;
-    readonly selectionKey: string;
-    readonly ticketId: string;
-    readonly isRejected: boolean;
-    readonly isAccepted: boolean;
-    readonly order: number;
-  }> = [];
-  for (let i = 0; i < rows.length; i += 1) {
-    const row = rows[i]!;
-    const sel = row.selectionKey.trim();
-    if (!sel || row.betTimeSec === null || !Number.isFinite(row.betTimeSec)) continue;
-    timedSelRows.push({
-      betTimeSec: row.betTimeSec,
-      selectionKey: sel,
-      ticketId: typeof row.ticketId === 'string' ? row.ticketId.trim() : '',
-      isRejected: row.isRejected,
-      isAccepted: row.isAccepted,
-      order: i,
-    });
-  }
-  timedSelRows.sort((a, b) => a.betTimeSec - b.betTimeSec || a.order - b.order);
-
   let rejectedCount = 0;
   let fastRetryCount = 0;
-  for (let i = 0; i < timedSelRows.length; i += 1) {
-    const cur = timedSelRows[i]!;
-    if (!cur.isRejected) continue;
-    rejectedCount += 1;
-    let retried = false;
-    for (let j = i + 1; j < timedSelRows.length; j += 1) {
-      const nxt = timedSelRows[j]!;
-      const delta = nxt.betTimeSec - cur.betTimeSec;
-      if (delta > 2) break;
-      if (delta < 0) continue;
-      if (nxt.selectionKey !== cur.selectionKey) continue;
-      if (cur.ticketId && nxt.ticketId && cur.ticketId === nxt.ticketId) continue;
-      retried = true;
-      break;
+  if (hasRejected) {
+    const timedSelRows: Array<{
+      readonly betTimeSec: number;
+      readonly selectionKey: string;
+      readonly ticketId: string;
+      readonly isRejected: boolean;
+      readonly order: number;
+    }> = [];
+    for (let i = 0; i < rows.length; i += 1) {
+      const row = rows[i]!;
+      const sel = row.selectionKey.trim();
+      if (!sel || row.betTimeSec === null || !Number.isFinite(row.betTimeSec)) continue;
+      timedSelRows.push({
+        betTimeSec: row.betTimeSec,
+        selectionKey: sel,
+        ticketId: typeof row.ticketId === 'string' ? row.ticketId.trim() : '',
+        isRejected: row.isRejected,
+        order: i,
+      });
     }
-    if (retried) fastRetryCount += 1;
+    timedSelRows.sort((a, b) => a.betTimeSec - b.betTimeSec || a.order - b.order);
+
+    for (let i = 0; i < timedSelRows.length; i += 1) {
+      const cur = timedSelRows[i]!;
+      if (!cur.isRejected) continue;
+      rejectedCount += 1;
+      let retried = false;
+      for (let j = i + 1; j < timedSelRows.length; j += 1) {
+        const nxt = timedSelRows[j]!;
+        const delta = nxt.betTimeSec - cur.betTimeSec;
+        if (delta > 2) break;
+        if (delta < 0) continue;
+        if (nxt.selectionKey !== cur.selectionKey) continue;
+        if (cur.ticketId && nxt.ticketId && cur.ticketId === nxt.ticketId) continue;
+        retried = true;
+        break;
+      }
+      if (retried) fastRetryCount += 1;
+    }
   }
   const fastRetryShare = rejectedCount > 0 ? fastRetryCount / rejectedCount : null;
 
@@ -560,60 +579,62 @@ function computePlayerLocalBotResult(
   }
 
   // 5. BURST: >= 3 accepted bets on one selection within 2s on >= 5 occasions in lookback window.
-  let maxAcceptedTime = Number.NEGATIVE_INFINITY;
-  for (const row of timedSelRows) {
-    if (row.isAccepted && row.betTimeSec > maxAcceptedTime) maxAcceptedTime = row.betTimeSec;
-  }
-  const acceptedCutoff = Number.isFinite(maxAcceptedTime)
-    ? maxAcceptedTime - burstLookbackSec
-    : Number.NEGATIVE_INFINITY;
-  const acceptedByTicketSel = new Map<
-    string,
-    { readonly selectionKey: string; readonly ts: number }
-  >();
-  const acceptedTimesBySel = new Map<string, number[]>();
+  let burstOccasions = 0;
+  if (acceptedSelCount >= 3) {
+    const acceptedCutoff = Number.isFinite(maxAcceptedTime)
+      ? maxAcceptedTime - burstLookbackSec
+      : Number.NEGATIVE_INFINITY;
+    const acceptedByTicketSel = new Map<
+      string,
+      { readonly selectionKey: string; readonly ts: number }
+    >();
+    const acceptedTimesBySel = new Map<string, number[]>();
 
-  for (const row of timedSelRows) {
-    if (!row.isAccepted || row.betTimeSec < acceptedCutoff) continue;
-    if (row.ticketId) {
-      const dedupeKey = `${row.ticketId}\0${row.selectionKey}`;
-      const existing = acceptedByTicketSel.get(dedupeKey);
-      if (existing === undefined || row.betTimeSec < existing.ts) {
-        acceptedByTicketSel.set(dedupeKey, { selectionKey: row.selectionKey, ts: row.betTimeSec });
+    for (const row of rows) {
+      if (!row.isAccepted || row.betTimeSec === null || !Number.isFinite(row.betTimeSec)) continue;
+      if (row.betTimeSec < acceptedCutoff) continue;
+      const sel = row.selectionKey.trim();
+      if (!sel) continue;
+      const tid = typeof row.ticketId === 'string' ? row.ticketId.trim() : '';
+      if (tid) {
+        const dedupeKey = `${tid}\0${sel}`;
+        const existing = acceptedByTicketSel.get(dedupeKey);
+        if (existing === undefined || row.betTimeSec < existing.ts) {
+          acceptedByTicketSel.set(dedupeKey, { selectionKey: sel, ts: row.betTimeSec });
+        }
+      } else {
+        let arr = acceptedTimesBySel.get(sel);
+        if (!arr) {
+          arr = [];
+          acceptedTimesBySel.set(sel, arr);
+        }
+        arr.push(row.betTimeSec);
       }
-    } else {
-      let arr = acceptedTimesBySel.get(row.selectionKey);
+    }
+    for (const entry of acceptedByTicketSel.values()) {
+      let arr = acceptedTimesBySel.get(entry.selectionKey);
       if (!arr) {
         arr = [];
-        acceptedTimesBySel.set(row.selectionKey, arr);
+        acceptedTimesBySel.set(entry.selectionKey, arr);
       }
-      arr.push(row.betTimeSec);
+      arr.push(entry.ts);
     }
-  }
-  for (const entry of acceptedByTicketSel.values()) {
-    let arr = acceptedTimesBySel.get(entry.selectionKey);
-    if (!arr) {
-      arr = [];
-      acceptedTimesBySel.set(entry.selectionKey, arr);
-    }
-    arr.push(entry.ts);
-  }
 
-  let burstOccasions = 0;
-  for (const times of acceptedTimesBySel.values()) {
-    if (times.length < 3) continue;
-    times.sort((a, b) => a - b);
-    let i = 0;
-    while (i < times.length) {
-      let j = i;
-      while (j + 1 < times.length && times[j + 1]! - times[i]! <= 2) {
-        j += 1;
-      }
-      if (j - i + 1 >= 3) {
-        burstOccasions += 1;
-        i = j + 1;
-      } else {
-        i += 1;
+    for (const times of acceptedTimesBySel.values()) {
+      if (times.length < 3) continue;
+      times.sort((a, b) => a - b);
+      let i = 0;
+      while (i < times.length) {
+        let j = i;
+        while (j + 1 < times.length && times[j + 1]! - times[i]! <= 2) {
+          j += 1;
+        }
+        if (j - i + 1 >= 3) {
+          burstOccasions += 1;
+          i = j + 1;
+        } else {
+          i += 1;
+        }
       }
     }
   }

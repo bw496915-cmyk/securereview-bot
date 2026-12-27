@@ -30,9 +30,9 @@ import {
   writeCachedProfileLegs,
 } from './profiling-data.ts';
 import {
+  aggregateSliceDimensions,
   aggregateSlices,
   type AggregateSlicesArgs,
-  type AggregateSlicesResult,
   customerClvMaps,
   type LatencySummary,
   type PriceValueSummary,
@@ -782,28 +782,6 @@ function domainSummaryFor(
   };
 }
 
-function topLabel(legs: readonly ProfileLeg[], pick: (l: ProfileLeg) => string): string {
-  const counts = new Map<string, { n: number; net: number }>();
-  for (const l of legs) {
-    const key = pick(l) || 'UNKNOWN';
-    const e = counts.get(key) ?? { n: 0, net: 0 };
-    e.n += 1;
-    if (SETTLED.has(l.outcome)) e.net += l.netUsd;
-    counts.set(key, e);
-  }
-  let bestKey = '';
-  let bestN = -1;
-  let bestAbsNet = -1;
-  for (const [key, v] of counts.entries()) {
-    if (v.n > bestN || (v.n === bestN && Math.abs(v.net) > bestAbsNet)) {
-      bestKey = key;
-      bestN = v.n;
-      bestAbsNet = Math.abs(v.net);
-    }
-  }
-  return bestKey;
-}
-
 function average(nums: readonly number[]): number | null {
   return nums.length ? round2(nums.reduce((a, b) => a + b, 0) / nums.length) : null;
 }
@@ -860,6 +838,89 @@ function harvestForIdentities(
   return { rows: rows.slice(0, 10), clvBps: average(clvs) };
 }
 
+function bumpLabelCount(
+  counts: Map<string, { n: number; net: number }>,
+  rawKey: string,
+  settled: boolean,
+  netUsd: number,
+): void {
+  const key = rawKey || 'UNKNOWN';
+  let e = counts.get(key);
+  if (!e) {
+    e = { n: 0, net: 0 };
+    counts.set(key, e);
+  }
+  e.n += 1;
+  if (settled) e.net += netUsd;
+}
+
+function pickTopLabel(counts: ReadonlyMap<string, { n: number; net: number }>): string {
+  let bestKey = '';
+  let bestN = -1;
+  let bestAbsNet = -1;
+  for (const [key, v] of counts.entries()) {
+    if (v.n > bestN || (v.n === bestN && Math.abs(v.net) > bestAbsNet)) {
+      bestKey = key;
+      bestN = v.n;
+      bestAbsNet = Math.abs(v.net);
+    }
+  }
+  return bestKey;
+}
+
+function emptyLatencySummary(): LatencySummary {
+  return {
+    legs: 0,
+    acceptSample: 0,
+    delaySample: 0,
+    latencySampleLegs: 0,
+    medianAcceptSec: null,
+    p90AcceptSec: null,
+    maxAcceptSec: null,
+    medianDelaySec: null,
+    medianAcceptMinusDelaySec: null,
+    overrun5sCount: 0,
+    overrun5sRate: null,
+    overrun20sCount: 0,
+    delayBypassCount: 0,
+    acceptAnyMoveCount: 0,
+    acceptAnyMoveRate: null,
+    suppTriggerCount: 0,
+    suppRejectCount: 0,
+    nonOmegaCount: 0,
+    feedSources: {},
+    acceptCodes: {},
+    delaySampleLegs: 0,
+    medianGradeAfterResultSec: null,
+    p90GradeAfterResultSec: null,
+    negativeGradeLagCount: 0,
+    betToGradeSampleLegs: 0,
+    betToGradeMedianHours: null,
+    betToGradeP90Hours: null,
+  };
+}
+
+function emptyPriceValueSummary(): PriceValueSummary {
+  return {
+    legs: 0,
+    slippageSample: 0,
+    evSample: 0,
+    uncorrelatedSample: 0,
+    slippageLegs: 0,
+    slippageAvgBps: null,
+    slippageMedianBps: null,
+    slippagePositiveShare: null,
+    evLegs: 0,
+    evSumUsd: null,
+    evEdgeBps: null,
+    positiveEvLegShare: null,
+    uncorrelatedLegs: 0,
+    uncorrelatedEdgeBpsAvg: null,
+    clvLegs: 0,
+    clvBpsAvg: null,
+  };
+}
+
 function buildPlayerProfileFromLegs(
   dataset: ProfilingDataset,
   canonicalKey: string,
@@ -868,13 +929,16 @@ function buildPlayerProfileFromLegs(
   legs: readonly ProfileLeg[],
   allowStemFallback = true,
 ): PlayerProfileRow {
-  const agents = [...new Set(legs.map((l) => l.agent).filter(Boolean))].sort((a, b) =>
-    a.localeCompare(b),
-  );
-  const byDomain = (d: ProfileDomain): ProfileLeg[] => legs.filter((l) => l.domain === d);
-  const gsLegs = byDomain('gslive');
-  const ppmLegs = byDomain('gsbuilder');
-  const f402Legs = byDomain('fantasy402');
+  const agentSet = new Set<string>();
+  const gsLegs: ProfileLeg[] = [];
+  const ppmLegs: ProfileLeg[] = [];
+  const f402Legs: ProfileLeg[] = [];
+  const sportCounts = new Map<string, { n: number; net: number }>();
+  const subSportCounts = new Map<string, { n: number; net: number }>();
+  const periodCounts = new Map<string, { n: number; net: number }>();
+  const marketCounts = new Map<string, { n: number; net: number }>();
+  const betTypeCounts = new Map<string, { n: number; net: number }>();
+  const profileCounts = new Map<string, { n: number; net: number }>();
 
   let wins = 0;
   let losses = 0;
@@ -884,9 +948,20 @@ function buildPlayerProfileFromLegs(
   let risk = 0;
   let net = 0;
   let openRisk = 0;
-  const odds: number[] = [];
+  let oddsSum = 0;
+  let oddsCount = 0;
+  let pipelineSum = 0;
+  let pipelineCount = 0;
+  const hasPipelineClv = dataset.pipelineClvByBetId.size > 0;
+
   for (const l of legs) {
-    if (SETTLED.has(l.outcome)) {
+    if (l.agent) agentSet.add(l.agent);
+    if (l.domain === 'gslive') gsLegs.push(l);
+    else if (l.domain === 'gsbuilder') ppmLegs.push(l);
+    else if (l.domain === 'fantasy402') f402Legs.push(l);
+
+    const isSettled = SETTLED.has(l.outcome);
+    if (isSettled) {
       settled += 1;
       risk += l.riskUsd;
       net += l.netUsd;
@@ -897,30 +972,48 @@ function buildPlayerProfileFromLegs(
       open += 1;
       openRisk += l.riskUsd;
     }
-    if (l.odds > 1) odds.push(l.odds);
+    if (l.odds > 1) {
+      oddsSum += l.odds;
+      oddsCount += 1;
+    }
+    if (hasPipelineClv) {
+      const c = dataset.pipelineClvByBetId.get(l.legId);
+      if (c !== undefined) {
+        pipelineSum += c;
+        pipelineCount += 1;
+      }
+    }
+    bumpLabelCount(sportCounts, l.sport, isSettled, l.netUsd);
+    bumpLabelCount(subSportCounts, l.subSport, isSettled, l.netUsd);
+    bumpLabelCount(periodCounts, l.canonicalPeriod, isSettled, l.netUsd);
+    bumpLabelCount(marketCounts, l.canonicalMarket, isSettled, l.netUsd);
+    bumpLabelCount(betTypeCounts, l.betType, isSettled, l.netUsd);
+    bumpLabelCount(profileCounts, l.profile, isSettled, l.netUsd);
   }
 
-  const gsPrice = summarizePriceValue(gsLegs, dataset.pipelineClvByBetId);
-  const ppmPrice = summarizePriceValue(ppmLegs, dataset.pipelineClvByBetId);
+  const agents = [...agentSet].sort((a, b) => a.localeCompare(b));
+  const domains: ProfileDomain[] = [];
+  if (gsLegs.length > 0) domains.push('gslive');
+  if (ppmLegs.length > 0) domains.push('gsbuilder');
+  if (f402Legs.length > 0) domains.push('fantasy402');
+
+  const gsPrice = gsLegs.length
+    ? summarizePriceValue(gsLegs, dataset.pipelineClvByBetId)
+    : emptyPriceValueSummary();
+  const ppmPrice = ppmLegs.length
+    ? summarizePriceValue(ppmLegs, dataset.pipelineClvByBetId)
+    : emptyPriceValueSummary();
   const custClv = measuredCustomerClv(dataset, identityIds, canonicalKey, allowStemFallback);
   const harvest = harvestForIdentities(dataset, identityIds, canonicalKey, allowStemFallback);
   const harvestPrimary = harvest.rows[0] ?? null;
-
-  const pipelineVals = legs
-    .map((l) => dataset.pipelineClvByBetId.get(l.legId))
-    .filter((v): v is number => v !== undefined);
 
   return {
     playerId: display,
     canonicalKey,
     playerIds: [...identityIds],
     agents,
-    domains: (['gslive', 'gsbuilder', 'fantasy402'] as ProfileDomain[]).filter((d) =>
-      legs.some((l) => l.domain === d),
-    ),
-    domainCount: (['gslive', 'gsbuilder', 'fantasy402'] as ProfileDomain[]).filter((d) =>
-      legs.some((l) => l.domain === d),
-    ).length,
+    domains,
+    domainCount: domains.length,
     legs: legs.length,
     settledLegs: settled,
     openLegs: open,
@@ -936,16 +1029,14 @@ function buildPlayerProfileFromLegs(
     playerNetUsd: round2(net),
     roi: risk > 0 ? round4(net / risk) : null,
     bookHoldPct: risk > 0 ? round4((-net / risk) * 100) : null,
-    avgOdds: odds.length ? round(odds.reduce((a, b) => a + b, 0) / odds.length, 3) : null,
-    gsLatency: summarizeLatency(gsLegs),
-    ppmLatency: summarizeLatency(ppmLegs),
-    f402Latency: summarizeLatency(f402Legs),
+    avgOdds: oddsCount > 0 ? round(oddsSum / oddsCount, 3) : null,
+    gsLatency: gsLegs.length ? summarizeLatency(gsLegs) : emptyLatencySummary(),
+    ppmLatency: ppmLegs.length ? summarizeLatency(ppmLegs) : emptyLatencySummary(),
+    f402Latency: f402Legs.length ? summarizeLatency(f402Legs) : emptyLatencySummary(),
     gsPrice,
     ppmPrice,
-    pipelineClvLegs: pipelineVals.length,
-    pipelineClvBpsAvg: pipelineVals.length
-      ? round2(pipelineVals.reduce((a, b) => a + b, 0) / pipelineVals.length)
-      : null,
+    pipelineClvLegs: pipelineCount,
+    pipelineClvBpsAvg: pipelineCount > 0 ? round2(pipelineSum / pipelineCount) : null,
     customerPatternsClvBps: custClv.clvBps,
     customerPatternsBetCount: custClv.betCount,
     harvestClvBps: harvest.clvBps,
@@ -953,12 +1044,12 @@ function buildPlayerProfileFromLegs(
     harvestSharpScore: harvestPrimary?.sharpScore ?? null,
     harvestDelaySec: harvestPrimary?.measuredDelaySec ?? null,
     harvestWagerLimitUsd: harvestPrimary?.wagerLimitUsd ?? null,
-    topSport: topLabel(legs, (l) => l.sport),
-    topSubSport: topLabel(legs, (l) => l.subSport),
-    topPeriod: topLabel(legs, (l) => l.canonicalPeriod),
-    topMarket: topLabel(legs, (l) => l.canonicalMarket),
-    topBetType: topLabel(legs, (l) => l.betType),
-    topProfile: topLabel(legs, (l) => l.profile),
+    topSport: pickTopLabel(sportCounts),
+    topSubSport: pickTopLabel(subSportCounts),
+    topPeriod: pickTopLabel(periodCounts),
+    topMarket: pickTopLabel(marketCounts),
+    topBetType: pickTopLabel(betTypeCounts),
+    topProfile: pickTopLabel(profileCounts),
   };
 }
 
@@ -1267,18 +1358,22 @@ export const REPORT_SLICE_DIMENSIONS: readonly SliceDimension[] = [
 export function buildProfilingReport(dataset: ProfilingDataset): ProfilingReport {
   const playerProfiles = buildPlayerProfileRows(dataset);
   const sliceRows: SliceBreakdownRow[] = [];
-  const dimResults = new Map<SliceDimension, AggregateSlicesResult>();
-  for (const dim of REPORT_SLICE_DIMENSIONS) {
-    const res = aggregateSlices(dataset.legs, dataset.pipelineClvByBetId, dataset.customerClv, {
-      dimension: dim,
+  const dimResults = aggregateSliceDimensions(
+    dataset.legs,
+    dataset.pipelineClvByBetId,
+    dataset.customerClv,
+    REPORT_SLICE_DIMENSIONS,
+    {
       sortBy: 'legs',
       sortOrder: 'desc',
       minCount: 1,
       limit: 2000,
       skipMatchedPlayers: true,
-    });
-    dimResults.set(dim, res);
-    sliceRows.push(...res.rows);
+    },
+  );
+  for (const dim of REPORT_SLICE_DIMENSIONS) {
+    const res = dimResults.get(dim);
+    if (res) sliceRows.push(...res.rows);
   }
 
   const outcomes: Record<string, number> = {};

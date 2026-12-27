@@ -701,4 +701,50 @@ describe('systemPlayers official upstream model and P0 betState enum', () => {
       await rm(outDir, { recursive: true, force: true });
     }
   });
+
+  test('LONG_DAYS UTC hour bitmask handles midnight boundaries and BURST triggers when rejectedCount is zero', () => {
+    // Day starts exactly at 2026-01-01T00:00:00Z
+    const midnightSec = Date.UTC(2026, 0, 1, 0, 0, 0) / 1000;
+    const rows: LocalBotDetectorBetRow[] = [];
+    for (let d = 0; d < 5; d += 1) {
+      const dayBase = midnightSec + d * 86_400;
+      // 16 distinct UTC hours including 00:00:00 and 23:59:59.9 (plus duplicate hour 00:30:00)
+      const hours = [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 23];
+      hours.forEach((h, idx) => {
+        const sec = h === 23 ? dayBase + 86_399.9 : dayBase + h * 3600 + (idx === 1 ? 1800 : 0);
+        rows.push({
+          playerId: 'BITMASK_BOT',
+          ticketId: `BM_${d}_${idx}`,
+          betTimeSec: sec,
+          selectionKey: 'E1|6|m|1|0',
+          isRejected: false,
+          isAccepted: true,
+        });
+      });
+    }
+    const res = evaluateLocalBotSignalsForPlayer('BITMASK_BOT', rows);
+    expect(res.metrics.longDays).toBe(5);
+    expect(res.signs).toContain('LONG_DAYS');
+    expect(res.metrics.rejectedCount).toBe(0);
+    expect(res.metrics.fastRetryShare).toBeNull();
+
+    // BURST still triggers cleanly when rejectedCount === 0 (FAST_RETRY path skipped).
+    const burstNoReject: LocalBotDetectorBetRow[] = [];
+    for (let o = 0; o < 5; o += 1) {
+      for (let k = 0; k < 3; k += 1) {
+        burstNoReject.push({
+          playerId: 'BURST_ONLY',
+          ticketId: `BO_${o}_${k}`,
+          betTimeSec: midnightSec + o * 100 + k,
+          selectionKey: 'E9|6|m|1|-2.5',
+          isRejected: false,
+          isAccepted: true,
+        });
+      }
+    }
+    const bRes = evaluateLocalBotSignalsForPlayer('BURST_ONLY', burstNoReject);
+    expect(bRes.metrics.rejectedCount).toBe(0);
+    expect(bRes.metrics.burstOccasions).toBe(5);
+    expect(bRes.signs).toContain('BURST');
+  });
 });

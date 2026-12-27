@@ -9,8 +9,8 @@
 | Metric | Value |
 | --- | --- |
 | Modules scanned | 398 (241 source, 157 test) |
-| Exported symbols (incl. re-exports) | 2508 |
-| Local exported functions / classes | 1017 functions · 14 classes |
+| Exported symbols (incl. re-exports) | 2509 |
+| Local exported functions / classes | 1018 functions · 14 classes |
 | Exported interfaces / type aliases / consts | 668 · 214 · 251 |
 | Nominal branded types (Brand<T, Tag>) | 19 |
 | Visual branding / palette symbols | 21 |
@@ -292,7 +292,7 @@ _None._
 | `src/audit/ppm-html.ts` | 2535 | f:2 (total 2) | 2 / 7 | — |
 | `src/audit/ppm-json-loader.test.ts` | 872 | — (total 0) | 0 / 2 | — |
 | `src/audit/ppm-triggers.test.ts` | 105 | — (total 0) | 0 / 2 | — |
-| `src/audit/ppm.ts` | 3462 | f:9 · I:18 · T:1 · K:2 (total 30) | 14 / 10 | — |
+| `src/audit/ppm.ts` | 3556 | f:9 · I:18 · T:1 · K:2 (total 30) | 14 / 10 | — |
 | `src/audit/pr3-agent-supplement-and-guard.test.ts` | 225 | — (total 0) | 0 / 6 | — |
 | `src/audit/predictor-perf.test.ts` | 136 | — (total 0) | 0 / 1 | — |
 | `src/audit/predictor.ts` | 952 | f:5 · I:12 · T:1 (total 18) | 5 / 1 | — |
@@ -316,8 +316,8 @@ _None._
 | `src/audit/stage-timings.test.ts` | 175 | — (total 0) | 0 / 2 | — |
 | `src/audit/statistics.ts` | 177 | f:3 · I:1 (total 4) | 2 / 2 | — |
 | `src/audit/summary-reconciliation.ts` | 257 | f:1 · I:2 (total 3) | 2 / 1 | — |
-| `src/audit/system-players.test.ts` | 705 | — (total 0) | 0 / 7 | — |
-| `src/audit/system-players.ts` | 702 | f:7 · I:7 · T:6 · K:6 (total 26) | 4 / 1 | — |
+| `src/audit/system-players.test.ts` | 751 | — (total 0) | 0 / 7 | — |
+| `src/audit/system-players.ts` | 723 | f:7 · I:7 · T:6 · K:6 (total 26) | 4 / 1 | — |
 | `src/audit/theme-tokens.ts` | 107 | f:3 · I:1 · T:1 · K:6 (total 11) | 4 / 0 | — |
 | `src/audit/types.ts` | 689 | I:24 · T:2 (total 26) | 0 / 0 | — |
 | `src/audit/upstream-contracts.test.ts` | 35 | — (total 0) | 0 / 1 | — |
@@ -325,7 +325,7 @@ _None._
 | `src/audit/upstream-row-normalizers.test.ts` | 127 | — (total 0) | 0 / 1 | — |
 | `src/audit/upstream-row-normalizers.ts` | 186 | f:5 · I:3 · T:1 (total 9) | 3 / 1 | `PartitionedFreeBets`, `partitionFreeBets` |
 | `src/audit/wager-classification.test.ts` | 132 | — (total 0) | 0 / 2 | — |
-| `src/audit/winner-breakdowns.ts` | 1178 | f:8 · I:7 · T:2 · K:3 (total 20) | 6 / 5 | — |
+| `src/audit/winner-breakdowns.ts` | 1552 | f:8 · I:7 · T:2 · K:3 (total 20) | 6 / 5 | — |
 | `src/audit/writer-guard.ts` | 200 | f:5 · C:1 · I:2 · K:2 (total 10) | 5 / 2 | — |
 
 ### `audit-lookalikes` (3 modules)
@@ -350,12 +350,12 @@ _None._
 | --- | --- | --- | --- | --- |
 | `src/audit/profiling-cli.ts` | 477 | f:5 (total 5) | 4 / 6 | — |
 | `src/audit/profiling-data.ts` | 887 | f:19 · I:8 · T:2 · K:2 · R:2 (total 33) | 14 / 7 | — |
-| `src/audit/profiling-engine.ts` | 1392 | f:14 · I:9 · T:1 · K:1 (total 25) | 7 / 12 | — |
+| `src/audit/profiling-engine.ts` | 1487 | f:14 · I:9 · T:1 · K:1 (total 25) | 7 / 12 | — |
 | `src/audit/profiling-format.test.ts` | 42 | — (total 0) | 0 / 2 | — |
 | `src/audit/profiling-format.ts` | 61 | f:4 · K:1 (total 5) | 3 / 0 | — |
 | `src/audit/profiling-output.ts` | 414 | f:3 · I:2 · K:2 (total 7) | 2 / 2 | — |
-| `src/audit/profiling.test.ts` | 769 | — (total 0) | 0 / 11 | — |
-| `src/audit/slice-analytics.ts` | 1101 | f:7 · I:8 · T:3 · K:2 (total 20) | 9 / 2 | — |
+| `src/audit/profiling.test.ts` | 889 | — (total 0) | 0 / 11 | — |
+| `src/audit/slice-analytics.ts` | 2088 | f:8 · I:8 · T:3 · K:2 (total 21) | 9 / 2 | — |
 
 ### `audit-tools-and-brands` (8 modules)
 

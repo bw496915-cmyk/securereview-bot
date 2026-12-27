@@ -38,7 +38,12 @@ import {
   loadProfilingDataset,
 } from './profiling-engine.ts';
 import { writeProfilingOutputs } from './profiling-output.ts';
-import { aggregateSlices, customerClvMaps, SLICE_DIMENSIONS } from './slice-analytics.ts';
+import {
+  aggregateSliceDimensions,
+  aggregateSlices,
+  customerClvMaps,
+  SLICE_DIMENSIONS,
+} from './slice-analytics.ts';
 import type { NormalizedLeg, NormalizedTicket } from './types.ts';
 
 function makeGsLeg(overrides: Partial<NormalizedLeg> = {}): NormalizedLeg {
@@ -763,6 +768,121 @@ describe('loadProfilingDataset live network guards', () => {
       expect(await readCachedProfileLegs(dir, 'wrong-fp')).toBeNull();
     } finally {
       await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('aggregateSliceDimensions matches aggregateSlices across dimensions, topPlayers ties, and stem CLV dedup', () => {
+    const gsTickets = [
+      makeGsTicket({
+        ticketId: 'TD1',
+        playerId: 'ALPHA_1',
+        bet: 100,
+        groupResult: 50,
+        legs: [
+          makeGsLeg({
+            betId: 'BD1',
+            period: 'Q1',
+            openingOdds: 1.9,
+            odds: 2.0,
+            delay: 5,
+            acceptLatencySeconds: 6,
+          }),
+        ],
+      }),
+      makeGsTicket({
+        ticketId: 'TD2',
+        playerId: 'ALPHA_2',
+        bet: 100,
+        groupResult: 50,
+        legs: [
+          makeGsLeg({
+            betId: 'BD2',
+            period: 'Q1',
+            openingOdds: 2.0,
+            odds: 1.95,
+            delay: 5,
+            acceptLatencySeconds: 12,
+          }),
+        ],
+      }),
+      makeGsTicket({
+        ticketId: 'TD3',
+        playerId: 'BETA_1',
+        bet: 100,
+        groupResult: 50,
+        legs: [
+          makeGsLeg({
+            betId: 'BD3',
+            period: 'Q2',
+            openingOdds: 2.0,
+            odds: 2.1,
+            delay: 5,
+            acceptLatencySeconds: 28,
+          }),
+        ],
+      }),
+      makeGsTicket({
+        ticketId: 'TD4',
+        playerId: 'GAMMA_1',
+        bet: 100,
+        groupResult: 20,
+        legs: [
+          makeGsLeg({
+            betId: 'BD4',
+            period: 'Q1',
+            openingOdds: 1.8,
+            odds: 1.9,
+            delay: 5,
+            acceptLatencySeconds: 4,
+          }),
+        ],
+      }),
+      makeGsTicket({
+        ticketId: 'TD5',
+        playerId: 'DELTA_1',
+        bet: 100,
+        groupResult: 100,
+        legs: [
+          makeGsLeg({
+            betId: 'BD5',
+            period: 'Q1',
+            openingOdds: 2.0,
+            odds: 2.05,
+            delay: 5,
+            acceptLatencySeconds: 7,
+          }),
+        ],
+      }),
+    ];
+    const legs = gsLiveTicketsToProfileLegs(gsTickets);
+    const pipelineClv = new Map<string, number>([
+      ['BD1', 40],
+      ['BD2', -20],
+      ['BD3', 15],
+    ]);
+    // Both ALPHA_1 and ALPHA_2 share stem ALPHA -> must dedup once per slice!
+    const custClv = customerClvMaps([
+      { customerId: 'ALPHA_9', clvBps: 120 },
+      { customerId: 'BETA_1', clvBps: -30 },
+    ]);
+    const dims = ['sport', 'period', 'sport_period', 'player', 'subSport_market_period'] as const;
+
+    const multi = aggregateSliceDimensions(legs, pipelineClv, custClv, dims, {
+      sortBy: 'legs',
+      sortOrder: 'desc',
+      minCount: 1,
+      limit: 50,
+    });
+
+    for (const dim of dims) {
+      const single = aggregateSlices(legs, pipelineClv, custClv, {
+        dimension: dim,
+        sortBy: 'legs',
+        sortOrder: 'desc',
+        minCount: 1,
+        limit: 50,
+      });
+      expect(multi.get(dim)).toEqual(single);
     }
   });
 });

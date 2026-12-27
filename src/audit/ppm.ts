@@ -1706,7 +1706,7 @@ export function buildPpmReport(
       legs: number;
       tickets: Set<string>;
       events: Set<string>;
-      activeDays: Set<string>;
+      activeDays: Set<number>;
       wins: number;
       losses: number;
       parlayLegs: number;
@@ -1721,7 +1721,6 @@ export function buildPpmReport(
       oddsList: number[];
       minTime: number;
       maxTime: number;
-      sequence: Array<{ order: number; id: string; won: number }>;
       eventRisk: Map<string, number>;
       sportRisk: Map<string, number>;
       leagueRisk: Map<string, number>;
@@ -1798,15 +1797,29 @@ export function buildPpmReport(
     }
   >();
 
+  const marketKindCache = new Map<string, string>();
+  const getMarketKind = (marketId: string, market: string): string => {
+    const key = `${marketId}\0${market}`;
+    let kind = marketKindCache.get(key);
+    if (kind === undefined) {
+      kind = resolveMarketKind(marketId, marketId ? templates[marketId] : undefined, market);
+      marketKindCache.set(key, kind);
+    }
+    return kind;
+  };
+
   for (const leg of legs) {
     if (leg.playerId) {
-      const mAcc = ppmMetaByPlayer.get(leg.playerId) ?? {
-        profiles: new Map<string, number>(),
-        maxDelay: 0,
-        ips: new Set<string>(),
-        groups: new Set<string>(),
-      };
-      ppmMetaByPlayer.set(leg.playerId, mAcc);
+      let mAcc = ppmMetaByPlayer.get(leg.playerId);
+      if (!mAcc) {
+        mAcc = {
+          profiles: new Map<string, number>(),
+          maxDelay: 0,
+          ips: new Set<string>(),
+          groups: new Set<string>(),
+        };
+        ppmMetaByPlayer.set(leg.playerId, mAcc);
+      }
       if (leg.profile) {
         mAcc.profiles.set(leg.profile, (mAcc.profiles.get(leg.profile) ?? 0) + 1);
       }
@@ -1816,11 +1829,7 @@ export function buildPpmReport(
     }
     const ticketKey = leg.betGroup || leg.ticket || leg.id;
     ticketIds.add(ticketKey);
-    const marketKind = resolveMarketKind(
-      leg.marketId,
-      leg.marketId ? templates[leg.marketId] : undefined,
-      leg.market,
-    );
+    const marketKind = getMarketKind(leg.marketId, leg.market);
     if (leg.enriched50Col) enriched50ColLegs += 1;
     if (leg.state === 'cancel') canceledLegs += 1;
     if (leg.state === 'reject') rejectedLegs += 1;
@@ -2087,38 +2096,40 @@ export function buildPpmReport(
     totalRisk += leg.risk;
     totalProfit += leg.result;
 
-    const pEntry = byPlayer.get(leg.playerId) ?? {
-      playerId: leg.playerId,
-      agent: leg.agent,
-      legs: 0,
-      tickets: new Set<string>(),
-      events: new Set<string>(),
-      activeDays: new Set<string>(),
-      wins: 0,
-      losses: 0,
-      parlayLegs: 0,
-      risk: 0,
-      profit: 0,
-      maxWin: 0,
-      evSum: 0,
-      positiveEvLegs: 0,
-      expectedWins: 0,
-      winVar: 0,
-      profitVar: 0,
-      oddsList: [],
-      minTime: Number.POSITIVE_INFINITY,
-      maxTime: Number.NEGATIVE_INFINITY,
-      sequence: [],
-      eventRisk: new Map<string, number>(),
-      sportRisk: new Map<string, number>(),
-      leagueRisk: new Map<string, number>(),
-      marketRisk: new Map<
-        string,
-        { marketId: string; marketKind: string; market: string; risk: number }
-      >(),
-      scoredLegs: [],
-    };
-    byPlayer.set(leg.playerId, pEntry);
+    let pEntry = byPlayer.get(leg.playerId);
+    if (!pEntry) {
+      pEntry = {
+        playerId: leg.playerId,
+        agent: leg.agent,
+        legs: 0,
+        tickets: new Set<string>(),
+        events: new Set<string>(),
+        activeDays: new Set<number>(),
+        wins: 0,
+        losses: 0,
+        parlayLegs: 0,
+        risk: 0,
+        profit: 0,
+        maxWin: 0,
+        evSum: 0,
+        positiveEvLegs: 0,
+        expectedWins: 0,
+        winVar: 0,
+        profitVar: 0,
+        oddsList: [],
+        minTime: Number.POSITIVE_INFINITY,
+        maxTime: Number.NEGATIVE_INFINITY,
+        eventRisk: new Map<string, number>(),
+        sportRisk: new Map<string, number>(),
+        leagueRisk: new Map<string, number>(),
+        marketRisk: new Map<
+          string,
+          { marketId: string; marketKind: string; market: string; risk: number }
+        >(),
+        scoredLegs: [],
+      };
+      byPlayer.set(leg.playerId, pEntry);
+    }
     pEntry.legs += 1;
     pEntry.tickets.add(ticketKey);
     if (leg.eventId) pEntry.events.add(leg.eventId);
@@ -2126,7 +2137,7 @@ export function buildPpmReport(
     if (ts !== null) {
       pEntry.minTime = Math.min(pEntry.minTime, ts);
       pEntry.maxTime = Math.max(pEntry.maxTime, ts);
-      pEntry.activeDays.add(new Date(ts * 1000).toISOString().slice(0, 10));
+      pEntry.activeDays.add(Math.floor(ts / 86_400));
     }
     if (isWin) pEntry.wins += 1;
     else pEntry.losses += 1;
@@ -2142,7 +2153,6 @@ export function buildPpmReport(
     pEntry.winVar += winVar;
     pEntry.profitVar += profitVar;
     pEntry.oddsList.push(leg.decimalOdds);
-    pEntry.sequence.push({ order: ts ?? 0, id: leg.id, won: isWin ? 1 : 0 });
     pEntry.scoredLegs.push({ leg, marketKind, p, winVar });
     if (leg.eventId) {
       pEntry.eventRisk.set(leg.eventId, (pEntry.eventRisk.get(leg.eventId) ?? 0) + leg.risk);
@@ -2150,32 +2160,38 @@ export function buildPpmReport(
     pEntry.sportRisk.set(leg.sport, (pEntry.sportRisk.get(leg.sport) ?? 0) + leg.risk);
     pEntry.leagueRisk.set(leg.league, (pEntry.leagueRisk.get(leg.league) ?? 0) + leg.risk);
     const mKey = leg.marketId + '|' + leg.market;
-    const mCur = pEntry.marketRisk.get(mKey) ?? {
-      marketId: leg.marketId,
-      marketKind,
-      market: leg.market,
-      risk: 0,
-    };
+    let mCur = pEntry.marketRisk.get(mKey);
+    if (!mCur) {
+      mCur = {
+        marketId: leg.marketId,
+        marketKind,
+        market: leg.market,
+        risk: 0,
+      };
+      pEntry.marketRisk.set(mKey, mCur);
+    }
     mCur.risk += leg.risk;
-    pEntry.marketRisk.set(mKey, mCur);
 
     const segKey = [leg.sport, leg.league, leg.marketId, leg.market].join('|');
-    const seg = byMarket.get(segKey) ?? {
-      sport: leg.sport,
-      league: leg.league,
-      marketId: leg.marketId,
-      marketKind,
-      market: leg.market,
-      legs: 0,
-      wins: 0,
-      losses: 0,
-      risk: 0,
-      playerProfit: 0,
-      evSum: 0,
-      positiveEvLegs: 0,
-      oddsSum: 0,
-    };
-    byMarket.set(segKey, seg);
+    let seg = byMarket.get(segKey);
+    if (!seg) {
+      seg = {
+        sport: leg.sport,
+        league: leg.league,
+        marketId: leg.marketId,
+        marketKind,
+        market: leg.market,
+        legs: 0,
+        wins: 0,
+        losses: 0,
+        risk: 0,
+        playerProfit: 0,
+        evSum: 0,
+        positiveEvLegs: 0,
+        oddsSum: 0,
+      };
+      byMarket.set(segKey, seg);
+    }
     seg.legs += 1;
     if (isWin) seg.wins += 1;
     else seg.losses += 1;
@@ -2188,25 +2204,28 @@ export function buildPpmReport(
     seg.oddsSum += leg.decimalOdds;
 
     if (leg.eventId) {
-      const evEntry = byEvent.get(leg.eventId) ?? {
-        eventId: leg.eventId,
-        sport: leg.sport,
-        league: leg.league,
-        matchup: matchupOf(leg.eventDetails),
-        legs: 0,
-        players: new Set<string>(),
-        wins: 0,
-        losses: 0,
-        risk: 0,
-        playerProfit: 0,
-        evSum: 0,
-        positiveEvLegs: 0,
-        marketRisk: new Map<
-          string,
-          { marketId: string; marketKind: string; market: string; risk: number }
-        >(),
-      };
-      byEvent.set(leg.eventId, evEntry);
+      let evEntry = byEvent.get(leg.eventId);
+      if (!evEntry) {
+        evEntry = {
+          eventId: leg.eventId,
+          sport: leg.sport,
+          league: leg.league,
+          matchup: matchupOf(leg.eventDetails),
+          legs: 0,
+          players: new Set<string>(),
+          wins: 0,
+          losses: 0,
+          risk: 0,
+          playerProfit: 0,
+          evSum: 0,
+          positiveEvLegs: 0,
+          marketRisk: new Map<
+            string,
+            { marketId: string; marketKind: string; market: string; risk: number }
+          >(),
+        };
+        byEvent.set(leg.eventId, evEntry);
+      }
       evEntry.legs += 1;
       evEntry.players.add(leg.playerId);
       if (isWin) evEntry.wins += 1;
@@ -2217,14 +2236,17 @@ export function buildPpmReport(
         evEntry.evSum += leg.ev;
         if (leg.ev > 0) evEntry.positiveEvLegs += 1;
       }
-      const evM = evEntry.marketRisk.get(mKey) ?? {
-        marketId: leg.marketId,
-        marketKind,
-        market: leg.market,
-        risk: 0,
-      };
+      let evM = evEntry.marketRisk.get(mKey);
+      if (!evM) {
+        evM = {
+          marketId: leg.marketId,
+          marketKind,
+          market: leg.market,
+          risk: 0,
+        };
+        evEntry.marketRisk.set(mKey, evM);
+      }
       evM.risk += leg.risk;
-      evEntry.marketRisk.set(mKey, evM);
     }
   }
 
@@ -2565,16 +2587,19 @@ export function buildPpmReport(
       });
 
       const bKey = oddsBucketOf(leg.decimalOdds);
-      const b = bucketAgg.get(bKey) ?? {
-        legs: 0,
-        wins: 0,
-        risk: 0,
-        profit: 0,
-        expWins: 0,
-        winVar: 0,
-        evSum: 0,
-      };
-      bucketAgg.set(bKey, b);
+      let b = bucketAgg.get(bKey);
+      if (!b) {
+        b = {
+          legs: 0,
+          wins: 0,
+          risk: 0,
+          profit: 0,
+          expWins: 0,
+          winVar: 0,
+          evSum: 0,
+        };
+        bucketAgg.set(bKey, b);
+      }
       b.legs += 1;
       b.wins += won;
       b.risk += leg.risk;
@@ -2683,9 +2708,14 @@ export function buildPpmReport(
     });
   }
 
+  const issueSeverityOrder: Record<PpmIssueRow['severity'], number> = {
+    high: 0,
+    medium: 1,
+    low: 2,
+  };
   issues.sort(
     (a, b) =>
-      ({ high: 0, medium: 1, low: 2 })[a.severity] - { high: 0, medium: 1, low: 2 }[b.severity] ||
+      issueSeverityOrder[a.severity] - issueSeverityOrder[b.severity] ||
       b.ev - a.ev ||
       b.result - a.result,
   );
@@ -2771,28 +2801,27 @@ export function buildPpmReport(
     const entries = [...earliestByPlayer.values()];
     for (const a of entries) {
       if (!sharpById.has(a.playerId)) continue;
-      const mKind = resolveMarketKind(
-        a.marketId,
-        a.marketId ? templates[a.marketId] : undefined,
-        a.market,
-      );
+      const mKind = getMarketKind(a.marketId, a.market);
       for (const b of entries) {
         if (a.playerId === b.playerId) continue;
         const bothSharp = sharpById.has(b.playerId);
         if (bothSharp && a.playerId > b.playerId) continue;
         const key = a.playerId + '||' + b.playerId;
-        const cur = pairMatches.get(key) ?? {
-          sharpId: a.playerId,
-          peerId: b.playerId,
-          matches: [],
-        };
+        let cur = pairMatches.get(key);
+        if (!cur) {
+          cur = {
+            sharpId: a.playerId,
+            peerId: b.playerId,
+            matches: [],
+          };
+          pairMatches.set(key, cur);
+        }
         cur.matches.push({
           sharpLeg: a,
           peerLeg: b,
           marketKind: mKind,
           deltaSec: (b.betTime ?? 0) - (a.betTime ?? 0),
         });
-        pairMatches.set(key, cur);
       }
     }
   }
@@ -2818,6 +2847,16 @@ export function buildPpmReport(
     }
   }
 
+  const handleStemCache = new Map<string, string>();
+  const getHandleStem = (id: string): string => {
+    let stem = handleStemCache.get(id);
+    if (stem === undefined) {
+      stem = extractHandleStem(id);
+      handleStemCache.set(id, stem);
+    }
+    return stem;
+  };
+
   const coBetLinks: PpmCoBetLinkRow[] = [];
   for (const pair of pairMatches.values()) {
     const sRow = sharpById.get(pair.sharpId);
@@ -2827,42 +2866,109 @@ export function buildPpmReport(
     const peerSharp = sharpById.get(pair.peerId);
     const peerAgent = peerPpm?.agent || peerGs?.agent || '';
 
-    const aIps = playerIps.get(pair.sharpId) ?? new Set<string>();
-    const bIps = playerIps.get(pair.peerId) ?? new Set<string>();
+    const aIps = playerIps.get(pair.sharpId);
+    const bIps = playerIps.get(pair.peerId);
+    const aIpSize = aIps?.size ?? 0;
+    const bIpSize = bIps?.size ?? 0;
     const dedicatedSharedIps: string[] = [];
     const relaySharedIps: string[] = [];
     let minRelayUsers = Number.POSITIVE_INFINITY;
-    for (const ip of aIps) {
-      if (!bIps.has(ip)) continue;
-      const uCount = ipToPlayers.get(ip)?.size ?? 1;
-      if (classifySharedIp(ip, uCount) === 'dedicated') {
-        dedicatedSharedIps.push(ip);
-      } else {
-        relaySharedIps.push(ip);
-        if (uCount < minRelayUsers) minRelayUsers = uCount;
+    if (aIps && bIps && aIpSize > 0 && bIpSize > 0) {
+      for (const ip of aIps) {
+        if (!bIps.has(ip)) continue;
+        const uCount = ipToPlayers.get(ip)?.size ?? 1;
+        if (classifySharedIp(ip, uCount) === 'dedicated') {
+          dedicatedSharedIps.push(ip);
+        } else {
+          relaySharedIps.push(ip);
+          if (uCount < minRelayUsers) minRelayUsers = uCount;
+        }
       }
     }
 
-    const aGrps = playerGroups.get(pair.sharpId) ?? new Set<string>();
-    const bGrps = playerGroups.get(pair.peerId) ?? new Set<string>();
-    const sharedUserGroups = [...aGrps].filter((g) => bGrps.has(g)).sort();
-    const sameAgent = Boolean(sRow.agent && peerAgent && sRow.agent === peerAgent);
-    const stemA = extractHandleStem(pair.sharpId);
-    const stemB = extractHandleStem(pair.peerId);
-    const sameHandleStem = Boolean(stemA && stemA === stemB);
-
     const matchCount = pair.matches.length;
-    const distinctEvents = new Set(pair.matches.map((m) => m.sharpLeg.eventId)).size;
+    let syncWithin60s = 0;
+    let syncWithin300s = 0;
+    let peerBeforeCount = 0;
+    let peerAfterCount = 0;
+    let sameSecondCount = 0;
+    let minAbsDelta = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < matchCount; i += 1) {
+      const d = pair.matches[i]!.deltaSec;
+      const ad = d < 0 ? -d : d;
+      if (ad < minAbsDelta) minAbsDelta = ad;
+      if (ad <= 60) syncWithin60s += 1;
+      if (ad <= 300) syncWithin300s += 1;
+      if (d < 0) peerBeforeCount += 1;
+      else if (d > 0) peerAfterCount += 1;
+      else sameSecondCount += 1;
+    }
+
+    const sameAgent = Boolean(sRow.agent && peerAgent && sRow.agent === peerAgent);
+    const hasDedIp = dedicatedSharedIps.length > 0;
+    const hasTightRelayIp =
+      relaySharedIps.length > 0 && minRelayUsers <= 5 && (sameAgent || matchCount >= 2);
+    const hasTightSync = syncWithin60s >= 2 || syncWithin300s >= 3;
+
+    let sameHandleStem = false;
+    let handleStemComputed = false;
+    const aGrps = playerGroups.get(pair.sharpId);
+    const bGrps = playerGroups.get(pair.peerId);
+    let sharedUserGroups: string[] | null = null;
+    const computeSharedUserGroups = (): string[] => {
+      if (sharedUserGroups !== null) return sharedUserGroups;
+      const out: string[] = [];
+      if (aGrps && bGrps && aGrps.size > 0 && bGrps.size > 0) {
+        for (const g of aGrps) {
+          if (bGrps.has(g)) out.push(g);
+        }
+        if (out.length > 1) out.sort();
+      }
+      sharedUserGroups = out;
+      return out;
+    };
+
+    const earlyPass = hasDedIp || hasTightRelayIp || hasTightSync || (sameAgent && matchCount >= 2);
+    let distinctEvents = -1;
+    if (!earlyPass) {
+      if (matchCount < 2) continue;
+      const stemA = getHandleStem(pair.sharpId);
+      const stemB = getHandleStem(pair.peerId);
+      sameHandleStem = Boolean(stemA && stemA === stemB);
+      handleStemComputed = true;
+      let hasStructOverlap = sameHandleStem;
+      if (!hasStructOverlap) {
+        hasStructOverlap = computeSharedUserGroups().length > 0;
+      }
+      if (!hasStructOverlap) {
+        if (matchCount < 8) continue;
+        if (syncWithin300s >= 2) {
+          // hasHeavyOverlap is true
+        } else {
+          const evSet = new Set<string>();
+          for (let i = 0; i < matchCount; i += 1) evSet.add(pair.matches[i]!.sharpLeg.eventId);
+          distinctEvents = evSet.size;
+          if (distinctEvents < 2) continue;
+        }
+      }
+    }
+
+    if (!handleStemComputed) {
+      const stemA = getHandleStem(pair.sharpId);
+      const stemB = getHandleStem(pair.peerId);
+      sameHandleStem = Boolean(stemA && stemA === stemB);
+    }
+    const resolvedSharedGroups = computeSharedUserGroups();
+    if (distinctEvents < 0) {
+      const evSet = new Set<string>();
+      for (let i = 0; i < matchCount; i += 1) evSet.add(pair.matches[i]!.sharpLeg.eventId);
+      distinctEvents = evSet.size;
+    }
+
     const deltas = pair.matches.map((m) => m.deltaSec).sort((x, y) => x - y);
-    const absDeltas = pair.matches.map((m) => Math.abs(m.deltaSec));
-    const syncWithin60s = absDeltas.filter((d) => d <= 60).length;
-    const syncWithin300s = absDeltas.filter((d) => d <= 300).length;
-    const peerBeforeCount = deltas.filter((d) => d < 0).length;
-    const peerAfterCount = deltas.filter((d) => d > 0).length;
-    const sameSecondCount = deltas.filter((d) => d === 0).length;
     const medianDeltaSec =
       deltas.length > 0 ? Math.round(deltas[Math.floor(deltas.length / 2)] ?? 0) : null;
-    const minAbsDeltaSec = absDeltas.length > 0 ? Math.round(Math.min(...absDeltas)) : null;
+    const minAbsDeltaSec = matchCount > 0 ? Math.round(minAbsDelta) : null;
 
     // Price-impact & shared-play economics
     let samePriceCount = 0;
@@ -2899,18 +3005,6 @@ export function buildPpmReport(
     }
     const sharedWinRate = sharedSettled > 0 ? sharedWins / sharedSettled : 0;
 
-    // Gate out random popular-prop noise: keep genuinely actionable co-betting & IP cross-ref pairs
-    const hasDedIp = dedicatedSharedIps.length > 0;
-    const hasTightRelayIp =
-      relaySharedIps.length > 0 && minRelayUsers <= 5 && (sameAgent || matchCount >= 2);
-    const hasTightSync = syncWithin60s >= 2 || syncWithin300s >= 3;
-    const hasStructOverlap =
-      (sameAgent || sameHandleStem || sharedUserGroups.length > 0) && matchCount >= 2;
-    const hasHeavyOverlap = matchCount >= 8 && (distinctEvents >= 2 || syncWithin300s >= 2);
-    if (!hasDedIp && !hasTightRelayIp && !hasTightSync && !hasStructOverlap && !hasHeavyOverlap) {
-      continue;
-    }
-
     let timingRole: PpmCoBetLinkRow['timingRole'] = 'mixed';
     if (matchCount === 0) {
       timingRole = 'ip_only';
@@ -2930,7 +3024,7 @@ export function buildPpmReport(
         ? 'dedicated_ip_match'
         : relaySharedIps.length > 0
           ? 'relay_ip_match'
-          : aIps.size > 0 && bIps.size > 0
+          : aIpSize > 0 && bIpSize > 0
             ? 'both_have_ips_no_overlap'
             : 'missing_ip_data';
 
@@ -2976,7 +3070,7 @@ export function buildPpmReport(
       confidenceScore += 14;
       signals.push('handle_stem');
     }
-    if (sharedUserGroups.length > 0) {
+    if (resolvedSharedGroups.length > 0) {
       confidenceScore += 12;
       signals.push('shared_group');
     }
@@ -3028,11 +3122,11 @@ export function buildPpmReport(
       timingRole,
       sameAgent,
       sameHandleStem,
-      sharedUserGroups: sharedUserGroups.join(';'),
+      sharedUserGroups: resolvedSharedGroups.join(';'),
       dedicatedSharedIps: dedicatedSharedIps.join(';'),
       relaySharedIps: relaySharedIps.join(';'),
-      sharpIpCount: aIps.size,
-      peerIpCount: bIps.size,
+      sharpIpCount: aIpSize,
+      peerIpCount: bIpSize,
       ipCrossRefStatus,
       confidenceScore,
       samePriceCount,

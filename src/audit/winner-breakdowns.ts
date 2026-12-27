@@ -203,6 +203,7 @@ interface SliceSpec {
 }
 
 interface BucketAcc {
+  id: number;
   spec: SliceSpec;
   count: number;
   wins: number;
@@ -214,9 +215,11 @@ interface BucketAcc {
   openToWin: number;
   evSum: number;
   hasEv: boolean;
-  players: Set<string>;
-  tickets: Set<string>;
-  marketNames: Map<string, number>;
+  players: Set<number>;
+  lastPlayerIdx: number;
+  tickets: Set<number>;
+  lastTicketIdx: number;
+  marketNames: Map<number, number> | null;
 }
 
 function str(v: unknown, fallback = ''): string {
@@ -269,8 +272,9 @@ export function ppmPrimaryChannelOf(p: PpmPlayerScoreRow | undefined): string {
   return 'unflagged';
 }
 
-function emptyBucket(spec: SliceSpec): BucketAcc {
+function emptyBucket(id: number, spec: SliceSpec): BucketAcc {
   return {
+    id,
     spec,
     count: 0,
     wins: 0,
@@ -282,45 +286,83 @@ function emptyBucket(spec: SliceSpec): BucketAcc {
     openToWin: 0,
     evSum: 0,
     hasEv: false,
-    players: new Set<string>(),
-    tickets: new Set<string>(),
-    marketNames: new Map<string, number>(),
+    players: new Set<number>(),
+    lastPlayerIdx: -1,
+    tickets: new Set<number>(),
+    lastTicketIdx: -1,
+    marketNames: spec.marketLabel === '' ? new Map<number, number>() : null,
   };
 }
 
-function bucketKey(s: SliceSpec): string {
-  return [s.dimension, s.domain, s.channel, s.betType, s.subSport, s.marketId].join('|');
+function internId(map: Map<string, number>, val: string): number {
+  let id = map.get(val);
+  if (id === undefined) {
+    id = map.size;
+    map.set(val, id);
+  }
+  return id;
+}
+
+function internLabel(map: Map<string, number>, names: string[], val: string): number {
+  let id = map.get(val);
+  if (id === undefined) {
+    id = names.length;
+    names.push(val);
+    map.set(val, id);
+  }
+  return id;
 }
 
 function addSettledToBucket(
   b: BucketAcc,
-  o: { won: boolean; risk: number; net: number; playerId: string; ticketId: string; ev?: number },
+  won: boolean,
+  risk: number,
+  net: number,
+  playerIdx: number,
+  ticketIdx: number,
+  hasEv: boolean,
+  ev: number,
 ): void {
   b.count += 1;
-  if (o.won) b.wins += 1;
+  if (won) b.wins += 1;
   else b.losses += 1;
-  b.risk += o.risk;
-  b.net += o.net;
-  if (o.ev !== undefined && Number.isFinite(o.ev)) {
-    b.evSum += o.ev;
+  b.risk += risk;
+  b.net += net;
+  if (hasEv) {
+    b.evSum += ev;
     b.hasEv = true;
   }
-  if (o.playerId) b.players.add(o.playerId);
-  if (o.ticketId) b.tickets.add(o.ticketId);
+  if (playerIdx >= 0 && b.lastPlayerIdx !== playerIdx) {
+    b.lastPlayerIdx = playerIdx;
+    b.players.add(playerIdx);
+  }
+  if (ticketIdx >= 0 && b.lastTicketIdx !== ticketIdx) {
+    b.lastTicketIdx = ticketIdx;
+    b.tickets.add(ticketIdx);
+  }
 }
 
 function addOpenToBucket(
   b: BucketAcc,
-  o: { risk: number; toWin: number; playerId: string; ticketId: string },
+  risk: number,
+  toWin: number,
+  playerIdx: number,
+  ticketIdx: number,
 ): void {
   b.openTickets += 1;
-  b.openRisk += o.risk;
-  b.openToWin += o.toWin;
-  if (o.playerId) b.players.add(o.playerId);
-  if (o.ticketId) b.tickets.add(o.ticketId);
+  b.openRisk += risk;
+  b.openToWin += toWin;
+  if (playerIdx >= 0 && b.lastPlayerIdx !== playerIdx) {
+    b.lastPlayerIdx = playerIdx;
+    b.players.add(playerIdx);
+  }
+  if (ticketIdx >= 0 && b.lastTicketIdx !== ticketIdx) {
+    b.lastTicketIdx = ticketIdx;
+    b.tickets.add(ticketIdx);
+  }
 }
 
-function bucketToRow(b: BucketAcc): WinnerBreakdownRow {
+function bucketToRow(b: BucketAcc, mLabelNames: readonly string[]): WinnerBreakdownRow {
   const s = b.spec;
   const isSettled = s.metricScope === 'settled';
   const decided = b.wins + b.losses;
@@ -328,7 +370,17 @@ function bucketToRow(b: BucketAcc): WinnerBreakdownRow {
   const holdPct = isSettled && b.risk > 0 ? round2((-b.net / b.risk) * 100) : '';
   let marketLabel = s.marketLabel;
   if (!marketLabel) {
-    const topName = [...b.marketNames.entries()].sort((a, c) => c[1] - a[1])[0]?.[0] ?? '';
+    let bestIdx = -1;
+    let bestCount = -1;
+    if (b.marketNames) {
+      for (const [labelIdx, cnt] of b.marketNames) {
+        if (cnt > bestCount) {
+          bestCount = cnt;
+          bestIdx = labelIdx;
+        }
+      }
+    }
+    const topName = bestIdx >= 0 ? mLabelNames[bestIdx]! : '';
     marketLabel = topName || s.subSport || s.channel || s.betType || s.domain;
   }
   const coords = [s.channel, s.betType, s.subSport, s.marketId].filter(Boolean);
@@ -363,65 +415,73 @@ function bucketToRow(b: BucketAcc): WinnerBreakdownRow {
   };
 }
 
-function pushSpec(
-  map: Map<string, BucketAcc>,
-  base: Omit<SliceSpec, 'dimension'>,
-  dimensions: readonly WinnerBreakdownDimension[],
-): void {
-  for (const dimension of dimensions) {
-    const spec: SliceSpec = {
-      ...base,
-      dimension,
-      channel: dimension.includes('channel') ? base.channel : '',
-      betType: dimension.includes('betType') ? base.betType : '',
-      subSport: dimension.includes('subSport') ? base.subSport : '',
-      marketId: dimension.includes('marketId') ? base.marketId : '',
-      marketLabel: dimension.includes('marketId') ? base.marketLabel : '',
-    };
-    const k = bucketKey(spec);
-    let b = map.get(k);
-    if (!b) {
-      b = emptyBucket(spec);
-      map.set(k, b);
-    }
-  }
-}
+const COMP_MULT = 1_048_576;
 
-function sliceSpecsFor(
+function touchSingleBucket(
+  map: Map<string, BucketAcc>,
+  key: string,
+  dimension: WinnerBreakdownDimension,
   domain: string,
-  ch: string,
-  bt: string,
-  sub: string,
-  mkt: string,
-  mktLabel: string,
+  channel: string,
+  betType: string,
+  subSport: string,
+  marketId: string,
+  marketLabel: string,
   metricScope: string,
   unitBasis: string,
-): SliceSpec[] {
-  const base = {
-    domain,
-    channel: ch,
-    betType: bt,
-    subSport: sub,
-    marketId: mkt,
-    marketLabel: mktLabel,
-    metricScope,
-    unitBasis,
-  };
-  const dims: readonly WinnerBreakdownDimension[] = [
-    'channel',
-    'betType',
-    'subSport',
-    'marketId',
-    'subSport_betType',
-    'channel_betType',
-    'channel_subSport',
-    'subSport_marketId',
-  ];
-  const out: SliceSpec[] = [];
-  const map = new Map<string, BucketAcc>();
-  pushSpec(map, base, dims);
-  for (const b of map.values()) out.push(b.spec);
-  return out;
+): BucketAcc {
+  let b = map.get(key);
+  if (!b) {
+    b = emptyBucket(map.size, {
+      dimension,
+      domain,
+      channel,
+      betType,
+      subSport,
+      marketId,
+      marketLabel,
+      metricScope,
+      unitBasis,
+    });
+    map.set(key, b);
+  }
+  return b;
+}
+
+function touchCompositeBucket(
+  map: Map<number, BucketAcc>,
+  key: number,
+  dimension: WinnerBreakdownDimension,
+  domain: string,
+  channel: string,
+  betType: string,
+  subSport: string,
+  marketId: string,
+  marketLabel: string,
+  metricScope: string,
+  unitBasis: string,
+): BucketAcc {
+  let b = map.get(key);
+  if (!b) {
+    b = emptyBucket(map.size, {
+      dimension,
+      domain,
+      channel,
+      betType,
+      subSport,
+      marketId,
+      marketLabel,
+      metricScope,
+      unitBasis,
+    });
+    map.set(key, b);
+  }
+  return b;
+}
+
+function bumpMarketName(b: BucketAcc, labelIdx: number): void {
+  const m = b.marketNames;
+  if (m !== null) m.set(labelIdx, (m.get(labelIdx) ?? 0) + 1);
 }
 
 interface F402OpenSliceInput {
@@ -443,13 +503,25 @@ export function buildF402OpenWinnerSlices(wagers: readonly F402OpenSliceInput[])
   alertTickets: number;
   alertRiskUsd: number;
 } {
-  const map = new Map<string, BucketAcc>();
+  const chMap = new Map<string, BucketAcc>();
+  const btMap = new Map<string, BucketAcc>();
+  const subMap = new Map<string, BucketAcc>();
+  const mktMap = new Map<string, BucketAcc>();
+  const subBtMap = new Map<number, BucketAcc>();
+  const chBtMap = new Map<number, BucketAcc>();
+  const chSubMap = new Map<number, BucketAcc>();
+  const subMktMap = new Map<number, BucketAcc>();
+
+  const playerToIdx = new Map<string, number>();
+  const ticketToIdx = new Map<string, number>();
+  const subCache = new Map<string, string>();
+  const mLabelNames: string[] = [];
+
   let openTickets = 0;
   let openRiskAll = 0;
   let openToWinAll = 0;
   let alertTickets = 0;
   let alertRisk = 0;
-  const allPlayers = new Set<string>();
 
   for (const w of wagers) {
     openTickets += 1;
@@ -461,13 +533,76 @@ export function buildF402OpenWinnerSlices(wagers: readonly F402OpenSliceInput[])
       alertRisk += w.risk;
     }
     const playerId = w.playerId.trim();
-    if (playerId) allPlayers.add(playerId);
+    const pIdx = playerId ? internId(playerToIdx, playerId) : -1;
     const code = (w.wagerType || 'unknown').trim() || 'unknown';
     const bt = `${code} (${w.legsCount === 1 ? '1-leg' : 'multi-leg'})`;
-    const sub = cleanSubSport((w.sport || '').split('/')[0], 'UNKNOWN');
-    const specs = sliceSpecsFor(
+    const rawSport = (w.sport || '').split('/')[0] ?? '';
+    let sub = subCache.get(rawSport);
+    if (sub === undefined) {
+      sub = cleanSubSport(rawSport, 'UNKNOWN');
+      subCache.set(rawSport, sub);
+    }
+    const ticketId = w.wagerNumber || `${playerId}:${w.risk}`;
+    const tIdx = ticketId ? internId(ticketToIdx, ticketId) : -1;
+
+    const bCh = touchSingleBucket(
+      chMap,
+      writer,
+      'channel',
       'fantasy402',
       writer,
+      '',
+      '',
+      '',
+      '',
+      'open_liability',
+      'open_ticket',
+    );
+    const bBt = touchSingleBucket(
+      btMap,
+      bt,
+      'betType',
+      'fantasy402',
+      '',
+      bt,
+      '',
+      '',
+      '',
+      'open_liability',
+      'open_ticket',
+    );
+    const bSub = touchSingleBucket(
+      subMap,
+      sub,
+      'subSport',
+      'fantasy402',
+      '',
+      '',
+      sub,
+      '',
+      '',
+      'open_liability',
+      'open_ticket',
+    );
+    const bMkt = touchSingleBucket(
+      mktMap,
+      '',
+      'marketId',
+      'fantasy402',
+      '',
+      '',
+      '',
+      '',
+      '',
+      'open_liability',
+      'open_ticket',
+    );
+    const bSubBt = touchCompositeBucket(
+      subBtMap,
+      bSub.id * COMP_MULT + bBt.id,
+      'subSport_betType',
+      'fantasy402',
+      '',
       bt,
       sub,
       '',
@@ -475,23 +610,65 @@ export function buildF402OpenWinnerSlices(wagers: readonly F402OpenSliceInput[])
       'open_liability',
       'open_ticket',
     );
-    for (const spec of specs) {
-      const k = bucketKey(spec);
-      let b = map.get(k);
-      if (!b) {
-        b = emptyBucket(spec);
-        map.set(k, b);
-      }
-      addOpenToBucket(b, {
-        risk: w.risk,
-        toWin: w.toWin,
-        playerId,
-        ticketId: w.wagerNumber || `${playerId}:${w.risk}`,
-      });
-      if (spec.marketLabel) b.marketNames.set(spec.marketLabel, 1);
-    }
+    const bChBt = touchCompositeBucket(
+      chBtMap,
+      bCh.id * COMP_MULT + bBt.id,
+      'channel_betType',
+      'fantasy402',
+      writer,
+      bt,
+      '',
+      '',
+      '',
+      'open_liability',
+      'open_ticket',
+    );
+    const bChSub = touchCompositeBucket(
+      chSubMap,
+      bCh.id * COMP_MULT + bSub.id,
+      'channel_subSport',
+      'fantasy402',
+      writer,
+      '',
+      sub,
+      '',
+      '',
+      'open_liability',
+      'open_ticket',
+    );
+    const bSubMkt = touchCompositeBucket(
+      subMktMap,
+      bSub.id * COMP_MULT + bMkt.id,
+      'subSport_marketId',
+      'fantasy402',
+      '',
+      '',
+      sub,
+      '',
+      '',
+      'open_liability',
+      'open_ticket',
+    );
+
+    addOpenToBucket(bCh, w.risk, w.toWin, pIdx, tIdx);
+    addOpenToBucket(bBt, w.risk, w.toWin, pIdx, tIdx);
+    addOpenToBucket(bSub, w.risk, w.toWin, pIdx, tIdx);
+    addOpenToBucket(bMkt, w.risk, w.toWin, pIdx, tIdx);
+    addOpenToBucket(bSubBt, w.risk, w.toWin, pIdx, tIdx);
+    addOpenToBucket(bChBt, w.risk, w.toWin, pIdx, tIdx);
+    addOpenToBucket(bChSub, w.risk, w.toWin, pIdx, tIdx);
+    addOpenToBucket(bSubMkt, w.risk, w.toWin, pIdx, tIdx);
   }
-  const rows = [...map.values()].map(bucketToRow);
+
+  const rows: WinnerBreakdownRow[] = [];
+  for (const b of chMap.values()) rows.push(bucketToRow(b, mLabelNames));
+  for (const b of btMap.values()) rows.push(bucketToRow(b, mLabelNames));
+  for (const b of subMap.values()) rows.push(bucketToRow(b, mLabelNames));
+  for (const b of mktMap.values()) rows.push(bucketToRow(b, mLabelNames));
+  for (const b of subBtMap.values()) rows.push(bucketToRow(b, mLabelNames));
+  for (const b of chBtMap.values()) rows.push(bucketToRow(b, mLabelNames));
+  for (const b of chSubMap.values()) rows.push(bucketToRow(b, mLabelNames));
+  for (const b of subMktMap.values()) rows.push(bucketToRow(b, mLabelNames));
   return {
     rows,
     openTickets,
@@ -578,8 +755,30 @@ function extractF402PendingSubSports(
 }
 
 export function buildWinnerBreakdowns(input: WinnerBreakdownBuildInput): WinnerBreakdownReport {
-  const map = new Map<string, BucketAcc>();
   const templates = input.marketTemplates ?? {};
+  const playerToIdx = new Map<string, number>();
+  const ticketToIdx = new Map<string, number>();
+  const mLabelToIdx = new Map<string, number>();
+  const mLabelNames: string[] = [];
+  const subSportCache = new Map<string, string>();
+  const getSubSport = (raw: string): string => {
+    let s = subSportCache.get(raw);
+    if (s === undefined) {
+      s = cleanSubSport(raw);
+      subSportCache.set(raw, s);
+    }
+    return s;
+  };
+
+  // Per-(domain, dimension) Maps eliminate giant composite string keys and preserve tie-break order.
+  const gsChMap = new Map<string, BucketAcc>();
+  const gsBtMap = new Map<string, BucketAcc>();
+  const gsChBtMap = new Map<number, BucketAcc>();
+  const gsSubMap = new Map<string, BucketAcc>();
+  const gsMktMap = new Map<string, BucketAcc>();
+  const gsSubBtMap = new Map<number, BucketAcc>();
+  const gsChSubMap = new Map<number, BucketAcc>();
+  const gsSubMktMap = new Map<number, BucketAcc>();
 
   // 1. gsLive settled tickets (window-filtered, scorable non-free settled win/loss).
   // Ticket-level slices for domain/channel/betType; leg-allocated slices for marketId/subSport & combos.
@@ -598,102 +797,162 @@ export function buildWinnerBreakdowns(input: WinnerBreakdownBuildInput): WinnerB
     gsNet += t.groupResult;
     gsPlayers.add(t.playerId);
 
+    const pIdx = t.playerId ? internId(playerToIdx, t.playerId) : -1;
+    const tIdx = t.ticketId ? internId(ticketToIdx, t.ticketId) : -1;
     const ch = t.legs.some((l) => l.live) ? 'in_play' : 'pregame';
     const bt = gsLiveBetTypeOf(t);
     const legN = Math.max(1, t.legs.length);
 
     // Pure ticket-level slices: channel, betType, channel_betType (and domain)
-    const ticketDims: readonly WinnerBreakdownDimension[] = [
+    const bCh = touchSingleBucket(
+      gsChMap,
+      ch,
       'channel',
-      'betType',
-      'channel_betType',
-    ];
-    const tmap = new Map<string, BucketAcc>();
-    pushSpec(
-      tmap,
-      {
-        domain: 'gslive',
-        channel: ch,
-        betType: bt,
-        subSport: '',
-        marketId: '',
-        marketLabel: '',
-        metricScope: 'settled',
-        unitBasis: 'ticket',
-      },
-      ticketDims,
+      'gslive',
+      ch,
+      '',
+      '',
+      '',
+      '',
+      'settled',
+      'ticket',
     );
-    for (const [k, b] of tmap) {
-      let target = map.get(k);
-      if (!target) {
-        target = b;
-        map.set(k, target);
-      }
-      addSettledToBucket(target, {
-        won,
-        risk: t.bet,
-        net: t.groupResult,
-        playerId: t.playerId,
-        ticketId: t.ticketId,
-      });
-    }
+    const bBt = touchSingleBucket(
+      gsBtMap,
+      bt,
+      'betType',
+      'gslive',
+      '',
+      bt,
+      '',
+      '',
+      '',
+      'settled',
+      'ticket',
+    );
+    const bChBt = touchCompositeBucket(
+      gsChBtMap,
+      bCh.id * COMP_MULT + bBt.id,
+      'channel_betType',
+      'gslive',
+      ch,
+      bt,
+      '',
+      '',
+      '',
+      'settled',
+      'ticket',
+    );
+    addSettledToBucket(bCh, won, t.bet, t.groupResult, pIdx, tIdx, false, 0);
+    addSettledToBucket(bBt, won, t.bet, t.groupResult, pIdx, tIdx, false, 0);
+    addSettledToBucket(bChBt, won, t.bet, t.groupResult, pIdx, tIdx, false, 0);
 
     // Leg-allocated slices for subSport, marketId and cross-tabs with subSport (sums equal ticket totals).
     const share = 1 / legN;
+    const legRisk = t.bet * share;
+    const legNet = t.groupResult * share;
     for (const leg of t.legs) {
-      const sub = cleanSubSport(leg.leagueName || leg.sportName);
-      const mkt = str(leg.marketId, 'UNKNOWN');
+      const sub = getSubSport(leg.leagueName || leg.sportName);
+      const mkt = leg.marketId ? str(leg.marketId, 'UNKNOWN') : 'UNKNOWN';
       const mLabel = `${leg.marketName || 'Market'}${leg.marketTypeCategory ? ' (' + leg.marketTypeCategory + ')' : ''}`;
-      const legRisk = t.bet * share;
-      const legNet = t.groupResult * share;
-      const cur = gsSubs.get(sub) ?? { count: 0, wins: 0, risk: 0, net: 0 };
+      const labelIdx = internLabel(mLabelToIdx, mLabelNames, mLabel);
+      let cur = gsSubs.get(sub);
+      if (!cur) {
+        cur = { count: 0, wins: 0, risk: 0, net: 0 };
+        gsSubs.set(sub, cur);
+      }
       cur.count += 1;
       if (won) cur.wins += 1;
       cur.risk += legRisk;
       cur.net += legNet;
-      gsSubs.set(sub, cur);
 
-      const legDims: readonly WinnerBreakdownDimension[] = [
+      const bSub = touchSingleBucket(
+        gsSubMap,
+        sub,
         'subSport',
-        'marketId',
-        'subSport_betType',
-        'channel_subSport',
-        'subSport_marketId',
-      ];
-      const lmap = new Map<string, BucketAcc>();
-      pushSpec(
-        lmap,
-        {
-          domain: 'gslive',
-          channel: ch,
-          betType: bt,
-          subSport: sub,
-          marketId: mkt,
-          marketLabel: mLabel,
-          metricScope: 'settled',
-          unitBasis: 'leg_allocated',
-        },
-        legDims,
+        'gslive',
+        '',
+        '',
+        sub,
+        '',
+        '',
+        'settled',
+        'leg_allocated',
       );
-      for (const [k, b] of lmap) {
-        let target = map.get(k);
-        if (!target) {
-          target = b;
-          map.set(k, target);
-        }
-        addSettledToBucket(target, {
-          won,
-          risk: legRisk,
-          net: legNet,
-          playerId: t.playerId,
-          ticketId: t.ticketId,
-        });
-        target.marketNames.set(mLabel, (target.marketNames.get(mLabel) ?? 0) + 1);
-      }
+      const bMkt = touchSingleBucket(
+        gsMktMap,
+        mkt,
+        'marketId',
+        'gslive',
+        '',
+        '',
+        '',
+        mkt,
+        mLabel,
+        'settled',
+        'leg_allocated',
+      );
+      const bSubBt = touchCompositeBucket(
+        gsSubBtMap,
+        bSub.id * COMP_MULT + bBt.id,
+        'subSport_betType',
+        'gslive',
+        '',
+        bt,
+        sub,
+        '',
+        '',
+        'settled',
+        'leg_allocated',
+      );
+      const bChSub = touchCompositeBucket(
+        gsChSubMap,
+        bCh.id * COMP_MULT + bSub.id,
+        'channel_subSport',
+        'gslive',
+        ch,
+        '',
+        sub,
+        '',
+        '',
+        'settled',
+        'leg_allocated',
+      );
+      const bSubMkt = touchCompositeBucket(
+        gsSubMktMap,
+        bSub.id * COMP_MULT + bMkt.id,
+        'subSport_marketId',
+        'gslive',
+        '',
+        '',
+        sub,
+        mkt,
+        mLabel,
+        'settled',
+        'leg_allocated',
+      );
+
+      addSettledToBucket(bSub, won, legRisk, legNet, pIdx, tIdx, false, 0);
+      addSettledToBucket(bMkt, won, legRisk, legNet, pIdx, tIdx, false, 0);
+      addSettledToBucket(bSubBt, won, legRisk, legNet, pIdx, tIdx, false, 0);
+      addSettledToBucket(bChSub, won, legRisk, legNet, pIdx, tIdx, false, 0);
+      addSettledToBucket(bSubMkt, won, legRisk, legNet, pIdx, tIdx, false, 0);
+      bumpMarketName(bSub, labelIdx);
+      bumpMarketName(bSubBt, labelIdx);
+      bumpMarketName(bChSub, labelIdx);
     }
   }
 
   // 2. gsBuilder settled legs (per-leg stakes/results in calcTime CSV).
+  const ppmChMap = new Map<string, BucketAcc>();
+  const ppmBtMap = new Map<string, BucketAcc>();
+  const ppmSubMap = new Map<string, BucketAcc>();
+  const ppmMktMap = new Map<string, BucketAcc>();
+  const ppmSubBtMap = new Map<number, BucketAcc>();
+  const ppmChBtMap = new Map<number, BucketAcc>();
+  const ppmChSubMap = new Map<number, BucketAcc>();
+  const ppmSubMktMap = new Map<number, BucketAcc>();
+
   const primaryChByPlayer = new Map<string, string>();
   for (const p of input.ppmPlayers) primaryChByPlayer.set(p.playerId, ppmPrimaryChannelOf(p));
   let ppmCount = 0;
@@ -703,6 +962,8 @@ export function buildWinnerBreakdowns(input: WinnerBreakdownBuildInput): WinnerB
   let ppmEv = 0;
   const ppmPlayersSet = new Set<string>();
   const ppmSubs = new Map<string, { count: number; wins: number; risk: number; net: number }>();
+  const marketKindCache = new Map<string, string>();
+  const mLabelByMktKey = new Map<string, { label: string; idx: number }>();
 
   for (const leg of input.ppmLegs) {
     if (leg.state !== 'win' && leg.state !== 'lose') continue;
@@ -716,62 +977,156 @@ export function buildWinnerBreakdowns(input: WinnerBreakdownBuildInput): WinnerB
     ppmEv += evVal;
     ppmPlayersSet.add(leg.playerId);
 
+    const pIdx = leg.playerId ? internId(playerToIdx, leg.playerId) : -1;
+    const ticketId = leg.betGroup || leg.ticket || leg.id;
+    const tIdx = ticketId ? internId(ticketToIdx, ticketId) : -1;
     const ch = primaryChByPlayer.get(leg.playerId) ?? 'unflagged';
-    const bt = (leg.type || 'unknown').toLowerCase().includes('parlay')
-      ? 'parlay'
-      : (leg.type || 'unknown').toLowerCase();
-    const sub = cleanSubSport(leg.league || leg.sport);
-    const mkt = str(leg.marketId, 'UNKNOWN');
-    const mKind = resolveMarketKind(mkt, templates[mkt], leg.market);
-    const mLabel = `${leg.market || 'Market'} [${mKind}]`;
+    const rawBt = (leg.type || 'unknown').toLowerCase();
+    const bt = rawBt.includes('parlay') ? 'parlay' : rawBt;
+    const sub = getSubSport(leg.league || leg.sport);
+    const mkt = leg.marketId ? str(leg.marketId, 'UNKNOWN') : 'UNKNOWN';
+    const mkCacheKey = `${mkt}\0${leg.market}`;
+    let mEntry = mLabelByMktKey.get(mkCacheKey);
+    if (!mEntry) {
+      let mKind = marketKindCache.get(mkCacheKey);
+      if (mKind === undefined) {
+        mKind = resolveMarketKind(mkt, templates[mkt], leg.market);
+        marketKindCache.set(mkCacheKey, mKind);
+      }
+      const label = `${leg.market || 'Market'} [${mKind}]`;
+      mEntry = { label, idx: internLabel(mLabelToIdx, mLabelNames, label) };
+      mLabelByMktKey.set(mkCacheKey, mEntry);
+    }
 
-    const cur = ppmSubs.get(sub) ?? { count: 0, wins: 0, risk: 0, net: 0 };
+    let cur = ppmSubs.get(sub);
+    if (!cur) {
+      cur = { count: 0, wins: 0, risk: 0, net: 0 };
+      ppmSubs.set(sub, cur);
+    }
     cur.count += 1;
     if (won) cur.wins += 1;
     cur.risk += leg.risk;
     cur.net += leg.result;
-    ppmSubs.set(sub, cur);
 
-    const lmap = new Map<string, BucketAcc>();
-    pushSpec(
-      lmap,
-      {
-        domain: 'gsbuilder',
-        channel: ch,
-        betType: bt,
-        subSport: sub,
-        marketId: mkt,
-        marketLabel: mLabel,
-        metricScope: 'settled',
-        unitBasis: 'leg',
-      },
-      [
-        'channel',
-        'betType',
-        'subSport',
-        'marketId',
-        'subSport_betType',
-        'channel_betType',
-        'channel_subSport',
-        'subSport_marketId',
-      ],
+    const bCh = touchSingleBucket(
+      ppmChMap,
+      ch,
+      'channel',
+      'gsbuilder',
+      ch,
+      '',
+      '',
+      '',
+      '',
+      'settled',
+      'leg',
     );
-    for (const [k, b] of lmap) {
-      let target = map.get(k);
-      if (!target) {
-        target = b;
-        map.set(k, target);
-      }
-      addSettledToBucket(target, {
-        won,
-        risk: leg.risk,
-        net: leg.result,
-        playerId: leg.playerId,
-        ticketId: leg.betGroup || leg.ticket || leg.id,
-        ev: evVal,
-      });
-      target.marketNames.set(mLabel, (target.marketNames.get(mLabel) ?? 0) + 1);
-    }
+    const bBt = touchSingleBucket(
+      ppmBtMap,
+      bt,
+      'betType',
+      'gsbuilder',
+      '',
+      bt,
+      '',
+      '',
+      '',
+      'settled',
+      'leg',
+    );
+    const bSub = touchSingleBucket(
+      ppmSubMap,
+      sub,
+      'subSport',
+      'gsbuilder',
+      '',
+      '',
+      sub,
+      '',
+      '',
+      'settled',
+      'leg',
+    );
+    const bMkt = touchSingleBucket(
+      ppmMktMap,
+      mkt,
+      'marketId',
+      'gsbuilder',
+      '',
+      '',
+      '',
+      mkt,
+      mEntry.label,
+      'settled',
+      'leg',
+    );
+    const bSubBt = touchCompositeBucket(
+      ppmSubBtMap,
+      bSub.id * COMP_MULT + bBt.id,
+      'subSport_betType',
+      'gsbuilder',
+      '',
+      bt,
+      sub,
+      '',
+      '',
+      'settled',
+      'leg',
+    );
+    const bChBt = touchCompositeBucket(
+      ppmChBtMap,
+      bCh.id * COMP_MULT + bBt.id,
+      'channel_betType',
+      'gsbuilder',
+      ch,
+      bt,
+      '',
+      '',
+      '',
+      'settled',
+      'leg',
+    );
+    const bChSub = touchCompositeBucket(
+      ppmChSubMap,
+      bCh.id * COMP_MULT + bSub.id,
+      'channel_subSport',
+      'gsbuilder',
+      ch,
+      '',
+      sub,
+      '',
+      '',
+      'settled',
+      'leg',
+    );
+    const bSubMkt = touchCompositeBucket(
+      ppmSubMktMap,
+      bSub.id * COMP_MULT + bMkt.id,
+      'subSport_marketId',
+      'gsbuilder',
+      '',
+      '',
+      sub,
+      mkt,
+      mEntry.label,
+      'settled',
+      'leg',
+    );
+
+    addSettledToBucket(bCh, won, leg.risk, leg.result, pIdx, tIdx, true, evVal);
+    addSettledToBucket(bBt, won, leg.risk, leg.result, pIdx, tIdx, true, evVal);
+    addSettledToBucket(bSub, won, leg.risk, leg.result, pIdx, tIdx, true, evVal);
+    addSettledToBucket(bMkt, won, leg.risk, leg.result, pIdx, tIdx, true, evVal);
+    addSettledToBucket(bSubBt, won, leg.risk, leg.result, pIdx, tIdx, true, evVal);
+    addSettledToBucket(bChBt, won, leg.risk, leg.result, pIdx, tIdx, true, evVal);
+    addSettledToBucket(bChSub, won, leg.risk, leg.result, pIdx, tIdx, true, evVal);
+    addSettledToBucket(bSubMkt, won, leg.risk, leg.result, pIdx, tIdx, true, evVal);
+    bumpMarketName(bCh, mEntry.idx);
+    bumpMarketName(bBt, mEntry.idx);
+    bumpMarketName(bSub, mEntry.idx);
+    bumpMarketName(bSubBt, mEntry.idx);
+    bumpMarketName(bChBt, mEntry.idx);
+    bumpMarketName(bChSub, mEntry.idx);
   }
 
   // 3. fantasy402 open ticker liability slices (explicitly open_liability, never settled winners).
@@ -894,7 +1249,26 @@ export function buildWinnerBreakdowns(input: WinnerBreakdownBuildInput): WinnerB
     )
     .slice(0, 20);
 
-  const rows = [...domainRows, ...[...map.values()].map(bucketToRow)];
+  const rows: WinnerBreakdownRow[] = [...domainRows];
+  const pushBuckets = (m: ReadonlyMap<unknown, BucketAcc>): void => {
+    for (const b of m.values()) rows.push(bucketToRow(b, mLabelNames));
+  };
+  pushBuckets(gsChMap);
+  pushBuckets(gsBtMap);
+  pushBuckets(gsChBtMap);
+  pushBuckets(gsSubMap);
+  pushBuckets(gsMktMap);
+  pushBuckets(gsSubBtMap);
+  pushBuckets(gsChSubMap);
+  pushBuckets(gsSubMktMap);
+  pushBuckets(ppmChMap);
+  pushBuckets(ppmBtMap);
+  pushBuckets(ppmSubMap);
+  pushBuckets(ppmMktMap);
+  pushBuckets(ppmSubBtMap);
+  pushBuckets(ppmChBtMap);
+  pushBuckets(ppmChSubMap);
+  pushBuckets(ppmSubMktMap);
   const dimOrder = new Map<string, number>(WINNER_BREAKDOWN_DIMENSIONS.map((d, i) => [d, i]));
   const sortRisk = (r: WinnerBreakdownRow): number =>
     r.metricScope === 'settled' ? num(r.riskUsd) : num(r.openRiskUsd);

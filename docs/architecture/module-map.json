@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 7058490
+        "bytes": 7160331
       }
     },
     "metafileEdgeSummary": {
@@ -29,8 +29,8 @@
     "modules": 398,
     "sourceModules": 241,
     "testModules": 157,
-    "totalExportedSymbols": 2508,
-    "localFunctions": 1017,
+    "totalExportedSymbols": 2509,
+    "localFunctions": 1018,
     "classes": 14,
     "interfaces": 668,
     "typeAliases": 214,
@@ -15742,7 +15742,7 @@
       "path": "src/audit/ppm.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 3462,
+      "lineCount": 3556,
       "isTest": false,
       "exportNames": [
         "LoadPpmLegsOptions",
@@ -15949,7 +15949,7 @@
       "fanIn": 14,
       "fanOut": 10,
       "brandingSymbols": [],
-      "bundledBytes": 289017,
+      "bundledBytes": 296253,
       "metafileStaticDeps": [
         "src/audit/cluster-id",
         "src/audit/domain-adapters/gsbuilder",
@@ -16466,7 +16466,7 @@
       "path": "src/audit/profiling-engine.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 1392,
+      "lineCount": 1487,
       "isTest": false,
       "exportNames": [
         "BuildProfilingDatasetInput",
@@ -16642,7 +16642,7 @@
       "fanIn": 7,
       "fanOut": 12,
       "brandingSymbols": [],
-      "bundledBytes": 77016,
+      "bundledBytes": 83787,
       "metafileStaticDeps": [
         "src/audit/clv",
         "src/audit/customer-audit",
@@ -16813,7 +16813,7 @@
       "path": "src/audit/profiling.test.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 769,
+      "lineCount": 889,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -17581,7 +17581,7 @@
       "path": "src/audit/slice-analytics.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 1101,
+      "lineCount": 2088,
       "isTest": false,
       "exportNames": [
         "AggregateSlicesArgs",
@@ -17597,6 +17597,7 @@
         "SliceDimension",
         "SliceDomainScope",
         "SliceSortField",
+        "aggregateSliceDimensions",
         "aggregateSlices",
         "buildPlayerExtras",
         "customerClvMaps",
@@ -17672,6 +17673,11 @@
           "isTypeOnly": true
         },
         {
+          "name": "aggregateSliceDimensions",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "aggregateSlices",
           "kind": "function",
           "isTypeOnly": false
@@ -17717,7 +17723,7 @@
       "fanIn": 9,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 76620,
+      "bundledBytes": 142458,
       "metafileStaticDeps": [
         "src/audit/math",
         "src/audit/profiling-data"
@@ -18195,7 +18201,7 @@
       "path": "src/audit/system-players.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 705,
+      "lineCount": 751,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -18228,7 +18234,7 @@
       "path": "src/audit/system-players.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 702,
+      "lineCount": 723,
       "isTest": false,
       "exportNames": [
         "LocalBotDetectorBetRow",
@@ -18399,7 +18405,7 @@
       "fanIn": 4,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 34527,
+      "bundledBytes": 36609,
       "metafileStaticDeps": [
         "src/core/coerce"
       ],
@@ -19567,7 +19573,7 @@
       "path": "src/audit/winner-breakdowns.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1178,
+      "lineCount": 1552,
       "isTest": false,
       "exportNames": [
         "WINNER_BREAKDOWN_COLUMNS",
@@ -19709,7 +19715,7 @@
       "fanIn": 6,
       "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 107353,
+      "bundledBytes": 127267,
       "metafileStaticDeps": [
         "src/audit/csv",
         "src/audit/market-registry",

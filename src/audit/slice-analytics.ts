@@ -144,11 +144,6 @@ export interface AggregateSlicesResult {
   rows: SliceBreakdownRow[];
 }
 
-function isSettledPnl(l: ProfileLeg): boolean {
-  const o = l.outcome;
-  return o === 'win' || o === 'loss' || o === 'push' || o === 'cashout';
-}
-
 function round4(n: number): number {
   return Math.round(n * 10000) / 10000;
 }
@@ -181,11 +176,14 @@ function sortValOf(r: SliceBreakdownRow, sortBy: string): number | null {
 }
 
 export function medianOf(values: readonly number[]): number | null {
-  if (values.length === 0) return null;
+  const len = values.length;
+  if (len === 0) return null;
+  if (len === 1) return round(values[0]!, 3);
+  if (len === 2) return round((values[0]! + values[1]!) / 2, 3);
   const s = Float64Array.from(values);
   s.sort();
-  const mid = Math.floor(s.length / 2);
-  const v = s.length % 2 === 0 ? (s[mid - 1]! + s[mid]!) / 2 : s[mid]!;
+  const mid = Math.floor(len / 2);
+  const v = len % 2 === 0 ? (s[mid - 1]! + s[mid]!) / 2 : s[mid]!;
   return round(v, 3);
 }
 
@@ -383,7 +381,58 @@ function fieldsForDim(
   };
 }
 
-interface SliceAcc {
+function quantilesOf(values: readonly number[]): {
+  median: number | null;
+  p90: number | null;
+  max: number | null;
+} {
+  const len = values.length;
+  if (len === 0) return { median: null, p90: null, max: null };
+  if (len === 1) {
+    const v = round(values[0]!, 3);
+    return { median: v, p90: v, max: v };
+  }
+  const s = Float64Array.from(values);
+  s.sort();
+  const mid = Math.floor(len / 2);
+  const med = len % 2 === 0 ? (s[mid - 1]! + s[mid]!) / 2 : s[mid]!;
+  const p90Idx = Math.min(len - 1, Math.max(0, Math.ceil((90 / 100) * len) - 1));
+  return {
+    median: round(med, 3),
+    p90: round(s[p90Idx]!, 3),
+    max: round(s[len - 1]!, 3),
+  };
+}
+
+function topThreePlayers<K>(
+  players: ReadonlyMap<K, { legs: number; net: number }>,
+  toId: (k: K) => string,
+): Array<{ playerId: string; netUsd: number; legs: number }> {
+  let tp0: { playerId: string; netUsd: number; legs: number } | undefined;
+  let tp1: { playerId: string; netUsd: number; legs: number } | undefined;
+  let tp2: { playerId: string; netUsd: number; legs: number } | undefined;
+  for (const [key, v] of players) {
+    const netUsd = round2(v.net);
+    const legs = v.legs;
+    if (!tp0 || netUsd > tp0.netUsd || (netUsd === tp0.netUsd && legs > tp0.legs)) {
+      tp2 = tp1;
+      tp1 = tp0;
+      tp0 = { playerId: toId(key), netUsd, legs };
+    } else if (!tp1 || netUsd > tp1.netUsd || (netUsd === tp1.netUsd && legs > tp1.legs)) {
+      tp2 = tp1;
+      tp1 = { playerId: toId(key), netUsd, legs };
+    } else if (!tp2 || netUsd > tp2.netUsd || (netUsd === tp2.netUsd && legs > tp2.legs)) {
+      tp2 = { playerId: toId(key), netUsd, legs };
+    }
+  }
+  const out: Array<{ playerId: string; netUsd: number; legs: number }> = [];
+  if (tp0) out.push(tp0);
+  if (tp1) out.push(tp1);
+  if (tp2) out.push(tp2);
+  return out;
+}
+
+interface SliceAccBase {
   parts: { key: string; label: string };
   sampleLeg: ProfileLeg;
   legs: number;
@@ -395,14 +444,19 @@ interface SliceAcc {
   risk: number;
   openRisk: number;
   net: number;
-  oddsVals: number[];
+  oddsSum: number;
+  oddsCount: number;
   slippages: number[];
+  slipSum: number;
+  slipPosCount: number;
   evLegs: number;
   evSum: number;
   evRisk: number;
   posEvCount: number;
-  uncorrVals: number[];
-  clvVals: number[];
+  uncorrSum: number;
+  uncorrCount: number;
+  clvSum: number;
+  clvCount: number;
   latVals: number[];
   delayVals: number[];
   deltaVals: number[];
@@ -416,11 +470,491 @@ interface SliceAcc {
   gradeVals: number[];
   negGrade: number;
   betToGrade: number[];
+  domGs: DomainSliceStats;
+  domPpm: DomainSliceStats;
+  domF402: DomainSliceStats;
+}
+
+interface SliceAcc extends SliceAccBase {
   tickets: Set<string>;
   players: Map<string, { legs: number; net: number }>;
   rawPeriods: Set<string>;
-  dom: Record<ProfileDomain, DomainSliceStats>;
 }
+
+interface IndexedSliceAcc extends SliceAccBase {
+  id: number;
+  tickets: Set<number>;
+  lastTicketIdx: number;
+  players: Map<number, { legs: number; net: number }>;
+  lastPlayerIdx: number;
+  lastPlayerEntry: { legs: number; net: number } | null;
+  rawPeriodIdxs: Set<number>;
+  lastRawPeriodIdx: number;
+}
+
+interface LegScratch {
+  tidx: number;
+  pidx: number;
+  ridx: number;
+  domCode: 0 | 1 | 2;
+  settled: boolean;
+  isOpen: boolean;
+  outcomeCode: 0 | 1 | 2 | 3;
+  riskUsd: number;
+  netUsd: number;
+  odds: number;
+  hasSlip: boolean;
+  slipVal: number;
+  hasEv: boolean;
+  evUsd: number;
+  hasUncorr: boolean;
+  uncorrVal: number;
+  hasClv: boolean;
+  clvVal: number;
+  hasLat: boolean;
+  lat: number;
+  hasDelay: boolean;
+  delay: number;
+  hasDelta: boolean;
+  delta: number;
+  over5: boolean;
+  over20: boolean;
+  bypass: boolean;
+  a2: boolean;
+  suppTrig: boolean;
+  suppRej: boolean;
+  nonOmega: boolean;
+  hasGrade: boolean;
+  grade: number;
+  negGrade: boolean;
+  hasB2g: boolean;
+  b2gHours: number;
+}
+
+function createSliceAccBase(parts: { key: string; label: string }, leg: ProfileLeg): SliceAccBase {
+  return {
+    parts,
+    sampleLeg: leg,
+    legs: 0,
+    settledLegs: 0,
+    openLegs: 0,
+    wins: 0,
+    losses: 0,
+    pushes: 0,
+    risk: 0,
+    openRisk: 0,
+    net: 0,
+    oddsSum: 0,
+    oddsCount: 0,
+    slippages: [],
+    slipSum: 0,
+    slipPosCount: 0,
+    evLegs: 0,
+    evSum: 0,
+    evRisk: 0,
+    posEvCount: 0,
+    uncorrSum: 0,
+    uncorrCount: 0,
+    clvSum: 0,
+    clvCount: 0,
+    latVals: [],
+    delayVals: [],
+    deltaVals: [],
+    over5: 0,
+    over20: 0,
+    bypass: 0,
+    a2Count: 0,
+    suppTrig: 0,
+    suppRej: 0,
+    nonOmega: 0,
+    gradeVals: [],
+    negGrade: 0,
+    betToGrade: [],
+    domGs: { legs: 0, playerNetUsd: 0, openRiskUsd: 0 },
+    domPpm: { legs: 0, playerNetUsd: 0, openRiskUsd: 0 },
+    domF402: { legs: 0, playerNetUsd: 0, openRiskUsd: 0 },
+  };
+}
+
+function buildRowFromAcc(
+  acc: SliceAccBase,
+  dimension: SliceDimension,
+  scopeDomain: SliceDomainScope,
+  rawPeriods: string[],
+  ticketsSize: number,
+  customersSize: number,
+  clvCount: number,
+  clvSum: number,
+  topPlayers: Array<{ playerId: string; netUsd: number; legs: number }>,
+): SliceBreakdownRow {
+  const slipLen = acc.slippages.length;
+  const slipMean = slipLen ? acc.slipSum / slipLen : null;
+  const slipMed = medianOf(acc.slippages);
+  const b2gMed = medianOf(acc.betToGrade);
+  const slipPos = slipLen ? acc.slipPosCount / slipLen : null;
+  const uncorrMean = acc.uncorrCount > 0 ? acc.uncorrSum / acc.uncorrCount : null;
+  const latQ = quantilesOf(acc.latVals);
+
+  return {
+    dimension,
+    scopeDomain,
+    sliceKey: acc.parts.key,
+    label: acc.parts.label,
+    ...fieldsForDim(acc.sampleLeg, dimension),
+    rawPeriods,
+    legs: acc.legs,
+    settledLegs: acc.settledLegs,
+    openLegs: acc.openLegs,
+    tickets: ticketsSize,
+    customers: customersSize,
+    wins: acc.wins,
+    losses: acc.losses,
+    pushes: acc.pushes,
+    winRate: safeDiv(acc.wins, acc.wins + acc.losses),
+    settledRiskUsd: round2(acc.risk),
+    openRiskUsd: round2(acc.openRisk),
+    playerNetUsd: round2(acc.net),
+    roi: acc.risk > 0 ? round4(acc.net / acc.risk) : null,
+    bookHoldPct: acc.risk > 0 ? round4((-acc.net / acc.risk) * 100) : null,
+    avgOdds: acc.oddsCount > 0 ? round(acc.oddsSum / acc.oddsCount, 3) : null,
+    byDomain: {
+      gslive: {
+        legs: acc.domGs.legs,
+        playerNetUsd: round2(acc.domGs.playerNetUsd),
+        openRiskUsd: round2(acc.domGs.openRiskUsd),
+      },
+      gsbuilder: {
+        legs: acc.domPpm.legs,
+        playerNetUsd: round2(acc.domPpm.playerNetUsd),
+        openRiskUsd: round2(acc.domPpm.openRiskUsd),
+      },
+      fantasy402: {
+        legs: acc.domF402.legs,
+        playerNetUsd: round2(acc.domF402.playerNetUsd),
+        openRiskUsd: round2(acc.domF402.openRiskUsd),
+      },
+    },
+    slippageLegs: slipLen,
+    slippageAvgBps: slipMean !== null ? round2(slipMean) : null,
+    slippageMedianBps: slipMed !== null ? round2(slipMed) : null,
+    slippagePositiveShare: slipPos !== null ? round4(slipPos) : null,
+    evLegs: acc.evLegs,
+    evSumUsd: acc.evLegs > 0 ? round2(acc.evSum) : null,
+    evEdgeBps: acc.evLegs > 0 && acc.evRisk > 0 ? round2((acc.evSum / acc.evRisk) * 10_000) : null,
+    positiveEvLegShare: acc.evLegs > 0 ? round4(acc.posEvCount / acc.evLegs) : null,
+    uncorrelatedLegs: acc.uncorrCount,
+    uncorrelatedEdgeBpsAvg: uncorrMean !== null ? round2(uncorrMean) : null,
+    clvLegs: acc.clvCount,
+    clvBpsAvg: acc.clvCount > 0 ? round2(acc.clvSum / acc.clvCount) : null,
+    customerClvCount: clvCount,
+    customerClvBpsAvg: clvCount > 0 ? round2(clvSum / clvCount) : null,
+    latencyLegs: acc.latVals.length,
+    medianAcceptSec: latQ.median,
+    p90AcceptSec: latQ.p90,
+    maxAcceptSec: latQ.max,
+    medianDelaySec: medianOf(acc.delayVals),
+    medianAcceptMinusDelaySec: medianOf(acc.deltaVals),
+    overrun5sCount: acc.over5,
+    overrun20sCount: acc.over20,
+    delayBypassCount: acc.bypass,
+    acceptAnyMoveCount: acc.a2Count,
+    acceptAnyMoveRate: acc.latVals.length ? round4(acc.a2Count / acc.latVals.length) : null,
+    suppTriggerCount: acc.suppTrig,
+    suppRejectCount: acc.suppRej,
+    nonOmegaCount: acc.nonOmega,
+    medianGradeAfterResultSec: medianOf(acc.gradeVals),
+    negativeGradeLagCount: acc.negGrade,
+    betToGradeMedianHours: b2gMed !== null ? round(b2gMed, 3) : null,
+    topPlayers,
+  };
+}
+
+function applyLegToBase(
+  acc: SliceAccBase,
+  pEntry: { legs: number; net: number },
+  s: LegScratch,
+): void {
+  acc.legs += 1;
+  pEntry.legs += 1;
+
+  const dStat = s.domCode === 0 ? acc.domGs : s.domCode === 1 ? acc.domPpm : acc.domF402;
+  dStat.legs += 1;
+
+  if (s.settled) {
+    acc.settledLegs += 1;
+    acc.risk += s.riskUsd;
+    acc.net += s.netUsd;
+    dStat.playerNetUsd += s.netUsd;
+    pEntry.net += s.netUsd;
+    if (s.outcomeCode === 1) acc.wins += 1;
+    else if (s.outcomeCode === 2) acc.losses += 1;
+    else if (s.outcomeCode === 3) acc.pushes += 1;
+  } else if (s.isOpen) {
+    acc.openLegs += 1;
+    acc.openRisk += s.riskUsd;
+    dStat.openRiskUsd += s.riskUsd;
+  }
+
+  if (s.odds > 1) {
+    acc.oddsSum += s.odds;
+    acc.oddsCount += 1;
+  }
+  if (s.hasSlip) {
+    acc.slippages.push(s.slipVal);
+    acc.slipSum += s.slipVal;
+    if (s.slipVal > 0) acc.slipPosCount += 1;
+  }
+  if (s.hasEv) {
+    acc.evLegs += 1;
+    acc.evSum += s.evUsd;
+    acc.evRisk += s.riskUsd;
+    if (s.evUsd > 0) acc.posEvCount += 1;
+  }
+  if (s.hasUncorr) {
+    acc.uncorrSum += s.uncorrVal;
+    acc.uncorrCount += 1;
+  }
+  if (s.hasClv) {
+    acc.clvSum += s.clvVal;
+    acc.clvCount += 1;
+  }
+  if (s.hasLat) {
+    acc.latVals.push(s.lat);
+    if (s.hasDelta) {
+      acc.deltaVals.push(s.delta);
+      if (s.over5) acc.over5 += 1;
+      if (s.over20) acc.over20 += 1;
+      if (s.bypass) acc.bypass += 1;
+    }
+  }
+  if (s.hasDelay) acc.delayVals.push(s.delay);
+  if (s.a2) acc.a2Count += 1;
+  if (s.suppTrig) acc.suppTrig += 1;
+  if (s.suppRej) acc.suppRej += 1;
+  if (s.nonOmega) acc.nonOmega += 1;
+  if (s.hasGrade) {
+    acc.gradeVals.push(s.grade);
+    if (s.negGrade) acc.negGrade += 1;
+  }
+  if (s.hasB2g) acc.betToGrade.push(s.b2gHours);
+}
+
+function applyLegToIndexedAcc(acc: IndexedSliceAcc, s: LegScratch): void {
+  if (acc.lastTicketIdx !== s.tidx) {
+    acc.lastTicketIdx = s.tidx;
+    acc.tickets.add(s.tidx);
+  }
+  if (s.ridx >= 0 && acc.lastRawPeriodIdx !== s.ridx) {
+    acc.lastRawPeriodIdx = s.ridx;
+    acc.rawPeriodIdxs.add(s.ridx);
+  }
+  let pEntry = acc.lastPlayerIdx === s.pidx ? acc.lastPlayerEntry : null;
+  if (pEntry === null) {
+    pEntry = acc.players.get(s.pidx) ?? null;
+    if (pEntry === null) {
+      pEntry = { legs: 0, net: 0 };
+      acc.players.set(s.pidx, pEntry);
+    }
+    acc.lastPlayerIdx = s.pidx;
+    acc.lastPlayerEntry = pEntry;
+  }
+  applyLegToBase(acc, pEntry, s);
+}
+
+function createLegScratch(): LegScratch {
+  return {
+    tidx: 0,
+    pidx: 0,
+    ridx: -1,
+    domCode: 0,
+    settled: false,
+    isOpen: false,
+    outcomeCode: 0,
+    riskUsd: 0,
+    netUsd: 0,
+    odds: 0,
+    hasSlip: false,
+    slipVal: 0,
+    hasEv: false,
+    evUsd: 0,
+    hasUncorr: false,
+    uncorrVal: 0,
+    hasClv: false,
+    clvVal: 0,
+    hasLat: false,
+    lat: 0,
+    hasDelay: false,
+    delay: 0,
+    hasDelta: false,
+    delta: 0,
+    over5: false,
+    over20: false,
+    bypass: false,
+    a2: false,
+    suppTrig: false,
+    suppRej: false,
+    nonOmega: false,
+    hasGrade: false,
+    grade: 0,
+    negGrade: false,
+    hasB2g: false,
+    b2gHours: 0,
+  };
+}
+
+function fillLegScratch(
+  s: LegScratch,
+  leg: ProfileLeg,
+  hasPipelineClv: boolean,
+  pipelineClvByBetId: ReadonlyMap<string, number>,
+): void {
+  s.domCode = leg.domain === 'gslive' ? 0 : leg.domain === 'gsbuilder' ? 1 : 2;
+  const o = leg.outcome;
+  if (o === 'win') {
+    s.settled = true;
+    s.isOpen = false;
+    s.outcomeCode = 1;
+  } else if (o === 'loss') {
+    s.settled = true;
+    s.isOpen = false;
+    s.outcomeCode = 2;
+  } else if (o === 'push') {
+    s.settled = true;
+    s.isOpen = false;
+    s.outcomeCode = 3;
+  } else if (o === 'cashout') {
+    s.settled = true;
+    s.isOpen = false;
+    s.outcomeCode = 0;
+  } else {
+    s.settled = false;
+    s.isOpen = o !== 'void' && o !== 'other';
+    s.outcomeCode = 0;
+  }
+  s.riskUsd = leg.riskUsd;
+  s.netUsd = leg.netUsd;
+  s.odds = leg.odds;
+
+  const hasSlip = s.domCode === 0 && leg.odds > 1 && leg.openingOdds > 1;
+  s.hasSlip = hasSlip;
+  s.slipVal = hasSlip ? (leg.odds / leg.openingOdds - 1) * 10_000 : 0;
+
+  if (leg.evUsd !== null) {
+    s.hasEv = true;
+    s.evUsd = leg.evUsd;
+  } else {
+    s.hasEv = false;
+    s.evUsd = 0;
+  }
+
+  const hasUncorr = leg.uncorrelatedOdds > 1 && leg.odds > 1;
+  s.hasUncorr = hasUncorr;
+  s.uncorrVal = hasUncorr ? (leg.odds / leg.uncorrelatedOdds - 1) * 10_000 : 0;
+
+  if (hasPipelineClv) {
+    const c = pipelineClvByBetId.get(leg.legId);
+    if (c !== undefined) {
+      s.hasClv = true;
+      s.clvVal = c;
+    } else {
+      s.hasClv = false;
+      s.clvVal = 0;
+    }
+  } else {
+    s.hasClv = false;
+    s.clvVal = 0;
+  }
+
+  if (leg.acceptLatencySec !== null) {
+    s.hasLat = true;
+    s.lat = leg.acceptLatencySec;
+    if (leg.configuredDelaySec !== null && leg.configuredDelaySec > 0) {
+      const delta = leg.acceptLatencySec - leg.configuredDelaySec;
+      s.hasDelta = true;
+      s.delta = delta;
+      s.over5 = delta > 5;
+      s.over20 = delta > 20;
+      s.bypass = leg.configuredDelaySec >= 3 && delta < -2 && leg.acceptLatencySec >= -1;
+    } else {
+      s.hasDelta = false;
+      s.delta = 0;
+      s.over5 = false;
+      s.over20 = false;
+      s.bypass = false;
+    }
+  } else {
+    s.hasLat = false;
+    s.lat = 0;
+    s.hasDelta = false;
+    s.delta = 0;
+    s.over5 = false;
+    s.over20 = false;
+    s.bypass = false;
+  }
+
+  if (leg.configuredDelaySec !== null) {
+    s.hasDelay = true;
+    s.delay = leg.configuredDelaySec;
+  } else {
+    s.hasDelay = false;
+    s.delay = 0;
+  }
+
+  s.a2 = leg.acceptAnyMove;
+  s.suppTrig = Boolean(leg.supplementalState);
+  s.suppRej = leg.supplementalState === 'REJECTED';
+  s.nonOmega = Boolean(
+    leg.feedSource && leg.feedSource !== 'omega' && leg.feedSource.toLowerCase() !== 'omega',
+  );
+
+  if (leg.gradeAfterResultSec !== null) {
+    s.hasGrade = true;
+    s.grade = leg.gradeAfterResultSec;
+    s.negGrade = leg.gradeAfterResultSec < -1;
+  } else {
+    s.hasGrade = false;
+    s.grade = 0;
+    s.negGrade = false;
+  }
+
+  if (leg.betToGradeSec !== null) {
+    s.hasB2g = true;
+    s.b2gHours = leg.betToGradeSec / 3600;
+  } else {
+    s.hasB2g = false;
+    s.b2gHours = 0;
+  }
+}
+
+function createIndexedAcc(
+  id: number,
+  parts: { key: string; label: string },
+  leg: ProfileLeg,
+): IndexedSliceAcc {
+  return {
+    ...createSliceAccBase(parts, leg),
+    id,
+    tickets: new Set<number>(),
+    lastTicketIdx: -1,
+    players: new Map<number, { legs: number; net: number }>(),
+    lastPlayerIdx: -1,
+    lastPlayerEntry: null,
+    rawPeriodIdxs: new Set<number>(),
+    lastRawPeriodIdx: -1,
+  };
+}
+
+function internStrId(map: Map<string, number>, val: string): number {
+  let id = map.get(val);
+  if (id === undefined) {
+    id = map.size;
+    map.set(val, id);
+  }
+  return id;
+}
+
+const SLICE_COMP_MULT = 1_048_576;
+const SLICE_TRIPLE_MULT = 131_072;
 
 export function aggregateSlices(
   legs: readonly ProfileLeg[],
@@ -460,10 +994,12 @@ export function aggregateSlices(
     profileNeedle !== null;
 
   const hasPipelineClv = pipelineClvByBetId.size > 0;
+  const hasCustomerClv = customerClv.byId.size > 0 || customerClv.byStem.size > 0;
   const skipMatchedPlayers = args.skipMatchedPlayers === true;
   const map = new Map<string, SliceAcc>();
   let matchedLegs = 0;
   const matchedPlayers = skipMatchedPlayers ? null : new Set<string>();
+  const scratch = createLegScratch();
 
   for (const leg of legs) {
     if (hasFilters) {
@@ -501,50 +1037,16 @@ export function aggregateSlices(
     const key = dimKey(leg, args.dimension);
     let acc = map.get(key);
     if (!acc) {
-      const parts = dimParts(leg, args.dimension);
-      const domStats = (): DomainSliceStats => ({ legs: 0, playerNetUsd: 0, openRiskUsd: 0 });
+      const base = createSliceAccBase(dimParts(leg, args.dimension), leg);
       acc = {
-        parts,
-        sampleLeg: leg,
-        legs: 0,
-        settledLegs: 0,
-        openLegs: 0,
-        wins: 0,
-        losses: 0,
-        pushes: 0,
-        risk: 0,
-        openRisk: 0,
-        net: 0,
-        oddsVals: [],
-        slippages: [],
-        evLegs: 0,
-        evSum: 0,
-        evRisk: 0,
-        posEvCount: 0,
-        uncorrVals: [],
-        clvVals: [],
-        latVals: [],
-        delayVals: [],
-        deltaVals: [],
-        over5: 0,
-        over20: 0,
-        bypass: 0,
-        a2Count: 0,
-        suppTrig: 0,
-        suppRej: 0,
-        nonOmega: 0,
-        gradeVals: [],
-        negGrade: 0,
-        betToGrade: [],
+        ...base,
         tickets: new Set<string>(),
         players: new Map<string, { legs: number; net: number }>(),
         rawPeriods: new Set<string>(),
-        dom: { gslive: domStats(), gsbuilder: domStats(), fantasy402: domStats() },
       };
       map.set(key, acc);
     }
 
-    acc.legs += 1;
     acc.tickets.add(leg.ticketId);
     if (leg.period) acc.rawPeriods.add(leg.period);
 
@@ -554,205 +1056,74 @@ export function aggregateSlices(
       pEntry = { legs: 0, net: 0 };
       acc.players.set(pid, pEntry);
     }
-    pEntry.legs += 1;
 
-    const dStat = acc.dom[leg.domain];
-    dStat.legs += 1;
-
-    const settled = isSettledPnl(leg);
-    if (settled) {
-      acc.settledLegs += 1;
-      acc.risk += leg.riskUsd;
-      acc.net += leg.netUsd;
-      dStat.playerNetUsd += leg.netUsd;
-      pEntry.net += leg.netUsd;
-      if (leg.outcome === 'win') acc.wins += 1;
-      else if (leg.outcome === 'loss') acc.losses += 1;
-      else if (leg.outcome === 'push') acc.pushes += 1;
-    } else if (leg.outcome !== 'void' && leg.outcome !== 'other') {
-      acc.openLegs += 1;
-      acc.openRisk += leg.riskUsd;
-      dStat.openRiskUsd += leg.riskUsd;
-    }
-
-    if (leg.odds > 1) acc.oddsVals.push(leg.odds);
-    if (leg.domain === 'gslive' && leg.odds > 1 && leg.openingOdds > 1) {
-      acc.slippages.push((leg.odds / leg.openingOdds - 1) * 10_000);
-    }
-    if (leg.evUsd !== null) {
-      acc.evLegs += 1;
-      acc.evSum += leg.evUsd;
-      acc.evRisk += leg.riskUsd;
-      if (leg.evUsd > 0) acc.posEvCount += 1;
-    }
-    if (leg.uncorrelatedOdds > 1 && leg.odds > 1) {
-      acc.uncorrVals.push((leg.odds / leg.uncorrelatedOdds - 1) * 10_000);
-    }
-    if (hasPipelineClv) {
-      const clvLeg = pipelineClvByBetId.get(leg.legId);
-      if (clvLeg !== undefined) acc.clvVals.push(clvLeg);
-    }
-
-    if (leg.acceptLatencySec !== null) {
-      acc.latVals.push(leg.acceptLatencySec);
-      if (leg.configuredDelaySec !== null && leg.configuredDelaySec > 0) {
-        const delta = leg.acceptLatencySec - leg.configuredDelaySec;
-        acc.deltaVals.push(delta);
-        if (delta > 5) acc.over5 += 1;
-        if (delta > 20) acc.over20 += 1;
-        if (leg.configuredDelaySec >= 3 && delta < -2 && leg.acceptLatencySec >= -1)
-          acc.bypass += 1;
-      }
-    }
-    if (leg.configuredDelaySec !== null) acc.delayVals.push(leg.configuredDelaySec);
-    if (leg.acceptAnyMove) acc.a2Count += 1;
-    if (leg.supplementalState) acc.suppTrig += 1;
-    if (leg.supplementalState === 'REJECTED') acc.suppRej += 1;
-    if (leg.feedSource && leg.feedSource !== 'omega' && leg.feedSource.toLowerCase() !== 'omega')
-      acc.nonOmega += 1;
-    if (leg.gradeAfterResultSec !== null) {
-      acc.gradeVals.push(leg.gradeAfterResultSec);
-      if (leg.gradeAfterResultSec < -1) acc.negGrade += 1;
-    }
-    if (leg.betToGradeSec !== null) acc.betToGrade.push(leg.betToGradeSec / 3600);
+    fillLegScratch(scratch, leg, hasPipelineClv, pipelineClvByBetId);
+    applyLegToBase(acc, pEntry, scratch);
   }
 
   const materializeRow = (acc: SliceAcc): SliceBreakdownRow => {
     let clvCount = 0;
     let clvSum = 0;
-    const seenStems = new Set<string>();
-    for (const pid of acc.players.keys()) {
-      const exact = customerClv.byId.get(upper(pid));
-      if (exact !== undefined) {
-        clvCount += 1;
-        clvSum += exact;
-        continue;
-      }
-      const stem = baseStemOf(pid);
-      if (stem && !seenStems.has(stem)) {
-        const stemVals = customerClv.byStem.get(stem);
-        if (stemVals && stemVals.length > 0) {
-          seenStems.add(stem);
+    if (hasCustomerClv) {
+      const seenStems = new Set<string>();
+      for (const pid of acc.players.keys()) {
+        const exact = customerClv.byId.get(upper(pid));
+        if (exact !== undefined) {
           clvCount += 1;
-          clvSum += stemVals.reduce((a, b) => a + b, 0) / stemVals.length;
+          clvSum += exact;
+          continue;
+        }
+        const stem = baseStemOf(pid);
+        if (stem && !seenStems.has(stem)) {
+          const stemVals = customerClv.byStem.get(stem);
+          if (stemVals && stemVals.length > 0) {
+            seenStems.add(stem);
+            clvCount += 1;
+            clvSum += stemVals.reduce((a, b) => a + b, 0) / stemVals.length;
+          }
         }
       }
     }
 
-    const topPlayers = [...acc.players.entries()]
-      .map(([playerId, v]) => ({ playerId, netUsd: round2(v.net), legs: v.legs }))
-      .sort((a, b) => b.netUsd - a.netUsd || b.legs - a.legs)
-      .slice(0, 3);
-
-    const slipMean = acc.slippages.length
-      ? acc.slippages.reduce((a, b) => a + b, 0) / acc.slippages.length
-      : null;
-    const slipMed = medianOf(acc.slippages);
-    const b2gMed = medianOf(acc.betToGrade);
-    const slipPos = acc.slippages.length
-      ? acc.slippages.filter((v) => v > 0).length / acc.slippages.length
-      : null;
-    const uncorrMean = acc.uncorrVals.length
-      ? acc.uncorrVals.reduce((a, b) => a + b, 0) / acc.uncorrVals.length
-      : null;
-    // One TypedArray sort for latency quantiles + max (Bun 1.5 native fast numeric sort).
-    const latSorted = Float64Array.from(acc.latVals);
-    latSorted.sort();
-    const latLen = latSorted.length;
-    const latMedian =
-      latLen === 0
-        ? null
-        : round(
-            latLen % 2 === 0
-              ? (latSorted[latLen / 2 - 1]! + latSorted[latLen / 2]!) / 2
-              : latSorted[Math.floor(latLen / 2)]!,
-            3,
-          );
-    const latP90 =
-      latLen === 0
-        ? null
-        : round(latSorted[Math.min(latLen - 1, Math.max(0, Math.ceil(0.9 * latLen) - 1))]!, 3);
-    const latMax = latLen ? round(latSorted[latLen - 1]!, 3) : null;
-
-    return {
-      dimension: args.dimension,
+    const topPlayers = topThreePlayers(acc.players, (id) => id);
+    return buildRowFromAcc(
+      acc,
+      args.dimension,
       scopeDomain,
-      sliceKey: acc.parts.key,
-      label: acc.parts.label,
-      ...fieldsForDim(acc.sampleLeg, args.dimension),
-      rawPeriods: [...acc.rawPeriods].sort((a, b) => a.localeCompare(b)).slice(0, 5),
-      legs: acc.legs,
-      settledLegs: acc.settledLegs,
-      openLegs: acc.openLegs,
-      tickets: acc.tickets.size,
-      customers: acc.players.size,
-      wins: acc.wins,
-      losses: acc.losses,
-      pushes: acc.pushes,
-      winRate: safeDiv(acc.wins, acc.wins + acc.losses),
-      settledRiskUsd: round2(acc.risk),
-      openRiskUsd: round2(acc.openRisk),
-      playerNetUsd: round2(acc.net),
-      roi: acc.risk > 0 ? round4(acc.net / acc.risk) : null,
-      bookHoldPct: acc.risk > 0 ? round4((-acc.net / acc.risk) * 100) : null,
-      avgOdds: acc.oddsVals.length
-        ? round(acc.oddsVals.reduce((a, b) => a + b, 0) / acc.oddsVals.length, 3)
-        : null,
-      byDomain: {
-        gslive: {
-          legs: acc.dom.gslive.legs,
-          playerNetUsd: round2(acc.dom.gslive.playerNetUsd),
-          openRiskUsd: round2(acc.dom.gslive.openRiskUsd),
-        },
-        gsbuilder: {
-          legs: acc.dom.gsbuilder.legs,
-          playerNetUsd: round2(acc.dom.gsbuilder.playerNetUsd),
-          openRiskUsd: round2(acc.dom.gsbuilder.openRiskUsd),
-        },
-        fantasy402: {
-          legs: acc.dom.fantasy402.legs,
-          playerNetUsd: round2(acc.dom.fantasy402.playerNetUsd),
-          openRiskUsd: round2(acc.dom.fantasy402.openRiskUsd),
-        },
-      },
-      slippageLegs: acc.slippages.length,
-      slippageAvgBps: slipMean !== null ? round2(slipMean) : null,
-      slippageMedianBps: slipMed !== null ? round2(slipMed) : null,
-      slippagePositiveShare: slipPos !== null ? round4(slipPos) : null,
-      evLegs: acc.evLegs,
-      evSumUsd: acc.evLegs > 0 ? round2(acc.evSum) : null,
-      evEdgeBps:
-        acc.evLegs > 0 && acc.evRisk > 0 ? round2((acc.evSum / acc.evRisk) * 10_000) : null,
-      positiveEvLegShare: acc.evLegs > 0 ? round4(acc.posEvCount / acc.evLegs) : null,
-      uncorrelatedLegs: acc.uncorrVals.length,
-      uncorrelatedEdgeBpsAvg: uncorrMean !== null ? round2(uncorrMean) : null,
-      clvLegs: acc.clvVals.length,
-      clvBpsAvg: acc.clvVals.length
-        ? round2(acc.clvVals.reduce((a, b) => a + b, 0) / acc.clvVals.length)
-        : null,
-      customerClvCount: clvCount,
-      customerClvBpsAvg: clvCount > 0 ? round2(clvSum / clvCount) : null,
-      latencyLegs: acc.latVals.length,
-      medianAcceptSec: latMedian,
-      p90AcceptSec: latP90,
-      maxAcceptSec: latMax,
-      medianDelaySec: medianOf(acc.delayVals),
-      medianAcceptMinusDelaySec: medianOf(acc.deltaVals),
-      overrun5sCount: acc.over5,
-      overrun20sCount: acc.over20,
-      delayBypassCount: acc.bypass,
-      acceptAnyMoveCount: acc.a2Count,
-      acceptAnyMoveRate: acc.latVals.length ? round4(acc.a2Count / acc.latVals.length) : null,
-      suppTriggerCount: acc.suppTrig,
-      suppRejectCount: acc.suppRej,
-      nonOmegaCount: acc.nonOmega,
-      medianGradeAfterResultSec: medianOf(acc.gradeVals),
-      negativeGradeLagCount: acc.negGrade,
-      betToGradeMedianHours: b2gMed !== null ? round(b2gMed, 3) : null,
+      [...acc.rawPeriods].sort((a, b) => a.localeCompare(b)).slice(0, 5),
+      acc.tickets.size,
+      acc.players.size,
+      clvCount,
+      clvSum,
       topPlayers,
-    };
+    );
   };
 
+  return finalizeSliceResult(map, materializeRow, {
+    matchedLegs,
+    matchedPlayers: matchedPlayers ? matchedPlayers.size : 0,
+    minCount,
+    limit,
+    offset,
+    sortBy,
+    sortOrder,
+  });
+}
+
+function finalizeSliceResult<T extends SliceAccBase>(
+  map: ReadonlyMap<unknown, T>,
+  materializeRow: (acc: T) => SliceBreakdownRow,
+  opts: {
+    matchedLegs: number;
+    matchedPlayers: number;
+    minCount: number;
+    limit: number;
+    offset: number;
+    sortBy: SliceSortField;
+    sortOrder: 'desc' | 'asc';
+  },
+): AggregateSlicesResult {
+  const sign = opts.sortOrder === 'desc' ? -1 : 1;
   const compareVals = (
     va: number | null,
     vb: number | null,
@@ -768,50 +1139,651 @@ export function aggregateSlices(
     return diff !== 0 ? diff : legsB - legsA || keyA.localeCompare(keyB);
   };
 
-  const sign = sortOrder === 'desc' ? -1 : 1;
-  const eligibleAccs: SliceAcc[] = [];
+  const eligibleAccs: T[] = [];
   for (const acc of map.values()) {
-    if (acc.legs >= minCount) eligibleAccs.push(acc);
+    if (acc.legs >= opts.minCount) eligibleAccs.push(acc);
   }
 
   const cheapSort =
-    sortBy === 'netUsd' || sortBy === 'winRate' || sortBy === 'riskUsd' || sortBy === 'legs';
+    opts.sortBy === 'netUsd' ||
+    opts.sortBy === 'winRate' ||
+    opts.sortBy === 'riskUsd' ||
+    opts.sortBy === 'legs';
   let pageRows: SliceBreakdownRow[];
   if (cheapSort) {
-    // Select top-N buckets on cheap accumulators first, then materialize only the page.
-    const accSortVal = (acc: SliceAcc): number | null => {
-      if (sortBy === 'winRate') return safeDiv(acc.wins, acc.wins + acc.losses);
-      if (sortBy === 'riskUsd') return round2(acc.risk);
-      if (sortBy === 'legs') return acc.legs;
+    const accSortVal = (acc: T): number | null => {
+      if (opts.sortBy === 'winRate') return safeDiv(acc.wins, acc.wins + acc.losses);
+      if (opts.sortBy === 'riskUsd') return round2(acc.risk);
+      if (opts.sortBy === 'legs') return acc.legs;
       return round2(acc.net);
     };
     eligibleAccs.sort((a, b) =>
       compareVals(accSortVal(a), accSortVal(b), a.legs, b.legs, a.parts.key, b.parts.key),
     );
-    pageRows = eligibleAccs.slice(offset, offset + limit).map(materializeRow);
+    pageRows = eligibleAccs.slice(opts.offset, opts.offset + opts.limit).map(materializeRow);
   } else {
     const allRows = eligibleAccs.map(materializeRow);
     allRows.sort((a, b) =>
       compareVals(
-        sortValOf(a, sortBy),
-        sortValOf(b, sortBy),
+        sortValOf(a, opts.sortBy),
+        sortValOf(b, opts.sortBy),
         a.legs,
         b.legs,
         a.sliceKey,
         b.sliceKey,
       ),
     );
-    pageRows = allRows.slice(offset, offset + limit);
+    pageRows = allRows.slice(opts.offset, opts.offset + opts.limit);
   }
 
   return {
     totalMatched: eligibleAccs.length,
     totalSlices: eligibleAccs.length,
-    matchedLegs,
-    matchedPlayers: matchedPlayers ? matchedPlayers.size : 0,
+    matchedLegs: opts.matchedLegs,
+    matchedPlayers: opts.matchedPlayers,
     returned: pageRows.length,
     rows: pageRows,
   };
+}
+
+export function aggregateSliceDimensions(
+  legs: readonly ProfileLeg[],
+  pipelineClvByBetId: ReadonlyMap<string, number>,
+  customerClv: { byId: Map<string, number>; byStem: Map<string, number[]> },
+  dimensions: readonly SliceDimension[],
+  args: Omit<AggregateSlicesArgs, 'dimension'> = {},
+): Map<SliceDimension, AggregateSlicesResult> {
+  const scopeDomain = args.scopeDomain ?? 'all';
+  const playerIdFilter =
+    args.playerIds && args.playerIds.length > 0 ? new Set(args.playerIds.map(upper)) : null;
+  const agentNeedle = args.agent?.trim().toLowerCase() || null;
+  const sportNeedle = args.sport ? upper(args.sport) : null;
+  const subSportNeedle = args.subSport ? upper(args.subSport) : null;
+  const periodNeedle = args.period ? upper(args.period) : null;
+  const marketNeedle = args.market ? upper(args.market) : null;
+  const marketKindNeedle = args.marketKind ? args.marketKind.trim().toLowerCase() : null;
+  const marketIdNeedle = args.marketId?.trim() || null;
+  const betTypeNeedle = args.betType ? args.betType.trim().toLowerCase() : null;
+  const profileNeedle = args.profile ? args.profile.trim().toLowerCase() : null;
+  const minCount = args.minCount ?? 1;
+  const limit = Math.max(1, Math.min(5000, args.limit ?? 50));
+  const offset = Math.max(0, Math.floor(args.offset ?? 0));
+  const sortBy = args.sortBy ?? 'legs';
+  const sortOrder = args.sortOrder ?? 'desc';
+
+  const hasFilters =
+    scopeDomain !== 'all' ||
+    playerIdFilter !== null ||
+    agentNeedle !== null ||
+    sportNeedle !== null ||
+    subSportNeedle !== null ||
+    periodNeedle !== null ||
+    marketNeedle !== null ||
+    marketKindNeedle !== null ||
+    marketIdNeedle !== null ||
+    betTypeNeedle !== null ||
+    profileNeedle !== null;
+
+  const hasPipelineClv = pipelineClvByBetId.size > 0;
+  const hasCustomerClv = customerClv.byId.size > 0 || customerClv.byStem.size > 0;
+  const skipMatchedPlayers = args.skipMatchedPlayers === true;
+  const dimCount = dimensions.length;
+
+  let spMap: Map<string, IndexedSliceAcc> | null = null;
+  let ssMap: Map<string, IndexedSliceAcc> | null = null;
+  let perMap: Map<string, IndexedSliceAcc> | null = null;
+  let pgMap: Map<string, IndexedSliceAcc> | null = null;
+  let mkMap: Map<string, IndexedSliceAcc> | null = null;
+  let mkkMap: Map<string, IndexedSliceAcc> | null = null;
+  let midMap: Map<string, IndexedSliceAcc> | null = null;
+  let btMap: Map<string, IndexedSliceAcc> | null = null;
+  let prMap: Map<string, IndexedSliceAcc> | null = null;
+  let agMap: Map<string, IndexedSliceAcc> | null = null;
+  let plMap: Map<string, IndexedSliceAcc> | null = null;
+
+  let spPerMap: Map<number, IndexedSliceAcc> | null = null;
+  let ssPerMap: Map<number, IndexedSliceAcc> | null = null;
+  let mkPerMap: Map<number, IndexedSliceAcc> | null = null;
+  let mkkPerMap: Map<number, IndexedSliceAcc> | null = null;
+  let mkSsMap: Map<number, IndexedSliceAcc> | null = null;
+  let plSpMap: Map<number, IndexedSliceAcc> | null = null;
+  let plPerMap: Map<number, IndexedSliceAcc> | null = null;
+  let ssMkPerMap: Map<number, IndexedSliceAcc> | null = null;
+
+  let needSpId = false;
+  let needSsId = false;
+  let needPerId = false;
+  let needMkId = false;
+  let needMkkId = false;
+  let needsUpperPid = false;
+
+  const dimMaps: Array<ReadonlyMap<unknown, IndexedSliceAcc>> = [];
+  for (let i = 0; i < dimCount; i += 1) {
+    const d = dimensions[i]!;
+    switch (d) {
+      case 'sport':
+        spMap = new Map();
+        dimMaps.push(spMap);
+        break;
+      case 'subSport':
+        ssMap = new Map();
+        dimMaps.push(ssMap);
+        break;
+      case 'period':
+        perMap = new Map();
+        dimMaps.push(perMap);
+        break;
+      case 'periodGroup':
+        pgMap = new Map();
+        dimMaps.push(pgMap);
+        break;
+      case 'market':
+        mkMap = new Map();
+        dimMaps.push(mkMap);
+        break;
+      case 'marketKind':
+        mkkMap = new Map();
+        dimMaps.push(mkkMap);
+        break;
+      case 'marketId':
+        midMap = new Map();
+        dimMaps.push(midMap);
+        break;
+      case 'betType':
+        btMap = new Map();
+        dimMaps.push(btMap);
+        break;
+      case 'profile':
+        prMap = new Map();
+        dimMaps.push(prMap);
+        break;
+      case 'agent':
+        agMap = new Map();
+        dimMaps.push(agMap);
+        break;
+      case 'player':
+        plMap = new Map();
+        needsUpperPid = true;
+        dimMaps.push(plMap);
+        break;
+      case 'sport_period':
+        spPerMap = new Map();
+        needSpId = true;
+        needPerId = true;
+        dimMaps.push(spPerMap);
+        break;
+      case 'subSport_period':
+        ssPerMap = new Map();
+        needSsId = true;
+        needPerId = true;
+        dimMaps.push(ssPerMap);
+        break;
+      case 'market_period':
+        mkPerMap = new Map();
+        needMkId = true;
+        needPerId = true;
+        dimMaps.push(mkPerMap);
+        break;
+      case 'marketKind_period':
+        mkkPerMap = new Map();
+        needMkkId = true;
+        needPerId = true;
+        dimMaps.push(mkkPerMap);
+        break;
+      case 'market_subSport':
+        mkSsMap = new Map();
+        needMkId = true;
+        needSsId = true;
+        dimMaps.push(mkSsMap);
+        break;
+      case 'player_sport':
+        plSpMap = new Map();
+        needSpId = true;
+        needsUpperPid = true;
+        dimMaps.push(plSpMap);
+        break;
+      case 'player_period':
+        plPerMap = new Map();
+        needPerId = true;
+        needsUpperPid = true;
+        dimMaps.push(plPerMap);
+        break;
+      case 'subSport_market_period':
+        ssMkPerMap = new Map();
+        needSsId = true;
+        needMkId = true;
+        needPerId = true;
+        dimMaps.push(ssMkPerMap);
+        break;
+    }
+  }
+
+  const spFallback = needSpId && !spMap ? new Map<string, number>() : null;
+  const ssFallback = needSsId && !ssMap ? new Map<string, number>() : null;
+  const perFallback = needPerId && !perMap ? new Map<string, number>() : null;
+  const mkFallback = needMkId && !mkMap ? new Map<string, number>() : null;
+  const mkkFallback = needMkkId && !mkkMap ? new Map<string, number>() : null;
+
+  const ticketIdToIdx = new Map<string, number>();
+  let nextTicketIdx = 0;
+  const playerIdToIdx = new Map<string, number>();
+  const playerNames: string[] = [];
+  const rawPeriodToIdx = new Map<string, number>();
+  const rawPeriodNames: string[] = [];
+  const scratch = createLegScratch();
+
+  let matchedLegs = 0;
+  const matchedPlayers = skipMatchedPlayers ? null : new Set<string>();
+
+  for (const leg of legs) {
+    if (hasFilters) {
+      if (scopeDomain !== 'all' && leg.domain !== scopeDomain) continue;
+      if (playerIdFilter && !playerIdFilter.has(upper(leg.playerId))) continue;
+      if (agentNeedle && !leg.agent.toLowerCase().includes(agentNeedle)) continue;
+      if (
+        sportNeedle &&
+        upper(leg.sport) !== sportNeedle &&
+        !upper(leg.sport).includes(sportNeedle)
+      )
+        continue;
+      if (subSportNeedle && !upper(leg.subSport).includes(subSportNeedle)) continue;
+      if (
+        periodNeedle &&
+        leg.canonicalPeriod !== periodNeedle &&
+        upper(leg.period) !== periodNeedle
+      )
+        continue;
+      if (
+        marketNeedle &&
+        leg.canonicalMarket !== marketNeedle &&
+        !leg.canonicalMarket.includes(marketNeedle)
+      )
+        continue;
+      if (marketKindNeedle && leg.marketKind.toLowerCase() !== marketKindNeedle) continue;
+      if (marketIdNeedle && leg.marketId !== marketIdNeedle) continue;
+      if (betTypeNeedle && leg.betType.toLowerCase() !== betTypeNeedle) continue;
+      if (profileNeedle && !leg.profile.toLowerCase().includes(profileNeedle)) continue;
+    }
+
+    matchedLegs += 1;
+    const pid = leg.playerId || 'UNKNOWN';
+    if (matchedPlayers !== null) matchedPlayers.add(upper(leg.playerId) || 'UNKNOWN');
+
+    let tidx = ticketIdToIdx.get(leg.ticketId);
+    if (tidx === undefined) {
+      tidx = nextTicketIdx;
+      nextTicketIdx += 1;
+      ticketIdToIdx.set(leg.ticketId, tidx);
+    }
+
+    let pidx = playerIdToIdx.get(pid);
+    if (pidx === undefined) {
+      pidx = playerNames.length;
+      playerNames.push(pid);
+      playerIdToIdx.set(pid, pidx);
+    }
+
+    let ridx = -1;
+    if (leg.period) {
+      let existing = rawPeriodToIdx.get(leg.period);
+      if (existing === undefined) {
+        existing = rawPeriodNames.length;
+        rawPeriodNames.push(leg.period);
+        rawPeriodToIdx.set(leg.period, existing);
+      }
+      ridx = existing;
+    }
+
+    scratch.tidx = tidx;
+    scratch.pidx = pidx;
+    scratch.ridx = ridx;
+    fillLegScratch(scratch, leg, hasPipelineClv, pipelineClvByBetId);
+
+    const sport = leg.sport || 'UNKNOWN';
+    const subSport = leg.subSport || 'UNKNOWN';
+    const period = leg.canonicalPeriod;
+    const market = leg.canonicalMarket;
+    const marketKind = leg.marketKind || 'UNKNOWN';
+
+    let spId = -1;
+    if (spMap !== null) {
+      let acc = spMap.get(sport);
+      if (!acc) {
+        acc = createIndexedAcc(spMap.size, { key: sport, label: sport }, leg);
+        spMap.set(sport, acc);
+      }
+      spId = acc.id;
+      applyLegToIndexedAcc(acc, scratch);
+    } else if (spFallback !== null) {
+      spId = internStrId(spFallback, sport);
+    }
+
+    let ssId = -1;
+    if (ssMap !== null) {
+      let acc = ssMap.get(subSport);
+      if (!acc) {
+        acc = createIndexedAcc(ssMap.size, { key: subSport, label: subSport }, leg);
+        ssMap.set(subSport, acc);
+      }
+      ssId = acc.id;
+      applyLegToIndexedAcc(acc, scratch);
+    } else if (ssFallback !== null) {
+      ssId = internStrId(ssFallback, subSport);
+    }
+
+    let perId = -1;
+    if (perMap !== null) {
+      let acc = perMap.get(period);
+      if (!acc) {
+        acc = createIndexedAcc(perMap.size, { key: period, label: period }, leg);
+        perMap.set(period, acc);
+      }
+      perId = acc.id;
+      applyLegToIndexedAcc(acc, scratch);
+    } else if (perFallback !== null) {
+      perId = internStrId(perFallback, period);
+    }
+
+    if (pgMap !== null) {
+      const pg = leg.periodGroup || 'UNKNOWN';
+      let acc = pgMap.get(pg);
+      if (!acc) {
+        acc = createIndexedAcc(pgMap.size, { key: pg, label: pg }, leg);
+        pgMap.set(pg, acc);
+      }
+      applyLegToIndexedAcc(acc, scratch);
+    }
+
+    let mkId = -1;
+    if (mkMap !== null) {
+      let acc = mkMap.get(market);
+      if (!acc) {
+        acc = createIndexedAcc(mkMap.size, { key: market, label: market }, leg);
+        mkMap.set(market, acc);
+      }
+      mkId = acc.id;
+      applyLegToIndexedAcc(acc, scratch);
+    } else if (mkFallback !== null) {
+      mkId = internStrId(mkFallback, market);
+    }
+
+    let mkkId = -1;
+    if (mkkMap !== null) {
+      let acc = mkkMap.get(marketKind);
+      if (!acc) {
+        acc = createIndexedAcc(
+          mkkMap.size,
+          { key: marketKind, label: leg.marketKind || leg.marketLabel || 'UNKNOWN' },
+          leg,
+        );
+        mkkMap.set(marketKind, acc);
+      }
+      mkkId = acc.id;
+      applyLegToIndexedAcc(acc, scratch);
+    } else if (mkkFallback !== null) {
+      mkkId = internStrId(mkkFallback, marketKind);
+    }
+
+    if (midMap !== null) {
+      const mid = leg.marketId || 'UNKNOWN';
+      let acc = midMap.get(mid);
+      if (!acc) {
+        acc = createIndexedAcc(
+          midMap.size,
+          { key: mid, label: `${leg.marketId || '?'} ${leg.marketLabel}`.trim() },
+          leg,
+        );
+        midMap.set(mid, acc);
+      }
+      applyLegToIndexedAcc(acc, scratch);
+    }
+
+    if (btMap !== null) {
+      const bt = leg.betType || 'unknown';
+      let acc = btMap.get(bt);
+      if (!acc) {
+        acc = createIndexedAcc(btMap.size, { key: bt, label: bt }, leg);
+        btMap.set(bt, acc);
+      }
+      applyLegToIndexedAcc(acc, scratch);
+    }
+
+    if (prMap !== null) {
+      const pr = leg.profile || 'unassigned';
+      let acc = prMap.get(pr);
+      if (!acc) {
+        acc = createIndexedAcc(prMap.size, { key: pr, label: pr }, leg);
+        prMap.set(pr, acc);
+      }
+      applyLegToIndexedAcc(acc, scratch);
+    }
+
+    if (agMap !== null) {
+      const ag = leg.agent || 'UNKNOWN';
+      let acc = agMap.get(ag);
+      if (!acc) {
+        acc = createIndexedAcc(agMap.size, { key: ag, label: ag }, leg);
+        agMap.set(ag, acc);
+      }
+      applyLegToIndexedAcc(acc, scratch);
+    }
+
+    const upperPid = needsUpperPid ? pid.toUpperCase() : '';
+    if (plMap !== null) {
+      let acc = plMap.get(upperPid);
+      if (!acc) {
+        acc = createIndexedAcc(plMap.size, { key: upperPid, label: pid }, leg);
+        plMap.set(upperPid, acc);
+      }
+      applyLegToIndexedAcc(acc, scratch);
+    }
+
+    if (spPerMap !== null) {
+      const ck = spId * SLICE_COMP_MULT + perId;
+      let acc = spPerMap.get(ck);
+      if (!acc) {
+        acc = createIndexedAcc(
+          spPerMap.size,
+          { key: `${sport}|${period}`, label: `${sport} · ${period}` },
+          leg,
+        );
+        spPerMap.set(ck, acc);
+      }
+      applyLegToIndexedAcc(acc, scratch);
+    }
+
+    if (ssPerMap !== null) {
+      const ck = ssId * SLICE_COMP_MULT + perId;
+      let acc = ssPerMap.get(ck);
+      if (!acc) {
+        acc = createIndexedAcc(
+          ssPerMap.size,
+          { key: `${subSport}|${period}`, label: `${subSport} · ${period}` },
+          leg,
+        );
+        ssPerMap.set(ck, acc);
+      }
+      applyLegToIndexedAcc(acc, scratch);
+    }
+
+    if (mkPerMap !== null) {
+      const ck = mkId * SLICE_COMP_MULT + perId;
+      let acc = mkPerMap.get(ck);
+      if (!acc) {
+        acc = createIndexedAcc(
+          mkPerMap.size,
+          { key: `${market}|${period}`, label: `${market} · ${period}` },
+          leg,
+        );
+        mkPerMap.set(ck, acc);
+      }
+      applyLegToIndexedAcc(acc, scratch);
+    }
+
+    if (mkkPerMap !== null) {
+      const ck = mkkId * SLICE_COMP_MULT + perId;
+      let acc = mkkPerMap.get(ck);
+      if (!acc) {
+        acc = createIndexedAcc(
+          mkkPerMap.size,
+          { key: `${leg.marketKind}|${period}`, label: `${leg.marketKind} · ${period}` },
+          leg,
+        );
+        mkkPerMap.set(ck, acc);
+      }
+      applyLegToIndexedAcc(acc, scratch);
+    }
+
+    if (mkSsMap !== null) {
+      const ck = mkId * SLICE_COMP_MULT + ssId;
+      let acc = mkSsMap.get(ck);
+      if (!acc) {
+        acc = createIndexedAcc(
+          mkSsMap.size,
+          { key: `${market}|${subSport}`, label: `${market} · ${subSport}` },
+          leg,
+        );
+        mkSsMap.set(ck, acc);
+      }
+      applyLegToIndexedAcc(acc, scratch);
+    }
+
+    if (plSpMap !== null) {
+      const ck = pidx * SLICE_COMP_MULT + spId;
+      let acc = plSpMap.get(ck);
+      if (!acc) {
+        acc = createIndexedAcc(
+          plSpMap.size,
+          { key: `${upperPid}|${leg.sport}`, label: `${leg.playerId} · ${leg.sport}` },
+          leg,
+        );
+        plSpMap.set(ck, acc);
+      }
+      applyLegToIndexedAcc(acc, scratch);
+    }
+
+    if (plPerMap !== null) {
+      const ck = pidx * SLICE_COMP_MULT + perId;
+      let acc = plPerMap.get(ck);
+      if (!acc) {
+        acc = createIndexedAcc(
+          plPerMap.size,
+          { key: `${upperPid}|${period}`, label: `${leg.playerId} · ${period}` },
+          leg,
+        );
+        plPerMap.set(ck, acc);
+      }
+      applyLegToIndexedAcc(acc, scratch);
+    }
+
+    if (ssMkPerMap !== null) {
+      const ck = (ssId * SLICE_TRIPLE_MULT + mkId) * SLICE_TRIPLE_MULT + perId;
+      let acc = ssMkPerMap.get(ck);
+      if (!acc) {
+        acc = createIndexedAcc(
+          ssMkPerMap.size,
+          {
+            key: `${subSport}|${market}|${period}`,
+            label: `${subSport} · ${market} · ${period}`,
+          },
+          leg,
+        );
+        ssMkPerMap.set(ck, acc);
+      }
+      applyLegToIndexedAcc(acc, scratch);
+    }
+  }
+
+  // Precompute per-playerIdx CLV lookup once instead of per slice x player.
+  const exactClvByPidx: Array<number | undefined> = [];
+  const stemByPidx: string[] = [];
+  const stemMeanByPidx: Array<number | undefined> = [];
+  if (hasCustomerClv) {
+    for (let i = 0; i < playerNames.length; i += 1) {
+      const pid = playerNames[i]!;
+      const exact = customerClv.byId.get(upper(pid));
+      exactClvByPidx.push(exact);
+      if (exact !== undefined) {
+        stemByPidx.push('');
+        stemMeanByPidx.push(undefined);
+      } else {
+        const stem = baseStemOf(pid);
+        const stemVals = stem ? customerClv.byStem.get(stem) : undefined;
+        if (stem && stemVals && stemVals.length > 0) {
+          stemByPidx.push(stem);
+          let sum = 0;
+          for (let j = 0; j < stemVals.length; j += 1) sum += stemVals[j]!;
+          stemMeanByPidx.push(sum / stemVals.length);
+        } else {
+          stemByPidx.push('');
+          stemMeanByPidx.push(undefined);
+        }
+      }
+    }
+  }
+
+  const results = new Map<SliceDimension, AggregateSlicesResult>();
+  const matchedPlayersSize = matchedPlayers ? matchedPlayers.size : 0;
+  const resolvePlayerName = (pidx: number): string => playerNames[pidx]!;
+
+  for (let i = 0; i < dimCount; i += 1) {
+    const dim = dimensions[i]!;
+    const map = dimMaps[i]!;
+    const materializeRow = (acc: IndexedSliceAcc): SliceBreakdownRow => {
+      let clvCount = 0;
+      let clvSum = 0;
+      if (hasCustomerClv) {
+        const seenStems = new Set<string>();
+        for (const pidx of acc.players.keys()) {
+          const exact = exactClvByPidx[pidx];
+          if (exact !== undefined) {
+            clvCount += 1;
+            clvSum += exact;
+            continue;
+          }
+          const stem = stemByPidx[pidx]!;
+          if (stem && !seenStems.has(stem)) {
+            const mean = stemMeanByPidx[pidx];
+            if (mean !== undefined) {
+              seenStems.add(stem);
+              clvCount += 1;
+              clvSum += mean;
+            }
+          }
+        }
+      }
+      const rawPeriods: string[] = [];
+      for (const rIdx of acc.rawPeriodIdxs) rawPeriods.push(rawPeriodNames[rIdx]!);
+      if (rawPeriods.length > 1) rawPeriods.sort((a, b) => a.localeCompare(b));
+      const topPlayers = topThreePlayers(acc.players, resolvePlayerName);
+      return buildRowFromAcc(
+        acc,
+        dim,
+        scopeDomain,
+        rawPeriods.length > 5 ? rawPeriods.slice(0, 5) : rawPeriods,
+        acc.tickets.size,
+        acc.players.size,
+        clvCount,
+        clvSum,
+        topPlayers,
+      );
+    };
+
+    results.set(
+      dim,
+      finalizeSliceResult(map, materializeRow, {
+        matchedLegs,
+        matchedPlayers: matchedPlayersSize,
+        minCount,
+        limit,
+        offset,
+        sortBy,
+        sortOrder,
+      }),
+    );
+  }
+
+  return results;
 }
 
 export interface LatencySummary {
@@ -894,14 +1866,18 @@ export function summarizeLatency(legs: readonly ProfileLeg[]): LatencySummary {
     }
   }
 
+  const latQ = quantilesOf(lat);
+  const gradeQ = quantilesOf(grades);
+  const b2gQ = quantilesOf(b2g);
+
   return {
     legs: legs.length,
     acceptSample: lat.length,
     delaySample: delays.length,
     latencySampleLegs: lat.length,
-    medianAcceptSec: medianOf(lat),
-    p90AcceptSec: percentileOf(lat, 90),
-    maxAcceptSec: lat.length ? round(Math.max(...lat), 3) : null,
+    medianAcceptSec: latQ.median,
+    p90AcceptSec: latQ.p90,
+    maxAcceptSec: latQ.max,
     medianDelaySec: medianOf(delays),
     medianAcceptMinusDelaySec: medianOf(deltas),
     overrun5sCount: over5,
@@ -916,12 +1892,12 @@ export function summarizeLatency(legs: readonly ProfileLeg[]): LatencySummary {
     feedSources: topCounts(feeds, 6),
     acceptCodes: topCounts(codes, 6),
     delaySampleLegs: delays.length,
-    medianGradeAfterResultSec: medianOf(grades),
-    p90GradeAfterResultSec: percentileOf(grades, 90),
+    medianGradeAfterResultSec: gradeQ.median,
+    p90GradeAfterResultSec: gradeQ.p90,
     negativeGradeLagCount: negGrade,
     betToGradeSampleLegs: b2g.length,
-    betToGradeMedianHours: medianOf(b2g),
-    betToGradeP90Hours: percentileOf(b2g, 90),
+    betToGradeMedianHours: b2gQ.median,
+    betToGradeP90Hours: b2gQ.p90,
   };
 }
 
@@ -949,15 +1925,23 @@ export function summarizePriceValue(
   pipelineClvByBetId: ReadonlyMap<string, number>,
 ): PriceValueSummary {
   const slips: number[] = [];
-  const uncorr: number[] = [];
-  const clv: number[] = [];
+  let slipSum = 0;
+  let slipPos = 0;
+  let uncorrSum = 0;
+  let uncorrCount = 0;
+  let clvSum = 0;
+  let clvCount = 0;
   let evLegs = 0;
   let evSum = 0;
   let evRisk = 0;
   let posEv = 0;
+  const hasPipelineClv = pipelineClvByBetId.size > 0;
   for (const l of legs) {
     if (l.domain === 'gslive' && l.odds > 1 && l.openingOdds > 1) {
-      slips.push((l.odds / l.openingOdds - 1) * 10_000);
+      const s = (l.odds / l.openingOdds - 1) * 10_000;
+      slips.push(s);
+      slipSum += s;
+      if (s > 0) slipPos += 1;
     }
     if (l.evUsd !== null) {
       evLegs += 1;
@@ -966,33 +1950,36 @@ export function summarizePriceValue(
       if (l.evUsd > 0) posEv += 1;
     }
     if (l.uncorrelatedOdds > 1 && l.odds > 1) {
-      uncorr.push((l.odds / l.uncorrelatedOdds - 1) * 10_000);
+      uncorrSum += (l.odds / l.uncorrelatedOdds - 1) * 10_000;
+      uncorrCount += 1;
     }
-    const c = pipelineClvByBetId.get(l.legId);
-    if (c !== undefined) clv.push(c);
+    if (hasPipelineClv) {
+      const c = pipelineClvByBetId.get(l.legId);
+      if (c !== undefined) {
+        clvSum += c;
+        clvCount += 1;
+      }
+    }
   }
-  const slipMean = slips.length ? slips.reduce((a, b) => a + b, 0) / slips.length : null;
+  const slipLen = slips.length;
+  const slipMean = slipLen ? slipSum / slipLen : null;
   return {
     legs: legs.length,
-    slippageSample: slips.length,
+    slippageSample: slipLen,
     evSample: evLegs,
-    uncorrelatedSample: uncorr.length,
-    slippageLegs: slips.length,
+    uncorrelatedSample: uncorrCount,
+    slippageLegs: slipLen,
     slippageAvgBps: slipMean !== null ? round2(slipMean) : null,
-    slippageMedianBps: slips.length ? round2(medianOf(slips)!) : null,
-    slippagePositiveShare: slips.length
-      ? round4(slips.filter((v) => v > 0).length / slips.length)
-      : null,
+    slippageMedianBps: slipLen ? round2(medianOf(slips)!) : null,
+    slippagePositiveShare: slipLen ? round4(slipPos / slipLen) : null,
     evLegs,
     evSumUsd: evLegs ? round2(evSum) : null,
     evEdgeBps: evLegs && evRisk > 0 ? round2((evSum / evRisk) * 10_000) : null,
     positiveEvLegShare: evLegs ? round4(posEv / evLegs) : null,
-    uncorrelatedLegs: uncorr.length,
-    uncorrelatedEdgeBpsAvg: uncorr.length
-      ? round2(uncorr.reduce((a, b) => a + b, 0) / uncorr.length)
-      : null,
-    clvLegs: clv.length,
-    clvBpsAvg: clv.length ? round2(clv.reduce((a, b) => a + b, 0) / clv.length) : null,
+    uncorrelatedLegs: uncorrCount,
+    uncorrelatedEdgeBpsAvg: uncorrCount > 0 ? round2(uncorrSum / uncorrCount) : null,
+    clvLegs: clvCount,
+    clvBpsAvg: clvCount > 0 ? round2(clvSum / clvCount) : null,
   };
 }
 
