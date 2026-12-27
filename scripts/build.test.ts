@@ -282,7 +282,12 @@ describe('Bun 1.5 production build pipeline (scripts/build.ts)', () => {
       expect(cliPaths).toContain('audit-cli.js');
       expect(cliPaths).toContain('audit-tools-cli.js');
       expect(cliPaths).toContain('audit-mcp-server.js');
-      expect(cliPaths.some((p) => p.startsWith('chunks/'))).toBe(true);
+      const chunkPaths = cliPaths.filter((p) => p.startsWith('chunks/'));
+      expect(chunkPaths.length).toBeGreaterThan(0);
+      expect(chunkPaths.every((p) => /^chunks\/.+-[a-z0-9]{12}\.js$/.test(p))).toBe(true);
+      const auditCliArtifact = summary.cliOutputs.find((o) => o.path === 'audit-cli.js');
+      expect(auditCliArtifact).toBeDefined();
+      expect(auditCliArtifact!.bytes).toBeLessThan(120_000);
 
       const libKinds = new Set(summary.libOutputs.map((o) => o.kind));
       expect(libKinds.has('entry-point')).toBe(true);

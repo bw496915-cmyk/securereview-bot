@@ -1,33 +1,11 @@
 import { join, resolve } from 'node:path';
 
-import { runAuditDeadCodeCli } from './scripts/audit-dead-code.ts';
-import { runAuditDepsCli } from './scripts/audit-deps.ts';
-import { runNewDomainCli } from './scripts/new-domain.ts';
-import {
-  formatCodebaseInsightsText,
-  parseCodebaseInsightsOptions,
-  queryCodebaseInsights,
-} from './src/audit/codebase-insights.ts';
 import { AUDIT_DEFAULTS, createAuditOptions } from './src/audit/config.ts';
 import { ansiPaint } from './src/audit/domain-art.ts';
 import { AUDIT_DOMAIN_BRANDING, AUDIT_DOMAIN_LIST } from './src/audit/domains.ts';
-import { fingerprintInputFiles } from './src/audit/load.ts';
-import { runLookalikesCli, runProfileCli, runSlicesCli } from './src/audit/profiling-cli.ts';
-import {
-  applyRunSummaryPatch,
-  diffRunSummaries,
-  formatRunSummaryDiffText,
-  loadRunSummaryJson,
-  previousRunSummaryDir,
-  snapshotPreviousRunSummary,
-  stableSummaryJson,
-} from './src/audit/run-summary-diff.ts';
-import { runAudit } from './src/audit/run.ts';
+import type { runAudit as RunAuditFn } from './src/audit/run.ts';
 import type { AuditOptions } from './src/audit/types.ts';
 import { resolveAuditPaths } from './src/core/audit-paths.ts';
-import { formatCliLatencyBlock } from './src/core/diagnostics-telemetry-format.ts';
-import { getRuntimeTelemetrySnapshot } from './src/core/runtime-telemetry.ts';
-import { runMcpCli } from './src/mcp/cli.ts';
 
 const WORKSPACE_ROOT =
   /^B:\\~BUN/i.test(import.meta.dir) || import.meta.dir.startsWith('/$bunfs')
@@ -176,7 +154,7 @@ export function helpText(): string {
   ].join('\n');
 }
 
-function logSummary(outputs: Awaited<ReturnType<typeof runAudit>>): void {
+function logSummary(outputs: Awaited<ReturnType<typeof RunAuditFn>>): void {
   const { summary } = outputs;
   console.log('Audit complete');
   console.log(
@@ -420,6 +398,15 @@ export async function runCodehealthCli(argv: readonly string[], rootDir?: string
     return 2;
   }
   const section = (positional[0] ?? 'all').toLowerCase();
+  const [
+    { formatCodebaseInsightsText, parseCodebaseInsightsOptions, queryCodebaseInsights },
+    { formatCliLatencyBlock },
+    { getRuntimeTelemetrySnapshot },
+  ] = await Promise.all([
+    import('./src/audit/codebase-insights.ts'),
+    import('./src/core/diagnostics-telemetry-format.ts'),
+    import('./src/core/runtime-telemetry.ts'),
+  ]);
   const parsed = parseCodebaseInsightsOptions({
     section,
     maxFindings: maxFindings ?? 30,
@@ -491,6 +478,14 @@ export async function runRunDiffCli(argv: readonly string[]): Promise<number> {
     }
   }
   const parsed = parseArgs(filteredArgs);
+  const {
+    applyRunSummaryPatch,
+    diffRunSummaries,
+    formatRunSummaryDiffText,
+    loadRunSummaryJson,
+    previousRunSummaryDir,
+    stableSummaryJson,
+  } = await import('./src/audit/run-summary-diff.ts');
   const outDir = resolve(
     parsed.options.outDir ?? resolve(WORKSPACE_ROOT, 'reports', 'audit', 'latest'),
   );
@@ -539,27 +534,34 @@ export async function runRunDiffCli(argv: readonly string[]): Promise<number> {
 export async function runCli(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
   const command = argv[0]?.toLowerCase();
   if (command === 'new-domain' || command === 'newdomain') {
+    const { runNewDomainCli } = await import('./scripts/new-domain.ts');
     return runNewDomainCli(argv.slice(1), 'bun audit-cli.ts new-domain');
   }
   if (command === 'mcp') {
+    const { runMcpCli } = await import('./src/mcp/cli.ts');
     return runMcpCli(argv.slice(1));
   }
   if (command === 'slices' || command === 'slice') {
+    const { runSlicesCli } = await import('./src/audit/profiling-cli.ts');
     return runSlicesCli(argv.slice(1));
   }
   if (command === 'profile' || command === 'profiles' || command === 'profiling') {
+    const { runProfileCli } = await import('./src/audit/profiling-cli.ts');
     return runProfileCli(argv.slice(1));
   }
   if (command === 'lookalikes' || command === 'hidden') {
+    const { runLookalikesCli } = await import('./src/audit/profiling-cli.ts');
     return runLookalikesCli(argv.slice(1));
   }
   if (command === 'codehealth' || command === 'code-insights' || command === 'insights') {
     return runCodehealthCli(argv.slice(1));
   }
   if (command === 'deps' || command === 'deps-audit' || command === 'pm-audit') {
+    const { runAuditDepsCli } = await import('./scripts/audit-deps.ts');
     return runAuditDepsCli(argv.slice(1));
   }
   if (command === 'deadcode' || command === 'dead-code') {
+    const { runAuditDeadCodeCli } = await import('./scripts/audit-dead-code.ts');
     return runAuditDeadCodeCli(argv.slice(1));
   }
   if (command === 'rundiff' || command === 'run-diff') {
@@ -620,6 +622,11 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
     minTicketsForMarket: parsed.options.minTicketsForMarket,
   });
 
+  const [{ runAudit }, { snapshotPreviousRunSummary }] = await Promise.all([
+    import('./src/audit/run.ts'),
+    import('./src/audit/run-summary-diff.ts'),
+  ]);
+
   if (!parsed.watch) {
     await snapshotPreviousRunSummary(options.outDir);
     const outputs = await runAudit(options);
@@ -631,6 +638,7 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
     return 0;
   }
 
+  const { fingerprintInputFiles } = await import('./src/audit/load.ts');
   console.log('Watching ' + options.dataDir + ' for bet exports. Press Ctrl+C to stop.');
   const watchAbort = new AbortController();
   const stopWatch = (): void => {

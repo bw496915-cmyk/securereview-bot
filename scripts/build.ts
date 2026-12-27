@@ -653,8 +653,8 @@ export async function runProductionBuild(
     },
     naming: {
       entry: '[dir]/[name].[ext]',
-      chunk: 'chunks/[name]-[hash].[ext]',
-      asset: 'assets/[name]-[hash].[ext]',
+      chunk: 'chunks/[name]-[hash12].[ext]',
+      asset: 'assets/[name]-[hash12].[ext]',
     },
     metafile: true,
     throw: false,
