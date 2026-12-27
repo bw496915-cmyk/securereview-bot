@@ -225,29 +225,61 @@ describe('settlement oracle segment and void grading fixes', () => {
     expect(push.summary.pushes).toBe(1);
   });
 
-  test('grades markets 150, 151, 329, 371, 372, and 534 deterministically and reports scoreVerifiable coverage', () => {
+  test('grades markets 150, 151, 329, 371, 372, 534, and baseball s11/s12 deterministically and reports scoreVerifiable coverage', () => {
     const tickets = normalizeTickets(
       [
         rawBet({
           id: 'm150-push',
           betGroupId: 't-150-p',
-          betDetails: JSON.stringify({ m: 150, k: 2 }),
+          betDetails: JSON.stringify({ m: 150, k: 1 }),
           eventResult: '2-1',
           isWin: '-1',
         }),
         rawBet({
-          id: 'm150-win',
+          id: 'm150-t2-win',
           betGroupId: 't-150-w',
-          betDetails: JSON.stringify({ m: 150, k: 2 }),
+          betDetails: JSON.stringify({ m: 150, k: 1 }),
           eventResult: '0-2',
           isWin: '1',
         }),
         rawBet({
-          id: 'm151-win',
+          id: 'm150-draw-loss',
+          betGroupId: 't-150-dl',
+          betDetails: JSON.stringify({ m: 150, k: 2 }),
+          eventResult: '0-2',
+          isWin: '0',
+        }),
+        rawBet({
+          id: 'm151-t1-win',
+          betGroupId: 't-151-t1',
+          betDetails: JSON.stringify({ m: 151, k: 1 }),
+          eventResult: '3-0',
+          isWin: '1',
+        }),
+        rawBet({
+          id: 'm151-draw-win',
           betGroupId: 't-151-w',
-          betDetails: JSON.stringify({ m: 151, k: 3, d: 'Draw' }),
+          betDetails: JSON.stringify({ m: 151, k: 2 }),
           eventResult: '1-1',
           isWin: '1',
+        }),
+        rawBet({
+          id: 'baseball-s11-win',
+          betGroupId: 't-mlb-s11',
+          sID: '1',
+          period: 's11',
+          betDetails: JSON.stringify({ m: 5, k: 5.5, sk: 2 }),
+          eventResult: '(0-0 0-1 2-1 0-0 0-0 0-0 1-0 -)',
+          isWin: '1',
+        }),
+        rawBet({
+          id: 'baseball-s12-loss',
+          betGroupId: 't-mlb-s12',
+          sID: '1',
+          period: 's12',
+          betDetails: JSON.stringify({ m: 5, k: 2.5, sk: 2 }),
+          eventResult: '(1-0 1-1 0-0 0-0 -)',
+          isWin: '0',
         }),
         rawBet({
           id: 'm329-win',
@@ -289,11 +321,11 @@ describe('settlement oracle segment and void grading fixes', () => {
     );
     const res = runSettlementOracle(tickets);
     expect(res.summary.mismatches).toBe(0);
-    expect(res.summary.covered).toBe(7);
+    expect(res.summary.covered).toBe(11);
     expect(res.summary.directSettledLegs).toBe(1);
-    expect(res.summary.scoreVerifiableLegs).toBe(7);
+    expect(res.summary.scoreVerifiableLegs).toBe(11);
     expect(res.summary.scoreVerifiableCoverageRate).toBe(1);
-    expect(res.summary.coverageRate).toBeCloseTo(7 / 8, 5);
+    expect(res.summary.coverageRate).toBeCloseTo(11 / 12, 5);
   });
 
   test('classifies unsupported rule on s1 when period score IS available as unsupported_rule_or_line', () => {

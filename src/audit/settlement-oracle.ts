@@ -163,6 +163,23 @@ function periodScore(
   if (period === 'm') return [score.team1, score.team2];
   const totalSegments = Math.max(score.segments.length, eventSegmentCount ?? 0);
   const isSoccer = leg.sportName.toUpperCase().includes('SOCCER');
+  const isBaseball =
+    leg.sportId === '1' ||
+    leg.sportName.toUpperCase().includes('BASEBALL') ||
+    leg.sportGroup.toUpperCase().includes('BASEBALL') ||
+    leg.sportGroup.toUpperCase().includes('MLB');
+  const sumSegments = (items: Array<[number, number]>): [number, number] => [
+    items.reduce((sum, item) => sum + item[0], 0),
+    items.reduce((sum, item) => sum + item[1], 0),
+  ];
+  // Manager Tools sportOverridePeriods for Baseball (sportId=1):
+  // s11 = "1st 7 Innings", s12 = "1st 3 Innings".
+  if (isBaseball && period === 's11') {
+    return score.segments.length >= 7 ? sumSegments(score.segments.slice(0, 7)) : null;
+  }
+  if (isBaseball && period === 's12') {
+    return score.segments.length >= 3 ? sumSegments(score.segments.slice(0, 3)) : null;
+  }
   const segmentMatch = period.match(/^s(\d+)$/);
   if (segmentMatch) {
     const index = Number(segmentMatch[1]);
@@ -178,10 +195,6 @@ function periodScore(
       const segment = score.segments[0];
       return segment ? [segment[0], segment[1]] : null;
     };
-    const sumSegments = (items: Array<[number, number]>): [number, number] => [
-      items.reduce((sum, item) => sum + item[0], 0),
-      items.reduce((sum, item) => sum + item[1], 0),
-    ];
 
     // Observed domain conventions:
     // - soccer and college basketball h1 = first half segment
@@ -465,18 +478,22 @@ function expectedOutcome(
     return (selectionIndex === 1 && draw) || (selectionIndex === 2 && !draw) ? 'win' : 'loss';
   }
   if (marketId === '150') {
+    // 2-way T1 Win No Bet (isThreeWay=false): push on T1 win; selection 1 = T2, selection 2/3/Draw = Draw.
     if (outcome === 1) return 'push';
     const desc = leg.descriptor.trim().toLowerCase();
-    if (desc === 'x' || /\bdraw\b/.test(desc)) return outcome === 3 ? 'win' : 'loss';
-    if (selectionIndex === 3) return outcome === 3 ? 'win' : 'loss';
-    if (selectionIndex === 2) return outcome === 2 ? 'win' : 'loss';
+    if (desc === 'x' || /\bdraw\b/.test(desc) || selectionIndex === 2 || selectionIndex === 3) {
+      return outcome === 3 ? 'win' : 'loss';
+    }
+    if (selectionIndex === 1) return outcome === 2 ? 'win' : 'loss';
     return 'unsupported';
   }
   if (marketId === '151') {
+    // 2-way T2 Win No Bet (isThreeWay=false): push on T2 win; selection 1 = T1, selection 2/3/Draw = Draw.
     if (outcome === 2) return 'push';
     const desc = leg.descriptor.trim().toLowerCase();
-    if (desc === 'x' || /\bdraw\b/.test(desc)) return outcome === 3 ? 'win' : 'loss';
-    if (selectionIndex === 3) return outcome === 3 ? 'win' : 'loss';
+    if (desc === 'x' || /\bdraw\b/.test(desc) || selectionIndex === 2 || selectionIndex === 3) {
+      return outcome === 3 ? 'win' : 'loss';
+    }
     if (selectionIndex === 1) return outcome === 1 ? 'win' : 'loss';
     return 'unsupported';
   }
