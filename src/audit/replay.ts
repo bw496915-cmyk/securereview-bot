@@ -1,7 +1,7 @@
 import { formatEpochSecIso as isoTime } from '../core/format-math.ts';
 import { safeDivide } from './math.ts';
-import { buildPlayerPatterns } from './patterns.ts';
-import { isScorableTicket, scorePlayers } from './scoring.ts';
+import { createPlayerPatternAccumulator } from './patterns.ts';
+import { createPlayerScoreAccumulator, isScorableTicket } from './scoring.ts';
 import type { NormalizedTicket } from './types.ts';
 
 export interface ReplayOptions {
@@ -197,7 +197,9 @@ export function runReplay(
     .filter((ticket): ticket is NormalizedTicket & { logTime: number } => ticket.logTime !== null)
     .sort((a, b) => a.logTime - b.logTime);
 
-  const pastTickets: NormalizedTicket[] = [];
+  const scoreAcc = createPlayerScoreAccumulator();
+  const patternAcc = createPlayerPatternAccumulator();
+  let pastTicketCount = 0;
   let pastPtr = 0;
   let futureStart = 0;
   let futureEnd = 0;
@@ -205,7 +207,10 @@ export function runReplay(
   for (let cutoff = cutoffStart; cutoff <= cutoffEnd; cutoff += effectiveStep) {
     const horizonEnd = cutoff + horizonSeconds;
     while (pastPtr < settledEntries.length && settledEntries[pastPtr]!.settled <= cutoff) {
-      pastTickets.push(settledEntries[pastPtr]!.ticket);
+      const ticket = settledEntries[pastPtr]!.ticket;
+      scoreAcc.addTicket(ticket);
+      patternAcc.addTicket(ticket);
+      pastTicketCount += 1;
       pastPtr += 1;
     }
     while (futureStart < logEntries.length && logEntries[futureStart]!.logTime <= cutoff) {
@@ -215,10 +220,9 @@ export function runReplay(
     while (futureEnd < logEntries.length && logEntries[futureEnd]!.logTime <= horizonEnd) {
       futureEnd += 1;
     }
-    const futureTickets = logEntries.slice(futureStart, futureEnd);
 
-    const pastScores = scorePlayers(pastTickets, scoreOptions);
-    const pastPatternRows = buildPlayerPatterns(pastTickets, pastScores);
+    const pastScores = scoreAcc.finalize(scoreOptions);
+    const pastPatternRows = patternAcc.finalize(pastScores);
     const pastPatterns = new Map(pastPatternRows.map((row) => [row.playerId, row]));
 
     const futureByPlayer = new Map<
@@ -227,7 +231,8 @@ export function runReplay(
     >();
     let baselineRisk = 0;
     let baselineProfit = 0;
-    for (const ticket of futureTickets) {
+    for (let fi = futureStart; fi < futureEnd; fi += 1) {
+      const ticket = logEntries[fi]!;
       baselineRisk += ticket.bet;
       baselineProfit += ticket.groupResult;
       const entry = futureByPlayer.get(ticket.playerId) ?? {
@@ -338,7 +343,7 @@ export function runReplay(
     events.push({
       cutoffIso: isoTime(cutoff),
       horizonEndIso: isoTime(horizonEnd),
-      lookbackTickets: pastTickets.length,
+      lookbackTickets: pastTicketCount,
       eligiblePlayers: pastScores.length,
       alerts: cutoffAlerts.length,
       observableAlerts,

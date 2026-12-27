@@ -372,6 +372,7 @@ export function buildBetlogMetaReport(
     regradeClawbackLegs: number;
     freeBetLegs: number;
     betLogEventsCount: number;
+    isBotFlagged: boolean;
   }
 
   interface ProfileAcc {
@@ -499,9 +500,11 @@ export function buildBetlogMetaReport(
       regradeClawbackLegs: 0,
       freeBetLegs: 0,
       betLogEventsCount: 0,
+      isBotFlagged: false,
     };
     byPlayer.set(ticket.playerId, pAcc);
     pAcc.tickets += 1;
+    if (ticket.isSuspectedBot) pAcc.isBotFlagged = true;
     if (scorable) {
       pAcc.scorableTickets += 1;
       pAcc.risk += ticket.bet;
@@ -901,7 +904,7 @@ export function buildBetlogMetaReport(
       });
     }
 
-    const isBotFlagged = tickets.some((t) => t.playerId === acc.playerId && t.isSuspectedBot);
+    const isBotFlagged = acc.isBotFlagged;
     let throttleStatus: ThrottleStatus = 'standard_5s';
     if (isBotFlagged) {
       throttleStatus = 'bot_flagged';
@@ -1473,11 +1476,15 @@ export function buildBetlogMetaReport(
   }
 
   // 2. Individual gsLive & Cross-Platform Sharps / High-Collar Bleeders
+  const asymmetryByPlayer = new Map<string, CrossPlatformProfileAsymmetryRow>();
+  for (const a of asymmetries) {
+    if (!asymmetryByPlayer.has(a.playerId)) asymmetryByPlayer.set(a.playerId, a);
+  }
   for (const row of players) {
     if (handledRingMembers.has(row.playerId)) continue;
     const micro = microByPlayer.get(row.playerId);
     const ppm = ppmByPlayer.get(row.playerId);
-    const asym = asymmetries.find((a) => a.playerId === row.playerId);
+    const asym = asymmetryByPlayer.get(row.playerId);
     const collar = micro?.lastOfferedLimit || micro?.avgOfferedLimit || 0;
     const maxLim = micro?.maxLimitShare ?? 0;
 

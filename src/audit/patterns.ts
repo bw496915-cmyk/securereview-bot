@@ -247,52 +247,24 @@ function longestWinningStreak(
   return best;
 }
 
-function dateKey(seconds: number | null): string {
-  if (seconds === null) return '';
-  return new Date(seconds * 1000).toISOString().slice(0, 10);
+function topRiskEntry(map: ReadonlyMap<string, number>): [string, number] | undefined {
+  let best: [string, number] | undefined;
+  for (const entry of map.entries()) {
+    if (best === undefined || entry[1] > best[1]) best = entry;
+  }
+  return best;
 }
 
-export function buildPlayerPatterns(
-  tickets: readonly NormalizedTicket[],
-  playerScores: readonly PlayerScore[],
-  accountLinkage: readonly AccountLinkageRow[] = [],
-  linkageReport?: LinkageReport,
-): PlayerPatternRow[] {
-  const linkageByPlayer = new Map(accountLinkage.map((row) => [row.playerId, row]));
-  const flaggedSet = new Set(
-    playerScores.filter((s) => s.severity !== 'none').map((s) => s.playerId),
-  );
+export interface PlayerPatternAccumulator {
+  addTicket(ticket: NormalizedTicket): void;
+  finalize(
+    playerScores: readonly PlayerScore[],
+    accountLinkage?: readonly AccountLinkageRow[],
+    linkageReport?: LinkageReport,
+  ): PlayerPatternRow[];
+}
 
-  // Map ring cluster memberships & linkage edges if provided
-  const ringByPlayer = new Map<string, string>();
-  const syncCountByPlayer = new Map<string, Set<string>>();
-  const dedicatedPeersFromReport = new Map<string, Set<string>>();
-  if (linkageReport) {
-    for (const cluster of linkageReport.clusters) {
-      for (const member of cluster.members.split(';').filter(Boolean)) {
-        if (!ringByPlayer.has(member)) ringByPlayer.set(member, cluster.clusterId);
-      }
-    }
-    for (const edge of linkageReport.edges) {
-      if (edge.dedicatedIps !== '') {
-        const setA = dedicatedPeersFromReport.get(edge.playerA) ?? new Set<string>();
-        setA.add(edge.playerB);
-        dedicatedPeersFromReport.set(edge.playerA, setA);
-        const setB = dedicatedPeersFromReport.get(edge.playerB) ?? new Set<string>();
-        setB.add(edge.playerA);
-        dedicatedPeersFromReport.set(edge.playerB, setB);
-      }
-      if (edge.syncCoBets >= 2) {
-        const setA = syncCountByPlayer.get(edge.playerA) ?? new Set<string>();
-        setA.add(edge.playerB);
-        syncCountByPlayer.set(edge.playerA, setA);
-        const setB = syncCountByPlayer.get(edge.playerB) ?? new Set<string>();
-        setB.add(edge.playerA);
-        syncCountByPlayer.set(edge.playerB, setB);
-      }
-    }
-  }
-
+export function createPlayerPatternAccumulator(): PlayerPatternAccumulator {
   // Causal IP & group maps directly from tickets (works in replay without linkageReport too)
   const ipPlayers = new Map<string, Set<string>>();
   const groupPlayers = new Map<string, Set<string>>();
@@ -322,7 +294,7 @@ export function buildPlayerPatterns(
       maxWin: number;
       stakes: Array<{ order: number; stake: number }>;
       times: number[];
-      activeDays: Set<string>;
+      activeDays: Set<number>;
       sequence: Array<{ order: number; ticketId: string; won: number }>;
       ips: Set<string>;
       groups: Set<string>;
@@ -332,8 +304,8 @@ export function buildPlayerPatterns(
     }
   >();
 
-  for (const ticket of tickets) {
-    if (!isScorableTicket(ticket)) continue;
+  const addTicket = (ticket: NormalizedTicket): void => {
+    if (!isScorableTicket(ticket)) return;
     const entry = aggregates.get(ticket.playerId) ?? {
       tickets: 0,
       liveTickets: 0,
@@ -357,7 +329,7 @@ export function buildPlayerPatterns(
       maxWin: 0,
       stakes: [],
       times: [],
-      activeDays: new Set<string>(),
+      activeDays: new Set<number>(),
       sequence: [],
       ips: new Set<string>(),
       groups: new Set<string>(),
@@ -370,8 +342,7 @@ export function buildPlayerPatterns(
     const time = ticket.logTime ?? ticket.eventStartTime ?? ticket.calcTime;
     if (time !== null) {
       entry.times.push(time);
-      const day = dateKey(time);
-      if (day) entry.activeDays.add(day);
+      entry.activeDays.add(Math.floor(time / 86400));
     }
     entry.tickets += 1;
     if (ticket.isMaxLimit) entry.maxLimitTickets += 1;
@@ -412,7 +383,7 @@ export function buildPlayerPatterns(
     if (!entry.userId) entry.userId = ticket.userId;
     if (!entry.agent) entry.agent = ticket.agent;
     const perLegRisk = ticket.legCount > 0 ? ticket.bet / ticket.legCount : 0;
-    const seenEventsInTicket = new Set<string>();
+    const seenEventsInTicket = ticket.legs.length > 1 ? new Set<string>() : null;
     for (const leg of ticket.legs) {
       entry.sportRisk.set(leg.sportName, (entry.sportRisk.get(leg.sportName) ?? 0) + perLegRisk);
       entry.leagueRisk.set(
@@ -421,9 +392,13 @@ export function buildPlayerPatterns(
       );
       const marketKey = (leg.marketId || 'UNKNOWN') + '|' + leg.marketName;
       entry.marketRisk.set(marketKey, (entry.marketRisk.get(marketKey) ?? 0) + perLegRisk);
-      if (leg.eventId && !seenEventsInTicket.has(leg.eventId)) {
-        seenEventsInTicket.add(leg.eventId);
-        entry.eventCounts.set(leg.eventId, (entry.eventCounts.get(leg.eventId) ?? 0) + 1);
+      if (leg.eventId) {
+        if (seenEventsInTicket === null) {
+          entry.eventCounts.set(leg.eventId, (entry.eventCounts.get(leg.eventId) ?? 0) + 1);
+        } else if (!seenEventsInTicket.has(leg.eventId)) {
+          seenEventsInTicket.add(leg.eventId);
+          entry.eventCounts.set(leg.eventId, (entry.eventCounts.get(leg.eventId) ?? 0) + 1);
+        }
       }
       if (
         Number.isFinite(leg.openingOdds) &&
@@ -435,206 +410,263 @@ export function buildPlayerPatterns(
         if (leg.odds > leg.openingOdds * 1.005) entry.legsPositiveMove += 1;
       }
     }
-  }
+  };
 
-  const rows: PlayerPatternRow[] = [];
-  for (const score of playerScores) {
-    const entry = aggregates.get(score.playerId);
-    if (!entry || entry.tickets === 0) continue;
-    const activeDays = Math.max(1, entry.activeDays.size);
-    const ticketsPerActiveDay = entry.tickets / activeDays;
-    const liveShare = safeDivide(entry.liveTickets, entry.tickets);
-    const parlayShare = safeDivide(entry.parlayTickets, entry.tickets);
-    const straightShare = safeDivide(entry.straightTickets, entry.tickets);
-    const favoriteShare = safeDivide(entry.favoriteTickets, entry.tickets);
-    const midOddsShare = safeDivide(entry.midTickets, entry.tickets);
-    const longshotShare = safeDivide(entry.longshotTickets, entry.tickets);
-    const topSportEntry = [...entry.sportRisk.entries()].sort((a, b) => b[1] - a[1])[0];
-    const topLeagueEntry = [...entry.leagueRisk.entries()].sort((a, b) => b[1] - a[1])[0];
-    const topMarketEntry = [...entry.marketRisk.entries()].sort((a, b) => b[1] - a[1])[0];
-    const topSportShare = safeDivide(topSportEntry?.[1] ?? 0, entry.risk);
-    const topLeagueShare = safeDivide(topLeagueEntry?.[1] ?? 0, entry.risk);
-    const topMarketShare = safeDivide(topMarketEntry?.[1] ?? 0, entry.risk);
-    const rawMarketKey = topMarketEntry?.[0] ?? '';
-    const pipeIdx = rawMarketKey.indexOf('|');
-    const parsedMarketId = pipeIdx >= 0 ? rawMarketKey.slice(0, pipeIdx) : score.topMarketId;
-    const parsedMarketName =
-      pipeIdx >= 0 ? rawMarketKey.slice(pipeIdx + 1) : rawMarketKey || score.topMarket;
-
-    let maxEventStack = 0;
-    for (const count of entry.eventCounts.values()) {
-      if (count > maxEventStack) maxEventStack = count;
-    }
-    const positiveOddsMoveShare = safeDivide(entry.legsPositiveMove, entry.legsComparedForMove);
-    const maxLimitShare = safeDivide(entry.maxLimitTickets, entry.tickets);
-    const toWinSizingShare = safeDivide(entry.toWinSizedTickets, entry.tickets);
-    const altLineShare = safeDivide(entry.altLineTickets, entry.tickets);
-
-    const stakeHhi =
-      entry.risk > 0
-        ? entry.stakes.reduce((sum, item) => sum + (item.stake / entry.risk) ** 2, 0)
-        : 0;
-    const orderedStakes = [...entry.stakes].sort((a, b) => a.order - b.order || a.stake - b.stake);
-    const quartile = Math.max(1, Math.floor(orderedStakes.length / 4));
-    const firstAvg =
-      orderedStakes.slice(0, quartile).reduce((sum, item) => sum + item.stake, 0) / quartile;
-    const lastSlice = orderedStakes.slice(-quartile);
-    const lastAvg =
-      lastSlice.reduce((sum, item) => sum + item.stake, 0) / Math.max(1, lastSlice.length);
-    const stakeEscalation = firstAvg > 0 ? lastAvg / firstAvg : 1;
-    const longestWinStreak = longestWinningStreak(entry.sequence);
-    const maxTicketsInHour = maxTicketsInWindow(entry.times, 3600);
-    const singleWinShare = entry.profit > 0 ? safeDivide(entry.maxWin, entry.profit) : 0;
-
-    // Linkage peer resolution (works across ALL 3,144 players, including shadow peers)
-    const linkage = linkageByPlayer.get(score.playerId);
-    const causalGroupFlagged = new Set<string>();
-    for (const g of entry.groups) {
-      for (const peer of groupPlayers.get(g) ?? []) {
-        if (peer !== score.playerId && flaggedSet.has(peer)) causalGroupFlagged.add(peer);
-      }
-    }
-    const causalIpFlagged = new Set<string>();
-    const causalDedicatedPeers = new Set<string>(
-      dedicatedPeersFromReport.get(score.playerId) ?? [],
+  const finalize = (
+    playerScores: readonly PlayerScore[],
+    accountLinkage: readonly AccountLinkageRow[] = [],
+    linkageReport?: LinkageReport,
+  ): PlayerPatternRow[] => {
+    const linkageByPlayer = new Map(accountLinkage.map((row) => [row.playerId, row]));
+    const flaggedSet = new Set(
+      playerScores.filter((s) => s.severity !== 'none').map((s) => s.playerId),
     );
-    for (const ip of entry.ips) {
-      const members = ipPlayers.get(ip);
-      if (!members || members.size < 2) continue;
-      const cls = classifySharedIp(ip, members.size);
-      for (const peer of members) {
-        if (peer === score.playerId) continue;
-        if (flaggedSet.has(peer)) causalIpFlagged.add(peer);
-        if (cls === 'dedicated' && (flaggedSet.has(score.playerId) || flaggedSet.has(peer))) {
-          causalDedicatedPeers.add(peer);
+
+    // Map ring cluster memberships & linkage edges if provided
+    const ringByPlayer = new Map<string, string>();
+    const syncCountByPlayer = new Map<string, Set<string>>();
+    const dedicatedPeersFromReport = new Map<string, Set<string>>();
+    if (linkageReport) {
+      for (const cluster of linkageReport.clusters) {
+        for (const member of cluster.members.split(';').filter(Boolean)) {
+          if (!ringByPlayer.has(member)) ringByPlayer.set(member, cluster.clusterId);
+        }
+      }
+      for (const edge of linkageReport.edges) {
+        if (edge.dedicatedIps !== '') {
+          const setA = dedicatedPeersFromReport.get(edge.playerA) ?? new Set<string>();
+          setA.add(edge.playerB);
+          dedicatedPeersFromReport.set(edge.playerA, setA);
+          const setB = dedicatedPeersFromReport.get(edge.playerB) ?? new Set<string>();
+          setB.add(edge.playerA);
+          dedicatedPeersFromReport.set(edge.playerB, setB);
+        }
+        if (edge.syncCoBets >= 2) {
+          const setA = syncCountByPlayer.get(edge.playerA) ?? new Set<string>();
+          setA.add(edge.playerB);
+          syncCountByPlayer.set(edge.playerA, setA);
+          const setB = syncCountByPlayer.get(edge.playerB) ?? new Set<string>();
+          setB.add(edge.playerA);
+          syncCountByPlayer.set(edge.playerB, setB);
         }
       }
     }
 
-    const sameGroupFlaggedPeers = linkage?.sameGroupFlaggedPeerCount ?? causalGroupFlagged.size;
-    const sameIpFlaggedPeers = linkage?.sharedIpFlaggedPeerCount ?? causalIpFlagged.size;
-    const dedicatedIpPeers = linkage?.dedicatedIpPeerCount ?? causalDedicatedPeers.size;
-    const syncCoBetPeers =
-      linkage?.syncCoBetPeerCount ?? syncCountByPlayer.get(score.playerId)?.size ?? 0;
-    const ringClusterId = ringByPlayer.get(score.playerId) ?? '';
+    const rows: PlayerPatternRow[] = [];
+    for (const score of playerScores) {
+      const entry = aggregates.get(score.playerId);
+      if (!entry || entry.tickets === 0) continue;
+      const activeDays = Math.max(1, entry.activeDays.size);
+      const ticketsPerActiveDay = entry.tickets / activeDays;
+      const liveShare = safeDivide(entry.liveTickets, entry.tickets);
+      const parlayShare = safeDivide(entry.parlayTickets, entry.tickets);
+      const straightShare = safeDivide(entry.straightTickets, entry.tickets);
+      const favoriteShare = safeDivide(entry.favoriteTickets, entry.tickets);
+      const midOddsShare = safeDivide(entry.midTickets, entry.tickets);
+      const longshotShare = safeDivide(entry.longshotTickets, entry.tickets);
+      const topSportEntry = topRiskEntry(entry.sportRisk);
+      const topLeagueEntry = topRiskEntry(entry.leagueRisk);
+      const topMarketEntry = topRiskEntry(entry.marketRisk);
+      const topSportShare = safeDivide(topSportEntry?.[1] ?? 0, entry.risk);
+      const topLeagueShare = safeDivide(topLeagueEntry?.[1] ?? 0, entry.risk);
+      const topMarketShare = safeDivide(topMarketEntry?.[1] ?? 0, entry.risk);
+      const rawMarketKey = topMarketEntry?.[0] ?? '';
+      const pipeIdx = rawMarketKey.indexOf('|');
+      const parsedMarketId = pipeIdx >= 0 ? rawMarketKey.slice(0, pipeIdx) : score.topMarketId;
+      const parsedMarketName =
+        pipeIdx >= 0 ? rawMarketKey.slice(pipeIdx + 1) : rawMarketKey || score.topMarket;
 
-    const patterns: string[] = [];
-    // Share and HHI patterns require >=5 tickets; without a sample floor, a single parlay
-    // or 1-ticket HHI (=1.0) falsely tags accounts as parlay_heavy/stake_concentrated/concentrated.
-    const sampleOk = entry.tickets >= 5;
-    if (liveShare >= 0.9 && entry.tickets >= 10) patterns.push('live_only');
-    if (sampleOk && parlayShare >= 0.5) patterns.push('parlay_heavy');
-    if (sampleOk && favoriteShare >= 0.5) patterns.push('favorite_bettor');
-    if (sampleOk && longshotShare >= 0.3) patterns.push('longshot_hunter');
-    if (sampleOk && topMarketShare >= 0.5) patterns.push('market_concentrated');
-    if (sampleOk && topSportShare >= 0.6) patterns.push('sport_concentrated');
-    if (topLeagueShare >= 0.6 && entry.tickets >= 5) patterns.push('league_concentrated');
-    if (longestWinStreak >= 5) patterns.push('hot_streak');
-    if (maxEventStack >= 3) patterns.push('same_event_stacker');
-    if (entry.tickets >= 10 && stakeHhi > 0 && stakeHhi <= 1.25 / entry.tickets) {
-      patterns.push('flat_staker');
-    }
-    if (entry.legsComparedForMove >= 8 && positiveOddsMoveShare >= 0.35) {
-      patterns.push('positive_line_mover');
-    }
-    if (entry.tickets >= 5 && maxLimitShare >= 0.5) {
-      patterns.push('limit_maxer');
-    }
-    if (entry.tickets >= 8 && toWinSizingShare >= 0.25) {
-      patterns.push('to_win_sizer');
-    }
-    if (entry.tickets >= 8 && altLineShare >= 0.35) {
-      patterns.push('alt_line_specialist');
-    }
-    // Stake HHI must be elevated relative to the uniform-stake baseline (1/tickets),
-    // otherwise uniform staking at N=5 (HHI = 0.2) triggers stake_concentrated.
-    if (sampleOk && stakeHhi >= 0.34 && stakeHhi >= 1.6 / entry.tickets) {
-      patterns.push('stake_concentrated');
-    }
-    if (stakeEscalation >= 2 && entry.tickets >= 4) patterns.push('stake_escalation');
-    if (sampleOk && singleWinShare >= 0.8 && entry.profit > 0)
-      patterns.push('single_win_dependent');
-    if (score.severity !== 'none' && sameGroupFlaggedPeers > 0) patterns.push('group_linked');
-    if (sameIpFlaggedPeers > 0) patterns.push('shared_ip_linked');
-    if (dedicatedIpPeers > 0) patterns.push('dedicated_ip_linked');
-    if (ringClusterId !== '') patterns.push('ring_member');
-    if (
-      (ringClusterId !== '' || dedicatedIpPeers > 0) &&
-      entry.tickets >= 4 &&
-      maxLimitShare >= 0.5
-    ) {
-      patterns.push('collar_circumvention');
-    }
-    if (
-      score.severity === 'none' &&
-      entry.profit > 0 &&
-      (ringClusterId !== '' || dedicatedIpPeers > 0)
-    ) {
-      patterns.push('shadow_ring_peer');
-    }
-    if (syncCoBetPeers > 0) patterns.push('sync_cobettor');
-    if (ticketsPerActiveDay >= 10) patterns.push('high_velocity');
-    if (maxTicketsInHour >= 5) patterns.push('burst_bettor');
-    if (entry.suspectedBot) patterns.push('suspected_bot');
+      let maxEventStack = 0;
+      for (const count of entry.eventCounts.values()) {
+        if (count > maxEventStack) maxEventStack = count;
+      }
+      const positiveOddsMoveShare = safeDivide(entry.legsPositiveMove, entry.legsComparedForMove);
+      const maxLimitShare = safeDivide(entry.maxLimitTickets, entry.tickets);
+      const toWinSizingShare = safeDivide(entry.toWinSizedTickets, entry.tickets);
+      const altLineShare = safeDivide(entry.altLineTickets, entry.tickets);
 
-    const patternSet = new Set(patterns);
-    const archetype = classifyArchetype(patternSet, ringClusterId);
+      const stakeHhi =
+        entry.risk > 0
+          ? entry.stakes.reduce((sum, item) => sum + (item.stake / entry.risk) ** 2, 0)
+          : 0;
+      const orderedStakes = [...entry.stakes].sort(
+        (a, b) => a.order - b.order || a.stake - b.stake,
+      );
+      const quartile = Math.max(1, Math.floor(orderedStakes.length / 4));
+      const firstAvg =
+        orderedStakes.slice(0, quartile).reduce((sum, item) => sum + item.stake, 0) / quartile;
+      const lastSlice = orderedStakes.slice(-quartile);
+      const lastAvg =
+        lastSlice.reduce((sum, item) => sum + item.stake, 0) / Math.max(1, lastSlice.length);
+      const stakeEscalation = firstAvg > 0 ? lastAvg / firstAvg : 1;
+      const longestWinStreak = longestWinningStreak(entry.sequence);
+      const maxTicketsInHour = maxTicketsInWindow(entry.times, 3600);
+      const singleWinShare = entry.profit > 0 ? safeDivide(entry.maxWin, entry.profit) : 0;
 
-    rows.push({
-      playerId: score.playerId,
-      userId: score.userId || entry.userId,
-      agent: score.agent || entry.agent,
-      severity: score.severity,
-      archetype,
-      ringClusterId,
-      tickets: entry.tickets,
-      activeDays,
-      ticketsPerActiveDay,
-      liveShare,
-      parlayShare,
-      straightShare,
-      favoriteShare,
-      midOddsShare,
-      longshotShare,
-      avgOdds: safeDivide(
-        entry.odds.reduce((sum, value) => sum + value, 0),
-        entry.odds.length,
-      ),
-      medianOdds: median(entry.odds),
-      topSport: topSportEntry?.[0] ?? score.topSport,
-      topSportShare,
-      topLeague: topLeagueEntry?.[0] ?? score.topLeague,
-      topLeagueShare,
-      topMarketId: parsedMarketId,
-      topMarket: parsedMarketName,
-      topMarketShare,
-      longestWinStreak,
-      maxEventStack,
-      positiveOddsMoveShare,
-      maxLimitShare,
-      toWinSizingShare,
-      altLineShare,
-      stakeHhi,
-      stakeEscalation,
-      maxTicketsInHour,
-      singleWinShare,
-      roi: safeDivide(entry.profit, entry.risk),
-      profit: entry.profit,
-      sameGroupFlaggedPeers,
-      sameIpFlaggedPeers,
-      dedicatedIpPeers,
-      syncCoBetPeers,
-      ipCount: entry.ips.size,
-      suspectedBot: entry.suspectedBot,
-      patternCount: patterns.length,
-      patterns: patterns.join(';'),
-    });
-  }
+      // Linkage peer resolution (works across ALL 3,144 players, including shadow peers)
+      const linkage = linkageByPlayer.get(score.playerId);
+      const causalGroupFlagged = new Set<string>();
+      for (const g of entry.groups) {
+        for (const peer of groupPlayers.get(g) ?? []) {
+          if (peer !== score.playerId && flaggedSet.has(peer)) causalGroupFlagged.add(peer);
+        }
+      }
+      const causalIpFlagged = new Set<string>();
+      const causalDedicatedPeers = new Set<string>(
+        dedicatedPeersFromReport.get(score.playerId) ?? [],
+      );
+      for (const ip of entry.ips) {
+        const members = ipPlayers.get(ip);
+        if (!members || members.size < 2) continue;
+        const cls = classifySharedIp(ip, members.size);
+        for (const peer of members) {
+          if (peer === score.playerId) continue;
+          if (flaggedSet.has(peer)) causalIpFlagged.add(peer);
+          if (cls === 'dedicated' && (flaggedSet.has(score.playerId) || flaggedSet.has(peer))) {
+            causalDedicatedPeers.add(peer);
+          }
+        }
+      }
 
-  rows.sort(
-    (a, b) => b.profit - a.profit || b.tickets - a.tickets || a.playerId.localeCompare(b.playerId),
-  );
-  return rows;
+      const sameGroupFlaggedPeers = linkage?.sameGroupFlaggedPeerCount ?? causalGroupFlagged.size;
+      const sameIpFlaggedPeers = linkage?.sharedIpFlaggedPeerCount ?? causalIpFlagged.size;
+      const dedicatedIpPeers = linkage?.dedicatedIpPeerCount ?? causalDedicatedPeers.size;
+      const syncCoBetPeers =
+        linkage?.syncCoBetPeerCount ?? syncCountByPlayer.get(score.playerId)?.size ?? 0;
+      const ringClusterId = ringByPlayer.get(score.playerId) ?? '';
+
+      const patterns: string[] = [];
+      // Share and HHI patterns require >=5 tickets; without a sample floor, a single parlay
+      // or 1-ticket HHI (=1.0) falsely tags accounts as parlay_heavy/stake_concentrated/concentrated.
+      const sampleOk = entry.tickets >= 5;
+      if (liveShare >= 0.9 && entry.tickets >= 10) patterns.push('live_only');
+      if (sampleOk && parlayShare >= 0.5) patterns.push('parlay_heavy');
+      if (sampleOk && favoriteShare >= 0.5) patterns.push('favorite_bettor');
+      if (sampleOk && longshotShare >= 0.3) patterns.push('longshot_hunter');
+      if (sampleOk && topMarketShare >= 0.5) patterns.push('market_concentrated');
+      if (sampleOk && topSportShare >= 0.6) patterns.push('sport_concentrated');
+      if (topLeagueShare >= 0.6 && entry.tickets >= 5) patterns.push('league_concentrated');
+      if (longestWinStreak >= 5) patterns.push('hot_streak');
+      if (maxEventStack >= 3) patterns.push('same_event_stacker');
+      if (entry.tickets >= 10 && stakeHhi > 0 && stakeHhi <= 1.25 / entry.tickets) {
+        patterns.push('flat_staker');
+      }
+      if (entry.legsComparedForMove >= 8 && positiveOddsMoveShare >= 0.35) {
+        patterns.push('positive_line_mover');
+      }
+      if (entry.tickets >= 5 && maxLimitShare >= 0.5) {
+        patterns.push('limit_maxer');
+      }
+      if (entry.tickets >= 8 && toWinSizingShare >= 0.25) {
+        patterns.push('to_win_sizer');
+      }
+      if (entry.tickets >= 8 && altLineShare >= 0.35) {
+        patterns.push('alt_line_specialist');
+      }
+      // Stake HHI must be elevated relative to the uniform-stake baseline (1/tickets),
+      // otherwise uniform staking at N=5 (HHI = 0.2) triggers stake_concentrated.
+      if (sampleOk && stakeHhi >= 0.34 && stakeHhi >= 1.6 / entry.tickets) {
+        patterns.push('stake_concentrated');
+      }
+      if (stakeEscalation >= 2 && entry.tickets >= 4) patterns.push('stake_escalation');
+      if (sampleOk && singleWinShare >= 0.8 && entry.profit > 0)
+        patterns.push('single_win_dependent');
+      if (score.severity !== 'none' && sameGroupFlaggedPeers > 0) patterns.push('group_linked');
+      if (sameIpFlaggedPeers > 0) patterns.push('shared_ip_linked');
+      if (dedicatedIpPeers > 0) patterns.push('dedicated_ip_linked');
+      if (ringClusterId !== '') patterns.push('ring_member');
+      if (
+        (ringClusterId !== '' || dedicatedIpPeers > 0) &&
+        entry.tickets >= 4 &&
+        maxLimitShare >= 0.5
+      ) {
+        patterns.push('collar_circumvention');
+      }
+      if (
+        score.severity === 'none' &&
+        entry.profit > 0 &&
+        (ringClusterId !== '' || dedicatedIpPeers > 0)
+      ) {
+        patterns.push('shadow_ring_peer');
+      }
+      if (syncCoBetPeers > 0) patterns.push('sync_cobettor');
+      if (ticketsPerActiveDay >= 10) patterns.push('high_velocity');
+      if (maxTicketsInHour >= 5) patterns.push('burst_bettor');
+      if (entry.suspectedBot) patterns.push('suspected_bot');
+
+      const patternSet = new Set(patterns);
+      const archetype = classifyArchetype(patternSet, ringClusterId);
+
+      rows.push({
+        playerId: score.playerId,
+        userId: score.userId || entry.userId,
+        agent: score.agent || entry.agent,
+        severity: score.severity,
+        archetype,
+        ringClusterId,
+        tickets: entry.tickets,
+        activeDays,
+        ticketsPerActiveDay,
+        liveShare,
+        parlayShare,
+        straightShare,
+        favoriteShare,
+        midOddsShare,
+        longshotShare,
+        avgOdds: safeDivide(
+          entry.odds.reduce((sum, value) => sum + value, 0),
+          entry.odds.length,
+        ),
+        medianOdds: median(entry.odds),
+        topSport: topSportEntry?.[0] ?? score.topSport,
+        topSportShare,
+        topLeague: topLeagueEntry?.[0] ?? score.topLeague,
+        topLeagueShare,
+        topMarketId: parsedMarketId,
+        topMarket: parsedMarketName,
+        topMarketShare,
+        longestWinStreak,
+        maxEventStack,
+        positiveOddsMoveShare,
+        maxLimitShare,
+        toWinSizingShare,
+        altLineShare,
+        stakeHhi,
+        stakeEscalation,
+        maxTicketsInHour,
+        singleWinShare,
+        roi: safeDivide(entry.profit, entry.risk),
+        profit: entry.profit,
+        sameGroupFlaggedPeers,
+        sameIpFlaggedPeers,
+        dedicatedIpPeers,
+        syncCoBetPeers,
+        ipCount: entry.ips.size,
+        suspectedBot: entry.suspectedBot,
+        patternCount: patterns.length,
+        patterns: patterns.join(';'),
+      });
+    }
+
+    rows.sort(
+      (a, b) =>
+        b.profit - a.profit || b.tickets - a.tickets || a.playerId.localeCompare(b.playerId),
+    );
+    return rows;
+  };
+
+  return { addTicket, finalize };
+}
+
+export function buildPlayerPatterns(
+  tickets: readonly NormalizedTicket[],
+  playerScores: readonly PlayerScore[],
+  accountLinkage: readonly AccountLinkageRow[] = [],
+  linkageReport?: LinkageReport,
+): PlayerPatternRow[] {
+  const acc = createPlayerPatternAccumulator();
+  for (const ticket of tickets) acc.addTicket(ticket);
+  return acc.finalize(playerScores, accountLinkage, linkageReport);
 }
 
 export function buildPatternCatalog(rows: readonly PlayerPatternRow[]): PatternCatalogRow[] {

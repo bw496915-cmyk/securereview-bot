@@ -9,9 +9,9 @@
 | Metric | Value |
 | --- | --- |
 | Modules scanned | 398 (241 source, 157 test) |
-| Exported symbols (incl. re-exports) | 2501 |
-| Local exported functions / classes | 1013 functions · 14 classes |
-| Exported interfaces / type aliases / consts | 665 · 214 · 251 |
+| Exported symbols (incl. re-exports) | 2505 |
+| Local exported functions / classes | 1015 functions · 14 classes |
+| Exported interfaces / type aliases / consts | 667 · 214 · 251 |
 | Nominal branded types (Brand<T, Tag>) | 19 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **0** |
@@ -211,7 +211,7 @@ _None._
 | `src/audit/audit-diff.test.ts` | 76 | — (total 0) | 0 / 1 | — |
 | `src/audit/audit-diff.ts` | 129 | f:2 · I:2 · K:1 (total 5) | 2 / 0 | — |
 | `src/audit/audit.test.ts` | 2305 | — (total 0) | 0 / 30 | — |
-| `src/audit/betlog-meta.ts` | 1728 | f:1 · I:8 · T:3 (total 12) | 7 / 5 | — |
+| `src/audit/betlog-meta.ts` | 1735 | f:1 · I:8 · T:3 (total 12) | 7 / 5 | — |
 | `src/audit/bun-native.test.ts` | 70 | — (total 0) | 0 / 1 | — |
 | `src/audit/bun-native.ts` | 124 | f:3 · K:1 (total 4) | 2 / 0 | — |
 | `src/audit/canonical-siblings.test.ts` | 123 | — (total 0) | 0 / 1 | — |
@@ -285,7 +285,7 @@ _None._
 | `src/audit/mt-reports.ts` | 672 | f:3 · I:11 · T:2 (total 16) | 2 / 2 | — |
 | `src/audit/normalize.ts` | 671 | f:6 · I:2 (total 8) | 11 / 2 | — |
 | `src/audit/pattern-scope-regression.test.ts` | 680 | — (total 0) | 0 / 9 | — |
-| `src/audit/patterns.ts` | 884 | f:5 · I:4 · T:1 (total 10) | 6 / 4 | — |
+| `src/audit/patterns.ts` | 916 | f:6 · I:5 · T:1 (total 12) | 6 / 4 | — |
 | `src/audit/platform-rollup.test.ts` | 188 | — (total 0) | 0 / 1 | — |
 | `src/audit/platform-rollup.ts` | 397 | f:1 · I:5 · T:2 (total 8) | 9 / 2 | — |
 | `src/audit/ppm-html.ts` | 2535 | f:2 (total 2) | 2 / 7 | — |
@@ -294,18 +294,18 @@ _None._
 | `src/audit/ppm.ts` | 3358 | f:9 · I:18 · T:1 · K:2 (total 30) | 14 / 10 | — |
 | `src/audit/pr3-agent-supplement-and-guard.test.ts` | 225 | — (total 0) | 0 / 6 | — |
 | `src/audit/predictor-perf.test.ts` | 120 | — (total 0) | 0 / 1 | — |
-| `src/audit/predictor.ts` | 809 | f:5 · I:12 · T:1 (total 18) | 5 / 1 | — |
+| `src/audit/predictor.ts` | 842 | f:5 · I:12 · T:1 (total 18) | 5 / 1 | — |
 | `src/audit/reconcile-atomic-fix.test.ts` | 195 | — (total 0) | 0 / 5 | — |
 | `src/audit/reconcile.ts` | 258 | f:1 · R:2 (total 3) | 2 / 1 | — |
 | `src/audit/reconciliation-basis.ts` | 33 | f:2 · T:1 · K:1 (total 4) | 3 / 0 | — |
 | `src/audit/reconciliation-diagnostics.ts` | 219 | f:1 · I:1 · R:1 (total 3) | 2 / 1 | — |
 | `src/audit/regression.test.ts` | 446 | — (total 0) | 0 / 3 | — |
-| `src/audit/replay.ts` | 375 | f:1 · I:6 (total 7) | 4 / 4 | — |
+| `src/audit/replay.ts` | 380 | f:1 · I:6 (total 7) | 4 / 4 | — |
 | `src/audit/report.ts` | 2305 | f:1 · I:1 (total 2) | 4 / 13 | — |
 | `src/audit/run-summary-diff.test.ts` | 182 | — (total 0) | 0 / 2 | — |
 | `src/audit/run-summary-diff.ts` | 162 | f:7 · I:2 (total 9) | 3 / 1 | — |
 | `src/audit/run.ts` | 723 | f:1 (total 1) | 8 / 31 | — |
-| `src/audit/scoring.ts` | 534 | f:5 · I:1 · T:1 (total 7) | 19 / 1 | — |
+| `src/audit/scoring.ts` | 570 | f:6 · I:2 · T:1 (total 9) | 19 / 1 | — |
 | `src/audit/semantic-tokens.test.ts` | 252 | — (total 0) | 0 / 6 | — |
 | `src/audit/settlement-oracle.ts` | 695 | f:1 · I:4 (total 5) | 4 / 0 | — |
 | `src/audit/settlement-slice-fix.test.ts` | 227 | — (total 0) | 0 / 4 | — |
@@ -349,12 +349,12 @@ _None._
 | --- | --- | --- | --- | --- |
 | `src/audit/profiling-cli.ts` | 477 | f:5 (total 5) | 4 / 6 | — |
 | `src/audit/profiling-data.ts` | 687 | f:17 · I:7 · T:2 · K:2 · R:2 (total 30) | 13 / 7 | — |
-| `src/audit/profiling-engine.ts` | 1366 | f:14 · I:9 · T:1 · K:1 (total 25) | 7 / 12 | — |
+| `src/audit/profiling-engine.ts` | 1393 | f:14 · I:9 · T:1 · K:1 (total 25) | 7 / 12 | — |
 | `src/audit/profiling-format.test.ts` | 42 | — (total 0) | 0 / 2 | — |
 | `src/audit/profiling-format.ts` | 61 | f:4 · K:1 (total 5) | 3 / 0 | — |
 | `src/audit/profiling-output.ts` | 414 | f:3 · I:2 · K:2 (total 7) | 2 / 2 | — |
 | `src/audit/profiling.test.ts` | 721 | — (total 0) | 0 / 11 | — |
-| `src/audit/slice-analytics.ts` | 1024 | f:7 · I:8 · T:3 · K:2 (total 20) | 9 / 2 | — |
+| `src/audit/slice-analytics.ts` | 1101 | f:7 · I:8 · T:3 · K:2 (total 20) | 9 / 2 | — |
 
 ### `audit-tools-and-brands` (8 modules)
 
@@ -381,7 +381,7 @@ _None._
 | `scripts/benchmark.ts` | 562 | f:3 · I:1 · T:1 · K:1 · R:2 (total 8) | 1 / 12 | `startMonotonicTimer` |
 | `scripts/bot-process.test.ts` | 384 | — (total 0) | 0 / 1 | — |
 | `scripts/bot-process.ts` | 499 | f:4 · I:6 · K:3 (total 13) | 1 / 1 | `cleanBotArtifacts` |
-| `scripts/build-branding-showcase.test.ts` | 225 | — (total 0) | 0 / 1 | — |
+| `scripts/build-branding-showcase.test.ts` | 231 | — (total 0) | 0 / 1 | — |
 | `scripts/build-branding-showcase.ts` | 1612 | f:9 · I:1 · T:1 · K:2 · R:2 (total 15) | 2 / 8 | `BRANDING_ARTIFACT_NAMES`, `BRANDING_ZIP_ENTRY_MTIME_MS`, `BrandingManifest` … (+10) |
 | `scripts/build-css.ts` | 87 | f:1 · K:2 (total 3) | 2 / 1 | — |
 | `scripts/build-module-map.test.ts` | 425 | — (total 0) | 0 / 1 | — |

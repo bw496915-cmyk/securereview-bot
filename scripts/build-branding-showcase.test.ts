@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { beforeAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -18,6 +18,12 @@ import {
   relativeLuminance,
 } from './build-branding-showcase.ts';
 
+let sharedArtifacts: Awaited<ReturnType<typeof buildBrandingArtifacts>>;
+
+beforeAll(async () => {
+  sharedArtifacts = await buildBrandingArtifacts();
+});
+
 describe('branding showcase map generator', () => {
   test('WCAG relative luminance and contrast ratio are mathematically sound', () => {
     expect(relativeLuminance('#000000')).toBe(0);
@@ -27,7 +33,7 @@ describe('branding showcase map generator', () => {
   });
 
   test('showcase HTML is deterministic and fully self-contained with real domain palettes', async () => {
-    const h1 = await buildBrandingShowcaseHtml();
+    const h1 = sharedArtifacts.html;
     const h2 = await buildBrandingShowcaseHtml();
     expect(h1).toBe(h2);
     for (const hex of ['#22c55e', '#a855f7', '#3b82f6']) expect(h1).toContain(hex);
@@ -101,7 +107,7 @@ describe('branding showcase map generator', () => {
   });
 
   test('branding audit zip contains the HTML, deterministic PNG, and manifest', async () => {
-    const artifacts = await buildBrandingArtifacts();
+    const artifacts = sharedArtifacts;
     const zip = await buildBrandingAuditZip(
       artifacts.html,
       artifacts.snapshotPng,
@@ -175,7 +181,7 @@ describe('brand showcase drift failure preview (Bun.diff)', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'bshow-drift-'));
     try {
       mkdirSync(join(tmp, 'docs', 'architecture'), { recursive: true });
-      const artifacts = await buildBrandingArtifacts();
+      const artifacts = sharedArtifacts;
       writeFileSync(
         join(tmp, 'docs', 'architecture', 'branding-showcase.html'),
         artifacts.html.replace('<h1>Branding Showcase Map</h1>', '<h1>Old Stale Title</h1>'),
@@ -202,7 +208,7 @@ describe('brand showcase drift failure preview (Bun.diff)', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'bshow-manifest-drift-'));
     try {
       mkdirSync(join(tmp, 'docs', 'architecture'), { recursive: true });
-      const artifacts = await buildBrandingArtifacts();
+      const artifacts = sharedArtifacts;
       writeFileSync(join(tmp, 'docs', 'architecture', 'branding-showcase.html'), artifacts.html);
       writeFileSync(
         join(tmp, 'docs', 'architecture', 'branding-manifest.json'),

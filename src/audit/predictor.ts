@@ -466,11 +466,6 @@ function numericFeatureValue(row: InternalFeatureRow, name: string): number {
   }
 }
 
-function featureValue(row: InternalFeatureRow, feature: string, patternSet: Set<string>): number {
-  if (feature.startsWith('pattern:')) return patternSet.has(feature.slice(8)) ? 1 : 0;
-  return numericFeatureValue(row, feature);
-}
-
 function snapshotToInternal(row: SnapshotFeatureRow): InternalFeatureRow {
   return {
     cutoffIso: row.cutoffIso,
@@ -647,30 +642,66 @@ function fitLogisticModel(
   };
 }
 
+interface CompiledLogisticFeature {
+  readonly feature: string;
+  readonly isPattern: boolean;
+  readonly patternKey: string;
+  readonly driverName: string;
+  readonly mean: number;
+  readonly invStd: number;
+  readonly weight: number;
+}
+
+interface CompiledLogisticModel {
+  readonly intercept: number;
+  readonly basePositiveRate: number;
+  readonly features: readonly CompiledLogisticFeature[];
+}
+
+function compileLogisticModel(model: LogisticModel): CompiledLogisticModel {
+  return {
+    intercept: model.intercept,
+    basePositiveRate: model.basePositiveRate,
+    features: model.features.map((f) => {
+      const isPattern = f.feature.startsWith('pattern:');
+      return {
+        feature: f.feature,
+        isPattern,
+        patternKey: isPattern ? f.feature.slice(8) : '',
+        driverName: isPattern ? f.feature.slice(8) : f.feature,
+        mean: f.mean,
+        invStd: 1 / (f.std || 1),
+        weight: f.weight,
+      };
+    }),
+  };
+}
+
 function predictLogistic(
   row: InternalFeatureRow,
-  model: LogisticModel,
+  model: CompiledLogisticModel,
 ): { probability: number; expectedLift: number; topDrivers: string } {
   const patternSet = new Set(splitPatterns(row.patterns));
   let z = model.intercept;
-  const contributions: Array<{ feature: string; value: number }> = [];
+  const contributions: Array<{ driverName: string; value: number }> = [];
   for (const feature of model.features) {
-    const raw = featureValue(row, feature.feature, patternSet);
-    const standardized = clamp((raw - feature.mean) / (feature.std || 1), -6, 6);
+    const raw = feature.isPattern
+      ? patternSet.has(feature.patternKey)
+        ? 1
+        : 0
+      : numericFeatureValue(row, feature.feature);
+    const standardized = clamp((raw - feature.mean) * feature.invStd, -6, 6);
     const contribution = standardized * feature.weight;
     z += contribution;
-    contributions.push({ feature: feature.feature, value: contribution });
+    if (contribution > 0 && (!feature.isPattern || patternSet.has(feature.patternKey))) {
+      contributions.push({ driverName: feature.driverName, value: contribution });
+    }
   }
   const probability = sigmoid(z);
   const topDrivers = contributions
-    .filter((item) => {
-      if (item.feature.startsWith('pattern:'))
-        return patternSet.has(item.feature.slice(8)) && item.value > 0;
-      return item.value > 0;
-    })
     .sort((a, b) => b.value - a.value)
     .slice(0, 5)
-    .map((item) => item.feature.replace('pattern:', ''))
+    .map((item) => item.driverName)
     .join(';');
   return {
     probability,
@@ -754,10 +785,11 @@ export function runSnapshotPredictions(
     );
   }
 
+  const compiledTrainModel = compileLogisticModel(trainModel);
   const backtest: SnapshotPredictionBacktestRow[] = [];
   for (const row of rows) {
     if (!testCutoffs.has(row.cutoffIso)) continue;
-    const prediction = predictLogistic(row, trainModel);
+    const prediction = predictLogistic(row, compiledTrainModel);
     backtest.push({
       cutoffIso: row.cutoffIso,
       playerId: row.playerId,
@@ -778,12 +810,13 @@ export function runSnapshotPredictions(
     rows.filter((row) => trainCutoffs.has(row.cutoffIso)).length,
   );
   const model = fitLogisticModel(rows, featureNames);
+  const compiledModel = compileLogisticModel(model);
   const scoreByPlayer = new Map(playerScores.map((score) => [score.playerId, score]));
   const predictions: SnapshotPlayerPredictionRow[] = [];
   for (const patternRow of patternRows) {
     const score = scoreByPlayer.get(patternRow.playerId);
     if (!score) continue;
-    const prediction = predictLogistic(currentToInternal(patternRow, score), model);
+    const prediction = predictLogistic(currentToInternal(patternRow, score), compiledModel);
     predictions.push({
       playerId: patternRow.playerId,
       userId: patternRow.userId,

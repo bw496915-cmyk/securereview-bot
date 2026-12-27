@@ -132,6 +132,7 @@ export interface AggregateSlicesArgs {
   minCount?: number;
   limit?: number;
   offset?: number;
+  skipMatchedPlayers?: boolean;
 }
 
 export interface AggregateSlicesResult {
@@ -143,10 +144,9 @@ export interface AggregateSlicesResult {
   rows: SliceBreakdownRow[];
 }
 
-const SETTLED_PNL_OUTCOMES = new Set(['win', 'loss', 'push', 'cashout']);
-
 function isSettledPnl(l: ProfileLeg): boolean {
-  return SETTLED_PNL_OUTCOMES.has(l.outcome);
+  const o = l.outcome;
+  return o === 'win' || o === 'loss' || o === 'push' || o === 'cashout';
 }
 
 function round4(n: number): number {
@@ -233,6 +233,51 @@ function strOf(v: unknown): string {
   if (typeof v === 'string') return v;
   if (typeof v === 'number') return String(v);
   return '';
+}
+
+function dimKey(leg: ProfileLeg, dim: SliceDimension): string {
+  switch (dim) {
+    case 'sport':
+      return leg.sport || 'UNKNOWN';
+    case 'subSport':
+      return leg.subSport || 'UNKNOWN';
+    case 'period':
+      return leg.canonicalPeriod;
+    case 'periodGroup':
+      return leg.periodGroup || 'UNKNOWN';
+    case 'market':
+      return leg.canonicalMarket;
+    case 'marketKind':
+      return leg.marketKind || 'UNKNOWN';
+    case 'marketId':
+      return leg.marketId || 'UNKNOWN';
+    case 'betType':
+      return leg.betType || 'unknown';
+    case 'profile':
+      return leg.profile || 'unassigned';
+    case 'agent':
+      return leg.agent || 'UNKNOWN';
+    case 'sport_period':
+      return `${leg.sport}|${leg.canonicalPeriod}`;
+    case 'subSport_period':
+      return `${leg.subSport || 'UNKNOWN'}|${leg.canonicalPeriod}`;
+    case 'market_period':
+      return `${leg.canonicalMarket}|${leg.canonicalPeriod}`;
+    case 'marketKind_period':
+      return `${leg.marketKind}|${leg.canonicalPeriod}`;
+    case 'market_subSport':
+      return `${leg.canonicalMarket}|${leg.subSport || 'UNKNOWN'}`;
+    case 'player':
+      return (leg.playerId || 'UNKNOWN').toUpperCase();
+    case 'player_sport':
+      return `${(leg.playerId || 'UNKNOWN').toUpperCase()}|${leg.sport}`;
+    case 'player_period':
+      return `${(leg.playerId || 'UNKNOWN').toUpperCase()}|${leg.canonicalPeriod}`;
+    case 'subSport_market_period':
+      return `${leg.subSport || 'UNKNOWN'}|${leg.canonicalMarket}|${leg.canonicalPeriod}`;
+    default:
+      return 'UNKNOWN';
+  }
 }
 
 function dimParts(leg: ProfileLeg, dim: SliceDimension): { key: string; label: string } {
@@ -401,36 +446,62 @@ export function aggregateSlices(
   const sortBy = args.sortBy ?? 'legs';
   const sortOrder = args.sortOrder ?? 'desc';
 
+  const hasFilters =
+    scopeDomain !== 'all' ||
+    playerIdFilter !== null ||
+    agentNeedle !== null ||
+    sportNeedle !== null ||
+    subSportNeedle !== null ||
+    periodNeedle !== null ||
+    marketNeedle !== null ||
+    marketKindNeedle !== null ||
+    marketIdNeedle !== null ||
+    betTypeNeedle !== null ||
+    profileNeedle !== null;
+
+  const hasPipelineClv = pipelineClvByBetId.size > 0;
+  const skipMatchedPlayers = args.skipMatchedPlayers === true;
   const map = new Map<string, SliceAcc>();
   let matchedLegs = 0;
-  const matchedPlayers = new Set<string>();
+  const matchedPlayers = skipMatchedPlayers ? null : new Set<string>();
 
   for (const leg of legs) {
-    if (scopeDomain !== 'all' && leg.domain !== scopeDomain) continue;
-    if (playerIdFilter && !playerIdFilter.has(upper(leg.playerId))) continue;
-    if (agentNeedle && !leg.agent.toLowerCase().includes(agentNeedle)) continue;
-    if (sportNeedle && upper(leg.sport) !== sportNeedle && !upper(leg.sport).includes(sportNeedle))
-      continue;
-    if (subSportNeedle && !upper(leg.subSport).includes(subSportNeedle)) continue;
-    if (periodNeedle && leg.canonicalPeriod !== periodNeedle && upper(leg.period) !== periodNeedle)
-      continue;
-    if (
-      marketNeedle &&
-      leg.canonicalMarket !== marketNeedle &&
-      !leg.canonicalMarket.includes(marketNeedle)
-    )
-      continue;
-    if (marketKindNeedle && leg.marketKind.toLowerCase() !== marketKindNeedle) continue;
-    if (marketIdNeedle && leg.marketId !== marketIdNeedle) continue;
-    if (betTypeNeedle && leg.betType.toLowerCase() !== betTypeNeedle) continue;
-    if (profileNeedle && !leg.profile.toLowerCase().includes(profileNeedle)) continue;
+    if (hasFilters) {
+      if (scopeDomain !== 'all' && leg.domain !== scopeDomain) continue;
+      if (playerIdFilter && !playerIdFilter.has(upper(leg.playerId))) continue;
+      if (agentNeedle && !leg.agent.toLowerCase().includes(agentNeedle)) continue;
+      if (
+        sportNeedle &&
+        upper(leg.sport) !== sportNeedle &&
+        !upper(leg.sport).includes(sportNeedle)
+      )
+        continue;
+      if (subSportNeedle && !upper(leg.subSport).includes(subSportNeedle)) continue;
+      if (
+        periodNeedle &&
+        leg.canonicalPeriod !== periodNeedle &&
+        upper(leg.period) !== periodNeedle
+      )
+        continue;
+      if (
+        marketNeedle &&
+        leg.canonicalMarket !== marketNeedle &&
+        !leg.canonicalMarket.includes(marketNeedle)
+      )
+        continue;
+      if (marketKindNeedle && leg.marketKind.toLowerCase() !== marketKindNeedle) continue;
+      if (marketIdNeedle && leg.marketId !== marketIdNeedle) continue;
+      if (betTypeNeedle && leg.betType.toLowerCase() !== betTypeNeedle) continue;
+      if (profileNeedle && !leg.profile.toLowerCase().includes(profileNeedle)) continue;
+    }
 
     matchedLegs += 1;
-    matchedPlayers.add(upper(leg.playerId) || 'UNKNOWN');
+    if (matchedPlayers !== null) matchedPlayers.add(upper(leg.playerId) || 'UNKNOWN');
 
-    const parts = dimParts(leg, args.dimension);
-    let acc = map.get(parts.key);
+    const key = dimKey(leg, args.dimension);
+    let acc = map.get(key);
     if (!acc) {
+      const parts = dimParts(leg, args.dimension);
       const domStats = (): DomainSliceStats => ({ legs: 0, playerNetUsd: 0, openRiskUsd: 0 });
       acc = {
         parts,
@@ -470,7 +541,7 @@ export function aggregateSlices(
         rawPeriods: new Set<string>(),
         dom: { gslive: domStats(), gsbuilder: domStats(), fantasy402: domStats() },
       };
-      map.set(parts.key, acc);
+      map.set(key, acc);
     }
 
     acc.legs += 1;
@@ -478,7 +549,11 @@ export function aggregateSlices(
     if (leg.period) acc.rawPeriods.add(leg.period);
 
     const pid = leg.playerId || 'UNKNOWN';
-    const pEntry = acc.players.get(pid) ?? { legs: 0, net: 0 };
+    let pEntry = acc.players.get(pid);
+    if (!pEntry) {
+      pEntry = { legs: 0, net: 0 };
+      acc.players.set(pid, pEntry);
+    }
     pEntry.legs += 1;
 
     const dStat = acc.dom[leg.domain];
@@ -499,7 +574,6 @@ export function aggregateSlices(
       acc.openRisk += leg.riskUsd;
       dStat.openRiskUsd += leg.riskUsd;
     }
-    acc.players.set(pid, pEntry);
 
     if (leg.odds > 1) acc.oddsVals.push(leg.odds);
     if (leg.domain === 'gslive' && leg.odds > 1 && leg.openingOdds > 1) {
@@ -514,8 +588,10 @@ export function aggregateSlices(
     if (leg.uncorrelatedOdds > 1 && leg.odds > 1) {
       acc.uncorrVals.push((leg.odds / leg.uncorrelatedOdds - 1) * 10_000);
     }
-    const clvLeg = pipelineClvByBetId.get(leg.legId);
-    if (clvLeg !== undefined) acc.clvVals.push(clvLeg);
+    if (hasPipelineClv) {
+      const clvLeg = pipelineClvByBetId.get(leg.legId);
+      if (clvLeg !== undefined) acc.clvVals.push(clvLeg);
+    }
 
     if (leg.acceptLatencySec !== null) {
       acc.latVals.push(leg.acceptLatencySec);
@@ -532,7 +608,8 @@ export function aggregateSlices(
     if (leg.acceptAnyMove) acc.a2Count += 1;
     if (leg.supplementalState) acc.suppTrig += 1;
     if (leg.supplementalState === 'REJECTED') acc.suppRej += 1;
-    if (leg.feedSource && leg.feedSource.toLowerCase() !== 'omega') acc.nonOmega += 1;
+    if (leg.feedSource && leg.feedSource !== 'omega' && leg.feedSource.toLowerCase() !== 'omega')
+      acc.nonOmega += 1;
     if (leg.gradeAfterResultSec !== null) {
       acc.gradeVals.push(leg.gradeAfterResultSec);
       if (leg.gradeAfterResultSec < -1) acc.negGrade += 1;
@@ -731,7 +808,7 @@ export function aggregateSlices(
     totalMatched: eligibleAccs.length,
     totalSlices: eligibleAccs.length,
     matchedLegs,
-    matchedPlayers: matchedPlayers.size,
+    matchedPlayers: matchedPlayers ? matchedPlayers.size : 0,
     returned: pageRows.length,
     rows: pageRows,
   };

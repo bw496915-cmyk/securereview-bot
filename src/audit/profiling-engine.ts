@@ -31,6 +31,7 @@ import {
 import {
   aggregateSlices,
   type AggregateSlicesArgs,
+  type AggregateSlicesResult,
   customerClvMaps,
   type LatencySummary,
   type PriceValueSummary,
@@ -1267,27 +1268,42 @@ export const REPORT_SLICE_DIMENSIONS: readonly SliceDimension[] = [
 export function buildProfilingReport(dataset: ProfilingDataset): ProfilingReport {
   const playerProfiles = buildPlayerProfileRows(dataset);
   const sliceRows: SliceBreakdownRow[] = [];
+  const dimResults = new Map<SliceDimension, AggregateSlicesResult>();
   for (const dim of REPORT_SLICE_DIMENSIONS) {
-    const rows = aggregateSlices(dataset.legs, dataset.pipelineClvByBetId, dataset.customerClv, {
+    const res = aggregateSlices(dataset.legs, dataset.pipelineClvByBetId, dataset.customerClv, {
       dimension: dim,
       sortBy: 'legs',
       sortOrder: 'desc',
       minCount: 1,
       limit: 2000,
-    }).rows;
-    sliceRows.push(...rows);
+      skipMatchedPlayers: true,
+    });
+    dimResults.set(dim, res);
+    sliceRows.push(...res.rows);
   }
 
   const outcomes: Record<string, number> = {};
   const ticketKeys = new Set<string>();
+  const gsLegs: ProfileLeg[] = [];
+  const ppmLegs: ProfileLeg[] = [];
+  const f402Legs: ProfileLeg[] = [];
+  let settledLegs = 0;
+  let openLegs = 0;
+  let pipelineEligible = 0;
   for (const l of dataset.legs) {
     outcomes[l.outcome] = (outcomes[l.outcome] ?? 0) + 1;
     ticketKeys.add(`${l.domain}:${l.ticketId}`);
+    if (SETTLED.has(l.outcome)) settledLegs += 1;
+    else openLegs += 1;
+    if (l.domain === 'gslive') {
+      gsLegs.push(l);
+      if (l.odds > 1) pipelineEligible += 1;
+    } else if (l.domain === 'gsbuilder') {
+      ppmLegs.push(l);
+    } else if (l.domain === 'fantasy402') {
+      f402Legs.push(l);
+    }
   }
-  const byDomainLegs = (d: ProfileDomain): ProfileLeg[] =>
-    dataset.legs.filter((l) => l.domain === d);
-  const gsLegs = byDomainLegs('gslive');
-  const pipelineEligible = gsLegs.filter((l) => l.odds > 1).length;
   const profilesWithCustomerClv = playerProfiles.filter(
     (p) => p.customerPatternsClvBps !== null,
   ).length;
@@ -1301,12 +1317,23 @@ export function buildProfilingReport(dataset: ProfilingDataset): ProfilingReport
     'market',
     'market_period',
   ] as SliceDimension[]) {
-    const rows = aggregateSlices(dataset.legs, dataset.pipelineClvByBetId, dataset.customerClv, {
-      dimension: dim,
-      sortBy: 'netUsd',
-      sortOrder: 'desc',
-      limit: 3,
-    }).rows;
+    const cached = dimResults.get(dim);
+    const rows =
+      cached && cached.totalSlices <= 2000
+        ? [...cached.rows]
+            .sort(
+              (a, b) =>
+                b.playerNetUsd - a.playerNetUsd ||
+                b.legs - a.legs ||
+                a.sliceKey.localeCompare(b.sliceKey),
+            )
+            .slice(0, 3)
+        : aggregateSlices(dataset.legs, dataset.pipelineClvByBetId, dataset.customerClv, {
+            dimension: dim,
+            sortBy: 'netUsd',
+            sortOrder: 'desc',
+            limit: 3,
+          }).rows;
     if (rows.length) topSlices[dim] = rows;
   }
 
@@ -1316,24 +1343,24 @@ export function buildProfilingReport(dataset: ProfilingDataset): ProfilingReport
     window: dataset.window,
     legs: dataset.legs.length,
     gsLegs: gsLegs.length,
-    ppmLegs: byDomainLegs('gsbuilder').length,
-    f402Legs: byDomainLegs('fantasy402').length,
+    ppmLegs: ppmLegs.length,
+    f402Legs: f402Legs.length,
     tickets: ticketKeys.size,
     exactPlayers: dataset.legsByExactId.size,
     canonicalPlayers: dataset.legsByCanonical.size,
     multiDomainPlayers: playerProfiles.filter((p) => p.domainCount > 1).length,
-    settledLegs: dataset.legs.filter((l) => SETTLED.has(l.outcome)).length,
-    openLegs: dataset.legs.filter((l) => !SETTLED.has(l.outcome)).length,
+    settledLegs,
+    openLegs,
     outcomes,
     latency: {
       gsLive: summarizeLatency(gsLegs),
-      gsBuilder: summarizeLatency(byDomainLegs('gsbuilder')),
-      fantasy402: summarizeLatency(byDomainLegs('fantasy402')),
+      gsBuilder: summarizeLatency(ppmLegs),
+      fantasy402: summarizeLatency(f402Legs),
       overall: summarizeLatency(dataset.legs),
     },
     price: {
       gsLive: summarizePriceValue(gsLegs, dataset.pipelineClvByBetId),
-      gsBuilder: summarizePriceValue(byDomainLegs('gsbuilder'), dataset.pipelineClvByBetId),
+      gsBuilder: summarizePriceValue(ppmLegs, dataset.pipelineClvByBetId),
     },
     clvCoverage: {
       pipelineMatchedLegs: dataset.pipelineClvLegs.length,

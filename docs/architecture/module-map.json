@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 7011190
+        "bytes": 7026462
       }
     },
     "metafileEdgeSummary": {
@@ -29,10 +29,10 @@
     "modules": 398,
     "sourceModules": 241,
     "testModules": 157,
-    "totalExportedSymbols": 2501,
-    "localFunctions": 1013,
+    "totalExportedSymbols": 2505,
+    "localFunctions": 1015,
     "classes": 14,
-    "interfaces": 665,
+    "interfaces": 667,
     "typeAliases": 214,
     "constExports": 251,
     "brandedTypes": 19,
@@ -4736,7 +4736,7 @@
       "path": "scripts/build-branding-showcase.test.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 225,
+      "lineCount": 231,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -8050,7 +8050,7 @@
       "path": "src/audit/betlog-meta.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1728,
+      "lineCount": 1735,
       "isTest": false,
       "exportNames": [
         "AsymmetryKind",
@@ -8141,7 +8141,7 @@
       "fanIn": 7,
       "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 92939,
+      "bundledBytes": 93305,
       "metafileStaticDeps": [
         "src/audit/math",
         "src/audit/mt-reports",
@@ -15302,18 +15302,20 @@
       "path": "src/audit/patterns.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 884,
+      "lineCount": 916,
       "isTest": false,
       "exportNames": [
         "PatternArchetypeRow",
         "PatternCatalogRow",
         "PatternCategory",
         "PatternCooccurrenceRow",
+        "PlayerPatternAccumulator",
         "PlayerPatternRow",
         "buildPatternArchetypes",
         "buildPatternCatalog",
         "buildPatternCooccurrence",
         "buildPlayerPatterns",
+        "createPlayerPatternAccumulator",
         "getPatternCategory"
       ],
       "symbols": [
@@ -15334,6 +15336,11 @@
         },
         {
           "name": "PatternCooccurrenceRow",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "PlayerPatternAccumulator",
           "kind": "interface",
           "isTypeOnly": true
         },
@@ -15363,6 +15370,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "createPlayerPatternAccumulator",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "getPatternCategory",
           "kind": "function",
           "isTypeOnly": false
@@ -15380,7 +15392,7 @@
       "fanIn": 6,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 77487,
+      "bundledBytes": 80145,
       "metafileStaticDeps": [
         "src/audit/linkage",
         "src/audit/math",
@@ -16006,7 +16018,7 @@
       "path": "src/audit/predictor.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 809,
+      "lineCount": 842,
       "isTest": false,
       "exportNames": [
         "LogisticFeatureWeight",
@@ -16129,7 +16141,7 @@
       "fanIn": 5,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 36596,
+      "bundledBytes": 37462,
       "metafileStaticDeps": [
         "src/audit/math"
       ],
@@ -16429,7 +16441,7 @@
       "path": "src/audit/profiling-engine.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 1366,
+      "lineCount": 1393,
       "isTest": false,
       "exportNames": [
         "BuildProfilingDatasetInput",
@@ -16605,7 +16617,7 @@
       "fanIn": 7,
       "fanOut": 12,
       "brandingSymbols": [],
-      "bundledBytes": 75858,
+      "bundledBytes": 77016,
       "metafileStaticDeps": [
         "src/audit/clv",
         "src/audit/customer-audit",
@@ -17008,7 +17020,7 @@
       "path": "src/audit/replay.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 375,
+      "lineCount": 380,
       "isTest": false,
       "exportNames": [
         "ReplayAlertRow",
@@ -17068,7 +17080,7 @@
       "fanIn": 4,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 17352,
+      "bundledBytes": 17676,
       "metafileStaticDeps": [
         "src/audit/math",
         "src/audit/patterns",
@@ -17355,11 +17367,13 @@
       "path": "src/audit/scoring.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 534,
+      "lineCount": 570,
       "isTest": false,
       "exportNames": [
+        "PlayerScoreAccumulator",
         "ScorePlayersConfig",
         "ScoreVarianceMode",
+        "createPlayerScoreAccumulator",
         "isScorableStraight",
         "isScorableTicket",
         "scoreMarketSegments",
@@ -17367,6 +17381,11 @@
         "ticketClusterKey"
       ],
       "symbols": [
+        {
+          "name": "PlayerScoreAccumulator",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
         {
           "name": "ScorePlayersConfig",
           "kind": "interface",
@@ -17376,6 +17395,11 @@
           "name": "ScoreVarianceMode",
           "kind": "type",
           "isTypeOnly": true
+        },
+        {
+          "name": "createPlayerScoreAccumulator",
+          "kind": "function",
+          "isTypeOnly": false
         },
         {
           "name": "isScorableStraight",
@@ -17412,7 +17436,7 @@
       "fanIn": 19,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 45174,
+      "bundledBytes": 48447,
       "metafileStaticDeps": [
         "src/audit/math"
       ],
@@ -17532,7 +17556,7 @@
       "path": "src/audit/slice-analytics.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 1024,
+      "lineCount": 1101,
       "isTest": false,
       "exportNames": [
         "AggregateSlicesArgs",
@@ -17668,7 +17692,7 @@
       "fanIn": 9,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 69993,
+      "bundledBytes": 76620,
       "metafileStaticDeps": [
         "src/audit/math",
         "src/audit/profiling-data"
