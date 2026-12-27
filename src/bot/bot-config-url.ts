@@ -1,4 +1,5 @@
 import { parseRemoteUrl, redactUrlQueryParams, withUrlQuery } from '../core/remote-url.ts';
+import { parseHttpProtocol } from '../core/url-protocol.ts';
 
 type EnvLike = Record<string, string | undefined>;
 
@@ -63,7 +64,7 @@ export function planMenuButton(input: {
       warning: 'No Mini App URL configured; falling back to commands menu button.',
     };
   }
-  if (!base.startsWith('https://')) {
+  if (parseHttpProtocol(parseRemoteUrl(base)) !== 'https') {
     return {
       mode: 'commands',
       target: 'commands',

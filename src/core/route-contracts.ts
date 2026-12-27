@@ -1,15 +1,21 @@
 /**
- * Canonical, dependency-free URL contracts shared by Bun.serve routes,
+ * Canonical URL contracts shared by Bun.serve routes,
  * brand-asset emitters, and conformance tests.
  *
- * Zero internal imports: this module must stay a leaf so the module graph
- * keeps dependencyCycles = 0.
+ * Imports only `./server-address.ts` so the module graph keeps
+ * `dependencyCycles = 0`.
  *
  * Non-greedy `:domain.:ext` captures are wrong for multi-dot hostnames
  * (`example.co.uk.webp`). The domain badge route is therefore captured as one
  * `:file` segment and split at the last dot in the parser, with the extension
  * allowlist as the single source of truth.
  */
+import {
+  buildServerAddress,
+  buildServerUrl,
+  parseServerAddress,
+  resolvePort,
+} from './server-address.ts';
 
 export type BrandImageExt = 'png' | 'webp' | 'jpg' | 'jpeg' | 'ico';
 
@@ -64,6 +70,8 @@ const DOMAIN_LABEL_RE = /^[a-z0-9_-]+$/i;
 const REPORT_SEGMENT_RE = /^[a-z0-9._-]+$/i;
 
 const domainBadgeFilePattern = new URLPattern({
+  username: '',
+  password: '',
   pathname: '/brand/domains/:file',
 });
 
@@ -75,29 +83,45 @@ export const ROUTE_PATTERNS = {
   domainBadgeBare: domainBadgeFilePattern,
   /** Matches `/brand/icon.png`, `/brand/icon.webp`, `/brand/icon.ico`, etc. */
   brandIcon: new URLPattern({
+    username: '',
+    password: '',
     pathname: '/brand/icon.:ext',
   }),
   brandShowcase: new URLPattern({
+    username: '',
+    password: '',
     pathname: '/brand/showcase',
   }),
   apiDomains: new URLPattern({
+    username: '',
+    password: '',
     pathname: '/api/domains',
   }),
   /** Matches `/reports/gsbuilder-dossiers/index.html` or `/reports/<slug>/<rest>`. */
   reportAsset: new URLPattern({
+    username: '',
+    password: '',
     pathname: '/reports/:slug/:rest*',
   }),
   /** Matches any file under `/reports/` (including `/reports/index.html`). */
   reportFile: new URLPattern({
+    username: '',
+    password: '',
     pathname: '/reports/:rest*',
   }),
   apiProfile: new URLPattern({
+    username: '',
+    password: '',
     pathname: '/api/profile/:id',
   }),
   apiPlayer: new URLPattern({
+    username: '',
+    password: '',
     pathname: '/api/player/:id',
   }),
   apiWatchlistItem: new URLPattern({
+    username: '',
+    password: '',
     pathname: '/api/watchlist/:id',
   }),
 } as const;
@@ -114,11 +138,8 @@ export interface ParsedReportRoute {
 
 function stripQueryAndHash(pathOrUrl: string): string {
   if (pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://')) {
-    try {
-      return new URL(pathOrUrl).pathname;
-    } catch {
-      return pathOrUrl;
-    }
+    const parsed = URL.parse(pathOrUrl);
+    return parsed ? parsed.pathname : pathOrUrl;
   }
   const q = pathOrUrl.indexOf('?');
   const h = pathOrUrl.indexOf('#');
@@ -236,10 +257,7 @@ export function resolveConfiguredPort(
   explicit: number | string | undefined,
   fallback: number,
 ): number {
-  if (explicit === undefined || explicit === null || explicit === '') return fallback;
-  const parsed = typeof explicit === 'number' ? explicit : Number(explicit.trim());
-  if (!Number.isInteger(parsed) || parsed <= 0 || parsed > 65_535) return fallback;
-  return parsed;
+  return resolvePort(explicit, fallback, { allowZero: false });
 }
 
 /** Builds a canonical loopback origin string (e.g. `http://127.0.0.1:8787`). */
@@ -248,18 +266,18 @@ export function buildLoopbackOrigin(
   options?: { protocol?: 'http' | 'https'; host?: string },
 ): string {
   const protocol = options?.protocol ?? 'http';
-  const host = options?.host?.trim() || DEFAULT_MINIAPP_HOST;
-  const formattedHost = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
-  return `${protocol}://${formattedHost}:${String(port)}`;
+  const hostname = options?.host?.trim() || DEFAULT_MINIAPP_HOST;
+  return buildServerAddress({ protocol, hostname, port }).origin;
 }
 
-/** Resolves the local Mini App origin from `MINIAPP_PORT` and TLS env vars. */
+/** Resolves the local Mini App origin from `MINIAPP_HOST`, `MINIAPP_PORT`, and TLS env vars. */
 export function resolveMiniAppLocalOrigin(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): string {
+  const hostname = env.MINIAPP_HOST?.trim() || DEFAULT_MINIAPP_HOST;
   const port = resolveConfiguredPort(env.MINIAPP_PORT, DEFAULT_MINIAPP_PORT);
   const hasTls = Boolean(env.MINIAPP_TLS_CERT?.trim() && env.MINIAPP_TLS_KEY?.trim());
-  return buildLoopbackOrigin(port, { protocol: hasTls ? 'https' : 'http' });
+  return buildLoopbackOrigin(port, { protocol: hasTls ? 'https' : 'http', host: hostname });
 }
 
 /** Resolves the gsLive bundle ingest endpoint, preferring `MINIAPP_PUBLIC_URL` when valid. */
@@ -268,14 +286,10 @@ export function resolveGsLiveIngestUrl(
 ): string {
   const rawPublic = env.MINIAPP_PUBLIC_URL?.trim();
   if (rawPublic) {
-    try {
-      const parsed = new URL(rawPublic);
-      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-        return `${parsed.origin}/api/ingest/gslive-bundle`;
-      }
-    } catch {
-      // Fall back to local origin when MINIAPP_PUBLIC_URL is malformed.
+    const publicServer = parseServerAddress(rawPublic);
+    if (publicServer) {
+      return buildServerUrl(publicServer, '/api/ingest/gslive-bundle').href;
     }
   }
-  return `${resolveMiniAppLocalOrigin(env)}/api/ingest/gslive-bundle`;
+  return new URL('/api/ingest/gslive-bundle', resolveMiniAppLocalOrigin(env)).href;
 }

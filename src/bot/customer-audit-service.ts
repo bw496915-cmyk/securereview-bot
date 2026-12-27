@@ -8,6 +8,7 @@ import {
 } from '../audit/customer-audit.ts';
 import { writeCachedHarvest } from '../audit/profiling-data.ts';
 import { fetchCustomerProfilesHarvest } from '../audit/profiling-engine.ts';
+import { R2_SIDECAR_FEEDS } from '../core/r2-url.ts';
 import type { McpEnv } from '../mcp/types.ts';
 import {
   applyCustomerAuditReport,
@@ -36,7 +37,7 @@ export async function refreshCustomerAuditFromMcp(
     const harvestFile: Parameters<typeof writeCachedHarvest>[1] = {
       fetchedAt: new Date().toISOString(),
       generatedAt: harvested.generatedAt,
-      sourceKey: 'customer-profiles/latest.json',
+      sourceKey: R2_SIDECAR_FEEDS.customerProfiles.objectKey,
       rows: harvested.rows,
     };
     await writeCachedHarvest(cacheDir, harvestFile);

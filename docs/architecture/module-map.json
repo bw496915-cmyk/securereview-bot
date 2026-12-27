@@ -14,35 +14,35 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 7325882
+        "bytes": 7410516
       }
     },
     "metafileEdgeSummary": {
-      "staticCount": 577,
-      "dynamicCount": 10,
+      "staticCount": 592,
+      "dynamicCount": 21,
       "bundlerOnlyCount": 0,
       "bundlerOnlySample": []
     }
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 398,
-    "sourceModules": 241,
-    "testModules": 157,
-    "totalExportedSymbols": 2565,
-    "localFunctions": 1047,
+    "modules": 407,
+    "sourceModules": 245,
+    "testModules": 162,
+    "totalExportedSymbols": 2846,
+    "localFunctions": 1130,
     "classes": 14,
-    "interfaces": 680,
-    "typeAliases": 224,
-    "constExports": 255,
+    "interfaces": 704,
+    "typeAliases": 240,
+    "constExports": 276,
     "brandedTypes": 19,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 0,
     "caseInsensitiveCollisions": 0,
-    "exportedInMultiple": 317,
+    "exportedInMultiple": 452,
     "brandTagCollisions": 0,
-    "nearNamePairs": 9,
-    "duplicatedHelpers": 12,
+    "nearNamePairs": 14,
+    "duplicatedHelpers": 0,
     "dependencyCycles": 0,
     "dynamicBackEdgeCycles": 0,
     "proposedMoves": 124
@@ -286,6 +286,14 @@
         ]
       },
       {
+        "name": "applyHeaders",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/http-headers"
+        ]
+      },
+      {
         "name": "asAgentId",
         "kind": "exported-in-multiple",
         "locations": [
@@ -371,6 +379,14 @@
         "locations": [
           "index",
           "src/audit/branded"
+        ]
+      },
+      {
+        "name": "assertBindHostAllowed",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address"
         ]
       },
       {
@@ -606,6 +622,14 @@
         ]
       },
       {
+        "name": "BASE_SECURITY_HEADERS",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/http-headers"
+        ]
+      },
+      {
         "name": "baseStemOf",
         "kind": "exported-in-multiple",
         "locations": [
@@ -704,11 +728,43 @@
         ]
       },
       {
+        "name": "buildBearerAuthHeaders",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/http-headers"
+        ]
+      },
+      {
+        "name": "buildCfAccessHeaders",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/http-headers"
+        ]
+      },
+      {
+        "name": "buildCorsHeaders",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/http-headers"
+        ]
+      },
+      {
         "name": "buildDataCompletenessAudit",
         "kind": "exported-in-multiple",
         "locations": [
           "index",
           "src/audit/data-completeness"
+        ]
+      },
+      {
+        "name": "buildExactQueryPattern",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/remote-url"
         ]
       },
       {
@@ -769,6 +825,134 @@
         ]
       },
       {
+        "name": "buildQueryParamPattern",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/remote-url"
+        ]
+      },
+      {
+        "name": "buildR2CanonicalUrl",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "buildR2CanonicalUrls",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "buildR2CasHeaders",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/http-headers"
+        ]
+      },
+      {
+        "name": "buildR2LocalSidecarUrl",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "buildR2MetadataHeaders",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/http-headers"
+        ]
+      },
+      {
+        "name": "buildR2ObjectTarget",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "buildR2ObjectUrl",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "buildR2PublicUrl",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "buildR2S3EndpointUrl",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "buildSecurityHeaders",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/http-headers"
+        ]
+      },
+      {
+        "name": "buildServerAddress",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address"
+        ]
+      },
+      {
+        "name": "buildServerUrl",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address"
+        ]
+      },
+      {
+        "name": "buildServerUrlPattern",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address"
+        ]
+      },
+      {
+        "name": "buildUrlFromParts",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/remote-url"
+        ]
+      },
+      {
+        "name": "buildWebSocketUrl",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address"
+        ]
+      },
+      {
         "name": "BunDependencyAuditOptions",
         "kind": "exported-in-multiple",
         "locations": [
@@ -806,6 +990,22 @@
         "locations": [
           "src/audit/system-players",
           "src/audit/upstream-contracts"
+        ]
+      },
+      {
+        "name": "CANONICAL_PROTOCOLS",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
+        ]
+      },
+      {
+        "name": "CanonicalProtocol",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
         ]
       },
       {
@@ -850,11 +1050,27 @@
         ]
       },
       {
+        "name": "ClassifiedR2ObjectKey",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
         "name": "classifyPatternVariants",
         "kind": "exported-in-multiple",
         "locations": [
           "index",
           "src/audit/pattern-variants"
+        ]
+      },
+      {
+        "name": "classifyR2ObjectKey",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
         ]
       },
       {
@@ -912,6 +1128,38 @@
         "locations": [
           "src/audit/activity-log-vigs",
           "src/audit/upstream-contracts"
+        ]
+      },
+      {
+        "name": "CorsHeadersOptions",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/http-headers"
+        ]
+      },
+      {
+        "name": "createR2S3Client",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "CreateR2S3ClientOptions",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "createStrictUrlPattern",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/remote-url"
         ]
       },
       {
@@ -1016,6 +1264,38 @@
         "locations": [
           "index",
           "src/core/dead-code-audit"
+        ]
+      },
+      {
+        "name": "decodeR2KeyPath",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "DEFAULT_PORTS",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address"
+        ]
+      },
+      {
+        "name": "DEFAULT_R2_OPS_BUCKET",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "DEFAULT_R2_SANITIZED_BUCKET",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
         ]
       },
       {
@@ -1140,6 +1420,22 @@
         ]
       },
       {
+        "name": "encodeR2KeyPath",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "escapeUrlPatternText",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/remote-url"
+        ]
+      },
+      {
         "name": "evaluateLocalBotSignals",
         "kind": "exported-in-multiple",
         "locations": [
@@ -1193,6 +1489,14 @@
         "locations": [
           "index",
           "src/audit/grounding"
+        ]
+      },
+      {
+        "name": "extractBearerTokenFromHeaders",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/http-headers"
         ]
       },
       {
@@ -1365,11 +1669,27 @@
         ]
       },
       {
+        "name": "formatUrlHostname",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address"
+        ]
+      },
+      {
         "name": "FreeBetStatus",
         "kind": "exported-in-multiple",
         "locations": [
           "src/audit/upstream-contracts",
           "src/audit/upstream-row-normalizers"
+        ]
+      },
+      {
+        "name": "fromR2LocalSidecarUrl",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
         ]
       },
       {
@@ -1405,6 +1725,14 @@
         ]
       },
       {
+        "name": "getDefaultPort",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
+        ]
+      },
+      {
         "name": "getDomainBranding",
         "kind": "exported-in-multiple",
         "locations": [
@@ -1418,6 +1746,14 @@
         "locations": [
           "index",
           "src/core/build-features"
+        ]
+      },
+      {
+        "name": "getProtocolSpec",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
         ]
       },
       {
@@ -1485,12 +1821,68 @@
         ]
       },
       {
+        "name": "hasCfAccessAuthHeaders",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/http-headers"
+        ]
+      },
+      {
+        "name": "headersToRecord",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/http-headers"
+        ]
+      },
+      {
         "name": "HexColor",
         "kind": "exported-in-multiple",
         "locations": [
           "index",
           "src/audit/domain-adapters/types",
           "src/audit/domains"
+        ]
+      },
+      {
+        "name": "HTTP_PROTOCOLS",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
+        ]
+      },
+      {
+        "name": "HTTP_TRANSPORT_VERSIONS",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
+        ]
+      },
+      {
+        "name": "HttpHeadersInit",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/http-headers"
+        ]
+      },
+      {
+        "name": "HttpProtocol",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
+        ]
+      },
+      {
+        "name": "HttpTransportVersion",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
         ]
       },
       {
@@ -1537,6 +1929,14 @@
         ]
       },
       {
+        "name": "inspectUrlPattern",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/remote-url"
+        ]
+      },
+      {
         "name": "isClvMeasured",
         "kind": "exported-in-multiple",
         "locations": [
@@ -1577,11 +1977,44 @@
         ]
       },
       {
+        "name": "isIpLiteralHostname",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address"
+        ]
+      },
+      {
+        "name": "isLoopbackHostname",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address",
+          "src/mcp/remote-http-server"
+        ]
+      },
+      {
+        "name": "isLoopbackIpAddress",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address"
+        ]
+      },
+      {
         "name": "isoToUnixSec",
         "kind": "exported-in-multiple",
         "locations": [
           "index",
           "src/audit/branded"
+        ]
+      },
+      {
+        "name": "isSecureProtocol",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
         ]
       },
       {
@@ -1598,6 +2031,14 @@
         "locations": [
           "index",
           "src/audit/pattern-variants"
+        ]
+      },
+      {
+        "name": "joinR2Key",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
         ]
       },
       {
@@ -1673,6 +2114,14 @@
         ]
       },
       {
+        "name": "LOCAL_PROTOCOLS",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
+        ]
+      },
+      {
         "name": "LocalBotDetectorBetRow",
         "kind": "exported-in-multiple",
         "locations": [
@@ -1702,6 +2151,14 @@
         "locations": [
           "src/audit/system-players",
           "src/audit/upstream-contracts"
+        ]
+      },
+      {
+        "name": "LocalProtocol",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
         ]
       },
       {
@@ -1753,6 +2210,14 @@
         ]
       },
       {
+        "name": "matchR2KeyGlob",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
         "name": "McpError",
         "kind": "exported-in-multiple",
         "locations": [
@@ -1766,6 +2231,14 @@
         "locations": [
           "src/mcp/client",
           "src/mcp/types"
+        ]
+      },
+      {
+        "name": "mergeHeaders",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/http-headers"
         ]
       },
       {
@@ -1785,6 +2258,22 @@
         ]
       },
       {
+        "name": "NETWORK_PROTOCOLS",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
+        ]
+      },
+      {
+        "name": "NetworkProtocol",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
+        ]
+      },
+      {
         "name": "normalizeAccentHexInput",
         "kind": "exported-in-multiple",
         "locations": [
@@ -1798,6 +2287,14 @@
         "locations": [
           "src/audit/activity-log-vigs",
           "src/audit/upstream-contracts"
+        ]
+      },
+      {
+        "name": "normalizeAllowedOrigin",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address"
         ]
       },
       {
@@ -1913,6 +2410,14 @@
         ]
       },
       {
+        "name": "normalizeHostname",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address"
+        ]
+      },
+      {
         "name": "normalizeLiveEventRow",
         "kind": "exported-in-multiple",
         "locations": [
@@ -1926,6 +2431,46 @@
         "locations": [
           "src/audit/manager-tools-supplement",
           "src/audit/upstream-contracts"
+        ]
+      },
+      {
+        "name": "normalizeProtocol",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
+        ]
+      },
+      {
+        "name": "normalizeR2AccountId",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "normalizeR2Bucket",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "normalizeR2Jurisdiction",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "normalizeR2ObjectKey",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
         ]
       },
       {
@@ -1969,6 +2514,14 @@
         ]
       },
       {
+        "name": "parseCanonicalProtocol",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
+        ]
+      },
+      {
         "name": "parseCsvRecords",
         "kind": "exported-in-multiple",
         "locations": [
@@ -2009,11 +2562,35 @@
         ]
       },
       {
+        "name": "ParsedR2Url",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "ParsedR2UrlSearch",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
         "name": "ParsedReExportEntry",
         "kind": "exported-in-multiple",
         "locations": [
           "index",
           "src/core/dead-code-audit"
+        ]
+      },
+      {
+        "name": "parseHttpProtocol",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
         ]
       },
       {
@@ -2041,11 +2618,51 @@
         ]
       },
       {
+        "name": "parseNetworkProtocol",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
+        ]
+      },
+      {
+        "name": "parsePort",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address"
+        ]
+      },
+      {
         "name": "parseProfileNumber",
         "kind": "exported-in-multiple",
         "locations": [
           "index",
           "src/audit/profiling-format"
+        ]
+      },
+      {
+        "name": "parseR2Url",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "parseServerAddress",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address"
+        ]
+      },
+      {
+        "name": "parseStorageProtocol",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
         ]
       },
       {
@@ -2062,6 +2679,14 @@
         "locations": [
           "src/audit/system-players",
           "src/audit/upstream-contracts"
+        ]
+      },
+      {
+        "name": "parseUrlSearch",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/remote-url"
         ]
       },
       {
@@ -2237,6 +2862,30 @@
         ]
       },
       {
+        "name": "PROTOCOL_SPECS",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
+        ]
+      },
+      {
+        "name": "ProtocolFamily",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
+        ]
+      },
+      {
+        "name": "ProtocolSpec",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
+        ]
+      },
+      {
         "name": "queryAuditPolicy",
         "kind": "exported-in-multiple",
         "locations": [
@@ -2301,11 +2950,203 @@
         ]
       },
       {
+        "name": "R2_CORE_OPS_FEEDS",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "R2_JURISDICTIONS",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "R2_SEARCH_PATTERNS",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "R2_SIDECAR_FEEDS",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "R2_SIGV4_SENSITIVE_PARAMS",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "R2_URL_PATTERNS",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "R2CanonicalUrls",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "R2CasHeadersOptions",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/http-headers"
+        ]
+      },
+      {
+        "name": "R2ConfigSource",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "R2EnvLike",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "R2Jurisdiction",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "R2ObjectKeyKind",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "R2ObjectTarget",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "R2S3ClientBundle",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "R2ServerEndpoint",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "R2SidecarFeedSpec",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "R2SignedGetOptions",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "R2SignedPutOptions",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "R2SignedRequest",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "R2UrlStyle",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "readQueryParam",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/remote-url"
+        ]
+      },
+      {
+        "name": "readQueryParamAll",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/remote-url"
+        ]
+      },
+      {
         "name": "ReconciliationBasis",
         "kind": "exported-in-multiple",
         "locations": [
           "src/audit/reconciliation-basis",
           "src/audit/reconciliation-diagnostics"
+        ]
+      },
+      {
+        "name": "redactHeaders",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/http-headers"
+        ]
+      },
+      {
+        "name": "redactR2PresignedUrl",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
         ]
       },
       {
@@ -2342,6 +3183,14 @@
         ]
       },
       {
+        "name": "requireProtocol",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
+        ]
+      },
+      {
         "name": "resolveAuditPolicy",
         "kind": "exported-in-multiple",
         "locations": [
@@ -2358,12 +3207,37 @@
         ]
       },
       {
+        "name": "resolveBunServePort",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/bot/webapp",
+          "src/core/server-address"
+        ]
+      },
+      {
         "name": "ResolvedDomainBranding",
         "kind": "exported-in-multiple",
         "locations": [
           "index",
           "src/audit/domain-adapters/types",
           "src/audit/domains"
+        ]
+      },
+      {
+        "name": "ResolvedHttpTransportProtocol",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
+        ]
+      },
+      {
+        "name": "ResolvedR2Endpoint",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
         ]
       },
       {
@@ -2388,6 +3262,46 @@
         "locations": [
           "src/audit/ganchrow-flavors",
           "src/audit/upstream-contracts"
+        ]
+      },
+      {
+        "name": "resolveHttpTransportProtocol",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
+        ]
+      },
+      {
+        "name": "resolvePort",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address"
+        ]
+      },
+      {
+        "name": "ResolveR2EndpointConfigOptions",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "resolveR2ServerEndpoint",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/r2-url"
+        ]
+      },
+      {
+        "name": "resolveServerBindConfig",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address"
         ]
       },
       {
@@ -2428,6 +3342,62 @@
         "locations": [
           "index",
           "src/audit/branded"
+        ]
+      },
+      {
+        "name": "SecurityHeadersOptions",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/http-headers"
+        ]
+      },
+      {
+        "name": "SENSITIVE_HEADER_NAMES",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/http-headers"
+        ]
+      },
+      {
+        "name": "ServerAddress",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address"
+        ]
+      },
+      {
+        "name": "serverAddressFromBunServer",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address"
+        ]
+      },
+      {
+        "name": "ServerBindConfig",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address"
+        ]
+      },
+      {
+        "name": "ServerProtocol",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address"
+        ]
+      },
+      {
+        "name": "ServerQueryValue",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address"
         ]
       },
       {
@@ -2477,6 +3447,22 @@
         "locations": [
           "scripts/benchmark",
           "src/core/monotonic-timer"
+        ]
+      },
+      {
+        "name": "STORAGE_PROTOCOLS",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
+        ]
+      },
+      {
+        "name": "StorageProtocol",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
         ]
       },
       {
@@ -2664,6 +3650,14 @@
         ]
       },
       {
+        "name": "toAsciiHostname",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address"
+        ]
+      },
+      {
         "name": "toCanonicalStem",
         "kind": "exported-in-multiple",
         "locations": [
@@ -2672,11 +3666,51 @@
         ]
       },
       {
+        "name": "toHttpProtocol",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
+        ]
+      },
+      {
+        "name": "toNodeHttpOptions",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address"
+        ]
+      },
+      {
         "name": "TopWinShareBps",
         "kind": "exported-in-multiple",
         "locations": [
           "index",
           "src/audit/branded"
+        ]
+      },
+      {
+        "name": "toUnicodeHostname",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/server-address"
+        ]
+      },
+      {
+        "name": "toUrlProtocol",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
+        ]
+      },
+      {
+        "name": "toWebSocketProtocol",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
         ]
       },
       {
@@ -2725,6 +3759,38 @@
         "locations": [
           "src/audit/system-players",
           "src/audit/upstream-contracts"
+        ]
+      },
+      {
+        "name": "URL_PATTERN_NO_CREDS",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/remote-url"
+        ]
+      },
+      {
+        "name": "URL_PATTERN_STRICT_ORIGIN",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/remote-url"
+        ]
+      },
+      {
+        "name": "UrlPartsInput",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/remote-url"
+        ]
+      },
+      {
+        "name": "UrlPatternComponents",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/remote-url"
         ]
       },
       {
@@ -2808,11 +3874,27 @@
         ]
       },
       {
+        "name": "WebSocketProtocol",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
+        ]
+      },
+      {
         "name": "writeAuditRunDiff",
         "kind": "exported-in-multiple",
         "locations": [
           "index",
           "src/audit/audit-diff"
+        ]
+      },
+      {
+        "name": "WS_PROTOCOLS",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "index",
+          "src/core/url-protocol"
         ]
       }
     ],
@@ -2824,6 +3906,20 @@
         "distance": 2,
         "whereA": "src/audit/branded",
         "whereB": "src/audit/branded"
+      },
+      {
+        "a": "buildCasHeaders",
+        "b": "buildCorsHeaders",
+        "distance": 2,
+        "whereA": "src/core/r2-cas-publish",
+        "whereB": "src/core/http-headers"
+      },
+      {
+        "a": "buildCasHeaders",
+        "b": "buildR2CasHeaders",
+        "distance": 2,
+        "whereA": "src/core/r2-cas-publish",
+        "whereB": "src/core/http-headers"
       },
       {
         "a": "buildLpEventCoefficientRoom",
@@ -2840,6 +3936,13 @@
         "whereB": "src/audit/profiling-engine"
       },
       {
+        "a": "buildR2CanonicalUrl",
+        "b": "buildR2CanonicalUrls",
+        "distance": 1,
+        "whereA": "src/core/r2-url",
+        "whereB": "src/core/r2-url"
+      },
+      {
         "a": "decodeCachedProfileLegsEnvelope",
         "b": "encodeCachedProfileLegsEnvelope",
         "distance": 2,
@@ -2852,6 +3955,13 @@
         "distance": 2,
         "whereA": "src/audit/lp-data-service",
         "whereB": "src/audit/lp-data-service"
+      },
+      {
+        "a": "decodeR2KeyPath",
+        "b": "encodeR2KeyPath",
+        "distance": 2,
+        "whereA": "src/core/r2-url",
+        "whereB": "src/core/r2-url"
       },
       {
         "a": "elapsedMsSince",
@@ -2868,6 +3978,13 @@
         "whereB": "src/bot/format-platforms"
       },
       {
+        "a": "isLoopbackAddress",
+        "b": "isLoopbackIpAddress",
+        "distance": 2,
+        "whereA": "src/bot/webapp",
+        "whereB": "src/core/server-address"
+      },
+      {
         "a": "percentile",
         "b": "percentileOf",
         "distance": 2,
@@ -2882,120 +3999,7 @@
         "whereB": "src/mcp/client"
       }
     ],
-    "helperDuplications": [
-      {
-        "helper": "str",
-        "count": 6,
-        "modules": [
-          "src/audit/codebase-insights",
-          "src/audit/customer-audit",
-          "src/audit/fantasy402",
-          "src/audit/lookalikes-tool",
-          "src/audit/profiling-data",
-          "src/audit/winner-breakdowns"
-        ]
-      },
-      {
-        "helper": "numeric",
-        "count": 4,
-        "modules": [
-          "src/audit/clv",
-          "src/audit/reconcile",
-          "src/audit/reconciliation-diagnostics",
-          "src/audit/summary-reconciliation"
-        ]
-      },
-      {
-        "helper": "emptyTotals",
-        "count": 3,
-        "modules": [
-          "src/audit/reconcile",
-          "src/audit/reconciliation-diagnostics",
-          "src/audit/summary-reconciliation"
-        ]
-      },
-      {
-        "helper": "esc",
-        "count": 3,
-        "modules": [
-          "scripts/build-branding-showcase",
-          "src/audit/customer-audit",
-          "src/audit/winner-breakdowns"
-        ]
-      },
-      {
-        "helper": "isHttpsUrl",
-        "count": 3,
-        "modules": [
-          "src/bot/audit-handlers",
-          "src/bot/format-customer-audit",
-          "src/bot/format-fantasy402"
-        ]
-      },
-      {
-        "helper": "moneyTolerance",
-        "count": 3,
-        "modules": [
-          "src/audit/reconcile",
-          "src/audit/reconciliation-diagnostics",
-          "src/audit/summary-reconciliation"
-        ]
-      },
-      {
-        "helper": "numVal",
-        "count": 3,
-        "modules": [
-          "src/bot/audit-handlers",
-          "src/bot/format-profiling",
-          "src/bot/webapp"
-        ]
-      },
-      {
-        "helper": "quantile",
-        "count": 3,
-        "modules": [
-          "src/audit/lookalikes",
-          "src/audit/statistics",
-          "src/core/diagnostics-telemetry"
-        ]
-      },
-      {
-        "helper": "readNum",
-        "count": 3,
-        "modules": [
-          "src/audit/data-completeness",
-          "src/audit/grounding",
-          "src/audit/platform-rollup"
-        ]
-      },
-      {
-        "helper": "round4",
-        "count": 3,
-        "modules": [
-          "src/audit/profiling-engine",
-          "src/audit/slice-analytics",
-          "src/audit/winner-breakdowns"
-        ]
-      },
-      {
-        "helper": "strOf",
-        "count": 3,
-        "modules": [
-          "src/audit/profiling-engine",
-          "src/audit/slice-analytics",
-          "src/mcp/cloudflare-audit"
-        ]
-      },
-      {
-        "helper": "toPosix",
-        "count": 3,
-        "modules": [
-          "scripts/build-module-map",
-          "src/core/bun-deps-audit",
-          "src/core/dead-code-audit"
-        ]
-      }
-    ],
+    "helperDuplications": [],
     "cycles": [],
     "dynamicBackEdgeCycles": [],
     "barrelStarOverlaps": []
@@ -3006,7 +4010,7 @@
       "path": "audit-cli.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 689,
+      "lineCount": 697,
       "isTest": false,
       "exportNames": [
         "helpText",
@@ -3038,48 +4042,50 @@
       ],
       "starReExports": [],
       "localImports": [
+        "src/audit/config",
+        "src/audit/domain-art",
+        "src/audit/domains",
+        "src/core/audit-paths"
+      ],
+      "dynamicLocalImports": [
         "scripts/audit-dead-code",
         "scripts/audit-deps",
         "scripts/new-domain",
         "src/audit/codebase-insights",
-        "src/audit/config",
-        "src/audit/domain-art",
-        "src/audit/domains",
         "src/audit/load",
         "src/audit/profiling-cli",
         "src/audit/run",
         "src/audit/run-summary-diff",
-        "src/core/audit-paths",
         "src/core/diagnostics-telemetry-format",
         "src/core/runtime-telemetry",
         "src/mcp/cli"
       ],
-      "dynamicLocalImports": [],
       "externalImports": [
         "node:path"
       ],
       "fanIn": 4,
-      "fanOut": 15,
+      "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 20689,
+      "bundledBytes": 21837,
       "metafileStaticDeps": [
+        "src/audit/config",
+        "src/audit/domain-art",
+        "src/audit/domains",
+        "src/core/audit-paths"
+      ],
+      "metafileDynamicDeps": [
         "scripts/audit-dead-code",
         "scripts/audit-deps",
         "scripts/new-domain",
         "src/audit/codebase-insights",
-        "src/audit/config",
-        "src/audit/domain-art",
-        "src/audit/domains",
         "src/audit/load",
         "src/audit/profiling-cli",
         "src/audit/run",
         "src/audit/run-summary-diff",
-        "src/core/audit-paths",
         "src/core/diagnostics-telemetry-format",
         "src/core/runtime-telemetry",
         "src/mcp/cli"
-      ],
-      "metafileDynamicDeps": []
+      ]
     },
     {
       "id": "audit-mcp-http-server",
@@ -3258,7 +4264,7 @@
       "fanIn": 0,
       "fanOut": 29,
       "brandingSymbols": [],
-      "bundledBytes": 41155,
+      "bundledBytes": 41167,
       "metafileStaticDeps": [
         "src/audit/config",
         "src/audit/customer-audit",
@@ -3321,7 +4327,7 @@
       "path": "env.d.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 122,
+      "lineCount": 133,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
@@ -3365,7 +4371,7 @@
       "path": "index.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 174,
+      "lineCount": 326,
       "isTest": false,
       "exportNames": [
         "AUDIT_DIFF_METRICS",
@@ -3377,6 +4383,7 @@
         "AuditOutputs",
         "AuditPolicy",
         "AuditPolicyProfileId",
+        "BASE_SECURITY_HEADERS",
         "BadgeImageFormat",
         "Brand",
         "BuckeyePlatformRollup",
@@ -3384,13 +4391,21 @@
         "BunDependencyAuditOptions",
         "BunDependencyAuditReport",
         "BunfigInstallPolicy",
+        "CANONICAL_PROTOCOLS",
+        "CanonicalProtocol",
         "CanonicalStem",
         "CatalogReference",
         "CertifiabilityFace",
+        "ClassifiedR2ObjectKey",
         "ClosedInputChannel",
         "ClosingClvBps",
         "CompletenessCategory",
         "CompletenessStatus",
+        "CorsHeadersOptions",
+        "CreateR2S3ClientOptions",
+        "DEFAULT_PORTS",
+        "DEFAULT_R2_OPS_BUCKET",
+        "DEFAULT_R2_SANITIZED_BUCKET",
         "DataCompletenessCheck",
         "DataCompletenessCounts",
         "DataCompletenessInput",
@@ -3418,21 +4433,33 @@
         "GroundingAccountingInput",
         "GroundingAccountingReport",
         "GroundingAccountingSchemaVersion",
+        "HTTP_PROTOCOLS",
+        "HTTP_TRANSPORT_VERSIONS",
         "HexColor",
+        "HttpHeadersInit",
+        "HttpProtocol",
+        "HttpTransportVersion",
         "IncludeLookalikesInput",
         "IncludeLookalikesOptions",
+        "LOCAL_PROTOCOLS",
         "LifetimeFieldsObservation",
+        "LocalProtocol",
         "LookalikeExplanation",
         "LookalikeMatch",
         "MarketId",
         "MonotonicityFace",
+        "NETWORK_PROTOCOLS",
+        "NetworkProtocol",
         "PATTERN_VARIANT_IDS",
         "PATTERN_VARIANT_SPECS",
         "PROFILE_STRING_FIELDS",
+        "PROTOCOL_SPECS",
         "ParsedBunLock",
         "ParsedExportEntry",
         "ParsedImportEntry",
         "ParsedModuleGraphInfo",
+        "ParsedR2Url",
+        "ParsedR2UrlSearch",
         "ParsedReExportEntry",
         "PatternMetrics",
         "PatternVariant",
@@ -3445,21 +4472,61 @@
         "PlayerGroundingContext",
         "PlayerGroundingInput",
         "PlayerId",
+        "ProtocolFamily",
+        "ProtocolSpec",
+        "R2CanonicalUrls",
+        "R2CasHeadersOptions",
+        "R2ConfigSource",
+        "R2EnvLike",
+        "R2Jurisdiction",
+        "R2ObjectKeyKind",
+        "R2ObjectTarget",
+        "R2S3ClientBundle",
+        "R2ServerEndpoint",
+        "R2SidecarFeedSpec",
+        "R2SignedGetOptions",
+        "R2SignedPutOptions",
+        "R2SignedRequest",
+        "R2UrlStyle",
+        "R2_CORE_OPS_FEEDS",
+        "R2_JURISDICTIONS",
+        "R2_SEARCH_PATTERNS",
+        "R2_SIDECAR_FEEDS",
+        "R2_SIGV4_SENSITIVE_PARAMS",
+        "R2_URL_PATTERNS",
+        "ResolveR2EndpointConfigOptions",
         "ResolvedDomainBranding",
+        "ResolvedHttpTransportProtocol",
+        "ResolvedR2Endpoint",
+        "SENSITIVE_HEADER_NAMES",
+        "STORAGE_PROTOCOLS",
         "Score0To100",
         "Seconds",
+        "SecurityHeadersOptions",
+        "ServerAddress",
+        "ServerBindConfig",
+        "ServerProtocol",
+        "ServerQueryValue",
         "SettledDataScope",
         "SlippageBps",
+        "StorageProtocol",
         "TicketId",
         "TopWinShareBps",
         "TraderActionsCoverage",
         "TscUnusedCheckResult",
+        "URL_PATTERN_NO_CREDS",
+        "URL_PATTERN_STRICT_ORIGIN",
         "UnixSec",
+        "UrlPartsInput",
+        "UrlPatternComponents",
         "UsdAmount",
         "UserGroupId",
         "VerificationFace",
         "VerificationFaceStatus",
+        "WS_PROTOCOLS",
+        "WebSocketProtocol",
         "ansiPaint",
+        "applyHeaders",
         "asAgentId",
         "asClosingClvBps",
         "asEvEdgeBps",
@@ -3475,45 +4542,119 @@
         "asUnixSec",
         "asUsd",
         "asUserGroupId",
+        "assertBindHostAllowed",
         "assertFantasy402LiveAllowed",
         "auditBunDependencies",
         "auditBunDependenciesStaticSync",
         "auditDeadCode",
+        "buildBearerAuthHeaders",
+        "buildCfAccessHeaders",
+        "buildCorsHeaders",
         "buildDataCompletenessAudit",
+        "buildExactQueryPattern",
         "buildGroundingAccounting",
         "buildLookalikeExplanation",
         "buildPlatformRollup",
         "buildPlayerGroundingContext",
+        "buildQueryParamPattern",
+        "buildR2CanonicalUrl",
+        "buildR2CanonicalUrls",
+        "buildR2CasHeaders",
+        "buildR2LocalSidecarUrl",
+        "buildR2MetadataHeaders",
+        "buildR2ObjectTarget",
+        "buildR2ObjectUrl",
+        "buildR2PublicUrl",
+        "buildR2S3EndpointUrl",
+        "buildSecurityHeaders",
+        "buildServerAddress",
+        "buildServerUrl",
+        "buildServerUrlPattern",
+        "buildUrlFromParts",
+        "buildWebSocketUrl",
         "callAuditTool",
         "classifyPatternVariants",
+        "classifyR2ObjectKey",
         "computeAssetEtag",
+        "createR2S3Client",
+        "createStrictUrlPattern",
+        "decodeR2KeyPath",
         "deriveAuditWindowSec",
         "diffAuditRunSummaries",
+        "encodeR2KeyPath",
+        "escapeUrlPatternText",
+        "extractBearerTokenFromHeaders",
         "fmtBps",
         "fmtPct",
         "fmtSec",
         "formatBunDependencyAuditText",
         "formatDeadCodeAuditText",
+        "formatUrlHostname",
+        "fromR2LocalSidecarUrl",
+        "getDefaultPort",
         "getDomainBranding",
         "getEnabledBuildFeatures",
+        "getProtocolSpec",
+        "hasCfAccessAuthHeaders",
+        "headersToRecord",
+        "inspectUrlPattern",
         "isClvMeasured",
         "isDebugAuditEnabled",
         "isFantasy402Host",
         "isFantasy402LivePaused",
+        "isIpLiteralHostname",
+        "isLoopbackHostname",
+        "isLoopbackIpAddress",
+        "isSecureProtocol",
         "isoToUnixSec",
         "jaccardBps",
+        "joinR2Key",
         "loadAuditBotStore",
+        "matchR2KeyGlob",
+        "mergeHeaders",
+        "normalizeAllowedOrigin",
+        "normalizeHostname",
+        "normalizeProtocol",
+        "normalizeR2AccountId",
+        "normalizeR2Bucket",
+        "normalizeR2Jurisdiction",
+        "normalizeR2ObjectKey",
         "parseBunLockText",
         "parseBunfigInstallPolicy",
+        "parseCanonicalProtocol",
+        "parseHttpProtocol",
         "parseModuleImportsAndExports",
+        "parseNetworkProtocol",
+        "parsePort",
         "parseProfileNumber",
+        "parseR2Url",
+        "parseServerAddress",
+        "parseStorageProtocol",
+        "parseUrlSearch",
         "queryLookalikesTool",
+        "readQueryParam",
+        "readQueryParamAll",
+        "redactHeaders",
+        "redactR2PresignedUrl",
         "renderDomainBadgeImage",
+        "requireProtocol",
         "resolveAuditPolicy",
+        "resolveBunServePort",
+        "resolveHttpTransportProtocol",
+        "resolvePort",
+        "resolveR2ServerEndpoint",
+        "resolveServerBindConfig",
         "rgbChannels",
         "runAudit",
+        "serverAddressFromBunServer",
         "shareToTopWinBps",
+        "toAsciiHostname",
         "toCanonicalStem",
+        "toHttpProtocol",
+        "toNodeHttpOptions",
+        "toUnicodeHostname",
+        "toUrlProtocol",
+        "toWebSocketProtocol",
         "writeAuditRunDiff"
       ],
       "symbols": [
@@ -3563,6 +4704,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "BASE_SECURITY_HEADERS",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "BadgeImageFormat",
           "kind": "reexport",
           "isTypeOnly": false
@@ -3598,6 +4744,16 @@
           "isTypeOnly": false
         },
         {
+          "name": "CANONICAL_PROTOCOLS",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "CanonicalProtocol",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "CanonicalStem",
           "kind": "reexport",
           "isTypeOnly": false
@@ -3609,6 +4765,11 @@
         },
         {
           "name": "CertifiabilityFace",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "ClassifiedR2ObjectKey",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -3629,6 +4790,31 @@
         },
         {
           "name": "CompletenessStatus",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "CorsHeadersOptions",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "CreateR2S3ClientOptions",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "DEFAULT_PORTS",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "DEFAULT_R2_OPS_BUCKET",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "DEFAULT_R2_SANITIZED_BUCKET",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -3768,7 +4954,32 @@
           "isTypeOnly": false
         },
         {
+          "name": "HTTP_PROTOCOLS",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "HTTP_TRANSPORT_VERSIONS",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "HexColor",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "HttpHeadersInit",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "HttpProtocol",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "HttpTransportVersion",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -3783,7 +4994,17 @@
           "isTypeOnly": false
         },
         {
+          "name": "LOCAL_PROTOCOLS",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "LifetimeFieldsObservation",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "LocalProtocol",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -3808,6 +5029,16 @@
           "isTypeOnly": false
         },
         {
+          "name": "NETWORK_PROTOCOLS",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "NetworkProtocol",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "PATTERN_VARIANT_IDS",
           "kind": "reexport",
           "isTypeOnly": false
@@ -3819,6 +5050,11 @@
         },
         {
           "name": "PROFILE_STRING_FIELDS",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "PROTOCOL_SPECS",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -3839,6 +5075,16 @@
         },
         {
           "name": "ParsedModuleGraphInfo",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "ParsedR2Url",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "ParsedR2UrlSearch",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -3903,7 +5149,142 @@
           "isTypeOnly": false
         },
         {
+          "name": "ProtocolFamily",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "ProtocolSpec",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2CanonicalUrls",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2CasHeadersOptions",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2ConfigSource",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2EnvLike",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2Jurisdiction",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2ObjectKeyKind",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2ObjectTarget",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2S3ClientBundle",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2ServerEndpoint",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2SidecarFeedSpec",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2SignedGetOptions",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2SignedPutOptions",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2SignedRequest",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2UrlStyle",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2_CORE_OPS_FEEDS",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2_JURISDICTIONS",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2_SEARCH_PATTERNS",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2_SIDECAR_FEEDS",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2_SIGV4_SENSITIVE_PARAMS",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2_URL_PATTERNS",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "ResolveR2EndpointConfigOptions",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "ResolvedDomainBranding",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "ResolvedHttpTransportProtocol",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "ResolvedR2Endpoint",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "SENSITIVE_HEADER_NAMES",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "STORAGE_PROTOCOLS",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -3918,12 +5299,42 @@
           "isTypeOnly": false
         },
         {
+          "name": "SecurityHeadersOptions",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "ServerAddress",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "ServerBindConfig",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "ServerProtocol",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "ServerQueryValue",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "SettledDataScope",
           "kind": "reexport",
           "isTypeOnly": false
         },
         {
           "name": "SlippageBps",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "StorageProtocol",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -3948,7 +5359,27 @@
           "isTypeOnly": false
         },
         {
+          "name": "URL_PATTERN_NO_CREDS",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "URL_PATTERN_STRICT_ORIGIN",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "UnixSec",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "UrlPartsInput",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "UrlPatternComponents",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -3973,7 +5404,22 @@
           "isTypeOnly": false
         },
         {
+          "name": "WS_PROTOCOLS",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "WebSocketProtocol",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "ansiPaint",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "applyHeaders",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -4053,6 +5499,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "assertBindHostAllowed",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "assertFantasy402LiveAllowed",
           "kind": "reexport",
           "isTypeOnly": false
@@ -4073,7 +5524,27 @@
           "isTypeOnly": false
         },
         {
+          "name": "buildBearerAuthHeaders",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildCfAccessHeaders",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildCorsHeaders",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "buildDataCompletenessAudit",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildExactQueryPattern",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -4098,6 +5569,86 @@
           "isTypeOnly": false
         },
         {
+          "name": "buildQueryParamPattern",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildR2CanonicalUrl",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildR2CanonicalUrls",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildR2CasHeaders",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildR2LocalSidecarUrl",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildR2MetadataHeaders",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildR2ObjectTarget",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildR2ObjectUrl",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildR2PublicUrl",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildR2S3EndpointUrl",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildSecurityHeaders",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildServerAddress",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildServerUrl",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildServerUrlPattern",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildUrlFromParts",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildWebSocketUrl",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "callAuditTool",
           "kind": "reexport",
           "isTypeOnly": false
@@ -4108,7 +5659,27 @@
           "isTypeOnly": false
         },
         {
+          "name": "classifyR2ObjectKey",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "computeAssetEtag",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "createR2S3Client",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "createStrictUrlPattern",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "decodeR2KeyPath",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -4119,6 +5690,21 @@
         },
         {
           "name": "diffAuditRunSummaries",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "encodeR2KeyPath",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "escapeUrlPatternText",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "extractBearerTokenFromHeaders",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -4148,12 +5734,47 @@
           "isTypeOnly": false
         },
         {
+          "name": "formatUrlHostname",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "fromR2LocalSidecarUrl",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "getDefaultPort",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "getDomainBranding",
           "kind": "reexport",
           "isTypeOnly": false
         },
         {
           "name": "getEnabledBuildFeatures",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "getProtocolSpec",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "hasCfAccessAuthHeaders",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "headersToRecord",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "inspectUrlPattern",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -4178,6 +5799,26 @@
           "isTypeOnly": false
         },
         {
+          "name": "isIpLiteralHostname",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isLoopbackHostname",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isLoopbackIpAddress",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isSecureProtocol",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "isoToUnixSec",
           "kind": "reexport",
           "isTypeOnly": false
@@ -4188,7 +5829,57 @@
           "isTypeOnly": false
         },
         {
+          "name": "joinR2Key",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "loadAuditBotStore",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "matchR2KeyGlob",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "mergeHeaders",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "normalizeAllowedOrigin",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "normalizeHostname",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "normalizeProtocol",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "normalizeR2AccountId",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "normalizeR2Bucket",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "normalizeR2Jurisdiction",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "normalizeR2ObjectKey",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -4203,7 +5894,27 @@
           "isTypeOnly": false
         },
         {
+          "name": "parseCanonicalProtocol",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseHttpProtocol",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "parseModuleImportsAndExports",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseNetworkProtocol",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parsePort",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -4213,7 +5924,47 @@
           "isTypeOnly": false
         },
         {
+          "name": "parseR2Url",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseServerAddress",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseStorageProtocol",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseUrlSearch",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "queryLookalikesTool",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "readQueryParam",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "readQueryParamAll",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "redactHeaders",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "redactR2PresignedUrl",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -4223,7 +5974,37 @@
           "isTypeOnly": false
         },
         {
+          "name": "requireProtocol",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "resolveAuditPolicy",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "resolveBunServePort",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "resolveHttpTransportProtocol",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "resolvePort",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "resolveR2ServerEndpoint",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "resolveServerBindConfig",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -4238,12 +6019,47 @@
           "isTypeOnly": false
         },
         {
+          "name": "serverAddressFromBunServer",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "shareToTopWinBps",
           "kind": "reexport",
           "isTypeOnly": false
         },
         {
+          "name": "toAsciiHostname",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
           "name": "toCanonicalStem",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "toHttpProtocol",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "toNodeHttpOptions",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "toUnicodeHostname",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "toUrlProtocol",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "toWebSocketProtocol",
           "kind": "reexport",
           "isTypeOnly": false
         },
@@ -4273,18 +6089,25 @@
         "src/bot/store",
         "src/core/build-features",
         "src/core/bun-deps-audit",
-        "src/core/dead-code-audit"
+        "src/core/dead-code-audit",
+        "src/core/http-headers",
+        "src/core/r2-url",
+        "src/core/remote-url",
+        "src/core/server-address",
+        "src/core/url-protocol"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 1,
-      "fanOut": 19,
+      "fanOut": 24,
       "brandingSymbols": [
         "AUDIT_DOMAIN_BRANDING",
         "Brand",
         "DomainBranding",
         "HexColor",
         "ResolvedDomainBranding",
+        "UrlPartsInput",
+        "buildUrlFromParts",
         "getDomainBranding"
       ],
       "bundledBytes": 0,
@@ -4388,10 +6211,10 @@
         "node:fs/promises",
         "node:path"
       ],
-      "fanIn": 2,
+      "fanIn": 1,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 7568,
+      "bundledBytes": 7663,
       "metafileStaticDeps": [
         "src/core/dead-code-audit"
       ],
@@ -4446,10 +6269,10 @@
       "externalImports": [
         "node:path"
       ],
-      "fanIn": 2,
+      "fanIn": 1,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 3361,
+      "bundledBytes": 3408,
       "metafileStaticDeps": [
         "src/core/bun-deps-audit"
       ],
@@ -4968,7 +6791,7 @@
       "path": "scripts/build-module-map.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 1487,
+      "lineCount": 1484,
       "isTest": false,
       "exportNames": [
         "ArtifactKind",
@@ -5218,6 +7041,7 @@
       "localImports": [
         "src/audit/domains",
         "src/core/artifact-provenance",
+        "src/core/coerce",
         "src/core/diff-summary"
       ],
       "dynamicLocalImports": [],
@@ -5226,7 +7050,7 @@
         "node:path"
       ],
       "fanIn": 2,
-      "fanOut": 3,
+      "fanOut": 4,
       "brandingSymbols": [
         "ArtifactKind",
         "ArtifactKindSummary",
@@ -5242,7 +7066,7 @@
       "path": "scripts/build.test.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 421,
+      "lineCount": 426,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -6787,13 +8611,13 @@
         "node:fs",
         "node:path"
       ],
-      "fanIn": 4,
+      "fanIn": 3,
       "fanOut": 1,
       "brandingSymbols": [
         "buildScaffoldBranding",
         "normalizeAccentHexInput"
       ],
-      "bundledBytes": 15372,
+      "bundledBytes": 15455,
       "metafileStaticDeps": [
         "src/audit/domain-adapters/types"
       ],
@@ -6980,21 +8804,23 @@
       "path": "scripts/publish-module-map-r2.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 27,
+      "lineCount": 109,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
       "starReExports": [],
       "localImports": [
         "scripts/pack-module-map",
-        "src/core/r2-cas-publish"
+        "src/core/http-headers",
+        "src/core/r2-cas-publish",
+        "src/core/r2-url"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 2,
+      "fanOut": 4,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -7958,7 +9784,7 @@
       "fanIn": 17,
       "fanOut": 24,
       "brandingSymbols": [],
-      "bundledBytes": 115650,
+      "bundledBytes": 115582,
       "metafileStaticDeps": [
         "src/audit/codebase-insights",
         "src/audit/domains",
@@ -8141,7 +9967,7 @@
       "fanIn": 7,
       "fanOut": 7,
       "brandingSymbols": [],
-      "bundledBytes": 96445,
+      "bundledBytes": 96589,
       "metafileStaticDeps": [
         "src/audit/ganchrow-flavors",
         "src/audit/manager-tools-supplement",
@@ -9241,12 +11067,12 @@
         "node:fs",
         "node:path"
       ],
-      "fanIn": 4,
+      "fanIn": 3,
       "fanOut": 5,
       "brandingSymbols": [
         "BrandingConstantConflict"
       ],
-      "bundledBytes": 62136,
+      "bundledBytes": 63236,
       "metafileStaticDeps": [
         "src/core/artifact-provenance",
         "src/core/bun-deps-audit",
@@ -9530,6 +11356,7 @@
         "src/audit/writer-guard",
         "src/core/coerce",
         "src/core/format-math",
+        "src/core/r2-url",
         "src/mcp/client"
       ],
       "dynamicLocalImports": [],
@@ -9537,10 +11364,10 @@
         "node:fs/promises",
         "node:path"
       ],
-      "fanIn": 17,
-      "fanOut": 9,
+      "fanIn": 18,
+      "fanOut": 10,
       "brandingSymbols": [],
-      "bundledBytes": 140980,
+      "bundledBytes": 143053,
       "metafileStaticDeps": [
         "src/audit/atomic-write",
         "src/audit/csv",
@@ -9550,6 +11377,7 @@
         "src/audit/writer-guard",
         "src/core/coerce",
         "src/core/format-math",
+        "src/core/r2-url",
         "src/mcp/client"
       ],
       "metafileDynamicDeps": []
@@ -9585,7 +11413,7 @@
       "path": "src/audit/data-completeness.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 905,
+      "lineCount": 900,
       "isTest": false,
       "exportNames": [
         "CompletenessCategory",
@@ -9680,7 +11508,7 @@
       "fanIn": 11,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 102549,
+      "bundledBytes": 103017,
       "metafileStaticDeps": [
         "src/audit/platform-rollup",
         "src/audit/upstream-contracts",
@@ -9793,7 +11621,7 @@
       "fanIn": 3,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 33652,
+      "bundledBytes": 33639,
       "metafileStaticDeps": [
         "src/audit/data-completeness",
         "src/audit/freshness",
@@ -9899,7 +11727,7 @@
       "fanIn": 3,
       "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 83180,
+      "bundledBytes": 83420,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/audit/manager-tools-contract",
@@ -11091,7 +12919,7 @@
       "fanIn": 2,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 10584,
+      "bundledBytes": 10668,
       "metafileStaticDeps": [
         "src/audit/math",
         "src/audit/scoring",
@@ -11665,7 +13493,7 @@
       "path": "src/audit/fantasy402.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1799,
+      "lineCount": 1794,
       "isTest": false,
       "exportNames": [
         "CROSS_DOMAIN_CONNECTION_COLUMNS",
@@ -11933,7 +13761,7 @@
       "fanIn": 20,
       "fanOut": 10,
       "brandingSymbols": [],
-      "bundledBytes": 151869,
+      "bundledBytes": 152773,
       "metafileStaticDeps": [
         "src/audit/atomic-write",
         "src/audit/csv",
@@ -12129,7 +13957,7 @@
       "fanIn": 2,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 24764,
+      "bundledBytes": 24876,
       "metafileStaticDeps": [
         "src/audit/linkage",
         "src/audit/math",
@@ -12376,7 +14204,7 @@
       "path": "src/audit/grounding.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 722,
+      "lineCount": 716,
       "isTest": false,
       "exportNames": [
         "AttributedSuppression",
@@ -12507,7 +14335,7 @@
       "fanIn": 11,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 59322,
+      "bundledBytes": 59040,
       "metafileStaticDeps": [
         "src/audit/source-coverage",
         "src/audit/writer-guard",
@@ -13037,10 +14865,10 @@
         "node:fs/promises",
         "node:path"
       ],
-      "fanIn": 9,
+      "fanIn": 8,
       "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 80914,
+      "bundledBytes": 80959,
       "metafileStaticDeps": [
         "src/audit/activity-log-vigs",
         "src/audit/domain-adapters/types",
@@ -13088,7 +14916,7 @@
       "path": "src/audit/lookalikes-tool.ts",
       "area": "src/audit",
       "layer": "audit-lookalikes",
-      "lineCount": 557,
+      "lineCount": 554,
       "isTest": false,
       "exportNames": [
         "AttributionFeature",
@@ -13187,7 +15015,7 @@
       "brandingSymbols": [
         "RoiConfidenceInterval"
       ],
-      "bundledBytes": 46569,
+      "bundledBytes": 46770,
       "metafileStaticDeps": [
         "src/audit/branded",
         "src/audit/lookalikes",
@@ -13254,7 +15082,7 @@
       "fanIn": 4,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 26613,
+      "bundledBytes": 26610,
       "metafileStaticDeps": [
         "src/audit/branded",
         "src/core/coerce"
@@ -14489,7 +16317,7 @@
       "fanIn": 12,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 275889,
+      "bundledBytes": 275886,
       "metafileStaticDeps": [
         "src/audit/ganchrow-flavors",
         "src/audit/gs-live-cfg",
@@ -14522,7 +16350,7 @@
       "fanIn": 1,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 8862,
+      "bundledBytes": 9592,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -14961,7 +16789,7 @@
       "fanIn": 3,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 25704,
+      "bundledBytes": 25804,
       "metafileStaticDeps": [
         "src/audit/cluster-id",
         "src/audit/math",
@@ -15223,7 +17051,7 @@
       "fanIn": 2,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 30384,
+      "bundledBytes": 30448,
       "metafileStaticDeps": [
         "src/audit/math",
         "src/core/coerce"
@@ -15550,7 +17378,7 @@
       "path": "src/audit/platform-rollup.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 397,
+      "lineCount": 392,
       "isTest": false,
       "exportNames": [
         "BuckeyePlatformRollup",
@@ -15614,7 +17442,7 @@
       "fanIn": 9,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 26592,
+      "bundledBytes": 26709,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/core/coerce"
@@ -15784,7 +17612,7 @@
       "fanIn": 2,
       "fanOut": 7,
       "brandingSymbols": [],
-      "bundledBytes": 159550,
+      "bundledBytes": 159688,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/audit/html",
@@ -16091,7 +17919,7 @@
       "fanIn": 16,
       "fanOut": 14,
       "brandingSymbols": [],
-      "bundledBytes": 321215,
+      "bundledBytes": 321203,
       "metafileStaticDeps": [
         "src/audit/activity-log-vigs",
         "src/audit/cluster-id",
@@ -16294,7 +18122,7 @@
       "fanIn": 5,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 43528,
+      "bundledBytes": 43718,
       "metafileStaticDeps": [
         "src/audit/math"
       ],
@@ -16354,10 +18182,10 @@
       "externalImports": [
         "node:path"
       ],
-      "fanIn": 4,
+      "fanIn": 3,
       "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 15267,
+      "bundledBytes": 15347,
       "metafileStaticDeps": [
         "src/audit/audit-tools",
         "src/audit/lookalikes",
@@ -16373,7 +18201,7 @@
       "path": "src/audit/profiling-data.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 969,
+      "lineCount": 964,
       "isTest": false,
       "exportNames": [
         "CachedLegsEnvelope",
@@ -16598,7 +18426,8 @@
         "src/audit/ppm",
         "src/audit/sport-league",
         "src/core/audit-paths",
-        "src/core/coerce"
+        "src/core/coerce",
+        "src/core/r2-url"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -16606,9 +18435,9 @@
         "node:path"
       ],
       "fanIn": 14,
-      "fanOut": 8,
+      "fanOut": 9,
       "brandingSymbols": [],
-      "bundledBytes": 76893,
+      "bundledBytes": 77754,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/audit/fantasy402",
@@ -16617,7 +18446,8 @@
         "src/audit/ppm",
         "src/audit/sport-league",
         "src/core/audit-paths",
-        "src/core/coerce"
+        "src/core/coerce",
+        "src/core/r2-url"
       ],
       "metafileDynamicDeps": []
     },
@@ -16626,7 +18456,7 @@
       "path": "src/audit/profiling-engine.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 1497,
+      "lineCount": 1489,
       "isTest": false,
       "exportNames": [
         "BuildProfilingDatasetInput",
@@ -16795,14 +18625,16 @@
         "src/audit/slice-analytics",
         "src/core/api-rate-limit",
         "src/core/coerce",
+        "src/core/format-math",
+        "src/core/r2-url",
         "src/mcp/client"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 7,
-      "fanOut": 12,
+      "fanOut": 14,
       "brandingSymbols": [],
-      "bundledBytes": 83787,
+      "bundledBytes": 83352,
       "metafileStaticDeps": [
         "src/audit/clv",
         "src/audit/customer-audit",
@@ -16815,6 +18647,8 @@
         "src/audit/slice-analytics",
         "src/core/api-rate-limit",
         "src/core/coerce",
+        "src/core/format-math",
+        "src/core/r2-url",
         "src/mcp/client"
       ],
       "metafileDynamicDeps": []
@@ -16892,7 +18726,7 @@
       "fanIn": 3,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 1196,
+      "bundledBytes": 1285,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -16961,7 +18795,7 @@
       "fanIn": 2,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 16350,
+      "bundledBytes": 17032,
       "metafileStaticDeps": [
         "src/audit/csv",
         "src/audit/profiling-data"
@@ -17045,7 +18879,7 @@
       "path": "src/audit/reconcile.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 283,
+      "lineCount": 255,
       "isTest": false,
       "exportNames": [
         "ReportReconciliationRow",
@@ -17071,16 +18905,18 @@
       ],
       "starReExports": [],
       "localImports": [
-        "src/audit/reconciliation-basis"
+        "src/audit/reconciliation-basis",
+        "src/core/coerce"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 3,
-      "fanOut": 1,
+      "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 17214,
+      "bundledBytes": 16334,
       "metafileStaticDeps": [
-        "src/audit/reconciliation-basis"
+        "src/audit/reconciliation-basis",
+        "src/core/coerce"
       ],
       "metafileDynamicDeps": []
     },
@@ -17089,15 +18925,19 @@
       "path": "src/audit/reconciliation-basis.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 58,
+      "lineCount": 89,
       "isTest": false,
       "exportNames": [
         "HOURLY_ROLLUP_BASES",
         "RECONCILIATION_BASES",
         "ReconciliationBasis",
+        "ReconciliationTotals",
+        "emptyReconciliationTotals",
         "hourlyRollupStart",
         "isReconcilableTicket",
         "reconciliationLegTime",
+        "reconciliationMoneyTolerance",
+        "reconciliationTotalsMatch",
         "ticketInReconciliationWindow"
       ],
       "symbols": [
@@ -17117,6 +18957,16 @@
           "isTypeOnly": true
         },
         {
+          "name": "ReconciliationTotals",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "emptyReconciliationTotals",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "hourlyRollupStart",
           "kind": "function",
           "isTypeOnly": false
@@ -17128,6 +18978,16 @@
         },
         {
           "name": "reconciliationLegTime",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "reconciliationMoneyTolerance",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "reconciliationTotalsMatch",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -17146,7 +19006,7 @@
       "brandingSymbols": [
         "hourlyRollupStart"
       ],
-      "bundledBytes": 2072,
+      "bundledBytes": 3742,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -17155,7 +19015,7 @@
       "path": "src/audit/reconciliation-diagnostics.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 249,
+      "lineCount": 225,
       "isTest": false,
       "exportNames": [
         "ReconciliationBasis",
@@ -17181,16 +19041,18 @@
       ],
       "starReExports": [],
       "localImports": [
-        "src/audit/reconciliation-basis"
+        "src/audit/reconciliation-basis",
+        "src/core/coerce"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
-      "fanOut": 1,
+      "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 14286,
+      "bundledBytes": 13488,
       "metafileStaticDeps": [
-        "src/audit/reconciliation-basis"
+        "src/audit/reconciliation-basis",
+        "src/core/coerce"
       ],
       "metafileDynamicDeps": []
     },
@@ -17288,7 +19150,7 @@
       "fanIn": 4,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 17676,
+      "bundledBytes": 17760,
       "metafileStaticDeps": [
         "src/audit/math",
         "src/audit/patterns",
@@ -17344,7 +19206,7 @@
       "fanIn": 4,
       "fanOut": 13,
       "brandingSymbols": [],
-      "bundledBytes": 99762,
+      "bundledBytes": 106522,
       "metafileStaticDeps": [
         "src/audit/atomic-write",
         "src/audit/brand-candidates",
@@ -17466,10 +19328,10 @@
         "node:fs/promises",
         "node:path"
       ],
-      "fanIn": 3,
+      "fanIn": 2,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 4336,
+      "bundledBytes": 4785,
       "metafileStaticDeps": [
         "src/core/coerce"
       ],
@@ -17533,10 +19395,10 @@
         "node:fs/promises",
         "node:path"
       ],
-      "fanIn": 8,
+      "fanIn": 7,
       "fanOut": 33,
       "brandingSymbols": [],
-      "bundledBytes": 57516,
+      "bundledBytes": 58364,
       "metafileStaticDeps": [
         "src/audit/betlog-meta",
         "src/audit/checks",
@@ -17777,7 +19639,7 @@
       "path": "src/audit/slice-analytics.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 2098,
+      "lineCount": 2090,
       "isTest": false,
       "exportNames": [
         "AggregateSlicesArgs",
@@ -17912,17 +19774,21 @@
       "starReExports": [],
       "localImports": [
         "src/audit/math",
-        "src/audit/profiling-data"
+        "src/audit/profiling-data",
+        "src/core/coerce",
+        "src/core/format-math"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 9,
-      "fanOut": 2,
+      "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 143385,
+      "bundledBytes": 142929,
       "metafileStaticDeps": [
         "src/audit/math",
-        "src/audit/profiling-data"
+        "src/audit/profiling-data",
+        "src/core/coerce",
+        "src/core/format-math"
       ],
       "metafileDynamicDeps": []
     },
@@ -18353,7 +20219,7 @@
       "fanIn": 2,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 8245,
+      "bundledBytes": 8329,
       "metafileStaticDeps": [
         "src/audit/math",
         "src/audit/scoring"
@@ -18365,7 +20231,7 @@
       "path": "src/audit/summary-reconciliation.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 282,
+      "lineCount": 254,
       "isTest": false,
       "exportNames": [
         "SummaryReconciliationRow",
@@ -18391,16 +20257,18 @@
       ],
       "starReExports": [],
       "localImports": [
-        "src/audit/reconciliation-basis"
+        "src/audit/reconciliation-basis",
+        "src/core/coerce"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 3,
-      "fanOut": 1,
+      "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 15566,
+      "bundledBytes": 14652,
       "metafileStaticDeps": [
-        "src/audit/reconciliation-basis"
+        "src/audit/reconciliation-basis",
+        "src/core/coerce"
       ],
       "metafileDynamicDeps": []
     },
@@ -19841,7 +21709,7 @@
       "path": "src/audit/winner-breakdowns.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1553,
+      "lineCount": 1541,
       "isTest": false,
       "exportNames": [
         "WINNER_BREAKDOWN_COLUMNS",
@@ -19973,7 +21841,8 @@
         "src/audit/market-registry",
         "src/audit/math",
         "src/audit/scoring",
-        "src/core/coerce"
+        "src/core/coerce",
+        "src/core/format-math"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -19981,15 +21850,16 @@
         "node:path"
       ],
       "fanIn": 6,
-      "fanOut": 5,
+      "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 127267,
+      "bundledBytes": 127423,
       "metafileStaticDeps": [
         "src/audit/csv",
         "src/audit/market-registry",
         "src/audit/math",
         "src/audit/scoring",
-        "src/core/coerce"
+        "src/core/coerce",
+        "src/core/format-math"
       ],
       "metafileDynamicDeps": []
     },
@@ -20115,7 +21985,7 @@
       "path": "src/bot/api-guard.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 290,
+      "lineCount": 282,
       "isTest": false,
       "exportNames": [
         "ApiGuardConfig",
@@ -20200,16 +22070,22 @@
         }
       ],
       "starReExports": [],
-      "localImports": [],
+      "localImports": [
+        "src/core/http-headers",
+        "src/core/server-address"
+      ],
       "dynamicLocalImports": [],
       "externalImports": [
         "node:crypto"
       ],
       "fanIn": 4,
-      "fanOut": 0,
+      "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 5900,
-      "metafileStaticDeps": [],
+      "bundledBytes": 5622,
+      "metafileStaticDeps": [
+        "src/core/http-headers",
+        "src/core/server-address"
+      ],
       "metafileDynamicDeps": []
     },
     {
@@ -20295,7 +22171,7 @@
       "path": "src/bot/audit-handlers.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 3416,
+      "lineCount": 3412,
       "isTest": false,
       "exportNames": [
         "BOT_COMMANDS",
@@ -20401,7 +22277,7 @@
       "fanIn": 18,
       "fanOut": 23,
       "brandingSymbols": [],
-      "bundledBytes": 296710,
+      "bundledBytes": 301310,
       "metafileStaticDeps": [
         "src/audit/cluster-id",
         "src/audit/domains",
@@ -20790,7 +22666,7 @@
       "path": "src/bot/bot-config-url.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 83,
+      "lineCount": 84,
       "isTest": false,
       "exportNames": [
         "MenuButtonPlan",
@@ -20834,16 +22710,18 @@
       ],
       "starReExports": [],
       "localImports": [
-        "src/core/remote-url"
+        "src/core/remote-url",
+        "src/core/url-protocol"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 4,
-      "fanOut": 1,
+      "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 160,
+      "bundledBytes": 181,
       "metafileStaticDeps": [
-        "src/core/remote-url"
+        "src/core/remote-url",
+        "src/core/url-protocol"
       ],
       "metafileDynamicDeps": []
     },
@@ -21629,7 +23507,7 @@
       "path": "src/bot/customer-audit-service.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 71,
+      "lineCount": 72,
       "isTest": false,
       "exportNames": [
         "rebuildCustomerAuditFromCache",
@@ -21658,19 +23536,21 @@
         "src/audit/customer-audit",
         "src/audit/profiling-data",
         "src/audit/profiling-engine",
-        "src/bot/store"
+        "src/bot/store",
+        "src/core/r2-url"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 2,
-      "fanOut": 4,
+      "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 1246,
+      "bundledBytes": 1273,
       "metafileStaticDeps": [
         "src/audit/customer-audit",
         "src/audit/profiling-data",
         "src/audit/profiling-engine",
-        "src/bot/store"
+        "src/bot/store",
+        "src/core/r2-url"
       ],
       "metafileDynamicDeps": []
     },
@@ -21916,7 +23796,7 @@
       "path": "src/bot/format-customer-audit.ts",
       "area": "src/bot",
       "layer": "bot-formatters",
-      "lineCount": 583,
+      "lineCount": 579,
       "isTest": false,
       "exportNames": [
         "handleCustomersCommand"
@@ -21941,7 +23821,7 @@
       "fanIn": 3,
       "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 50162,
+      "bundledBytes": 49998,
       "metafileStaticDeps": [
         "src/audit/customer-audit",
         "src/audit/domains",
@@ -21956,7 +23836,7 @@
       "path": "src/bot/format-fantasy402.ts",
       "area": "src/bot",
       "layer": "bot-formatters",
-      "lineCount": 622,
+      "lineCount": 618,
       "isTest": false,
       "exportNames": [
         "formatCrossDomainOverview",
@@ -21999,7 +23879,7 @@
       "fanIn": 3,
       "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 55602,
+      "bundledBytes": 55430,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/audit/fantasy402-manual",
@@ -22297,7 +24177,7 @@
       "path": "src/bot/format-profiling.ts",
       "area": "src/bot",
       "layer": "bot-formatters",
-      "lineCount": 994,
+      "lineCount": 989,
       "isTest": false,
       "exportNames": [
         "handleLookalikesCommand",
@@ -22335,7 +24215,7 @@
       "fanIn": 1,
       "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 71262,
+      "bundledBytes": 71694,
       "metafileStaticDeps": [
         "src/audit/lookalikes",
         "src/audit/profiling-engine",
@@ -22571,7 +24451,7 @@
       "fanIn": 8,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 45888,
+      "bundledBytes": 45884,
       "metafileStaticDeps": [
         "src/audit/cluster-id",
         "src/audit/domains",
@@ -24184,7 +26064,7 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 3790,
+      "lineCount": 3761,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
@@ -24274,7 +26154,7 @@
         },
         {
           "name": "resolveBunServePort",
-          "kind": "function",
+          "kind": "reexport",
           "isTypeOnly": false
         },
         {
@@ -24330,8 +26210,11 @@
         "src/core/coerce",
         "src/core/cookie-jar",
         "src/core/env-aliases",
+        "src/core/http-headers",
         "src/core/route-contracts",
         "src/core/runtime-telemetry",
+        "src/core/server-address",
+        "src/core/url-protocol",
         "src/mcp/client",
         "src/mcp/cloudflare-audit",
         "src/mcp/registry",
@@ -24347,11 +26230,11 @@
         "node:zlib"
       ],
       "fanIn": 27,
-      "fanOut": 37,
+      "fanOut": 40,
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 128791,
+      "bundledBytes": 128112,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
@@ -24383,8 +26266,11 @@
         "src/core/coerce",
         "src/core/cookie-jar",
         "src/core/env-aliases",
+        "src/core/http-headers",
         "src/core/route-contracts",
         "src/core/runtime-telemetry",
+        "src/core/server-address",
+        "src/core/url-protocol",
         "src/mcp/client",
         "src/mcp/cloudflare-audit",
         "src/mcp/registry",
@@ -24432,7 +26318,7 @@
       "path": "src/cli/data.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 1113,
+      "lineCount": 1133,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -24459,7 +26345,7 @@
       "path": "src/cli/data.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 1559,
+      "lineCount": 1621,
       "isTest": false,
       "exportNames": [
         "CliPaths",
@@ -24638,7 +26524,8 @@
         "src/audit/source-coverage",
         "src/core/api-rate-limit",
         "src/core/audit-paths",
-        "src/core/env-aliases"
+        "src/core/env-aliases",
+        "src/core/r2-url"
       ],
       "dynamicLocalImports": [
         "src/audit/customer-audit",
@@ -24653,7 +26540,7 @@
         "node:path"
       ],
       "fanIn": 3,
-      "fanOut": 10,
+      "fanOut": 11,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -24812,14 +26699,15 @@
       "path": "src/core/artifact-provenance.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 87,
+      "lineCount": 175,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
       "starReExports": [],
       "localImports": [
         "src/core/artifact-provenance",
-        "src/core/r2-cas-publish"
+        "src/core/r2-cas-publish",
+        "src/core/remote-url"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -24829,7 +26717,7 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 2,
+      "fanOut": 3,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -24908,12 +26796,13 @@
       "path": "src/core/audit-paths.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 145,
+      "lineCount": 314,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
       "starReExports": [],
       "localImports": [
+        "src/audit/customer-audit",
         "src/core/audit-paths"
       ],
       "dynamicLocalImports": [],
@@ -24924,7 +26813,7 @@
         "node:path"
       ],
       "fanIn": 0,
-      "fanOut": 1,
+      "fanOut": 2,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -25051,7 +26940,7 @@
       "brandingSymbols": [
         "CANONICAL_BRAND_REL"
       ],
-      "bundledBytes": 14880,
+      "bundledBytes": 14832,
       "metafileStaticDeps": [
         "src/core/env-aliases"
       ],
@@ -25221,7 +27110,7 @@
       "path": "src/core/bun-deps-audit.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 2322,
+      "lineCount": 2318,
       "isTest": false,
       "exportNames": [
         "BUN_NATIVE_REPLACEABLE_DEPS",
@@ -25444,7 +27333,7 @@
       "fanIn": 4,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 202777,
+      "bundledBytes": 202628,
       "metafileStaticDeps": [
         "src/core/artifact-provenance",
         "src/core/coerce"
@@ -25506,18 +27395,34 @@
       "path": "src/core/coerce.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 51,
+      "lineCount": 90,
       "isTest": false,
       "exportNames": [
+        "coercePrimitiveText",
         "coerceText",
+        "coerceTrimmedText",
         "escapeHtmlBasic",
         "escapeHtmlFull",
+        "escapeTrimmedHtml",
+        "isHttpsUrl",
         "isPlainRecord",
-        "toFiniteNumber"
+        "readFiniteNumber",
+        "toFiniteNumber",
+        "toPosixPath"
       ],
       "symbols": [
         {
+          "name": "coercePrimitiveText",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "coerceText",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "coerceTrimmedText",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -25532,12 +27437,32 @@
           "isTypeOnly": false
         },
         {
+          "name": "escapeTrimmedHtml",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isHttpsUrl",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "isPlainRecord",
           "kind": "function",
           "isTypeOnly": false
         },
         {
+          "name": "readFiniteNumber",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "toFiniteNumber",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "toPosixPath",
           "kind": "function",
           "isTypeOnly": false
         }
@@ -25546,10 +27471,10 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 58,
+      "fanIn": 64,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 2664,
+      "bundledBytes": 5118,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -25989,7 +27914,7 @@
       "path": "src/core/dead-code-audit.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 1701,
+      "lineCount": 1699,
       "isTest": false,
       "exportNames": [
         "DEFAULT_DEADCODE_BASELINE_REL_PATH",
@@ -26154,17 +28079,21 @@
       "starReExports": [
         "..."
       ],
-      "localImports": [],
+      "localImports": [
+        "src/core/coerce"
+      ],
       "dynamicLocalImports": [],
       "externalImports": [
         "node:fs/promises",
         "node:path"
       ],
       "fanIn": 3,
-      "fanOut": 0,
+      "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 43260,
-      "metafileStaticDeps": [],
+      "bundledBytes": 43532,
+      "metafileStaticDeps": [
+        "src/core/coerce"
+      ],
       "metafileDynamicDeps": []
     },
     {
@@ -26260,10 +28189,10 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 4,
+      "fanIn": 3,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 10305,
+      "bundledBytes": 11190,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -26329,7 +28258,7 @@
       "fanIn": 2,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 13376,
+      "bundledBytes": 13404,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -26523,7 +28452,7 @@
       "path": "src/core/format-math.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 100,
+      "lineCount": 105,
       "isTest": false,
       "exportNames": [
         "MoneyFormatOptions",
@@ -26532,7 +28461,8 @@
         "formatMoney",
         "formatPct",
         "formatSignedMoney",
-        "median"
+        "median",
+        "round4"
       ],
       "symbols": [
         {
@@ -26569,16 +28499,175 @@
           "name": "median",
           "kind": "function",
           "isTypeOnly": false
+        },
+        {
+          "name": "round4",
+          "kind": "function",
+          "isTypeOnly": false
         }
       ],
       "starReExports": [],
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 20,
+      "fanIn": 23,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 6129,
+      "bundledBytes": 6306,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/http-headers.test",
+      "path": "src/core/http-headers.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 133,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/core/http-headers"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/http-headers",
+      "path": "src/core/http-headers.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 248,
+      "isTest": false,
+      "exportNames": [
+        "BASE_SECURITY_HEADERS",
+        "CorsHeadersOptions",
+        "HttpHeadersInit",
+        "R2CasHeadersOptions",
+        "SENSITIVE_HEADER_NAMES",
+        "SecurityHeadersOptions",
+        "applyHeaders",
+        "buildBearerAuthHeaders",
+        "buildCfAccessHeaders",
+        "buildCorsHeaders",
+        "buildR2CasHeaders",
+        "buildR2MetadataHeaders",
+        "buildSecurityHeaders",
+        "extractBearerTokenFromHeaders",
+        "hasCfAccessAuthHeaders",
+        "headersToRecord",
+        "mergeHeaders",
+        "redactHeaders"
+      ],
+      "symbols": [
+        {
+          "name": "BASE_SECURITY_HEADERS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "CorsHeadersOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "HttpHeadersInit",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "R2CasHeadersOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "SENSITIVE_HEADER_NAMES",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "SecurityHeadersOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "applyHeaders",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildBearerAuthHeaders",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildCfAccessHeaders",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildCorsHeaders",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildR2CasHeaders",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildR2MetadataHeaders",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildSecurityHeaders",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "extractBearerTokenFromHeaders",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "hasCfAccessAuthHeaders",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "headersToRecord",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "mergeHeaders",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "redactHeaders",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 8,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 6501,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -26775,7 +28864,7 @@
         "MonotonicTimerStart",
         "startMonotonicTimer"
       ],
-      "bundledBytes": 851,
+      "bundledBytes": 920,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -26784,7 +28873,7 @@
       "path": "src/core/r2-cas-publish.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 114,
+      "lineCount": 163,
       "isTest": false,
       "exportNames": [
         "CasHeaderOptions",
@@ -26796,7 +28885,7 @@
       "symbols": [
         {
           "name": "CasHeaderOptions",
-          "kind": "interface",
+          "kind": "type",
           "isTypeOnly": true
         },
         {
@@ -26823,11 +28912,38 @@
       "starReExports": [],
       "localImports": [
         "src/core/api-rate-limit",
-        "src/core/remote-url"
+        "src/core/http-headers",
+        "src/core/r2-url"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 3,
+      "fanOut": 3,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/r2-url.test",
+      "path": "src/core/r2-url.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 376,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/core/r2-url",
+        "src/core/server-address"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:path"
+      ],
+      "fanIn": 0,
       "fanOut": 2,
       "brandingSymbols": [],
       "bundledBytes": 0,
@@ -26835,11 +28951,333 @@
       "metafileDynamicDeps": []
     },
     {
+      "id": "src/core/r2-url",
+      "path": "src/core/r2-url.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 1186,
+      "isTest": false,
+      "exportNames": [
+        "ClassifiedR2ObjectKey",
+        "CreateR2S3ClientOptions",
+        "DEFAULT_R2_OPS_BUCKET",
+        "DEFAULT_R2_SANITIZED_BUCKET",
+        "ParsedR2Url",
+        "ParsedR2UrlSearch",
+        "R2CanonicalUrls",
+        "R2ConfigSource",
+        "R2EnvLike",
+        "R2Jurisdiction",
+        "R2ObjectKeyKind",
+        "R2ObjectTarget",
+        "R2S3ClientBundle",
+        "R2ServerEndpoint",
+        "R2SidecarFeedSpec",
+        "R2SignedGetOptions",
+        "R2SignedPutOptions",
+        "R2SignedRequest",
+        "R2UrlStyle",
+        "R2_CORE_OPS_FEEDS",
+        "R2_JURISDICTIONS",
+        "R2_SEARCH_PATTERNS",
+        "R2_SIDECAR_FEEDS",
+        "R2_SIGV4_SENSITIVE_PARAMS",
+        "R2_URL_PATTERNS",
+        "ResolveR2EndpointConfigOptions",
+        "ResolvedR2Endpoint",
+        "buildR2CanonicalUrl",
+        "buildR2CanonicalUrls",
+        "buildR2LocalSidecarUrl",
+        "buildR2ObjectTarget",
+        "buildR2ObjectUrl",
+        "buildR2PublicUrl",
+        "buildR2S3EndpointUrl",
+        "classifyR2ObjectKey",
+        "createR2S3Client",
+        "decodeR2KeyPath",
+        "encodeR2KeyPath",
+        "fromR2LocalSidecarUrl",
+        "joinR2Key",
+        "matchR2KeyGlob",
+        "normalizeR2AccountId",
+        "normalizeR2Bucket",
+        "normalizeR2Jurisdiction",
+        "normalizeR2ObjectKey",
+        "parseR2Url",
+        "redactR2PresignedUrl",
+        "resolveR2ServerEndpoint"
+      ],
+      "symbols": [
+        {
+          "name": "ClassifiedR2ObjectKey",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "CreateR2S3ClientOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "DEFAULT_R2_OPS_BUCKET",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "DEFAULT_R2_SANITIZED_BUCKET",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "ParsedR2Url",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ParsedR2UrlSearch",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "R2CanonicalUrls",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "R2ConfigSource",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "R2EnvLike",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "R2Jurisdiction",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "R2ObjectKeyKind",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "R2ObjectTarget",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "R2S3ClientBundle",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "R2ServerEndpoint",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "R2SidecarFeedSpec",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "R2SignedGetOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "R2SignedPutOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "R2SignedRequest",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "R2UrlStyle",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "R2_CORE_OPS_FEEDS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2_JURISDICTIONS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2_SEARCH_PATTERNS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2_SIDECAR_FEEDS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2_SIGV4_SENSITIVE_PARAMS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "R2_URL_PATTERNS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "ResolveR2EndpointConfigOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ResolvedR2Endpoint",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "buildR2CanonicalUrl",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildR2CanonicalUrls",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildR2LocalSidecarUrl",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildR2ObjectTarget",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildR2ObjectUrl",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildR2PublicUrl",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildR2S3EndpointUrl",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "classifyR2ObjectKey",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "createR2S3Client",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "decodeR2KeyPath",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "encodeR2KeyPath",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "fromR2LocalSidecarUrl",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "joinR2Key",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "matchR2KeyGlob",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "normalizeR2AccountId",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "normalizeR2Bucket",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "normalizeR2Jurisdiction",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "normalizeR2ObjectKey",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseR2Url",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "redactR2PresignedUrl",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "resolveR2ServerEndpoint",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/core/http-headers",
+        "src/core/remote-url",
+        "src/core/server-address",
+        "src/core/url-protocol"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:path"
+      ],
+      "fanIn": 11,
+      "fanOut": 4,
+      "brandingSymbols": [],
+      "bundledBytes": 15951,
+      "metafileStaticDeps": [
+        "src/core/http-headers",
+        "src/core/remote-url",
+        "src/core/server-address",
+        "src/core/url-protocol"
+      ],
+      "metafileDynamicDeps": []
+    },
+    {
       "id": "src/core/remote-url.test",
       "path": "src/core/remote-url.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 187,
+      "lineCount": 308,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -26863,7 +29301,7 @@
       "path": "src/core/remote-url.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 405,
+      "lineCount": 701,
       "isTest": false,
       "exportNames": [
         "ClassifiedRemoteUrl",
@@ -26872,12 +29310,25 @@
         "RemoteEndpointKind",
         "RemoteTlsOptions",
         "RequireRemoteHttpUrlOptions",
+        "URL_PATTERN_NO_CREDS",
+        "URL_PATTERN_STRICT_ORIGIN",
+        "UrlPartsInput",
+        "UrlPatternComponents",
+        "buildExactQueryPattern",
+        "buildQueryParamPattern",
         "buildQueryParams",
         "buildRemoteTlsFetchOptions",
+        "buildUrlFromParts",
         "canParseRemoteUrl",
         "classifyRemoteUrl",
+        "createStrictUrlPattern",
+        "escapeUrlPatternText",
+        "inspectUrlPattern",
         "isCloudflareAccessRedirectUrl",
         "parseRemoteUrl",
+        "parseUrlSearch",
+        "readQueryParam",
+        "readQueryParamAll",
         "readTlsServerName",
         "redactUrlQueryParams",
         "requireRemoteHttpUrl",
@@ -26917,12 +29368,47 @@
           "isTypeOnly": true
         },
         {
+          "name": "URL_PATTERN_NO_CREDS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "URL_PATTERN_STRICT_ORIGIN",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "UrlPartsInput",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "UrlPatternComponents",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "buildExactQueryPattern",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildQueryParamPattern",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "buildQueryParams",
           "kind": "function",
           "isTypeOnly": false
         },
         {
           "name": "buildRemoteTlsFetchOptions",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildUrlFromParts",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -26937,12 +29423,42 @@
           "isTypeOnly": false
         },
         {
+          "name": "createStrictUrlPattern",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "escapeUrlPatternText",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "inspectUrlPattern",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "isCloudflareAccessRedirectUrl",
           "kind": "function",
           "isTypeOnly": false
         },
         {
           "name": "parseRemoteUrl",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseUrlSearch",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "readQueryParam",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "readQueryParamAll",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -26978,16 +29494,23 @@
         }
       ],
       "starReExports": [],
-      "localImports": [],
+      "localImports": [
+        "src/core/url-protocol"
+      ],
       "dynamicLocalImports": [],
       "externalImports": [
         "node:net"
       ],
-      "fanIn": 15,
-      "fanOut": 0,
-      "brandingSymbols": [],
-      "bundledBytes": 15213,
-      "metafileStaticDeps": [],
+      "fanIn": 18,
+      "fanOut": 1,
+      "brandingSymbols": [
+        "UrlPartsInput",
+        "buildUrlFromParts"
+      ],
+      "bundledBytes": 23520,
+      "metafileStaticDeps": [
+        "src/core/url-protocol"
+      ],
       "metafileDynamicDeps": []
     },
     {
@@ -27019,7 +29542,7 @@
       "path": "src/core/route-contracts.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 282,
+      "lineCount": 296,
       "isTest": false,
       "exportNames": [
         "BrandImageExt",
@@ -27122,18 +29645,22 @@
         }
       ],
       "starReExports": [],
-      "localImports": [],
+      "localImports": [
+        "src/core/server-address"
+      ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 8,
-      "fanOut": 0,
+      "fanIn": 9,
+      "fanOut": 1,
       "brandingSymbols": [
         "BrandImageExt",
         "isBrandIconPath",
         "isBrandShowcasePath"
       ],
-      "bundledBytes": 14952,
-      "metafileStaticDeps": [],
+      "bundledBytes": 15357,
+      "metafileStaticDeps": [
+        "src/core/server-address"
+      ],
       "metafileDynamicDeps": []
     },
     {
@@ -27171,12 +29698,215 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
+      "fanIn": 8,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 3060,
+      "metafileStaticDeps": [
+        "src/core/diagnostics-telemetry"
+      ],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/server-address.test",
+      "path": "src/core/server-address.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 193,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/core/server-address"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/server-address",
+      "path": "src/core/server-address.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 411,
+      "isTest": false,
+      "exportNames": [
+        "DEFAULT_PORTS",
+        "ServerAddress",
+        "ServerBindConfig",
+        "ServerProtocol",
+        "ServerQueryValue",
+        "assertBindHostAllowed",
+        "buildServerAddress",
+        "buildServerUrl",
+        "buildServerUrlPattern",
+        "buildWebSocketUrl",
+        "formatUrlHostname",
+        "isIpLiteralHostname",
+        "isLoopbackHostname",
+        "isLoopbackIpAddress",
+        "normalizeAllowedOrigin",
+        "normalizeHostname",
+        "parsePort",
+        "parseServerAddress",
+        "resolveBunServePort",
+        "resolvePort",
+        "resolveServerBindConfig",
+        "serverAddressFromBunServer",
+        "toAsciiHostname",
+        "toNodeHttpOptions",
+        "toUnicodeHostname"
+      ],
+      "symbols": [
+        {
+          "name": "DEFAULT_PORTS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "ServerAddress",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ServerBindConfig",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ServerProtocol",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ServerQueryValue",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "assertBindHostAllowed",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildServerAddress",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildServerUrl",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildServerUrlPattern",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildWebSocketUrl",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "formatUrlHostname",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isIpLiteralHostname",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isLoopbackHostname",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isLoopbackIpAddress",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "normalizeAllowedOrigin",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "normalizeHostname",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parsePort",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseServerAddress",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "resolveBunServePort",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "resolvePort",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "resolveServerBindConfig",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "serverAddressFromBunServer",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "toAsciiHostname",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "toNodeHttpOptions",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "toUnicodeHostname",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [
+        "src/core/url-protocol"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "node:net",
+        "node:url"
+      ],
       "fanIn": 9,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 2259,
+      "bundledBytes": 17454,
       "metafileStaticDeps": [
-        "src/core/diagnostics-telemetry"
+        "src/core/url-protocol"
       ],
       "metafileDynamicDeps": []
     },
@@ -27203,6 +29933,267 @@
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/url-pattern-contracts.test",
+      "path": "src/core/url-pattern-contracts.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 369,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/core/r2-url",
+        "src/core/remote-url",
+        "src/core/route-contracts",
+        "src/core/server-address"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:path",
+        "node:url"
+      ],
+      "fanIn": 0,
+      "fanOut": 4,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/url-protocol.test",
+      "path": "src/core/url-protocol.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 124,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/core/url-protocol"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/url-protocol",
+      "path": "src/core/url-protocol.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 247,
+      "isTest": false,
+      "exportNames": [
+        "CANONICAL_PROTOCOLS",
+        "CanonicalProtocol",
+        "HTTP_PROTOCOLS",
+        "HTTP_TRANSPORT_VERSIONS",
+        "HttpProtocol",
+        "HttpTransportVersion",
+        "LOCAL_PROTOCOLS",
+        "LocalProtocol",
+        "NETWORK_PROTOCOLS",
+        "NetworkProtocol",
+        "PROTOCOL_SPECS",
+        "ProtocolFamily",
+        "ProtocolSpec",
+        "ResolvedHttpTransportProtocol",
+        "STORAGE_PROTOCOLS",
+        "StorageProtocol",
+        "WS_PROTOCOLS",
+        "WebSocketProtocol",
+        "getDefaultPort",
+        "getProtocolSpec",
+        "isSecureProtocol",
+        "normalizeProtocol",
+        "parseCanonicalProtocol",
+        "parseHttpProtocol",
+        "parseNetworkProtocol",
+        "parseStorageProtocol",
+        "requireProtocol",
+        "resolveHttpTransportProtocol",
+        "toHttpProtocol",
+        "toUrlProtocol",
+        "toWebSocketProtocol"
+      ],
+      "symbols": [
+        {
+          "name": "CANONICAL_PROTOCOLS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "CanonicalProtocol",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "HTTP_PROTOCOLS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "HTTP_TRANSPORT_VERSIONS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "HttpProtocol",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "HttpTransportVersion",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "LOCAL_PROTOCOLS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "LocalProtocol",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "NETWORK_PROTOCOLS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "NetworkProtocol",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "PROTOCOL_SPECS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "ProtocolFamily",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ProtocolSpec",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ResolvedHttpTransportProtocol",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "STORAGE_PROTOCOLS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "StorageProtocol",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "WS_PROTOCOLS",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "WebSocketProtocol",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "getDefaultPort",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "getProtocolSpec",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isSecureProtocol",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "normalizeProtocol",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseCanonicalProtocol",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseHttpProtocol",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseNetworkProtocol",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseStorageProtocol",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "requireProtocol",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "resolveHttpTransportProtocol",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "toHttpProtocol",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "toUrlProtocol",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "toWebSocketProtocol",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 7,
+      "fanOut": 0,
+      "brandingSymbols": [],
+      "bundledBytes": 10995,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -27353,7 +30344,7 @@
       "brandingSymbols": [
         "startAuditMcpStdioServer"
       ],
-      "bundledBytes": 17038,
+      "bundledBytes": 17466,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/customer-audit",
@@ -27445,10 +30436,10 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 5,
+      "fanIn": 4,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 19189,
+      "bundledBytes": 19247,
       "metafileStaticDeps": [
         "src/mcp/client",
         "src/mcp/cloudflare-audit",
@@ -27794,7 +30785,7 @@
       "path": "src/mcp/cloudflare-audit.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1162,
+      "lineCount": 1150,
       "isTest": false,
       "exportNames": [
         "AnalyzeConnectionsInput",
@@ -27955,6 +30946,7 @@
         "src/audit/fantasy402",
         "src/core/api-rate-limit",
         "src/core/coerce",
+        "src/core/r2-url",
         "src/core/remote-url",
         "src/mcp/client",
         "src/mcp/registry",
@@ -27967,13 +30959,14 @@
         "node:path"
       ],
       "fanIn": 7,
-      "fanOut": 7,
+      "fanOut": 8,
       "brandingSymbols": [],
-      "bundledBytes": 108204,
+      "bundledBytes": 108201,
       "metafileStaticDeps": [
         "src/audit/fantasy402",
         "src/core/api-rate-limit",
         "src/core/coerce",
+        "src/core/r2-url",
         "src/core/remote-url",
         "src/mcp/client",
         "src/mcp/registry",
@@ -28134,7 +31127,7 @@
       "fanIn": 2,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 29431,
+      "bundledBytes": 30594,
       "metafileStaticDeps": [
         "src/core/coerce",
         "src/core/monotonic-timer",
@@ -28356,7 +31349,7 @@
       "fanIn": 8,
       "fanOut": 10,
       "brandingSymbols": [],
-      "bundledBytes": 134904,
+      "bundledBytes": 134901,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/audit/ganchrow-flavors",
@@ -28514,7 +31507,7 @@
       "path": "src/mcp/remote-http-server.test.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 579,
+      "lineCount": 601,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -28538,7 +31531,7 @@
       "path": "src/mcp/remote-http-server.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 772,
+      "lineCount": 751,
       "isTest": false,
       "exportNames": [
         "DEFAULT_REMOTE_MCP_HOST",
@@ -28640,7 +31633,7 @@
         },
         {
           "name": "isLoopbackHostname",
-          "kind": "function",
+          "kind": "reexport",
           "isTypeOnly": false
         },
         {
@@ -28668,6 +31661,8 @@
       "localImports": [
         "src/audit/audit-tool-definitions",
         "src/bot/miniapp-api-key",
+        "src/core/http-headers",
+        "src/core/server-address",
         "src/mcp/audit-server"
       ],
       "dynamicLocalImports": [],
@@ -28675,7 +31670,7 @@
         "node:path"
       ],
       "fanIn": 2,
-      "fanOut": 3,
+      "fanOut": 5,
       "brandingSymbols": [
         "startAuditMcpHttpServer"
       ],
@@ -29431,7 +32426,7 @@
       "fanIn": 1,
       "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 19938,
+      "bundledBytes": 19887,
       "metafileStaticDeps": [
         "src/audit/customer-audit",
         "src/audit/policy",
@@ -29672,7 +32667,7 @@
       "fanIn": 2,
       "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 51456,
+      "bundledBytes": 51352,
       "metafileStaticDeps": [
         "src/audit/freshness",
         "src/audit/linkage",
@@ -29738,7 +32733,7 @@
       "fanIn": 1,
       "fanOut": 10,
       "brandingSymbols": [],
-      "bundledBytes": 28962,
+      "bundledBytes": 28945,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/customer-audit",
@@ -29950,7 +32945,7 @@
       "fanIn": 11,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 16683,
+      "bundledBytes": 16674,
       "metafileStaticDeps": [
         "src/audit/policy",
         "src/tools/types"
@@ -30096,7 +33091,7 @@
       "fanIn": 2,
       "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 87117,
+      "bundledBytes": 86850,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/domains",
@@ -30157,7 +33152,7 @@
       "fanIn": 3,
       "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 16629,
+      "bundledBytes": 16576,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/core/coerce",
@@ -31150,6 +34145,10 @@
       "to": "src/core/format-math.ts"
     },
     {
+      "from": "src/core/http-headers.ts",
+      "to": "src/core/http-headers.ts"
+    },
+    {
       "from": "src/core/image-webp.ts",
       "to": "src/core/image-webp.ts"
     },
@@ -31162,6 +34161,10 @@
       "to": "src/core/r2-cas-publish.ts"
     },
     {
+      "from": "src/core/r2-url.ts",
+      "to": "src/core/r2-url.ts"
+    },
+    {
       "from": "src/core/remote-url.ts",
       "to": "src/core/remote-url.ts"
     },
@@ -31172,6 +34175,14 @@
     {
       "from": "src/core/runtime-telemetry.ts",
       "to": "src/core/runtime-telemetry.ts"
+    },
+    {
+      "from": "src/core/server-address.ts",
+      "to": "src/core/server-address.ts"
+    },
+    {
+      "from": "src/core/url-protocol.ts",
+      "to": "src/core/url-protocol.ts"
     },
     {
       "from": "src/mcp/__fixtures__/mcp-stdio-fixture.ts",

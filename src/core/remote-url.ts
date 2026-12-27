@@ -7,76 +7,126 @@
  */
 import { isIP } from 'node:net';
 
+import { isSecureProtocol, normalizeProtocol, parseHttpProtocol } from './url-protocol.ts';
+
+/** Pins empty `username` and `password` so `URLPattern` never defaults them to `"*"`. */
+export const URL_PATTERN_NO_CREDS = {
+  username: '',
+  password: '',
+} as const;
+
+/** Pins empty `username`, `password`, and `port` for fixed-origin HTTPS `URLPattern` entries. */
+export const URL_PATTERN_STRICT_ORIGIN = {
+  username: '',
+  password: '',
+  port: '',
+} as const;
+
 export const REMOTE_URL_PATTERNS = {
   telegramBotApi: new URLPattern({
     protocol: 'https',
+    ...URL_PATTERN_STRICT_ORIGIN,
     hostname: 'api.telegram.org',
     pathname: '/bot:token/:method',
   }),
   fantasy402Bridge: new URLPattern({
     protocol: 'https',
+    ...URL_PATTERN_NO_CREDS,
     pathname: '/api/:endpoint(live-wagers|live-bets|kpis)',
   }),
   fantasy402BridgeV1: new URLPattern({
     protocol: 'https',
+    ...URL_PATTERN_NO_CREDS,
     pathname: '/api/v1/:endpoint(live-wagers|live-bets|kpis)',
   }),
   managerToolsApi: new URLPattern({
     protocol: 'https',
+    ...URL_PATTERN_STRICT_ORIGIN,
     hostname: ':sub(plive|ppm).sportswidgets.pro',
     pathname: '/api/v3/manager-tools/*',
   }),
   managerToolsApp: new URLPattern({
     protocol: 'https',
+    ...URL_PATTERN_STRICT_ORIGIN,
     hostname: ':sub(plive|ppm).sportswidgets.pro',
     pathname: '/manager-tools/*',
   }),
   bookdeskOpsMcp: new URLPattern({
     protocol: 'https',
+    ...URL_PATTERN_STRICT_ORIGIN,
     hostname: ':sub(mcp|mcp-portal).bookdeskops.com',
     pathname: '/mcp',
   }),
   bookdeskOpsRoot: new URLPattern({
     protocol: 'https',
+    ...URL_PATTERN_STRICT_ORIGIN,
     hostname: 'bookdeskops.com',
     pathname: '/*',
   }),
   bookdeskOpsSub: new URLPattern({
     protocol: 'https',
+    ...URL_PATTERN_STRICT_ORIGIN,
     hostname: ':sub.bookdeskops.com',
     pathname: '/*',
   }),
   cloudflareApi: new URLPattern({
     protocol: 'https',
+    ...URL_PATTERN_STRICT_ORIGIN,
     hostname: 'api.cloudflare.com',
     pathname: '/client/v4/*',
   }),
   cloudflareMcp: new URLPattern({
     protocol: 'https',
+    ...URL_PATTERN_STRICT_ORIGIN,
     hostname: '{docs.}?mcp.cloudflare.com',
     pathname: '/mcp',
   }),
   deepwikiMcp: new URLPattern({
     protocol: 'https',
+    ...URL_PATTERN_STRICT_ORIGIN,
     hostname: 'mcp.deepwiki.com',
     pathname: '/mcp',
   }),
   githubCopilotMcp: new URLPattern({
     protocol: 'https',
+    ...URL_PATTERN_STRICT_ORIGIN,
     hostname: 'api.githubcopilot.com',
     pathname: '/mcp{/}?',
   }),
   r2S3Endpoint: new URLPattern({
     protocol: 'https',
-    hostname: ':account.r2.cloudflarestorage.com',
-    pathname: '/*',
+    ...URL_PATTERN_STRICT_ORIGIN,
+    hostname: ':account.{:jurisdiction(eu|fedramp).}?r2.cloudflarestorage.com',
+    pathname: '/:bucket?{/:key(.*)}?',
+  }),
+  r2S3VirtualHosted: new URLPattern({
+    protocol: 'https',
+    ...URL_PATTERN_STRICT_ORIGIN,
+    hostname: ':bucket.:account.{:jurisdiction(eu|fedramp).}?r2.cloudflarestorage.com',
+    pathname: '/:key(.*)',
+  }),
+  r2PublicDev: new URLPattern({
+    protocol: 'https',
+    ...URL_PATTERN_STRICT_ORIGIN,
+    hostname: ':subdomain.r2.dev',
+    pathname: '/:key(.*)',
+  }),
+  r2CanonicalUri: new URLPattern({
+    protocol: ':scheme(r2|s3)',
+    ...URL_PATTERN_STRICT_ORIGIN,
+    hostname: ':bucket',
+    pathname: '{/:key(.*)}?',
+    search: '',
+    hash: '',
   }),
   cloudflareAccessRedirect: new URLPattern({
     protocol: 'https',
+    ...URL_PATTERN_STRICT_ORIGIN,
     hostname: ':team.cloudflareaccess.com',
     pathname: '/*',
   }),
   cloudflareAccessPath: new URLPattern({
+    ...URL_PATTERN_NO_CREDS,
     pathname: '/cdn-cgi/access/*',
   }),
 } as const;
@@ -92,6 +142,8 @@ export type RemoteEndpointKind =
   | 'deepwiki_mcp'
   | 'github_copilot_mcp'
   | 'r2_s3'
+  | 'r2_public'
+  | 'r2_uri'
   | 'cloudflare_access'
   | 'other';
 
@@ -131,6 +183,40 @@ export function canParseRemoteUrl(raw: string, base?: string): boolean {
 /** Valid scalar values accepted by the URL query helpers (null/undefined delete/skip). */
 export type QueryParamValue = string | number | boolean | null | undefined;
 
+export interface UrlPartsInput {
+  readonly protocol: string;
+  readonly hostname: string;
+  readonly port?: number | string | null;
+  readonly pathname?: string;
+  readonly query?: Readonly<Record<string, QueryParamValue>>;
+  readonly hash?: string;
+}
+
+/** Builds a `URL` cleanly from separate protocol, hostname, port, pathname, query, and hash fields. */
+export function buildUrlFromParts(parts: UrlPartsInput): URL {
+  const rawProto = normalizeProtocol(parts.protocol);
+  const rawHost = parts.hostname.trim().toLowerCase();
+  if (!rawHost) throw new TypeError('URL hostname must be non-empty');
+  const strippedHost = rawHost.replace(/^\[|\]$/g, '');
+  const urlHost = isIP(strippedHost) === 6 ? `[${strippedHost}]` : strippedHost;
+  const url = new URL(`${rawProto}://${urlHost}`);
+  if (parts.port !== undefined && parts.port !== null && parts.port !== '') {
+    const portStr = String(parts.port).trim();
+    if (portStr) url.port = portStr;
+  }
+  if (parts.pathname !== undefined && parts.pathname !== '') {
+    url.pathname = parts.pathname.startsWith('/') ? parts.pathname : `/${parts.pathname}`;
+  }
+  if (parts.query) {
+    const search = buildQueryParams(parts.query).toString();
+    if (search) url.search = `?${search}`;
+  }
+  if (parts.hash !== undefined && parts.hash !== '') {
+    url.hash = parts.hash.startsWith('#') ? parts.hash : `#${parts.hash}`;
+  }
+  return url;
+}
+
 /** Builds `URLSearchParams` from a record, skipping null/undefined entries. */
 export function buildQueryParams(
   params: Readonly<Record<string, QueryParamValue>>,
@@ -161,10 +247,7 @@ export function withUrlQuery(
   return url;
 }
 
-/**
- * Replaces values of the named query parameters with `replacement` (default `REDACTED`).
- * Returns the input unchanged when it cannot be parsed or contains none of the keys.
- */
+/** Replaces values of the named query parameters with `replacement` (default `REDACTED`). */
 export function redactUrlQueryParams(
   rawUrl: string | URL,
   keys: Iterable<string>,
@@ -183,6 +266,161 @@ export function redactUrlQueryParams(
   return changed ? url.toString() : raw;
 }
 
+const LITERAL_PROTOCOL_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:?$/;
+
+/**
+ * Constructs a strict `URLPattern` from a `URLPatternInit` object:
+ * - Rejects non-empty `username` / `password` loudly (including `'*'` wildcards).
+ * - Defaults omitted `username` / `password` to `''` so they never become `'*'`.
+ * - Normalizes literal `protocol` strings (e.g. `'HTTPS:'` -> `'https'`) so default
+ *   ports (`443`/`80`) strip reliably on Bun v1.5.0, while leaving `'*'` and pattern
+ *   syntax (e.g. `':scheme(r2|s3)'`) intact.
+ */
+export function createStrictUrlPattern(
+  init: URLPatternInit,
+  options?: { readonly ignoreCase?: boolean },
+): URLPattern {
+  if (init.username !== undefined && init.username !== '') {
+    throw new TypeError(
+      `createStrictUrlPattern forbids non-empty username (${JSON.stringify(init.username)})`,
+    );
+  }
+  if (init.password !== undefined && init.password !== '') {
+    throw new TypeError(
+      `createStrictUrlPattern forbids non-empty password (${JSON.stringify(init.password)})`,
+    );
+  }
+  const normalizedProtocol =
+    typeof init.protocol === 'string' && LITERAL_PROTOCOL_RE.test(init.protocol.trim())
+      ? normalizeProtocol(init.protocol)
+      : init.protocol;
+  return new URLPattern(
+    {
+      ...init,
+      ...(normalizedProtocol !== undefined ? { protocol: normalizedProtocol } : {}),
+      username: '',
+      password: '',
+    },
+    options,
+  );
+}
+
+/** Escapes WHATWG `URLPattern` syntax metacharacters so literals match verbatim (e.g. `+`, `:`, `?`, `[::1]`). */
+export function escapeUrlPatternText(raw: string): string {
+  return raw.replace(/[\\:?*+(){}]/g, '\\$&');
+}
+
+/**
+ * Builds an order-independent, boundary-safe `URLPattern` matching a single query parameter
+ * inside `URL.search` (works around `URLPattern`'s lack of an `&` delimiter in `search`).
+ */
+export function buildQueryParamPattern(
+  paramName: string,
+  options?: { readonly valuePattern?: string; readonly ignoreCase?: boolean },
+): URLPattern {
+  const trimmed = paramName.trim();
+  if (!trimmed) throw new TypeError('Query parameter name must be non-empty');
+  const escaped = escapeUrlPatternText(trimmed);
+  const valuePattern = options?.valuePattern ?? '[^&]+';
+  const search = `{*&}?${escaped}=:value(${valuePattern}){&*}?`;
+  return createStrictUrlPattern({ search }, options?.ignoreCase ? { ignoreCase: true } : undefined);
+}
+
+/**
+ * Builds a `URLPattern` matching an empty query string (`search: ''`) or exact escaped `k=v` pairs.
+ */
+export function buildExactQueryPattern(
+  params: Readonly<Record<string, string>>,
+  options?: { readonly allowExtraParams?: boolean; readonly ignoreCase?: boolean },
+): URLPattern {
+  const entries = Object.entries(params);
+  let search: string;
+  if (entries.length === 0) {
+    search = options?.allowExtraParams ? '*' : '';
+  } else {
+    const joined = entries
+      .map(([k, v]) => `${escapeUrlPatternText(k)}=${escapeUrlPatternText(v)}`)
+      .join('&');
+    search = options?.allowExtraParams ? `{*&}?${joined}{&*}?` : joined;
+  }
+  return createStrictUrlPattern({ search }, options?.ignoreCase ? { ignoreCase: true } : undefined);
+}
+
+export interface UrlPatternComponents {
+  readonly protocol: string;
+  readonly username: string;
+  readonly password: string;
+  readonly hostname: string;
+  readonly port: string;
+  readonly pathname: string;
+  readonly search: string;
+  readonly hash: string;
+  readonly hasRegExpGroups: boolean;
+  readonly allowsCredentials: boolean;
+  readonly allowsAnyPort: boolean;
+  readonly allowsAnySearch: boolean;
+  readonly allowsAnyHash: boolean;
+}
+
+/** Inspects all 8 canonical WHATWG `URLPattern` components and wildcard security flags. */
+export function inspectUrlPattern(pattern: URLPattern): UrlPatternComponents {
+  return {
+    protocol: pattern.protocol,
+    username: pattern.username,
+    password: pattern.password,
+    hostname: pattern.hostname,
+    port: pattern.port,
+    pathname: pattern.pathname,
+    search: pattern.search,
+    hash: pattern.hash,
+    hasRegExpGroups: pattern.hasRegExpGroups,
+    allowsCredentials: pattern.username !== '' || pattern.password !== '',
+    allowsAnyPort: pattern.port === '*',
+    allowsAnySearch: pattern.search === '*',
+    allowsAnyHash: pattern.hash === '*',
+  };
+}
+
+/** Parses a URL's query string into a fresh `URLSearchParams` instance without throwing. */
+export function parseUrlSearch(rawUrl: string | URL): URLSearchParams | null {
+  const parsed = rawUrl instanceof URL ? URL.parse(rawUrl.href) : parseRemoteUrl(rawUrl);
+  if (!parsed) return null;
+  return new URLSearchParams(parsed.search);
+}
+
+/** Reads the first value of a query parameter via `URLSearchParams` (decoded, order-independent). */
+export function readQueryParam(
+  rawUrl: string | URL,
+  name: string,
+  options?: { readonly caseInsensitive?: boolean },
+): string | null {
+  const params = parseUrlSearch(rawUrl);
+  if (!params) return null;
+  if (!options?.caseInsensitive) return params.get(name);
+  const target = name.toLowerCase();
+  for (const [k, v] of params.entries()) {
+    if (k.toLowerCase() === target) return v;
+  }
+  return null;
+}
+
+/** Reads all values of a query parameter via `URLSearchParams` (duplicate-safe, decoded). */
+export function readQueryParamAll(
+  rawUrl: string | URL,
+  name: string,
+  options?: { readonly caseInsensitive?: boolean },
+): string[] {
+  const params = parseUrlSearch(rawUrl);
+  if (!params) return [];
+  if (!options?.caseInsensitive) return params.getAll(name);
+  const target = name.toLowerCase();
+  const out: string[] = [];
+  for (const [k, v] of params.entries()) {
+    if (k.toLowerCase() === target) out.push(v);
+  }
+  return out;
+}
+
 /**
  * Parses and enforces HTTP(S) rules for a configured remote URL.
  * Rejects embedded credentials and plain HTTP unless explicitly opted in.
@@ -194,7 +432,8 @@ export function requireRemoteHttpUrl(raw: string, options: RequireRemoteHttpUrlO
     throw new TypeError(`Invalid ${label}: unable to parse URL`);
   }
   const allowHttp = options.allowHttp === true;
-  if (parsed.protocol !== 'https:' && !(allowHttp && parsed.protocol === 'http:')) {
+  const proto = parseHttpProtocol(parsed);
+  if (proto !== 'https' && !(allowHttp && proto === 'http')) {
     throw new TypeError(
       `Invalid ${label}: expected ${allowHttp ? 'http: or https:' : 'https:'} protocol`,
     );
@@ -227,7 +466,7 @@ export function resolveRemoteTlsServerName(
   overrideServerName?: string,
 ): string | null {
   const parsed = typeof url === 'string' ? parseRemoteUrl(url) : url;
-  if (!parsed || parsed.protocol !== 'https:') return null;
+  if (!parsed || !isSecureProtocol(parsed)) return null;
   const candidate =
     overrideServerName !== undefined && overrideServerName.trim() !== ''
       ? overrideServerName
@@ -393,10 +632,67 @@ export function classifyRemoteUrl(url: URL | string): ClassifiedRemoteUrl {
 
   const r2Exec = REMOTE_URL_PATTERNS.r2S3Endpoint.exec(parsed);
   if (r2Exec) {
+    const jurisdiction = r2Exec.hostname.groups.jurisdiction;
+    const bucket = r2Exec.pathname.groups.bucket;
+    const key = r2Exec.pathname.groups.key;
     return {
       ...base,
       kind: 'r2_s3',
-      groups: { account: r2Exec.hostname.groups.account },
+      groups: {
+        account: r2Exec.hostname.groups.account,
+        style: 'path',
+        ...(jurisdiction ? { jurisdiction } : {}),
+        ...(bucket ? { bucket } : {}),
+        ...(key ? { key } : {}),
+      },
+    };
+  }
+
+  const r2VhostExec = REMOTE_URL_PATTERNS.r2S3VirtualHosted.exec(parsed);
+  if (
+    r2VhostExec &&
+    r2VhostExec.hostname.groups.account !== 'eu' &&
+    r2VhostExec.hostname.groups.account !== 'fedramp'
+  ) {
+    const jurisdiction = r2VhostExec.hostname.groups.jurisdiction;
+    const key = r2VhostExec.pathname.groups.key;
+    return {
+      ...base,
+      kind: 'r2_s3',
+      groups: {
+        account: r2VhostExec.hostname.groups.account,
+        bucket: r2VhostExec.hostname.groups.bucket,
+        style: 'virtual_hosted',
+        ...(jurisdiction ? { jurisdiction } : {}),
+        ...(key ? { key } : {}),
+      },
+    };
+  }
+
+  const r2DevExec = REMOTE_URL_PATTERNS.r2PublicDev.exec(parsed);
+  if (r2DevExec) {
+    const key = r2DevExec.pathname.groups.key;
+    return {
+      ...base,
+      kind: 'r2_public',
+      groups: {
+        subdomain: r2DevExec.hostname.groups.subdomain,
+        ...(key ? { key } : {}),
+      },
+    };
+  }
+
+  const r2UriExec = REMOTE_URL_PATTERNS.r2CanonicalUri.exec(parsed);
+  if (r2UriExec) {
+    const key = r2UriExec.pathname.groups.key;
+    return {
+      ...base,
+      kind: 'r2_uri',
+      groups: {
+        scheme: r2UriExec.protocol.groups.scheme,
+        bucket: r2UriExec.hostname.groups.bucket,
+        ...(key ? { key } : {}),
+      },
     };
   }
 

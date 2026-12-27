@@ -1,12 +1,21 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
+  buildExactQueryPattern,
+  buildQueryParamPattern,
   buildQueryParams,
   buildRemoteTlsFetchOptions,
+  buildUrlFromParts,
   canParseRemoteUrl,
   classifyRemoteUrl,
+  createStrictUrlPattern,
+  escapeUrlPatternText,
+  inspectUrlPattern,
   isCloudflareAccessRedirectUrl,
   parseRemoteUrl,
+  parseUrlSearch,
+  readQueryParam,
+  readQueryParamAll,
   redactUrlQueryParams,
   REMOTE_URL_PATTERNS,
   requireRemoteHttpUrl,
@@ -108,8 +117,8 @@ describe('remote-url Bun 1.5 global URL, URLPattern, and TLS serverName helpers'
     ).toBeNull();
   });
 
-  test('classifyRemoteUrl matches all 15 URLPatterns and redacts Telegram bot token', () => {
-    expect(Object.keys(REMOTE_URL_PATTERNS)).toHaveLength(15);
+  test('classifyRemoteUrl matches all 18 URLPatterns and redacts Telegram bot token', () => {
+    expect(Object.keys(REMOTE_URL_PATTERNS)).toHaveLength(18);
 
     const tg = classifyRemoteUrl('https://api.telegram.org/bot123456:SECRET/sendMessage');
     expect(tg.kind).toBe('telegram_bot_api');
@@ -148,9 +157,63 @@ describe('remote-url Bun 1.5 global URL, URLPattern, and TLS serverName helpers'
     expect(classifyRemoteUrl('https://docs.mcp.cloudflare.com/mcp').kind).toBe('cloudflare_mcp');
     expect(classifyRemoteUrl('https://mcp.deepwiki.com/mcp').kind).toBe('deepwiki_mcp');
     expect(classifyRemoteUrl('https://api.githubcopilot.com/mcp/').kind).toBe('github_copilot_mcp');
-    expect(classifyRemoteUrl('https://acct123.r2.cloudflarestorage.com/bucket/key').kind).toBe(
-      'r2_s3',
+    expect(classifyRemoteUrl('https://acct123.r2.cloudflarestorage.com/bucket/key')).toMatchObject({
+      kind: 'r2_s3',
+      groups: { account: 'acct123', style: 'path', bucket: 'bucket', key: 'key' },
+    });
+    expect(
+      classifyRemoteUrl('https://acct123.eu.r2.cloudflarestorage.com/bucket/a/b.json'),
+    ).toMatchObject({
+      kind: 'r2_s3',
+      groups: {
+        account: 'acct123',
+        jurisdiction: 'eu',
+        style: 'path',
+        bucket: 'bucket',
+        key: 'a/b.json',
+      },
+    });
+    expect(
+      classifyRemoteUrl('https://my-bucket.acct123.fedramp.r2.cloudflarestorage.com/k.json'),
+    ).toMatchObject({
+      kind: 'r2_s3',
+      groups: {
+        account: 'acct123',
+        bucket: 'my-bucket',
+        jurisdiction: 'fedramp',
+        style: 'virtual_hosted',
+        key: 'k.json',
+      },
+    });
+    expect(classifyRemoteUrl('https://pub-deadbeef.r2.dev/a/b.json')).toMatchObject({
+      kind: 'r2_public',
+      groups: { subdomain: 'pub-deadbeef', key: 'a/b.json' },
+    });
+    expect(
+      classifyRemoteUrl('r2://sportsdesk-ops-reports/customer-patterns/latest.json'),
+    ).toMatchObject({
+      kind: 'r2_uri',
+      groups: {
+        scheme: 'r2',
+        bucket: 'sportsdesk-ops-reports',
+        key: 'customer-patterns/latest.json',
+      },
+    });
+    expect(classifyRemoteUrl('s3://sportsdesk-ops-reports/artifacts/a.tar.gz')).toMatchObject({
+      kind: 'r2_uri',
+      groups: { scheme: 's3', bucket: 'sportsdesk-ops-reports', key: 'artifacts/a.tar.gz' },
+    });
+    // Fixed-origin HTTPS patterns and canonical r2/s3 URIs reject embedded credentials and rogue ports.
+    expect(
+      classifyRemoteUrl('https://evil:pass@acct123.r2.cloudflarestorage.com/bucket/key').kind,
+    ).toBe('other');
+    expect(classifyRemoteUrl('https://acct123.r2.cloudflarestorage.com:9999/bucket/key').kind).toBe(
+      'other',
     );
+    expect(classifyRemoteUrl('https://u:p@api.telegram.org/bot1:a/getMe').kind).toBe('other');
+    expect(classifyRemoteUrl('r2://u:p@sportsdesk-ops-reports/a.json').kind).toBe('other');
+    expect(classifyRemoteUrl('r2://sportsdesk-ops-reports:9000/a.json').kind).toBe('other');
+    expect(classifyRemoteUrl('r2://sportsdesk-ops-reports/a.json?x=1').kind).toBe('other');
     expect(classifyRemoteUrl('https://myorg.cloudflareaccess.com/cdn-cgi/access/login').kind).toBe(
       'cloudflare_access',
     );
@@ -182,5 +245,63 @@ describe('remote-url Bun 1.5 global URL, URLPattern, and TLS serverName helpers'
     expect(
       redactUrlQueryParams(new URL('https://example.test/p?token=abc&token=def'), ['token'], '***'),
     ).toBe('https://example.test/p?token=***');
+  });
+
+  test('buildUrlFromParts constructs canonical IPv4, IPv6, and custom-port URLs cleanly', () => {
+    expect(
+      buildUrlFromParts({
+        protocol: 'https',
+        hostname: '::1',
+        port: 8443,
+        pathname: 'api/v1/live-bets',
+        query: { source: 'file', skip: null },
+        hash: 'top',
+      }).href,
+    ).toBe('https://[::1]:8443/api/v1/live-bets?source=file#top');
+    expect(
+      buildUrlFromParts({
+        protocol: 'r2',
+        hostname: 'sportsdesk-ops-reports',
+        pathname: '/customer-patterns/latest.json',
+      }).href,
+    ).toBe('r2://sportsdesk-ops-reports/customer-patterns/latest.json');
+    expect(() => buildUrlFromParts({ protocol: 'http://bad', hostname: 'example.test' })).toThrow(
+      TypeError,
+    );
+    expect(resolveRemoteTlsServerName('wss://desk-ws.bookdeskops.com/ws')).toBe(
+      'desk-ws.bookdeskops.com',
+    );
+  });
+
+  test('URLPattern search helpers, inspection, and URLSearchParams readers stay consistent', () => {
+    expect(escapeUrlPatternText('a+b:c?')).toBe('a\\+b\\:c\\?');
+    const p = buildQueryParamPattern('X-Amz-Signature', { ignoreCase: true });
+    expect(inspectUrlPattern(p).hasRegExpGroups).toBe(true);
+    expect(inspectUrlPattern(p).allowsCredentials).toBe(false);
+    expect(p.exec('https://x.test/?a=1&x-amz-signature=abc123&b=2')?.search.groups.value).toBe(
+      'abc123',
+    );
+
+    const exact = buildExactQueryPattern({ source: 'file' }, { allowExtraParams: true });
+    expect(inspectUrlPattern(exact).allowsCredentials).toBe(false);
+    expect(exact.test('https://x.test/?limit=10&source=file')).toBe(true);
+    expect(exact.test('https://x.test/?limit=10&source=auto')).toBe(false);
+
+    const strict = createStrictUrlPattern({
+      protocol: 'HTTPS:',
+      hostname: 'api.example.test',
+      port: '443',
+      pathname: '/v1/:id',
+    });
+    expect(strict.protocol).toBe('https');
+    expect(strict.port).toBe('');
+    expect(inspectUrlPattern(strict).allowsCredentials).toBe(false);
+
+    const url = 'https://x.test/?Source=file&tag=a%20b&tag=c';
+    expect(parseUrlSearch(url)?.getAll('tag')).toEqual(['a b', 'c']);
+    expect(readQueryParam(url, 'source', { caseInsensitive: true })).toBe('file');
+    expect(readQueryParam(url, 'source')).toBeNull();
+    expect(readQueryParamAll(url, 'TAG', { caseInsensitive: true })).toEqual(['a b', 'c']);
+    expect(readQueryParamAll('not a url', 'tag')).toEqual([]);
   });
 });

@@ -8,6 +8,7 @@ import {
   toFiniteNumber as num,
 } from '../core/coerce.ts';
 import { formatMoney as money } from '../core/format-math.ts';
+import { R2_SIDECAR_FEEDS } from '../core/r2-url.ts';
 import { callBookdeskOpsTool } from '../mcp/client.ts';
 import type { McpEnv } from '../mcp/types.ts';
 import { writeTextAtomic } from './atomic-write.ts';
@@ -1352,11 +1353,19 @@ export async function saveCustomerAuditCaches(
   const jobs: Promise<void>[] = [];
   if (customerPatterns) {
     jobs.push(
-      writeTextAtomic(join(dir, 'customer-patterns.json'), JSON.stringify(customerPatterns)),
+      writeTextAtomic(
+        join(dir, R2_SIDECAR_FEEDS.customerPatterns.cacheFilename),
+        JSON.stringify(customerPatterns),
+      ),
     );
   }
   if (wagersByState) {
-    jobs.push(writeTextAtomic(join(dir, 'wagers-by-state.json'), JSON.stringify(wagersByState)));
+    jobs.push(
+      writeTextAtomic(
+        join(dir, R2_SIDECAR_FEEDS.wagersByState.cacheFilename),
+        JSON.stringify(wagersByState),
+      ),
+    );
   }
   await Promise.all(jobs);
 }
@@ -1375,12 +1384,12 @@ export async function fetchCustomerAuditCachesFromMcp(
   const { customerPatterns: cpRes, wagersByState: wbsRes } = await Promise.allKeyed({
     customerPatterns: callBookdeskOpsTool(
       'r2_get_json_report',
-      { key: 'customer-patterns/latest.json', maxBytes: 2_500_000 },
+      { key: R2_SIDECAR_FEEDS.customerPatterns.objectKey, maxBytes: 2_500_000 },
       fetchOpts,
     ),
     wagersByState: callBookdeskOpsTool(
       'r2_get_json_report',
-      { key: 'wagers-by-state/latest.json', maxBytes: 200_000 },
+      { key: R2_SIDECAR_FEEDS.wagersByState.objectKey, maxBytes: 200_000 },
       fetchOpts,
     ),
   });

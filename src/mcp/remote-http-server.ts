@@ -3,6 +3,20 @@ import { join } from 'node:path';
 import { AUDIT_TOOL_DEFINITIONS } from '../audit/audit-tool-definitions.ts';
 import { loadOrCreateMiniAppApiKey } from '../bot/miniapp-api-key.ts';
 import {
+  buildSecurityHeaders as buildCoreSecurityHeaders,
+  extractBearerTokenFromHeaders,
+  hasCfAccessAuthHeaders,
+  mergeHeaders,
+} from '../core/http-headers.ts';
+import {
+  buildServerUrl,
+  isLoopbackHostname,
+  normalizeAllowedOrigin,
+  resolveServerBindConfig,
+  type ServerAddress,
+  serverAddressFromBunServer,
+} from '../core/server-address.ts';
+import {
   AUDIT_MCP_SERVER_INFO,
   type AuditMcpServerOptions,
   createAuditMcpRequestHandler,
@@ -84,26 +98,14 @@ export interface RunningRemoteAuditMcpHttpServer {
   url: string;
   hostname: string;
   port: number;
+  server: ServerAddress;
   allowedTools: readonly string[];
   stop: () => Promise<void>;
 }
 
 const KNOWN_AUDIT_TOOL_NAMES = new Set(AUDIT_TOOL_DEFINITIONS.map((tool) => tool.name));
 
-export function isLoopbackHostname(hostname: string): boolean {
-  const lower = hostname.trim().toLowerCase();
-  if (!lower) return false;
-  if (lower === 'localhost' || lower === '::1' || lower === '[::1]') return true;
-  if (/^127\.(?:\d{1,3})\.(?:\d{1,3})\.(?:\d{1,3})$/.test(lower)) {
-    const octets = lower.split('.').map(Number);
-    return octets.every((n) => n >= 0 && n <= 255);
-  }
-  if (/^::ffff:127\.(?:\d{1,3})\.(?:\d{1,3})\.(?:\d{1,3})$/.test(lower)) {
-    const octets = lower.slice('::ffff:'.length).split('.').map(Number);
-    return octets.every((n) => n >= 0 && n <= 255);
-  }
-  return false;
-}
+export { isLoopbackHostname };
 
 export function parseRemoteMcpToolAllowlist(
   raw: string | undefined,
@@ -157,10 +159,7 @@ export async function verifyBearerTokenConstantTime(
 }
 
 export function extractBearerToken(request: Request): string | null {
-  const auth = request.headers.get('authorization')?.trim();
-  if (!auth) return null;
-  const match = /^Bearer\s+(\S+)$/i.exec(auth);
-  return match?.[1] ?? null;
+  return extractBearerTokenFromHeaders(request.headers);
 }
 
 /**
@@ -170,43 +169,23 @@ export function extractBearerToken(request: Request): string | null {
  * (`verifyBearerTokenConstantTime`) is the server-side authentication gate.
  */
 export function hasCloudflareAccessHeaders(request: Request): boolean {
-  const jwt = request.headers.get('cf-access-jwt-assertion')?.trim();
-  if (jwt && jwt.length > 0) return true;
-  const clientId = request.headers.get('cf-access-client-id')?.trim();
-  const clientSecret = request.headers.get('cf-access-client-secret')?.trim();
-  return Boolean(clientId && clientSecret);
-}
-
-function normalizeAllowedOrigin(raw: string | undefined): string | null {
-  if (!raw) return null;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed === '*') return null;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
-    return parsed.origin;
-  } catch {
-    return null;
-  }
+  return hasCfAccessAuthHeaders(request.headers);
 }
 
 function buildSecurityHeaders(allowedOrigin: string | null, reqOrigin: string | null): Headers {
-  const headers = new Headers({
-    'cache-control': 'no-store',
-    'x-content-type-options': 'nosniff',
-    'x-frame-options': 'DENY',
-    'referrer-policy': 'no-referrer',
+  return buildCoreSecurityHeaders({
+    allowedOrigin,
+    requestOrigin: reqOrigin,
+    methods: ['POST', 'DELETE', 'OPTIONS'],
+    allowHeaders: [
+      'content-type',
+      'authorization',
+      'mcp-session-id',
+      'mcp-protocol-version',
+      'cf-access-client-id',
+      'cf-access-client-secret',
+    ],
   });
-  if (allowedOrigin && reqOrigin === allowedOrigin) {
-    headers.set('access-control-allow-origin', allowedOrigin);
-    headers.set('vary', 'Origin');
-    headers.set('access-control-allow-methods', 'POST, DELETE, OPTIONS');
-    headers.set(
-      'access-control-allow-headers',
-      'content-type, authorization, mcp-session-id, mcp-protocol-version, cf-access-client-id, cf-access-client-secret',
-    );
-  }
-  return headers;
 }
 
 function jsonResponse(
@@ -215,11 +194,11 @@ function jsonResponse(
   baseHeaders: Headers,
   extra?: Record<string, string>,
 ): Response {
-  const headers = new Headers(baseHeaders);
-  headers.set('content-type', 'application/json; charset=utf-8');
-  if (extra) {
-    for (const [k, v] of Object.entries(extra)) headers.set(k, v);
-  }
+  const headers = mergeHeaders(
+    baseHeaders,
+    { 'content-type': 'application/json; charset=utf-8' },
+    extra,
+  );
   return new Response(JSON.stringify(body), { status, headers });
 }
 
@@ -724,21 +703,16 @@ export async function startAuditMcpHttpServer(
   options: RemoteAuditMcpHttpOptions = {},
 ): Promise<RunningRemoteAuditMcpHttpServer> {
   const env = options.env ?? process.env;
-  const hostname = options.hostname ?? env.REMOTE_MCP_HOST?.trim() ?? DEFAULT_REMOTE_MCP_HOST;
-  const port = options.port ?? Number(env.REMOTE_MCP_PORT ?? DEFAULT_REMOTE_MCP_PORT);
-  const allowNonLoopback = options.allowNonLoopback ?? false;
-
-  if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    throw new Error(
-      `Invalid Remote MCP HTTP port "${String(port)}". Expected an integer between 0 and 65535.`,
-    );
-  }
-
-  if (!isLoopbackHostname(hostname) && !allowNonLoopback) {
-    throw new Error(
-      `Refusing to bind Remote MCP HTTP server to non-loopback host "${hostname}". Bind to 127.0.0.1 and front with a named Cloudflare Tunnel + Access.`,
-    );
-  }
+  const bind = resolveServerBindConfig({
+    protocol: 'http',
+    hostname: options.hostname ?? env.REMOTE_MCP_HOST,
+    defaultHostname: DEFAULT_REMOTE_MCP_HOST,
+    port: options.port ?? env.REMOTE_MCP_PORT,
+    defaultPort: DEFAULT_REMOTE_MCP_PORT,
+    allowZeroPort: true,
+    allowNonLoopback: options.allowNonLoopback,
+    label: 'Remote MCP HTTP',
+  });
 
   let bearerTokens = (
     options.bearerTokens ?? parseRemoteBearerTokens(env.REMOTE_MCP_BEARER_TOKENS)
@@ -755,16 +729,21 @@ export async function startAuditMcpHttpServer(
   });
 
   const server = Bun.serve({
-    hostname,
-    port,
+    hostname: bind.hostname,
+    port: bind.port,
     fetch: handler.fetch,
   });
 
-  const resolvedPort = server.port ?? port;
+  const serverAddress = serverAddressFromBunServer(server, {
+    protocol: 'http',
+    hostname: bind.hostname,
+    port: bind.port,
+  });
   return {
-    hostname,
-    port: resolvedPort,
-    url: `http://${hostname}:${resolvedPort}/mcp`,
+    hostname: serverAddress.hostname,
+    port: serverAddress.port,
+    server: serverAddress,
+    url: buildServerUrl(serverAddress, '/mcp').href,
     allowedTools: handler.allowedTools,
     stop: () => Promise.resolve(server.stop(true)).then(() => undefined),
   };

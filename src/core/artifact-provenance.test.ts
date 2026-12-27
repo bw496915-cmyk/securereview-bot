@@ -9,7 +9,8 @@ import {
   buildReleaseManifest,
   sha256Hex,
 } from './artifact-provenance.ts';
-import { buildCasHeaders, casObjectKey } from './r2-cas-publish.ts';
+import { buildCasHeaders, casObjectKey, publishTarGzCas } from './r2-cas-publish.ts';
+import { readTlsServerName } from './remote-url.ts';
 
 const tempDirs: string[] = [];
 afterAll(async () => {
@@ -82,5 +83,92 @@ describe('artifact provenance, gzip tar bundles, and R2 CAS headers', () => {
     expect(key).toContain('abcdef123456');
     expect(key).not.toContain(':');
     expect(key.startsWith('artifacts/module-map/')).toBe(true);
+  });
+
+  test('publishTarGzCas derives endpoint from accountId, emits canonical URLs, sets UUIDv7 writeId, and hides signatures on error', async () => {
+    const acct = '0123456789abcdef0123456789abcdef';
+    const baseEnv = {
+      AUDIT_TOOLS_LIVE_NETWORK: '1',
+      R2_ACCOUNT_ID: acct,
+      R2_JURISDICTION: 'eu',
+      R2_PUBLIC_URL: 'https://cdn.bookdeskops.com/artifacts',
+      R2_ACCESS_KEY_ID: 'test-ak',
+      R2_SECRET_ACCESS_KEY: 'test-sk',
+    };
+    let capturedUrl = '';
+    let capturedServerName: string | undefined;
+    let capturedWriteId = '';
+    const okFetch = ((input: string | URL | Request, init?: RequestInit) => {
+      capturedUrl =
+        input instanceof URL ? input.href : input instanceof Request ? input.url : input;
+      capturedServerName = readTlsServerName(init);
+      capturedWriteId = new Headers(init?.headers).get('x-amz-meta-write-id') ?? '';
+      return Promise.resolve(new Response('', { status: 200, headers: { etag: '"etag-ok"' } }));
+    }) as typeof fetch;
+
+    const ok = await publishTarGzCas({
+      key: '/artifacts/module-map/test-release.tar.gz',
+      body: new Uint8Array([1, 2, 3]),
+      env: baseEnv,
+      fetch: okFetch,
+    });
+    expect(ok).toMatchObject({
+      key: 'artifacts/module-map/test-release.tar.gz',
+      bucket: 'sportsdesk-ops-reports',
+      server: {
+        protocol: 'https',
+        hostname: `${acct}.eu.r2.cloudflarestorage.com`,
+        port: 443,
+        explicitPort: null,
+        origin: `https://${acct}.eu.r2.cloudflarestorage.com`,
+        isLoopback: false,
+      },
+      urls: {
+        r2: 'r2://sportsdesk-ops-reports/artifacts/module-map/test-release.tar.gz',
+        s3: 's3://sportsdesk-ops-reports/artifacts/module-map/test-release.tar.gz',
+        http: `https://${acct}.eu.r2.cloudflarestorage.com/sportsdesk-ops-reports/artifacts/module-map/test-release.tar.gz`,
+        public: 'https://cdn.bookdeskops.com/artifacts/artifacts/module-map/test-release.tar.gz',
+      },
+      canonicalUrl: 'r2://sportsdesk-ops-reports/artifacts/module-map/test-release.tar.gz',
+      s3Uri: 's3://sportsdesk-ops-reports/artifacts/module-map/test-release.tar.gz',
+      objectUrl: `https://${acct}.eu.r2.cloudflarestorage.com/sportsdesk-ops-reports/artifacts/module-map/test-release.tar.gz`,
+      publicUrl: 'https://cdn.bookdeskops.com/artifacts/artifacts/module-map/test-release.tar.gz',
+      etag: '"etag-ok"',
+      status: 200,
+    });
+    expect(capturedUrl).toContain('X-Amz-Signature=');
+    expect(capturedServerName).toBe(`${acct}.eu.r2.cloudflarestorage.com`);
+    expect(capturedWriteId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-/i);
+
+    const conflictFetch = (() =>
+      Promise.resolve(
+        new Response('precondition failed', { status: 412 }),
+      )) as unknown as typeof fetch;
+    let conflictMsg = '';
+    try {
+      await publishTarGzCas({
+        key: 'artifacts/module-map/dup.tar.gz',
+        body: new Uint8Array([1]),
+        env: baseEnv,
+        fetch: conflictFetch,
+      });
+    } catch (err) {
+      conflictMsg = err instanceof Error ? err.message : String(err);
+    }
+    expect(conflictMsg).toContain('HTTP 412');
+    expect(conflictMsg).not.toContain('X-Amz-Signature');
+
+    const rateLimitFetch = (() =>
+      Promise.resolve(
+        new Response('slow down', { status: 429, headers: { 'retry-after': '12' } }),
+      )) as unknown as typeof fetch;
+    await expect(
+      publishTarGzCas({
+        key: 'artifacts/module-map/rl.tar.gz',
+        body: new Uint8Array([1]),
+        env: baseEnv,
+        fetch: rateLimitFetch,
+      }),
+    ).rejects.toThrow(/Rate limited/i);
   });
 });

@@ -28,6 +28,13 @@ import {
 } from '../core/api-rate-limit.ts';
 import { resolveAuditPaths } from '../core/audit-paths.ts';
 import { gsLiveDirEnvWarning, ppmDirEnvWarning } from '../core/env-aliases.ts';
+import {
+  buildR2CanonicalUrl,
+  buildR2LocalSidecarUrl,
+  DEFAULT_R2_OPS_BUCKET,
+  R2_SIDECAR_FEEDS,
+  resolveR2ServerEndpoint,
+} from '../core/r2-url.ts';
 
 export interface DataCliIo {
   out: (line: string) => void;
@@ -789,7 +796,7 @@ async function cmdCollect(
         await writeCachedHarvest(paths.r2Dir, {
           fetchedAt: new Date().toISOString(),
           generatedAt: harvested.generatedAt,
-          sourceKey: 'customer-profiles/latest.json',
+          sourceKey: R2_SIDECAR_FEEDS.customerProfiles.objectKey,
           rows: harvested.rows,
         });
         io.out(
@@ -1105,6 +1112,18 @@ export interface FeedDomainOwnership {
   readonly upstream: string;
   readonly authEnvPrefix: string;
   readonly canonicalDir: string;
+  readonly canonicalFileUrl?: string;
+  readonly canonicalR2Urls?: readonly string[];
+  readonly resolvedR2Endpoint?: string | null;
+  readonly resolvedR2Server?: {
+    readonly protocol: string;
+    readonly hostname: string;
+    readonly port: number;
+    readonly host: string;
+    readonly origin: string;
+    readonly jurisdiction: string | null;
+    readonly virtualHosted: boolean;
+  } | null;
   readonly unitBasis: string;
   readonly activeFiles: string[];
   readonly unreadOrSupersededFiles: string[];
@@ -1150,7 +1169,10 @@ function pickFirstName(
   return undefined;
 }
 
-export async function buildFeedOwnershipReport(paths: CliPaths): Promise<FeedOwnershipReport> {
+export async function buildFeedOwnershipReport(
+  paths: CliPaths,
+  env?: Readonly<Record<string, string | undefined>>,
+): Promise<FeedOwnershipReport> {
   const dataRoot = join(paths.cwd, 'data');
   const [gsFiles, ppmFiles, f402Files, r2Files, outFiles, rootFiles] = await Promise.all([
     listRegularFiles(paths.dataDir),
@@ -1218,7 +1240,10 @@ export async function buildFeedOwnershipReport(paths: CliPaths): Promise<FeedOwn
   const ppmUnread = ppmFiles.filter((f) => !ppmActive.has(f));
 
   // 3. Fantasy402
-  const f402SidecarNames = new Set(['customer-patterns.json', 'wagers-by-state.json']);
+  const f402SidecarNames = new Set<string>([
+    R2_SIDECAR_FEEDS.customerPatterns.cacheFilename,
+    R2_SIDECAR_FEEDS.wagersByState.cacheFilename,
+  ]);
   const f402Misplaced: FeedDomainOwnership['misplacedFiles'] = [];
   const f402Active: string[] = [];
   const f402Unread: string[] = [];
@@ -1241,20 +1266,38 @@ export async function buildFeedOwnershipReport(paths: CliPaths): Promise<FeedOwn
   }
 
   // 4. R2 sidecars
-  const r2CanonicalNames = new Set([
-    'customer-patterns.json',
-    'wagers-by-state.json',
-    'customer-profiles-harvest.json',
-    'customer_profiles_harvest.json',
+  const r2FeedSpecs = Object.values(R2_SIDECAR_FEEDS);
+  const r2CanonicalNames = new Set<string>(
+    r2FeedSpecs.flatMap((spec) => [spec.cacheFilename, ...spec.legacyFilenames]),
+  );
+  const r2ProfileNames = new Set<string>([
+    R2_SIDECAR_FEEDS.customerProfiles.cacheFilename,
+    ...R2_SIDECAR_FEEDS.customerProfiles.legacyFilenames,
   ]);
   const r2Active = r2Files.filter((f) => r2CanonicalNames.has(f));
   const r2Unread = r2Files.filter((f) => !r2Active.includes(f));
   const r2Misplaced: FeedDomainOwnership['misplacedFiles'] = [...f402Misplaced];
   for (const f of outFiles) {
-    if (f === 'customer-profiles-harvest.json' || f === 'customer_profiles_harvest.json') {
+    if (r2ProfileNames.has(f)) {
       r2Misplaced.push({ file: f, foundIn: paths.outDir, expectedDir: paths.r2Dir });
     }
   }
+  const resolvedR2 = resolveR2ServerEndpoint(env);
+  const r2Bucket = resolvedR2?.bucket ?? DEFAULT_R2_OPS_BUCKET;
+  const canonicalR2Urls = r2FeedSpecs.map(
+    (spec) => buildR2CanonicalUrl({ bucket: r2Bucket, key: spec.objectKey, scheme: 'r2' }).href,
+  );
+  const resolvedR2Server = resolvedR2
+    ? {
+        protocol: resolvedR2.endpoint.server.protocol,
+        hostname: resolvedR2.endpoint.server.hostname,
+        port: resolvedR2.endpoint.server.port,
+        host: resolvedR2.endpoint.server.host,
+        origin: resolvedR2.endpoint.server.origin,
+        jurisdiction: resolvedR2.endpoint.jurisdiction,
+        virtualHosted: resolvedR2.endpoint.virtualHosted,
+      }
+    : null;
 
   const orphanFilesInDataRoot = rootFiles.filter(
     (f) => !KNOWN_DATA_ROOT_FILES.has(f) && !/^bot-cli\.(?:stdout|stderr)\.log$/i.test(f),
@@ -1302,6 +1345,10 @@ export async function buildFeedOwnershipReport(paths: CliPaths): Promise<FeedOwn
         upstream: 'https://mcp.bookdeskops.com/mcp (r2_get_json_report)',
         authEnvPrefix: 'BOOKDESKOPS_CF_ACCESS_* / CF_ACCESS_* / MCP_BOOKDESKOPS_TOKEN',
         canonicalDir: paths.r2Dir,
+        canonicalFileUrl: buildR2LocalSidecarUrl(paths.r2Dir).href,
+        canonicalR2Urls,
+        resolvedR2Endpoint: resolvedR2?.endpoint.server.origin ?? null,
+        resolvedR2Server,
         unitBasis: 'cross-domain R2 sidecar caches',
         activeFiles: r2Active,
         unreadOrSupersededFiles: r2Unread,
@@ -1322,7 +1369,7 @@ async function cmdFeeds(
   cwd: string,
 ): Promise<number> {
   const paths = resolveCliPaths(args, env, cwd);
-  const report = await buildFeedOwnershipReport(paths);
+  const report = await buildFeedOwnershipReport(paths, env);
   if (hasFlag(args, '--json')) {
     io.out(JSON.stringify(report, null, 2));
     return 0;
@@ -1332,6 +1379,19 @@ async function cmdFeeds(
     lines.push('');
     lines.push(`[${d.domain}] ${d.canonicalDir} (${d.unitBasis})`);
     lines.push(`  upstream: ${d.upstream}`);
+    if (d.canonicalFileUrl) {
+      lines.push(`  local url: ${d.canonicalFileUrl}`);
+    }
+    if (d.canonicalR2Urls && d.canonicalR2Urls.length > 0) {
+      lines.push(`  canonical r2: ${d.canonicalR2Urls.join(', ')}`);
+    }
+    if (d.resolvedR2Server) {
+      lines.push(
+        `  r2 server: ${d.resolvedR2Server.host} (${d.resolvedR2Server.protocol}, port=${d.resolvedR2Server.port}${d.resolvedR2Server.jurisdiction && d.resolvedR2Server.jurisdiction !== 'default' ? `, jurisdiction=${d.resolvedR2Server.jurisdiction}` : ''}${d.resolvedR2Server.virtualHosted ? ', virtual-hosted' : ''})`,
+      );
+    } else if (d.resolvedR2Endpoint) {
+      lines.push(`  r2 endpoint: ${d.resolvedR2Endpoint}`);
+    }
     lines.push(`  auth env: ${d.authEnvPrefix}`);
     lines.push(`  active (${d.activeFiles.length}): ${d.activeFiles.join(', ') || 'none'}`);
     if (d.unreadOrSupersededFiles.length > 0) {
@@ -1380,18 +1440,20 @@ export async function migrateR2Sidecars(
     readonly sourceCandidates: readonly string[];
   }> = [
     {
-      destName: 'customer-patterns.json',
-      sourceCandidates: [join(paths.f402Dir, 'customer-patterns.json')],
+      destName: R2_SIDECAR_FEEDS.customerPatterns.cacheFilename,
+      sourceCandidates: [join(paths.f402Dir, R2_SIDECAR_FEEDS.customerPatterns.cacheFilename)],
     },
     {
-      destName: 'wagers-by-state.json',
-      sourceCandidates: [join(paths.f402Dir, 'wagers-by-state.json')],
+      destName: R2_SIDECAR_FEEDS.wagersByState.cacheFilename,
+      sourceCandidates: [join(paths.f402Dir, R2_SIDECAR_FEEDS.wagersByState.cacheFilename)],
     },
     {
-      destName: 'customer-profiles-harvest.json',
+      destName: R2_SIDECAR_FEEDS.customerProfiles.cacheFilename,
       sourceCandidates: [
-        join(paths.outDir, 'customer-profiles-harvest.json'),
-        join(paths.outDir, 'customer_profiles_harvest.json'),
+        join(paths.outDir, R2_SIDECAR_FEEDS.customerProfiles.cacheFilename),
+        ...R2_SIDECAR_FEEDS.customerProfiles.legacyFilenames.map((name) =>
+          join(paths.outDir, name),
+        ),
       ],
     },
   ];

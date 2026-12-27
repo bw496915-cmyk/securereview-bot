@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 
 import { resolveAuditPaths } from '../core/audit-paths.ts';
 import { coercePrimitiveText as str, isPlainRecord as isRecord } from '../core/coerce.ts';
+import { R2_SIDECAR_FEEDS } from '../core/r2-url.ts';
 import type { CustomerPatternsCache } from './customer-audit.ts';
 import { type AuditDomainId, isGsLiveBundleFile } from './domains.ts';
 import { detectFantasy402MoneyUnit } from './fantasy402.ts';
@@ -894,8 +895,8 @@ export interface CustomerProfilesHarvestCacheFile {
   rows: HarvestProfile[];
 }
 
-export const HARVEST_CACHE_FILENAME = 'customer-profiles-harvest.json';
-export const LEGACY_HARVEST_CACHE_FILENAME = 'customer_profiles_harvest.json';
+export const HARVEST_CACHE_FILENAME = R2_SIDECAR_FEEDS.customerProfiles.cacheFilename;
+export const LEGACY_HARVEST_CACHE_FILENAME = R2_SIDECAR_FEEDS.customerProfiles.legacyFilenames[0];
 
 export function harvestCachePath(outDir: string): string {
   return join(outDir, HARVEST_CACHE_FILENAME);

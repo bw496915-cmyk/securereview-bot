@@ -575,4 +575,26 @@ describe('remote Streamable HTTP MCP server', () => {
     expect(body).toEqual({ error: 'Internal Server Error' });
     expect(JSON.stringify(body)).not.toContain('sensitive internal stack detail');
   });
+
+  test('exposes separated server address properties on startAuditMcpHttpServer', async () => {
+    const running = await startAuditMcpHttpServer({
+      hostname: '127.0.0.1',
+      port: 0,
+      bearerTokens: [VALID_TOKEN],
+      getStore: () => Promise.resolve(makeMinimalStore()),
+    });
+    try {
+      expect(running.server).toMatchObject({
+        protocol: 'http',
+        hostname: '127.0.0.1',
+        port: running.port,
+        isLoopback: true,
+        isIpLiteral: true,
+        isIpv6: false,
+      });
+      expect(running.url).toBe(`${running.server.origin}/mcp`);
+    } finally {
+      await running.stop();
+    }
+  });
 });

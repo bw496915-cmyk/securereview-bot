@@ -2,6 +2,14 @@ import { timingSafeEqual } from 'node:crypto';
 
 import type { BunRequest, Server } from 'bun';
 
+import {
+  buildCorsHeaders,
+  extractBearerTokenFromHeaders,
+  headersToRecord,
+  mergeHeaders,
+} from '../core/http-headers.ts';
+import { isLoopbackIpAddress } from '../core/server-address.ts';
+
 export interface RateLimitBucket {
   count: number;
   resetAtMs: number;
@@ -51,11 +59,13 @@ export interface ApiGuardConfig {
  * included: cross-origin callers must be allowlisted explicitly (the Mini App
  * itself is same-origin), rather than defaulting to a wildcard.
  */
-export const DEFAULT_CORS_HEADERS: Readonly<Record<string, string>> = {
-  'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
-  'access-control-allow-headers': 'Authorization, X-API-Key, Content-Type',
-  'access-control-max-age': '86400',
-};
+export const DEFAULT_CORS_HEADERS: Readonly<Record<string, string>> = headersToRecord(
+  buildCorsHeaders({
+    methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
+    allowHeaders: ['Authorization', 'X-API-Key', 'Content-Type'],
+    maxAgeSec: 86400,
+  }),
+);
 
 const textEncoder = new TextEncoder();
 
@@ -78,28 +88,12 @@ export function verifyApiKey(
 export function extractHeaderApiKey(req: Request): string | null {
   const headerKey = req.headers.get('x-api-key')?.trim();
   if (headerKey) return headerKey;
-  const auth = req.headers.get('authorization')?.trim();
-  if (auth && /^Bearer\s+/i.test(auth)) {
-    const token = auth.replace(/^Bearer\s+/i, '').trim();
-    if (token) return token;
-  }
-  return null;
+  return extractBearerTokenFromHeaders(req.headers);
 }
 
 /** True only for loopback TCP peer addresses (guards proxy-header trust). */
 export function isLoopbackIp(address: string | undefined | null): boolean {
-  if (!address) return false;
-  const a = address
-    .trim()
-    .toLowerCase()
-    .replace(/^\[|\]$/g, '');
-  return (
-    a === '::1' ||
-    a === '127.0.0.1' ||
-    a.startsWith('127.') ||
-    a === '::ffff:127.0.0.1' ||
-    /^::ffff:7f[0-9a-f]{2}:/.test(a)
-  );
+  return isLoopbackIpAddress(address);
 }
 
 /** Rejects route params containing Unicode replacement characters (invalid UTF-8) or ASCII control chars. */
@@ -177,10 +171,8 @@ export function createRateLimiter(
  * 3. Preserves BunRequest<P> typed params and attaches CORS headers.
  */
 export function createApiGuard<T = undefined>(config: ApiGuardConfig) {
-  const corsHeaders: Record<string, string> = {
-    ...DEFAULT_CORS_HEADERS,
-    ...config.corsHeaders,
-  };
+  const corsHeadersObj = mergeHeaders(DEFAULT_CORS_HEADERS, config.corsHeaders);
+  const corsHeaders: Record<string, string> = headersToRecord(corsHeadersObj);
   const expectedKeyBytes = encodeApiKeyBytes(config.apiKey.trim());
   const hasConfiguredKey = expectedKeyBytes.byteLength > 0;
   const allowUnauthenticated = config.allowUnauthenticated === true;
@@ -267,9 +259,9 @@ export function createApiGuard<T = undefined>(config: ApiGuardConfig) {
           { status: 500, headers: corsHeaders },
         );
       }
-      for (const [k, v] of Object.entries(corsHeaders)) {
+      corsHeadersObj.forEach((v, k) => {
         if (!res.headers.has(k)) res.headers.set(k, v);
-      }
+      });
       return res;
     };
   }

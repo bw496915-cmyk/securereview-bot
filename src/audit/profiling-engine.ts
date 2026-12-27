@@ -1,6 +1,7 @@
 import { isEnvLiveNetworkDisabled } from '../core/api-rate-limit.ts';
 import { coercePrimitiveText as strOf, isPlainRecord as isRecord } from '../core/coerce.ts';
 import { round4 } from '../core/format-math.ts';
+import { R2_SIDECAR_FEEDS } from '../core/r2-url.ts';
 import { callBookdeskOpsTool } from '../mcp/client.ts';
 import type { McpEnv } from '../mcp/types.ts';
 import { buildClvReport, type ClvRow } from './clv.ts';
@@ -527,7 +528,7 @@ export async function fetchCustomerProfilesHarvest(options: {
     (async (opts) => {
       return callBookdeskOpsTool(
         'r2_get_json_report',
-        { key: 'customer-profiles/latest.json', maxBytes: 16_000_000 },
+        { key: R2_SIDECAR_FEEDS.customerProfiles.objectKey, maxBytes: 16_000_000 },
         { env: opts.env, fetch: opts.fetch, timeoutMs: opts.timeoutMs ?? 30_000 },
       );
     });
@@ -662,12 +663,12 @@ export async function loadProfilingDataset(
       harvestMeta = {
         fetchedAt,
         generatedAt: fetched.generatedAt,
-        sourceKey: 'customer-profiles/latest.json',
+        sourceKey: R2_SIDECAR_FEEDS.customerProfiles.objectKey,
       };
       await writeCachedHarvest(harvestPrimaryDir, {
         fetchedAt,
         generatedAt: fetched.generatedAt,
-        sourceKey: 'customer-profiles/latest.json',
+        sourceKey: R2_SIDECAR_FEEDS.customerProfiles.objectKey,
         rows: fetched.rows,
       }).catch(() => undefined);
     } catch (error) {

@@ -1029,6 +1029,18 @@ describe('runDataCommand', () => {
       const feedsJson = JSON.parse(feedsCap.out.join('\n')) as {
         domains: Array<{
           domain: string;
+          canonicalFileUrl?: string;
+          canonicalR2Urls?: string[];
+          resolvedR2Endpoint?: string | null;
+          resolvedR2Server?: {
+            protocol: string;
+            hostname: string;
+            port: number;
+            host: string;
+            origin: string;
+            jurisdiction: string | null;
+            virtualHosted: boolean;
+          } | null;
           activeFiles: string[];
           unreadOrSupersededFiles: string[];
           misplacedFiles: Array<{ file: string }>;
@@ -1046,6 +1058,14 @@ describe('runDataCommand', () => {
         'summary-PQ156-day1.json',
       ]);
       const r2Before = feedsJson.domains.find((d) => d.domain === 'r2')!;
+      expect(r2Before.canonicalFileUrl?.startsWith('file:///')).toBe(true);
+      expect(r2Before.canonicalR2Urls).toEqual([
+        'r2://sportsdesk-ops-reports/customer-patterns/latest.json',
+        'r2://sportsdesk-ops-reports/wagers-by-state/latest.json',
+        'r2://sportsdesk-ops-reports/customer-profiles/latest.json',
+      ]);
+      expect(r2Before.resolvedR2Endpoint).toBeNull();
+      expect(r2Before.resolvedR2Server).toBeNull();
       expect(r2Before.misplacedFiles.map((m) => m.file).sort()).toEqual([
         'customer-patterns.json',
         'customer-profiles-harvest.json',

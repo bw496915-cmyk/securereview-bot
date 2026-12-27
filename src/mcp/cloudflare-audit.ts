@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { isFantasy402Host, isFantasy402LivePaused } from '../audit/fantasy402.ts';
 import { parseRetryAfterMs, UpstreamRateLimitError } from '../core/api-rate-limit.ts';
 import { coercePrimitiveText as strOf, isPlainRecord as isRecord } from '../core/coerce.ts';
+import { classifyR2ObjectKey, DEFAULT_R2_OPS_BUCKET } from '../core/r2-url.ts';
 import {
   buildQueryParams,
   buildRemoteTlsFetchOptions,
@@ -674,9 +675,6 @@ export function summarizeConnectionAudit(
   };
 }
 
-const CORE_R2_KEYS_RE =
-  /^(live-wagers|f402-bet-ticker|wagers-by-state|gslive-tally|f402-weblog)\//i;
-
 export function analyzeR2OpsFreshness(raw: unknown): ConnectionFinding[] {
   if (!isRecord(raw)) return [];
   const keys = Array.isArray(raw.keys) ? raw.keys.filter(isRecord) : [];
@@ -697,26 +695,22 @@ export function analyzeR2OpsFreshness(raw: unknown): ConnectionFinding[] {
         : 'no timestamp';
     const isMissing = status === 'MISSING' || status === 'NOT_FOUND' || status === '';
     const statusLabel = isMissing ? 'MISSING' : 'STALE';
-    let recommendation = `Check the bridge/collector job that publishes ${key} into sportsdesk-ops-reports R2.`;
-    if (key.includes('customer-patterns')) {
+    const keyInfo = classifyR2ObjectKey(key);
+    let recommendation = `Check the bridge/collector job that publishes ${key} into ${DEFAULT_R2_OPS_BUCKET} R2.`;
+    if (keyInfo.feed === 'customer-patterns' || key.includes('customer-patterns')) {
       recommendation =
         'Restart/fix the customer-pattern producer job; bookdeskops-mcp customer_pattern_search reads this stale file and will return outdated patterns.';
-    } else if (key.includes('ppm-live-ticks')) {
+    } else if (keyInfo.feed === 'ppm-live-ticks' || key.includes('ppm-live-ticks')) {
       recommendation =
         'Investigate why the PPM live-ticks publisher is not writing ppm-live-ticks/latest.json to R2 (producer job disabled or failing).';
     }
     out.push({
       id: `r2-sla-${key.replace(/[^a-z0-9]+/gi, '-')}`,
       category: 'r2',
-      severity:
-        statusLabel === 'STALE' || statusLabel === 'MISSING'
-          ? CORE_R2_KEYS_RE.test(key)
-            ? 'high'
-            : 'medium'
-          : 'medium',
+      severity: keyInfo.isCoreOpsFeed ? 'high' : 'medium',
       domain: key,
       title: `R2 ops key ${statusLabel}: ${key}`,
-      detail: `${key} status is ${statusLabel} (${ageText}) in sportsdesk-ops-reports SLA check.`,
+      detail: `${key} status is ${statusLabel} (${ageText}) in ${DEFAULT_R2_OPS_BUCKET} SLA check.`,
       recommendation,
     });
   }

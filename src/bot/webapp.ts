@@ -63,6 +63,7 @@ import {
 } from '../core/cookie-jar.ts';
 import type { CronJobLedgerEntry } from '../core/cron-scheduler.ts';
 import { resolvePpmDirEnv } from '../core/env-aliases.ts';
+import { buildCorsHeaders, headersToRecord } from '../core/http-headers.ts';
 import {
   buildLoopbackOrigin,
   DEFAULT_MINIAPP_HOST,
@@ -75,6 +76,15 @@ import {
   createEmptyTelemetrySnapshot,
   getRuntimeTelemetrySnapshot,
 } from '../core/runtime-telemetry.ts';
+import {
+  buildServerAddress,
+  isLoopbackHostname,
+  isLoopbackIpAddress,
+  normalizeAllowedOrigin,
+  resolveBunServePort,
+} from '../core/server-address.ts';
+import { parseHttpProtocol, resolveHttpTransportProtocol } from '../core/url-protocol.ts';
+export { resolveBunServePort };
 import {
   askDeepWiki,
   callBookdeskOpsTool,
@@ -105,7 +115,6 @@ import {
   encodeApiKeyBytes,
   extractHeaderApiKey,
   hasInvalidRouteParamChars,
-  isLoopbackIp,
   parseTrustedProxyHeader,
   type TrustedProxyHeader,
   verifyApiKey,
@@ -766,27 +775,7 @@ export function readRequestCookie(header: string | null, name: string): string {
 
 /** True only for addresses on the machine itself (used for local browser auth bootstrap). */
 export function isLoopbackAddress(address: string | undefined | null): boolean {
-  return isLoopbackIp(address);
-}
-
-/** Resolves Bun.serve's port precedence: explicit -> BUN_PORT -> PORT -> NODE_PORT -> 3000. */
-export function resolveBunServePort(
-  explicit?: number,
-  env: Readonly<Record<string, string | undefined>> = process.env,
-): number {
-  const parse = (value: unknown): number | null => {
-    if (value === undefined || value === null || value === '') return null;
-    const numeric = Number(value);
-    if (!Number.isInteger(numeric) || numeric < 0 || numeric > 65_535) return null;
-    return numeric;
-  };
-  const direct = parse(explicit);
-  if (direct !== null) return direct;
-  for (const key of ['BUN_PORT', 'PORT', 'NODE_PORT'] as const) {
-    const parsed = parse(env[key]);
-    if (parsed !== null) return parsed;
-  }
-  return 3000;
+  return isLoopbackIpAddress(address);
 }
 
 /** Normalizes Bun.serve idleTimeout: 0 disables, maximum 255 seconds. */
@@ -849,15 +838,7 @@ export function buildAllowedWebSocketOrigins(
  * only). The Mini App and its Telegram WebApp host are same-origin.
  */
 export function resolveConfiguredCorsOrigin(raw: string | undefined): string | null {
-  const trimmed = raw?.trim();
-  if (!trimmed || trimmed === '*') return null;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.origin === 'null') return null;
-    return parsed.origin;
-  } catch {
-    return null;
-  }
+  return normalizeAllowedOrigin(raw);
 }
 
 /**
@@ -972,14 +953,14 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
   const http2Enabled = options.http2 ?? envFlagEnabled('MINIAPP_HTTP2');
   const serveAuditZip = createCachedAuditZipResponder();
   const configuredCorsOrigin = resolveConfiguredCorsOrigin(process.env.MINIAPP_ALLOWED_ORIGIN);
-  const corsHeaders: Record<string, string> = {
-    ...(configuredCorsOrigin
-      ? { 'access-control-allow-origin': configuredCorsOrigin, vary: 'Origin' }
-      : {}),
-    'access-control-allow-methods': 'GET,POST,DELETE,OPTIONS',
-    'access-control-allow-headers': 'content-type,x-api-key,authorization',
-    'access-control-max-age': '86400',
-  };
+  const corsHeaders: Record<string, string> = headersToRecord(
+    buildCorsHeaders({
+      allowedOrigin: configuredCorsOrigin,
+      methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
+      allowHeaders: ['content-type', 'x-api-key', 'authorization'],
+      maxAgeSec: 86400,
+    }),
+  );
   const apiKey =
     options.apiKey !== undefined
       ? options.apiKey.trim()
@@ -1049,20 +1030,17 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       );
       const hostname = options.hostname ?? process.env.MINIAPP_HOST?.trim() ?? DEFAULT_MINIAPP_HOST;
       const serverUrl = options.getServerUrl?.() ?? null;
-      const protocol: 'http' | 'https' =
-        serverUrl?.startsWith('https://') || Boolean(options.tls) ? 'https' : 'http';
-      const loopbackOnly =
-        hostname === 'localhost' ||
-        hostname === '::1' ||
-        hostname === '[::1]' ||
-        isLoopbackAddress(hostname);
+      const protocol = parseHttpProtocol(serverUrl) ?? (options.tls ? 'https' : 'http');
+      const loopbackOnly = isLoopbackHostname(hostname);
       const lanUrls: string[] = [];
       if (!loopbackOnly) {
         for (const addresses of Object.values(networkInterfaces())) {
           for (const address of addresses ?? []) {
             const family = String(address.family);
             if ((family === 'IPv4' || family === '4') && !address.internal) {
-              lanUrls.push(`${protocol}://${address.address}:${String(port)}`);
+              lanUrls.push(
+                buildServerAddress({ protocol, hostname: address.address, port }).origin,
+              );
             }
           }
         }
@@ -3187,14 +3165,12 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
   const http2Enabled = options.http2 ?? envFlagEnabled('MINIAPP_HTTP2');
   const http3Enabled = options.http3 ?? envFlagEnabled('MINIAPP_HTTP3');
   const tlsConfig = options.tls ?? resolveMiniAppTlsFromEnv();
-  if (options.unix && (tlsConfig || http2Enabled || http3Enabled)) {
-    throw new Error(
-      'Bun.serve Unix domain sockets cannot be combined with tls, http2, or http3 options',
-    );
-  }
-  if (http3Enabled && !tlsConfig) {
-    throw new Error('Bun.serve HTTP/3 requires tls options');
-  }
+  resolveHttpTransportProtocol({
+    tls: Boolean(tlsConfig),
+    http2: http2Enabled,
+    http3: http3Enabled,
+    unix: options.unix,
+  });
   let broadcastEvent: (payload: Record<string, unknown>) => void = () => {};
   let serverRef: Bun.Server<MiniAppWsClientData> | null = null;
   let reloadStaticRoutes: () => void = () => {};
