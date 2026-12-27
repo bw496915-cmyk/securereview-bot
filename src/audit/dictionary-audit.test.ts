@@ -597,4 +597,108 @@ describe('dictionary audit', () => {
       false,
     );
   });
+
+  test('resolves multi-sport shared league names per sport, same-sport multi-ID leagues, futures sports, and sport.mn/pn overrides', () => {
+    const audit = buildDictionaryAudit({
+      metadata: {
+        eventsMetadata: {
+          sports: {
+            '2': { n: 'Basketball' },
+            '5': {
+              n: 'Soccer',
+              pn: { s1: 'Extra Time' },
+              mn: { '217': 'Player To Score A Goal (Anytime - Own goals do not count)' },
+            },
+            '33': { n: 'Football Futures' },
+          },
+          leagues: {
+            '218': { n: 'Italy Serie B', s: 5, platformSport: '5' },
+            '5141': { n: 'Italy Serie B', s: 2, platformSport: '2' },
+            '878': { n: 'College Basketball Extra', s: 2, platformSport: '2' },
+            '21905': { n: 'College Basketball Extra', s: 2, platformSport: '2' },
+            '9001': { n: 'NFL Futures', s: 33, platformSport: '33' },
+          },
+        },
+        marketTemplatesById: {
+          '217': { description: 'PLAYER TO SCORE ANYTIME' },
+        },
+      },
+      profilingReport: {
+        dataset: {
+          legs: [
+            {
+              domain: 'gslive',
+              sport: 'SOCCER',
+              sportId: '5',
+              subSport: 'ITALY SERIE B',
+              leagueId: '218',
+              marketId: '217',
+              marketKind: 'player_prop',
+              canonicalMarket: 'PLAYER_PROP',
+              period: 'm',
+              canonicalPeriod: 'FULL_GAME',
+            },
+            {
+              domain: 'gslive',
+              sport: 'BASKETBALL',
+              sportId: '2',
+              subSport: 'ITALY SERIE B',
+              leagueId: '5141',
+              marketId: '217',
+              marketKind: 'player_prop',
+              canonicalMarket: 'PLAYER_PROP',
+              period: 'm',
+              canonicalPeriod: 'FULL_GAME',
+            },
+            {
+              domain: 'gslive',
+              sport: 'BASKETBALL',
+              sportId: '2',
+              subSport: 'COLLEGE BASKETBALL EXTRA',
+              leagueId: '878',
+              marketId: '217',
+              marketKind: 'player_prop',
+              canonicalMarket: 'PLAYER_PROP',
+              period: 'm',
+              canonicalPeriod: 'FULL_GAME',
+            },
+            {
+              domain: 'gsbuilder',
+              sport: 'FOOTBALL',
+              subSport: 'NFL FUTURES',
+              marketId: '217',
+              marketKind: 'player_prop',
+              canonicalMarket: 'PLAYER_PROP',
+              period: 'Championship',
+              canonicalPeriod: 'FUTURES',
+            },
+          ],
+        },
+      },
+    } as unknown as DictionaryAuditInput);
+
+    const serieBRows = audit.rows.filter(
+      (row) => row.kind === 'league' && row.term === 'ITALY SERIE B',
+    );
+    expect(serieBRows).toHaveLength(2);
+    expect(serieBRows.every((row) => row.status === 'canonical')).toBe(true);
+    expect(serieBRows.map((row) => row.canonical).sort()).toEqual(['BASKETBALL', 'SOCCER']);
+
+    const cbbExtra = audit.rows.find(
+      (row) => row.kind === 'league' && row.term === 'COLLEGE BASKETBALL EXTRA',
+    );
+    expect(cbbExtra?.status).toBe('canonical');
+    expect(cbbExtra?.canonical).toBe('BASKETBALL');
+
+    const nflFutures = audit.rows.find(
+      (row) => row.kind === 'league' && row.term === 'NFL FUTURES',
+    );
+    expect(nflFutures?.status).toBe('canonical');
+    expect(nflFutures?.canonical).toBe('FOOTBALL');
+    expect(
+      audit.rows.some(
+        (row) => row.kind === 'league' && row.term === 'NFL FUTURES' && row.status === 'conflict',
+      ),
+    ).toBe(false);
+  });
 });
