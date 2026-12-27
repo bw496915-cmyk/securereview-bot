@@ -34,6 +34,8 @@ declare module 'bun' {
 
     // Fantasy402 / BookDeskOps bridge & Access
     FANTASY402_BRIDGE_URL?: string;
+    FANTASY402_BRIDGE_SOURCE?: string;
+    FANTASY402_ALLOW_LIVE?: string;
     FANTASY402_REFRESH_MS?: string;
     FANTASY402_CF_ACCESS_CLIENT_ID?: string;
     FANTASY402_CF_ACCESS_CLIENT_SECRET?: string;
@@ -103,6 +105,15 @@ declare module 'bun' {
     MANAGER_TOOLS_USERNAME?: string;
     MANAGER_TOOLS_PASSWORD?: string;
     MANAGER_TOOLS_SESSION_FILE?: string;
+
+    // Remote Streamable HTTP Audit MCP
+    REMOTE_MCP_HOST?: string;
+    REMOTE_MCP_PORT?: string;
+    REMOTE_MCP_BEARER_TOKENS?: string;
+    REMOTE_MCP_TOKEN_FILE?: string;
+    REMOTE_MCP_ALLOWED_TOOLS?: string;
+    REMOTE_MCP_REQUIRE_CF_ACCESS?: string;
+    REMOTE_MCP_ALLOWED_ORIGIN?: string;
   }
 }
 

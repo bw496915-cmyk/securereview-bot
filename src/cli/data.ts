@@ -831,7 +831,7 @@ async function newestInputMtime(paths: CliPaths): Promise<number> {
       pattern:
         /^(bets-.*\.json|events(?:-.*)?\.json|users(?:-.*)?\.json|summary(?:-.*)?\.json|gslive-audit-bundle-.*\.json|mt-meta\.json|metadata\.json|price-snapshots.*\.json|bet-?logs?(?:-.*)?\.json|event-?logs?(?:-.*)?\.json|activity-?logs?(?:-.*)?\.json|system-?players?(?:-.*)?\.json)$/i,
     },
-    { dir: paths.ppmDir, pattern: /\.csv$/i },
+    { dir: paths.ppmDir, pattern: /(?:\.csv|^(?:gsbuilder|ppm)-audit-bundle-.*\.json)$/i },
     { dir: paths.f402Dir, pattern: /\.json$/i },
     {
       dir: paths.outDir,

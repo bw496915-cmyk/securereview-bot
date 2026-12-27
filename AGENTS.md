@@ -25,7 +25,7 @@ must stay local and metadata-only.
   When the user asks to inspect, refresh, or troubleshoot auth/feeds/snapshots,
   non-echoing local metadata checks, aggregate/anonymized `data/` and `reports/`
   summaries, offline `bun run audit`, and targeted safe diagnostics (HTTP status,
-  headers, cookie *names* only) are allowed — still never dumping raw customer
+  headers, cookie _names_ only) are allowed — still never dumping raw customer
   records or secret values, and never starting long-running bots/servers/tunnels
   unless explicitly requested.
 - Keep the API auth guard, Mini App MCP read-only allowlist, loopback host

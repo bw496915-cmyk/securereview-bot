@@ -22,10 +22,12 @@ there is to know."
 ## What they share
 
 **The same negative.** Both refuse the same two questions:
+
 1. Completeness — "this is everything" / "the source has everything there is to know."
 2. Independent correctness — "this value is correct" / "this is the truth."
 
 **The same positive.** Both assert:
+
 1. Provenance — "these fields came from these sources" / "these values were
    observed in these sources."
 2. Obligation state — "this file matches its receipt" / "these signals were
@@ -36,18 +38,18 @@ loudly to a named state.
 
 ## What each protects
 
-| Layer    | Question                                      | Tool                                | Failure it prevents                                |
-| :------- | :-------------------------------------------- | :---------------------------------- | :------------------------------------------------- |
+| Layer    | Question                                      | Tool                                | Failure it prevents                                  |
+| :------- | :-------------------------------------------- | :---------------------------------- | :--------------------------------------------------- |
 | Artifact | Is this file still the file that was written? | Receipts (`--verify-full`)          | Silent corruption, partial write, edited-after-write |
-| Claim    | What is this readout allowed to assert?       | D/C/M (witness / voucher / watcher) | Over-claim, fabricated state, missing recorded gate |
+| Claim    | What is this readout allowed to assert?       | D/C/M (witness / voucher / watcher) | Over-claim, fabricated state, missing recorded gate  |
 
 ## The three obligations and the artifact they owe
 
-| Obligation        | Owes      | Artifact parallel                                                  | What it looks like                                                |
-| :---------------- | :-------- | :----------------------------------------------------------------- | :---------------------------------------------------------------- |
-| Determination (D) | a witness | field-level `sources` + section-level evidence                     | "spread from `.spread` visible text"; `product_evidence` receipt  |
-| Certifiability (C) | a voucher | stop reason + coverage + `quality.completeness`; `--verify-full` pass | "reconciliationGatePassed: true"; "page_limit stop"               |
-| Monotonicity (M)  | a watcher | `run_id` lineage + prior receipt immutability                      | "raw record timestamps"; `--since-run` + `parent_run_id`          |
+| Obligation         | Owes      | Artifact parallel                                                     | What it looks like                                               |
+| :----------------- | :-------- | :-------------------------------------------------------------------- | :--------------------------------------------------------------- |
+| Determination (D)  | a witness | field-level `sources` + section-level evidence                        | "spread from `.spread` visible text"; `product_evidence` receipt |
+| Certifiability (C) | a voucher | stop reason + coverage + `quality.completeness`; `--verify-full` pass | "reconciliationGatePassed: true"; "page_limit stop"              |
+| Monotonicity (M)   | a watcher | `run_id` lineage + prior receipt immutability                         | "raw record timestamps"; `--since-run` + `parent_run_id`         |
 
 ## What each owes the other
 
@@ -69,22 +71,22 @@ orthogonal, which is why the pairing is complete rather than redundant.
 
 ## Failure-mode table
 
-| Layer           | Loud failure                                                                         | What it means                                 | What does not happen             |
-| :-------------- | :----------------------------------------------------------------------------------- | :-------------------------------------------- | :------------------------------- |
-| Raw observation | `stop: page_limit`, `coverage.observed_rows`, `dataStatus: 'missing'`                | "Budget ended" / "source not observed"        | No fabricated fresh state        |
-| Artifact        | `--verify-full` raises "Result file changed" or row-count mismatch                   | "The file is not the file that was written"   | No silent corruption             |
-| Claim           | D/C/M names an unpaid debt: witness absent, voucher unrecorded, watcher shortfall    | "The claim owes something it did not record"  | No fabricated certifiable state  |
+| Layer           | Loud failure                                                                      | What it means                                | What does not happen            |
+| :-------------- | :-------------------------------------------------------------------------------- | :------------------------------------------- | :------------------------------ |
+| Raw observation | `stop: page_limit`, `coverage.observed_rows`, `dataStatus: 'missing'`             | "Budget ended" / "source not observed"       | No fabricated fresh state       |
+| Artifact        | `--verify-full` raises "Result file changed" or row-count mismatch                | "The file is not the file that was written"  | No silent corruption            |
+| Claim           | D/C/M names an unpaid debt: witness absent, voucher unrecorded, watcher shortfall | "The claim owes something it did not record" | No fabricated certifiable state |
 
 ## Quiet temptations the design refuses
 
 Every link has a loud failure and a quiet temptation. The shared discipline in one
 sentence: **the state you didn't observe is named absent, not inferred.**
 
-| Link            | Loud failure                                   | Quiet temptation the design refuses                                |
-| :-------------- | :--------------------------------------------- | :----------------------------------------------------------------- |
-| Raw observation | `stop: page_limit` / `dataStatus: 'missing'`   | "The crawl probably got everything" / "the cache is probably fresh" |
-| Artifact        | `--verify-full` raises "Result file changed"   | "The mtime looks right, the file is probably fine"                 |
-| Claim           | D/C/M names an unpaid debt                     | "The gate probably passed" / "the placeholder is probably a real zero" |
+| Link            | Loud failure                                 | Quiet temptation the design refuses                                    |
+| :-------------- | :------------------------------------------- | :--------------------------------------------------------------------- |
+| Raw observation | `stop: page_limit` / `dataStatus: 'missing'` | "The crawl probably got everything" / "the cache is probably fresh"    |
+| Artifact        | `--verify-full` raises "Result file changed" | "The mtime looks right, the file is probably fine"                     |
+| Claim           | D/C/M names an unpaid debt                   | "The gate probably passed" / "the placeholder is probably a real zero" |
 
 ## The one-line test
 
@@ -150,4 +152,4 @@ and row count instead of artifact path.
   (top-of-file frame, D/C/M table, 3-state `LifetimeFieldsObservation`, per-surface `C` availability)
   and `src/core/artifact-provenance.ts` (SHA-256 `DeterministicManifest` receipt counterpart).
 
-*Synthetic example only (`PLAYER_EXAMPLE`); operate only on sources you have permission to read, and never commit raw customer records or secrets.*
+_Synthetic example only (`PLAYER_EXAMPLE`); operate only on sources you have permission to read, and never commit raw customer records or secrets._

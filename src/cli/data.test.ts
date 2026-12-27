@@ -794,6 +794,23 @@ describe('runDataCommand', () => {
     });
   });
 
+  test('watch --once detects newer gsbuilder-audit-bundle JSON in ppmDir', async () => {
+    await withTempCoverage(coverageFixture(), async (outDir, cwd) => {
+      const ppmDir = join(cwd, 'data', 'ppm');
+      await mkdir(ppmDir, { recursive: true });
+      await Bun.sleep(20);
+      await writeFile(join(ppmDir, 'gsbuilder-audit-bundle-20261227-010000.json'), '{}', 'utf8');
+      const capture = captureIo();
+      await runDataCommand(['watch', '--once'], {
+        cwd,
+        env: { AUDIT_OUT_DIR: outDir, AUDIT_PPM_DIR: ppmDir },
+        io: capture.io,
+      });
+      expect(capture.out.join('\n')).toContain('Newer input files detected');
+      expect(capture.out.join('\n')).not.toContain('No newer local input files');
+    });
+  });
+
   test('unknown data subcommands print usage and return 1', async () => {
     const capture = captureIo();
     const code = await runDataCommand(['bogus'], { env: {}, io: capture.io });
