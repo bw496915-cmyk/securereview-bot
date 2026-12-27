@@ -30,7 +30,7 @@ describe('data-inventory', () => {
       });
 
       expect(report.totals.directoriesPresent).toBe(0);
-      expect(report.totals.directoriesTotal).toBe(5);
+      expect(report.totals.directoriesTotal).toBe(6);
       expect(report.totals.fileCount).toBe(0);
       expect(report.reports.exists).toBe(false);
       expect(report.freshness.coherent).toBe(false);
@@ -174,6 +174,9 @@ describe('data-inventory', () => {
       expect(gsRow).toMatchObject({ exists: true, fileCount: 1, stale: false });
       expect(report.freshness.coherent).toBe(false);
       expect(report.warnings.some((w) => w.includes('Empty directory: gsBuilder'))).toBe(true);
+      expect(
+        report.warnings.some((w) => w.includes('Misplaced R2 sidecar: customer-patterns.json')),
+      ).toBe(true);
       expect(
         report.warnings.some((w) => w.includes('Stale embedded snapshot: customer-patterns.json')),
       ).toBe(true);

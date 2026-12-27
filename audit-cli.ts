@@ -85,6 +85,9 @@ function parseArgs(argv: readonly string[]): ParsedArgs {
     } else if (arg === '--fantasy402-dir' || arg === '--f402-dir') {
       options.fantasy402Dir = requireValue(argv, index, arg);
       index += 1;
+    } else if (arg === '--r2-dir') {
+      options.r2Dir = requireValue(argv, index, arg);
+      index += 1;
     } else if (arg === '--from') {
       options.from = parseTime(requireValue(argv, index, arg));
       index += 1;
@@ -126,6 +129,7 @@ export function helpText(): string {
     '  --ppm-dir <path>        Backward-compatible alias for --gsbuilder-dir',
     '  --fantasy402-dir <path> Directory with fantasy402 live-bundle.json or live-wagers/kpis JSON (default: data/fantasy402)',
     '  --f402-dir <path>       Backward-compatible alias for --fantasy402-dir',
+    '  --r2-dir <path>         Directory with R2 sidecar snapshots (customer-patterns, wagers-by-state, customer-profiles-harvest; default: data/r2)',
     '  --from <iso|unix>    Optional analysis-window start',
     '  --to <iso|unix>      Optional analysis-window end',
     '  --report-from <iso|unix>  Report snapshot window start for reconciliation',
@@ -582,6 +586,7 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
       gsBuilderDir: resolveFlag(parsed.options.gsBuilderDir),
       ppmDir: resolveFlag(parsed.options.ppmDir),
       fantasy402Dir: resolveFlag(parsed.options.fantasy402Dir),
+      r2Dir: resolveFlag(parsed.options.r2Dir),
       outDir: resolveFlag(parsed.options.outDir),
     },
   });
@@ -595,6 +600,10 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
     dataDir.includes('betting-audit-test-') && parsed.options.fantasy402Dir === undefined
       ? undefined
       : resolvedPaths.fantasy402Dir;
+  const defaultR2Dir =
+    dataDir.includes('betting-audit-test-') && parsed.options.r2Dir === undefined
+      ? undefined
+      : resolvedPaths.r2Dir;
 
   const options = createAuditOptions({
     dataDir,
@@ -602,6 +611,7 @@ export async function runCli(argv: readonly string[] = process.argv.slice(2)): P
     gsBuilderDir: defaultPpmDir,
     ppmDir: defaultPpmDir,
     fantasy402Dir: defaultF402Dir,
+    r2Dir: defaultR2Dir,
     from: parsed.options.from,
     to: parsed.options.to,
     reportFrom: parsed.options.reportFrom,

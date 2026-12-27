@@ -1296,17 +1296,44 @@ export function buildCustomerAuditReport(input: CustomerAuditBuildInput): Custom
   return { summary, rows };
 }
 
-export async function loadCustomerAuditCaches(dir?: string): Promise<{
+export async function resolveR2CacheFile(
+  primaryDir: string | undefined,
+  fallbackDir: string | undefined,
+  filename: string,
+): Promise<string | null> {
+  const candidates: string[] = [];
+  if (primaryDir) candidates.push(join(primaryDir, filename));
+  if (fallbackDir && fallbackDir !== primaryDir) candidates.push(join(fallbackDir, filename));
+  for (const path of candidates) {
+    if (await Bun.file(path).exists()) return path;
+  }
+  return null;
+}
+
+export async function loadCustomerAuditCaches(
+  dir?: string,
+  fallbackDir?: string,
+): Promise<{
   customerPatterns: CustomerPatternsCache | null;
   wagersByState: Record<string, unknown> | null;
 }> {
-  if (!dir) return { customerPatterns: null, wagersByState: null };
-  const cpRaw: unknown = await Bun.file(join(dir, 'customer-patterns.json'))
-    .json()
-    .catch(() => null);
-  const wbsRaw: unknown = await Bun.file(join(dir, 'wagers-by-state.json'))
-    .json()
-    .catch(() => null);
+  if (!dir && !fallbackDir) return { customerPatterns: null, wagersByState: null };
+  const [cpPath, wbsPath] = await Promise.all([
+    resolveR2CacheFile(dir, fallbackDir, 'customer-patterns.json'),
+    resolveR2CacheFile(dir, fallbackDir, 'wagers-by-state.json'),
+  ]);
+  const [cpRaw, wbsRaw] = await Promise.all([
+    cpPath
+      ? (Bun.file(cpPath)
+          .json()
+          .catch(() => null) as Promise<unknown>)
+      : Promise.resolve(null),
+    wbsPath
+      ? (Bun.file(wbsPath)
+          .json()
+          .catch(() => null) as Promise<unknown>)
+      : Promise.resolve(null),
+  ]);
   let customerPatterns: CustomerPatternsCache | null = null;
   if (isRecord(cpRaw) && Array.isArray(cpRaw.rows)) {
     customerPatterns = {

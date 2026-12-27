@@ -365,6 +365,7 @@ async function main(): Promise<void> {
   const outDir = auditPaths.outDir;
   const ppmDir = auditPaths.ppmDir;
   const f402Dir = auditPaths.fantasy402Dir;
+  const r2Dir = auditPaths.r2Dir;
   const f402BridgeUrl = process.env.FANTASY402_BRIDGE_URL?.trim() || undefined;
   const f402RefreshMs = Number(process.env.FANTASY402_REFRESH_MS ?? 300_000);
   const customerAuditRefreshMs = Number(process.env.CUSTOMER_AUDIT_REFRESH_MS ?? 600_000);
@@ -403,7 +404,7 @@ async function main(): Promise<void> {
     .map((s) => s.trim())
     .filter(Boolean);
 
-  let store: AuditBotStore = await loadAuditBotStore(outDir);
+  let store: AuditBotStore = await loadAuditBotStore(outDir, { r2Dir });
   let watchlist: string[] = await loadWatchlist(watchlistPath);
   const subscribers = await loadSubscriberIds(subscribersPath, seedAlertChats);
   let connectedGroups: ConnectedGroup[] = await loadConnectedGroups(groupsPath);
@@ -424,7 +425,7 @@ async function main(): Promise<void> {
     maxCooldownMs: 1_800_000,
   });
   let connectionAuditRunning = false;
-  const initialCaCaches = await loadCustomerAuditCaches(f402Dir).catch(() => ({
+  const initialCaCaches = await loadCustomerAuditCaches(r2Dir, f402Dir).catch(() => ({
     customerPatterns: null,
     wagersByState: null,
   }));
@@ -446,9 +447,10 @@ async function main(): Promise<void> {
           reportFrom,
           reportTo,
           fantasy402Dir: f402Dir,
+          r2Dir,
         }),
       );
-      store = await loadAuditBotStore(outDir);
+      store = await loadAuditBotStore(outDir, { r2Dir });
       broadcastAuditEvent?.({ type: 'audit_reloaded', loadedAt: store.loadedAt });
       lastFingerprint = await fingerprintWorkspaceInputs(dataDir, ppmDir).catch(
         () => lastFingerprint,
@@ -567,8 +569,8 @@ async function main(): Promise<void> {
     }
     customerAuditRefreshing = true;
     try {
-      await refreshCustomerAuditFromMcp(store, f402Dir, outDir);
-      const fresh = await loadCustomerAuditCaches(f402Dir);
+      await refreshCustomerAuditFromMcp(store, r2Dir, outDir);
+      const fresh = await loadCustomerAuditCaches(r2Dir, f402Dir);
       customerPatternsCache = fresh.customerPatterns;
       wagersByStateCache = fresh.wagersByState;
       customerAuditCooldown.recordSuccess();

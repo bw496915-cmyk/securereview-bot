@@ -459,6 +459,23 @@ describe('customer-audit rule engine', () => {
     const loaded = await loadCustomerAuditCaches(cacheDir);
     expect(loaded.customerPatterns?.rows[0]?.customerId).toBe('CACHED99');
     expect(loaded.wagersByState?.totals).toEqual({ wagers: 42 });
+
+    // Primary r2 dir overrides legacy fallback per file while still reading missing file from fallback.
+    const r2Dir = join(cacheDir, 'r2');
+    await saveCustomerAuditCaches(
+      r2Dir,
+      {
+        generatedAt: '2026-12-23T00:00:00Z',
+        uploadedAt: '2026-12-23T00:01:00Z',
+        windowDays: 30,
+        rowCount: 1,
+        rows: [{ customerId: 'FROM_R2', styles: [] }],
+      },
+      null,
+    );
+    const merged = await loadCustomerAuditCaches(r2Dir, cacheDir);
+    expect(merged.customerPatterns?.rows[0]?.customerId).toBe('FROM_R2');
+    expect(merged.wagersByState?.totals).toEqual({ wagers: 42 });
   });
 
   test('analyzeCustomerPatternsQuality flags betCount cap and non-reconciling P&L fields', () => {

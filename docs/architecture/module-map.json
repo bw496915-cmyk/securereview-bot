@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 7214145
+        "bytes": 7224292
       }
     },
     "metafileEdgeSummary": {
@@ -29,12 +29,12 @@
     "modules": 398,
     "sourceModules": 241,
     "testModules": 157,
-    "totalExportedSymbols": 2533,
-    "localFunctions": 1029,
+    "totalExportedSymbols": 2542,
+    "localFunctions": 1033,
     "classes": 14,
-    "interfaces": 671,
+    "interfaces": 675,
     "typeAliases": 224,
-    "constExports": 251,
+    "constExports": 252,
     "brandedTypes": 19,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 0,
@@ -2998,7 +2998,7 @@
       "path": "audit-cli.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 679,
+      "lineCount": 689,
       "isTest": false,
       "exportNames": [
         "helpText",
@@ -3053,7 +3053,7 @@
       "fanIn": 4,
       "fanOut": 15,
       "brandingSymbols": [],
-      "bundledBytes": 20220,
+      "bundledBytes": 20689,
       "metafileStaticDeps": [
         "scripts/audit-dead-code",
         "scripts/audit-deps",
@@ -3206,7 +3206,7 @@
       "path": "bot-cli.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 1408,
+      "lineCount": 1410,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
@@ -3250,7 +3250,7 @@
       "fanIn": 0,
       "fanOut": 29,
       "brandingSymbols": [],
-      "bundledBytes": 41072,
+      "bundledBytes": 41155,
       "metafileStaticDeps": [
         "src/audit/config",
         "src/audit/customer-audit",
@@ -3313,7 +3313,7 @@
       "path": "env.d.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 121,
+      "lineCount": 122,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
@@ -6376,7 +6376,7 @@
       "path": "scripts/data-inventory.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 287,
+      "lineCount": 292,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
@@ -7158,7 +7158,7 @@
       "path": "scripts/refresh-audit-snapshot.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 414,
+      "lineCount": 428,
       "isTest": false,
       "exportNames": [
         "PPM_PRESERVATION_FIELDS",
@@ -9314,7 +9314,7 @@
       "path": "src/audit/customer-audit.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 788,
+      "lineCount": 805,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -9345,7 +9345,7 @@
       "path": "src/audit/customer-audit.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1524,
+      "lineCount": 1551,
       "isTest": false,
       "exportNames": [
         "CUSTOMER_AUDIT_COLUMNS",
@@ -9371,6 +9371,7 @@
         "fetchCustomerAuditCachesFromMcp",
         "legacyCustomerAuditSummaryPath",
         "loadCustomerAuditCaches",
+        "resolveR2CacheFile",
         "saveCustomerAuditCaches",
         "writeCustomerAuditOutputs"
       ],
@@ -9491,6 +9492,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "resolveR2CacheFile",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "saveCustomerAuditCaches",
           "kind": "function",
           "isTypeOnly": false
@@ -9521,7 +9527,7 @@
       "fanIn": 17,
       "fanOut": 9,
       "brandingSymbols": [],
-      "bundledBytes": 139126,
+      "bundledBytes": 140980,
       "metafileStaticDeps": [
         "src/audit/atomic-write",
         "src/audit/csv",
@@ -9674,7 +9680,7 @@
       "path": "src/audit/data-inventory.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 400,
+      "lineCount": 403,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -9705,7 +9711,7 @@
       "path": "src/audit/data-inventory.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 419,
+      "lineCount": 457,
       "isTest": false,
       "exportNames": [
         "DATA_INVENTORY_SCHEMA_VERSION",
@@ -9774,7 +9780,7 @@
       "fanIn": 3,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 30930,
+      "bundledBytes": 33652,
       "metafileStaticDeps": [
         "src/audit/data-completeness",
         "src/audit/freshness",
@@ -12551,7 +12557,7 @@
       "path": "src/audit/harvest-cache.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 57,
+      "lineCount": 64,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -12800,7 +12806,7 @@
       "path": "src/audit/live-coverage.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 227,
+      "lineCount": 234,
       "isTest": false,
       "exportNames": [
         "LiveSourceCoverageOptions",
@@ -16312,7 +16318,7 @@
       "path": "src/audit/profiling-data.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 887,
+      "lineCount": 909,
       "isTest": false,
       "exportNames": [
         "CachedLegsEnvelope",
@@ -16345,6 +16351,7 @@
         "ppmLegsToProfileLegs",
         "readCachedHarvest",
         "readCachedProfileLegs",
+        "resolveHarvestCacheFile",
         "resolveProfilingPaths",
         "writeCachedHarvest",
         "writeCachedProfileLegs"
@@ -16501,6 +16508,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "resolveHarvestCacheFile",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "resolveProfilingPaths",
           "kind": "function",
           "isTypeOnly": false
@@ -16534,7 +16546,7 @@
       "fanIn": 14,
       "fanOut": 7,
       "brandingSymbols": [],
-      "bundledBytes": 67338,
+      "bundledBytes": 69333,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/audit/fantasy402",
@@ -16551,7 +16563,7 @@
       "path": "src/audit/profiling-engine.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 1487,
+      "lineCount": 1497,
       "isTest": false,
       "exportNames": [
         "BuildProfilingDatasetInput",
@@ -17382,7 +17394,7 @@
       "path": "src/audit/run.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 729,
+      "lineCount": 742,
       "isTest": false,
       "exportNames": [
         "runAudit"
@@ -17436,7 +17448,7 @@
       "fanIn": 8,
       "fanOut": 31,
       "brandingSymbols": [],
-      "bundledBytes": 53326,
+      "bundledBytes": 54362,
       "metafileStaticDeps": [
         "src/audit/betlog-meta",
         "src/audit/checks",
@@ -18595,7 +18607,7 @@
       "path": "src/audit/types.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 740,
+      "lineCount": 742,
       "isTest": false,
       "exportNames": [
         "ActivityLogEntry",
@@ -20351,7 +20363,7 @@
       "path": "src/bot/audit-workspace.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 198,
+      "lineCount": 205,
       "isTest": false,
       "exportNames": [
         "AuditRunner",
@@ -21536,7 +21548,7 @@
       "fanIn": 2,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 1244,
+      "bundledBytes": 1246,
       "metafileStaticDeps": [
         "src/audit/customer-audit",
         "src/audit/profiling-data",
@@ -23447,7 +23459,7 @@
       "path": "src/bot/store.ts",
       "area": "src/bot",
       "layer": "bot-runtime-store",
-      "lineCount": 828,
+      "lineCount": 837,
       "isTest": false,
       "exportNames": [
         "AuditBotStore",
@@ -23588,7 +23600,7 @@
       "fanIn": 32,
       "fanOut": 9,
       "brandingSymbols": [],
-      "bundledBytes": 70476,
+      "bundledBytes": 71100,
       "metafileStaticDeps": [
         "src/audit/customer-audit",
         "src/audit/domains",
@@ -24303,7 +24315,7 @@
       "path": "src/cli/data.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 1005,
+      "lineCount": 1113,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -24330,7 +24342,7 @@
       "path": "src/cli/data.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 1155,
+      "lineCount": 1559,
       "isTest": false,
       "exportNames": [
         "CliPaths",
@@ -24342,13 +24354,19 @@
         "CoverageVerifyResult",
         "DataCliIo",
         "DataCliOptions",
+        "FeedDomainOwnership",
+        "FeedOwnershipReport",
         "LoadedCoverage",
+        "MigrateR2Action",
+        "MigrateR2Result",
         "REQUIRED_COVERAGE_FEEDS",
+        "buildFeedOwnershipReport",
         "diffCoverageReports",
         "formatCoverageLines",
         "formatThresholdRationaleLines",
         "hasFlag",
         "loadCoverage",
+        "migrateR2Sidecars",
         "parseCollectArgs",
         "readFlag",
         "resolveCliPaths",
@@ -24402,13 +24420,38 @@
           "isTypeOnly": true
         },
         {
+          "name": "FeedDomainOwnership",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "FeedOwnershipReport",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
           "name": "LoadedCoverage",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "MigrateR2Action",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "MigrateR2Result",
           "kind": "interface",
           "isTypeOnly": true
         },
         {
           "name": "REQUIRED_COVERAGE_FEEDS",
           "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "buildFeedOwnershipReport",
+          "kind": "function",
           "isTypeOnly": false
         },
         {
@@ -24433,6 +24476,11 @@
         },
         {
           "name": "loadCoverage",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "migrateR2Sidecars",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -24743,7 +24791,7 @@
       "path": "src/core/audit-paths.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 128,
+      "lineCount": 145,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -24770,7 +24818,7 @@
       "path": "src/core/audit-paths.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 234,
+      "lineCount": 250,
       "isTest": false,
       "exportNames": [
         "AuditPathFlags",
@@ -24779,6 +24827,7 @@
         "CANONICAL_GSLIVE_REL",
         "CANONICAL_OUT_REL",
         "CANONICAL_PPM_REL",
+        "CANONICAL_R2_REL",
         "Fantasy402DirEnvResolution",
         "LEGACY_GSLIVE_REL",
         "LEGACY_PPM_REL",
@@ -24817,6 +24866,11 @@
         },
         {
           "name": "CANONICAL_PPM_REL",
+          "kind": "const",
+          "isTypeOnly": false
+        },
+        {
+          "name": "CANONICAL_R2_REL",
           "kind": "const",
           "isTypeOnly": false
         },
@@ -24880,7 +24934,7 @@
       "brandingSymbols": [
         "CANONICAL_BRAND_REL"
       ],
-      "bundledBytes": 13956,
+      "bundledBytes": 14880,
       "metafileStaticDeps": [
         "src/core/env-aliases"
       ],
@@ -29221,7 +29275,7 @@
       "path": "src/tools/data-inventory.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 237,
+      "lineCount": 243,
       "isTest": false,
       "exportNames": [
         "DataInventoryQueryOptions",
@@ -29279,7 +29333,7 @@
       "fanIn": 2,
       "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 16190,
+      "bundledBytes": 16628,
       "metafileStaticDeps": [
         "src/audit/customer-audit",
         "src/audit/data-completeness",

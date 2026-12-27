@@ -31,6 +31,7 @@ describe('resolveAuditPaths', () => {
     expect(paths.ppmDir).toBe(join(root, 'data', 'ppm'));
     expect(paths.gsBuilderDir).toBe(paths.ppmDir);
     expect(paths.fantasy402Dir).toBe(join(root, 'data', 'fantasy402'));
+    expect(paths.r2Dir).toBe(join(root, 'data', 'r2'));
     expect(paths.brandDir).toBe(join(root, 'data', 'brand'));
     expect(paths.outDir).toBe(join(root, 'reports', 'audit', 'latest'));
     expect(paths.gsLiveDir).not.toContain('Downloads');
@@ -38,6 +39,7 @@ describe('resolveAuditPaths', () => {
       gsLive: 'default',
       ppm: 'default',
       fantasy402: 'default',
+      r2: 'default',
       outDir: 'default',
     });
     expect(paths.warnings).toEqual([]);
@@ -58,6 +60,7 @@ describe('resolveAuditPaths', () => {
         AUDIT_PPM_DIR: envPpm,
         AUDIT_GSBUILDER_DIR: join(root, 'legacy-ppm'),
         FANTASY402_DIR: legacyF402,
+        AUDIT_R2_DIR: join(root, 'env-r2'),
         AUDIT_OUT_DIR: envOut,
       },
       flags: { dataDir: flagGsLive },
@@ -66,11 +69,13 @@ describe('resolveAuditPaths', () => {
     expect(paths.gsLiveDir).toBe(resolve(flagGsLive));
     expect(paths.ppmDir).toBe(resolve(envPpm));
     expect(paths.fantasy402Dir).toBe(resolve(legacyF402));
+    expect(paths.r2Dir).toBe(join(root, 'env-r2'));
     expect(paths.outDir).toBe(resolve(envOut));
     expect(paths.sources).toEqual({
       gsLive: 'flag',
       ppm: 'env',
       fantasy402: 'legacy-env',
+      r2: 'env',
       outDir: 'env',
     });
     expect(paths.warnings.some((w) => w.includes('AUDIT_GSBUILDER_DIR'))).toBe(true);
@@ -123,5 +128,17 @@ describe('resolveAuditPaths', () => {
     expect(
       fantasy402DirEnvWarning({ AUDIT_FANTASY402_DIR: '/new/f402', FANTASY402_DIR: '/old/f402' }),
     ).toContain('Both AUDIT_FANTASY402_DIR and legacy FANTASY402_DIR');
+  });
+
+  test('flags.r2Dir overrides AUDIT_R2_DIR', async () => {
+    const root = await makeRoot();
+    const flagR2 = join(root, 'custom-r2');
+    const paths = resolveAuditPaths({
+      rootDir: root,
+      env: { AUDIT_R2_DIR: join(root, 'env-r2') },
+      flags: { r2Dir: flagR2 },
+    });
+    expect(paths.r2Dir).toBe(resolve(flagR2));
+    expect(paths.sources.r2).toBe('flag');
   });
 });

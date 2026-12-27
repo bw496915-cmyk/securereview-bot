@@ -432,7 +432,10 @@ export interface AuditBotStore {
   gsBuilderDossierPath: (playerId: string) => string;
 }
 
-export async function loadAuditBotStore(outDir: string): Promise<AuditBotStore> {
+export async function loadAuditBotStore(
+  outDir: string,
+  options?: { r2Dir?: string },
+): Promise<AuditBotStore> {
   const {
     runSummary,
     domainsSummaryRaw,
@@ -605,6 +608,12 @@ export async function loadAuditBotStore(outDir: string): Promise<AuditBotStore> 
     sliceBreakdownRows: readCsvIfExists(join(outDir, 'slice_breakdowns.csv')),
     customerProfilesHarvestRaw: readFirstJsonOrFallback<CustomerProfilesHarvestCacheFile | null>(
       [
+        ...(options?.r2Dir && options.r2Dir !== outDir
+          ? [
+              join(options.r2Dir, 'customer-profiles-harvest.json'),
+              join(options.r2Dir, 'customer_profiles_harvest.json'),
+            ]
+          : []),
         join(outDir, 'customer-profiles-harvest.json'),
         join(outDir, 'customer_profiles_harvest.json'),
       ],

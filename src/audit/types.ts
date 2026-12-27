@@ -517,6 +517,8 @@ export interface AuditOptions {
   ppmDir?: string;
   /** Optional directory containing fantasy402 live bundles/snapshots. */
   fantasy402Dir?: string;
+  /** Optional directory containing R2 sidecar snapshots (customer-patterns, wagers-by-state, customer-profiles-harvest). */
+  r2Dir?: string;
   from?: number;
   to?: number;
   reportFrom?: number;

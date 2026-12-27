@@ -212,11 +212,16 @@ async function runInventoryCli(args: CliArgs): Promise<void> {
       ? resolvedPaths.gsLiveDir
       : undefined;
   const gsLiveDir = args.dataDir === undefined ? envGsLiveDir : undefined;
+  const r2Dir =
+    args.dataDir === undefined && resolvedPaths.sources.r2 === 'env'
+      ? resolvedPaths.r2Dir
+      : undefined;
   const [report, rawSessions] = await Promise.all([
     buildDataInventory({
       rootDir,
       dataDir: args.dataDir,
       gsLiveDir,
+      r2Dir,
       reportsDir: resolvedPaths.outDir,
       staleAfterSec: Math.round(args.staleAfterHours * 3600),
       includeRollup: args.includeRollup,

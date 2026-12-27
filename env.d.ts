@@ -16,6 +16,7 @@ declare module 'bun' {
     AUDIT_FANTASY402_DIR?: string;
     /** @deprecated Use AUDIT_FANTASY402_DIR. */
     FANTASY402_DIR?: string;
+    AUDIT_R2_DIR?: string;
     AUDIT_OUT_DIR?: string;
 
     // Audit windows, thresholds & Bun.cron schedules

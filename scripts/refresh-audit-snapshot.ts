@@ -161,6 +161,7 @@ export interface RefreshAuditSnapshotOptions {
   outDir?: string;
   ppmDir?: string;
   f402Dir?: string;
+  r2Dir?: string;
   env?: Readonly<Record<string, string | undefined>>;
   rootDir?: string;
   homeDir?: string;
@@ -173,6 +174,7 @@ export interface RefreshAuditSnapshotResult {
   outDir: string;
   ppmDir: string | null;
   f402Dir: string | null;
+  r2Dir: string | null;
   summary: Record<string, unknown>;
   ppm: PpmPreservationComparison;
   durationMs: number;
@@ -198,6 +200,7 @@ export async function refreshAuditSnapshot(
       outDir: options.outDir,
       ppmDir: options.ppmDir,
       fantasy402Dir: options.f402Dir,
+      r2Dir: options.r2Dir,
     },
   });
   const outDir = resolvedPaths.outDir;
@@ -215,8 +218,15 @@ export async function refreshAuditSnapshot(
     existsSync(resolvedPaths.fantasy402Dir)
       ? resolvedPaths.fantasy402Dir
       : undefined;
+  const r2DirRaw =
+    resolvedPaths.sources.r2 === 'flag' ||
+    resolvedPaths.sources.r2 === 'env' ||
+    existsSync(resolvedPaths.r2Dir)
+      ? resolvedPaths.r2Dir
+      : undefined;
   const ppmDir = ppmDirRaw ? resolve(ppmDirRaw) : null;
   const f402Dir = f402DirRaw ? resolve(f402DirRaw) : null;
+  const r2Dir = r2DirRaw ? resolve(r2DirRaw) : null;
 
   const beforePpmSummary = await readSnapshotJsonObject(join(outDir, 'ppm_summary.json'));
   const before = beforePpmSummary ? extractPpmSnapshot(beforePpmSummary) : null;
@@ -228,6 +238,7 @@ export async function refreshAuditSnapshot(
       outDir,
       ...(ppmDir ? { gsBuilderDir: ppmDir, ppmDir } : {}),
       ...(f402Dir ? { fantasy402Dir: f402Dir } : {}),
+      ...(r2Dir ? { r2Dir } : {}),
     }),
   );
 
@@ -245,6 +256,7 @@ export async function refreshAuditSnapshot(
     outDir,
     ppmDir,
     f402Dir,
+    r2Dir,
     summary: outputs.summary as unknown as Record<string, unknown>,
     ppm,
     durationMs,
@@ -322,6 +334,7 @@ export function refreshHelpText(): string {
     '  --out-dir <path>    Report output directory (default: reports/audit/latest)',
     '  --ppm-dir <path>    gsBuilder/PPM directory (default: AUDIT_PPM_DIR, legacy AUDIT_GSBUILDER_DIR, data/ppm)',
     '  --f402-dir <path>   Fantasy402 directory (default: AUDIT_FANTASY402_DIR / FANTASY402_DIR / data/fantasy402)',
+    '  --r2-dir <path>     R2 sidecar directory (default: AUDIT_R2_DIR / data/r2)',
     '  --strict-ppm        Exit non-zero if any tracked PPM metric differs from the previous snapshot',
     '  --json              Print machine-readable JSON',
     '  --help, -h          Show help',
@@ -376,6 +389,7 @@ export async function runRefreshAuditSnapshot(
         cwd,
         argValue(argv, '--f402-dir') ?? argValue(argv, '--fantasy402-dir'),
       ),
+      r2Dir: resolveCliPath(cwd, argValue(argv, '--r2-dir')),
       env: options.env,
       rootDir,
       strictPpm: argv.includes('--strict-ppm'),

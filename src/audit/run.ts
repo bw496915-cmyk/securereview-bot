@@ -4,7 +4,11 @@ import { join } from 'node:path';
 import { buildBetlogMetaReport } from './betlog-meta.ts';
 import { runDeterministicAudits } from './checks.ts';
 import { buildClvReport, buildPriceMovementProxy } from './clv.ts';
-import { buildCustomerAuditReport, loadCustomerAuditCaches } from './customer-audit.ts';
+import {
+  buildCustomerAuditReport,
+  loadCustomerAuditCaches,
+  resolveR2CacheFile,
+} from './customer-audit.ts';
 import { buildDataCompletenessAudit } from './data-completeness.ts';
 import { buildDomainRollups } from './domains.ts';
 import { buildAgentSummary, buildPlayerEvidence } from './evidence.ts';
@@ -35,8 +39,8 @@ import { buildPpmReport, loadPpmLegs } from './ppm.ts';
 import { runPatternPredictions, runSnapshotPredictions } from './predictor.ts';
 import {
   fingerprintProfilingSources,
-  harvestCachePath,
   readCachedHarvest,
+  resolveHarvestCacheFile,
   resolveProfilingPaths,
 } from './profiling-data.ts';
 import { buildProfilingDataset, buildProfilingReport } from './profiling-engine.ts';
@@ -276,10 +280,17 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     },
     fantasy402ManualExports,
   );
-  const customerAuditCaches = options.fantasy402Dir
-    ? await loadCustomerAuditCaches(options.fantasy402Dir)
-    : { customerPatterns: null, wagersByState: null };
-  const cachedHarvest = await readCachedHarvest(options.outDir).catch(() => null);
+  const r2PrimaryDir = options.r2Dir ?? options.fantasy402Dir;
+  const r2FallbackDir = options.r2Dir ? options.fantasy402Dir : undefined;
+  const harvestPrimaryDir = options.r2Dir ?? options.outDir;
+  const harvestFallbackDir = options.r2Dir ? options.outDir : undefined;
+  const customerAuditCaches =
+    r2PrimaryDir || r2FallbackDir
+      ? await loadCustomerAuditCaches(r2PrimaryDir, r2FallbackDir)
+      : { customerPatterns: null, wagersByState: null };
+  const cachedHarvest = await readCachedHarvest(harvestPrimaryDir, harvestFallbackDir).catch(
+    () => null,
+  );
   const windowTimes = minMaxTime(tickets);
   let f402WindowFromMs: number | null = null;
   let f402WindowToMs: number | null = null;
@@ -306,15 +317,16 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
       : typeof wbsWindowRaw?.to === 'string'
         ? wbsWindowRaw.to
         : null;
-  const [cpMtime, profilesMtime, f402Mtime, wbsMtime] = await Promise.all([
-    options.fantasy402Dir
-      ? fileMtimeIso(join(options.fantasy402Dir, 'customer-patterns.json'))
-      : null,
-    fileMtimeIso(harvestCachePath(options.outDir)),
+  const [cpPath, harvestResolved, f402Mtime, wbsPath] = await Promise.all([
+    resolveR2CacheFile(r2PrimaryDir, r2FallbackDir, 'customer-patterns.json'),
+    resolveHarvestCacheFile(harvestPrimaryDir, harvestFallbackDir),
     fantasy402BundleMtimeIso(options.fantasy402Dir),
-    options.fantasy402Dir
-      ? fileMtimeIso(join(options.fantasy402Dir, 'wagers-by-state.json'))
-      : null,
+    resolveR2CacheFile(r2PrimaryDir, r2FallbackDir, 'wagers-by-state.json'),
+  ]);
+  const [cpMtime, profilesMtime, wbsMtime] = await Promise.all([
+    cpPath ? fileMtimeIso(cpPath) : null,
+    harvestResolved ? fileMtimeIso(harvestResolved.path) : null,
+    wbsPath ? fileMtimeIso(wbsPath) : null,
   ]);
   const coverageBase = buildSourceCoverage({
     reportWindow: windowTimes,
@@ -418,6 +430,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     dataDir: options.dataDir,
     ppmDir: gsBuilderDir,
     fantasy402Dir: options.fantasy402Dir,
+    r2Dir: options.r2Dir,
     outDir: options.outDir,
   });
   const profilingFingerprint = await fingerprintProfilingSources(

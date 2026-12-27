@@ -14,6 +14,7 @@ export interface BotAuditConfig {
   outDir: string;
   gsBuilderDir?: string;
   ppmDir?: string;
+  r2Dir?: string;
   reportFrom?: number;
   reportTo?: number;
   minTicketsForPlayer: number;
@@ -76,11 +77,16 @@ export function loadBotConfig(options: BotAuditConfigOptions = {}): BotAuditConf
     existsSync(paths.ppmDir)
       ? paths.ppmDir
       : undefined;
+  const r2Dir =
+    paths.sources.r2 === 'flag' || paths.sources.r2 === 'env' || existsSync(paths.r2Dir)
+      ? paths.r2Dir
+      : undefined;
   return {
     dataDir: paths.gsLiveDir,
     outDir: paths.outDir,
     gsBuilderDir,
     ppmDir: gsBuilderDir,
+    r2Dir,
     reportFrom: parseOptionalUnix(env.AUDIT_REPORT_FROM),
     reportTo: parseOptionalUnix(env.AUDIT_REPORT_TO),
     minTicketsForPlayer: Number(env.AUDIT_MIN_TICKETS_FOR_PLAYER ?? 10),
@@ -128,6 +134,7 @@ export class AuditWorkspace {
       dataDir: this.config.dataDir,
       outDir: this.config.outDir,
       gsBuilderDir: builderDir,
+      r2Dir: this.config.r2Dir,
       ppmDir: builderDir,
       reportFrom: this.config.reportFrom,
       reportTo: this.config.reportTo,

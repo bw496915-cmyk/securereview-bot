@@ -1,7 +1,7 @@
 import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { loadCustomerAuditCaches } from './customer-audit.ts';
+import { loadCustomerAuditCaches, resolveR2CacheFile } from './customer-audit.ts';
 import {
   buildFantasy402Report,
   type Fantasy402Bundle,
@@ -9,7 +9,7 @@ import {
 } from './fantasy402.ts';
 import { loadInput } from './load.ts';
 import { loadPpmLegs } from './ppm.ts';
-import { harvestCachePath, readCachedHarvest } from './profiling-data.ts';
+import { readCachedHarvest, resolveHarvestCacheFile } from './profiling-data.ts';
 import {
   buildSourceCoverage,
   type ProfileFillCoverage,
@@ -20,6 +20,7 @@ export interface LiveSourceCoverageOptions {
   dataDir?: string;
   ppmDir?: string;
   fantasy402Dir?: string;
+  r2Dir?: string;
   outDir: string;
   reportWindow?: { from?: string | null; to?: string | null };
   nowMs?: number;
@@ -102,32 +103,38 @@ function fantasy402Coverage(bundle: Fantasy402Bundle | null): {
 export async function computeLiveSourceCoverage(
   options: LiveSourceCoverageOptions,
 ): Promise<SourceCoverageReport> {
+  const r2PrimaryDir = options.r2Dir ?? options.fantasy402Dir;
+  const r2FallbackDir = options.r2Dir ? options.fantasy402Dir : undefined;
+  const harvestPrimaryDir = options.r2Dir ?? options.outDir;
+  const harvestFallbackDir = options.r2Dir ? options.outDir : undefined;
+
   const [loaded, ppmLoaded, customerAuditCaches, harvest, fantasy402Bundle] = await Promise.all([
     options.dataDir ? safe(loadInput(options.dataDir), null) : Promise.resolve(null),
     options.ppmDir
       ? safe(loadPpmLegs(options.ppmDir, { logger: () => {} }), null)
       : Promise.resolve(null),
-    options.fantasy402Dir
-      ? safe(loadCustomerAuditCaches(options.fantasy402Dir), {
+    r2PrimaryDir || r2FallbackDir
+      ? safe(loadCustomerAuditCaches(r2PrimaryDir, r2FallbackDir), {
           customerPatterns: null,
           wagersByState: null,
         })
       : Promise.resolve({ customerPatterns: null, wagersByState: null }),
-    safe(readCachedHarvest(options.outDir), null),
+    safe(readCachedHarvest(harvestPrimaryDir, harvestFallbackDir), null),
     options.fantasy402Dir
       ? safe(loadFantasy402Bundle(options.fantasy402Dir), null)
       : Promise.resolve(null),
   ]);
 
-  const [cpMtime, profilesMtime, f402Mtime, wbsMtime] = await Promise.all([
-    options.fantasy402Dir
-      ? fileMtimeIso(join(options.fantasy402Dir, 'customer-patterns.json'))
-      : null,
-    fileMtimeIso(harvestCachePath(options.outDir)),
+  const [cpPath, harvestResolved, f402Mtime, wbsPath] = await Promise.all([
+    resolveR2CacheFile(r2PrimaryDir, r2FallbackDir, 'customer-patterns.json'),
+    resolveHarvestCacheFile(harvestPrimaryDir, harvestFallbackDir),
     fantasy402BundleMtimeIso(options.fantasy402Dir),
-    options.fantasy402Dir
-      ? fileMtimeIso(join(options.fantasy402Dir, 'wagers-by-state.json'))
-      : null,
+    resolveR2CacheFile(r2PrimaryDir, r2FallbackDir, 'wagers-by-state.json'),
+  ]);
+  const [cpMtime, profilesMtime, wbsMtime] = await Promise.all([
+    cpPath ? fileMtimeIso(cpPath) : null,
+    harvestResolved ? fileMtimeIso(harvestResolved.path) : null,
+    wbsPath ? fileMtimeIso(wbsPath) : null,
   ]);
 
   const wbsWindowRaw =

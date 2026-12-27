@@ -549,7 +549,13 @@ export async function fetchCustomerProfilesHarvest(options: {
 }
 
 export interface LoadProfilingDatasetOptions {
-  paths?: { dataDir: string; ppmDir: string; fantasy402Dir: string; outDir: string };
+  paths?: {
+    dataDir: string;
+    ppmDir: string;
+    fantasy402Dir: string;
+    r2Dir?: string;
+    outDir: string;
+  };
   env?: McpEnv;
   fetch?: typeof fetch;
   fromSec?: number | null;
@@ -616,12 +622,16 @@ export async function loadProfilingDataset(
   };
   const warnings: string[] = [];
 
+  const r2PrimaryDir = paths.r2Dir ?? paths.fantasy402Dir;
+  const r2FallbackDir = paths.r2Dir ? paths.fantasy402Dir : undefined;
+  const harvestPrimaryDir = paths.r2Dir ?? paths.outDir;
+  const harvestFallbackDir = paths.r2Dir ? paths.outDir : undefined;
   const { customerCaches, cachedHarvest } = await Promise.allKeyed({
-    customerCaches: loadCustomerAuditCaches(paths.fantasy402Dir).catch(() => ({
+    customerCaches: loadCustomerAuditCaches(r2PrimaryDir, r2FallbackDir).catch(() => ({
       customerPatterns: null,
       wagersByState: null,
     })),
-    cachedHarvest: readCachedHarvest(paths.outDir).catch(() => null),
+    cachedHarvest: readCachedHarvest(harvestPrimaryDir, harvestFallbackDir).catch(() => null),
   });
 
   let harvestRows: HarvestProfile[] = cachedHarvest?.rows ?? [];
@@ -663,7 +673,7 @@ export async function loadProfilingDataset(
         generatedAt: fetched.generatedAt,
         sourceKey: 'customer-profiles/latest.json',
       };
-      await writeCachedHarvest(paths.outDir, {
+      await writeCachedHarvest(harvestPrimaryDir, {
         fetchedAt,
         generatedAt: fetched.generatedAt,
         sourceKey: 'customer-profiles/latest.json',

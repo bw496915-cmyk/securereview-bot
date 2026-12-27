@@ -997,8 +997,116 @@ describe('runDataCommand', () => {
       expect(await runDataCommand(['where'], { env: {}, io: whereOut.io })).toBe(0);
       expect(whereOut.out.join('\n')).toContain('f402-exports');
       expect(whereOut.out.join('\n')).toContain('deleted-wagers');
+      expect(whereOut.out.join('\n')).toContain('AUDIT_R2_DIR');
     } finally {
       await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('data feeds classifies active/unread/misplaced/orphan files and migrate-r2 moves safely', async () => {
+    const cwd = await mkdtemp(join(tmpdir(), 'cli-feeds-migrate-'));
+    const outDir = join(cwd, 'reports', 'audit', 'latest');
+    try {
+      await mkdir(join(cwd, 'data', 'gslive'), { recursive: true });
+      await mkdir(join(cwd, 'data', 'ppm'), { recursive: true });
+      await mkdir(join(cwd, 'data', 'fantasy402'), { recursive: true });
+      await mkdir(outDir, { recursive: true });
+
+      await writeFile(join(cwd, 'data', 'gslive', 'gslive-audit-bundle-20261224.json'), '{}');
+      await writeFile(join(cwd, 'data', 'gslive', 'bets-all-118-log.json'), '[]');
+      await writeFile(join(cwd, 'data', 'gslive', 'events-wide-118.json'), '[]');
+      await writeFile(join(cwd, 'data', 'gslive', 'events-all-118.json'), '[]');
+      await writeFile(join(cwd, 'data', 'gslive', 'summary-PQ156-day1.json'), '{}');
+      await writeFile(join(cwd, 'data', 'ppm', 'bet-report.csv'), 'id\n');
+      await writeFile(join(cwd, 'data', 'fantasy402', 'live-bundle.json'), '{}');
+      await writeFile(join(cwd, 'data', 'fantasy402', 'customer-patterns.json'), '{"rows":[]}');
+      await writeFile(join(cwd, 'data', 'fantasy402', 'wagers-by-state.json'), '{"states":[]}');
+      await writeFile(join(outDir, 'customer-profiles-harvest.json'), '{"rows":[]}');
+      await writeFile(join(cwd, 'data', 'profiles-customer-profiles-raw.json'), '{}');
+
+      const feedsCap = captureIo();
+      expect(await runDataCommand(['feeds', '--json'], { cwd, env: {}, io: feedsCap.io })).toBe(0);
+      const feedsJson = JSON.parse(feedsCap.out.join('\n')) as {
+        domains: Array<{
+          domain: string;
+          activeFiles: string[];
+          unreadOrSupersededFiles: string[];
+          misplacedFiles: Array<{ file: string }>;
+        }>;
+        orphanFilesInDataRoot: string[];
+      };
+      const gs = feedsJson.domains.find((d) => d.domain === 'gslive')!;
+      expect(gs.activeFiles).toEqual([
+        'bets-all-118-log.json',
+        'events-wide-118.json',
+        'gslive-audit-bundle-20261224.json',
+      ]);
+      expect(gs.unreadOrSupersededFiles).toEqual([
+        'events-all-118.json',
+        'summary-PQ156-day1.json',
+      ]);
+      const r2Before = feedsJson.domains.find((d) => d.domain === 'r2')!;
+      expect(r2Before.misplacedFiles.map((m) => m.file).sort()).toEqual([
+        'customer-patterns.json',
+        'customer-profiles-harvest.json',
+        'wagers-by-state.json',
+      ]);
+      expect(feedsJson.orphanFilesInDataRoot).toEqual(['profiles-customer-profiles-raw.json']);
+
+      // Dry-run must not mutate disk.
+      const dryCap = captureIo();
+      expect(
+        await runDataCommand(['migrate-r2', '--dry-run', '--json'], {
+          cwd,
+          env: {},
+          io: dryCap.io,
+        }),
+      ).toBe(0);
+      const dryJson = JSON.parse(dryCap.out.join('\n')) as { dryRun: boolean; movedCount: number };
+      expect(dryJson.dryRun).toBe(true);
+      expect(dryJson.movedCount).toBe(0);
+      expect(
+        await Bun.file(join(cwd, 'data', 'fantasy402', 'customer-patterns.json')).exists(),
+      ).toBe(true);
+
+      // Real move relocates all 3 sidecars into data/r2/.
+      const moveCap = captureIo();
+      expect(await runDataCommand(['migrate-r2', '--json'], { cwd, env: {}, io: moveCap.io })).toBe(
+        0,
+      );
+      const moveJson = JSON.parse(moveCap.out.join('\n')) as { movedCount: number };
+      expect(moveJson.movedCount).toBe(3);
+      expect(await Bun.file(join(cwd, 'data', 'r2', 'customer-patterns.json')).exists()).toBe(true);
+      expect(await Bun.file(join(cwd, 'data', 'r2', 'wagers-by-state.json')).exists()).toBe(true);
+      expect(
+        await Bun.file(join(cwd, 'data', 'r2', 'customer-profiles-harvest.json')).exists(),
+      ).toBe(true);
+      expect(
+        await Bun.file(join(cwd, 'data', 'fantasy402', 'customer-patterns.json')).exists(),
+      ).toBe(false);
+      expect(await Bun.file(join(outDir, 'customer-profiles-harvest.json')).exists()).toBe(false);
+
+      // Feeds report now shows zero misplaced files and 3 active R2 files.
+      const feedsAfter = captureIo();
+      expect(await runDataCommand(['feeds', '--json'], { cwd, env: {}, io: feedsAfter.io })).toBe(
+        0,
+      );
+      const afterJson = JSON.parse(feedsAfter.out.join('\n')) as {
+        domains: Array<{
+          domain: string;
+          activeFiles: string[];
+          misplacedFiles: Array<{ file: string }>;
+        }>;
+      };
+      const r2After = afterJson.domains.find((d) => d.domain === 'r2')!;
+      expect(r2After.misplacedFiles).toEqual([]);
+      expect(r2After.activeFiles.sort()).toEqual([
+        'customer-patterns.json',
+        'customer-profiles-harvest.json',
+        'wagers-by-state.json',
+      ]);
+    } finally {
+      await rm(cwd, { recursive: true, force: true });
     }
   });
 });

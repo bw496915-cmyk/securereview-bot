@@ -512,6 +512,7 @@ export interface ProfilingPathOptions {
   dataDir?: string;
   ppmDir?: string;
   fantasy402Dir?: string;
+  r2Dir?: string;
   outDir?: string;
   env?: Record<string, string | undefined>;
   /** Workspace root override for deterministic tests; defaults to the package root. */
@@ -522,6 +523,7 @@ export function resolveProfilingPaths(options: ProfilingPathOptions = {}): {
   dataDir: string;
   ppmDir: string;
   fantasy402Dir: string;
+  r2Dir: string;
   outDir: string;
 } {
   const env = options.env ?? process.env;
@@ -535,6 +537,7 @@ export function resolveProfilingPaths(options: ProfilingPathOptions = {}): {
       dataDir: options.dataDir,
       ppmDir: options.ppmDir,
       fantasy402Dir: options.fantasy402Dir,
+      r2Dir: options.r2Dir,
       outDir: options.outDir,
     },
   });
@@ -542,6 +545,7 @@ export function resolveProfilingPaths(options: ProfilingPathOptions = {}): {
     dataDir: paths.gsLiveDir,
     ppmDir: paths.ppmDir,
     fantasy402Dir: paths.fantasy402Dir,
+    r2Dir: paths.r2Dir,
     outDir: paths.outDir,
   };
 }
@@ -847,31 +851,49 @@ export function legacyHarvestCachePath(outDir: string): string {
   return join(outDir, LEGACY_HARVEST_CACHE_FILENAME);
 }
 
-export async function readCachedHarvest(
-  outDir: string,
-): Promise<CustomerProfilesHarvestCacheFile | null> {
-  // Prefer the kebab-case cache; fall back to the pre-rename underscore file for one cycle.
-  const canonical = harvestCachePath(outDir);
-  const legacy = legacyHarvestCachePath(outDir);
-  for (const path of [canonical, legacy]) {
-    const file = Bun.file(path);
-    if (!(await file.exists())) continue;
-    let parsed: CustomerProfilesHarvestCacheFile | null;
-    try {
-      parsed = (await file.json()) as CustomerProfilesHarvestCacheFile | null;
-    } catch {
-      return null;
+export async function resolveHarvestCacheFile(
+  primaryDir: string | undefined,
+  legacyFallbackDir?: string,
+): Promise<{ path: string; legacyFilename: boolean; fromFallbackDir: boolean } | null> {
+  const dirs: Array<{ dir: string; fromFallbackDir: boolean }> = [];
+  if (primaryDir) dirs.push({ dir: primaryDir, fromFallbackDir: false });
+  if (legacyFallbackDir && legacyFallbackDir !== primaryDir) {
+    dirs.push({ dir: legacyFallbackDir, fromFallbackDir: true });
+  }
+  for (const { dir, fromFallbackDir } of dirs) {
+    const canonical = harvestCachePath(dir);
+    if (await Bun.file(canonical).exists()) {
+      return { path: canonical, legacyFilename: false, fromFallbackDir };
     }
-    if (parsed === null) continue;
-    if (path === legacy) {
-      console.warn(
-        `warning: ${LEGACY_HARVEST_CACHE_FILENAME} is deprecated; rename it to ${HARVEST_CACHE_FILENAME}.`,
-      );
+    const legacy = legacyHarvestCachePath(dir);
+    if (await Bun.file(legacy).exists()) {
+      return { path: legacy, legacyFilename: true, fromFallbackDir };
     }
-    if (!isRecord(parsed) || !Array.isArray(parsed.rows)) return null;
-    return parsed;
   }
   return null;
+}
+
+export async function readCachedHarvest(
+  primaryDir: string,
+  legacyFallbackDir?: string,
+): Promise<CustomerProfilesHarvestCacheFile | null> {
+  // Prefer primaryDir (data/r2), falling back to legacyFallbackDir (e.g. reports/audit/latest).
+  const resolved = await resolveHarvestCacheFile(primaryDir, legacyFallbackDir);
+  if (!resolved) return null;
+  let parsed: CustomerProfilesHarvestCacheFile | null;
+  try {
+    parsed = (await Bun.file(resolved.path).json()) as CustomerProfilesHarvestCacheFile | null;
+  } catch {
+    return null;
+  }
+  if (parsed === null) return null;
+  if (resolved.legacyFilename) {
+    console.warn(
+      `warning: ${LEGACY_HARVEST_CACHE_FILENAME} is deprecated; rename it to ${HARVEST_CACHE_FILENAME}.`,
+    );
+  }
+  if (!isRecord(parsed) || !Array.isArray(parsed.rows)) return null;
+  return parsed;
 }
 
 export async function writeCachedHarvest(

@@ -43,6 +43,8 @@ export interface DataInventoryOptions {
   readonly ppmDir?: string;
   /** Backward-compatible alias for `ppmDir`. */
   readonly gsBuilderDir?: string;
+  /** Explicit R2 sidecar directory (customer-patterns, wagers-by-state, customer-profiles-harvest). Defaults to <dataDir>/r2. */
+  readonly r2Dir?: string;
   readonly reportsDir?: string;
   readonly nowMs?: number;
   readonly staleAfterSec?: number;
@@ -92,6 +94,7 @@ const INTAKE_DIRECTORY_SPECS: ReadonlyArray<{
   { id: 'gslive', label: 'gsLive Intake', subDir: 'gslive' },
   { id: 'ppm', label: 'gsBuilder (PPM) Intake', subDir: 'ppm' },
   { id: 'fantasy402', label: 'Fantasy402 Intake', subDir: 'fantasy402' },
+  { id: 'r2', label: 'R2 Sidecar Snapshots', subDir: 'r2' },
   { id: 'brand', label: 'Brand Assets', subDir: 'brand' },
 ];
 
@@ -244,33 +247,56 @@ async function readRunSummaryFromDisk(reportsDir: string): Promise<Record<string
 }
 
 async function embeddedSnapshotWarnings(
-  inputDir: string,
+  r2Dir: string,
+  fantasy402Dir: string,
+  reportsDir: string,
   nowMs: number,
   staleAfterSec: number,
 ): Promise<string[]> {
-  const files = ['customer-patterns.json', 'wagers-by-state.json'];
-  const results = await Promise.all(
-    files.map(async (file): Promise<string | null> => {
-      const filePath = join(inputDir, file);
-      try {
-        const bunFile = Bun.file(filePath);
-        if (!(await bunFile.exists())) return null;
-        const parsed: unknown = await bunFile.json();
-        if (!isPlainRecord(parsed)) return null;
-        const tsRaw = parsed.generatedAt ?? parsed.capturedAt ?? parsed.uploadedAt ?? parsed.asOf;
-        const tsMs = typeof tsRaw === 'string' ? Date.parse(tsRaw) : Number.NaN;
-        if (!Number.isFinite(tsMs)) return null;
-        const ageSec = Math.max(0, Math.round((nowMs - tsMs) / 1000));
-        if (ageSec > staleAfterSec) {
-          return `Stale embedded snapshot: ${file} ${file === 'customer-patterns.json' ? 'generatedAt' : 'capturedAt'} ${new Date(tsMs).toISOString()} (${(ageSec / 3600).toFixed(1)}h old) — file mtime can look fresh while payload is stale.`;
-        }
-      } catch {
-        // Optional sidecar snapshot; absence or parse failure is handled by the caller's directory scan.
+  const specs: ReadonlyArray<{
+    readonly file: string;
+    readonly legacyDir: string;
+    readonly fieldLabel: string;
+  }> = [
+    { file: 'customer-patterns.json', legacyDir: fantasy402Dir, fieldLabel: 'generatedAt' },
+    { file: 'wagers-by-state.json', legacyDir: fantasy402Dir, fieldLabel: 'capturedAt' },
+    { file: 'customer-profiles-harvest.json', legacyDir: reportsDir, fieldLabel: 'generatedAt' },
+  ];
+  const warnings: string[] = [];
+  for (const spec of specs) {
+    const primaryPath = join(r2Dir, spec.file);
+    const legacyPath = join(spec.legacyDir, spec.file);
+    let chosenPath: string | null = null;
+    try {
+      if (await Bun.file(primaryPath).exists()) {
+        chosenPath = primaryPath;
+      } else if (legacyPath !== primaryPath && (await Bun.file(legacyPath).exists())) {
+        chosenPath = legacyPath;
+        warnings.push(
+          `Misplaced R2 sidecar: ${spec.file} is in ${spec.legacyDir} instead of ${r2Dir} — run \`securereview data migrate-r2 --dry-run\`.`,
+        );
       }
-      return null;
-    }),
-  );
-  return results.filter((warning): warning is string => warning !== null);
+    } catch {
+      continue;
+    }
+    if (!chosenPath) continue;
+    try {
+      const parsed: unknown = await Bun.file(chosenPath).json();
+      if (!isPlainRecord(parsed)) continue;
+      const tsRaw = parsed.generatedAt ?? parsed.capturedAt ?? parsed.uploadedAt ?? parsed.asOf;
+      const tsMs = typeof tsRaw === 'string' ? Date.parse(tsRaw) : Number.NaN;
+      if (!Number.isFinite(tsMs)) continue;
+      const ageSec = Math.max(0, Math.round((nowMs - tsMs) / 1000));
+      if (ageSec > staleAfterSec) {
+        warnings.push(
+          `Stale embedded snapshot: ${spec.file} ${spec.fieldLabel} ${new Date(tsMs).toISOString()} (${(ageSec / 3600).toFixed(1)}h old) — file mtime can look fresh while payload is stale.`,
+        );
+      }
+    } catch {
+      // Optional sidecar snapshot; absence or parse failure is handled by the caller's directory scan.
+    }
+  }
+  return warnings;
 }
 
 export async function buildDataInventory(
@@ -280,6 +306,7 @@ export async function buildDataInventory(
   const dataDir = resolve(options.dataDir ?? join(rootDir, 'data'));
   const gsLiveDir = resolve(options.gsLiveDir ?? join(dataDir, 'gslive'));
   const ppmDir = resolve(options.ppmDir ?? options.gsBuilderDir ?? join(dataDir, 'ppm'));
+  const r2Dir = resolve(options.r2Dir ?? join(dataDir, 'r2'));
   const reportsDir = resolve(options.reportsDir ?? join(rootDir, 'reports', 'audit', 'latest'));
   const nowMs = options.nowMs ?? Date.now();
   const staleAfterSec =
@@ -306,7 +333,9 @@ export async function buildDataInventory(
               ? gsLiveDir
               : spec.id === 'ppm'
                 ? ppmDir
-                : join(dataDir, spec.subDir),
+                : spec.id === 'r2'
+                  ? r2Dir
+                  : join(dataDir, spec.subDir),
           nowMs,
           staleAfterSec,
           maxDepth,
@@ -372,8 +401,17 @@ export async function buildDataInventory(
     );
   }
   const fantasy402Row = intake.find((row) => row.id === 'fantasy402');
-  if (fantasy402Row?.exists) {
-    warnings.push(...(await embeddedSnapshotWarnings(fantasy402Row.path, nowMs, staleAfterSec)));
+  const r2Row = intake.find((row) => row.id === 'r2');
+  if (r2Row?.exists || fantasy402Row?.exists || reports.exists) {
+    warnings.push(
+      ...(await embeddedSnapshotWarnings(
+        r2Dir,
+        fantasy402Row?.path ?? join(dataDir, 'fantasy402'),
+        reportsDir,
+        nowMs,
+        staleAfterSec,
+      )),
+    );
   }
   if (!freshness.coherent) {
     warnings.push(

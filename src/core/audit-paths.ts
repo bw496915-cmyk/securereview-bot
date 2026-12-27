@@ -13,6 +13,7 @@ export const LEGACY_GSLIVE_REL = 'data/raw';
 export const CANONICAL_PPM_REL = 'data/ppm';
 export const LEGACY_PPM_REL = 'data/gsbuilder';
 export const CANONICAL_FANTASY402_REL = 'data/fantasy402';
+export const CANONICAL_R2_REL = 'data/r2';
 export const CANONICAL_BRAND_REL = 'data/brand';
 export const CANONICAL_OUT_REL = 'reports/audit/latest';
 
@@ -58,6 +59,7 @@ export interface AuditPathFlags {
   readonly gsBuilderDir?: string;
   readonly fantasy402Dir?: string;
   readonly f402Dir?: string;
+  readonly r2Dir?: string;
   readonly outDir?: string;
   readonly reportsDir?: string;
 }
@@ -79,12 +81,14 @@ export interface ResolvedAuditPaths {
   /** Alias of `ppmDir` kept for callers using `gsBuilderDir`. */
   readonly gsBuilderDir: string;
   readonly fantasy402Dir: string;
+  readonly r2Dir: string;
   readonly brandDir: string;
   readonly outDir: string;
   readonly sources: {
     readonly gsLive: PathResolutionSource;
     readonly ppm: PathResolutionSource;
     readonly fantasy402: PathResolutionSource;
+    readonly r2: PathResolutionSource;
     readonly outDir: PathResolutionSource;
   };
   readonly warnings: readonly string[];
@@ -137,7 +141,7 @@ function resolveWithFallback(input: {
  *   1. Explicit CLI flag (never silently swapped if missing)
  *   2. Canonical env var -> legacy env alias (never silently swapped if missing)
  *   3. Canonical workspace dir (`data/gslive`, `data/ppm`, `data/fantasy402`,
- *      `data/brand`, `reports/audit/latest`)
+ *      `data/r2`, `data/brand`, `reports/audit/latest`)
  *   4. Optional legacy dir fallback (`data/raw` for gsLive, `data/gsbuilder` for PPM)
  *      when canonical dir is absent on disk. Never falls back to `~/Downloads`.
  */
@@ -200,6 +204,16 @@ export function resolveAuditPaths(options: ResolveAuditPathsOptions): ResolvedAu
     warnings,
   });
 
+  const r2 = resolveWithFallback({
+    rootDir,
+    flagValue: clean(flags.r2Dir),
+    envDir: clean(env?.AUDIT_R2_DIR),
+    envLegacyUsed: false,
+    canonicalRel: CANONICAL_R2_REL,
+    allowLegacyDirFallback: false,
+    warnings,
+  });
+
   const outFlag = clean(flags.outDir) ?? clean(flags.reportsDir);
   const outEnv = clean(env?.AUDIT_OUT_DIR);
   const out = resolveWithFallback({
@@ -220,12 +234,14 @@ export function resolveAuditPaths(options: ResolveAuditPathsOptions): ResolvedAu
     ppmDir: ppm.path,
     gsBuilderDir: ppm.path,
     fantasy402Dir: fantasy402.path,
+    r2Dir: r2.path,
     brandDir: join(rootDir, ...CANONICAL_BRAND_REL.split('/')),
     outDir: out.path,
     sources: {
       gsLive: gsLive.source,
       ppm: ppm.source,
       fantasy402: fantasy402.source,
+      r2: r2.source,
       outDir: out.source,
     },
     warnings,

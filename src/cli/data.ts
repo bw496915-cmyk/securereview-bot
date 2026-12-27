@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readdir, stat } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { runRefreshAuditSnapshot } from '../../scripts/refresh-audit-snapshot.ts';
@@ -51,6 +51,10 @@ export interface CliPaths {
   f402Dir: string;
   /** Only pass to the refresh script when explicitly configured or already present. */
   f402DirForRefresh?: string;
+  /** Canonical R2 sidecar directory used by `collect r2` / `migrate-r2` (created if needed). */
+  r2Dir: string;
+  /** Only pass to the refresh script when explicitly configured or already present. */
+  r2DirForRefresh?: string;
 }
 
 export interface LoadedCoverage {
@@ -112,6 +116,7 @@ const COLLECT_VALUE_FLAGS = new Set([
   '--gsbuilder-dir',
   '--fantasy402-dir',
   '--f402-dir',
+  '--r2-dir',
   '--from',
   '--to',
   '--partner-id',
@@ -196,6 +201,7 @@ export function resolveCliPaths(
       gsBuilderDir: readFlag(args, '--gsbuilder-dir'),
       fantasy402Dir: readFlag(args, '--fantasy402-dir'),
       f402Dir: readFlag(args, '--f402-dir'),
+      r2Dir: readFlag(args, '--r2-dir'),
     },
   });
   const dataDir =
@@ -220,7 +226,21 @@ export function resolveCliPaths(
     existsSync(f402Dir)
       ? f402Dir
       : undefined;
-  return { cwd, outDir: paths.outDir, dataDir, ppmDir, f402Dir, f402DirForRefresh };
+  const r2Dir = paths.r2Dir;
+  const r2DirForRefresh =
+    paths.sources.r2 === 'flag' || paths.sources.r2 === 'env' || existsSync(r2Dir)
+      ? r2Dir
+      : undefined;
+  return {
+    cwd,
+    outDir: paths.outDir,
+    dataDir,
+    ppmDir,
+    f402Dir,
+    f402DirForRefresh,
+    r2Dir,
+    r2DirForRefresh,
+  };
 }
 
 export async function loadCoverage(outDir: string): Promise<LoadedCoverage> {
@@ -424,6 +444,7 @@ async function computeLiveForCli(
     dataDir: paths.dataDir,
     ppmDir: paths.ppmDir,
     fantasy402Dir: paths.f402DirForRefresh,
+    r2Dir: paths.r2DirForRefresh,
     outDir: paths.outDir,
     reportWindow: stored.reportWindow,
     env,
@@ -531,6 +552,8 @@ function printUsage(io: DataCliIo): void {
   collect gsbuilder [--from <ts>] [--to <ts>] [--partner-id <n>] [--max-log-bets <n>] [--max-event-logs <n>] [--no-rebuild]
                                         Fetch agent-safe gsBuilder/PPM Manager Tools bundle, then rebuild
   f402-exports [--json] [--dir <path>]  Inspect local Fantasy402 v43.0.27 manual exports (§12/§13/§14/§17)
+  feeds [--json]                        Show per-domain feed ownership, active vs unread/superseded files, misplaced R2 sidecars, and orphan files
+  migrate-r2 [--dry-run] [--json]       Safely move legacy R2 sidecars from data/fantasy402 and reports/audit/latest into data/r2
   watch [--interval-min <n>] [--once] [--collect f402|r2|gslive|gsbuilder]
                                         Rebuild when local input files are newer; with --collect
                                         also refresh that external feed each tick
@@ -655,6 +678,9 @@ function appendRefreshFlags(args: string[], paths: CliPaths): void {
   if (!hasFlag(args, '--f402-dir') && paths.f402DirForRefresh) {
     args.push('--f402-dir', paths.f402DirForRefresh);
   }
+  if (!hasFlag(args, '--r2-dir') && paths.r2DirForRefresh) {
+    args.push('--r2-dir', paths.r2DirForRefresh);
+  }
 }
 
 async function runRefresh(
@@ -754,19 +780,21 @@ async function cmdCollect(
       const { writeCachedHarvest } = await import('../audit/profiling-data.ts');
       io.out('Fetching R2 customer-patterns and wagers-by-state via BookDeskOps MCP...');
       const caches = await fetchCustomerAuditCachesFromMcp({ env, timeoutMs: 30_000 });
-      await saveCustomerAuditCaches(paths.f402Dir, caches.customerPatterns, caches.wagersByState);
+      await saveCustomerAuditCaches(paths.r2Dir, caches.customerPatterns, caches.wagersByState);
       io.out(
-        `Saved R2 caches: customer-patterns=${caches.customerPatterns ? 'yes' : 'no'}, wagers-by-state=${caches.wagersByState ? 'yes' : 'no'}`,
+        `Saved R2 caches in ${paths.r2Dir}: customer-patterns=${caches.customerPatterns ? 'yes' : 'no'}, wagers-by-state=${caches.wagersByState ? 'yes' : 'no'}`,
       );
       try {
         const harvested = await fetchCustomerProfilesHarvest({ env, timeoutMs: 30_000 });
-        await writeCachedHarvest(paths.outDir, {
+        await writeCachedHarvest(paths.r2Dir, {
           fetchedAt: new Date().toISOString(),
           generatedAt: harvested.generatedAt,
           sourceKey: 'customer-profiles/latest.json',
           rows: harvested.rows,
         });
-        io.out(`Saved customer-profiles harvest: ${harvested.rows.length} profiles`);
+        io.out(
+          `Saved customer-profiles harvest in ${paths.r2Dir}: ${harvested.rows.length} profiles`,
+        );
       } catch (error) {
         io.err(
           `warning: customer-profiles harvest unavailable (${
@@ -774,6 +802,7 @@ async function cmdCollect(
           }); continuing with patterns/wagers caches`,
         );
       }
+      refreshPaths = { ...paths, r2DirForRefresh: paths.r2Dir };
     } else {
       const fromUnix = parseTimestampFlag(readFlag(flagArgs, '--from'), '--from');
       const toUnix = parseTimestampFlag(readFlag(flagArgs, '--to'), '--to');
@@ -841,6 +870,7 @@ async function newestInputMtime(paths: CliPaths): Promise<number> {
       matches: (name) => /\.csv$/i.test(name) || isGsBuilderBundleFile(name),
     },
     { dir: paths.f402Dir, matches: (name) => /\.json$/i.test(name) },
+    { dir: paths.r2Dir, matches: (name) => /\.json$/i.test(name) },
     {
       dir: paths.outDir,
       matches: (name) => /^customer[-_]profiles[-_]harvest\.json$/i.test(name),
@@ -1070,6 +1100,374 @@ async function cmdF402Exports(
   return 0;
 }
 
+export interface FeedDomainOwnership {
+  readonly domain: 'gslive' | 'gsbuilder' | 'fantasy402' | 'r2';
+  readonly upstream: string;
+  readonly authEnvPrefix: string;
+  readonly canonicalDir: string;
+  readonly unitBasis: string;
+  readonly activeFiles: string[];
+  readonly unreadOrSupersededFiles: string[];
+  readonly misplacedFiles: Array<{ file: string; foundIn: string; expectedDir: string }>;
+  readonly notes: string[];
+}
+
+export interface FeedOwnershipReport {
+  readonly domains: FeedDomainOwnership[];
+  readonly orphanFilesInDataRoot: string[];
+}
+
+const KNOWN_DATA_ROOT_FILES = new Set([
+  'bot-groups.json',
+  'bot-watchlist.json',
+  'bot-subscribers.json',
+  'cloudflare-inventory.json',
+  'miniapp-api-key.txt',
+  'remote-mcp-token.txt',
+  'mt-sessions.json',
+]);
+
+async function listRegularFiles(dir: string | undefined): Promise<string[]> {
+  if (!dir) return [];
+  try {
+    const entries = await readdir(dir, { withFileTypes: true });
+    return entries
+      .filter((e) => e.isFile() && !e.name.startsWith('.'))
+      .map((e) => e.name)
+      .sort((a, b) => a.localeCompare(b));
+  } catch {
+    return [];
+  }
+}
+
+function pickFirstName(
+  files: readonly string[],
+  candidates: readonly string[],
+): string | undefined {
+  for (const c of candidates) {
+    if (files.includes(c)) return c;
+  }
+  return undefined;
+}
+
+export async function buildFeedOwnershipReport(paths: CliPaths): Promise<FeedOwnershipReport> {
+  const dataRoot = join(paths.cwd, 'data');
+  const [gsFiles, ppmFiles, f402Files, r2Files, outFiles, rootFiles] = await Promise.all([
+    listRegularFiles(paths.dataDir),
+    listRegularFiles(paths.ppmDir),
+    listRegularFiles(paths.f402Dir),
+    listRegularFiles(paths.r2Dir),
+    listRegularFiles(paths.outDir),
+    listRegularFiles(dataRoot),
+  ]);
+
+  // 1. gsLive
+  const gsBundles = gsFiles.filter((f) => isGsLiveBundleFile(f));
+  const gsBets = gsFiles.filter((f) => /^bets-.*\.json$/i.test(f));
+  const gsActive = new Set<string>([...gsBundles, ...gsBets]);
+  const pickedEvents = pickFirstName(gsFiles, [
+    'events-wide-118.json',
+    'events-all-118.json',
+    'events.json',
+  ]);
+  const pickedMeta = pickFirstName(gsFiles, ['mt-meta.json', 'metadata.json']);
+  if (pickedEvents) gsActive.add(pickedEvents);
+  if (pickedMeta) gsActive.add(pickedMeta);
+  const hasBundle = gsBundles.length > 0;
+  if (!hasBundle) {
+    const u =
+      pickFirstName(gsFiles, ['users-all-118.json', 'users-wide-118.json', 'users.json']) ??
+      gsFiles.find((f) => /^users-(?!ev).*\.json$/i.test(f));
+    const s =
+      pickFirstName(gsFiles, ['summary-all-118.json', 'summary-wide-118.json', 'summary.json']) ??
+      gsFiles.find((f) => /^summary-(?!ev).*\.json$/i.test(f));
+    if (u) gsActive.add(u);
+    if (s) gsActive.add(s);
+  }
+  const gsNotes: string[] = [];
+  if (hasBundle && gsBets.length > 0) {
+    gsNotes.push(
+      `Merging ${gsBundles.length} bundle(s) + ${gsBets.length} standalone bets-*.json file(s) (first-seen leg id wins).`,
+    );
+  }
+  const gsUnread = gsFiles.filter((f) => !gsActive.has(f));
+
+  // 2. gsBuilder / PPM
+  const ppmBundles = ppmFiles.filter((f) => isGsBuilderBundleFile(f));
+  const ppmActive = new Set<string>();
+  const ppmNotes: string[] = [];
+  if (ppmBundles.length > 0) {
+    for (const b of ppmBundles) ppmActive.add(b);
+    for (const f of ppmFiles) {
+      if (/^ppm-(?:events|open-bets|players|summary)-.*\.csv$/i.test(f)) ppmActive.add(f);
+    }
+    ppmNotes.push(
+      'JSON bundle present — bet-report*.csv and ppm-bets-*.csv are ignored by loadPpmLegs().',
+    );
+  } else {
+    for (const f of ppmFiles) {
+      if (
+        /^bet-report.*\.csv$/i.test(f) ||
+        /^ppm-(?:bets|events|open-bets|players|summary)-.*\.csv$/i.test(f)
+      ) {
+        ppmActive.add(f);
+      }
+    }
+    ppmNotes.push('No gsbuilder-audit-bundle-*.json found — loading from CSV fallback.');
+  }
+  const ppmUnread = ppmFiles.filter((f) => !ppmActive.has(f));
+
+  // 3. Fantasy402
+  const f402SidecarNames = new Set(['customer-patterns.json', 'wagers-by-state.json']);
+  const f402Misplaced: FeedDomainOwnership['misplacedFiles'] = [];
+  const f402Active: string[] = [];
+  const f402Unread: string[] = [];
+  for (const f of f402Files) {
+    if (f402SidecarNames.has(f)) {
+      f402Misplaced.push({ file: f, foundIn: paths.f402Dir, expectedDir: paths.r2Dir });
+      continue;
+    }
+    if (
+      /^live-bundle\.json$/i.test(f) ||
+      /^(?:fantasy402|f402)-bundle-.*\.json$/i.test(f) ||
+      /^(?:customer-performance|agent-performance|closing-line|clv|analysis|ip-tracker|deleted-wagers).*\.(?:csv|tsv|json)$/i.test(
+        f,
+      )
+    ) {
+      f402Active.push(f);
+    } else {
+      f402Unread.push(f);
+    }
+  }
+
+  // 4. R2 sidecars
+  const r2CanonicalNames = new Set([
+    'customer-patterns.json',
+    'wagers-by-state.json',
+    'customer-profiles-harvest.json',
+    'customer_profiles_harvest.json',
+  ]);
+  const r2Active = r2Files.filter((f) => r2CanonicalNames.has(f));
+  const r2Unread = r2Files.filter((f) => !r2Active.includes(f));
+  const r2Misplaced: FeedDomainOwnership['misplacedFiles'] = [...f402Misplaced];
+  for (const f of outFiles) {
+    if (f === 'customer-profiles-harvest.json' || f === 'customer_profiles_harvest.json') {
+      r2Misplaced.push({ file: f, foundIn: paths.outDir, expectedDir: paths.r2Dir });
+    }
+  }
+
+  const orphanFilesInDataRoot = rootFiles.filter(
+    (f) => !KNOWN_DATA_ROOT_FILES.has(f) && !/^bot-cli\.(?:stdout|stderr)\.log$/i.test(f),
+  );
+
+  return {
+    domains: [
+      {
+        domain: 'gslive',
+        upstream: 'https://plive.sportswidgets.pro/manager-tools/',
+        authEnvPrefix: 'GSLIVE_MT_* / PLIVE_MT_*',
+        canonicalDir: paths.dataDir ?? join(dataRoot, 'gslive'),
+        unitBasis: 'settled tickets & legs',
+        activeFiles: [...gsActive].sort((a, b) => a.localeCompare(b)),
+        unreadOrSupersededFiles: gsUnread,
+        misplacedFiles: [],
+        notes: gsNotes,
+      },
+      {
+        domain: 'gsbuilder',
+        upstream: 'https://ppm.sportswidgets.pro/manager-tools/',
+        authEnvPrefix: 'GSBUILDER_MT_* / PPM_MT_*',
+        canonicalDir: paths.ppmDir ?? join(dataRoot, 'ppm'),
+        unitBasis: 'settled prop/SGP legs',
+        activeFiles: [...ppmActive].sort((a, b) => a.localeCompare(b)),
+        unreadOrSupersededFiles: ppmUnread,
+        misplacedFiles: [],
+        notes: ppmNotes,
+      },
+      {
+        domain: 'fantasy402',
+        upstream: 'https://dashboard.bookdeskops.com (/api/live-wagers, /api/live-bets, /api/kpis)',
+        authEnvPrefix: 'FANTASY402_CF_ACCESS_* / CF_ACCESS_*',
+        canonicalDir: paths.f402Dir,
+        unitBasis: 'open liability only (no settled W/L feed)',
+        activeFiles: f402Active,
+        unreadOrSupersededFiles: f402Unread,
+        misplacedFiles: f402Misplaced,
+        notes: f402Misplaced.length
+          ? ['Legacy R2 sidecars found here — move to data/r2 via `securereview data migrate-r2`.']
+          : [],
+      },
+      {
+        domain: 'r2',
+        upstream: 'https://mcp.bookdeskops.com/mcp (r2_get_json_report)',
+        authEnvPrefix: 'BOOKDESKOPS_CF_ACCESS_* / CF_ACCESS_* / MCP_BOOKDESKOPS_TOKEN',
+        canonicalDir: paths.r2Dir,
+        unitBasis: 'cross-domain R2 sidecar caches',
+        activeFiles: r2Active,
+        unreadOrSupersededFiles: r2Unread,
+        misplacedFiles: r2Misplaced,
+        notes: r2Misplaced.length
+          ? ['Fallback readers still load legacy copies until migrated to data/r2/.']
+          : [],
+      },
+    ],
+    orphanFilesInDataRoot,
+  };
+}
+
+async function cmdFeeds(
+  args: readonly string[],
+  io: DataCliIo,
+  env: Readonly<Record<string, string | undefined>>,
+  cwd: string,
+): Promise<number> {
+  const paths = resolveCliPaths(args, env, cwd);
+  const report = await buildFeedOwnershipReport(paths);
+  if (hasFlag(args, '--json')) {
+    io.out(JSON.stringify(report, null, 2));
+    return 0;
+  }
+  const lines: string[] = ['Feed Ownership & Intake Audit (metadata-only):'];
+  for (const d of report.domains) {
+    lines.push('');
+    lines.push(`[${d.domain}] ${d.canonicalDir} (${d.unitBasis})`);
+    lines.push(`  upstream: ${d.upstream}`);
+    lines.push(`  auth env: ${d.authEnvPrefix}`);
+    lines.push(`  active (${d.activeFiles.length}): ${d.activeFiles.join(', ') || 'none'}`);
+    if (d.unreadOrSupersededFiles.length > 0) {
+      lines.push(
+        `  unread/superseded (${d.unreadOrSupersededFiles.length}): ${d.unreadOrSupersededFiles.join(', ')}`,
+      );
+    }
+    if (d.misplacedFiles.length > 0) {
+      lines.push(
+        `  misplaced (${d.misplacedFiles.length}): ${d.misplacedFiles.map((m) => `${m.file} (in ${m.foundIn} -> ${m.expectedDir})`).join(', ')}`,
+      );
+    }
+    for (const n of d.notes) lines.push(`  note: ${n}`);
+  }
+  if (report.orphanFilesInDataRoot.length > 0) {
+    lines.push('');
+    lines.push(
+      `Orphan files in data/ root (${report.orphanFilesInDataRoot.length}): ${report.orphanFilesInDataRoot.join(', ')}`,
+    );
+  }
+  io.out(lines.join('\n'));
+  return 0;
+}
+
+export interface MigrateR2Action {
+  readonly file: string;
+  readonly sourcePath: string;
+  readonly destPath: string;
+  readonly action: 'move' | 'overwrite_newer' | 'skipped_existing' | 'missing';
+}
+
+export interface MigrateR2Result {
+  readonly dryRun: boolean;
+  readonly r2Dir: string;
+  readonly actions: MigrateR2Action[];
+  readonly movedCount: number;
+}
+
+export async function migrateR2Sidecars(
+  paths: CliPaths,
+  options: { dryRun?: boolean } = {},
+): Promise<MigrateR2Result> {
+  const dryRun = options.dryRun === true;
+  const specs: ReadonlyArray<{
+    readonly destName: string;
+    readonly sourceCandidates: readonly string[];
+  }> = [
+    {
+      destName: 'customer-patterns.json',
+      sourceCandidates: [join(paths.f402Dir, 'customer-patterns.json')],
+    },
+    {
+      destName: 'wagers-by-state.json',
+      sourceCandidates: [join(paths.f402Dir, 'wagers-by-state.json')],
+    },
+    {
+      destName: 'customer-profiles-harvest.json',
+      sourceCandidates: [
+        join(paths.outDir, 'customer-profiles-harvest.json'),
+        join(paths.outDir, 'customer_profiles_harvest.json'),
+      ],
+    },
+  ];
+  const actions: MigrateR2Action[] = [];
+  let movedCount = 0;
+  let ensuredDir = false;
+
+  for (const spec of specs) {
+    const destPath = join(paths.r2Dir, spec.destName);
+    let sourcePath: string | null = null;
+    for (const candidate of spec.sourceCandidates) {
+      if (candidate === destPath) continue;
+      if (existsSync(candidate)) {
+        sourcePath = candidate;
+        break;
+      }
+    }
+    if (!sourcePath) {
+      actions.push({
+        file: spec.destName,
+        sourcePath: spec.sourceCandidates[0]!,
+        destPath,
+        action: 'missing',
+      });
+      continue;
+    }
+    const srcInfo = await stat(sourcePath);
+    const destInfo = await stat(destPath).catch(() => null);
+    let action: MigrateR2Action['action'] = 'move';
+    if (destInfo) {
+      action = srcInfo.mtimeMs > destInfo.mtimeMs ? 'overwrite_newer' : 'skipped_existing';
+    }
+    actions.push({ file: spec.destName, sourcePath, destPath, action });
+    if (action === 'skipped_existing' || dryRun) continue;
+    if (!ensuredDir) {
+      await mkdir(paths.r2Dir, { recursive: true });
+      ensuredDir = true;
+    }
+    await copyFile(sourcePath, destPath);
+    const copiedInfo = await stat(destPath);
+    if (copiedInfo.size !== srcInfo.size) {
+      throw new Error(
+        `R2 migration size mismatch for ${spec.destName}: expected ${srcInfo.size} bytes, got ${copiedInfo.size}`,
+      );
+    }
+    await unlink(sourcePath);
+    movedCount += 1;
+  }
+
+  return { dryRun, r2Dir: paths.r2Dir, actions, movedCount };
+}
+
+async function cmdMigrateR2(
+  args: readonly string[],
+  io: DataCliIo,
+  env: Readonly<Record<string, string | undefined>>,
+  cwd: string,
+): Promise<number> {
+  const dryRun = hasFlag(args, '--dry-run');
+  const paths = resolveCliPaths(args, env, cwd);
+  const result = await migrateR2Sidecars(paths, { dryRun });
+  if (hasFlag(args, '--json')) {
+    io.out(JSON.stringify(result, null, 2));
+    return 0;
+  }
+  const lines = [
+    `${dryRun ? '[DRY RUN] ' : ''}Migrate R2 sidecars -> ${result.r2Dir}:`,
+    ...result.actions.map((a) => `  [${a.action}] ${a.file}: ${a.sourcePath} -> ${a.destPath}`),
+    dryRun
+      ? 'No files were moved. Re-run without --dry-run to apply.'
+      : `Moved ${result.movedCount} file(s).`,
+  ];
+  io.out(lines.join('\n'));
+  return 0;
+}
+
 function cmdWhere(io: DataCliIo): number {
   io.out(`gsLive (headless agent-ok collector OR authenticated Manager Tools browser tab):
   Headless (requires AUDIT_TOOLS_LIVE_NETWORK=1 + stored session or cookie env):
@@ -1093,9 +1491,11 @@ gsBuilder / PPM (prefers JSON collector bundles; falls back to CSV exports):
     3. Save them into AUDIT_PPM_DIR (default: data/ppm; legacy AUDIT_GSBUILDER_DIR still accepted).
   4. Rebuild and check: securereview data rebuild && securereview data status --json
 
-R2 feeds (customer-patterns, wagers-by-state, customer-profiles):
-  securereview data collect r2   (BookDeskOps MCP auth required; customer-patterns is
-  produced upstream by the Sports-desk-ops launchd job — this repo only reads it.)
+R2 feeds (customer-patterns, wagers-by-state, customer-profiles-harvest):
+  Canonical dir: AUDIT_R2_DIR (default: data/r2; fallback reads still check legacy paths).
+  securereview data collect r2       (BookDeskOps MCP auth required; writes to data/r2/)
+  securereview data migrate-r2 --dry-run  (preview moving legacy R2 sidecars into data/r2/)
+  securereview data feeds            (audit active vs unread/misplaced/orphan intake files)
 
 Fantasy402 live ticker:
   securereview data collect f402
@@ -1109,7 +1509,7 @@ Fantasy402 v43.0.27 manual exports (optional CSV/TSV/JSON in AUDIT_FANTASY402_DI
 
 Environment (never commit secrets):
   AUDIT_GSLIVE_DIR (legacy: AUDIT_DATA_DIR), AUDIT_PPM_DIR (legacy: AUDIT_GSBUILDER_DIR),
-  AUDIT_FANTASY402_DIR, AUDIT_OUT_DIR`);
+  AUDIT_FANTASY402_DIR (legacy: FANTASY402_DIR), AUDIT_R2_DIR, AUDIT_OUT_DIR`);
   return 0;
 }
 
@@ -1136,6 +1536,10 @@ export async function runDataCommand(
       return cmdCollect(rest, io, env, cwd);
     case 'f402-exports':
       return cmdF402Exports(rest, io, env, cwd);
+    case 'feeds':
+      return cmdFeeds(rest, io, env, cwd);
+    case 'migrate-r2':
+      return cmdMigrateR2(rest, io, env, cwd);
     case 'watch':
       return cmdWatch(rest, io, env, cwd);
     case 'where':

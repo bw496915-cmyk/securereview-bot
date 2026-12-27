@@ -39,7 +39,7 @@ export async function refreshCustomerAuditFromMcp(
       sourceKey: 'customer-profiles/latest.json',
       rows: harvested.rows,
     };
-    await writeCachedHarvest(outDir, harvestFile);
+    await writeCachedHarvest(cacheDir, harvestFile);
     applyProfilingHarvestCache(store, harvestFile);
   } catch {
     // Optional R2 key; customer-patterns + local profiling dataset continue cleanly when absent.

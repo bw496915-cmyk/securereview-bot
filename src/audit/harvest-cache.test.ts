@@ -46,6 +46,13 @@ describe('customer profiles harvest cache filename', () => {
         expect(await Bun.file(join(legacyDir, HARVEST_CACHE_FILENAME)).exists()).toBe(false);
         expect(await readCachedHarvest(legacyDir)).toEqual(cache);
         expect(warnings.join('\n')).toContain('customer_profiles_harvest.json is deprecated');
+
+        // Primary r2Dir takes precedence over legacyFallbackDir; missing primary falls back cleanly.
+        const r2Dir = join(root, 'r2-primary');
+        const newerCache = { ...cache, fetchedAt: '2026-12-25T00:00:00.000Z' };
+        expect(await readCachedHarvest(r2Dir, root)).toEqual(cache);
+        await writeCachedHarvest(r2Dir, newerCache);
+        expect(await readCachedHarvest(r2Dir, root)).toEqual(newerCache);
       } finally {
         console.warn = originalWarn;
       }

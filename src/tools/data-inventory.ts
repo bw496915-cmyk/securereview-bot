@@ -43,6 +43,7 @@ export interface DataInventoryQueryOptions {
   readonly gsLiveDir?: string;
   readonly ppmDir?: string;
   readonly gsBuilderDir?: string;
+  readonly r2Dir?: string;
   readonly reportsDir?: string;
   readonly nowMs?: number;
 }
@@ -160,6 +161,7 @@ export async function queryDataInventory(
       gsLiveDir: options.gsLiveDir,
       ppmDir: options.ppmDir,
       gsBuilderDir: options.gsBuilderDir,
+      r2Dir: options.r2Dir,
       reportsDir: options.reportsDir,
     },
   });
@@ -193,12 +195,16 @@ export async function queryDataInventory(
             ? resolvedPaths.ppmDir
             : undefined));
 
+  const r2Dir =
+    options.r2Dir ?? (resolvedPaths.sources.r2 === 'env' ? resolvedPaths.r2Dir : undefined);
+
   const { report, sessionStatuses } = await Promise.allKeyed({
     report: buildDataInventory({
       rootDir,
       dataDir: options.dataDir,
       gsLiveDir,
       ppmDir,
+      r2Dir,
       reportsDir,
       nowMs: options.nowMs,
       staleAfterSec: Math.round(staleAfterHours * 3600),
