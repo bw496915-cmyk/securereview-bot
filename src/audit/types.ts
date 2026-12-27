@@ -144,7 +144,10 @@ export interface ReportingMetadata {
   marketTemplatesById?: Record<string, MarketTemplate>;
   priceDisplay?: { simpleMarketNames?: Record<string, string> };
   eventsMetadata?: {
-    sports?: Record<string, { n?: string }>;
+    sports?: Record<
+      string,
+      { n?: string; pn?: Record<string, string>; mn?: Record<string, string> }
+    >;
     syntheticSports?: Record<
       string,
       { n?: string; pn?: Record<string, string>; mn?: Record<string, string>; in?: string }

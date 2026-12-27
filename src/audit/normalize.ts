@@ -18,6 +18,7 @@ export interface MarketContext {
   metadata: ReportingMetadata;
   marketName(raw: RawBet, details: BetDetails): string;
   marketKind(details: BetDetails, resolvedName: string): string;
+  periodName(raw: RawBet): string;
   sportGroup(raw: RawBet): string;
   sportName(raw: RawBet): string;
   leagueName(raw: RawBet): string;
@@ -106,6 +107,44 @@ function lookupMarketOverride(
   return group[marketId];
 }
 
+export function resolveMetadataPeriodName(
+  metadata: ReportingMetadata | undefined,
+  rawPeriod: string,
+  sportId = '',
+  leagueId = '',
+  displaySportId = '',
+): string | undefined {
+  const code = rawPeriod.trim();
+  if (!code || !metadata) return undefined;
+  const leagueHit = leagueId ? metadata.leaguePeriods?.periods?.[leagueId]?.[code] : undefined;
+  if (leagueHit) return leagueHit;
+  const displayOverrideHit = displaySportId
+    ? metadata.sportOverridePeriods?.periods?.[displaySportId]?.[code]
+    : undefined;
+  if (displayOverrideHit) return displayOverrideHit;
+  const sportOverrideHit = sportId
+    ? metadata.sportOverridePeriods?.periods?.[sportId]?.[code]
+    : undefined;
+  if (sportOverrideHit) return sportOverrideHit;
+  const syntheticPnHit = displaySportId
+    ? metadata.eventsMetadata?.syntheticSports?.[displaySportId]?.pn?.[code]
+    : sportId
+      ? metadata.eventsMetadata?.syntheticSports?.[sportId]?.pn?.[code]
+      : undefined;
+  if (syntheticPnHit) return syntheticPnHit;
+  const sportPnHit = sportId ? metadata.eventsMetadata?.sports?.[sportId]?.pn?.[code] : undefined;
+  if (sportPnHit) return sportPnHit;
+  const displayPeriodHit = displaySportId
+    ? metadata.sportPeriods?.periods?.[displaySportId]?.[code]
+    : undefined;
+  if (displayPeriodHit) return displayPeriodHit;
+  const sportPeriodHit = sportId ? metadata.sportPeriods?.periods?.[sportId]?.[code] : undefined;
+  if (sportPeriodHit) return sportPeriodHit;
+  const abbrevHit = sportId ? metadata.sportPeriods?.abbreviations?.[sportId]?.[code] : undefined;
+  if (abbrevHit) return abbrevHit;
+  return undefined;
+}
+
 export function buildMarketContext(
   metadata: ReportingMetadata,
   eventMap: Map<string, EventRecord>,
@@ -125,21 +164,28 @@ export function buildMarketContext(
     metadata,
     marketName(raw: RawBet, details: BetDetails): string {
       const marketId = details.m;
-      const fromLeague = lookupMarketOverride(
-        leagueMarkets,
-        raw.lID ? String(raw.lID) : '',
-        marketId,
-      );
-      const fromSport = lookupMarketOverride(
-        sportOverrides,
-        raw.sID ? String(raw.sID) : '',
-        marketId,
-      );
+      const leagueId = raw.lID ? String(raw.lID) : '';
+      const sportId = raw.sID ? String(raw.sID) : '';
+      const displaySportId = raw.displaySportId ? String(raw.displaySportId) : '';
+      const fromLeague = lookupMarketOverride(leagueMarkets, leagueId, marketId);
+      const fromSport = lookupMarketOverride(sportOverrides, sportId, marketId);
+      const fromSyntheticMn =
+        marketId && displaySportId
+          ? metadata.eventsMetadata?.syntheticSports?.[displaySportId]?.mn?.[marketId]
+          : marketId && sportId
+            ? metadata.eventsMetadata?.syntheticSports?.[sportId]?.mn?.[marketId]
+            : undefined;
+      const fromSportMn =
+        marketId && sportId
+          ? metadata.eventsMetadata?.sports?.[sportId]?.mn?.[marketId]
+          : undefined;
       const templateName = marketId ? templates[marketId]?.description : undefined;
       const simple = marketId ? simpleNames[marketId] : undefined;
       const name =
         fromLeague ??
         fromSport ??
+        fromSyntheticMn ??
+        fromSportMn ??
         templateName ??
         simple ??
         (marketId ? 'MARKET_' + marketId : 'UNKNOWN MARKET');
@@ -148,6 +194,18 @@ export function buildMarketContext(
     marketKind(details: BetDetails, resolvedName: string): string {
       const marketId = details.m;
       return resolveMarketKind(marketId, marketId ? templates[marketId] : undefined, resolvedName);
+    },
+    periodName(raw: RawBet): string {
+      const rawPeriod = String(raw.period ?? '').trim();
+      if (!rawPeriod) return '';
+      const resolved = resolveMetadataPeriodName(
+        metadata,
+        rawPeriod,
+        raw.sID ? String(raw.sID) : '',
+        raw.lID ? String(raw.lID) : '',
+        raw.displaySportId ? String(raw.displaySportId) : '',
+      );
+      return resolved ?? (rawPeriod.toLowerCase() === 'm' ? 'Game' : rawPeriod);
     },
     sportGroup(raw: RawBet): string {
       const eventId = raw.eID ? String(raw.eID) : '';

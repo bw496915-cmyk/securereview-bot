@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { buildMarketContext, resolveMetadataPeriodName } from './normalize.ts';
 import {
   buildPpmReport,
   isGsBuilderBundleFile,
@@ -1026,5 +1027,67 @@ describe('gsBuilder JSON bundle loader', () => {
       expect(report.summary.collectorVersion).toBe('mt-collector-v1');
       expect(report.bundleTelemetry).toBe(loaded.bundleTelemetry);
     });
+  });
+
+  test('resolveMetadataPeriodName enforces 6-level precedence and buildMarketContext resolves sports.mn overrides', () => {
+    const metadata = {
+      leaguePeriods: { periods: { '900': { s11: 'League 7 Innings' } } },
+      sportOverridePeriods: { periods: { '1': { s11: '1st 7 Innings' } } },
+      eventsMetadata: {
+        sports: {
+          '1': { n: 'Baseball', pn: { s11: 'SportMeta 7 Innings', s1: 'SportMeta 1st' } },
+          '5': {
+            n: 'Soccer',
+            pn: { s1: 'Extra Time' },
+            mn: { '2953': 'European Handicap' },
+          },
+        },
+        syntheticSports: {
+          '220': {
+            n: 'Top Soccer',
+            pn: { s1: 'Synthetic Extra Time' },
+            mn: { '217': 'Player To Score A Goal (Anytime - Own goals do not count)' },
+          },
+        },
+      },
+      sportPeriods: {
+        periods: { '1': { s1: '1st Inning', s2: '2nd Inning' } },
+        abbreviations: { '1': { s2: '2I', s3: '3I' } },
+      },
+      marketTemplatesById: {
+        '217': { description: 'PLAYER TO SCORE ANYTIME' },
+        '2953': { description: 'HANDICAP' },
+      },
+    };
+
+    // 1. leaguePeriods beats sportOverridePeriods
+    expect(resolveMetadataPeriodName(metadata, 's11', '1', '900')).toBe('League 7 Innings');
+    // 2. sportOverridePeriods beats sports.pn
+    expect(resolveMetadataPeriodName(metadata, 's11', '1', '999')).toBe('1st 7 Innings');
+    // 3. syntheticSports.pn beats sports.pn
+    expect(resolveMetadataPeriodName(metadata, 's1', '5', '', '220')).toBe('Synthetic Extra Time');
+    // 4. sports.pn beats sportPeriods.periods
+    expect(resolveMetadataPeriodName(metadata, 's1', '1')).toBe('SportMeta 1st');
+    // 5. sportPeriods.periods beats sportPeriods.abbreviations
+    expect(resolveMetadataPeriodName(metadata, 's2', '1')).toBe('2nd Inning');
+    // 6. sportPeriods.abbreviations fallback
+    expect(resolveMetadataPeriodName(metadata, 's3', '1')).toBe('3I');
+
+    const ctx = buildMarketContext(metadata, new Map());
+    expect(
+      ctx.marketName(
+        { id: '1', sID: '5', displaySportId: '220' } as unknown as Parameters<
+          typeof ctx.marketName
+        >[0],
+        { m: '217', k: Number.NaN, raw: {} },
+      ),
+    ).toBe('PLAYER TO SCORE A GOAL (ANYTIME - OWN GOALS DO NOT COUNT)');
+    expect(
+      ctx.marketName({ id: '2', sID: '5' } as unknown as Parameters<typeof ctx.marketName>[0], {
+        m: '2953',
+        k: Number.NaN,
+        raw: {},
+      }),
+    ).toBe('EUROPEAN HANDICAP');
   });
 });

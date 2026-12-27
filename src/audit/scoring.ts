@@ -256,12 +256,16 @@ export function createPlayerScoreAccumulator(
 
     const perLegRisk = ticket.legCount > 0 ? ticket.bet / ticket.legCount : 0;
     for (const leg of ticket.legs) {
-      player.sportRisk.set(leg.sportName, (player.sportRisk.get(leg.sportName) ?? 0) + perLegRisk);
+      const canonicalSport = canonicalSportOf(leg.sportName);
+      player.sportRisk.set(
+        canonicalSport,
+        (player.sportRisk.get(canonicalSport) ?? 0) + perLegRisk,
+      );
       player.leagueRisk.set(
         leg.leagueName,
         (player.leagueRisk.get(leg.leagueName) ?? 0) + perLegRisk,
       );
-      const slKey = leg.sportName + '|' + leg.leagueName;
+      const slKey = canonicalSport + '|' + leg.leagueName;
       player.sportLeagueRisk.set(slKey, (player.sportLeagueRisk.get(slKey) ?? 0) + perLegRisk);
       const marketKey = (leg.marketId || 'UNKNOWN') + '|' + leg.marketName;
       player.marketRisk.set(marketKey, (player.marketRisk.get(marketKey) ?? 0) + perLegRisk);

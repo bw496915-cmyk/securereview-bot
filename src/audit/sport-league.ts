@@ -10,6 +10,7 @@ export const LEAGUE_TO_SPORT: Readonly<Record<string, string>> = {
   WNBA: 'BASKETBALL',
   'COLLEGE BASKETBALL': 'BASKETBALL',
   EUROLEAGUE: 'BASKETBALL',
+  'INTERNATIONAL EUROLEAGUE': 'BASKETBALL',
   MLB: 'BASEBALL',
   NPB: 'BASEBALL',
   KBO: 'BASEBALL',
@@ -51,6 +52,12 @@ export function canonicalSportOf(raw: string): string {
   if (u === 'GREY CUP' || u === 'CFL FOOTBALL' || /^SUPER BOWL\b/.test(u)) {
     return 'FOOTBALL';
   }
+  const futuresMatch = /^(FOOTBALL|BASKETBALL|BASEBALL|SOCCER|TENNIS|HOCKEY|GOLF)\s+FUTURES$/.exec(
+    u,
+  );
+  if (futuresMatch?.[1]) {
+    return futuresMatch[1];
+  }
   return u;
 }
 
@@ -90,6 +97,9 @@ export function canonicalSportForLeague(league: string): string | null {
   if (mapped) return mapped;
   if (l.startsWith('EPL') || l.includes('SOCCER') || l.includes('FOOTBALL')) {
     return l.includes('FOOTBALL') ? 'FOOTBALL' : 'SOCCER';
+  }
+  if (/^(?:WORLD TENNIS|ITF|ATP|WTA)\b/.test(l)) {
+    return 'TENNIS';
   }
   return null;
 }

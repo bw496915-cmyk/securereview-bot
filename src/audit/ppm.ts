@@ -16,7 +16,14 @@ import {
 } from './manager-tools-supplement.ts';
 import { resolveMarketKind } from './market-registry.ts';
 import { benjaminiHochberg, round, safeDivide, upperTailP } from './math.ts';
-import { buildMarketContext, parseBetDetails, toNumber, toUnixSeconds } from './normalize.ts';
+import {
+  buildMarketContext,
+  parseBetDetails,
+  resolveMetadataPeriodName,
+  toNumber,
+  toUnixSeconds,
+} from './normalize.ts';
+import { canonicalSportOf } from './sport-league.ts';
 import {
   evaluateLocalBotSignals,
   type LocalBotDetectorBetRow,
@@ -665,10 +672,10 @@ function splitSportLeague(raw: string): { sport: string; league: string } {
   const idx = raw.indexOf('/');
   if (idx < 0) {
     const val = raw.trim().toUpperCase() || 'UNKNOWN';
-    return { sport: val, league: val };
+    return { sport: canonicalSportOf(val), league: val };
   }
   return {
-    sport: raw.slice(0, idx).trim().toUpperCase() || 'UNKNOWN',
+    sport: canonicalSportOf(raw.slice(0, idx).trim() || 'UNKNOWN'),
     league:
       raw
         .slice(idx + 1)
@@ -1431,11 +1438,9 @@ export function parsePpmBundlePayload(
 
     const explicitSport = coerceText(item.sport).trim();
     const ctxSport = context.sportName(rawBet);
-    const sport = (
-      eventRec?.sport ||
-      explicitSport ||
-      (ctxSport === 'SPORT_UNKNOWN' ? 'UNKNOWN' : ctxSport)
-    ).toUpperCase();
+    const sport = canonicalSportOf(
+      eventRec?.sport || explicitSport || (ctxSport === 'SPORT_UNKNOWN' ? 'UNKNOWN' : ctxSport),
+    );
 
     const explicitLeague = coerceText(item.league).trim();
     const ctxLeague = context.leagueName(rawBet);
@@ -1488,9 +1493,15 @@ export function parsePpmBundlePayload(
 
     const rawPeriod = coerceText(item.period).trim();
     const sportId = coerceText(item.sID ?? item.sportId).trim();
-    const resolvedPeriod =
-      mergedMetadata.sportPeriods?.periodNames?.[rawPeriod] ??
-      (sportId ? mergedMetadata.sportPeriods?.periods?.[sportId]?.[rawPeriod] : undefined);
+    const displaySportId = coerceText(item.displaySportId).trim();
+    const leagueId = coerceText(item.lID ?? item.leagueId).trim() || undefined;
+    const resolvedPeriod = resolveMetadataPeriodName(
+      mergedMetadata,
+      rawPeriod,
+      sportId,
+      leagueId ?? '',
+      displaySportId,
+    );
     const period = resolvedPeriod || (rawPeriod.toLowerCase() === 'm' ? 'Game' : rawPeriod);
 
     const risk = toNumber(item.bet ?? item.risk);
@@ -1570,8 +1581,6 @@ export function parsePpmBundlePayload(
       uncorrelatedOdds !== undefined ||
       adminUser !== undefined ||
       wagerTypeCategory !== undefined;
-
-    const leagueId = coerceText(item.lID ?? item.leagueId).trim() || undefined;
 
     legs.push({
       id,
