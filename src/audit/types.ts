@@ -108,6 +108,17 @@ export interface MetadataCoverageSummary {
   deniedReports: string[];
 }
 
+export interface EventLogAuditSummary {
+  tickets: number;
+  entries: number;
+  manualEntries: number;
+  adminBlockedEntries: number;
+  scoreUpdates: number;
+  finishedEntries: number;
+  calculatedEntries: number;
+  priceTickEntries: number;
+}
+
 export interface ReportingMetadata {
   FLAVOR?: string;
   partner?: number | string;
@@ -728,6 +739,7 @@ export interface AuditRunSummary {
   clvMatchedLegs: number;
   clvCoverageRate: number;
   clvAverage: number;
+  eventLogTelemetry?: EventLogAuditSummary;
   priceMovementRows: number;
   registryTemplates: number;
   registryObservedMarkets: number;

@@ -20,6 +20,7 @@ import type {
   ActivityLogEntry,
   BetLogEntry,
   CollectorSource,
+  EventLogAuditSummary,
   EventLogEntry,
   EventRecord,
   RawBet,
@@ -297,6 +298,45 @@ function extractPriceSnapshots(payload: unknown): PriceSnapshotRow[] {
     output.push(row);
   }
   return output;
+}
+
+function isTruthyFlag(value: unknown): boolean {
+  return value === true || value === 1 || value === '1' || value === 'true';
+}
+
+export function summarizeEventLogs(
+  eventLogs: Readonly<Record<string, readonly EventLogEntry[]>>,
+): EventLogAuditSummary {
+  const tickets = Object.keys(eventLogs).length;
+  let entries = 0;
+  let manualEntries = 0;
+  let adminBlockedEntries = 0;
+  let scoreUpdates = 0;
+  let finishedEntries = 0;
+  let calculatedEntries = 0;
+  let priceTickEntries = 0;
+  for (const list of Object.values(eventLogs)) {
+    for (const item of list) {
+      entries += 1;
+      if (isTruthyFlag(item.isManuallyEntered)) manualEntries += 1;
+      if (isTruthyFlag(item.isAdminBlocked)) adminBlockedEntries += 1;
+      if (typeof item.eventResult === 'string' && item.eventResult.trim() !== '') scoreUpdates += 1;
+      if (isTruthyFlag(item.isFinished)) finishedEntries += 1;
+      if (isTruthyFlag(item.isCalculated)) calculatedEntries += 1;
+      const odds = Number(item.odds ?? item.decimalOdds ?? item.price ?? item.fVal_new);
+      if (Number.isFinite(odds) && odds > 1) priceTickEntries += 1;
+    }
+  }
+  return {
+    tickets,
+    entries,
+    manualEntries,
+    adminBlockedEntries,
+    scoreUpdates,
+    finishedEntries,
+    calculatedEntries,
+    priceTickEntries,
+  };
 }
 
 function derivePriceSnapshotsFromEventLogs(

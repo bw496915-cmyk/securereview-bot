@@ -523,6 +523,10 @@ export function buildDataCompletenessAudit(
       : clvCoverageRate < 0.25 && tickets > 0
         ? 'warn'
         : 'ok';
+  const eventLogTel = asRec(run.eventLogTelemetry);
+  const eventLogTotalEntries = readNum(eventLogTel, 'entries');
+  const eventLogPriceTicks = readNum(eventLogTel, 'priceTickEntries');
+  const eventLogsAreStateOnly = eventLogTotalEntries > 0 && eventLogPriceTicks === 0;
   checks.push({
     id: 'clv_coverage',
     domain: 'gslive',
@@ -532,6 +536,9 @@ export function buildDataCompletenessAudit(
     observed:
       `snapshots=${fmtInt(clvSnapshots)}` +
       ` · matched=${fmtInt(clvMatchedLegs)} (${fmtPct(clvCoverageRate)})` +
+      (eventLogsAreStateOnly
+        ? ` · eventLogs=${fmtInt(eventLogTotalEntries)} (state/score audit, 0 price ticks)`
+        : '') +
       (harvestProfiles > 0
         ? ` · harvest CLV=${harvestMeasuredClv !== null ? fmtInt(harvestMeasuredClv) : 'n/a'}/${fmtInt(harvestProfiles)}`
         : ''),
@@ -544,7 +551,9 @@ export function buildDataCompletenessAudit(
     remediation:
       clvStatus === 'ok'
         ? 'None required.'
-        : 'Include price-snapshots*.json or collector eventLogs so load.ts can match closing odds against accepted legs.' +
+        : (eventLogsAreStateOnly
+            ? 'Include dedicated price-snapshots*.json (Manager Tools getEventLog entries record event state/score history, not odds ticks).'
+            : 'Include price-snapshots*.json or price-tick eventLogs so load.ts can match closing odds against accepted legs.') +
           (canViewLineHistory === false
             ? ' Note: warehouseLines returns HTTP 403 on agent sessions — closing CLV requires staff line_history access or a future LpDataService WebSocket consumer.'
             : ''),

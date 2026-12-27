@@ -26,7 +26,7 @@ import {
 } from './forensics.ts';
 import { buildGroundingAccounting } from './grounding.ts';
 import { buildLinkageReport } from './linkage.ts';
-import { loadInput } from './load.ts';
+import { loadInput, summarizeEventLogs } from './load.ts';
 import { summarizeReportingMetadata } from './manager-tools-supplement.ts';
 import { buildMarketRegistry } from './market-registry.ts';
 import { buildMicrostructureReport } from './microstructure.ts';
@@ -499,6 +499,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
 
   const generatedAt = new Date().toISOString();
   const metadataCoverage = summarizeReportingMetadata(loaded.metadata, loaded.files.metadata);
+  const eventLogTelemetry = summarizeEventLogs(loaded.eventLogs);
   const dictionaryAudit = buildDictionaryAudit({
     generatedAt,
     metadata: loaded.metadata,
@@ -631,6 +632,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     clvMatchedLegs: clvReport.summary.matchedLegs,
     clvCoverageRate: clvReport.summary.coverageRate,
     clvAverage: clvReport.summary.averageClv,
+    ...(eventLogTelemetry.entries > 0 ? { eventLogTelemetry } : {}),
     priceMovementRows: priceMovement.length,
     registryTemplates: marketRegistry.summary.totalTemplates,
     registryObservedMarkets: marketRegistry.summary.observedMarkets,

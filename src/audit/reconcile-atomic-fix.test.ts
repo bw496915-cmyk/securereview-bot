@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { writeTextAtomic } from './atomic-write.ts';
 import { createAuditOptions } from './config.ts';
 import { computeSnapshotFreshness } from './freshness.ts';
-import { loadInput } from './load.ts';
+import { loadInput, summarizeEventLogs } from './load.ts';
 import { buildMarketContext, normalizeTickets } from './normalize.ts';
 import { reconcilePlayerReport } from './reconcile.ts';
 import { runAudit } from './run.ts';
@@ -322,5 +322,36 @@ describe('atomic report writes and freshness skew', () => {
     );
     expect(summaryRec.summary.mismatches).toBe(0);
     expect(summaryRec.rows[0]?.note).toBe('timing_basis_matched:resultTime_hourly_rollup');
+
+    const telemetry = summarizeEventLogs({
+      B1: [
+        {
+          eID: 'E1',
+          eventResult: '1-0',
+          isManuallyEntered: '1',
+          isAdminBlocked: '0',
+          isFinished: '1',
+          isCalculated: '1',
+        },
+        {
+          eID: 'E1',
+          eventResult: '',
+          isManuallyEntered: '0',
+          isAdminBlocked: '1',
+          isFinished: '0',
+          isCalculated: '0',
+        },
+      ],
+    });
+    expect(telemetry).toEqual({
+      tickets: 1,
+      entries: 2,
+      manualEntries: 1,
+      adminBlockedEntries: 1,
+      scoreUpdates: 1,
+      finishedEntries: 1,
+      calculatedEntries: 1,
+      priceTickEntries: 0,
+    });
   });
 });
