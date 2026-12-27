@@ -2,7 +2,8 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import {
-  escapeHtmlBasic,
+  coerceTrimmedText as str,
+  escapeTrimmedHtml as esc,
   isPlainRecord as isRecord,
   toFiniteNumber as num,
 } from '../core/coerce.ts';
@@ -331,12 +332,6 @@ export interface CustomerAuditBuildInput {
     f402?: boolean;
     customerPatterns?: boolean;
   };
-}
-
-function str(v: unknown, fallback = ''): string {
-  if (typeof v === 'string') return v.trim() || fallback;
-  if (typeof v === 'number' && Number.isFinite(v)) return String(v);
-  return fallback;
 }
 
 function isSevFlagged(sev: string): boolean {
@@ -1414,10 +1409,6 @@ export async function fetchCustomerAuditCachesFromMcp(
 
 export const CUSTOMER_AUDIT_HTML_STYLE =
   'body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#0a0e17;color:#e5e7eb;margin:0;padding:24px;line-height:1.45}h1,h2{margin:0 0 10px}h2{margin-top:26px;font-size:17px;color:#93c5fd}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}.card{background:#111827;border:1px solid #1f2937;border-radius:10px;padding:12px;margin-bottom:10px}.kpi{font-size:24px;font-weight:700}.muted{color:#94a3b8;font-size:12px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid #1f2937;vertical-align:top}th{color:#93a4b8}code{color:#e5e7eb}a{color:#60a5fa}';
-
-function esc(v: unknown): string {
-  return escapeHtmlBasic(str(v));
-}
 
 export function buildCustomerAuditHtmlReport(report: CustomerAuditReport): string {
   const s = report.summary;

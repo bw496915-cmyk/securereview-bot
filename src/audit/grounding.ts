@@ -1,4 +1,4 @@
-import { isPlainRecord } from '../core/coerce.ts';
+import { isPlainRecord, readFiniteNumber as readNum } from '../core/coerce.ts';
 import type { DataCompletenessReport } from './data-completeness.ts';
 import {
   normalizeSourceCoverageReport,
@@ -129,12 +129,6 @@ function worstFaceStatus(statuses: readonly VerificationFaceStatus[]): Verificat
     if (STATUS_SEVERITY[s] > STATUS_SEVERITY[worst]) worst = s;
   }
   return worst;
-}
-
-function readNum(rec: Readonly<Record<string, unknown>> | null, key: string): number {
-  if (!rec) return 0;
-  const val = rec[key];
-  return typeof val === 'number' && Number.isFinite(val) ? val : 0;
 }
 
 function readOptNum(rec: Readonly<Record<string, unknown>> | null, key: string): number | null {

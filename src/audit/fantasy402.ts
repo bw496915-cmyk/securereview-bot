@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { parseRetryAfterMs, UpstreamRateLimitError } from '../core/api-rate-limit.ts';
 import {
+  coerceTrimmedText as str,
   escapeHtmlBasic,
   isPlainRecord as isRecord,
   toFiniteNumber as num,
@@ -402,12 +403,6 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 function asArray(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
-}
-
-function str(value: unknown, fallback = ''): string {
-  if (typeof value === 'string') return value.trim() || fallback;
-  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
-  return fallback;
 }
 
 function isExcludedWriter(writer: string): boolean {

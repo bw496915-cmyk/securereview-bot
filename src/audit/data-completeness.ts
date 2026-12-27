@@ -1,4 +1,4 @@
-import { isPlainRecord } from '../core/coerce.ts';
+import { isPlainRecord, readFiniteNumber as readNum } from '../core/coerce.ts';
 import type { AuditDomainId } from './domains.ts';
 import { buildPlatformRollup } from './platform-rollup.ts';
 import { UPSTREAM_CONTRACT_REGISTRY } from './upstream-contracts.ts';
@@ -308,11 +308,6 @@ export interface DataCompletenessInput {
 
 function asRec(value: unknown): Record<string, unknown> {
   return isPlainRecord(value) ? value : {};
-}
-
-function readNum(rec: Record<string, unknown>, key: string): number {
-  const value = rec[key];
-  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
 function readOptionalNum(rec: Record<string, unknown>, key: string): number | null {

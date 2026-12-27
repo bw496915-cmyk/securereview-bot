@@ -19,6 +19,8 @@
 import { readdir } from 'node:fs/promises';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 
+import { toPosixPath as toPosix } from './coerce.ts';
+
 export type DeadCodeSeverity = 'error' | 'warning' | 'info';
 
 export type DeadCodeKind =
@@ -141,10 +143,6 @@ const SEVERITY_RANK: Record<DeadCodeSeverity, number> = {
   warning: 1,
   info: 2,
 };
-
-function toPosix(p: string): string {
-  return p.replace(/\\/g, '/');
-}
 
 function compareStrings(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;

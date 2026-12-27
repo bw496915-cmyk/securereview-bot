@@ -1,9 +1,14 @@
+import { toFiniteNumber as numeric } from '../core/coerce.ts';
 import {
+  emptyReconciliationTotals as emptyTotals,
   HOURLY_ROLLUP_BASES,
   hourlyRollupStart,
   isReconcilableTicket,
   RECONCILIATION_BASES,
   type ReconciliationBasis,
+  reconciliationMoneyTolerance as moneyTolerance,
+  type ReconciliationTotals as Totals,
+  reconciliationTotalsMatch as matchTotals,
   ticketInReconciliationWindow,
 } from './reconciliation-basis.ts';
 import type { NormalizedTicket, SummaryReportRow } from './types.ts';
@@ -43,25 +48,7 @@ export interface SummaryReconciliationSummary {
   legCountDiff: number;
 }
 
-interface Totals {
-  risk: number;
-  bet: number;
-  toWin: number;
-  profit: number;
-  wagerCount: number;
-  legCount: number;
-}
-
 const PRIMARY_BASIS: ReconciliationBasis = 'eventStart';
-
-function emptyTotals(): Totals {
-  return { risk: 0, bet: 0, toWin: 0, profit: 0, wagerCount: 0, legCount: 0 };
-}
-
-function numeric(value: unknown): number {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : 0;
-}
 
 function add(target: Totals, source: Totals): void {
   target.risk += source.risk;
@@ -70,21 +57,6 @@ function add(target: Totals, source: Totals): void {
   target.profit += source.profit;
   target.wagerCount += source.wagerCount;
   target.legCount += source.legCount;
-}
-
-function moneyTolerance(reportValue: number): number {
-  return Math.max(0.05, Math.abs(reportValue) * 0.00001);
-}
-
-function matchTotals(raw: Totals, report: Totals): boolean {
-  return (
-    Math.abs(raw.risk - report.risk) <= moneyTolerance(report.risk) &&
-    Math.abs(raw.bet - report.bet) <= moneyTolerance(report.bet) &&
-    Math.abs(raw.toWin - report.toWin) <= moneyTolerance(report.toWin) &&
-    Math.abs(raw.profit - report.profit) <= moneyTolerance(report.profit) &&
-    Math.abs(raw.wagerCount - report.wagerCount) <= 0.001 &&
-    Math.abs(raw.legCount - report.legCount) <= 0.001
-  );
 }
 
 function createSegmentMaps(): Record<ReconciliationBasis, Map<string, Totals>> {

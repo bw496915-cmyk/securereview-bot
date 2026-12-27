@@ -1,9 +1,14 @@
+import { toFiniteNumber as numeric } from '../core/coerce.ts';
 import {
+  emptyReconciliationTotals as emptyTotals,
   HOURLY_ROLLUP_BASES,
   hourlyRollupStart,
   isReconcilableTicket,
   RECONCILIATION_BASES,
   type ReconciliationBasis,
+  reconciliationMoneyTolerance as moneyTolerance,
+  type ReconciliationTotals as Totals,
+  reconciliationTotalsMatch,
   ticketInReconciliationWindow,
 } from './reconciliation-basis.ts';
 import type { NormalizedTicket, UserReportRow } from './types.ts';
@@ -30,15 +35,6 @@ export interface ReconciliationDiagnosticRow {
   causeHint: string;
 }
 
-interface Totals {
-  risk: number;
-  bet: number;
-  toWin: number;
-  profit: number;
-  wagerCount: number;
-  legCount: number;
-}
-
 const BASES = RECONCILIATION_BASES;
 
 function inWindow(
@@ -48,15 +44,6 @@ function inWindow(
   to: number,
 ): boolean {
   return ticketInReconciliationWindow(ticket, basis, from, to);
-}
-
-function emptyTotals(): Totals {
-  return { risk: 0, bet: 0, toWin: 0, profit: 0, wagerCount: 0, legCount: 0 };
-}
-
-function numeric(value: unknown): number {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 function addTicket(target: Totals, ticket: NormalizedTicket): void {
@@ -73,20 +60,9 @@ function addTicket(target: Totals, ticket: NormalizedTicket): void {
   target.legCount += n;
 }
 
-function moneyTolerance(reportValue: number): number {
-  return Math.max(0.05, Math.abs(reportValue) * 0.00001);
-}
-
 function matchesReport(raw: Totals | undefined, report: Totals | undefined): boolean {
   if (!raw || !report) return false;
-  return (
-    Math.abs(raw.risk - report.risk) <= moneyTolerance(report.risk) &&
-    Math.abs(raw.bet - report.bet) <= moneyTolerance(report.bet) &&
-    Math.abs(raw.toWin - report.toWin) <= moneyTolerance(report.toWin) &&
-    Math.abs(raw.profit - report.profit) <= moneyTolerance(report.profit) &&
-    Math.abs(raw.wagerCount - report.wagerCount) <= 0.001 &&
-    Math.abs(raw.legCount - report.legCount) <= 0.001
-  );
+  return reconciliationTotalsMatch(raw, report);
 }
 
 function closestBasis(

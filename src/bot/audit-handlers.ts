@@ -15,7 +15,12 @@ import {
 import { getFantasy402RemediationForRules } from '../audit/fantasy402-manual.ts';
 import { buildGroundingAccounting, isClvMeasured } from '../audit/grounding.ts';
 import { normalizeSourceCoverageReport } from '../audit/source-coverage.ts';
-import { escapeHtmlBasic as esc, escapeHtmlFull } from '../core/coerce.ts';
+import {
+  escapeHtmlBasic as esc,
+  escapeHtmlFull,
+  isHttpsUrl,
+  toFiniteNumber as numVal,
+} from '../core/coerce.ts';
 import {
   formatMoney as money,
   formatPct as pct,
@@ -77,11 +82,6 @@ export const BOT_SHORT_DESCRIPTION = BOT_BRAND.shortDescription;
 export const BOT_DESCRIPTION = BOT_BRAND.description;
 
 export { BOT_COMMANDS } from './commands.ts';
-function numVal(v: unknown): number {
-  const n = Number(v ?? 0);
-  return Number.isFinite(n) ? n : 0;
-}
-
 function fmtDelta(secStr: string | undefined): string {
   if (secStr === undefined || secStr === '') return '—';
   const sec = Number(secStr);
@@ -91,10 +91,6 @@ function fmtDelta(secStr: string | undefined): string {
   if (abs < 60) return sign + abs + 's';
   if (abs < 3600) return sign + Math.floor(abs / 60) + 'm ' + (abs % 60) + 's';
   return sign + Math.floor(abs / 3600) + 'h ' + Math.floor((abs % 3600) / 60) + 'm';
-}
-
-function isHttpsUrl(url?: string): url is string {
-  return Boolean(url && url.startsWith('https://'));
 }
 
 function appUrl(base: string, query?: string, apiKey?: string): string {

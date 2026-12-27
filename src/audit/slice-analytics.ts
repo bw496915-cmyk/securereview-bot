@@ -1,3 +1,5 @@
+import { coercePrimitiveText as strOf } from '../core/coerce.ts';
+import { round4 } from '../core/format-math.ts';
 import { round, round2 } from './math.ts';
 import type { ProfileDomain, ProfileLeg } from './profiling-data.ts';
 import { baseStemOf } from './profiling-data.ts';
@@ -144,10 +146,6 @@ export interface AggregateSlicesResult {
   rows: SliceBreakdownRow[];
 }
 
-function round4(n: number): number {
-  return Math.round(n * 10000) / 10000;
-}
-
 function sortValOf(r: SliceBreakdownRow, sortBy: string): number | null {
   switch (sortBy) {
     case 'netUsd':
@@ -225,12 +223,6 @@ export function customerClvMaps(rows: readonly Record<string, unknown>[]): {
     }
   }
   return { byId, byStem };
-}
-
-function strOf(v: unknown): string {
-  if (typeof v === 'string') return v;
-  if (typeof v === 'number') return String(v);
-  return '';
 }
 
 function dimKey(leg: ProfileLeg, dim: SliceDimension): string {

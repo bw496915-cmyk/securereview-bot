@@ -12,7 +12,7 @@ import {
   type SliceDomainScope,
   type SliceSortField,
 } from '../audit/slice-analytics.ts';
-import { escapeHtmlBasic as esc } from '../core/coerce.ts';
+import { escapeHtmlBasic as esc, toFiniteNumber as numVal } from '../core/coerce.ts';
 import {
   formatMoney as money,
   formatPct as pct,
@@ -20,11 +20,6 @@ import {
 } from '../core/format-math.ts';
 import type { BotResponse, BotRouteContext, InlineButton } from './bot-types.ts';
 import { type AuditBotStore, type CsvRecord, getOrBuildStoreProfilingDataset } from './store.ts';
-
-function numVal(v: unknown): number {
-  const n = Number(v ?? 0);
-  return Number.isFinite(n) ? n : 0;
-}
 
 function numOrNull(v: unknown): number | null {
   if (v === null || v === undefined || v === '') return null;

@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 
 import { isFantasy402Host, isFantasy402LivePaused } from '../audit/fantasy402.ts';
 import { parseRetryAfterMs, UpstreamRateLimitError } from '../core/api-rate-limit.ts';
-import { isPlainRecord as isRecord } from '../core/coerce.ts';
+import { coercePrimitiveText as strOf, isPlainRecord as isRecord } from '../core/coerce.ts';
 import {
   buildQueryParams,
   buildRemoteTlsFetchOptions,
@@ -14,12 +14,6 @@ import { isLiveNetworkAllowed } from '../tools/live-network-policy.ts';
 import { callBookdeskOpsTool, callMcpTool, extractMcpText } from './client.ts';
 import { findMcpServer, requireMcpServer } from './registry.ts';
 import type { McpEnv } from './types.ts';
-
-function strOf(value: unknown): string {
-  if (typeof value === 'string') return value;
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
-  return '';
-}
 
 export interface CloudflareInventoryDnsRecord {
   zone: string;

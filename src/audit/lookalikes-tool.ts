@@ -1,5 +1,5 @@
 import type { AuditBotStore } from '../bot/store.ts';
-import { toFiniteNumber as num } from '../core/coerce.ts';
+import { coercePrimitiveText as str, toFiniteNumber as num } from '../core/coerce.ts';
 import { asExactPValue, asTopWinShareBps, asUserGroupId, type TopWinShareBps } from './branded.ts';
 import type { GanchrowDomainId } from './ganchrow-flavors.ts';
 import { explainWhySharp, findSharpLookalikes } from './lookalikes.ts';
@@ -70,9 +70,6 @@ function rec(v: unknown): Record<string, unknown> {
   return v !== null && typeof v === 'object' && !Array.isArray(v)
     ? (v as Record<string, unknown>)
     : {};
-}
-function str(v: unknown): string {
-  return typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '';
 }
 function flagSet(v: unknown): Set<string> {
   return new Set(

@@ -2,11 +2,13 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import {
-  escapeHtmlBasic,
+  coerceTrimmedText as str,
   escapeHtmlFull,
+  escapeTrimmedHtml as esc,
   isPlainRecord as isRecord,
   toFiniteNumber as num,
 } from '../core/coerce.ts';
+import { round4 } from '../core/format-math.ts';
 import { toCsv } from './csv.ts';
 import type { AuditDomainId } from './domains.ts';
 import type { Fantasy402Bundle, Fantasy402Report } from './fantasy402.ts';
@@ -221,16 +223,6 @@ interface BucketAcc {
   tickets: Set<number>;
   lastTicketIdx: number;
   marketNames: Map<number, number> | null;
-}
-
-function str(v: unknown, fallback = ''): string {
-  if (typeof v === 'string') return v.trim() || fallback;
-  if (typeof v === 'number' && Number.isFinite(v)) return String(v);
-  return fallback;
-}
-
-function round4(n: number): number {
-  return Math.round(n * 10000) / 10000;
 }
 
 function round6(n: number): number {
@@ -1402,10 +1394,6 @@ export function refreshF402OpenWinnerSlicesInStore(store: {
         : c,
     );
   }
-}
-
-function esc(v: unknown): string {
-  return escapeHtmlBasic(str(v));
 }
 
 function fmtMoney(n: number | '' | null | undefined): string {

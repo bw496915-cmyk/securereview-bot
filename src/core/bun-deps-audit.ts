@@ -17,7 +17,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
 import { sha256Hex } from './artifact-provenance.ts';
-import { isPlainRecord } from './coerce.ts';
+import { isPlainRecord, toPosixPath as toPosix } from './coerce.ts';
 
 export type DepAuditSeverity = 'error' | 'warn' | 'info';
 
@@ -558,10 +558,6 @@ export interface BunDependencyAuditReport {
 
 function cmpStr(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
-}
-
-function toPosix(p: string): string {
-  return p.replaceAll('\\', '/');
 }
 
 function toStringRecord(value: unknown): Record<string, string> {

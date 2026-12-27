@@ -106,7 +106,7 @@ function record(r: RingMetric, us: int32): void {
   if (us > r.slowUs) r.slowCount = (r.slowCount + 1) | 0;
 }
 
-function quantile(sorted: Uint32Array, n: int32, p: number): number {
+function quantileU32(sorted: Uint32Array, n: int32, p: number): number {
   if (n === 0) return 0;
   const idx = Math.floor(p * (n - 1));
   return sorted[idx] ?? 0;
@@ -122,9 +122,9 @@ function snapshotRing(r: RingMetric): LatencyMetricSnapshot {
     window: n,
     maxUs: r.maxUs,
     slowCount: r.slowCount,
-    p50Us: quantile(sorted, n, 0.5),
-    p95Us: quantile(sorted, n, 0.95),
-    p99Us: quantile(sorted, n, 0.99),
+    p50Us: quantileU32(sorted, n, 0.5),
+    p95Us: quantileU32(sorted, n, 0.95),
+    p99Us: quantileU32(sorted, n, 0.99),
   };
 }
 

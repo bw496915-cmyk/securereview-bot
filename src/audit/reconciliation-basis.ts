@@ -34,6 +34,37 @@ export function isReconcilableTicket(ticket: NormalizedTicket): boolean {
   return true;
 }
 
+export interface ReconciliationTotals {
+  risk: number;
+  bet: number;
+  toWin: number;
+  profit: number;
+  wagerCount: number;
+  legCount: number;
+}
+
+export function emptyReconciliationTotals(): ReconciliationTotals {
+  return { risk: 0, bet: 0, toWin: 0, profit: 0, wagerCount: 0, legCount: 0 };
+}
+
+export function reconciliationMoneyTolerance(reportValue: number): number {
+  return Math.max(0.05, Math.abs(reportValue) * 0.00001);
+}
+
+export function reconciliationTotalsMatch(
+  raw: ReconciliationTotals,
+  report: ReconciliationTotals,
+): boolean {
+  return (
+    Math.abs(raw.risk - report.risk) <= reconciliationMoneyTolerance(report.risk) &&
+    Math.abs(raw.bet - report.bet) <= reconciliationMoneyTolerance(report.bet) &&
+    Math.abs(raw.toWin - report.toWin) <= reconciliationMoneyTolerance(report.toWin) &&
+    Math.abs(raw.profit - report.profit) <= reconciliationMoneyTolerance(report.profit) &&
+    Math.abs(raw.wagerCount - report.wagerCount) <= 0.001 &&
+    Math.abs(raw.legCount - report.legCount) <= 0.001
+  );
+}
+
 export function reconciliationLegTime(
   leg: NormalizedLeg,
   basis: ReconciliationBasis,

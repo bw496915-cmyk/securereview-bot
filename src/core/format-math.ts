@@ -97,3 +97,8 @@ export function median(values: readonly number[]): number {
     ? ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2
     : (sorted[mid] ?? 0);
 }
+
+/** Rounds a number to 4 decimal places. */
+export function round4(n: number): number {
+  return Math.round(n * 10_000) / 10_000;
+}

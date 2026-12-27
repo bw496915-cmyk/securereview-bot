@@ -3,6 +3,7 @@ import { dirname, extname, join, resolve } from 'node:path';
 
 import { AUDIT_DOMAIN_BRANDING } from '../src/audit/domains.ts';
 import { buildDeterministicManifest, sha256Hex } from '../src/core/artifact-provenance.ts';
+import { toPosixPath as toPosix } from '../src/core/coerce.ts';
 import { summarizeTextDrift } from '../src/core/diff-summary.ts';
 
 export type SymbolKind = 'function' | 'class' | 'interface' | 'type' | 'const' | 'reexport';
@@ -76,10 +77,6 @@ export interface MapSummary {
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function toPosix(p: string): string {
-  return p.replace(/\\/g, '/');
 }
 
 export function extractTypeOnlyExportNames(code: string): string[] {

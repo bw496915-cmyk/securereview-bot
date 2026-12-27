@@ -2,7 +2,7 @@ import { mkdir, readdir, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
 import { resolveAuditPaths } from '../core/audit-paths.ts';
-import { isPlainRecord as isRecord } from '../core/coerce.ts';
+import { coercePrimitiveText as str, isPlainRecord as isRecord } from '../core/coerce.ts';
 import type { CustomerPatternsCache } from './customer-audit.ts';
 import { type AuditDomainId, isGsLiveBundleFile } from './domains.ts';
 import { detectFantasy402MoneyUnit } from './fantasy402.ts';
@@ -195,12 +195,6 @@ export function canonicalMarketOf(marketKind: string): string {
   if (mk === 'game_prop' || mk === 'event_prop' || mk === 'period_market') return 'GAME_PROP';
   if (mk === 'outright') return 'OUTRIGHT';
   return mk ? 'OTHER' : 'UNKNOWN';
-}
-
-function str(v: unknown): string {
-  if (typeof v === 'string') return v;
-  if (typeof v === 'number' || typeof v === 'boolean') return String(v);
-  return '';
 }
 
 function fin(v: unknown): number | null {

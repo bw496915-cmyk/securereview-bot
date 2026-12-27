@@ -53,7 +53,7 @@ import { baseStemOf } from '../audit/profiling-data.ts';
 import { normalizeSourceCoverageReport } from '../audit/source-coverage.ts';
 import { WINNER_DIMENSION_LABELS } from '../audit/winner-breakdowns.ts';
 import { sha256Hex } from '../core/artifact-provenance.ts';
-import { escapeHtmlBasic } from '../core/coerce.ts';
+import { escapeHtmlBasic, toFiniteNumber as numVal } from '../core/coerce.ts';
 import {
   createSafeCookie,
   readUniqueCookieHeader,
@@ -237,11 +237,6 @@ export function verifyTelegramInitData(initData: string, botToken: string): bool
   const computed = new Bun.CryptoHasher('sha256', secretKey).update(checkString).digest('hex');
   if (computed.length !== hash.length) return false;
   return timingSafeEqual(Buffer.from(computed, 'hex'), Buffer.from(hash, 'hex'));
-}
-
-function numVal(v: unknown): number {
-  const n = Number(v ?? 0);
-  return Number.isFinite(n) ? n : 0;
 }
 
 function optNumVal(v: unknown): number | null {

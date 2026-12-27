@@ -3,15 +3,11 @@ import {
   FANTASY402_MANUAL_METADATA,
   getFantasy402RemediationForRules,
 } from '../audit/fantasy402-manual.ts';
-import { escapeHtmlBasic as esc, toFiniteNumber as num } from '../core/coerce.ts';
+import { escapeHtmlBasic as esc, isHttpsUrl, toFiniteNumber as num } from '../core/coerce.ts';
 import { formatMoney as money, formatPct as pct } from '../core/format-math.ts';
 import { mcpCatalog } from '../mcp/registry.ts';
 import type { BotResponse, BotRouteContext, InlineButton } from './bot-types.ts';
 import type { AuditBotStore } from './store.ts';
-
-function isHttpsUrl(url?: string): url is string {
-  return Boolean(url && url.startsWith('https://'));
-}
 
 function miniAppLink(ctx: BotRouteContext, query: string): string {
   const base = (ctx.miniAppUrl ?? '').replace(/\/+$/, '');

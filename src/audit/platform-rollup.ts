@@ -1,4 +1,4 @@
-import { isPlainRecord } from '../core/coerce.ts';
+import { isPlainRecord, readFiniteNumber as readNum } from '../core/coerce.ts';
 import type { Platform, PlatformFlavor } from './domain-adapters/types.ts';
 import { type AuditDomainId, groupDomainsByPlatform } from './domains.ts';
 
@@ -79,11 +79,6 @@ export interface BuckeyePlatformRollup {
   readonly overlap: PlatformOverlapSummary;
   readonly rows: readonly PlatformRollupRow[];
   readonly grandTotal: PlatformRollupRow;
-}
-
-function readNum(rec: Record<string, unknown>, key: string): number {
-  const val = rec[key];
-  return typeof val === 'number' && Number.isFinite(val) ? val : 0;
 }
 
 function readOptionalNum(rec: Record<string, unknown>, key: string): number | null {

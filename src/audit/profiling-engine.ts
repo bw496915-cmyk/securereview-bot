@@ -1,5 +1,6 @@
 import { isEnvLiveNetworkDisabled } from '../core/api-rate-limit.ts';
-import { isPlainRecord as isRecord } from '../core/coerce.ts';
+import { coercePrimitiveText as strOf, isPlainRecord as isRecord } from '../core/coerce.ts';
+import { round4 } from '../core/format-math.ts';
 import { callBookdeskOpsTool } from '../mcp/client.ts';
 import type { McpEnv } from '../mcp/types.ts';
 import { buildClvReport, type ClvRow } from './clv.ts';
@@ -273,20 +274,10 @@ export interface ProfilingReport {
 
 const SETTLED = new Set(['win', 'loss', 'push', 'cashout', 'other']);
 
-function round4(n: number): number {
-  return Math.round(n * 10000) / 10000;
-}
-
 function numOrNull(v: unknown): number | null {
   if (v === null || v === undefined || v === '') return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
-}
-
-function strOf(v: unknown): string {
-  if (typeof v === 'string') return v;
-  if (typeof v === 'number' || typeof v === 'boolean') return String(v);
-  return '';
 }
 
 function upperId(id: string): string {
