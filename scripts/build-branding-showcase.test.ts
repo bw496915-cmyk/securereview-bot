@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -140,12 +140,17 @@ describe('branding showcase map generator', () => {
         artifacts.snapshotPng,
       ),
     ).toBe(0);
-    await Bun.sleep(2100);
-    const rebuilt = await buildBrandingAuditZip(
-      artifacts.html,
-      artifacts.snapshotPng,
-      artifacts.manifestJson,
-    );
+    setSystemTime(new Date('2030-06-15T12:00:05.000Z'));
+    let rebuilt: Uint8Array;
+    try {
+      rebuilt = await buildBrandingAuditZip(
+        artifacts.html,
+        artifacts.snapshotPng,
+        artifacts.manifestJson,
+      );
+    } finally {
+      setSystemTime();
+    }
     expect(Buffer.compare(zip, rebuilt)).toBe(0);
   });
 

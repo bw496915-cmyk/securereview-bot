@@ -561,7 +561,9 @@ function cleanPlayer(raw: string): string {
 }
 
 function parseMoney(raw: string): number {
-  const cleaned = raw.replace(/[$,\s]/g, '');
+  if (!raw) return Number.NaN;
+  const cleaned =
+    raw.includes('$') || raw.includes(',') || /\s/.test(raw) ? raw.replace(/[$,\s]/g, '') : raw;
   if (!cleaned) return Number.NaN;
   const parsed = Number(cleaned);
   return Number.isFinite(parsed) ? parsed : Number.NaN;
@@ -577,7 +579,34 @@ export function americanToDecimal(raw: string): number {
 }
 
 function parsePpmTimestamp(raw: string): number | null {
-  const match = raw.trim().match(/^(\d{2}):(\d{2}):(\d{2})\s+(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!raw) return null;
+  const t = raw.trim();
+  if (
+    t.length === 19 &&
+    t[2] === ':' &&
+    t[5] === ':' &&
+    t[8] === ' ' &&
+    t[11] === '/' &&
+    t[14] === '/'
+  ) {
+    const hh = Number(t.slice(0, 2));
+    const mm = Number(t.slice(3, 5));
+    const ss = Number(t.slice(6, 8));
+    const mo = Number(t.slice(9, 11));
+    const dd = Number(t.slice(12, 14));
+    const yyyy = Number(t.slice(15, 19));
+    if (
+      Number.isInteger(hh) &&
+      Number.isInteger(mm) &&
+      Number.isInteger(ss) &&
+      Number.isInteger(mo) &&
+      Number.isInteger(dd) &&
+      Number.isInteger(yyyy)
+    ) {
+      return Date.UTC(yyyy, mo - 1, dd, hh, mm, ss) / 1000;
+    }
+  }
+  const match = t.match(/^(\d{2}):(\d{2}):(\d{2})\s+(\d{2})\/(\d{2})\/(\d{4})$/);
   if (!match) return null;
   const [, hh, mm, ss, mo, dd, yyyy] = match;
   return (
@@ -616,75 +645,117 @@ export function parsePpmCsvText(text: string): PpmLeg[] {
     colIndex.has('IP Address') ||
     colIndex.has('User Group Id') ||
     colIndex.has('Delay');
+  const colIdx = (name: string): number => colIndex.get(name) ?? -1;
+  const iId = colIdx('Id');
+  const iSportLeague = colIdx('Sport / League');
+  const iRisk = colIdx('Risk');
+  const iToWin = colIdx('To Win');
+  const iBetPrice = colIdx('Bet price');
+  const iUncorr = colIdx('Uncorrelated Odds');
+  const iDelay = colIdx('Delay');
+  const iPremium = colIdx('Premium');
+  const iOpenSpots = colIdx('Open Spots');
+  const iBetGroup = colIdx('Bet Group');
+  const iTicket = colIdx('Ticket');
+  const iPartner = colIdx('Partner');
+  const iPlayer = colIdx('Player');
+  const iAgent = colIdx('Agent');
+  const iProfile = colIdx('Profile');
+  const iEventId = colIdx('Event Id');
+  const iEventDetails = colIdx('Event Details');
+  const iType = colIdx('Type');
+  const iMarket = colIdx('Market');
+  const iMarketId = colIdx('Market Id');
+  const iPeriod = colIdx('Period');
+  const iSide = colIdx('Side');
+  const iFigure = colIdx('Figure');
+  const iResult = colIdx('Result');
+  const iEv = colIdx('EV');
+  const iBetTime = colIdx('Bet Time');
+  const iGradeTime = colIdx('Grade Time');
+  const iState = colIdx('State');
+  const iAcceptType = colIdx('Accept Type');
+  const iIpAddress = colIdx('IP Address');
+  const iUserGroupId = colIdx('User Group Id');
+  const iFreeBet = colIdx('Free bet');
+  const iWagerTypeCat = colIdx('Wager Type Category');
+  const iPropFigure = colIdx('Prop figure');
+  const iContestant = colIdx('Contestant');
+  const iFeaturedBetId = colIdx('Featured Bet Id');
+  const iFeaturedBetPrice = colIdx('Featured Bet Price');
+  const iAdminUser = colIdx('Admin User');
+  const iDisclaimer = colIdx('Disclaimer');
+  const iTeaserName = colIdx('Teaser Name');
+  const iIfBet = colIdx('If bet');
+  const cell = (cols: readonly string[], idx: number): string =>
+    idx >= 0 ? (cols[idx] ?? '').trim() : '';
+
   const legs: PpmLeg[] = [];
 
   for (let i = 1; i < lines.length; i += 1) {
-    const cols = parseCsvLine(lines[i] ?? '');
-    const get = (name: string): string => {
-      const idx = colIndex.get(name);
-      return idx !== undefined ? (cols[idx] ?? '').trim() : '';
-    };
-    const id = get('Id');
+    const rawLine = lines[i] ?? '';
+    const cols = rawLine.includes('"') ? parseCsvLine(rawLine) : rawLine.split(',');
+    const id = cell(cols, iId);
     if (!id) continue;
-    const { sport, league } = splitSportLeague(get('Sport / League'));
-    const risk = parseMoney(get('Risk'));
-    const toWin = parseMoney(get('To Win'));
-    const oddsFromPrice = americanToDecimal(get('Bet price'));
+    const { sport, league } = splitSportLeague(cell(cols, iSportLeague));
+    const risk = parseMoney(cell(cols, iRisk));
+    const toWin = parseMoney(cell(cols, iToWin));
+    const oddsFromPrice = americanToDecimal(cell(cols, iBetPrice));
     const decimalOdds =
       Number.isFinite(oddsFromPrice) && oddsFromPrice > 1
         ? oddsFromPrice
         : risk > 0 && toWin > 0
           ? 1 + toWin / risk
           : Number.NaN;
-    const uncorrRaw = get('Uncorrelated Odds');
+    const uncorrRaw = cell(cols, iUncorr);
     const uncorrelatedOdds = uncorrRaw ? americanToDecimal(uncorrRaw) : Number.NaN;
-    const delayParsed = parseMoney(get('Delay'));
-    const premiumParsed = parseMoney(get('Premium'));
-    const openSpotsParsed = parseMoney(get('Open Spots'));
+    const delayParsed = parseMoney(cell(cols, iDelay));
+    const premiumParsed = parseMoney(cell(cols, iPremium));
+    const openSpotsParsed = parseMoney(cell(cols, iOpenSpots));
 
     legs.push({
       id,
-      betGroup: get('Bet Group'),
-      ticket: get('Ticket'),
-      partner: get('Partner'),
-      playerId: cleanPlayer(get('Player')),
-      agent: get('Agent'),
-      profile: get('Profile'),
-      eventId: get('Event Id'),
+      betGroup: cell(cols, iBetGroup),
+      ticket: cell(cols, iTicket),
+      partner: cell(cols, iPartner),
+      playerId: cleanPlayer(cell(cols, iPlayer)),
+      agent: cell(cols, iAgent),
+      profile: cell(cols, iProfile),
+      eventId: cell(cols, iEventId),
       sport,
       league,
-      eventDetails: get('Event Details'),
-      type: get('Type').toLowerCase(),
-      market: get('Market').toUpperCase() || 'UNKNOWN',
-      marketId: get('Market Id') || 'UNKNOWN',
-      period: get('Period'),
-      side: get('Side'),
-      figure: get('Figure'),
+      eventDetails: cell(cols, iEventDetails),
+      type: cell(cols, iType).toLowerCase(),
+      market: cell(cols, iMarket).toUpperCase() || 'UNKNOWN',
+      marketId: cell(cols, iMarketId) || 'UNKNOWN',
+      period: cell(cols, iPeriod),
+      side: cell(cols, iSide),
+      figure: cell(cols, iFigure),
       risk,
       toWin,
-      result: parseMoney(get('Result')),
-      ev: parseMoney(get('EV')),
+      result: parseMoney(cell(cols, iResult)),
+      ev: parseMoney(cell(cols, iEv)),
       decimalOdds,
-      betTime: parsePpmTimestamp(get('Bet Time')),
-      gradeTime: parsePpmTimestamp(get('Grade Time')),
-      state: get('State').toLowerCase(),
-      acceptType: get('Accept Type'),
+      betTime: parsePpmTimestamp(cell(cols, iBetTime)),
+      gradeTime: parsePpmTimestamp(cell(cols, iGradeTime)),
+      state: cell(cols, iState).toLowerCase(),
+      acceptType: cell(cols, iAcceptType),
       uncorrelatedOdds:
         Number.isFinite(uncorrelatedOdds) && uncorrelatedOdds > 1 ? uncorrelatedOdds : undefined,
-      ipAddress: get('IP Address') || undefined,
-      userGroupId: get('User Group Id') || undefined,
+      ipAddress: cell(cols, iIpAddress) || undefined,
+      userGroupId: cell(cols, iUserGroupId) || undefined,
       delay: Number.isFinite(delayParsed) ? delayParsed : undefined,
       premium: Number.isFinite(premiumParsed) ? premiumParsed : undefined,
-      freeBet: get('Free bet') || undefined,
-      wagerTypeCategory: get('Wager Type Category') || undefined,
-      propFigure: get('Prop figure') || undefined,
-      contestant: get('Contestant') || undefined,
-      featuredBetId: get('Featured Bet Id') || undefined,
-      featuredBetPrice: get('Featured Bet Price') || undefined,
-      adminUser: get('Admin User') || undefined,
-      disclaimer: get('Disclaimer') || undefined,
-      teaserName: get('Teaser Name') || undefined,
-      ifBet: get('If bet') || undefined,
+      freeBet: cell(cols, iFreeBet) || undefined,
+      wagerTypeCategory: cell(cols, iWagerTypeCat) || undefined,
+      propFigure: cell(cols, iPropFigure) || undefined,
+      contestant: cell(cols, iContestant) || undefined,
+      featuredBetId: cell(cols, iFeaturedBetId) || undefined,
+      featuredBetPrice: cell(cols, iFeaturedBetPrice) || undefined,
+      adminUser: cell(cols, iAdminUser) || undefined,
+      disclaimer: cell(cols, iDisclaimer) || undefined,
+      teaserName: cell(cols, iTeaserName) || undefined,
+      ifBet: cell(cols, iIfBet) || undefined,
       openSpots: Number.isFinite(openSpotsParsed) ? openSpotsParsed : undefined,
       enriched50Col: hasExtendedCols,
     });
@@ -1560,9 +1631,35 @@ export async function loadPpmLegs(
 }
 
 function topKey(map: Map<string, number>, fallback = 'UNKNOWN'): string {
-  return (
-    [...map.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? fallback
-  );
+  let bestKey: string | undefined;
+  let bestVal = -Infinity;
+  for (const [key, val] of map.entries()) {
+    if (
+      bestKey === undefined ||
+      val > bestVal ||
+      (val === bestVal && key.localeCompare(bestKey) < 0)
+    ) {
+      bestKey = key;
+      bestVal = val;
+    }
+  }
+  return bestKey ?? fallback;
+}
+
+function topMarketRiskEntry<T extends { risk: number; market: string }>(
+  map: ReadonlyMap<string, T>,
+): T | undefined {
+  let best: T | undefined;
+  for (const item of map.values()) {
+    if (
+      best === undefined ||
+      item.risk > best.risk ||
+      (item.risk === best.risk && item.market.localeCompare(best.market) < 0)
+    ) {
+      best = item;
+    }
+  }
+  return best;
 }
 
 export function buildPpmReport(
@@ -2249,9 +2346,7 @@ export function buildPpmReport(
       channels.push('gslive_flagged_overlap');
     }
 
-    const topMarketEntry = [...p.marketRisk.values()].sort(
-      (a, b) => b.risk - a.risk || a.market.localeCompare(b.market),
-    )[0];
+    const topMarketEntry = topMarketRiskEntry(p.marketRisk);
 
     const flags: string[] = [];
     if (winZ >= 2.5) flags.push('win_rate_above_break_even');
@@ -2536,9 +2631,7 @@ export function buildPpmReport(
 
   const events: PpmEventEvRow[] = [...byEvent.values()]
     .map((e) => {
-      const topM = [...e.marketRisk.values()].sort(
-        (a, b) => b.risk - a.risk || a.market.localeCompare(b.market),
-      )[0];
+      const topM = topMarketRiskEntry(e.marketRisk);
       return {
         eventId: e.eventId,
         sport: e.sport,
@@ -2603,9 +2696,12 @@ export function buildPpmReport(
   const ipToPlayers = new Map<string, Set<string>>();
   const addSetValue = (map: Map<string, Set<string>>, key: string, val: string): void => {
     if (!key || !val) return;
-    const set = map.get(key) ?? new Set<string>();
+    let set = map.get(key);
+    if (!set) {
+      set = new Set<string>();
+      map.set(key, set);
+    }
     set.add(val);
-    map.set(key, set);
   };
   for (const t of gsliveTickets) {
     for (const ip of t.ipAddresses) {
@@ -2631,7 +2727,12 @@ export function buildPpmReport(
   for (const l of legs) {
     if (!l.eventId || !l.marketId || l.betTime === null) continue;
     if (l.state === 'reject') continue;
-    const det = (l.eventDetails || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const rawDet = (l.eventDetails || '').toLowerCase();
+    const det = (
+      rawDet.includes('  ') || rawDet.includes('\t') || rawDet.includes('\n')
+        ? rawDet.replace(/\s+/g, ' ')
+        : rawDet
+    ).trim();
     const playKey = [
       l.eventId,
       l.marketId,
@@ -2640,9 +2741,12 @@ export function buildPpmReport(
       l.figure.trim(),
       det,
     ].join('|');
-    const arr = legsByExactPlay.get(playKey) ?? [];
+    let arr = legsByExactPlay.get(playKey);
+    if (!arr) {
+      arr = [];
+      legsByExactPlay.set(playKey, arr);
+    }
     arr.push(l);
-    legsByExactPlay.set(playKey, arr);
   }
 
   interface RawMatchPair {

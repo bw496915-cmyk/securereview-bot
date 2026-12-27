@@ -17,11 +17,11 @@ import {
 } from '../audit/domains.ts';
 import { type CrossDomainSummary, type Fantasy402Report } from '../audit/fantasy402.ts';
 import { safeFileName } from '../audit/html.ts';
-import type {
-  CachedLegsEnvelope,
-  CustomerProfilesHarvestCacheFile,
-  HarvestProfile,
-  ProfileLeg,
+import {
+  type CustomerProfilesHarvestCacheFile,
+  decodeCachedProfileLegsEnvelope,
+  type HarvestProfile,
+  type ProfileLeg,
 } from '../audit/profiling-data.ts';
 import { datasetFromProfileLegs, type ProfilingDataset } from '../audit/profiling-engine.ts';
 import type { AuditDomainRollup } from '../audit/types.ts';
@@ -199,8 +199,8 @@ export function ensureStoreProfileLegsLoaded(store: AuditBotStore): ProfileLeg[]
     return store.profileLegs;
   }
   try {
-    const parsed = JSON.parse(readFileSync(path, 'utf8')) as CachedLegsEnvelope | null;
-    store.profileLegs = Array.isArray(parsed?.legs) ? parsed.legs : [];
+    const parsed = decodeCachedProfileLegsEnvelope(JSON.parse(readFileSync(path, 'utf8')));
+    store.profileLegs = parsed?.legs ?? [];
     store.profilingPipelineClvByBetId = new Map<string, number>(
       Array.isArray(parsed?.pipelineClvEntries) ? parsed.pipelineClvEntries : [],
     );

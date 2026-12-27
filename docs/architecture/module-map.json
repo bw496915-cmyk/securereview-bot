@@ -14,11 +14,11 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 7026462
+        "bytes": 7058490
       }
     },
     "metafileEdgeSummary": {
-      "staticCount": 561,
+      "staticCount": 562,
       "dynamicCount": 10,
       "bundlerOnlyCount": 0,
       "bundlerOnlySample": []
@@ -29,10 +29,10 @@
     "modules": 398,
     "sourceModules": 241,
     "testModules": 157,
-    "totalExportedSymbols": 2505,
-    "localFunctions": 1015,
+    "totalExportedSymbols": 2508,
+    "localFunctions": 1017,
     "classes": 14,
-    "interfaces": 667,
+    "interfaces": 668,
     "typeAliases": 214,
     "constExports": 251,
     "brandedTypes": 19,
@@ -41,7 +41,7 @@
     "caseInsensitiveCollisions": 0,
     "exportedInMultiple": 316,
     "brandTagCollisions": 0,
-    "nearNamePairs": 8,
+    "nearNamePairs": 9,
     "duplicatedHelpers": 14,
     "dependencyCycles": 0,
     "dynamicBackEdgeCycles": 0,
@@ -2832,6 +2832,13 @@
         "whereB": "src/audit/profiling-engine"
       },
       {
+        "a": "decodeCachedProfileLegsEnvelope",
+        "b": "encodeCachedProfileLegsEnvelope",
+        "distance": 2,
+        "whereA": "src/audit/profiling-data",
+        "whereB": "src/audit/profiling-data"
+      },
+      {
         "a": "decodeLpDataLineSet",
         "b": "encodeLpDataLineSet",
         "distance": 2,
@@ -4736,7 +4743,7 @@
       "path": "scripts/build-branding-showcase.test.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 231,
+      "lineCount": 236,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -15735,7 +15742,7 @@
       "path": "src/audit/ppm.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 3358,
+      "lineCount": 3462,
       "isTest": false,
       "exportNames": [
         "LoadPpmLegsOptions",
@@ -15942,7 +15949,7 @@
       "fanIn": 14,
       "fanOut": 10,
       "brandingSymbols": [],
-      "bundledBytes": 279744,
+      "bundledBytes": 289017,
       "metafileStaticDeps": [
         "src/audit/cluster-id",
         "src/audit/domain-adapters/gsbuilder",
@@ -15994,7 +16001,7 @@
       "path": "src/audit/predictor-perf.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 120,
+      "lineCount": 136,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -16018,7 +16025,7 @@
       "path": "src/audit/predictor.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 842,
+      "lineCount": 952,
       "isTest": false,
       "exportNames": [
         "LogisticFeatureWeight",
@@ -16141,7 +16148,7 @@
       "fanIn": 5,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 37462,
+      "bundledBytes": 43528,
       "metafileStaticDeps": [
         "src/audit/math"
       ],
@@ -16220,10 +16227,11 @@
       "path": "src/audit/profiling-data.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 687,
+      "lineCount": 887,
       "isTest": false,
       "exportNames": [
         "CachedLegsEnvelope",
+        "CachedLegsEnvelopeV2",
         "CustomerPatternsCache",
         "CustomerProfilesHarvestCacheFile",
         "HARVEST_CACHE_FILENAME",
@@ -16239,6 +16247,8 @@
         "canonicalMarketOf",
         "canonicalPeriodOf",
         "canonicalSportOf",
+        "decodeCachedProfileLegsEnvelope",
+        "encodeCachedProfileLegsEnvelope",
         "extractCustomerProfilesHarvest",
         "f402BundleToProfileLegs",
         "fingerprintProfilingSources",
@@ -16257,6 +16267,11 @@
       "symbols": [
         {
           "name": "CachedLegsEnvelope",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "CachedLegsEnvelopeV2",
           "kind": "interface",
           "isTypeOnly": true
         },
@@ -16332,6 +16347,16 @@
         },
         {
           "name": "canonicalSportOf",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "decodeCachedProfileLegsEnvelope",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "encodeCachedProfileLegsEnvelope",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -16421,10 +16446,10 @@
         "node:fs/promises",
         "node:path"
       ],
-      "fanIn": 13,
+      "fanIn": 14,
       "fanOut": 7,
       "brandingSymbols": [],
-      "bundledBytes": 50754,
+      "bundledBytes": 67353,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/audit/fantasy402",
@@ -16441,7 +16466,7 @@
       "path": "src/audit/profiling-engine.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 1393,
+      "lineCount": 1392,
       "isTest": false,
       "exportNames": [
         "BuildProfilingDatasetInput",
@@ -16788,7 +16813,7 @@
       "path": "src/audit/profiling.test.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 721,
+      "lineCount": 769,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -23402,6 +23427,7 @@
         "src/audit/customer-audit",
         "src/audit/domains",
         "src/audit/html",
+        "src/audit/profiling-data",
         "src/audit/profiling-engine",
         "src/audit/winner-breakdowns",
         "src/bot/snapshot-store",
@@ -23415,13 +23441,14 @@
         "node:path"
       ],
       "fanIn": 32,
-      "fanOut": 8,
+      "fanOut": 9,
       "brandingSymbols": [],
-      "bundledBytes": 70386,
+      "bundledBytes": 70476,
       "metafileStaticDeps": [
         "src/audit/customer-audit",
         "src/audit/domains",
         "src/audit/html",
+        "src/audit/profiling-data",
         "src/audit/profiling-engine",
         "src/audit/winner-breakdowns",
         "src/bot/snapshot-store",

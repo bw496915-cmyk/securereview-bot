@@ -21,10 +21,15 @@ import {
   canonicalMarketOf,
   canonicalPeriodOf,
   canonicalSportOf,
+  decodeCachedProfileLegsEnvelope,
+  encodeCachedProfileLegsEnvelope,
   extractCustomerProfilesHarvest,
   f402BundleToProfileLegs,
   gsLiveTicketsToProfileLegs,
+  legsCachePath,
   ppmLegsToProfileLegs,
+  readCachedProfileLegs,
+  writeCachedProfileLegs,
 } from './profiling-data.ts';
 import {
   buildCrossDomainPlayerProfile,
@@ -713,6 +718,49 @@ describe('loadProfilingDataset live network guards', () => {
       });
       expect(fetchCalls).toBe(0);
       expect(skippedByEnv.warnings.some((w) => w.includes('AUDIT_TOOLS_LIVE_NETWORK'))).toBe(true);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('profiling_legs v2 columnar codec round-trips losslessly and decodes legacy v1 envelopes', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'profiling-legs-v2-'));
+    try {
+      const sampleLegs = gsLiveTicketsToProfileLegs([
+        makeGsTicket({
+          ticketId: 'T-V2-1',
+          playerId: 'P1',
+          bet: 150,
+          groupResult: 135,
+          legs: [makeGsLeg({ betId: 'B-V2-1', period: 'Q1', openingOdds: 1.9, odds: 2.0 })],
+        }),
+      ]);
+      const envelope = {
+        version: 1 as const,
+        fingerprint: 'fp-v2',
+        builtAt: '2026-12-27T12:00:00.000Z',
+        legs: sampleLegs,
+        pipelineClvEntries: [['B-V2-1', 50]] as [string, number][],
+        pipelineClvLegs: [],
+      };
+
+      const encoded = encodeCachedProfileLegsEnvelope(envelope);
+      expect(encoded.version).toBe(2);
+      expect(encoded.format).toBe('columnar');
+      expect(encoded.count).toBe(sampleLegs.length);
+      expect(decodeCachedProfileLegsEnvelope(encoded)).toEqual(envelope);
+      expect(decodeCachedProfileLegsEnvelope(envelope)).toEqual(envelope);
+      expect(decodeCachedProfileLegsEnvelope({ version: 99 })).toBeNull();
+
+      await writeCachedProfileLegs(dir, envelope);
+      const rawDisk = (await Bun.file(legsCachePath(dir)).json()) as {
+        version: number;
+        format: string;
+      };
+      expect(rawDisk.version).toBe(2);
+      expect(rawDisk.format).toBe('columnar');
+      expect(await readCachedProfileLegs(dir, 'fp-v2')).toEqual(sampleLegs);
+      expect(await readCachedProfileLegs(dir, 'wrong-fp')).toBeNull();
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

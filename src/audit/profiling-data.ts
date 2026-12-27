@@ -593,6 +593,211 @@ export interface CachedLegsEnvelope {
   pipelineClvLegs?: PipelineClvLeg[];
 }
 
+export interface CachedLegsEnvelopeV2 {
+  version: 2;
+  format: 'columnar';
+  fingerprint: string;
+  builtAt: string;
+  count: number;
+  columns: { [K in keyof ProfileLeg]: Array<ProfileLeg[K]> };
+  pipelineClvEntries?: [string, number][];
+  pipelineClvLegs?: PipelineClvLeg[];
+}
+
+const PROFILE_LEG_KEYS: ReadonlyArray<keyof ProfileLeg> = [
+  'domain',
+  'playerId',
+  'agent',
+  'profile',
+  'betType',
+  'ticketId',
+  'legId',
+  'eventId',
+  'sport',
+  'subSport',
+  'marketId',
+  'marketKind',
+  'marketLabel',
+  'canonicalMarket',
+  'period',
+  'canonicalPeriod',
+  'periodGroup',
+  'odds',
+  'openingOdds',
+  'outcome',
+  'riskUsd',
+  'netUsd',
+  'riskBasis',
+  'evUsd',
+  'uncorrelatedOdds',
+  'acceptLatencySec',
+  'configuredDelaySec',
+  'acceptCode',
+  'acceptAnyMove',
+  'supplementalState',
+  'feedSource',
+  'gradeAfterResultSec',
+  'betToGradeSec',
+  'live',
+  'ipAddress',
+  'timestamp',
+];
+
+export function encodeCachedProfileLegsEnvelope(
+  envelope: CachedLegsEnvelope,
+): CachedLegsEnvelopeV2 {
+  const n = envelope.legs.length;
+  const cols: Record<string, unknown[]> = {};
+  for (const key of PROFILE_LEG_KEYS) {
+    cols[key] = [];
+  }
+  for (let i = 0; i < n; i += 1) {
+    const leg = envelope.legs[i]!;
+    for (const key of PROFILE_LEG_KEYS) {
+      cols[key]![i] = leg[key];
+    }
+  }
+  const out: CachedLegsEnvelopeV2 = {
+    version: 2,
+    format: 'columnar',
+    fingerprint: envelope.fingerprint,
+    builtAt: envelope.builtAt,
+    count: n,
+    columns: cols as CachedLegsEnvelopeV2['columns'],
+  };
+  if (envelope.pipelineClvEntries !== undefined) {
+    out.pipelineClvEntries = envelope.pipelineClvEntries;
+  }
+  if (envelope.pipelineClvLegs !== undefined) {
+    out.pipelineClvLegs = envelope.pipelineClvLegs;
+  }
+  return out;
+}
+
+export function decodeCachedProfileLegsEnvelope(parsed: unknown): CachedLegsEnvelope | null {
+  if (!parsed || !isRecord(parsed)) return null;
+  const version = parsed.version;
+  const fingerprint = typeof parsed.fingerprint === 'string' ? parsed.fingerprint : '';
+  const builtAt = typeof parsed.builtAt === 'string' ? parsed.builtAt : '';
+  const pipelineClvEntries = Array.isArray(parsed.pipelineClvEntries)
+    ? (parsed.pipelineClvEntries as [string, number][])
+    : undefined;
+  const pipelineClvLegs = Array.isArray(parsed.pipelineClvLegs)
+    ? (parsed.pipelineClvLegs as PipelineClvLeg[])
+    : undefined;
+
+  if (version === 1) {
+    if (!Array.isArray(parsed.legs)) return null;
+    return {
+      version: 1,
+      fingerprint,
+      builtAt,
+      legs: parsed.legs as ProfileLeg[],
+      pipelineClvEntries,
+      pipelineClvLegs,
+    };
+  }
+
+  if (version === 2 && parsed.format === 'columnar' && isRecord(parsed.columns)) {
+    const count =
+      typeof parsed.count === 'number' && Number.isInteger(parsed.count) && parsed.count >= 0
+        ? parsed.count
+        : 0;
+    const cols = parsed.columns;
+    const legs: ProfileLeg[] = [];
+    for (const key of PROFILE_LEG_KEYS) {
+      const col = cols[key];
+      if (!Array.isArray(col) || col.length < count) return null;
+    }
+    const cDomain = cols.domain as ProfileLeg['domain'][];
+    const cPlayerId = cols.playerId as ProfileLeg['playerId'][];
+    const cAgent = cols.agent as ProfileLeg['agent'][];
+    const cProfile = cols.profile as ProfileLeg['profile'][];
+    const cBetType = cols.betType as ProfileLeg['betType'][];
+    const cTicketId = cols.ticketId as ProfileLeg['ticketId'][];
+    const cLegId = cols.legId as ProfileLeg['legId'][];
+    const cEventId = cols.eventId as ProfileLeg['eventId'][];
+    const cSport = cols.sport as ProfileLeg['sport'][];
+    const cSubSport = cols.subSport as ProfileLeg['subSport'][];
+    const cMarketId = cols.marketId as ProfileLeg['marketId'][];
+    const cMarketKind = cols.marketKind as ProfileLeg['marketKind'][];
+    const cMarketLabel = cols.marketLabel as ProfileLeg['marketLabel'][];
+    const cCanonicalMarket = cols.canonicalMarket as ProfileLeg['canonicalMarket'][];
+    const cPeriod = cols.period as ProfileLeg['period'][];
+    const cCanonicalPeriod = cols.canonicalPeriod as ProfileLeg['canonicalPeriod'][];
+    const cPeriodGroup = cols.periodGroup as ProfileLeg['periodGroup'][];
+    const cOdds = cols.odds as ProfileLeg['odds'][];
+    const cOpeningOdds = cols.openingOdds as ProfileLeg['openingOdds'][];
+    const cOutcome = cols.outcome as ProfileLeg['outcome'][];
+    const cRiskUsd = cols.riskUsd as ProfileLeg['riskUsd'][];
+    const cNetUsd = cols.netUsd as ProfileLeg['netUsd'][];
+    const cRiskBasis = cols.riskBasis as ProfileLeg['riskBasis'][];
+    const cEvUsd = cols.evUsd as ProfileLeg['evUsd'][];
+    const cUncorrelatedOdds = cols.uncorrelatedOdds as ProfileLeg['uncorrelatedOdds'][];
+    const cAcceptLatencySec = cols.acceptLatencySec as ProfileLeg['acceptLatencySec'][];
+    const cConfiguredDelaySec = cols.configuredDelaySec as ProfileLeg['configuredDelaySec'][];
+    const cAcceptCode = cols.acceptCode as ProfileLeg['acceptCode'][];
+    const cAcceptAnyMove = cols.acceptAnyMove as ProfileLeg['acceptAnyMove'][];
+    const cSupplementalState = cols.supplementalState as ProfileLeg['supplementalState'][];
+    const cFeedSource = cols.feedSource as ProfileLeg['feedSource'][];
+    const cGradeAfterResultSec = cols.gradeAfterResultSec as ProfileLeg['gradeAfterResultSec'][];
+    const cBetToGradeSec = cols.betToGradeSec as ProfileLeg['betToGradeSec'][];
+    const cLive = cols.live as ProfileLeg['live'][];
+    const cIpAddress = cols.ipAddress as ProfileLeg['ipAddress'][];
+    const cTimestamp = cols.timestamp as ProfileLeg['timestamp'][];
+    for (let i = 0; i < count; i += 1) {
+      legs.push({
+        domain: cDomain[i]!,
+        playerId: cPlayerId[i]!,
+        agent: cAgent[i]!,
+        profile: cProfile[i]!,
+        betType: cBetType[i]!,
+        ticketId: cTicketId[i]!,
+        legId: cLegId[i]!,
+        eventId: cEventId[i]!,
+        sport: cSport[i]!,
+        subSport: cSubSport[i]!,
+        marketId: cMarketId[i]!,
+        marketKind: cMarketKind[i]!,
+        marketLabel: cMarketLabel[i]!,
+        canonicalMarket: cCanonicalMarket[i]!,
+        period: cPeriod[i]!,
+        canonicalPeriod: cCanonicalPeriod[i]!,
+        periodGroup: cPeriodGroup[i]!,
+        odds: cOdds[i]!,
+        openingOdds: cOpeningOdds[i]!,
+        outcome: cOutcome[i]!,
+        riskUsd: cRiskUsd[i]!,
+        netUsd: cNetUsd[i]!,
+        riskBasis: cRiskBasis[i]!,
+        evUsd: cEvUsd[i]!,
+        uncorrelatedOdds: cUncorrelatedOdds[i]!,
+        acceptLatencySec: cAcceptLatencySec[i]!,
+        configuredDelaySec: cConfiguredDelaySec[i]!,
+        acceptCode: cAcceptCode[i]!,
+        acceptAnyMove: cAcceptAnyMove[i]!,
+        supplementalState: cSupplementalState[i]!,
+        feedSource: cFeedSource[i]!,
+        gradeAfterResultSec: cGradeAfterResultSec[i]!,
+        betToGradeSec: cBetToGradeSec[i]!,
+        live: cLive[i]!,
+        ipAddress: cIpAddress[i]!,
+        timestamp: cTimestamp[i]!,
+      });
+    }
+    return {
+      version: 1,
+      fingerprint,
+      builtAt,
+      legs,
+      pipelineClvEntries,
+      pipelineClvLegs,
+    };
+  }
+
+  return null;
+}
+
 export function legsCachePath(outDir: string): string {
   return join(outDir, 'profiling_legs.json');
 }
@@ -605,16 +810,11 @@ export async function readCachedProfileLegs(
   try {
     const file = Bun.file(path);
     if (!(await file.exists())) return null;
-    const parsed = (await file.json()) as CachedLegsEnvelope | null;
-    if (
-      !parsed ||
-      !isRecord(parsed) ||
-      parsed.version !== 1 ||
-      parsed.fingerprint !== expectedFingerprint
-    ) {
+    const decoded = decodeCachedProfileLegsEnvelope(await file.json());
+    if (!decoded || decoded.fingerprint !== expectedFingerprint) {
       return null;
     }
-    return Array.isArray(parsed.legs) ? parsed.legs : null;
+    return decoded.legs;
   } catch {
     return null;
   }
@@ -626,7 +826,7 @@ export async function writeCachedProfileLegs(
 ): Promise<void> {
   const path = legsCachePath(outDir);
   await mkdir(dirname(path), { recursive: true });
-  await Bun.write(path, JSON.stringify(envelope));
+  await Bun.write(path, JSON.stringify(encodeCachedProfileLegsEnvelope(envelope)));
 }
 
 export interface CustomerProfilesHarvestCacheFile {

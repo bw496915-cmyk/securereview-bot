@@ -601,31 +601,141 @@ function fitLogisticModel(
 
   let intercept = logit(basePositiveRate);
   const weights = new Float64Array(m);
-  const grads = new Float64Array(m);
-  const learningRate = 0.15;
+  const p = m + 1;
+  const grad = new Float64Array(p);
+  const hess = new Float64Array(p * p);
+  const step = new Float64Array(p);
+  const candWeights = new Float64Array(m);
   const l2 = 0.05;
-  const iterations = 500;
+  const maxIterations = 25;
   const invN = 1 / n;
 
-  for (let iteration = 0; iteration < iterations; iteration += 1) {
-    let gradIntercept = 0;
-    grads.fill(0);
+  const evalLoss = (b: number, w: Float64Array): number => {
+    let sum = 0;
+    for (let i = 0; i < n; i += 1) {
+      const base = i * m;
+      let z = b;
+      for (let j = 0; j < m; j += 1) {
+        z += w[j]! * X[base + j]!;
+      }
+      const absZ = Math.abs(z);
+      sum += (z > 0 ? z : 0) + Math.log1p(Math.exp(-absZ)) - y[i]! * z;
+    }
+    let reg = 0;
+    for (let j = 0; j < m; j += 1) reg += w[j]! * w[j]!;
+    return sum * invN + 0.5 * l2 * reg;
+  };
+
+  let curLoss = evalLoss(intercept, weights);
+
+  for (let iteration = 0; iteration < maxIterations; iteration += 1) {
+    grad.fill(0);
+    hess.fill(0);
     for (let i = 0; i < n; i += 1) {
       const base = i * m;
       let z = intercept;
       for (let j = 0; j < m; j += 1) {
         z += weights[j]! * X[base + j]!;
       }
-      const error = sigmoid(z) - y[i]!;
-      gradIntercept += error;
+      const prob = sigmoid(z);
+      const err = prob - y[i]!;
+      const wt = prob * (1 - prob);
+
+      grad[0] = grad[0]! + err;
+      hess[0] = hess[0]! + wt;
       for (let j = 0; j < m; j += 1) {
-        grads[j] = grads[j]! + error * X[base + j]!;
+        const xj = X[base + j]!;
+        const r = j + 1;
+        grad[r] = grad[r]! + err * xj;
+        const wtxj = wt * xj;
+        const rowOff = r * p;
+        hess[rowOff] = hess[rowOff]! + wtxj;
+        for (let k = 0; k <= j; k += 1) {
+          hess[rowOff + k + 1] = hess[rowOff + k + 1]! + wtxj * X[base + k]!;
+        }
       }
     }
-    intercept -= learningRate * gradIntercept * invN;
-    for (let j = 0; j < m; j += 1) {
-      weights[j] = weights[j]! - learningRate * (grads[j]! * invN + l2 * weights[j]!);
+
+    for (let r = 0; r < p; r += 1) {
+      grad[r] = grad[r]! * invN;
+      const rowOff = r * p;
+      for (let c = 0; c <= r; c += 1) {
+        hess[rowOff + c] = hess[rowOff + c]! * invN;
+      }
     }
+    hess[0] = hess[0]! + 1e-9;
+    for (let j = 0; j < m; j += 1) {
+      const r = j + 1;
+      grad[r] = grad[r]! + l2 * weights[j]!;
+      hess[r * p + r] = hess[r * p + r]! + l2;
+    }
+
+    // In-place lower-triangular Cholesky factorization: H = L * L^T
+    let choleskyOk = true;
+    for (let r = 0; r < p; r += 1) {
+      const rowOff = r * p;
+      for (let c = 0; c <= r; c += 1) {
+        const cOff = c * p;
+        let s = hess[rowOff + c]!;
+        for (let k = 0; k < c; k += 1) {
+          s -= hess[rowOff + k]! * hess[cOff + k]!;
+        }
+        if (r === c) {
+          if (!(s > 1e-12) || !Number.isFinite(s)) {
+            choleskyOk = false;
+            break;
+          }
+          hess[rowOff + c] = Math.sqrt(s);
+        } else {
+          hess[rowOff + c] = s / hess[cOff + c]!;
+        }
+      }
+      if (!choleskyOk) break;
+    }
+    if (!choleskyOk) break;
+
+    // Forward solve: L * y = g
+    for (let r = 0; r < p; r += 1) {
+      const rowOff = r * p;
+      let s = grad[r]!;
+      for (let k = 0; k < r; k += 1) s -= hess[rowOff + k]! * step[k]!;
+      step[r] = s / hess[rowOff + r]!;
+    }
+    // Back solve: L^T * step = y
+    for (let r = p - 1; r >= 0; r -= 1) {
+      let s = step[r]!;
+      for (let k = r + 1; k < p; k += 1) s -= hess[k * p + r]! * step[k]!;
+      step[r] = s / hess[r * p + r]!;
+    }
+
+    // Backtracking line search
+    let alpha = 1;
+    let accepted = false;
+    let candLoss = curLoss;
+    let candIntercept = intercept;
+    for (let ls = 0; ls < 8; ls += 1) {
+      candIntercept = intercept - alpha * step[0]!;
+      for (let j = 0; j < m; j += 1) {
+        candWeights[j] = weights[j]! - alpha * step[j + 1]!;
+      }
+      candLoss = evalLoss(candIntercept, candWeights);
+      if (Number.isFinite(candLoss) && candLoss <= curLoss + 1e-12) {
+        accepted = true;
+        break;
+      }
+      alpha *= 0.5;
+    }
+    if (!accepted) break;
+
+    let maxDelta = Math.abs(alpha * step[0]!);
+    intercept = candIntercept;
+    for (let j = 0; j < m; j += 1) {
+      weights[j] = candWeights[j]!;
+      const ad = Math.abs(alpha * step[j + 1]!);
+      if (ad > maxDelta) maxDelta = ad;
+    }
+    curLoss = candLoss;
+    if (maxDelta < 1e-8) break;
   }
 
   return {

@@ -9,16 +9,16 @@
 | Metric | Value |
 | --- | --- |
 | Modules scanned | 398 (241 source, 157 test) |
-| Exported symbols (incl. re-exports) | 2505 |
-| Local exported functions / classes | 1015 functions · 14 classes |
-| Exported interfaces / type aliases / consts | 667 · 214 · 251 |
+| Exported symbols (incl. re-exports) | 2508 |
+| Local exported functions / classes | 1017 functions · 14 classes |
+| Exported interfaces / type aliases / consts | 668 · 214 · 251 |
 | Nominal branded types (Brand<T, Tag>) | 19 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **0** |
 | Case-insensitive collisions | **0** |
 | Same name exported from multiple modules (incl. aliases) | **316** |
 | Brand tag literal collisions | **0** |
-| Near-name pairs (edit distance 1–2) | 8 |
+| Near-name pairs (edit distance 1–2) | 9 |
 | Duplicated private helper groups (≥3 modules) | 14 |
 | Static module-init circular import chains | **0** |
 | Lazy dynamic import() back-edge loops (no init deadlock; coupling smell) | **0** |
@@ -185,6 +185,7 @@ _No overlapping names between barrel star-export sources._
 - `asAgentId` (`src/audit/branded`) ↔ `asEventId` (`src/audit/branded`) — distance 2
 - `buildLpEventCoefficientRoom` (`src/audit/lp-data-service`) ↔ `buildLpEventCoefficientRooms` (`src/audit/lp-data-service`) — distance 1
 - `buildPlayerProfileRow` (`src/audit/profiling-engine`) ↔ `buildPlayerProfileRows` (`src/audit/profiling-engine`) — distance 1
+- `decodeCachedProfileLegsEnvelope` (`src/audit/profiling-data`) ↔ `encodeCachedProfileLegsEnvelope` (`src/audit/profiling-data`) — distance 2
 - `decodeLpDataLineSet` (`src/audit/lp-data-service`) ↔ `encodeLpDataLineSet` (`src/audit/lp-data-service`) — distance 2
 - `elapsedMsSince` (`src/core/monotonic-timer`) ↔ `elapsedNsSince` (`src/core/monotonic-timer`) — distance 1
 - `formatPct` (`src/core/format-math`) ↔ `formatPpm` (`src/bot/format-platforms`) — distance 2
@@ -291,10 +292,10 @@ _None._
 | `src/audit/ppm-html.ts` | 2535 | f:2 (total 2) | 2 / 7 | — |
 | `src/audit/ppm-json-loader.test.ts` | 872 | — (total 0) | 0 / 2 | — |
 | `src/audit/ppm-triggers.test.ts` | 105 | — (total 0) | 0 / 2 | — |
-| `src/audit/ppm.ts` | 3358 | f:9 · I:18 · T:1 · K:2 (total 30) | 14 / 10 | — |
+| `src/audit/ppm.ts` | 3462 | f:9 · I:18 · T:1 · K:2 (total 30) | 14 / 10 | — |
 | `src/audit/pr3-agent-supplement-and-guard.test.ts` | 225 | — (total 0) | 0 / 6 | — |
-| `src/audit/predictor-perf.test.ts` | 120 | — (total 0) | 0 / 1 | — |
-| `src/audit/predictor.ts` | 842 | f:5 · I:12 · T:1 (total 18) | 5 / 1 | — |
+| `src/audit/predictor-perf.test.ts` | 136 | — (total 0) | 0 / 1 | — |
+| `src/audit/predictor.ts` | 952 | f:5 · I:12 · T:1 (total 18) | 5 / 1 | — |
 | `src/audit/reconcile-atomic-fix.test.ts` | 195 | — (total 0) | 0 / 5 | — |
 | `src/audit/reconcile.ts` | 258 | f:1 · R:2 (total 3) | 2 / 1 | — |
 | `src/audit/reconciliation-basis.ts` | 33 | f:2 · T:1 · K:1 (total 4) | 3 / 0 | — |
@@ -348,12 +349,12 @@ _None._
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
 | `src/audit/profiling-cli.ts` | 477 | f:5 (total 5) | 4 / 6 | — |
-| `src/audit/profiling-data.ts` | 687 | f:17 · I:7 · T:2 · K:2 · R:2 (total 30) | 13 / 7 | — |
-| `src/audit/profiling-engine.ts` | 1393 | f:14 · I:9 · T:1 · K:1 (total 25) | 7 / 12 | — |
+| `src/audit/profiling-data.ts` | 887 | f:19 · I:8 · T:2 · K:2 · R:2 (total 33) | 14 / 7 | — |
+| `src/audit/profiling-engine.ts` | 1392 | f:14 · I:9 · T:1 · K:1 (total 25) | 7 / 12 | — |
 | `src/audit/profiling-format.test.ts` | 42 | — (total 0) | 0 / 2 | — |
 | `src/audit/profiling-format.ts` | 61 | f:4 · K:1 (total 5) | 3 / 0 | — |
 | `src/audit/profiling-output.ts` | 414 | f:3 · I:2 · K:2 (total 7) | 2 / 2 | — |
-| `src/audit/profiling.test.ts` | 721 | — (total 0) | 0 / 11 | — |
+| `src/audit/profiling.test.ts` | 769 | — (total 0) | 0 / 11 | — |
 | `src/audit/slice-analytics.ts` | 1101 | f:7 · I:8 · T:3 · K:2 (total 20) | 9 / 2 | — |
 
 ### `audit-tools-and-brands` (8 modules)
@@ -381,7 +382,7 @@ _None._
 | `scripts/benchmark.ts` | 562 | f:3 · I:1 · T:1 · K:1 · R:2 (total 8) | 1 / 12 | `startMonotonicTimer` |
 | `scripts/bot-process.test.ts` | 384 | — (total 0) | 0 / 1 | — |
 | `scripts/bot-process.ts` | 499 | f:4 · I:6 · K:3 (total 13) | 1 / 1 | `cleanBotArtifacts` |
-| `scripts/build-branding-showcase.test.ts` | 231 | — (total 0) | 0 / 1 | — |
+| `scripts/build-branding-showcase.test.ts` | 236 | — (total 0) | 0 / 1 | — |
 | `scripts/build-branding-showcase.ts` | 1612 | f:9 · I:1 · T:1 · K:2 · R:2 (total 15) | 2 / 8 | `BRANDING_ARTIFACT_NAMES`, `BRANDING_ZIP_ENTRY_MTIME_MS`, `BrandingManifest` … (+10) |
 | `scripts/build-css.ts` | 87 | f:1 · K:2 (total 3) | 2 / 1 | — |
 | `scripts/build-module-map.test.ts` | 425 | — (total 0) | 0 / 1 | — |
@@ -527,7 +528,7 @@ _None._
 | `src/bot/instance-lock.ts` | 604 | f:17 · I:5 · T:1 (total 23) | 4 / 0 | — |
 | `src/bot/snapshot-store.test.ts` | 66 | — (total 0) | 0 / 1 | — |
 | `src/bot/snapshot-store.ts` | 337 | C:1 · I:2 · T:1 (total 4) | 2 / 0 | — |
-| `src/bot/store.ts` | 828 | f:11 · I:1 · R:7 (total 19) | 32 / 8 | — |
+| `src/bot/store.ts` | 828 | f:11 · I:1 · R:7 (total 19) | 32 / 9 | — |
 
 ### `domain-adapters` (4 modules)
 

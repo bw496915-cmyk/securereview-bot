@@ -12,6 +12,7 @@ import { loadPpmLegs, type PpmLeg } from './ppm.ts';
 import {
   baseStemOf,
   type CachedLegsEnvelope,
+  decodeCachedProfileLegsEnvelope,
   extractCustomerProfilesHarvest,
   f402BundleToProfileLegs,
   fingerprintProfilingSources,
@@ -575,10 +576,8 @@ async function readExtendedLegCache(
   try {
     const file = Bun.file(path);
     if (!(await file.exists())) return null;
-    const parsed = (await file.json()) as ExtendedLegCache | null;
-    if (!parsed || !isRecord(parsed) || parsed.version !== 1 || parsed.fingerprint !== fingerprint)
-      return null;
-    if (!Array.isArray(parsed.legs)) return null;
+    const parsed = decodeCachedProfileLegsEnvelope(await file.json());
+    if (!parsed || parsed.fingerprint !== fingerprint) return null;
     const pipeline = new Map<string, number>(
       Array.isArray(parsed.pipelineClvEntries) ? parsed.pipelineClvEntries : [],
     );

@@ -114,6 +114,22 @@ describe('predictor optimizations', () => {
     expect(res.backtestSummary.auc).toBeGreaterThan(0.8);
     expect(Number.isFinite(res.backtestSummary.brier)).toBe(true);
     expect(res.model.features.length).toBeGreaterThan(10);
-    expect(elapsedMs).toBeLessThan(1500);
+    expect(elapsedMs).toBeLessThan(500);
+    for (const f of res.model.features) {
+      expect(Number.isFinite(f.weight)).toBe(true);
+    }
+
+    // Degenerate all-zero / all-one labels must remain finite without NaNs.
+    for (const label of [0, 1]) {
+      const deg = runSnapshotPredictions(
+        snapshots.slice(0, 60).map((s) => ({ ...s, futurePositive: label })),
+        [],
+        [],
+      );
+      expect(Number.isFinite(deg.model.intercept)).toBe(true);
+      for (const f of deg.model.features) {
+        expect(Number.isFinite(f.weight)).toBe(true);
+      }
+    }
   });
 });
