@@ -51,6 +51,7 @@ import {
   MANAGER_TOOLS_PERMISSION_KEYS,
   resolveManagerToolsDomainScope,
 } from './manager-tools-contract.ts';
+import { parsePpmQualificationChannels } from './ppm.ts';
 import { buildCrossDomainPlayerProfile, resolveProfileIdentity } from './profiling-engine.ts';
 import {
   aggregateSlices,
@@ -113,6 +114,10 @@ export function queryChannelDomain(
       label: adapter.spec.label,
       longLabel: adapter.spec.longLabel,
       description: adapter.spec.description,
+      platform: adapter.spec.platform ?? null,
+      platformFlavor: adapter.spec.platformFlavor ?? null,
+      upstreamProduct: adapter.spec.upstreamProduct ?? null,
+      settledDataAvailable: adapter.customer.settledDataAvailable,
       managerToolsHost: adapter.spec.managerToolsHost,
       managerToolsUrl: adapter.spec.managerToolsUrl,
       botSubviewsHint: adapter.bot.subviewsHint,
@@ -196,10 +201,7 @@ export function queryChannelDomain(
         }
       >();
       for (const p of store.ppmPlayers) {
-        const channels = str(p.qualificationChannels)
-          .split(/[;,]+/)
-          .map((s) => s.trim())
-          .filter(Boolean);
+        const channels = parsePpmQualificationChannels(str(p.qualificationChannels));
         for (const ch of channels) {
           if (channelFilter && !ch.toLowerCase().includes(channelFilter)) continue;
           const entry = byChannel.get(ch) ?? {
@@ -228,6 +230,25 @@ export function queryChannelDomain(
           totalProfitUsd: Math.round(c.totalProfitUsd * 100) / 100,
           posEvLegs: c.posEvLegs,
         }));
+      const ps = store.ppmSummary;
+      const ppmReportErrorsCount =
+        ps.reportErrors && typeof ps.reportErrors === 'object' && !Array.isArray(ps.reportErrors)
+          ? Object.keys(ps.reportErrors).length
+          : 0;
+      base.summary = {
+        sourceMode: typeof ps.sourceMode === 'string' ? ps.sourceMode : null,
+        bundlesLoaded: num(ps.bundlesLoaded),
+        enriched50ColLegs: num(ps.enriched50ColLegs),
+        positiveEvLegs: num(ps.positiveEvLegs),
+        positiveEvSum: num(ps.positiveEvSum),
+        coBetLinks: num(ps.coBetLinks),
+        dedicatedIpLinks: num(ps.dedicatedIpLinks),
+        localBotCandidates: num(ps.localBotCandidates),
+        betLogTicketsLoaded: num(ps.betLogTicketsLoaded),
+        eventLogTicketsLoaded: num(ps.eventLogTicketsLoaded),
+        reportErrorsCount: ppmReportErrorsCount,
+        officialReport: ps.officialReport ?? null,
+      };
     }
 
     if (id === 'gslive') {
@@ -277,6 +298,24 @@ export function queryChannelDomain(
       base.betlogSlices = betlogSlices;
       base.betlogSlicesTotal = betlogSliceRows.length;
       base.betlogSlicesReturned = betlogSlices.length;
+      const rs = store.runSummary;
+      const ss = store.settlementSummary;
+      const bs = store.betlogSummary;
+      base.summary = {
+        reconciliationGatePassed:
+          typeof rs.reconciliationGatePassed === 'boolean' ? rs.reconciliationGatePassed : null,
+        settlementCoverageRate: num(ss.coverageRate ?? rs.settlementCoverageRate),
+        settlementMismatches: num(ss.mismatches ?? rs.settlementMismatches),
+        betTypeStraightTickets: num(rs.betTypeStraightTickets),
+        betTypeParlayTickets: num(rs.betTypeParlayTickets),
+        sameGameParlayTickets: num(rs.sameGameParlayTickets),
+        betLogTicketsLoaded: num(bs.betLogTicketsLoaded ?? rs.betLogTicketsLoaded),
+        eventLogTicketsLoaded: num(bs.eventLogTicketsLoaded ?? rs.eventLogTicketsLoaded),
+        supplementalConfirmLegs: num(bs.supplementalConfirmLegs ?? rs.supplementalConfirmLegs),
+        supplementalRejectedLegs: num(bs.supplementalRejectedLegs ?? rs.supplementalRejectedLegs),
+        elevatedBotDelayPlayers: num(bs.elevatedBotDelayPlayers ?? rs.elevatedBotDelayPlayers),
+        profileSwitchPlayers: num(bs.profileSwitchPlayers ?? rs.profileSwitchPlayers),
+      };
     }
 
     return base;

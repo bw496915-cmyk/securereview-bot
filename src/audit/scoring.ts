@@ -4,6 +4,7 @@ import type {
   MarketScore,
   NormalizedTicket,
   PlayerScore,
+  SettledTicketSettlement,
   Severity,
 } from './types.ts';
 
@@ -102,6 +103,18 @@ interface MarketAccumulator {
   winVariance: number;
   profitVariance: number;
   oddsSum: number;
+}
+
+export function isSettledTicket<T extends Pick<NormalizedTicket, 'settlement'>>(
+  ticket: T,
+): ticket is T & { settlement: SettledTicketSettlement } {
+  return (
+    ticket.settlement === 'win' ||
+    ticket.settlement === 'loss' ||
+    ticket.settlement === 'push' ||
+    ticket.settlement === 'partial' ||
+    ticket.settlement === 'cashout'
+  );
 }
 
 export function isScorableTicket(ticket: NormalizedTicket): boolean {

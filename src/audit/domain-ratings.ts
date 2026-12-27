@@ -10,7 +10,7 @@ import {
 
 export type DomainRatingTier = 'high' | 'medium' | 'watch' | 'none' | 'not_present';
 
-export type BrandMapFields = ResolvedDomainBranding;
+export type BrandMapFields = ResolvedDomainBranding<AuditDomainId>;
 
 export function getBrandMapFields(domain: string): BrandMapFields | null {
   return getDomainBranding(domain);
@@ -54,7 +54,7 @@ export function customerDomainTier(row: CustomerAuditRow, domain: string): Domai
 }
 
 export interface CustomerAuditDomainCoverage {
-  domain: string;
+  domain: AuditDomainId;
   brand: BrandMapFields;
   channel: string;
   customersPresent: number;
@@ -65,8 +65,8 @@ export interface CustomerAuditDomainCoverage {
 
 export function buildCustomerAuditByDomain(
   rows: readonly CustomerAuditRow[],
-): Record<string, CustomerAuditDomainCoverage> {
-  const out: Record<string, CustomerAuditDomainCoverage> = {};
+): Partial<Record<AuditDomainId, CustomerAuditDomainCoverage>> {
+  const out: Partial<Record<AuditDomainId, CustomerAuditDomainCoverage>> = {};
   for (const adapter of AUDIT_DOMAIN_ADAPTER_LIST) {
     const spec = adapter.spec;
     const brand = getBrandMapFields(spec.id);
@@ -98,7 +98,7 @@ export interface CustomerDomainRatingRow {
   masterAgent: string;
   overallTier: string;
   overallScore: number;
-  domain: string;
+  domain: AuditDomainId;
   brandLabel: string;
   brandShortLabel: string;
   brandShortTag: string;

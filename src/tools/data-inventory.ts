@@ -41,6 +41,8 @@ export interface DataInventoryQueryOptions {
   readonly rootDir?: string;
   readonly dataDir?: string;
   readonly gsLiveDir?: string;
+  readonly ppmDir?: string;
+  readonly gsBuilderDir?: string;
   readonly reportsDir?: string;
   readonly nowMs?: number;
 }
@@ -156,6 +158,8 @@ export async function queryDataInventory(
     env,
     flags: {
       gsLiveDir: options.gsLiveDir,
+      ppmDir: options.ppmDir,
+      gsBuilderDir: options.gsBuilderDir,
       reportsDir: options.reportsDir,
     },
   });
@@ -173,12 +177,28 @@ export async function queryDataInventory(
           : resolvedPaths.sources.gsLive === 'legacy-dir'
             ? resolvedPaths.gsLiveDir
             : undefined));
+  const runSummaryPpmDir =
+    runSummary && typeof runSummary.ppmDir === 'string' && runSummary.ppmDir.trim()
+      ? runSummary.ppmDir.trim()
+      : '';
+  const ppmDir =
+    options.ppmDir ??
+    options.gsBuilderDir ??
+    (resolvedPaths.sources.ppm === 'env' || resolvedPaths.sources.ppm === 'legacy-env'
+      ? resolvedPaths.ppmDir
+      : runSummaryPpmDir ||
+        (options.dataDir !== undefined
+          ? undefined
+          : resolvedPaths.sources.ppm === 'legacy-dir'
+            ? resolvedPaths.ppmDir
+            : undefined));
 
   const { report, sessionStatuses } = await Promise.allKeyed({
     report: buildDataInventory({
       rootDir,
       dataDir: options.dataDir,
       gsLiveDir,
+      ppmDir,
       reportsDir,
       nowMs: options.nowMs,
       staleAfterSec: Math.round(staleAfterHours * 3600),

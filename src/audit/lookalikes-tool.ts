@@ -1,11 +1,12 @@
 import type { AuditBotStore } from '../bot/store.ts';
 import { toFiniteNumber as num } from '../core/coerce.ts';
 import { asExactPValue, asTopWinShareBps, asUserGroupId, type TopWinShareBps } from './branded.ts';
+import type { GanchrowDomainId } from './ganchrow-flavors.ts';
 import { explainWhySharp, findSharpLookalikes } from './lookalikes.ts';
 import { round2 } from './math.ts';
 import { classifyPatternVariants, jaccardBps, type PatternVariant } from './pattern-variants.ts';
 
-export type LookalikeDomain = 'gslive' | 'gsbuilder';
+export type LookalikeDomain = GanchrowDomainId;
 export type LookalikeSortField = 'lookalikeScore' | 'exTopWin' | 'nextPosProb' | 'exactP';
 export type ConfidenceIntervalStatus = 'ok' | 'insufficient_sample';
 

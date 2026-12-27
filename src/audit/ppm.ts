@@ -3,10 +3,14 @@ import { join } from 'node:path';
 
 import { coerceText, isPlainRecord } from '../core/coerce.ts';
 import { median } from '../core/format-math.ts';
+import { emptyVigsReport, normalizeVigsReport } from './activity-log-vigs.ts';
 import { assignPpmChainIds } from './cluster-id.ts';
 import { gsbuilderAdapter } from './domain-adapters/gsbuilder.ts';
+import { buildPrefixBundleRegex, compareBundleFiles } from './domain-adapters/types.ts';
 import { classifySharedIp, extractHandleStem } from './linkage.ts';
+import type { AgentSafeSupplement } from './load.ts';
 import { getManagerToolsBetTypeName } from './manager-tools-contract.ts';
+import { normalizeManagerToolsSupplement } from './manager-tools-supplement.ts';
 import { resolveMarketKind } from './market-registry.ts';
 import { benjaminiHochberg, round, safeDivide, upperTailP } from './math.ts';
 import { buildMarketContext, parseBetDetails, toNumber, toUnixSeconds } from './normalize.ts';
@@ -17,6 +21,9 @@ import {
   parseUpstreamBetState,
 } from './system-players.ts';
 import type {
+  BetLogEntry,
+  CollectorSource,
+  EventLogEntry,
   EventRecord,
   MarketTemplate,
   NormalizedTicket,
@@ -24,6 +31,32 @@ import type {
   RawBet,
   ReportingMetadata,
 } from './types.ts';
+
+export type PpmSourceMode = 'json' | 'csv' | 'none';
+export type PpmLegState =
+  'win' | 'lose' | 'push' | 'cancel' | 'reject' | 'cashout' | 'pending' | 'processing';
+
+export interface PpmBundleTelemetry {
+  readonly bundlesLoaded: number;
+  readonly betLogTicketsLoaded: number;
+  readonly eventLogTicketsLoaded: number;
+  readonly droppedBetRows: number;
+  readonly reportErrors: Readonly<Record<string, string>>;
+  readonly source: CollectorSource | null;
+  readonly agentSupplement: AgentSafeSupplement | null;
+}
+
+export interface ParsePpmBundleResult {
+  legs: PpmLeg[];
+  droppedBetRows: number;
+  metadata: ReportingMetadata | null;
+  officialReport: PpmOfficialReportSnapshot | null;
+  betLogs: Record<string, BetLogEntry[]>;
+  eventLogs: Record<string, EventLogEntry[]>;
+  reportErrors: Record<string, string>;
+  source: CollectorSource | null;
+  agentSupplement: AgentSafeSupplement | null;
+}
 
 export interface PpmLeg {
   id: string;
@@ -491,7 +524,13 @@ export interface PpmSummary {
   reversedCreditLegs?: number;
   cashoutLegs?: number;
   uncorrelatedOddsLegs?: number;
-  sourceMode?: 'json' | 'csv' | 'none';
+  sourceMode?: PpmSourceMode;
+  bundlesLoaded?: number;
+  betLogTicketsLoaded?: number;
+  eventLogTicketsLoaded?: number;
+  droppedBetRows?: number;
+  reportErrors?: Record<string, string>;
+  collectorVersion?: string;
   localBotCandidates?: number;
   officialReport?: PpmOfficialReportSnapshot | null;
 }
@@ -511,6 +550,7 @@ export interface PpmReport {
   coBetSummary?: PpmCoBetSummary;
   localBotSignals?: LocalBotDetectorPlayerResult[];
   officialReport?: PpmOfficialReportSnapshot | null;
+  bundleTelemetry?: PpmBundleTelemetry | null;
 }
 
 const BUCKET_ORDER = ['<=1.5', '1.5-2', '2-3', '3-5', '>5'] as const;
@@ -981,20 +1021,13 @@ const GSBUILDER_BUNDLE_PREFIXES: readonly string[] = [
   ...gsbuilderAdapter.spec.legacyBundlePrefixes.filter((p) => p.endsWith('audit-bundle-')),
 ];
 
-function escapeRegexLiteral(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-const GSBUILDER_BUNDLE_FILE_RE = new RegExp(
-  `^(?:${GSBUILDER_BUNDLE_PREFIXES.map(escapeRegexLiteral).join('|')}).*\\.json$`,
-  'i',
-);
+const GSBUILDER_BUNDLE_FILE_RE = buildPrefixBundleRegex(GSBUILDER_BUNDLE_PREFIXES);
 
 export function isGsBuilderBundleFile(fileName: string): boolean {
   return GSBUILDER_BUNDLE_FILE_RE.test(fileName);
 }
 
-const KNOWN_PPM_STATES = new Set([
+const KNOWN_PPM_STATES = new Set<string>([
   'win',
   'lose',
   'push',
@@ -1003,7 +1036,150 @@ const KNOWN_PPM_STATES = new Set([
   'cashout',
   'pending',
   'processing',
-]);
+] satisfies readonly PpmLegState[]);
+
+function assertGsBuilderBundlePayload(
+  bundleRec: Record<string, unknown>,
+  fileLabel = 'bundle',
+): void {
+  const src = isPlainRecord(bundleRec.source) ? bundleRec.source : null;
+  const rawDomain =
+    typeof bundleRec.domain === 'string' && bundleRec.domain.trim()
+      ? bundleRec.domain.trim()
+      : src && typeof src.domain === 'string' && src.domain.trim()
+        ? src.domain.trim()
+        : null;
+  const rawFlavor =
+    typeof bundleRec.flavor === 'string' && bundleRec.flavor.trim()
+      ? bundleRec.flavor.trim()
+      : src && typeof src.flavor === 'string' && src.flavor.trim()
+        ? src.flavor.trim()
+        : null;
+  const normDomain = rawDomain ? rawDomain.toLowerCase() : null;
+  const normFlavor = rawFlavor ? rawFlavor.toLowerCase() : null;
+  if (normDomain && normDomain !== 'gsbuilder') {
+    const dest =
+      normDomain.includes('fantasy') || normDomain.includes('f402')
+        ? 'AUDIT_FANTASY402_DIR / data/fantasy402'
+        : 'AUDIT_GSLIVE_DIR / data/gslive';
+    throw new Error(
+      `Misplaced bundle "${fileLabel}" tagged domain="${rawDomain}" inside gsBuilder/PPM intake; move it to ${dest}.`,
+    );
+  }
+  if (normFlavor === 'live' && normDomain !== 'gsbuilder') {
+    throw new Error(
+      `Misplaced bundle "${fileLabel}" tagged flavor="${rawFlavor}" inside gsBuilder/PPM intake; move it to AUDIT_GSLIVE_DIR / data/gslive.`,
+    );
+  }
+}
+
+function extractBundleLogMap<T extends Record<string, unknown>>(
+  payload: unknown,
+): Record<string, T[]> {
+  if (!isPlainRecord(payload)) return {};
+  const result: Record<string, T[]> = {};
+  for (const [key, value] of Object.entries(payload)) {
+    if (Array.isArray(value)) {
+      const entries = value.filter(isPlainRecord) as T[];
+      if (entries.length > 0) result[key] = entries;
+    } else if (isPlainRecord(value) && Array.isArray(value.r)) {
+      const entries = value.r.filter(isPlainRecord) as T[];
+      if (entries.length > 0) result[key] = entries;
+    }
+  }
+  return result;
+}
+
+function extractBundleReportErrors(payload: unknown): Record<string, string> {
+  if (!isPlainRecord(payload)) return {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(payload)) {
+    if (typeof v === 'string' && v.trim() !== '') out[k] = v;
+  }
+  return out;
+}
+
+function extractBundleSource(bundleRec: Record<string, unknown>): CollectorSource | null {
+  const record = isPlainRecord(bundleRec.source) ? bundleRec.source : null;
+  const source: CollectorSource = {};
+  if (record && typeof record.collectorVersion === 'string') {
+    source.collectorVersion = record.collectorVersion;
+  }
+  const rawFlavor =
+    record && typeof record.flavor === 'string'
+      ? record.flavor
+      : typeof bundleRec.flavor === 'string'
+        ? bundleRec.flavor
+        : undefined;
+  if (rawFlavor !== undefined) source.flavor = rawFlavor;
+  if (record && typeof record.origin === 'string') source.origin = record.origin;
+  const rawDomain =
+    record && typeof record.domain === 'string'
+      ? record.domain.trim().toLowerCase()
+      : typeof bundleRec.domain === 'string'
+        ? bundleRec.domain.trim().toLowerCase()
+        : undefined;
+  if (rawDomain === 'gsbuilder' || rawDomain === 'gslive' || rawDomain === 'fantasy402') {
+    source.domain = rawDomain;
+  } else if (rawFlavor?.trim().toLowerCase() === 'prematch') {
+    source.domain = 'gsbuilder';
+  }
+  if (record && record.partnerId !== undefined && Number.isFinite(Number(record.partnerId))) {
+    source.partnerId = Number(record.partnerId);
+  }
+  if (record && record.fromUnix !== undefined && Number.isFinite(Number(record.fromUnix))) {
+    source.fromUnix = Number(record.fromUnix);
+  }
+  if (record && record.toUnix !== undefined && Number.isFinite(Number(record.toUnix))) {
+    source.toUnix = Number(record.toUnix);
+  }
+  if (record && typeof record.from === 'string') source.from = record.from;
+  if (record && typeof record.to === 'string') source.to = record.to;
+  if (record && typeof record.dateFilterBy === 'string') source.dateFilterBy = record.dateFilterBy;
+  if (record && isPlainRecord(record.basisCounts)) {
+    const counts: Record<string, number> = {};
+    for (const [k, v] of Object.entries(record.basisCounts)) {
+      if (Number.isFinite(Number(v))) counts[k] = Number(v);
+    }
+    source.basisCounts = counts;
+  }
+  if (record && record.chunks !== undefined && Number.isFinite(Number(record.chunks))) {
+    source.chunks = Number(record.chunks);
+  }
+  if (record && typeof record.collectedAt === 'string') source.collectedAt = record.collectedAt;
+  if (record && typeof record.agentOnlyRbac === 'boolean') {
+    source.agentOnlyRbac = record.agentOnlyRbac;
+  }
+  return Object.keys(source).length > 0 ? source : null;
+}
+
+function extractBundleAgentSupplement(
+  bundleRec: Record<string, unknown>,
+): AgentSafeSupplement | null {
+  const hasAny =
+    bundleRec.groupSettings !== undefined ||
+    bundleRec.partnerConfig !== undefined ||
+    bundleRec.reportPeriods !== undefined ||
+    bundleRec.vigsReport !== undefined ||
+    bundleRec.vigs !== undefined;
+  if (!hasAny) return null;
+  const agentRaw = normalizeManagerToolsSupplement({
+    groupSettings: bundleRec.groupSettings,
+    partnerConfig: bundleRec.partnerConfig,
+    reportPeriods: bundleRec.reportPeriods,
+  });
+  const vigs = normalizeVigsReport(bundleRec.vigsReport ?? bundleRec.vigs);
+  const blockedEndpoints: Record<string, string> = { ...agentRaw.blockedEndpoints };
+  if (vigs.blockedReason) blockedEndpoints.vigs = vigs.blockedReason;
+  return {
+    groupSettings: agentRaw.groupSettings,
+    groupSettingSchemas: agentRaw.groupSettingSchemas,
+    partnerConfig: agentRaw.partnerConfig,
+    reportPeriods: agentRaw.reportPeriods,
+    vigs,
+    blockedEndpoints,
+  };
+}
 
 function isMeaningfulBundleValue(value: unknown): boolean {
   if (value === null || value === undefined) return false;
@@ -1204,12 +1380,12 @@ function parseOfficialReportsFromBundle(payload: unknown): PpmOfficialReportSnap
 export function parsePpmBundlePayload(
   payload: unknown,
   fallbackTemplates?: Record<string, MarketTemplate>,
-): {
-  legs: PpmLeg[];
-  metadata: ReportingMetadata | null;
-  officialReport: PpmOfficialReportSnapshot | null;
-} {
+  fileLabel?: string,
+): ParsePpmBundleResult {
   const bundleRec = isPlainRecord(payload) ? payload : null;
+  if (bundleRec) {
+    assertGsBuilderBundlePayload(bundleRec, fileLabel);
+  }
   const rawMetadata =
     bundleRec && isPlainRecord(bundleRec.metadata)
       ? (bundleRec.metadata as ReportingMetadata)
@@ -1228,11 +1404,18 @@ export function parsePpmBundlePayload(
   const context = buildMarketContext(mergedMetadata, eventMap);
   const rawBets = unwrapBundleArray(payload, ['bets']);
   const legs: PpmLeg[] = [];
+  let droppedBetRows = 0;
 
   for (const item of rawBets) {
-    if (!isPlainRecord(item)) continue;
+    if (!isPlainRecord(item)) {
+      droppedBetRows += 1;
+      continue;
+    }
     const id = coerceText(item.id).trim();
-    if (!id) continue;
+    if (!id) {
+      droppedBetRows += 1;
+      continue;
+    }
 
     const rawBet = item as unknown as RawBet;
     const details = parseBetDetails(rawBet);
@@ -1436,8 +1619,14 @@ export function parsePpmBundlePayload(
 
   return {
     legs,
+    droppedBetRows,
     metadata: rawMetadata,
     officialReport: bundleRec ? parseOfficialReportsFromBundle(bundleRec) : null,
+    betLogs: bundleRec ? extractBundleLogMap<BetLogEntry>(bundleRec.betLogs) : {},
+    eventLogs: bundleRec ? extractBundleLogMap<EventLogEntry>(bundleRec.eventLogs) : {},
+    reportErrors: bundleRec ? extractBundleReportErrors(bundleRec.reportErrors) : {},
+    source: bundleRec ? extractBundleSource(bundleRec) : null,
+    agentSupplement: bundleRec ? extractBundleAgentSupplement(bundleRec) : null,
   };
 }
 
@@ -1451,9 +1640,10 @@ export interface LoadPpmLegsResult {
   files: number;
   officialReport: PpmOfficialReportSnapshot | null;
   artifactMtime: string | null;
-  sourceMode: 'json' | 'csv' | 'none';
+  sourceMode: PpmSourceMode;
   sourceFiles: string[];
   metadata: ReportingMetadata | null;
+  bundleTelemetry: PpmBundleTelemetry | null;
 }
 
 async function loadOfficialReportsFromCsvFiles(
@@ -1487,6 +1677,7 @@ export async function loadPpmLegs(
     sourceMode: 'none',
     sourceFiles: [],
     metadata: null,
+    bundleTelemetry: null,
   };
   if (!ppmDir) return empty;
   try {
@@ -1501,17 +1692,8 @@ export async function loadPpmLegs(
   const fileNames = entries.filter((entry) => entry.isFile()).map((entry) => entry.name);
 
   // Prefer gsBuilder JSON collector bundles when present.
-  // Order by embedded ISO timestamp/date (then mtimeMs, then filename) so a newer
-  // `gsbuilder-audit-bundle-*` always wins over an older `ppm-audit-bundle-*`.
-  // Note: the mtimeMs fallback is for local-cache tie-breaking only — mtime is not
-  // preserved across `git clone` / `cp -r`, so cross-machine bit-identical ordering
-  // relies on valid ISO timestamps in the bundle filenames.
-  const extractBundleOrderKey = (fileName: string): string => {
-    const m = fileName.match(
-      /(\d{4}-\d{2}-\d{2}(?:[T_ -]\d{2}[:-]\d{2}[:-]\d{2}(?:[.-]\d+)?Z?)?)/i,
-    );
-    return m?.[1] ?? '';
-  };
+  // Order chronologically across hyphenated ISO and compact `mt-collector` stamps,
+  // falling back to mtimeMs (local tie-break only) then filename.
   const jsonBundlesRaw = fileNames.filter((name) => isGsBuilderBundleFile(name));
   if (jsonBundlesRaw.length > 0) {
     const bundleStatsRaw = await Promise.all(
@@ -1520,15 +1702,12 @@ export async function loadPpmLegs(
         info: await stat(join(ppmDir, file)).catch(() => null),
       })),
     );
-    bundleStatsRaw.sort((a, b) => {
-      const ka = extractBundleOrderKey(a.file);
-      const kb = extractBundleOrderKey(b.file);
-      if (ka && kb && ka !== kb) return ka.localeCompare(kb);
-      const ma = a.info?.mtimeMs ?? 0;
-      const mb = b.info?.mtimeMs ?? 0;
-      if (ma !== mb) return ma - mb;
-      return a.file.localeCompare(b.file);
-    });
+    bundleStatsRaw.sort((a, b) =>
+      compareBundleFiles(
+        { file: a.file, mtimeMs: a.info?.mtimeMs ?? 0 },
+        { file: b.file, mtimeMs: b.info?.mtimeMs ?? 0 },
+      ),
+    );
     const jsonBundles = bundleStatsRaw.map((entry) => entry.file);
     const bundleStats = bundleStatsRaw.map((entry) => entry.info);
     const bundlePayloads = await Promise.all(
@@ -1546,17 +1725,64 @@ export async function loadPpmLegs(
         ) ?? null;
 
     const byId = new Map<string, PpmLeg>();
+    const betLogs: Record<string, BetLogEntry[]> = {};
+    const eventLogs: Record<string, EventLogEntry[]> = {};
+    const reportErrors: Record<string, string> = {};
+    const supplements: AgentSafeSupplement[] = [];
+    let droppedBetRows = 0;
     let latestMetadata: ReportingMetadata | null = null;
     let latestOfficialReport: PpmOfficialReportSnapshot | null = null;
-    for (const payload of bundlePayloads) {
-      const parsed = parsePpmBundlePayload(payload, options?.fallbackTemplates);
+    let latestSource: CollectorSource | null = null;
+    for (let i = 0; i < bundlePayloads.length; i += 1) {
+      const payload = bundlePayloads[i];
+      const fileName = jsonBundles[i]!;
+      const parsed = parsePpmBundlePayload(payload, options?.fallbackTemplates, fileName);
       if (parsed.metadata !== null) latestMetadata = parsed.metadata;
       if (parsed.officialReport !== null) latestOfficialReport = parsed.officialReport;
+      if (parsed.source !== null) latestSource = parsed.source;
+      if (parsed.agentSupplement !== null) supplements.push(parsed.agentSupplement);
+      droppedBetRows += parsed.droppedBetRows;
+      Object.assign(betLogs, parsed.betLogs);
+      Object.assign(eventLogs, parsed.eventLogs);
+      Object.assign(reportErrors, parsed.reportErrors);
       for (const leg of parsed.legs) {
         const existing = byId.get(leg.id);
         byId.set(leg.id, existing ? mergePpmLeg(existing, leg, true) : leg);
       }
     }
+
+    const reversedSupplements = [...supplements].reverse();
+    const mergedBlockedEndpoints: Record<string, string> = {};
+    for (const sup of supplements) Object.assign(mergedBlockedEndpoints, sup.blockedEndpoints);
+    const mergedSupplement: AgentSafeSupplement | null =
+      supplements.length > 0
+        ? {
+            groupSettings:
+              reversedSupplements.find((s) => s.groupSettings.length > 0)?.groupSettings ?? [],
+            groupSettingSchemas:
+              reversedSupplements.find((s) => s.groupSettingSchemas.length > 0)
+                ?.groupSettingSchemas ?? [],
+            partnerConfig:
+              reversedSupplements.find((s) => s.partnerConfig !== null)?.partnerConfig ?? null,
+            reportPeriods:
+              reversedSupplements.find((s) => s.reportPeriods.length > 0)?.reportPeriods ?? [],
+            vigs:
+              reversedSupplements.find(
+                (s) => s.vigs.totalCells > 0 || s.vigs.blockedReason !== null,
+              )?.vigs ?? emptyVigsReport(),
+            blockedEndpoints: mergedBlockedEndpoints,
+          }
+        : null;
+
+    const bundleTelemetry: PpmBundleTelemetry = {
+      bundlesLoaded: jsonBundles.length,
+      betLogTicketsLoaded: Object.keys(betLogs).length,
+      eventLogTicketsLoaded: Object.keys(eventLogs).length,
+      droppedBetRows,
+      reportErrors,
+      source: latestSource,
+      agentSupplement: mergedSupplement,
+    };
 
     const officialReport =
       latestOfficialReport ?? (await loadOfficialReportsFromCsvFiles(ppmDir, fileNames));
@@ -1571,6 +1797,7 @@ export async function loadPpmLegs(
       sourceMode: 'json',
       sourceFiles: jsonBundles,
       metadata: latestMetadata,
+      bundleTelemetry,
     };
   }
 
@@ -1627,6 +1854,7 @@ export async function loadPpmLegs(
     sourceMode: allBetCsvs.length > 0 ? 'csv' : 'none',
     sourceFiles: allBetCsvs,
     metadata: null,
+    bundleTelemetry: null,
   };
 }
 
@@ -1669,7 +1897,8 @@ export function buildPpmReport(
   templates: Record<string, MarketTemplate> = {},
   officialReport: PpmOfficialReportSnapshot | null = null,
   gsliveTickets: readonly NormalizedTicket[] = [],
-  sourceMode?: 'json' | 'csv' | 'none',
+  sourceMode?: PpmSourceMode,
+  bundleTelemetry?: PpmBundleTelemetry | null,
 ): PpmReport {
   const gsMap = new Map(gsliveScores.map((s) => [s.playerId, s]));
   const localBotRows: LocalBotDetectorBetRow[] = legs.map((leg) => ({
@@ -3535,6 +3764,20 @@ export function buildPpmReport(
       cashoutLegs,
       uncorrelatedOddsLegs,
       ...(sourceMode ? { sourceMode } : {}),
+      ...(bundleTelemetry
+        ? {
+            bundlesLoaded: bundleTelemetry.bundlesLoaded,
+            betLogTicketsLoaded: bundleTelemetry.betLogTicketsLoaded,
+            eventLogTicketsLoaded: bundleTelemetry.eventLogTicketsLoaded,
+            droppedBetRows: bundleTelemetry.droppedBetRows,
+            ...(Object.keys(bundleTelemetry.reportErrors).length > 0
+              ? { reportErrors: { ...bundleTelemetry.reportErrors } }
+              : {}),
+            ...(bundleTelemetry.source?.collectorVersion
+              ? { collectorVersion: bundleTelemetry.source.collectorVersion }
+              : {}),
+          }
+        : {}),
       localBotCandidates: localBotSignals.length,
       officialReport,
     },
@@ -3551,5 +3794,6 @@ export function buildPpmReport(
     coBetSummary,
     localBotSignals,
     officialReport,
+    ...(bundleTelemetry ? { bundleTelemetry } : {}),
   };
 }

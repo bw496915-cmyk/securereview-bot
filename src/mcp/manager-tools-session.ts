@@ -2,7 +2,7 @@ import { chmod, mkdir, rename } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
 import { AUDIT_DOMAINS, type AuditDomainId } from '../audit/domains.ts';
-import { GANCHROW_DOMAINS } from '../audit/ganchrow-flavors.ts';
+import { GANCHROW_DOMAINS, type GanchrowDomainId } from '../audit/ganchrow-flavors.ts';
 import { findSharpLookalikes } from '../audit/lookalikes.ts';
 import {
   extractManagerToolsSessionFields,
@@ -23,7 +23,7 @@ import { buildRemoteTlsFetchOptions } from '../core/remote-url.ts';
 import { isLiveNetworkAllowed } from '../tools/live-network-policy.ts';
 import type { McpEnv } from './types.ts';
 
-export type ManagerToolsDomain = 'gslive' | 'gsbuilder';
+export type ManagerToolsDomain = GanchrowDomainId;
 
 export interface StoredManagerToolsSession {
   domain: ManagerToolsDomain;

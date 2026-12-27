@@ -1,15 +1,12 @@
+import { toFiniteNumber } from '../../core/coerce.ts';
 import { round2 } from '../math.ts';
+import type { Fantasy402RollupMetrics } from '../types.ts';
 import {
   type DomainAdapter,
   type DomainCandidateEvidence,
   type DomainCustomerHooks,
   recordNumber,
 } from './types.ts';
-
-function num(value: unknown): number {
-  const n = Number(value ?? 0);
-  return Number.isFinite(n) ? n : 0;
-}
 
 function f402SeverityFromCounts(input: {
   flags: number;
@@ -41,20 +38,20 @@ const fantasy402Customer: DomainCustomerHooks = {
   presence: (row) => row.inF402Live === 'true',
   severity: (row) =>
     f402SeverityFromCounts({
-      flags: num(row.f402Flags),
-      context: num(row.f402ContextFlags),
-      alert: num(row.f402AlertWagers),
-      blocked: num(row.f402BlockedWagers),
-      crossWriter: num(row.f402CrossWriterWagers),
+      flags: toFiniteNumber(row.f402Flags),
+      context: toFiniteNumber(row.f402ContextFlags),
+      alert: toFiniteNumber(row.f402AlertWagers),
+      blocked: toFiniteNumber(row.f402BlockedWagers),
+      crossWriter: toFiniteNumber(row.f402CrossWriterWagers),
     }),
   activity: (row) => ({
-    activity: num(row.f402Wagers),
-    exposure: num(row.f402OpenRisk),
+    activity: toFiniteNumber(row.f402Wagers),
+    exposure: toFiniteNumber(row.f402OpenRisk),
     flags: [
       row.f402Rules ? 'rules=' + row.f402Rules : '',
-      'alert=' + num(row.f402AlertWagers),
-      'blocked=' + num(row.f402BlockedWagers),
-      'crossWriter=' + num(row.f402CrossWriterWagers),
+      'alert=' + toFiniteNumber(row.f402AlertWagers),
+      'blocked=' + toFiniteNumber(row.f402BlockedWagers),
+      'crossWriter=' + toFiniteNumber(row.f402CrossWriterWagers),
     ]
       .filter(Boolean)
       .join(';'),
@@ -310,4 +307,4 @@ export const fantasy402Adapter = {
       siblingLinkCustomers: recordNumber(s, 'siblingLinkCustomers'),
     };
   },
-} as const satisfies DomainAdapter<'fantasy402'>;
+} as const satisfies DomainAdapter<'fantasy402', Fantasy402RollupMetrics>;

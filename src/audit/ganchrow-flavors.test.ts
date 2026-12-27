@@ -7,6 +7,10 @@ import { getDomainsByPlatform, groupDomainsByPlatform } from './domains.ts';
 import {
   buildGanchrowCircleRoom,
   GANCHROW_DOMAINS,
+  getGanchrowDomainForFlavor,
+  getGanchrowFlavorForDomain,
+  isGanchrowDomainId,
+  isGanchrowFlavor,
   resolveGanchrowDomainByHostOrFlavor,
 } from './ganchrow-flavors.ts';
 
@@ -64,5 +68,26 @@ describe('Ganchrow domain split (gsLive vs gsBuilder)', () => {
       ['gsbuilder', 'prematch'],
     ]);
     expect(grouped.fantasy402.map((d) => d.id)).toEqual(['fantasy402']);
+  });
+
+  test('exposes type guards, flavor mappers, and adapter-derived metadata', () => {
+    expect(isGanchrowDomainId('gslive')).toBe(true);
+    expect(isGanchrowDomainId('gsbuilder')).toBe(true);
+    expect(isGanchrowDomainId('fantasy402')).toBe(false);
+    expect(isGanchrowFlavor('live')).toBe(true);
+    expect(isGanchrowFlavor('prematch')).toBe(true);
+    expect(isGanchrowFlavor('gslive')).toBe(false);
+    expect(getGanchrowFlavorForDomain('gslive')).toBe('live');
+    expect(getGanchrowFlavorForDomain('gsbuilder')).toBe('prematch');
+    expect(getGanchrowDomainForFlavor('live')).toBe('gslive');
+    expect(getGanchrowDomainForFlavor('prematch')).toBe('gsbuilder');
+
+    expect(GANCHROW_DOMAINS.gslive.upstreamProduct).toBe('LinePros Live');
+    expect(GANCHROW_DOMAINS.gslive.envDirCanonical).toBe('AUDIT_GSLIVE_DIR');
+    expect(GANCHROW_DOMAINS.gslive.envDirLegacy).toBe('AUDIT_DATA_DIR');
+    expect(GANCHROW_DOMAINS.gsbuilder.upstreamProduct).toBe('LinePros Props & SGP');
+    expect(GANCHROW_DOMAINS.gsbuilder.envDirCanonical).toBe('AUDIT_PPM_DIR');
+    expect(GANCHROW_DOMAINS.gsbuilder.envDirLegacy).toBe('AUDIT_GSBUILDER_DIR');
+    expect(GANCHROW_DOMAINS.gsbuilder.legacyBundlePrefixes).toContain('ppm-audit-bundle-');
   });
 });

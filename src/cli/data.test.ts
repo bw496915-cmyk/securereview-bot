@@ -745,6 +745,9 @@ describe('runDataCommand', () => {
     const text = capture.out.join('\n');
     expect(text).toContain('scripts/gslive-collect.browser.js');
     expect(text).toContain('gslive-audit-bundle-*.json');
+    expect(text).toContain('gsbuilder-audit-bundle-*.json');
+    expect(text).toContain('securereview data collect gslive');
+    expect(text).toContain('securereview data collect gsbuilder');
     expect(text).toContain('ppm-bets-*.csv');
     expect(text).toContain('AUDIT_GSBUILDER_DIR');
     expect(text).toContain('AUDIT_PPM_DIR');

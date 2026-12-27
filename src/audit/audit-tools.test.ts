@@ -1163,11 +1163,30 @@ describe('Audit tool definitions and executors', () => {
       domains: Array<Record<string, unknown>>;
     };
     expect((ppmAll.domains[0]!.ppmQualificationChannels as unknown[]).length).toBe(3);
+    expect(ppmAll.domains[0]).toMatchObject({
+      platform: 'ganchrow',
+      platformFlavor: 'prematch',
+      upstreamProduct: 'LinePros Props & SGP',
+      settledDataAvailable: true,
+    });
+    expect(ppmAll.domains[0]!.summary).toBeDefined();
 
     const gs = queryChannelDomain(s, { domain: 'gslive', channel: 'AGENT_A' }) as {
       domains: Array<Record<string, unknown>>;
     };
     expect((gs.domains[0]!.profileTemplates as unknown[]).length).toBe(1);
+    expect(gs.domains[0]).toMatchObject({
+      platform: 'ganchrow',
+      platformFlavor: 'live',
+      upstreamProduct: 'LinePros Live',
+      settledDataAvailable: true,
+    });
+    expect(gs.domains[0]!.summary).toMatchObject({
+      settlementMismatches: 3,
+      supplementalConfirmLegs: 50,
+      supplementalRejectedLegs: 4,
+      elevatedBotDelayPlayers: 3,
+    });
     const gsSlices = queryChannelDomain(s, { domain: 'gslive', channel: 'alt' }) as {
       domains: Array<Record<string, unknown>>;
     };

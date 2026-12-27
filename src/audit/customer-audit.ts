@@ -17,6 +17,7 @@ import {
   CUSTOMER_DOMAIN_RATING_COLUMNS,
   type CustomerAuditDomainCoverage,
 } from './domain-ratings.ts';
+import type { AuditDomainId } from './domains.ts';
 import { getF402FlagCounts } from './fantasy402.ts';
 import { baseStemOf, round2 } from './math.ts';
 import { assertFreshWriter, recordWriterGuard, type WriterBuildStamp } from './writer-guard.ts';
@@ -292,7 +293,7 @@ export interface CustomerAuditSummary {
   f402TickerAsOf: string | null;
   wagersByState: CustomerWagersByStateInfo | null;
   sourceWarnings: string[];
-  byDomain?: Record<string, CustomerAuditDomainCoverage>;
+  byDomain?: Partial<Record<AuditDomainId, CustomerAuditDomainCoverage>>;
   topAgentsByHigh: Array<{
     agent: string;
     highCount: number;

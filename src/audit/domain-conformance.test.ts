@@ -3,7 +3,12 @@ import { describe, expect, test } from 'bun:test';
 import { isBrandIconPath, parseDomainBadgePath, parseReportPath } from '../core/route-contracts.ts';
 import { buildBrandCandidateReport } from './brand-candidates.ts';
 import type { CustomerAuditRow } from './customer-audit.ts';
-import { validateBrandingContrast } from './domain-adapters/types.ts';
+import {
+  compareBundleFiles,
+  extractBundleTimestampOrderKey,
+  normalizeDomainSeverity,
+  validateBrandingContrast,
+} from './domain-adapters/types.ts';
 import { renderDomainBadgeImage } from './domain-art.ts';
 import {
   buildCustomerAuditByDomain,
@@ -18,8 +23,10 @@ import {
   AUDIT_DOMAIN_ADAPTER_LIST,
   AUDIT_DOMAIN_BRANDING,
   buildAuditDomainBundleRegex,
+  buildDomainBundleRegex,
   getDomainAdapter,
   isAuditDomainBundleFile,
+  isGsLiveBundleFile,
   resolveDomainBranding,
 } from './domains.ts';
 
@@ -197,5 +204,61 @@ describe('URLPattern route-contract conformance', () => {
     expect(isBrandIconPath('/brand/icon.png')).toBe(true);
     expect(isBrandIconPath('/brand/icon.webp')).toBe(true);
     expect(isBrandIconPath('/brand/icon.svg')).toBe(false);
+  });
+
+  test('bundle timestamp ordering, per-domain matchers, severity normalizer, and rollupKey parity', () => {
+    expect(extractBundleTimestampOrderKey('gslive-audit-bundle-2026-12-24T01-02-03Z.json')).toBe(
+      '20261224T010203',
+    );
+    expect(extractBundleTimestampOrderKey('gsbuilder-audit-bundle-20261224-010203.json')).toBe(
+      '20261224T010203',
+    );
+    expect(extractBundleTimestampOrderKey('ppm-audit-bundle-2026-12-23.json')).toBe(
+      '20261223T000000',
+    );
+    expect(extractBundleTimestampOrderKey('arbitrary-12345678.json')).toBe('');
+
+    const sorted = [
+      { file: 'gsbuilder-audit-bundle-20261224-010203.json', mtimeMs: 10 },
+      { file: 'ppm-audit-bundle-2026-12-23.json', mtimeMs: 99 },
+      { file: 'gsbuilder-audit-bundle-2026-12-24T02-00-00Z.json', mtimeMs: 5 },
+    ].sort(compareBundleFiles);
+    expect(sorted.map((s) => s.file)).toEqual([
+      'ppm-audit-bundle-2026-12-23.json',
+      'gsbuilder-audit-bundle-20261224-010203.json',
+      'gsbuilder-audit-bundle-2026-12-24T02-00-00Z.json',
+    ]);
+
+    expect(isGsLiveBundleFile('gslive-audit-bundle-20261224-120000.json')).toBe(true);
+    expect(isGsLiveBundleFile('gslive-player-deep-ABC-2026-12-24.json')).toBe(true);
+    expect(isGsLiveBundleFile('gsbuilder-audit-bundle-20261224-120000.json')).toBe(false);
+    expect(isGsLiveBundleFile('fantasy402-bundle-2026-12-24.json')).toBe(false);
+
+    const builderOnly = buildDomainBundleRegex('gsbuilder', {
+      filterLegacy: (p) => p.endsWith('audit-bundle-'),
+    });
+    expect(builderOnly.test('gsbuilder-audit-bundle-2026-12-24.json')).toBe(true);
+    expect(builderOnly.test('ppm-audit-bundle-2026-12-24.json')).toBe(true);
+    expect(builderOnly.test('gsbuilder-player-deep-X.json')).toBe(false);
+
+    expect(normalizeDomainSeverity('HIGH')).toBe('high');
+    expect(normalizeDomainSeverity('Watch')).toBe('watch');
+    expect(normalizeDomainSeverity('critical')).toBe('none');
+    expect(normalizeDomainSeverity(undefined)).toBe('none');
+
+    const emptySnapshotCtx = {
+      runSummary: {},
+      ppmSummary: {},
+      fantasy402Summary: {},
+      settlementSummary: {},
+      linkageClusterCount: 0,
+      ppmSharpCount: 0,
+      ppmCoBetLinkCount: 0,
+      ppmDedicatedIpLinkCount: 0,
+    };
+    for (const adapter of AUDIT_DOMAIN_ADAPTER_LIST) {
+      const snapKeys = Object.keys(adapter.snapshotRollup(emptySnapshotCtx)).sort();
+      expect(snapKeys).toEqual([...adapter.rollupKeys].sort());
+    }
   });
 });

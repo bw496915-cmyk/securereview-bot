@@ -130,6 +130,10 @@ export interface ReportingMetadata {
 export type TicketSettlement =
   'win' | 'loss' | 'push' | 'cashout' | 'pending' | 'partial' | 'invalid';
 
+export type SettledTicketSettlement = Exclude<TicketSettlement, 'pending' | 'invalid'>;
+
+export type BetTypeName = 'straight' | 'parlay' | 'teaser';
+
 export interface NormalizedLeg {
   betId: string;
   eventId: string;
@@ -226,7 +230,7 @@ export interface NormalizedTicket {
   state: string;
   type: string;
   /** shared.getBetTypeName(type): straight/parlay/teaser. */
-  betType?: 'straight' | 'parlay' | 'teaser';
+  betType?: BetTypeName;
   /** SGP/BetBuilder classification: same-event multi-leg or betDetails.lg correlated group. */
   isSameGameParlay?: boolean;
   /** Evidence labels: same_event_multi_leg, correlated_leg_group_lg. */
@@ -261,6 +265,9 @@ export interface NormalizedTicket {
 }
 
 export type Severity = 'critical' | 'high' | 'medium' | 'low';
+
+export type PlayerSeverity = Severity | 'none' | 'watch';
+export type MarketSeverity = Severity | 'none';
 
 export interface AuditIssue {
   ticketId: string;
@@ -313,7 +320,7 @@ export interface PlayerScore {
   topMarketId: string;
   topMarket: string;
   flags: string;
-  severity: Severity | 'none' | 'watch';
+  severity: PlayerSeverity;
   score: number;
 }
 
@@ -339,7 +346,7 @@ export interface MarketScore {
   profitQ: number;
   avgOdds: number;
   flags: string;
-  severity: Severity | 'none';
+  severity: MarketSeverity;
   score: number;
 }
 
@@ -389,6 +396,8 @@ export interface CollectorSource {
   basisCounts?: Record<string, number>;
   chunks?: number;
   activityPagesFetched?: number;
+  collectedAt?: string;
+  agentOnlyRbac?: boolean;
   [key: string]: unknown;
 }
 
@@ -520,11 +529,11 @@ export interface AuditDomainRollupEntry {
   id: string;
   label: string;
   managerToolsOrigin: string;
-  [metric: string]: string | number;
+  upstreamProduct?: string;
+  [metric: string]: string | number | undefined;
 }
 
-export interface GsliveDomainRollup extends AuditDomainRollupEntry {
-  id: 'gslive';
+export type GsliveRollupMetrics = {
   tickets: number;
   legs: number;
   settledTickets: number;
@@ -537,10 +546,9 @@ export interface GsliveDomainRollup extends AuditDomainRollupEntry {
   linkageClusters: number;
   settlementCoverageRate: number;
   settlementMismatches: number;
-}
+};
 
-export interface GsbuilderDomainRollup extends AuditDomainRollupEntry {
-  id: 'gsbuilder';
+export type GsbuilderRollupMetrics = {
   legs: number;
   tickets: number;
   players: number;
@@ -551,12 +559,49 @@ export interface GsbuilderDomainRollup extends AuditDomainRollupEntry {
   coBetLinks: number;
   dedicatedIpLinks: number;
   issues: number;
+};
+
+export type Fantasy402RollupMetrics = {
+  wagers: number;
+  legs: number;
+  countedWagers: number;
+  openRisk: number;
+  customers: number;
+  agents: number;
+  flagsCount: number;
+  flaggedCustomers: number;
+  crossWriterWagers: number;
+  overlapGsLive: number;
+  overlapGsBuilder: number;
+  overlapPlayers: number;
+  crossDomainFlaggedPlayers: number;
+  pendingRisk: number;
+  pendingWagers: number;
+  bridgeJobsOk: number;
+  bridgeJobsTotal: number;
+  gatesPass: number;
+  gatesFail: number;
+  r2Fresh: number;
+  r2Total: number;
+  siblingLinkCustomers: number;
+};
+
+export interface GsliveDomainRollup extends AuditDomainRollupEntry, GsliveRollupMetrics {
+  id: 'gslive';
+}
+
+export interface GsbuilderDomainRollup extends AuditDomainRollupEntry, GsbuilderRollupMetrics {
+  id: 'gsbuilder';
+}
+
+export interface Fantasy402DomainRollup extends AuditDomainRollupEntry, Fantasy402RollupMetrics {
+  id: 'fantasy402';
 }
 
 export interface AuditDomainRollup {
   gslive: GsliveDomainRollup;
   gsbuilder: GsbuilderDomainRollup;
-  fantasy402: AuditDomainRollupEntry;
+  fantasy402: Fantasy402DomainRollup;
   [domain: string]: AuditDomainRollupEntry;
 }
 
@@ -644,6 +689,12 @@ export interface AuditRunSummary {
   ppmPositiveEvLegs?: number;
   ppmSharpCandidates?: number;
   ppmIssues?: number;
+  ppmSourceMode?: 'json' | 'csv' | 'none';
+  ppmBundlesLoaded?: number;
+  ppmBetLogTicketsLoaded?: number;
+  ppmEventLogTicketsLoaded?: number;
+  ppmDroppedBetRows?: number;
+  ppmReportErrors?: Record<string, string>;
   betLogTicketsLoaded?: number;
   eventLogTicketsLoaded?: number;
   activityLogRowsLoaded?: number;

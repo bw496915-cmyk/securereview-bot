@@ -1,21 +1,12 @@
+import { toFiniteNumber } from '../../core/coerce.ts';
 import { round2 } from '../math.ts';
+import type { GsbuilderRollupMetrics } from '../types.ts';
 import {
   type DomainAdapter,
-  type DomainCandidateEvidence,
   type DomainCustomerHooks,
+  normalizeDomainSeverity,
   recordNumber,
 } from './types.ts';
-
-function num(value: unknown): number {
-  const n = Number(value ?? 0);
-  return Number.isFinite(n) ? n : 0;
-}
-
-function normalizeSeverity(value: string | undefined | null): DomainCandidateEvidence['severity'] {
-  const s = (value ?? 'none').toLowerCase();
-  if (s === 'high' || s === 'medium' || s === 'low' || s === 'watch') return s;
-  return 'none';
-}
 
 function ppmChannel(player: { qualificationChannels: string }): string {
   const first = player.qualificationChannels
@@ -27,11 +18,11 @@ function ppmChannel(player: { qualificationChannels: string }): string {
 
 const gsbuilderCustomer: DomainCustomerHooks = {
   presence: (row) => row.inGsBuilder === 'true',
-  severity: (row) => (row.ppmSeverity || 'none').toLowerCase(),
+  severity: (row) => normalizeDomainSeverity(row.ppmSeverity),
   activity: (row) => ({
-    activity: num(row.ppmLegs),
-    exposure: num(row.ppmProfit),
-    flags: 'posEvLegs=' + num(row.ppmPosEvLegs),
+    activity: toFiniteNumber(row.ppmLegs),
+    exposure: toFiniteNumber(row.ppmProfit),
+    flags: 'posEvLegs=' + toFiniteNumber(row.ppmPosEvLegs),
   }),
   settledDataAvailable: true,
   note: 'PPM leg-level win/profit/EV screen; corroborated with customer-patterns when available.',
@@ -170,13 +161,13 @@ export const gsbuilderAdapter = {
   extractCandidates: (context) => {
     if (!context.ppmReport) return [];
     return context.ppmReport.sharpPlayers
-      .filter((player) => normalizeSeverity(player.severity) !== 'none')
+      .filter((player) => normalizeDomainSeverity(player.severity) !== 'none')
       .map((player) => ({
         playerId: player.playerId,
         agent: player.agent,
         channel: ppmChannel(player),
         source: 'gsBuilder PPM screen',
-        severity: normalizeSeverity(player.severity),
+        severity: normalizeDomainSeverity(player.severity),
         score: round2(Math.max(player.winZ, player.profitZ, player.evAlphaZ)),
         scoreKind: 'ppm_signal_z',
         settledData: 'true',
@@ -225,4 +216,4 @@ export const gsbuilderAdapter = {
     dedicatedIpLinks: context.ppmDedicatedIpLinkCount,
     issues: recordNumber(context.ppmSummary, 'issues'),
   }),
-} as const satisfies DomainAdapter<'gsbuilder'>;
+} as const satisfies DomainAdapter<'gsbuilder', GsbuilderRollupMetrics>;

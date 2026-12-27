@@ -1,6 +1,6 @@
 import { isPlainRecord } from '../core/coerce.ts';
 import type { Platform, PlatformFlavor } from './domain-adapters/types.ts';
-import { groupDomainsByPlatform } from './domains.ts';
+import { type AuditDomainId, groupDomainsByPlatform } from './domains.ts';
 
 /**
  * Pure platform-level rollup helper grouping domain metrics under Buckeye's two
@@ -16,7 +16,7 @@ export type FlaggedCountMode = 'unique' | 'sum_upper_bound';
 export type SettledDataScope = 'settled' | 'open_only' | 'mixed';
 
 export interface PlatformDomainMetrics {
-  readonly domainId: string;
+  readonly domainId: AuditDomainId;
   readonly label: string;
   readonly platformFlavor: PlatformFlavor | null;
   readonly settledDataAvailable: boolean;
@@ -30,7 +30,7 @@ export interface PlatformDomainMetrics {
 
 export interface PlatformRollupSummary {
   readonly platform: Platform;
-  readonly domainIds: readonly string[];
+  readonly domainIds: readonly AuditDomainId[];
   readonly flavors: readonly PlatformFlavor[];
   readonly hasSettledData: boolean;
   readonly tickets: number;
@@ -53,7 +53,7 @@ export interface PlatformOverlapSummary {
 
 export interface PlatformRollupRow {
   readonly platform: Platform | 'all';
-  readonly domain: string;
+  readonly domain: AuditDomainId | '';
   readonly flavor: PlatformFlavor | null;
   readonly isSubtotal: boolean;
   readonly isGrandTotal: boolean;
@@ -111,7 +111,7 @@ function computeIssuesPer1k(issues: number, volume: number | null): number | nul
 }
 
 function extractDomainMetrics(
-  domainId: string,
+  domainId: AuditDomainId,
   label: string,
   platformFlavor: PlatformFlavor | null,
   settledDataAvailable: boolean,

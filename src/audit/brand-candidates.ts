@@ -13,7 +13,7 @@ import {
   type CustomerAuditDomainCoverage,
   domainChannelLabel,
 } from './domain-ratings.ts';
-import { AUDIT_DOMAIN_ADAPTER_LIST, getDomainBranding } from './domains.ts';
+import { AUDIT_DOMAIN_ADAPTER_LIST, type AuditDomainId, getDomainBranding } from './domains.ts';
 import type { Fantasy402Report } from './fantasy402.ts';
 import type { PpmReport } from './ppm.ts';
 import type { PlayerScore } from './types.ts';
@@ -21,7 +21,7 @@ import type { PlayerScore } from './types.ts';
 export type CandidateSeverity = DomainCandidateSeverity;
 
 export interface BrandCandidateRow {
-  domain: string;
+  domain: AuditDomainId;
   brandLabel: string;
   brandShortLabel: string;
   brandShortTag: string;
@@ -116,7 +116,7 @@ export const BRAND_CANDIDATE_COLUMNS: readonly (keyof BrandCandidateRow)[] = [
 ];
 
 export interface BrandCoverageEntry {
-  domain: string;
+  domain: AuditDomainId;
   brand: BrandMapFields;
   channel: string;
   customersPresent: number;
@@ -128,7 +128,7 @@ export interface BrandCoverageEntry {
 }
 
 export interface BrandChannelCoverage {
-  domain: string;
+  domain: AuditDomainId;
   brand: BrandMapFields;
   brandLabel: string;
   brandShortTag: string;
@@ -175,7 +175,7 @@ const SEVERITY_ORDER: Record<string, number> = {
 };
 
 function toCandidateRow(
-  domain: string,
+  domain: AuditDomainId,
   brand: BrandMapFields,
   evidence: ReturnType<(typeof AUDIT_DOMAIN_ADAPTER_LIST)[number]['extractCandidates']>[number],
 ): BrandCandidateRow {
@@ -254,9 +254,8 @@ export function buildBrandCandidateReport(input: BuildBrandCandidateInput): Bran
     return a.domain.localeCompare(b.domain) || a.playerId.localeCompare(b.playerId);
   });
 
-  const auditByDomain: Record<string, CustomerAuditDomainCoverage> = input.customerAuditReport
-    ? buildCustomerAuditByDomain(input.customerAuditReport.rows)
-    : {};
+  const auditByDomain: Partial<Record<AuditDomainId, CustomerAuditDomainCoverage>> =
+    input.customerAuditReport ? buildCustomerAuditByDomain(input.customerAuditReport.rows) : {};
 
   const brands: BrandCoverageEntry[] = brandMap.map((brand) => {
     const adapter = AUDIT_DOMAIN_ADAPTER_LIST.find((item) => item.spec.id === brand.domain);

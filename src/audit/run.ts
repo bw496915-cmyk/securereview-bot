@@ -44,7 +44,7 @@ import { reconcilePlayerReport } from './reconcile.ts';
 import { diagnoseReconciliation } from './reconciliation-diagnostics.ts';
 import { runReplay } from './replay.ts';
 import { type AuditOutputs, writeAuditOutputs } from './report.ts';
-import { isScorableTicket, scoreMarketSegments, scorePlayers } from './scoring.ts';
+import { isScorableTicket, isSettledTicket, scoreMarketSegments, scorePlayers } from './scoring.ts';
 import { runSettlementOracle } from './settlement-oracle.ts';
 import { buildSourceCoverage, withProfileCoverage } from './source-coverage.ts';
 import { buildPlayerStatistics } from './statistics.ts';
@@ -235,6 +235,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
           ppmLoaded.officialReport,
           allTickets,
           ppmLoaded.sourceMode,
+          ppmLoaded.bundleTelemetry,
         )
       : null;
   markStage('clvAndPpm');
@@ -505,14 +506,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
         new Set(ticket.legs.map((leg) => leg.eventId).filter(Boolean)).size > 1,
     ).length,
     freeTickets: tickets.filter((ticket) => ticket.isFree).length,
-    settledTickets: tickets.filter(
-      (ticket) =>
-        ticket.settlement === 'win' ||
-        ticket.settlement === 'loss' ||
-        ticket.settlement === 'push' ||
-        ticket.settlement === 'partial' ||
-        ticket.settlement === 'cashout',
-    ).length,
+    settledTickets: tickets.filter(isSettledTicket).length,
     scoredTickets: tickets.filter(isScorableTicket).length,
     scoredPlayers: playerScores.length,
     playerEvidenceRows: playerEvidence.length,
@@ -602,6 +596,18 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     ppmPositiveEvLegs: ppmReport?.summary.positiveEvLegs ?? 0,
     ppmSharpCandidates: ppmReport?.summary.sharpCandidates ?? 0,
     ppmIssues: ppmReport?.summary.issues ?? 0,
+    ppmSourceMode: ppmLoaded.sourceMode,
+    ...(ppmLoaded.bundleTelemetry
+      ? {
+          ppmBundlesLoaded: ppmLoaded.bundleTelemetry.bundlesLoaded,
+          ppmBetLogTicketsLoaded: ppmLoaded.bundleTelemetry.betLogTicketsLoaded,
+          ppmEventLogTicketsLoaded: ppmLoaded.bundleTelemetry.eventLogTicketsLoaded,
+          ppmDroppedBetRows: ppmLoaded.bundleTelemetry.droppedBetRows,
+          ...(Object.keys(ppmLoaded.bundleTelemetry.reportErrors).length > 0
+            ? { ppmReportErrors: { ...ppmLoaded.bundleTelemetry.reportErrors } }
+            : {}),
+        }
+      : {}),
     betLogTicketsLoaded: betlogMetaReport.summary.betLogTicketsLoaded,
     eventLogTicketsLoaded: betlogMetaReport.summary.eventLogTicketsLoaded,
     activityLogRowsLoaded: betlogMetaReport.summary.activityLogRowsLoaded,

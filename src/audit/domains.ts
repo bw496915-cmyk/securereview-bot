@@ -12,6 +12,7 @@ import {
   type AuditDomainSpec,
   type AuditDomainTab,
   type AuditDomainViewSpec,
+  buildPrefixBundleRegex,
   DEFAULT_DOMAIN_MUTED,
   DEFAULT_DOMAIN_TEXT,
   type DomainAdapter,
@@ -88,7 +89,9 @@ export function groupDomainsByPlatform(): Readonly<
   return { ganchrow, fantasy402 };
 }
 
-export function resolveDomainBranding(adapter: DomainAdapter): ResolvedDomainBranding {
+export function resolveDomainBranding<Id extends string>(
+  adapter: DomainAdapter<Id>,
+): ResolvedDomainBranding<Id> {
   const b = adapter.branding;
   if ((b.mode as string) !== 'dark') {
     throw new Error(
@@ -173,12 +176,13 @@ export function resolveDomainBranding(adapter: DomainAdapter): ResolvedDomainBra
     links,
   };
 }
-export const AUDIT_DOMAIN_BRANDING: Readonly<Record<AuditDomainId, ResolvedDomainBranding>> =
-  Object.fromEntries(
-    AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => [adapter.spec.id, resolveDomainBranding(adapter)]),
-  ) as Record<AuditDomainId, ResolvedDomainBranding>;
+export const AUDIT_DOMAIN_BRANDING: Readonly<
+  Record<AuditDomainId, ResolvedDomainBranding<AuditDomainId>>
+> = Object.fromEntries(
+  AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => [adapter.spec.id, resolveDomainBranding(adapter)]),
+) as Record<AuditDomainId, ResolvedDomainBranding<AuditDomainId>>;
 
-export function getDomainBranding(value: string): ResolvedDomainBranding | null {
+export function getDomainBranding(value: string): ResolvedDomainBranding<AuditDomainId> | null {
   const id = normalizeAuditDomain(value);
   return id ? (AUDIT_DOMAIN_BRANDING[id] ?? null) : null;
 }
@@ -201,10 +205,25 @@ export function auditDomainBundlePrefixes(
 export function buildAuditDomainBundleRegex(
   adapters: readonly DomainAdapter[] = AUDIT_DOMAIN_ADAPTER_LIST,
 ): RegExp {
-  const prefixes = auditDomainBundlePrefixes(adapters);
-  if (prefixes.length === 0) return /$^/;
-  const escaped = prefixes.map((prefix) => prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  return new RegExp('^(?:' + escaped.join('|') + ').*\\.json$', 'i');
+  return buildPrefixBundleRegex(auditDomainBundlePrefixes(adapters));
+}
+
+/** Builds a bundle filename matcher scoped to a single registered domain adapter. */
+export function buildDomainBundleRegex(
+  domain: AuditDomainId,
+  options?: { filterLegacy?: (prefix: string) => boolean },
+): RegExp {
+  const spec = AUDIT_DOMAINS[domain];
+  const legacy = options?.filterLegacy
+    ? spec.legacyBundlePrefixes.filter(options.filterLegacy)
+    : spec.legacyBundlePrefixes;
+  return buildPrefixBundleRegex([spec.bundlePrefix, ...legacy]);
+}
+
+const GSLIVE_BUNDLE_FILE_RE = buildDomainBundleRegex('gslive');
+
+export function isGsLiveBundleFile(fileName: string): boolean {
+  return GSLIVE_BUNDLE_FILE_RE.test(fileName);
 }
 
 export function isAuditDomainBundleFile(
@@ -391,6 +410,11 @@ export function normalizeDomainsRollup(raw: unknown): AuditDomainRollup | null {
         typeof source.managerToolsOrigin === 'string' && source.managerToolsOrigin
           ? source.managerToolsOrigin
           : spec.managerToolsOrigin,
+      ...(typeof source.upstreamProduct === 'string' && source.upstreamProduct
+        ? { upstreamProduct: source.upstreamProduct }
+        : spec.upstreamProduct
+          ? { upstreamProduct: spec.upstreamProduct }
+          : {}),
     };
     for (const key of adapter.rollupKeys) {
       entry[key] = toFiniteNumber(source[key] ?? 0);

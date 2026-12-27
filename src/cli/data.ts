@@ -3,6 +3,7 @@ import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { runRefreshAuditSnapshot } from '../../scripts/refresh-audit-snapshot.ts';
+import { isGsLiveBundleFile } from '../audit/domains.ts';
 import {
   isFantasy402LivePaused,
   loadFantasy402ManualExports,
@@ -10,6 +11,7 @@ import {
 } from '../audit/fantasy402.ts';
 import { buildGroundingAccounting } from '../audit/grounding.ts';
 import { computeLiveSourceCoverage } from '../audit/live-coverage.ts';
+import { isGsBuilderBundleFile } from '../audit/ppm.ts';
 import {
   FEED_THRESHOLDS,
   type FeedKey,
@@ -802,7 +804,7 @@ async function cmdCollect(
       const saved = await saveManagerToolsBundle(
         targetDir,
         target,
-        bundle as unknown as Record<string, unknown>,
+        bundle,
         bundle.source.collectedAt,
       );
       const errorCount = Object.keys(bundle.reportErrors).length;
@@ -825,20 +827,26 @@ async function cmdCollect(
 
 async function newestInputMtime(paths: CliPaths): Promise<number> {
   let newest = 0;
-  const dirs: Array<{ dir: string | undefined; pattern: RegExp }> = [
+  const dirs: Array<{ dir: string | undefined; matches: (name: string) => boolean }> = [
     {
       dir: paths.dataDir,
-      pattern:
-        /^(bets-.*\.json|events(?:-.*)?\.json|users(?:-.*)?\.json|summary(?:-.*)?\.json|gslive-audit-bundle-.*\.json|mt-meta\.json|metadata\.json|price-snapshots.*\.json|bet-?logs?(?:-.*)?\.json|event-?logs?(?:-.*)?\.json|activity-?logs?(?:-.*)?\.json|system-?players?(?:-.*)?\.json)$/i,
+      matches: (name) =>
+        isGsLiveBundleFile(name) ||
+        /^(bets-.*\.json|events(?:-.*)?\.json|users(?:-.*)?\.json|summary(?:-.*)?\.json|mt-meta\.json|metadata\.json|price-snapshots.*\.json|bet-?logs?(?:-.*)?\.json|event-?logs?(?:-.*)?\.json|activity-?logs?(?:-.*)?\.json|system-?players?(?:-.*)?\.json)$/i.test(
+          name,
+        ),
     },
-    { dir: paths.ppmDir, pattern: /(?:\.csv|^(?:gsbuilder|ppm)-audit-bundle-.*\.json)$/i },
-    { dir: paths.f402Dir, pattern: /\.json$/i },
+    {
+      dir: paths.ppmDir,
+      matches: (name) => /\.csv$/i.test(name) || isGsBuilderBundleFile(name),
+    },
+    { dir: paths.f402Dir, matches: (name) => /\.json$/i.test(name) },
     {
       dir: paths.outDir,
-      pattern: /^customer[-_]profiles[-_]harvest\.json$/i,
+      matches: (name) => /^customer[-_]profiles[-_]harvest\.json$/i.test(name),
     },
   ];
-  for (const { dir, pattern } of dirs) {
+  for (const { dir, matches } of dirs) {
     if (!dir) continue;
     let entries: string[];
     try {
@@ -847,7 +855,7 @@ async function newestInputMtime(paths: CliPaths): Promise<number> {
       continue;
     }
     for (const entry of entries) {
-      if (!pattern.test(entry)) continue;
+      if (!matches(entry)) continue;
       try {
         const info = await stat(join(dir, entry));
         if (info.isFile() && info.mtimeMs > newest) newest = info.mtimeMs;
@@ -1063,18 +1071,26 @@ async function cmdF402Exports(
 }
 
 function cmdWhere(io: DataCliIo): number {
-  io.out(`gsLive (requires an authenticated Manager Tools browser tab — no headless collector):
-  1. Open the gsLive Manager Tools page while logged in.
-  2. Paste scripts/gslive-collect.browser.js into DevTools Console and run it.
-  3. Save the downloaded gslive-audit-bundle-*.json (or bets-*.json) into AUDIT_GSLIVE_DIR
-     (default: data/gslive; legacy AUDIT_DATA_DIR still accepted).
+  io.out(`gsLive (headless agent-ok collector OR authenticated Manager Tools browser tab):
+  Headless (requires AUDIT_TOOLS_LIVE_NETWORK=1 + stored session or cookie env):
+    securereview data collect gslive
+  Browser (full deep pull including metadata/admin tabs):
+    1. Open the gsLive Manager Tools page while logged in.
+    2. Paste scripts/gslive-collect.browser.js into DevTools Console and run it.
+    3. Save the downloaded gslive-audit-bundle-*.json (or bets-*.json) into AUDIT_GSLIVE_DIR
+       (default: data/gslive; legacy AUDIT_DATA_DIR still accepted).
   4. Rebuild and check: securereview data rebuild && securereview data status --json
 
-gsBuilder / PPM (Manager Tools exports — CSV, not JSON):
-  1. Manager Tools → Reports → Bet Report: export the 7-day files as bet-report*.csv.
-  2. Export the full-history/state files as ppm-bets-*.csv, plus ppm-players-*.csv,
-     ppm-summary-*.csv and ppm-events-*.csv.
- 3. Save them into AUDIT_PPM_DIR (default: data/ppm; legacy AUDIT_GSBUILDER_DIR still accepted).
+gsBuilder / PPM (prefers JSON collector bundles; falls back to CSV exports):
+  Headless (requires AUDIT_TOOLS_LIVE_NETWORK=1 + stored session or cookie env):
+    securereview data collect gsbuilder   (writes gsbuilder-audit-bundle-*.json)
+  Browser bundle:
+    Save gsbuilder-audit-bundle-*.json (legacy ppm-audit-bundle-*.json) into AUDIT_PPM_DIR.
+  CSV fallback (Manager Tools → Reports → Bet Report):
+    1. Export the 7-day files as bet-report*.csv.
+    2. Export full-history/state files as ppm-bets-*.csv, plus ppm-players-*.csv,
+       ppm-summary-*.csv and ppm-events-*.csv.
+    3. Save them into AUDIT_PPM_DIR (default: data/ppm; legacy AUDIT_GSBUILDER_DIR still accepted).
   4. Rebuild and check: securereview data rebuild && securereview data status --json
 
 R2 feeds (customer-patterns, wagers-by-state, customer-profiles):

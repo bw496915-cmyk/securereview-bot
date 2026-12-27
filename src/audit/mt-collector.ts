@@ -5,6 +5,7 @@ import { UpstreamRateLimitError } from '../core/api-rate-limit.ts';
 import { coerceText, isPlainRecord as isRecord } from '../core/coerce.ts';
 import { fetchManagerToolsJson, type ManagerToolsDomain } from '../mcp/manager-tools-session.ts';
 import { MANAGER_TOOLS_RBAC_ENDPOINTS } from './data-completeness.ts';
+import { GANCHROW_DOMAINS, type GanchrowFlavor } from './ganchrow-flavors.ts';
 
 export const AGENT_OK_ENDPOINT_IDS: readonly string[] = MANAGER_TOOLS_RBAC_ENDPOINTS.filter(
   (entry) => entry.access === 'agent-ok',
@@ -57,6 +58,8 @@ export interface ManagerToolsCollectOptions {
 export interface ManagerToolsCollectorSource {
   collectorVersion: 'mt-collector-v1';
   domain: ManagerToolsDomain;
+  flavor: GanchrowFlavor;
+  origin: string;
   fromUnix: number;
   toUnix: number;
   partnerId: number;
@@ -65,7 +68,8 @@ export interface ManagerToolsCollectorSource {
 }
 
 export interface ManagerToolsCollectorBundle {
-  flavor: ManagerToolsDomain;
+  domain: ManagerToolsDomain;
+  flavor: GanchrowFlavor;
   metadata: null;
   events: unknown;
   users: unknown;
@@ -453,8 +457,10 @@ export async function collectManagerToolsDomain(
     );
   }
 
+  const domainSpec = GANCHROW_DOMAINS[domain];
   return {
-    flavor: domain,
+    domain,
+    flavor: domainSpec.flavor,
     metadata: null,
     events: reportResults.events ?? null,
     users: reportResults.users ?? null,
@@ -476,6 +482,8 @@ export async function collectManagerToolsDomain(
     source: {
       collectorVersion: 'mt-collector-v1',
       domain,
+      flavor: domainSpec.flavor,
+      origin: domainSpec.origin,
       fromUnix,
       toUnix,
       partnerId,
@@ -493,11 +501,11 @@ export async function collectManagerToolsDomain(
 export async function saveManagerToolsBundle(
   targetDir: string,
   domain: ManagerToolsDomain,
-  bundle: Record<string, unknown>,
+  bundle: ManagerToolsCollectorBundle | Record<string, unknown>,
   nowIso?: string,
 ): Promise<string> {
   await mkdir(targetDir, { recursive: true });
-  const prefix = domain === 'gsbuilder' ? 'gsbuilder-audit-bundle-' : 'gslive-audit-bundle-';
+  const prefix = GANCHROW_DOMAINS[domain].bundlePrefix;
   const stamp = formatBundleStamp(nowIso ?? new Date().toISOString());
   const targetPath = join(targetDir, `${prefix}${stamp}.json`);
   const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;

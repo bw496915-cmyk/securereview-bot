@@ -221,4 +221,64 @@ describe('PR 3: agent-OK supplement, RBAC matrix, and stale-writer guard', () =>
       await rm(outDir, { recursive: true, force: true });
     }
   });
+
+  test('loadInput ignores non-gsLive bundles, rejects mis-tagged prematch bundles, and orders compact+ISO stamps chronologically', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'gslive-bundle-guard-'));
+    try {
+      const olderFile = join(dir, 'gslive-audit-bundle-2026-12-23.json');
+      const newerFile = join(dir, 'gslive-audit-bundle-20261224-010203.json');
+      // Non-gsLive bundle files staged in the same dir must be ignored.
+      await Bun.write(
+        join(dir, 'gsbuilder-audit-bundle-2026-12-24.json'),
+        JSON.stringify({ domain: 'gsbuilder', flavor: 'prematch', bets: [] }),
+      );
+      await Bun.write(
+        join(dir, 'fantasy402-bundle-2026-12-24.json'),
+        JSON.stringify({ domain: 'fantasy402', wagers: [] }),
+      );
+      await Bun.write(
+        olderFile,
+        JSON.stringify({
+          domain: 'gslive',
+          flavor: 'live',
+          source: { collectorVersion: 'old-v1', collectedAt: '2026-12-23T00:00:00Z' },
+          bets: [],
+        }),
+      );
+      await Bun.write(
+        newerFile,
+        JSON.stringify({
+          domain: 'gslive',
+          flavor: 'live',
+          source: {
+            collectorVersion: 'mt-collector-v1',
+            collectedAt: '2026-12-24T01:02:03Z',
+            agentOnlyRbac: true,
+          },
+          bets: [],
+        }),
+      );
+      const { utimes } = await import('node:fs/promises');
+      await utimes(olderFile, 1_800_000_200, 1_800_000_200);
+      await utimes(newerFile, 1_800_000_100, 1_800_000_100);
+
+      const loaded = await loadInput(dir);
+      expect(loaded.files.bundles).toEqual([
+        'gslive-audit-bundle-2026-12-23.json',
+        'gslive-audit-bundle-20261224-010203.json',
+      ]);
+      expect(loaded.source?.collectorVersion).toBe('mt-collector-v1');
+      expect(loaded.source?.collectedAt).toBe('2026-12-24T01:02:03Z');
+      expect(loaded.source?.agentOnlyRbac).toBe(true);
+
+      // Mis-tagged prematch bundle inside gsLive intake must fail closed.
+      await Bun.write(
+        join(dir, 'gslive-audit-bundle-2026-12-25.json'),
+        JSON.stringify({ flavor: 'prematch', bets: [] }),
+      );
+      await expect(loadInput(dir)).rejects.toThrow(/AUDIT_PPM_DIR/);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });

@@ -1,5 +1,6 @@
 import { gsbuilderAdapter } from './domain-adapters/gsbuilder.ts';
 import { gsliveAdapter } from './domain-adapters/gslive.ts';
+import type { PlatformFlavor } from './domain-adapters/types.ts';
 
 /**
  * Canonical split of the shared Ganchrow Manager Tools platform into two isolated domains:
@@ -11,7 +12,7 @@ import { gsliveAdapter } from './domain-adapters/gslive.ts';
  */
 
 export type GanchrowDomainId = 'gslive' | 'gsbuilder';
-export type GanchrowFlavor = 'live' | 'prematch';
+export type GanchrowFlavor = PlatformFlavor;
 
 export interface GanchrowDomainSpec {
   readonly domain: GanchrowDomainId;
@@ -20,7 +21,13 @@ export interface GanchrowDomainSpec {
   readonly origin: string;
   readonly managerToolsUrl: string;
   readonly bundlePrefix: string;
+  readonly legacyBundlePrefixes: readonly string[];
+  readonly upstreamProduct: string;
+  readonly channelLabel: string;
+  readonly dossierDir: string;
   readonly intakeDir: string;
+  readonly envDirCanonical: 'AUDIT_GSLIVE_DIR' | 'AUDIT_PPM_DIR';
+  readonly envDirLegacy: 'AUDIT_DATA_DIR' | 'AUDIT_GSBUILDER_DIR';
   readonly supportsSystemPlayers: boolean;
   readonly authCookieName: 'GSID';
   readonly sessionIdField: 'ganchrowSessionId';
@@ -37,7 +44,13 @@ export const GANCHROW_DOMAINS: Readonly<Record<GanchrowDomainId, GanchrowDomainS
     origin: gsliveAdapter.spec.managerToolsOrigin,
     managerToolsUrl: gsliveAdapter.spec.managerToolsUrl,
     bundlePrefix: gsliveAdapter.spec.bundlePrefix,
+    legacyBundlePrefixes: gsliveAdapter.spec.legacyBundlePrefixes,
+    upstreamProduct: gsliveAdapter.spec.upstreamProduct,
+    channelLabel: gsliveAdapter.spec.channelLabel,
+    dossierDir: gsliveAdapter.spec.dossierDir,
     intakeDir: 'data/gslive',
+    envDirCanonical: 'AUDIT_GSLIVE_DIR',
+    envDirLegacy: 'AUDIT_DATA_DIR',
     supportsSystemPlayers: true,
     authCookieName: 'GSID',
     sessionIdField: 'ganchrowSessionId',
@@ -52,7 +65,13 @@ export const GANCHROW_DOMAINS: Readonly<Record<GanchrowDomainId, GanchrowDomainS
     origin: gsbuilderAdapter.spec.managerToolsOrigin,
     managerToolsUrl: gsbuilderAdapter.spec.managerToolsUrl,
     bundlePrefix: gsbuilderAdapter.spec.bundlePrefix,
+    legacyBundlePrefixes: gsbuilderAdapter.spec.legacyBundlePrefixes,
+    upstreamProduct: gsbuilderAdapter.spec.upstreamProduct,
+    channelLabel: gsbuilderAdapter.spec.channelLabel,
+    dossierDir: gsbuilderAdapter.spec.dossierDir,
     intakeDir: 'data/ppm',
+    envDirCanonical: 'AUDIT_PPM_DIR',
+    envDirLegacy: 'AUDIT_GSBUILDER_DIR',
     supportsSystemPlayers: false,
     authCookieName: 'GSID',
     sessionIdField: 'ganchrowSessionId',
@@ -61,6 +80,22 @@ export const GANCHROW_DOMAINS: Readonly<Record<GanchrowDomainId, GanchrowDomainS
     flavorSpecificFields: ['blockEventBeforeStartTime', 'blockMLBType'],
   },
 };
+
+export function isGanchrowDomainId(value: unknown): value is GanchrowDomainId {
+  return value === 'gslive' || value === 'gsbuilder';
+}
+
+export function isGanchrowFlavor(value: unknown): value is GanchrowFlavor {
+  return value === 'live' || value === 'prematch';
+}
+
+export function getGanchrowFlavorForDomain(domain: GanchrowDomainId): GanchrowFlavor {
+  return GANCHROW_DOMAINS[domain].flavor;
+}
+
+export function getGanchrowDomainForFlavor(flavor: GanchrowFlavor): GanchrowDomainId {
+  return flavor === 'live' ? 'gslive' : 'gsbuilder';
+}
 
 export function resolveGanchrowDomainByHostOrFlavor(
   input: string | null | undefined,

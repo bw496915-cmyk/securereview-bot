@@ -1,30 +1,20 @@
-import { isPlainRecord } from '../../core/coerce.ts';
+import { isPlainRecord, toFiniteNumber } from '../../core/coerce.ts';
 import { round2 } from '../math.ts';
-import { isScorableTicket } from '../scoring.ts';
+import { isScorableTicket, isSettledTicket } from '../scoring.ts';
+import type { GsliveRollupMetrics } from '../types.ts';
 import {
   type DomainAdapter,
-  type DomainCandidateEvidence,
   type DomainCustomerHooks,
+  normalizeDomainSeverity,
   recordNumber,
 } from './types.ts';
 
-function num(value: unknown): number {
-  const n = Number(value ?? 0);
-  return Number.isFinite(n) ? n : 0;
-}
-
-function normalizeSeverity(value: string | undefined | null): DomainCandidateEvidence['severity'] {
-  const s = (value ?? 'none').toLowerCase();
-  if (s === 'high' || s === 'medium' || s === 'low' || s === 'watch') return s;
-  return 'none';
-}
-
 const gsliveCustomer: DomainCustomerHooks = {
   presence: (row) => row.inGsLive === 'true',
-  severity: (row) => (row.gsSeverity || 'none').toLowerCase(),
+  severity: (row) => normalizeDomainSeverity(row.gsSeverity),
   activity: (row) => ({
-    activity: num(row.gsTickets),
-    exposure: num(row.gsProfit),
+    activity: toFiniteNumber(row.gsTickets),
+    exposure: toFiniteNumber(row.gsProfit),
     flags:
       'throttle=' +
       (row.gsThrottle || 'n/a') +
@@ -163,13 +153,13 @@ export const gsliveAdapter = {
   customer: gsliveCustomer,
   extractCandidates: (context) =>
     context.playerScores
-      .filter((score) => normalizeSeverity(score.severity) !== 'none')
+      .filter((score) => normalizeDomainSeverity(score.severity) !== 'none')
       .map((score) => ({
         playerId: score.playerId,
         agent: score.agent,
         channel: 'tickets',
         source: 'gsLive statistical screen',
-        severity: normalizeSeverity(score.severity),
+        severity: normalizeDomainSeverity(score.severity),
         score: round2(Math.max(score.winZ, score.profitZ)),
         scoreKind: 'statistical_z',
         settledData: 'true',
@@ -193,14 +183,7 @@ export const gsliveAdapter = {
   rollup: (context) => ({
     tickets: context.tickets.length,
     legs: context.tickets.reduce((sum, ticket) => sum + ticket.legs.length, 0),
-    settledTickets: context.tickets.filter(
-      (ticket) =>
-        ticket.settlement === 'win' ||
-        ticket.settlement === 'loss' ||
-        ticket.settlement === 'push' ||
-        ticket.settlement === 'partial' ||
-        ticket.settlement === 'cashout',
-    ).length,
+    settledTickets: context.tickets.filter(isSettledTicket).length,
     scoredTickets: context.tickets.filter(isScorableTicket).length,
     scoredPlayers: context.playerScores.length,
     playerAlerts: context.playerScores.filter(
@@ -238,4 +221,4 @@ export const gsliveAdapter = {
       settlementMismatches: recordNumber(context.settlementSummary, 'mismatches'),
     };
   },
-} as const satisfies DomainAdapter<'gslive'>;
+} as const satisfies DomainAdapter<'gslive', GsliveRollupMetrics>;

@@ -1,4 +1,7 @@
-import { WINNER_DIMENSION_LABELS } from '../audit/winner-breakdowns.ts';
+import {
+  WINNER_DIMENSION_LABELS,
+  type WinnerBreakdownDimension,
+} from '../audit/winner-breakdowns.ts';
 import { escapeHtmlBasic as esc, toFiniteNumber as num } from '../core/coerce.ts';
 import { formatMoney as money, formatSignedMoney as moneySigned } from '../core/format-math.ts';
 import type { BotResponse, BotRouteContext, InlineButton } from './bot-types.ts';
@@ -235,7 +238,7 @@ export function handleWinnersCommand(
     workTokens = workTokens.slice(0, -1);
   }
 
-  let dim = '';
+  let dim: WinnerBreakdownDimension | '' = '';
   let title = '';
   const first = sub;
   if (first === 'channel' || first === 'channels' || first === 'ch') {

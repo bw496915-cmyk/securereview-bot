@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { resolveAuditPaths } from '../core/audit-paths.ts';
 import { isPlainRecord as isRecord } from '../core/coerce.ts';
 import type { CustomerPatternsCache } from './customer-audit.ts';
-import { isAuditDomainBundleFile } from './domains.ts';
+import { type AuditDomainId, isGsLiveBundleFile } from './domains.ts';
 import { detectFantasy402MoneyUnit } from './fantasy402.ts';
 import { resolveMarketKind } from './market-registry.ts';
 import { baseStemOf, round, round2 } from './math.ts';
@@ -12,7 +12,7 @@ export { baseStemOf };
 import { americanToDecimal, isGsBuilderBundleFile, type PpmLeg } from './ppm.ts';
 import type { MarketTemplate, NormalizedTicket } from './types.ts';
 
-export type ProfileDomain = 'gslive' | 'gsbuilder' | 'fantasy402';
+export type ProfileDomain = AuditDomainId;
 export type LegOutcome = 'win' | 'loss' | 'push' | 'void' | 'cashout' | 'pending' | 'other';
 
 /**
@@ -574,7 +574,7 @@ export async function fingerprintProfilingSources(
       ((n) =>
         /^(bets-.*\.json|events.*\.json|mt-meta\.json|metadata\.json|price-snapshots.*\.json)$/i.test(
           n,
-        ) || isAuditDomainBundleFile(n))(n),
+        ) || isGsLiveBundleFile(n))(n),
     ),
     fingerprintFiles(paths.ppmDir, (n) => /^.*\.csv$/i.test(n) || isGsBuilderBundleFile(n)),
     fingerprintFiles(paths.fantasy402Dir, (n) => /^live-bundle\.json$/i.test(n)),

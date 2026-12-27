@@ -1,4 +1,5 @@
 import { isPlainRecord } from '../core/coerce.ts';
+import type { AuditDomainId } from './domains.ts';
 import { buildPlatformRollup } from './platform-rollup.ts';
 import { UPSTREAM_CONTRACT_REGISTRY } from './upstream-contracts.ts';
 
@@ -254,7 +255,7 @@ export type CompletenessCategory = 'rollup' | 'intake' | 'pricing' | 'integrity'
 
 export interface DataCompletenessCheck {
   readonly id: string;
-  readonly domain: string;
+  readonly domain: AuditDomainId | 'all';
   readonly category: CompletenessCategory;
   readonly label: string;
   readonly status: CompletenessStatus;
@@ -595,6 +596,25 @@ export function buildDataCompletenessAudit(
   const ppmLegs = readNum(run, 'ppmLegs') || readNum(gsBuilderDom, 'legs');
   const enriched50Col = readOptionalNum(ppm, 'enriched50ColLegs');
   const uncorrOdds = readOptionalNum(ppm, 'uncorrelatedOddsLegs');
+  const ppmSourceMode = readStr(ppm, 'sourceMode') || readStr(run, 'ppmSourceMode');
+  const ppmBundlesLoaded =
+    readOptionalNum(ppm, 'bundlesLoaded') ?? readOptionalNum(run, 'ppmBundlesLoaded');
+  const ppmBetLogTickets =
+    readOptionalNum(ppm, 'betLogTicketsLoaded') ?? readOptionalNum(run, 'ppmBetLogTicketsLoaded');
+  const ppmEventLogTickets =
+    readOptionalNum(ppm, 'eventLogTicketsLoaded') ??
+    readOptionalNum(run, 'ppmEventLogTicketsLoaded');
+  const ppmReportErrorsRec = asRec(
+    ppm.reportErrors !== undefined ? ppm.reportErrors : run.ppmReportErrors,
+  );
+  const ppmErrorKeys = Object.keys(ppmReportErrorsRec);
+  const ppmDetailParts: string[] = [];
+  if (ppmSourceMode) ppmDetailParts.push(`mode=${ppmSourceMode}`);
+  if (ppmBundlesLoaded !== null) ppmDetailParts.push(`bundles=${fmtInt(ppmBundlesLoaded)}`);
+  if (ppmBetLogTickets !== null) ppmDetailParts.push(`betLogs=${fmtInt(ppmBetLogTickets)}`);
+  if (ppmEventLogTickets !== null) ppmDetailParts.push(`eventLogs=${fmtInt(ppmEventLogTickets)}`);
+  if (ppmErrorKeys.length > 0) ppmDetailParts.push(`errors=${fmtInt(ppmErrorKeys.length)}`);
+  const ppmDetailSuffix = ppmDetailParts.length > 0 ? ` · ${ppmDetailParts.join(' · ')}` : '';
   let ppmStatus: CompletenessStatus = 'info';
   let ppmObserved = 'ppmLegs=0';
   let ppmImpact = 'No gsBuilder/PPM legs loaded in this run.';
@@ -606,7 +626,8 @@ export function buildDataCompletenessAudit(
       ppmStatus = enrichRatio >= 0.8 ? 'ok' : 'warn';
       ppmObserved =
         `enriched50Col=${fmtInt(enriched50Col)}/${fmtInt(ppmLegs)} (${fmtPct(enrichRatio)})` +
-        (uncorrOdds !== null ? ` · uncorrelated=${fmtInt(uncorrOdds)}` : '');
+        (uncorrOdds !== null ? ` · uncorrelated=${fmtInt(uncorrOdds)}` : '') +
+        ppmDetailSuffix;
       ppmImpact =
         ppmStatus === 'ok'
           ? 'Most PPM legs include delay/IP/profile enrichment fields.'
@@ -615,11 +636,29 @@ export function buildDataCompletenessAudit(
         ppmStatus === 'ok'
           ? 'None required.'
           : 'Export the full 50-column PPM bet report across the complete window instead of a narrow slice.';
+      if (ppmErrorKeys.length > 0) {
+        if (ppmStatus === 'ok') ppmStatus = 'warn';
+        const errorSummary = `gsBuilder bundle reported ${ppmErrorKeys.length} collector error(s): ${ppmErrorKeys.join(', ')}.`;
+        ppmImpact =
+          ppmStatus === 'warn' && enrichRatio >= 0.8
+            ? errorSummary
+            : `${ppmImpact} ${errorSummary}`;
+        ppmRemediation =
+          enrichRatio >= 0.8
+            ? `Inspect ppm_summary.json reportErrors (${ppmErrorKeys.join(', ')}) and re-collect failed endpoints.`
+            : `${ppmRemediation} Also inspect reportErrors (${ppmErrorKeys.join(', ')}).`;
+      }
     } else {
-      ppmStatus = 'info';
-      ppmObserved = `ppmLegs=${fmtInt(ppmLegs)} · enriched50Col=not_attached`;
-      ppmImpact = '50-col PPM enrichment metadata not attached to this completeness check.';
-      ppmRemediation = 'Pass ppmSummary (ppm_summary.json) into buildDataCompletenessAudit().';
+      ppmStatus = ppmErrorKeys.length > 0 ? 'warn' : 'info';
+      ppmObserved = `ppmLegs=${fmtInt(ppmLegs)} · enriched50Col=not_attached${ppmDetailSuffix}`;
+      ppmImpact =
+        ppmErrorKeys.length > 0
+          ? `gsBuilder bundle reported ${ppmErrorKeys.length} collector error(s): ${ppmErrorKeys.join(', ')}.`
+          : '50-col PPM enrichment metadata not attached to this completeness check.';
+      ppmRemediation =
+        ppmErrorKeys.length > 0
+          ? `Pass ppmSummary (ppm_summary.json) and inspect reportErrors (${ppmErrorKeys.join(', ')}).`
+          : 'Pass ppmSummary (ppm_summary.json) into buildDataCompletenessAudit().';
     }
   }
   checks.push({

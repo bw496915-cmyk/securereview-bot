@@ -868,4 +868,163 @@ describe('gsBuilder JSON bundle loader', () => {
       expect(fpUpdated).not.toBe(fpAdded);
     });
   });
+
+  test('orders compact mt-collector bundle stamps chronologically ahead of older hyphenated ISO bundles', async () => {
+    await withTempDir(async (dir) => {
+      const olderPath = join(dir, 'ppm-audit-bundle-2026-12-23.json');
+      const newerPath = join(dir, 'gsbuilder-audit-bundle-20261224-010203.json');
+      await Bun.write(
+        olderPath,
+        JSON.stringify({
+          domain: 'gsbuilder',
+          flavor: 'prematch',
+          bets: [
+            {
+              id: 'B1',
+              betGroupId: 'G1',
+              partnerUserID: 'P1',
+              bet: '100',
+              betGroupToWin: '100',
+              result: '0',
+              fVal_new: '2',
+              state: '1',
+              logTime: 1797200000,
+              betDetails: JSON.stringify({ m: 6, k: -1.5, sk: '1' }),
+            },
+          ],
+        }),
+      );
+      await Bun.write(
+        newerPath,
+        JSON.stringify({
+          domain: 'gsbuilder',
+          flavor: 'prematch',
+          bets: [
+            {
+              id: 'B1',
+              betGroupId: 'G1',
+              partnerUserID: 'P1',
+              bet: '100',
+              betGroupToWin: '100',
+              result: '100',
+              fVal_new: '2',
+              state: '2',
+              isWin: '1',
+              logTime: 1797200000,
+              calcTime: 1797210000,
+              betDetails: JSON.stringify({ m: 6, k: -1.5, sk: '1' }),
+            },
+          ],
+        }),
+      );
+      // Force older file to have a newer mtime so ordering must come from the filename timestamp.
+      const { utimes } = await import('node:fs/promises');
+      await utimes(olderPath, 1_800_000_200, 1_800_000_200);
+      await utimes(newerPath, 1_800_000_100, 1_800_000_100);
+
+      const loaded = await loadPpmLegs(dir, { logger: () => undefined });
+      expect(loaded.sourceFiles).toEqual([
+        'ppm-audit-bundle-2026-12-23.json',
+        'gsbuilder-audit-bundle-20261224-010203.json',
+      ]);
+      expect(loaded.legs[0]?.state).toBe('win');
+      expect(loaded.legs[0]?.result).toBe(100);
+    });
+  });
+
+  test('fails closed on misplaced gsLive or live-flavor bundles in gsBuilder intake', async () => {
+    expect(() =>
+      parsePpmBundlePayload({ domain: 'gslive', bets: [] }, undefined, 'wrong.json'),
+    ).toThrow(/AUDIT_GSLIVE_DIR/);
+    expect(() =>
+      parsePpmBundlePayload({ flavor: 'live', bets: [] }, undefined, 'wrong-flavor.json'),
+    ).toThrow(/AUDIT_GSLIVE_DIR/);
+    expect(() =>
+      parsePpmBundlePayload({ source: { domain: 'fantasy402' }, bets: [] }, undefined, 'f402.json'),
+    ).toThrow(/AUDIT_FANTASY402_DIR/);
+
+    await withTempDir(async (dir) => {
+      await Bun.write(
+        join(dir, 'gsbuilder-audit-bundle-2026-12-25.json'),
+        JSON.stringify({ domain: 'gslive', flavor: 'live', bets: [] }),
+      );
+      await expect(loadPpmLegs(dir, { logger: () => undefined })).rejects.toThrow(
+        /AUDIT_GSLIVE_DIR/,
+      );
+    });
+  });
+
+  test('propagates betLogs, eventLogs, reportErrors, droppedBetRows, source, and agentSupplement into bundleTelemetry', async () => {
+    await withTempDir(async (dir) => {
+      await Bun.write(
+        join(dir, 'gsbuilder-audit-bundle-20261225-120000.json'),
+        JSON.stringify({
+          domain: 'gsbuilder',
+          flavor: 'prematch',
+          source: {
+            collectorVersion: 'mt-collector-v1',
+            domain: 'gsbuilder',
+            flavor: 'prematch',
+            origin: 'https://ppm.sportswidgets.pro',
+            partnerId: 118,
+            collectedAt: '2026-12-25T12:00:00.000Z',
+            agentOnlyRbac: true,
+          },
+          partnerConfig: [{ id: '118', name: 'BK2', allow: '1' }],
+          reportPeriods: ['Today'],
+          vigsReport: { G1: { spread: 0.04, total: '*' } },
+          betLogs: { B1: [{ action: 'accept' }], B2: [{ action: 'grade' }] },
+          eventLogs: { B1: [{ odds: 1.95 }] },
+          reportErrors: { vigsReport: 'HTTP 503' },
+          bets: [
+            {
+              id: 'B1',
+              betGroupId: 'G1',
+              partnerUserID: 'P1',
+              bet: '100',
+              betGroupToWin: '100',
+              result: '100',
+              fVal_new: '2',
+              state: '2',
+              isWin: '1',
+              logTime: 1797200000,
+              betDetails: JSON.stringify({ m: 6, k: -1.5, sk: '1' }),
+            },
+            { betGroupId: 'MISSING_ID' },
+            'not-an-object',
+          ],
+        }),
+      );
+
+      const loaded = await loadPpmLegs(dir, { logger: () => undefined });
+      expect(loaded.bundleTelemetry).not.toBeNull();
+      expect(loaded.bundleTelemetry?.bundlesLoaded).toBe(1);
+      expect(loaded.bundleTelemetry?.betLogTicketsLoaded).toBe(2);
+      expect(loaded.bundleTelemetry?.eventLogTicketsLoaded).toBe(1);
+      expect(loaded.bundleTelemetry?.droppedBetRows).toBe(2);
+      expect(loaded.bundleTelemetry?.reportErrors).toEqual({ vigsReport: 'HTTP 503' });
+      expect(loaded.bundleTelemetry?.source?.collectorVersion).toBe('mt-collector-v1');
+      expect(loaded.bundleTelemetry?.source?.agentOnlyRbac).toBe(true);
+      expect(loaded.bundleTelemetry?.agentSupplement?.reportPeriods).toEqual(['Today']);
+      expect(loaded.bundleTelemetry?.agentSupplement?.vigs.blockedCells).toBe(1);
+
+      const report = buildPpmReport(
+        loaded.legs,
+        loaded.files,
+        [],
+        {},
+        loaded.officialReport,
+        [],
+        loaded.sourceMode,
+        loaded.bundleTelemetry,
+      );
+      expect(report.summary.bundlesLoaded).toBe(1);
+      expect(report.summary.betLogTicketsLoaded).toBe(2);
+      expect(report.summary.eventLogTicketsLoaded).toBe(1);
+      expect(report.summary.droppedBetRows).toBe(2);
+      expect(report.summary.reportErrors).toEqual({ vigsReport: 'HTTP 503' });
+      expect(report.summary.collectorVersion).toBe('mt-collector-v1');
+      expect(report.bundleTelemetry).toBe(loaded.bundleTelemetry);
+    });
+  });
 });

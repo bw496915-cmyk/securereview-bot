@@ -558,9 +558,26 @@ describe('trader-actions accuracy and dashboard rendering', () => {
             managerToolsOrigin: 'https://fantasy402.com',
             wagers: 10,
             legs: 14,
+            countedWagers: 10,
+            openRisk: 0,
             customers: 5,
+            agents: 0,
             flaggedCustomers: 1,
             flagsCount: 1,
+            crossWriterWagers: 0,
+            overlapGsLive: 0,
+            overlapGsBuilder: 0,
+            overlapPlayers: 0,
+            crossDomainFlaggedPlayers: 0,
+            pendingRisk: 0,
+            pendingWagers: 0,
+            bridgeJobsOk: 0,
+            bridgeJobsTotal: 0,
+            gatesPass: 0,
+            gatesFail: 0,
+            r2Fresh: 0,
+            r2Total: 0,
+            siblingLinkCustomers: 0,
           },
         },
         issueCounts: {},
@@ -583,5 +600,46 @@ describe('trader-actions accuracy and dashboard rendering', () => {
     expect(html).toContain('>mixed</span>');
     expect(html).toContain('— (1.40/wgr)');
     expect(html).toContain('data-trader-coverage="standalone"');
+  });
+
+  test('Check #7 surfaces gsBuilder JSON bundle telemetry and downgrades ok to warn on reportErrors', () => {
+    const clean = buildDataCompletenessAudit({
+      runSummary: {
+        ppmLegs: 100,
+        ppmSourceMode: 'json',
+        ppmBundlesLoaded: 2,
+        ppmBetLogTicketsLoaded: 12,
+        ppmEventLogTicketsLoaded: 5,
+      },
+      ppmSummary: {
+        enriched50ColLegs: 95,
+        uncorrelatedOddsLegs: 4,
+        sourceMode: 'json',
+        bundlesLoaded: 2,
+        betLogTicketsLoaded: 12,
+        eventLogTicketsLoaded: 5,
+      },
+    });
+    const cleanCheck = clean.checks.find((c) => c.id === 'ppm_enrichment')!;
+    expect(cleanCheck.status).toBe('ok');
+    expect(cleanCheck.observed).toContain('mode=json');
+    expect(cleanCheck.observed).toContain('bundles=2');
+    expect(cleanCheck.observed).toContain('betLogs=12');
+    expect(cleanCheck.observed).toContain('eventLogs=5');
+
+    const degraded = buildDataCompletenessAudit({
+      runSummary: { ppmLegs: 100 },
+      ppmSummary: {
+        enriched50ColLegs: 95,
+        sourceMode: 'json',
+        bundlesLoaded: 1,
+        reportErrors: { vigsReport: 'HTTP 503', 'betLog:B1': 'HTTP 404' },
+      },
+    });
+    const degradedCheck = degraded.checks.find((c) => c.id === 'ppm_enrichment')!;
+    expect(degradedCheck.status).toBe('warn');
+    expect(degradedCheck.observed).toContain('errors=2');
+    expect(degradedCheck.impact).toContain('vigsReport');
+    expect(degradedCheck.remediation).toContain('betLog:B1');
   });
 });

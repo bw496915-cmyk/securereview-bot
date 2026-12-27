@@ -8,7 +8,8 @@ import {
   normalizeVigsReport,
 } from './activity-log-vigs.ts';
 import type { PriceSnapshotRow } from './clv.ts';
-import { buildAuditDomainBundleRegex, detectDomainFromHostOrFlavor } from './domains.ts';
+import { compareBundleFiles } from './domain-adapters/types.ts';
+import { detectDomainFromHostOrFlavor, isGsLiveBundleFile } from './domains.ts';
 import {
   type GroupSettingRow,
   type GroupSettingSchemaRow,
@@ -102,8 +103,37 @@ interface BundleFile {
   source: CollectorSource | null;
 }
 
-// Derived from every registered adapter's spec.bundlePrefix + spec.legacyBundlePrefixes.
-const BUNDLE_FILE_RE = buildAuditDomainBundleRegex();
+function assertGsLiveBundlePayload(file: string, payload: Record<string, unknown>): void {
+  const src = isRecord(payload.source) ? payload.source : null;
+  const rawDomain =
+    typeof payload.domain === 'string' && payload.domain.trim()
+      ? payload.domain.trim()
+      : src && typeof src.domain === 'string' && src.domain.trim()
+        ? src.domain.trim()
+        : null;
+  const rawFlavor =
+    typeof payload.flavor === 'string' && payload.flavor.trim()
+      ? payload.flavor.trim()
+      : src && typeof src.flavor === 'string' && src.flavor.trim()
+        ? src.flavor.trim()
+        : null;
+  const normDomain = rawDomain ? rawDomain.toLowerCase() : null;
+  const normFlavor = rawFlavor ? rawFlavor.toLowerCase() : null;
+  if (normDomain && normDomain !== 'gslive') {
+    const dest =
+      normDomain.includes('fantasy') || normDomain.includes('f402')
+        ? 'AUDIT_FANTASY402_DIR / data/fantasy402'
+        : 'AUDIT_PPM_DIR / data/ppm';
+    throw new Error(
+      `Misplaced bundle "${file}" tagged domain="${rawDomain}" inside gsLive intake; move it to ${dest}.`,
+    );
+  }
+  if (normFlavor === 'prematch' && normDomain !== 'gslive') {
+    throw new Error(
+      `Misplaced bundle "${file}" tagged flavor="${rawFlavor}" inside gsLive intake; move it to AUDIT_PPM_DIR / data/ppm.`,
+    );
+  }
+}
 
 function asRawBet(value: unknown): RawBet | null {
   if (!isRecord(value)) return null;
@@ -314,44 +344,68 @@ function extractMetadata(value: unknown): ReportingMetadata | null {
   return value;
 }
 
-function extractSource(value: unknown): CollectorSource | null {
-  if (!isRecord(value)) return null;
+function extractSource(
+  value: unknown,
+  bundleRoot?: Record<string, unknown>,
+): CollectorSource | null {
+  const record = isRecord(value) ? value : null;
   const source: CollectorSource = {};
-  if (typeof value.collectorVersion === 'string') source.collectorVersion = value.collectorVersion;
-  if (typeof value.flavor === 'string') source.flavor = value.flavor;
-  if (typeof value.origin === 'string') source.origin = value.origin;
-  if (typeof value.domain === 'string') {
-    source.domain = detectDomainFromHostOrFlavor(value.domain);
+  if (record && typeof record.collectorVersion === 'string') {
+    source.collectorVersion = record.collectorVersion;
+  }
+  const rawFlavor =
+    record && typeof record.flavor === 'string'
+      ? record.flavor
+      : bundleRoot && typeof bundleRoot.flavor === 'string'
+        ? bundleRoot.flavor
+        : undefined;
+  if (rawFlavor !== undefined) source.flavor = rawFlavor;
+  if (record && typeof record.origin === 'string') source.origin = record.origin;
+  const rawDomain =
+    record && typeof record.domain === 'string'
+      ? record.domain
+      : bundleRoot && typeof bundleRoot.domain === 'string'
+        ? bundleRoot.domain
+        : undefined;
+  if (rawDomain !== undefined) {
+    source.domain = detectDomainFromHostOrFlavor(rawDomain);
   } else if (source.origin || source.flavor) {
     source.domain = detectDomainFromHostOrFlavor(source.origin || source.flavor);
   }
-  if (value.partnerId !== undefined && Number.isFinite(Number(value.partnerId))) {
-    source.partnerId = Number(value.partnerId);
+  if (record && record.partnerId !== undefined && Number.isFinite(Number(record.partnerId))) {
+    source.partnerId = Number(record.partnerId);
   }
-  if (value.fromUnix !== undefined && Number.isFinite(Number(value.fromUnix))) {
-    source.fromUnix = Number(value.fromUnix);
+  if (record && record.fromUnix !== undefined && Number.isFinite(Number(record.fromUnix))) {
+    source.fromUnix = Number(record.fromUnix);
   }
-  if (value.toUnix !== undefined && Number.isFinite(Number(value.toUnix))) {
-    source.toUnix = Number(value.toUnix);
+  if (record && record.toUnix !== undefined && Number.isFinite(Number(record.toUnix))) {
+    source.toUnix = Number(record.toUnix);
   }
-  if (typeof value.from === 'string') source.from = value.from;
-  if (typeof value.to === 'string') source.to = value.to;
-  if (typeof value.dateFilterBy === 'string') source.dateFilterBy = value.dateFilterBy;
-  if (isRecord(value.basisCounts)) {
+  if (record && typeof record.from === 'string') source.from = record.from;
+  if (record && typeof record.to === 'string') source.to = record.to;
+  if (record && typeof record.dateFilterBy === 'string') source.dateFilterBy = record.dateFilterBy;
+  if (record && isRecord(record.basisCounts)) {
     const counts: Record<string, number> = {};
-    for (const [k, v] of Object.entries(value.basisCounts)) {
+    for (const [k, v] of Object.entries(record.basisCounts)) {
       if (Number.isFinite(Number(v))) counts[k] = Number(v);
     }
     source.basisCounts = counts;
   }
-  if (value.chunks !== undefined && Number.isFinite(Number(value.chunks))) {
-    source.chunks = Number(value.chunks);
+  if (record && record.chunks !== undefined && Number.isFinite(Number(record.chunks))) {
+    source.chunks = Number(record.chunks);
   }
   if (
-    value.activityPagesFetched !== undefined &&
-    Number.isFinite(Number(value.activityPagesFetched))
+    record &&
+    record.activityPagesFetched !== undefined &&
+    Number.isFinite(Number(record.activityPagesFetched))
   ) {
-    source.activityPagesFetched = Number(value.activityPagesFetched);
+    source.activityPagesFetched = Number(record.activityPagesFetched);
+  }
+  if (record && typeof record.collectedAt === 'string') {
+    source.collectedAt = record.collectedAt;
+  }
+  if (record && typeof record.agentOnlyRbac === 'boolean') {
+    source.agentOnlyRbac = record.agentOnlyRbac;
   }
   return Object.keys(source).length > 0 ? source : null;
 }
@@ -396,9 +450,20 @@ function pickFirst(files: string[], candidates: readonly string[]): string | und
 export async function loadInput(dataDir: string): Promise<LoadedInput> {
   const entries = await readdir(dataDir, { withFileTypes: true });
   const files = entries.filter((entry) => entry.isFile()).map((entry) => entry.name);
-  const bundleFiles = files
-    .filter((file) => BUNDLE_FILE_RE.test(file))
-    .sort((a, b) => a.localeCompare(b));
+  const bundleFilesRaw = files.filter((file) => isGsLiveBundleFile(file));
+  const bundleStatsWithNames = await Promise.all(
+    bundleFilesRaw.map(async (file) => ({
+      file,
+      info: await stat(join(dataDir, file)),
+    })),
+  );
+  bundleStatsWithNames.sort((a, b) =>
+    compareBundleFiles(
+      { file: a.file, mtimeMs: a.info.mtimeMs },
+      { file: b.file, mtimeMs: b.info.mtimeMs },
+    ),
+  );
+  const bundleFiles = bundleStatsWithNames.map((entry) => entry.file);
   const metadataFile = pickFirst(files, ['mt-meta.json', 'metadata.json']);
   const eventsFile = pickFirst(files, [
     'events-wide-118.json',
@@ -461,13 +526,11 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
 
   const betDropCounter = { count: 0 };
   const bundles: BundleFile[] = [];
-  for (const file of bundleFiles) {
+  for (const { file, info } of bundleStatsWithNames) {
     const path = join(dataDir, file);
-    const { info, payload } = await Promise.allKeyed({
-      info: stat(path),
-      payload: Bun.file(path).json() as Promise<unknown>,
-    });
+    const payload = (await Bun.file(path).json()) as unknown;
     if (!isRecord(payload)) throw new Error('Invalid collector bundle: ' + file);
+    assertGsLiveBundlePayload(file, payload);
     const agentRaw = normalizeManagerToolsSupplement({
       groupSettings: payload.groupSettings,
       partnerConfig: payload.partnerConfig,
@@ -504,7 +567,7 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
         vigs,
         blockedEndpoints,
       },
-      source: extractSource(payload.source),
+      source: extractSource(payload.source, payload),
     });
   }
 
@@ -753,7 +816,7 @@ export async function fingerprintInputFiles(dataDir: string): Promise<string> {
     .filter(
       (file) =>
         /^bets-.*\.json$/i.test(file) ||
-        BUNDLE_FILE_RE.test(file) ||
+        isGsLiveBundleFile(file) ||
         /^users-.*\.json$/i.test(file) ||
         /^summary-.*\.json$/i.test(file) ||
         /^price-snapshots-.*\.json$/i.test(file) ||

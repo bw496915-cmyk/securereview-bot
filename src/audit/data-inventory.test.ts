@@ -369,4 +369,31 @@ describe('data-inventory', () => {
       });
     });
   });
+
+  test('supports explicit ppmDir override and warns when runSummary.ppmDir drifts', async () => {
+    await withTempWorkspace(async (root) => {
+      const dataDir = join(root, 'data');
+      const customPpmDir = join(root, 'custom-ppm');
+      const otherPpmDir = join(root, 'other-ppm');
+      const reportsDir = join(root, 'reports', 'audit', 'latest');
+      await mkdir(join(dataDir, 'gslive'), { recursive: true });
+      await mkdir(customPpmDir, { recursive: true });
+      await mkdir(join(dataDir, 'fantasy402'), { recursive: true });
+      await mkdir(reportsDir, { recursive: true });
+      await writeFile(join(customPpmDir, 'gsbuilder-audit-bundle-2026-12-27.json'), '{}', 'utf8');
+
+      const report = await buildDataInventory({
+        rootDir: root,
+        dataDir,
+        ppmDir: customPpmDir,
+        reportsDir,
+        runSummary: { ppmDir: otherPpmDir },
+      });
+
+      const ppmRow = report.intake.find((r) => r.id === 'ppm');
+      expect(ppmRow?.path).toBe(customPpmDir);
+      expect(ppmRow?.fileCount).toBe(1);
+      expect(report.warnings.some((w) => w.includes('differs from last run ppmDir'))).toBe(true);
+    });
+  });
 });

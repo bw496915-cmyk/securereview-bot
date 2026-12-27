@@ -14,7 +14,7 @@ import {
 import type { PpmPlayerScoreRow, PpmReport } from './ppm.ts';
 import { isScorableTicket } from './scoring.ts';
 import { evaluateLocalBotSignals, type LocalBotDetectorBetRow } from './system-players.ts';
-import type { NormalizedTicket, PlayerScore, Severity } from './types.ts';
+import type { NormalizedTicket, PlayerScore, PlayerSeverity } from './types.ts';
 
 export type ThrottleStatus =
   'bot_flagged' | 'heavy_bot_delay' | 'elevated_delay' | 'unthrottled_sharp' | 'standard_5s';
@@ -26,7 +26,7 @@ export interface PlayerBetlogMetaRow {
   playerId: string;
   userId: string;
   agent: string;
-  severity: Severity | 'none' | 'watch';
+  severity: PlayerSeverity;
   ringClusterId: string;
   primaryProfile: string;
   profileKind: ProfileKind;
@@ -825,7 +825,7 @@ export function buildBetlogMetaReport(
 
   for (const acc of byPlayer.values()) {
     const score = scoreByPlayer.get(acc.playerId);
-    const severity: Severity | 'none' | 'watch' = score?.severity ?? 'none';
+    const severity: PlayerSeverity = score?.severity ?? 'none';
     const ringClusterId = ringByPlayer.get(acc.playerId) ?? '';
     const sortedProfiles = [...acc.profileCounts.entries()].sort((a, b) => b[1] - a[1]);
     const primaryProfile = sortedProfiles[0]?.[0] ?? 'UNASSIGNED';

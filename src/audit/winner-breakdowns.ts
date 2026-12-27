@@ -8,6 +8,7 @@ import {
   toFiniteNumber as num,
 } from '../core/coerce.ts';
 import { toCsv } from './csv.ts';
+import type { AuditDomainId } from './domains.ts';
 import type { Fantasy402Bundle, Fantasy402Report } from './fantasy402.ts';
 import { resolveMarketKind } from './market-registry.ts';
 import { round2 } from './math.ts';
@@ -38,7 +39,7 @@ export const WINNER_BREAKDOWN_DIMENSIONS: readonly WinnerBreakdownDimension[] = 
   'subSport_marketId',
 ];
 
-export const WINNER_DIMENSION_LABELS: Record<string, string> = {
+export const WINNER_DIMENSION_LABELS: Record<WinnerBreakdownDimension, string> = {
   domain: 'By Domain',
   channel: 'By Channel (writer / stage / primary player channel)',
   betType: 'By Bet Type',
@@ -51,8 +52,8 @@ export const WINNER_DIMENSION_LABELS: Record<string, string> = {
 };
 
 export type WinnerBreakdownRow = {
-  dimension: string;
-  domain: string;
+  dimension: WinnerBreakdownDimension;
+  domain: AuditDomainId;
   channel: string;
   betType: string;
   subSport: string;
@@ -105,7 +106,7 @@ export const WINNER_BREAKDOWN_COLUMNS: readonly (keyof WinnerBreakdownRow)[] = [
 ];
 
 export interface WinnerDomainCard {
-  domain: string;
+  domain: AuditDomainId;
   label: string;
   metricScope: string;
   settledBasis: string;
@@ -192,7 +193,7 @@ export interface WinnerBreakdownBuildInput {
 
 interface SliceSpec {
   dimension: WinnerBreakdownDimension;
-  domain: string;
+  domain: AuditDomainId;
   channel: string;
   betType: string;
   subSport: string;
@@ -421,7 +422,7 @@ function touchSingleBucket(
   map: Map<string, BucketAcc>,
   key: string,
   dimension: WinnerBreakdownDimension,
-  domain: string,
+  domain: AuditDomainId,
   channel: string,
   betType: string,
   subSport: string,
@@ -452,7 +453,7 @@ function touchCompositeBucket(
   map: Map<number, BucketAcc>,
   key: number,
   dimension: WinnerBreakdownDimension,
-  domain: string,
+  domain: AuditDomainId,
   channel: string,
   betType: string,
   subSport: string,

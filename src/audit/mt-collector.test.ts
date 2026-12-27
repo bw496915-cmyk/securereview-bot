@@ -147,7 +147,8 @@ describe('mt-collector', () => {
       nowIso: '2026-12-24T12:00:00.000Z',
     });
 
-    expect(bundle.flavor).toBe('gslive');
+    expect(bundle.domain).toBe('gslive');
+    expect(bundle.flavor).toBe('live');
     expect(bundle.metadata).toBeNull();
     expect(bundle.partnerConfig).toEqual([{ id: '222', name: 'Test Partner', allow: '1' }]);
     expect(bundle.groupSettings).toEqual([{ key: 'delay' }]);
@@ -182,6 +183,8 @@ describe('mt-collector', () => {
     expect(bundle.source).toEqual({
       collectorVersion: 'mt-collector-v1',
       domain: 'gslive',
+      flavor: 'live',
+      origin: 'https://plive.sportswidgets.pro',
       fromUnix: 1700000000,
       toUnix: 1700010000,
       partnerId: 222,
@@ -243,6 +246,10 @@ describe('mt-collector', () => {
         .map((b) => (typeof b.id === 'string' ? b.id : ''))
         .sort((a, b) => a.localeCompare(b)),
     ).toEqual(['B-100000', 'B-110000']);
+    expect(bundle.domain).toBe('gsbuilder');
+    expect(bundle.flavor).toBe('prematch');
+    expect(bundle.source.flavor).toBe('prematch');
+    expect(bundle.source.origin).toBe('https://ppm.sportswidgets.pro');
     expect(bundle.source.partnerId).toBe(118); // fallback when partnerConfig empty
     expect(bundle.reportErrors).toEqual({});
   });
@@ -472,14 +479,47 @@ describe('mt-collector', () => {
   test('saveManagerToolsBundle writes canonical atomic bundle filenames', async () => {
     const root = await mkdtemp(join(tmpdir(), 'mt-collector-save-'));
     try {
+      const liveBundle = {
+        domain: 'gslive' as const,
+        flavor: 'live' as const,
+        metadata: null,
+        events: null,
+        users: null,
+        summary: null,
+        openBets: null,
+        bettorReport: null,
+        eventsEv: null,
+        usersEv: null,
+        summaryEv: null,
+        vigsReport: null,
+        groupSettings: null,
+        partnerConfig: null,
+        reportPeriods: null,
+        betLogs: {},
+        eventLogs: {},
+        priceSnapshots: [],
+        reportErrors: {},
+        bets: [],
+        source: {
+          collectorVersion: 'mt-collector-v1' as const,
+          domain: 'gslive' as const,
+          flavor: 'live' as const,
+          origin: 'https://plive.sportswidgets.pro',
+          fromUnix: 1700000000,
+          toUnix: 1700003600,
+          partnerId: 118,
+          agentOnlyRbac: true as const,
+          collectedAt: '2026-12-24T15:04:05.000Z',
+        },
+      };
       const livePath = await saveManagerToolsBundle(
         join(root, 'gslive'),
         'gslive',
-        { flavor: 'gslive', bets: [] },
-        '2026-12-24T15:04:05.000Z',
+        liveBundle,
+        liveBundle.source.collectedAt,
       );
       expect(livePath).toMatch(/gslive-audit-bundle-20261224-150405\.json$/);
-      expect(await Bun.file(livePath).json()).toEqual({ flavor: 'gslive', bets: [] });
+      expect(await Bun.file(livePath).json()).toEqual(liveBundle);
       expect(await readdir(join(root, 'gslive'))).toEqual([
         'gslive-audit-bundle-20261224-150405.json',
       ]);
@@ -487,12 +527,13 @@ describe('mt-collector', () => {
       const builderPath = await saveManagerToolsBundle(
         join(root, 'ppm'),
         'gsbuilder',
-        { flavor: 'gsbuilder', bets: [{ id: 'B1' }] },
+        { domain: 'gsbuilder', flavor: 'prematch', bets: [{ id: 'B1' }] },
         '2026-12-24T01:02:03.000Z',
       );
       expect(builderPath).toMatch(/gsbuilder-audit-bundle-20261224-010203\.json$/);
       expect(await Bun.file(builderPath).json()).toEqual({
-        flavor: 'gsbuilder',
+        domain: 'gsbuilder',
+        flavor: 'prematch',
         bets: [{ id: 'B1' }],
       });
     } finally {

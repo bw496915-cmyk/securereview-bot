@@ -204,11 +204,11 @@ export interface DomainBranding {
   readonly rasterLogoSource?: 'icon-svg';
 }
 
-export interface ResolvedDomainBranding extends Omit<
+export interface ResolvedDomainBranding<Id extends string = string> extends Omit<
   DomainBranding,
   'text' | 'muted' | 'wordmark' | 'rasterLogoSource'
 > {
-  readonly domain: string;
+  readonly domain: Id;
   readonly emoji: string;
   readonly label: string;
   readonly shortLabel: string;
@@ -279,10 +279,12 @@ export interface AuditDomainViewSpec {
   readonly tab?: AuditDomainTab;
 }
 
+export type AuditDomainMetricFormat = 'count' | 'percent';
+
 export interface AuditDomainMetricSpec {
   readonly key: string;
   readonly label: string;
-  readonly format?: 'count' | 'percent';
+  readonly format?: AuditDomainMetricFormat;
 }
 
 export interface DomainMiniAppSpec {
@@ -314,10 +316,10 @@ export interface DomainRollupContext {
 }
 
 export interface DomainSnapshotContext {
-  readonly runSummary: Record<string, unknown>;
-  readonly ppmSummary: Record<string, unknown>;
-  readonly fantasy402Summary?: Record<string, unknown>;
-  readonly settlementSummary: Record<string, unknown>;
+  readonly runSummary: Readonly<Record<string, unknown>>;
+  readonly ppmSummary: Readonly<Record<string, unknown>>;
+  readonly fantasy402Summary?: Readonly<Record<string, unknown>>;
+  readonly settlementSummary: Readonly<Record<string, unknown>>;
   readonly linkageClusterCount: number;
   readonly ppmSharpCount: number;
   readonly ppmCoBetLinkCount: number;
@@ -333,15 +335,22 @@ export interface DomainCustomerActivity {
   readonly flags: string;
 }
 
+export type DomainCandidateSeverity = 'high' | 'medium' | 'low' | 'watch' | 'none';
+
+export function normalizeDomainSeverity(value: unknown): DomainCandidateSeverity {
+  if (typeof value !== 'string') return 'none';
+  const s = value.trim().toLowerCase();
+  if (s === 'high' || s === 'medium' || s === 'low' || s === 'watch') return s;
+  return 'none';
+}
+
 export interface DomainCustomerHooks {
   readonly presence: (row: CustomerAuditRow) => boolean;
-  readonly severity: (row: CustomerAuditRow) => string;
+  readonly severity: (row: CustomerAuditRow) => DomainCandidateSeverity;
   readonly activity: (row: CustomerAuditRow) => DomainCustomerActivity;
   readonly settledDataAvailable: boolean;
   readonly note: string;
 }
-
-export type DomainCandidateSeverity = 'high' | 'medium' | 'low' | 'watch' | 'none';
 
 /** Adapter-owned candidate evidence, mapped onto BrandCandidateRow by the report builder. */
 export interface DomainCandidateEvidence {
@@ -370,10 +379,13 @@ export interface DomainCandidateContext {
   readonly customerAuditReport?: CustomerAuditReport | null;
 }
 
-export interface DomainAdapter<Id extends string = string> {
+export interface DomainAdapter<
+  Id extends string = string,
+  TRollup extends DomainRollupMetrics = DomainRollupMetrics,
+> {
   readonly spec: AuditDomainSpec<Id>;
   readonly views: readonly AuditDomainViewSpec[];
-  readonly rollupKeys: readonly string[];
+  readonly rollupKeys: readonly (keyof TRollup & string)[];
   readonly bot: DomainBotSpec;
   readonly miniApp: DomainMiniAppSpec;
   readonly branding: DomainBranding;
@@ -382,11 +394,84 @@ export interface DomainAdapter<Id extends string = string> {
     context: DomainCandidateContext,
   ) => readonly DomainCandidateEvidence[];
   readonly playerUrl?: (playerId: string) => string;
-  readonly rollup: (context: DomainRollupContext) => DomainRollupMetrics;
-  readonly snapshotRollup: (context: DomainSnapshotContext) => DomainRollupMetrics;
+  readonly rollup: (context: DomainRollupContext) => TRollup;
+  readonly snapshotRollup: (context: DomainSnapshotContext) => TRollup;
 }
 
-export function recordNumber(record: Record<string, unknown>, key: string): number {
+export function recordNumber(record: Readonly<Record<string, unknown>>, key: string): number {
   const value = Number(record[key] ?? 0);
   return Number.isFinite(value) ? value : 0;
+}
+
+/** Builds a case-insensitive `*.json` bundle filename matcher from prefixes (longest-first). */
+export function buildPrefixBundleRegex(prefixes: readonly string[]): RegExp {
+  const clean = [...new Set(prefixes.filter(Boolean))].sort((a, b) => b.length - a.length);
+  if (clean.length === 0) return /$^/;
+  const escaped = clean.map((prefix) => prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return new RegExp('^(?:' + escaped.join('|') + ').*\\.json$', 'i');
+}
+
+function isValidCalendarStamp(
+  yyyy: string,
+  mm: string,
+  dd: string,
+  hh?: string,
+  mi?: string,
+  ss?: string,
+): boolean {
+  const y = Number(yyyy);
+  const m = Number(mm);
+  const d = Number(dd);
+  if (y < 1970 || y > 2199 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  if (hh !== undefined || mi !== undefined || ss !== undefined) {
+    const h = Number(hh ?? 0);
+    const n = Number(mi ?? 0);
+    const s = Number(ss ?? 0);
+    if (h < 0 || h > 23 || n < 0 || n > 59 || s < 0 || s > 59) return false;
+  }
+  return true;
+}
+
+/**
+ * Extracts a canonical sortable `YYYYMMDDTHHMMSS` timestamp key from either
+ * hyphenated ISO (`2026-12-24T01-02-03Z`, `2026-12-24`) or compact `mt-collector`
+ * (`20261224-010203`, `20261224`) bundle filenames. Returns `''` when absent.
+ */
+export function extractBundleTimestampOrderKey(fileName: string): string {
+  const isoMatch = fileName.match(
+    /(\d{4})-(\d{2})-(\d{2})(?:[T_ -](\d{2})[:-](\d{2})[:-](\d{2}))?/,
+  );
+  if (isoMatch) {
+    const [, yyyy, mm, dd, hh, mi, ss] = isoMatch;
+    if (yyyy && mm && dd && isValidCalendarStamp(yyyy, mm, dd, hh, mi, ss)) {
+      return `${yyyy}${mm}${dd}T${hh ?? '00'}${mi ?? '00'}${ss ?? '00'}`;
+    }
+  }
+  const compactMatch = fileName.match(
+    /(?<!\d)(\d{4})(\d{2})(\d{2})(?:[-T_](\d{2})(\d{2})(\d{2}))?(?!\d)/,
+  );
+  if (compactMatch) {
+    const [, yyyy, mm, dd, hh, mi, ss] = compactMatch;
+    if (yyyy && mm && dd && isValidCalendarStamp(yyyy, mm, dd, hh, mi, ss)) {
+      return `${yyyy}${mm}${dd}T${hh ?? '00'}${mi ?? '00'}${ss ?? '00'}`;
+    }
+  }
+  return '';
+}
+
+/**
+ * Deterministic chronological ordering for collector bundles across hyphenated ISO
+ * and compact `mt-collector` stamps, falling back to mtimeMs then filename.
+ */
+export function compareBundleFiles(
+  a: { readonly file: string; readonly mtimeMs?: number },
+  b: { readonly file: string; readonly mtimeMs?: number },
+): number {
+  const ka = extractBundleTimestampOrderKey(a.file);
+  const kb = extractBundleTimestampOrderKey(b.file);
+  if (ka && kb && ka !== kb) return ka.localeCompare(kb);
+  const ma = a.mtimeMs ?? 0;
+  const mb = b.mtimeMs ?? 0;
+  if (ma !== mb) return ma - mb;
+  return a.file.localeCompare(b.file);
 }

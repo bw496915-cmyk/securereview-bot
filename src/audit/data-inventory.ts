@@ -39,6 +39,10 @@ export interface DataInventoryOptions {
   readonly dataDir?: string;
   /** Explicit gsLive export directory (e.g. AUDIT_GSLIVE_DIR, legacy AUDIT_DATA_DIR, / runSummary.dataDir). Defaults to <dataDir>/gslive. */
   readonly gsLiveDir?: string;
+  /** Explicit gsBuilder/PPM export directory (e.g. AUDIT_PPM_DIR, legacy AUDIT_GSBUILDER_DIR, / runSummary.ppmDir). Defaults to <dataDir>/ppm. */
+  readonly ppmDir?: string;
+  /** Backward-compatible alias for `ppmDir`. */
+  readonly gsBuilderDir?: string;
   readonly reportsDir?: string;
   readonly nowMs?: number;
   readonly staleAfterSec?: number;
@@ -275,6 +279,7 @@ export async function buildDataInventory(
   const rootDir = resolve(options.rootDir ?? process.cwd());
   const dataDir = resolve(options.dataDir ?? join(rootDir, 'data'));
   const gsLiveDir = resolve(options.gsLiveDir ?? join(dataDir, 'gslive'));
+  const ppmDir = resolve(options.ppmDir ?? options.gsBuilderDir ?? join(dataDir, 'ppm'));
   const reportsDir = resolve(options.reportsDir ?? join(rootDir, 'reports', 'audit', 'latest'));
   const nowMs = options.nowMs ?? Date.now();
   const staleAfterSec =
@@ -296,7 +301,12 @@ export async function buildDataInventory(
           id: spec.id,
           label: spec.label,
           kind: 'intake',
-          path: spec.id === 'gslive' ? gsLiveDir : join(dataDir, spec.subDir),
+          path:
+            spec.id === 'gslive'
+              ? gsLiveDir
+              : spec.id === 'ppm'
+                ? ppmDir
+                : join(dataDir, spec.subDir),
           nowMs,
           staleAfterSec,
           maxDepth,
@@ -350,6 +360,15 @@ export async function buildDataInventory(
   if (runSummaryDataDir && runSummaryDataDir !== gsLiveDir) {
     warnings.push(
       `Inventory gsLive directory (${gsLiveDir}) differs from last run dataDir (${runSummaryDataDir}) — intake counts may not reflect the audited snapshot.`,
+    );
+  }
+  const runSummaryPpmDir =
+    summary && typeof summary.ppmDir === 'string' && summary.ppmDir.trim()
+      ? resolve(summary.ppmDir.trim())
+      : null;
+  if (runSummaryPpmDir && runSummaryPpmDir !== ppmDir) {
+    warnings.push(
+      `Inventory gsBuilder (PPM) directory (${ppmDir}) differs from last run ppmDir (${runSummaryPpmDir}) — intake counts may not reflect the audited snapshot.`,
     );
   }
   const fantasy402Row = intake.find((row) => row.id === 'fantasy402');
