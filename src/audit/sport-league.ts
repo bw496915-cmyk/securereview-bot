@@ -33,6 +33,56 @@ export const LEAGUE_TO_SPORT: Readonly<Record<string, string>> = {
   LPGA: 'GOLF',
 };
 
+export function canonicalSportOf(raw: string): string {
+  const u = raw.trim().toUpperCase();
+  if (!u) return 'UNKNOWN';
+  if (
+    u === 'TOP SOCCER' ||
+    u === 'FIFA WORLD CUP 2026' ||
+    u === "FIFA WOMEN'S WORLD CUP" ||
+    /^FIFA\b/.test(u) ||
+    u.includes('WORLD CUP')
+  ) {
+    return 'SOCCER';
+  }
+  if (u === 'ICE HOCKEY' || u === 'HOCKEY WORLD JUNIORS' || u === 'IIHF WORLD CHAMPIONSHIP') {
+    return 'HOCKEY';
+  }
+  if (u === 'GREY CUP' || u === 'CFL FOOTBALL' || /^SUPER BOWL\b/.test(u)) {
+    return 'FOOTBALL';
+  }
+  return u;
+}
+
+export function parseCompositeSports(raw: string): {
+  isComposite: boolean;
+  canonicalSport: string;
+  sports: string[];
+} {
+  const trimmed = raw.trim();
+  if (!trimmed) return { isComposite: false, canonicalSport: 'UNKNOWN', sports: [] };
+  const hasDelim = /[/,;&|]/.test(trimmed);
+  const parts = trimmed
+    .split(/[/,;&|]+/)
+    .map((segment) => segment.replace(/\s+\+\d+$/, '').trim())
+    .filter(Boolean)
+    .map(canonicalSportOf)
+    .filter((s) => s !== 'UNKNOWN');
+  const unique = [...new Set(parts)].sort((a, b) => a.localeCompare(b));
+  if (hasDelim || unique.length > 1) {
+    return {
+      isComposite: true,
+      canonicalSport: 'MULTI_SPORT',
+      sports: unique,
+    };
+  }
+  return {
+    isComposite: false,
+    canonicalSport: unique[0] ?? canonicalSportOf(trimmed),
+    sports: unique,
+  };
+}
+
 export function canonicalSportForLeague(league: string): string | null {
   const l = league.trim().toUpperCase();
   if (!l) return null;

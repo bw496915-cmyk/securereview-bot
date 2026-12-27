@@ -35,6 +35,7 @@ import {
   getFantasy402RemediationForRules,
 } from './fantasy402-manual.ts';
 import { round2 } from './math.ts';
+import { parseCompositeSports } from './sport-league.ts';
 
 type EnvLike = Record<string, string | undefined>;
 
@@ -58,6 +59,8 @@ export type Fantasy402WagerRow = {
   writer: string;
   legsCount: number;
   sport: string;
+  sports?: readonly string[];
+  rawSport?: string;
   summary: string;
   insertedAt: string;
   live: string;
@@ -519,6 +522,9 @@ function normalizeWager(
   const summary = firstDesc
     ? firstDesc + (legs.length > 1 ? ` (+${legs.length - 1} legs)` : '')
     : str(raw.shortDesc) || str(raw.wagerType);
+  const rawSport =
+    sports.slice(0, 3).join('/') + (sports.length > 3 ? ` +${sports.length - 3}` : '');
+  const parsedSport = parseCompositeSports(sports.join('/'));
   return {
     wagerNumber,
     playerId: customerId,
@@ -529,7 +535,9 @@ function normalizeWager(
     volume: round2(num(raw.volumeAmount) / divisor),
     writer: (str(raw.writer) || str(raw.ticketWriter) || 'unknown').toLowerCase(),
     legsCount: legs.length || num(raw.legsCount) || 1,
-    sport: sports.slice(0, 3).join('/') + (sports.length > 3 ? ` +${sports.length - 3}` : ''),
+    sport: parsedSport.canonicalSport === 'UNKNOWN' ? rawSport : parsedSport.canonicalSport,
+    ...(parsedSport.sports.length > 0 ? { sports: parsedSport.sports } : {}),
+    ...(parsedSport.isComposite ? { rawSport } : {}),
     summary: summary.slice(0, 110),
     insertedAt: str(raw.insertedAt),
     live: raw.live === true || raw.live === 'true' ? 'true' : 'false',

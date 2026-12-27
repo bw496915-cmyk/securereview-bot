@@ -21,6 +21,7 @@ import {
   canonicalMarketOf,
   canonicalPeriodOf,
   canonicalSportOf,
+  classifyPeriodGroup,
   decodeCachedProfileLegsEnvelope,
   encodeCachedProfileLegsEnvelope,
   extractCustomerProfilesHarvest,
@@ -884,5 +885,83 @@ describe('loadProfilingDataset live network guards', () => {
       });
       expect(multi.get(dim)).toEqual(single);
     }
+  });
+
+  test('normalizes periods/futures/matchups, preserves sportId/leagueId, aligns f402_* casing, and domain-scopes slice marketId', () => {
+    expect(canonicalPeriodOf('1st Period')).toBe('PERIOD_1');
+    expect(canonicalPeriodOf('2nd Set')).toBe('PERIOD_2');
+    expect(canonicalPeriodOf('3rd Inning')).toBe('PERIOD_3');
+    expect(canonicalPeriodOf('Regulation Time')).toBe('FULL_GAME');
+    expect(canonicalPeriodOf('Extra Time')).toBe('OT');
+    expect(canonicalPeriodOf('AFC')).toBe('FUTURES');
+    expect(classifyPeriodGroup('Championship')).toBe('FUTURES');
+    expect(canonicalPeriodOf('Player A vs Player B')).toBe('UNKNOWN');
+    expect(classifyPeriodGroup('Player A vs Player B')).toBe('UNKNOWN');
+    expect(canonicalSportOf('FIFA World Cup 2026')).toBe('SOCCER');
+    expect(canonicalSportOf('IIHF World Championship')).toBe('HOCKEY');
+    expect(canonicalSportOf('Super Bowl LX')).toBe('FOOTBALL');
+
+    const gsLegs = gsLiveTicketsToProfileLegs([
+      makeGsTicket({
+        ticketId: 'T-ID-1',
+        legs: [makeGsLeg({ betId: 'BL-ID-1', sportId: '2', leagueId: '10', marketId: '5' })],
+      }),
+    ]);
+    expect(gsLegs[0]?.sportId).toBe('2');
+    expect(gsLegs[0]?.leagueId).toBe('10');
+
+    const ppmMapped = ppmLegsToProfileLegs([
+      makePpmLeg({ id: 'PM-ID-1', sportId: '5', leagueId: '2201', marketId: '5', period: 'AFC' }),
+    ]);
+    expect(ppmMapped[0]?.sportId).toBe('5');
+    expect(ppmMapped[0]?.leagueId).toBe('2201');
+    expect(ppmMapped[0]?.canonicalPeriod).toBe('FUTURES');
+    expect(ppmMapped[0]?.periodGroup).toBe('FUTURES');
+
+    const f402Legs = f402BundleToProfileLegs({
+      liveWagers: {
+        wagers: [
+          {
+            wagerNumber: 'WF-1',
+            customerId: 'CUST1',
+            agentId: 'AG1',
+            writer: 'internet',
+            wagerType: 'S',
+            amountWagered: 5000,
+            insertedAt: '2026-12-27 12:00:00',
+            legs: [
+              { gameNumber: 'G1', sport: 'Basketball', period: '1st Half', pick: 'Home -2 -110' },
+            ],
+          },
+        ],
+      },
+    });
+    expect(f402Legs[0]?.marketKind).toBe('f402_s');
+    expect(f402Legs[0]?.canonicalMarket).toBe('f402_s');
+    expect(f402Legs[0]?.canonicalPeriod).toBe('1H');
+    expect(f402Legs[0]?.periodGroup).toBe('HALF');
+
+    const combinedLegs = [...gsLegs, ...ppmMapped, ...f402Legs];
+    const sliced = aggregateSlices(combinedLegs, new Map(), customerClvMaps([]), {
+      dimension: 'marketId',
+      minCount: 1,
+    });
+    expect(sliced.rows.map((r) => r.sliceKey).sort()).toEqual([
+      'fantasy402:S',
+      'gsbuilder:5',
+      'gslive:5',
+    ]);
+    const bareFiltered = aggregateSlices(combinedLegs, new Map(), customerClvMaps([]), {
+      dimension: 'marketId',
+      marketId: '5',
+      minCount: 1,
+    });
+    expect(bareFiltered.rows.map((r) => r.sliceKey).sort()).toEqual(['gsbuilder:5', 'gslive:5']);
+    const scopedFiltered = aggregateSlices(combinedLegs, new Map(), customerClvMaps([]), {
+      dimension: 'marketId',
+      marketId: 'gslive:5',
+      minCount: 1,
+    });
+    expect(scopedFiltered.rows.map((r) => r.sliceKey)).toEqual(['gslive:5']);
   });
 });

@@ -6,6 +6,10 @@ import { coerceText, isPlainRecord as isRecord } from '../core/coerce.ts';
 import { fetchManagerToolsJson, type ManagerToolsDomain } from '../mcp/manager-tools-session.ts';
 import { MANAGER_TOOLS_RBAC_ENDPOINTS } from './data-completeness.ts';
 import { GANCHROW_DOMAINS, type GanchrowFlavor } from './ganchrow-flavors.ts';
+import {
+  isRbacPermissionErrorMessage,
+  OPTIONAL_RBAC_REPORT_KEYS,
+} from './manager-tools-supplement.ts';
 
 export const AGENT_OK_ENDPOINT_IDS: readonly string[] = MANAGER_TOOLS_RBAC_ENDPOINTS.filter(
   (entry) => entry.access === 'agent-ok',
@@ -53,6 +57,7 @@ export interface ManagerToolsCollectOptions {
   maxBetChunks?: number;
   onProgress?: (message: string) => void;
   nowIso?: string;
+  metadataPermissions?: Readonly<Record<string, boolean>>;
 }
 
 export interface ManagerToolsCollectorSource {
@@ -87,6 +92,7 @@ export interface ManagerToolsCollectorBundle {
   eventLogs: Record<string, unknown[]>;
   priceSnapshots: unknown[];
   reportErrors: Record<string, string>;
+  rbacBlockedReports?: Record<string, string>;
   bets: Record<string, unknown>[];
   source: ManagerToolsCollectorSource;
 }
@@ -211,6 +217,7 @@ export async function collectManagerToolsDomain(
   };
 
   const reportErrors: Record<string, string> = {};
+  const rbacBlockedReports: Record<string, string> = {};
   let abortedReason: string | null = null;
   const tripAbort = (reason: string): void => {
     if (abortedReason === null) {
@@ -286,6 +293,16 @@ export async function collectManagerToolsDomain(
   let reportsOk = 0;
   await runPool(REPORT_SPECS, Math.min(logConcurrency, 3), async ({ key, kind }) => {
     if (abortedReason !== null) return;
+    const shortKind = kind.endsWith('-report') ? kind.slice(0, -'-report'.length) : kind;
+    if (
+      options.metadataPermissions?.[kind] === false ||
+      options.metadataPermissions?.[shortKind] === false ||
+      options.metadataPermissions?.[key] === false
+    ) {
+      rbacBlockedReports[key] = 'Denied by metadata.reports permission flag';
+      reportResults[key] = null;
+      return;
+    }
     const query = new URLSearchParams({
       kind,
       partnerId: String(partnerId),
@@ -301,7 +318,12 @@ export async function collectManagerToolsDomain(
       reportResults[key] = res.data;
       reportsOk += 1;
     } else if (!res.aborted) {
-      reportErrors[key] = res.error ?? `HTTP ${res.httpStatus ?? 'unknown'}`;
+      const errMsg = res.error ?? `HTTP ${res.httpStatus ?? 'unknown'}`;
+      if (OPTIONAL_RBAC_REPORT_KEYS.has(key) && isRbacPermissionErrorMessage(errMsg)) {
+        rbacBlockedReports[key] = errMsg;
+      } else {
+        reportErrors[key] = errMsg;
+      }
       reportResults[key] = null;
       checkFatal(res);
     }
@@ -478,6 +500,7 @@ export async function collectManagerToolsDomain(
     eventLogs,
     priceSnapshots: [],
     reportErrors,
+    ...(Object.keys(rbacBlockedReports).length > 0 ? { rbacBlockedReports } : {}),
     bets,
     source: {
       collectorVersion: 'mt-collector-v1',

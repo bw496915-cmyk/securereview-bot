@@ -24,6 +24,7 @@ export interface ManagerToolsRbacMatrix {
   };
   readonly endpoints: readonly ManagerToolsRbacEntry[];
   readonly doNotChaseOnAgent: readonly string[];
+  readonly observedDeniedOnSession?: readonly string[];
 }
 
 export const MANAGER_TOOLS_RBAC_ENDPOINTS: readonly ManagerToolsRbacEntry[] = [
@@ -227,6 +228,7 @@ export const MANAGER_TOOLS_RBAC_ENDPOINTS: readonly ManagerToolsRbacEntry[] = [
 
 export function buildManagerToolsRbacMatrix(
   canViewLineHistory: boolean | null,
+  observedDenied?: readonly string[],
 ): ManagerToolsRbacMatrix {
   const sessionScope: ManagerToolsRbacMatrix['sessionScope'] =
     canViewLineHistory === true ? 'staff' : canViewLineHistory === false ? 'agent-only' : 'unknown';
@@ -237,6 +239,9 @@ export function buildManagerToolsRbacMatrix(
     (e) => e.confidence === '403-agent-blocked',
   ).map((e) => e.id);
   const doNotChaseSet = new Set<string>([...agent403Ids, ...registryBlocked]);
+  const observedClean = [
+    ...new Set((observedDenied ?? []).map((entry) => entry.trim()).filter(Boolean)),
+  ].sort((a, b) => a.localeCompare(b));
   return {
     sessionScope,
     counts: {
@@ -247,6 +252,7 @@ export function buildManagerToolsRbacMatrix(
     },
     endpoints: MANAGER_TOOLS_RBAC_ENDPOINTS,
     doNotChaseOnAgent: [...doNotChaseSet],
+    ...(observedClean.length > 0 ? { observedDeniedOnSession: observedClean } : {}),
   };
 }
 
@@ -295,6 +301,8 @@ export interface DataCompletenessInput {
   readonly crossDomainSummary?: unknown;
   readonly customerAuditSummary?: unknown;
   readonly profilingSummary?: unknown;
+  readonly dictionarySummary?: unknown;
+  readonly metadataCoverage?: unknown;
   readonly nowIso?: string;
 }
 
@@ -338,10 +346,10 @@ const STATUS_WEIGHT: Record<CompletenessStatus, number> = {
 };
 
 /**
- * Computes a deterministic 8-check pipeline data completeness audit across the
+ * Computes a deterministic 9-check pipeline data completeness audit across the
  * Buckeye Platform Rollup, gsLive deep collector logs, CLV coverage,
- * reconciliation/settlement integrity, PPM 50-col enrichment, and Fantasy402
- * upstream feeds. Safe on partial or null inputs.
+ * reconciliation/settlement integrity, PPM 50-col enrichment, Fantasy402
+ * upstream feeds, and metadata dictionary health. Safe on partial or null inputs.
  */
 export function buildDataCompletenessAudit(
   input: DataCompletenessInput = {},
@@ -360,6 +368,12 @@ export function buildDataCompletenessAudit(
   const cross = asRec(input.crossDomainSummary);
   const custAudit = asRec(input.customerAuditSummary);
   const profiling = asRec(input.profilingSummary);
+  const metadataCovRaw = input.metadataCoverage ?? run.metadataCoverage ?? betlog.metadataCoverage;
+  const metadataCov = asRec(metadataCovRaw);
+  const hasMetadataCov = isPlainRecord(metadataCovRaw);
+  const dictSumRaw = input.dictionarySummary ?? run.dictionaryAuditSummary;
+  const dictSum = asRec(dictSumRaw);
+  const hasDictSum = isPlainRecord(dictSumRaw);
 
   const rollup = buildPlatformRollup(run);
   const gsLiveRollup = rollup.ganchrow.domains.find((d) => d.domainId === 'gslive');
@@ -448,7 +462,18 @@ export function buildDataCompletenessAudit(
   const systemPlayers =
     readOptionalNum(betlog, 'systemPlayersLoaded') ?? readNum(run, 'systemPlayersLoaded');
   const canViewLineHistory = readBool(betlog, 'canViewLineHistory');
-  const rbacMatrix = buildManagerToolsRbacMatrix(canViewLineHistory);
+  const rbacBlockedRunKeys = Object.keys(asRec(run.rbacBlockedReports));
+  const rbacBlockedBetlogKeys = Array.isArray(betlog.rbacBlockedReports)
+    ? betlog.rbacBlockedReports.filter((x): x is string => typeof x === 'string')
+    : [];
+  const metaDeniedReports = Array.isArray(metadataCov.deniedReports)
+    ? metadataCov.deniedReports.filter((x): x is string => typeof x === 'string')
+    : [];
+  const rbacMatrix = buildManagerToolsRbacMatrix(canViewLineHistory, [
+    ...metaDeniedReports,
+    ...rbacBlockedRunKeys,
+    ...rbacBlockedBetlogKeys,
+  ]);
   const agentOnlyNote =
     canViewLineHistory === false
       ? ' Agent-only session detected (canViewLineHistory=false): do not chase 403 endpoints (warehouseLines, botDelay, playerRatings, partnerRatingTranches, fixedOddsParlays, systemPlayers, freeBets, activityLog).'
@@ -535,6 +560,7 @@ export function buildDataCompletenessAudit(
 
   const reconStatus: CompletenessStatus =
     reconPassed === true ? 'ok' : totalMismatches > 0 || droppedBetRows > 0 ? 'critical' : 'warn';
+  const rbacBlockedCount = new Set([...rbacBlockedRunKeys, ...rbacBlockedBetlogKeys]).size;
   checks.push({
     id: 'reconciliation_gate',
     domain: 'gslive',
@@ -544,7 +570,8 @@ export function buildDataCompletenessAudit(
     observed:
       `passed=${reconPassed === true ? 'true' : 'false'}` +
       ` · mismatches=${fmtInt(totalMismatches)} (player=${fmtInt(playerMismatches)}, summary=${fmtInt(summaryMismatches)})` +
-      ` · droppedRows=${fmtInt(droppedBetRows)}`,
+      ` · droppedRows=${fmtInt(droppedBetRows)}` +
+      (rbacBlockedCount > 0 ? ` · rbacBlocked=${fmtInt(rbacBlockedCount)}` : ''),
     impact:
       reconStatus === 'ok'
         ? 'Raw ticket rollups reconcile cleanly with official users and summary reports.'
@@ -560,14 +587,21 @@ export function buildDataCompletenessAudit(
   const settlementLegs = readNum(run, 'settlementLegs');
   const settlementCovered = readNum(run, 'settlementCovered');
   const settlementCoverageRate = readNum(run, 'settlementCoverageRate');
+  const settlementDirectSettled = readOptionalNum(run, 'settlementDirectSettledLegs');
+  const settlementScoreVerifiable = readOptionalNum(run, 'settlementScoreVerifiableLegs');
+  const settlementScoreVerifiableRate = readOptionalNum(
+    run,
+    'settlementScoreVerifiableCoverageRate',
+  );
+  const effectiveSettleRate = settlementScoreVerifiableRate ?? settlementCoverageRate;
   const settlementMismatches = readNum(run, 'settlementMismatches');
   const regObserved = readNum(run, 'registryObservedMarkets');
   const regUnsupported = readNum(run, 'registryUnsupportedObservedMarkets');
 
   const settleStatus: CompletenessStatus =
-    settlementMismatches > 0 || (settlementLegs > 0 && settlementCoverageRate < 0.8)
+    settlementMismatches > 0 || (settlementLegs > 0 && effectiveSettleRate < 0.8)
       ? 'critical'
-      : settlementLegs > 0 && (settlementCoverageRate < 0.95 || regUnsupported > 0)
+      : settlementLegs > 0 && (effectiveSettleRate < 0.95 || regUnsupported > 0)
         ? 'warn'
         : 'ok';
   checks.push({
@@ -578,6 +612,12 @@ export function buildDataCompletenessAudit(
     status: settleStatus,
     observed:
       `covered=${fmtInt(settlementCovered)}/${fmtInt(settlementLegs)} (${fmtPct(settlementCoverageRate)})` +
+      (settlementScoreVerifiable !== null && settlementScoreVerifiableRate !== null
+        ? ` · scoreVerifiable=${fmtInt(settlementCovered)}/${fmtInt(settlementScoreVerifiable)} (${fmtPct(settlementScoreVerifiableRate)})`
+        : '') +
+      (settlementDirectSettled !== null
+        ? ` · directSettled=${fmtInt(settlementDirectSettled)}`
+        : '') +
       ` · mismatches=${fmtInt(settlementMismatches)}` +
       ` · unsupportedMarkets=${fmtInt(regUnsupported)}/${fmtInt(regObserved)}`,
     impact:
@@ -746,6 +786,76 @@ export function buildDataCompletenessAudit(
         ]
           .filter(Boolean)
           .join(' '),
+  });
+
+  // 9. Metadata dictionary & taxonomy health
+  const dictByStatus = asRec(dictSum.byStatus);
+  const dictTotal = readOptionalNum(dictSum, 'totalRows');
+  const dictCanonical = readOptionalNum(dictSum, 'canonical') ?? readNum(dictByStatus, 'canonical');
+  const dictMisdefined =
+    readOptionalNum(dictSum, 'misdefined') ?? readNum(dictByStatus, 'misdefined');
+  const dictConflict = readOptionalNum(dictSum, 'conflict') ?? readNum(dictByStatus, 'conflict');
+  const dictMissing = readOptionalNum(dictSum, 'missing') ?? readNum(dictByStatus, 'missing');
+  const dictUnsupported =
+    readOptionalNum(dictSum, 'unsupported') ?? readNum(dictByStatus, 'unsupported');
+  const metaLoaded = readBool(metadataCov, 'loaded') === true;
+
+  let metaDictStatus: CompletenessStatus = 'info';
+  let metaDictObserved = 'metadata=not_attached · dictionary=not_attached';
+  let metaDictImpact =
+    'Metadata dictionary coverage and taxonomy audit summary were not attached to this completeness check.';
+  let metaDictRemediation =
+    'Pass metadataCoverage and dictionarySummary (from summarizeReportingMetadata() and buildDictionaryAudit()) into buildDataCompletenessAudit().';
+
+  if (hasMetadataCov || hasDictSum) {
+    const parts: string[] = [];
+    if (hasMetadataCov) {
+      parts.push(
+        metaLoaded
+          ? `templates=${fmtInt(readNum(metadataCov, 'marketTemplatesCount'))}` +
+              ` · sports=${fmtInt(readNum(metadataCov, 'sportsCount'))}+${fmtInt(readNum(metadataCov, 'syntheticSportsCount'))}` +
+              ` · leagues=${fmtInt(readNum(metadataCov, 'leaguesCount'))}` +
+              ` · statIds=${fmtInt(readNum(metadataCov, 'statIdsCount'))}` +
+              ` · countries=${fmtInt(readNum(metadataCov, 'countriesCount'))}`
+          : 'metadata=not_loaded',
+      );
+    }
+    if (hasDictSum) {
+      parts.push(
+        `dict=${fmtInt(dictCanonical)}/${fmtInt(dictTotal ?? 0)} canonical` +
+          ` (misdefined=${fmtInt(dictMisdefined)}, conflict=${fmtInt(dictConflict)}, missing=${fmtInt(dictMissing)}, unsupported=${fmtInt(dictUnsupported)})`,
+      );
+    }
+    metaDictObserved = parts.join(' · ');
+
+    if (hasMetadataCov && !metaLoaded) {
+      metaDictStatus = 'warn';
+      metaDictImpact =
+        'Manager Tools metadata dictionary is missing; market names, statIds, league/sport IDs, and RBAC permission flags fall back to defaults.';
+      metaDictRemediation =
+        'Include mt-meta.json (or bundle metadata from the browser collector) in the gsLive intake directory.';
+    } else if (hasDictSum && (dictMisdefined > 0 || dictConflict > 0)) {
+      metaDictStatus = 'warn';
+      metaDictImpact = `Taxonomy audit flagged ${fmtInt(dictMisdefined)} misdefined and ${fmtInt(dictConflict)} conflicting dictionary row(s) across domains.`;
+      metaDictRemediation =
+        'Inspect dictionary_audit.json / dictionary_audit.csv to resolve misdefined periods/scopes and conflicting league or market labels.';
+    } else {
+      metaDictStatus = 'ok';
+      metaDictImpact =
+        'Metadata dictionaries are loaded and taxonomy audit reports zero misdefined or conflicting entries.';
+      metaDictRemediation = 'None required.';
+    }
+  }
+
+  checks.push({
+    id: 'metadata_dictionary_health',
+    domain: 'all',
+    category: 'integrity',
+    label: 'Metadata dictionary & taxonomy health',
+    status: metaDictStatus,
+    observed: metaDictObserved,
+    impact: metaDictImpact,
+    remediation: metaDictRemediation,
   });
 
   const counts: DataCompletenessCounts = {

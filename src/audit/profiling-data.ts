@@ -10,7 +10,10 @@ import { resolveMarketKind } from './market-registry.ts';
 import { baseStemOf, round, round2 } from './math.ts';
 export { baseStemOf };
 import { americanToDecimal, isGsBuilderBundleFile, type PpmLeg } from './ppm.ts';
+import { canonicalSportOf } from './sport-league.ts';
 import type { MarketTemplate, NormalizedTicket } from './types.ts';
+
+export { canonicalSportOf };
 
 export type ProfileDomain = AuditDomainId;
 export type LegOutcome = 'win' | 'loss' | 'push' | 'void' | 'cashout' | 'pending' | 'other';
@@ -35,7 +38,9 @@ export interface ProfileLeg {
   legId: string;
   eventId: string;
   sport: string;
+  sportId?: string;
   subSport: string;
+  leagueId?: string;
   marketId: string;
   marketKind: string;
   marketLabel: string;
@@ -111,32 +116,73 @@ export interface HarvestProfile {
   flags: string[];
 }
 
-export function canonicalSportOf(raw: string): string {
-  const u = raw.trim().toUpperCase();
-  if (!u) return 'UNKNOWN';
-  if (u === 'TOP SOCCER') return 'SOCCER';
-  if (u === 'ICE HOCKEY') return 'HOCKEY';
-  return u;
-}
+const FUTURES_PERIOD_RE =
+  /^(AFC|NFC|CHAMPIONSHIP|FUTURES|FUTURE|SEASON|OUTRIGHT|TOURNAMENT|SERIES|CONFERENCE|DIVISION)$/;
+
+const MATCHUP_TITLE_PERIOD_RE = /\bVS\.?\b|\s@\s/i;
+
+const WORD_NUM_TO_DIGIT: Readonly<Record<string, string>> = {
+  FIRST: '1',
+  SECOND: '2',
+  THIRD: '3',
+  FOURTH: '4',
+};
 
 export function canonicalPeriodOf(raw: string, periodGroup = ''): string {
-  const p = raw.trim().toUpperCase();
+  const trimmed = raw.trim();
+  const p = trimmed.toUpperCase();
   const pg = periodGroup.trim().toUpperCase();
-  if (p === 'M' || p === 'GAME' || p === 'FULL GAME' || p === 'MATCH' || p.startsWith('MATCH (')) {
+  if (p && MATCHUP_TITLE_PERIOD_RE.test(trimmed)) return 'UNKNOWN';
+  if (
+    p === 'M' ||
+    p === 'GAME' ||
+    p === 'FULL GAME' ||
+    p === 'MATCH' ||
+    p.startsWith('MATCH (') ||
+    p === 'REGULATION' ||
+    p === 'REGULATION TIME' ||
+    p === '90 MINUTES'
+  ) {
     return 'FULL_GAME';
   }
-  if (p === 'H1' || p === '1ST HALF') return '1H';
-  if (p === 'H2' || p === '2ND HALF') return '2H';
-  if (p === 'Q1' || p === '1ST QUARTER') return 'Q1';
-  if (p === 'Q2' || p === '2ND QUARTER') return 'Q2';
-  if (p === 'Q3' || p === '3RD QUARTER') return 'Q3';
-  if (p === 'Q4' || p === '4TH QUARTER') return 'Q4';
-  if (p === 'OT' || p === 'OVERTIME') return 'OT';
+  if (p === 'H1' || p === '1ST HALF' || p === 'FIRST HALF') return '1H';
+  if (p === 'H2' || p === '2ND HALF' || p === 'SECOND HALF') return '2H';
+  if (p === 'HT' || p === 'HALFTIME' || p === 'HALF TIME') return 'HALF_OTHER';
+  if (p === 'Q1' || p === '1ST QUARTER' || p === 'FIRST QUARTER') return 'Q1';
+  if (p === 'Q2' || p === '2ND QUARTER' || p === 'SECOND QUARTER') return 'Q2';
+  if (p === 'Q3' || p === '3RD QUARTER' || p === 'THIRD QUARTER') return 'Q3';
+  if (p === 'Q4' || p === '4TH QUARTER' || p === 'FOURTH QUARTER') return 'Q4';
+  if (p === 'OT' || p === 'OVERTIME' || p === 'EXTRA TIME') return 'OT';
   if (/^S\d+$/.test(p)) return 'PERIOD_' + p.slice(1);
+  const ordinalUnit = /^(\d+)(?:ST|ND|RD|TH)\s+(?:PERIOD|SET|INNING|MAP|FRAME|ROUND)$/.exec(p);
+  if (ordinalUnit) return 'PERIOD_' + ordinalUnit[1];
+  const wordUnit = /^(FIRST|SECOND|THIRD|FOURTH)\s+(?:PERIOD|SET|INNING|MAP|FRAME|ROUND)$/.exec(p);
+  if (wordUnit) return 'PERIOD_' + (WORD_NUM_TO_DIGIT[wordUnit[1]!] ?? wordUnit[1]!);
+  if (FUTURES_PERIOD_RE.test(p)) return 'FUTURES';
   if (pg === 'GAME') return 'FULL_GAME';
   if (pg === 'HALF') return 'HALF_OTHER';
   if (pg === 'PERIOD') return 'PERIOD_OTHER';
+  if (pg === 'FUTURES') return 'FUTURES';
   return p || 'UNKNOWN';
+}
+
+export function classifyPeriodGroup(
+  raw: string,
+  canonicalPeriod?: string,
+): 'GAME' | 'HALF' | 'PERIOD' | 'FUTURES' | 'UNKNOWN' {
+  const cp = canonicalPeriod ?? canonicalPeriodOf(raw);
+  if (cp === 'FULL_GAME') return 'GAME';
+  if (cp === '1H' || cp === '2H' || cp === 'HALF_OTHER') return 'HALF';
+  if (cp === 'FUTURES') return 'FUTURES';
+  if (cp === 'UNKNOWN') return 'UNKNOWN';
+  if (cp === 'OT' || /^Q[1-4]$/.test(cp) || /^PERIOD_\d+$/.test(cp) || cp === 'PERIOD_OTHER') {
+    return 'PERIOD';
+  }
+  const lower = raw.trim().toLowerCase();
+  if (!lower || MATCHUP_TITLE_PERIOD_RE.test(raw)) return 'UNKNOWN';
+  if (lower.includes('half')) return 'HALF';
+  if (lower === 'game' || lower.startsWith('match')) return 'GAME';
+  return 'PERIOD';
 }
 
 export function canonicalMarketOf(marketKind: string): string {
@@ -205,7 +251,9 @@ export function gsLiveTicketsToProfileLegs(tickets: readonly NormalizedTicket[])
         legId: leg.betId,
         eventId: leg.eventId || t.ticketId,
         sport: canonicalSportOf(leg.sportName || leg.sportGroup),
+        ...(leg.sportId ? { sportId: leg.sportId } : {}),
         subSport: (leg.leagueName || '').trim().toUpperCase() || leg.sportGroup,
+        ...(leg.leagueId ? { leagueId: leg.leagueId } : {}),
         marketId: leg.marketId,
         marketKind: leg.marketKind,
         marketLabel: leg.marketName || leg.marketKind,
@@ -280,6 +328,7 @@ export function ppmLegsToProfileLegs(
       leg.gradeTime !== null && leg.betTime !== null && leg.gradeTime >= leg.betTime
         ? leg.gradeTime - leg.betTime
         : null;
+    const ppmCanonicalPeriod = canonicalPeriodOf(leg.period, leg.period === 'Game' ? 'GAME' : '');
     out.push({
       domain: 'gsbuilder',
       playerId: leg.playerId,
@@ -290,19 +339,16 @@ export function ppmLegsToProfileLegs(
       legId: leg.id,
       eventId: leg.eventId,
       sport: canonicalSportOf(leg.sport),
+      ...(leg.sportId ? { sportId: leg.sportId } : {}),
       subSport: (leg.league || '').trim().toUpperCase() || canonicalSportOf(leg.sport),
+      ...(leg.leagueId ? { leagueId: leg.leagueId } : {}),
       marketId: leg.marketId,
       marketKind,
       marketLabel: leg.market || marketKind,
       canonicalMarket: canonicalMarketOf(marketKind),
       period: leg.period,
-      canonicalPeriod: canonicalPeriodOf(leg.period, leg.period === 'Game' ? 'GAME' : ''),
-      periodGroup:
-        leg.period === 'Game' || leg.period.startsWith('Match')
-          ? 'GAME'
-          : leg.period.toLowerCase().includes('half')
-            ? 'HALF'
-            : 'PERIOD',
+      canonicalPeriod: ppmCanonicalPeriod,
+      periodGroup: classifyPeriodGroup(leg.period, ppmCanonicalPeriod),
       odds: round(odds, 3),
       openingOdds: 0,
       outcome,
@@ -363,6 +409,8 @@ export function f402BundleToProfileLegs(bundle: unknown): ProfileLeg[] {
       const l = legsArr[i]!;
       const period = str(l.period).trim();
       const pickText = str(l.pick) || str(l.raw);
+      const f402CanonicalPeriod = canonicalPeriodOf(period, period === 'Game' ? 'GAME' : '');
+      const f402MarketKey = 'f402_' + betType.toLowerCase();
       out.push({
         domain: 'fantasy402',
         playerId,
@@ -375,17 +423,12 @@ export function f402BundleToProfileLegs(bundle: unknown): ProfileLeg[] {
         sport: canonicalSportOf(str(l.sport)),
         subSport: '',
         marketId: betType,
-        marketKind: 'f402_' + betType.toLowerCase(),
+        marketKind: f402MarketKey,
         marketLabel: `F402 wagerType ${betType}`,
-        canonicalMarket: 'F402_' + betType.toUpperCase(),
+        canonicalMarket: f402MarketKey,
         period,
-        canonicalPeriod: canonicalPeriodOf(period, period === 'Game' ? 'GAME' : ''),
-        periodGroup:
-          period === 'Game' || period.startsWith('Match')
-            ? 'GAME'
-            : period.toLowerCase().includes('half')
-              ? 'HALF'
-              : 'PERIOD',
+        canonicalPeriod: f402CanonicalPeriod,
+        periodGroup: classifyPeriodGroup(period, f402CanonicalPeriod),
         odds: round(f402OddsFromText(str(l.pick) || pickText), 3),
         openingOdds: 0,
         outcome: 'pending',
@@ -647,6 +690,8 @@ const PROFILE_LEG_KEYS: ReadonlyArray<keyof ProfileLeg> = [
   'timestamp',
 ];
 
+const OPTIONAL_PROFILE_LEG_KEYS: ReadonlyArray<'sportId' | 'leagueId'> = ['sportId', 'leagueId'];
+
 export function encodeCachedProfileLegsEnvelope(
   envelope: CachedLegsEnvelope,
 ): CachedLegsEnvelopeV2 {
@@ -659,6 +704,11 @@ export function encodeCachedProfileLegsEnvelope(
     const leg = envelope.legs[i]!;
     for (const key of PROFILE_LEG_KEYS) {
       cols[key]![i] = leg[key];
+    }
+  }
+  for (const key of OPTIONAL_PROFILE_LEG_KEYS) {
+    if (envelope.legs.some((leg) => leg[key] !== undefined)) {
+      cols[key] = envelope.legs.map((leg) => leg[key] ?? '');
     }
   }
   const out: CachedLegsEnvelopeV2 = {
@@ -722,7 +772,13 @@ export function decodeCachedProfileLegsEnvelope(parsed: unknown): CachedLegsEnve
     const cLegId = cols.legId as ProfileLeg['legId'][];
     const cEventId = cols.eventId as ProfileLeg['eventId'][];
     const cSport = cols.sport as ProfileLeg['sport'][];
+    const cSportId = Array.isArray(cols.sportId)
+      ? (cols.sportId as Array<string | undefined>)
+      : null;
     const cSubSport = cols.subSport as ProfileLeg['subSport'][];
+    const cLeagueId = Array.isArray(cols.leagueId)
+      ? (cols.leagueId as Array<string | undefined>)
+      : null;
     const cMarketId = cols.marketId as ProfileLeg['marketId'][];
     const cMarketKind = cols.marketKind as ProfileLeg['marketKind'][];
     const cMarketLabel = cols.marketLabel as ProfileLeg['marketLabel'][];
@@ -750,6 +806,8 @@ export function decodeCachedProfileLegsEnvelope(parsed: unknown): CachedLegsEnve
     const cIpAddress = cols.ipAddress as ProfileLeg['ipAddress'][];
     const cTimestamp = cols.timestamp as ProfileLeg['timestamp'][];
     for (let i = 0; i < count; i += 1) {
+      const sportIdVal = cSportId?.[i];
+      const leagueIdVal = cLeagueId?.[i];
       legs.push({
         domain: cDomain[i]!,
         playerId: cPlayerId[i]!,
@@ -760,7 +818,9 @@ export function decodeCachedProfileLegsEnvelope(parsed: unknown): CachedLegsEnve
         legId: cLegId[i]!,
         eventId: cEventId[i]!,
         sport: cSport[i]!,
+        ...(sportIdVal ? { sportId: sportIdVal } : {}),
         subSport: cSubSport[i]!,
+        ...(leagueIdVal ? { leagueId: leagueIdVal } : {}),
         marketId: cMarketId[i]!,
         marketKind: cMarketKind[i]!,
         marketLabel: cMarketLabel[i]!,

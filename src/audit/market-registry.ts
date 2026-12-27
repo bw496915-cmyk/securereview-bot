@@ -6,6 +6,8 @@ export interface MarketRuleDefinition {
   supported: boolean;
   requires: string;
   notes: string;
+  statId?: string;
+  statName?: string;
 }
 
 export interface MarketRegistryRow extends MarketRuleDefinition {
@@ -221,6 +223,20 @@ const SPECIFIC_RULES: Record<string, MarketRuleDefinition> = {
     requires: 'score',
     notes: 'Yes/no draw market.',
   },
+  '150': {
+    ruleKey: 'team_1_win_no_bet',
+    ruleFamily: 'moneyline',
+    supported: true,
+    requires: 'score',
+    notes: 'Team 1 win refunds stake; resolves Team 2 vs Draw.',
+  },
+  '151': {
+    ruleKey: 'team_2_win_no_bet',
+    ruleFamily: 'moneyline',
+    supported: true,
+    requires: 'score',
+    notes: 'Team 2 win refunds stake; resolves Team 1 vs Draw.',
+  },
   '196': {
     ruleKey: 'highest_scoring_period',
     ruleFamily: 'period_market',
@@ -228,12 +244,40 @@ const SPECIFIC_RULES: Record<string, MarketRuleDefinition> = {
     requires: 'period_scores',
     notes: 'Highest scoring period / multiple periods the same.',
   },
+  '329': {
+    ruleKey: 'three_way_and_btts',
+    ruleFamily: 'score_combo',
+    supported: true,
+    requires: 'score',
+    notes: 'Combined 1X2 result and both teams to score from descriptor.',
+  },
+  '371': {
+    ruleKey: 'team_1_score_both_halves',
+    ruleFamily: 'score_combo',
+    supported: true,
+    requires: 'period_scores',
+    notes: 'Team 1 scores in both halves (requires segment scores).',
+  },
+  '372': {
+    ruleKey: 'team_2_score_both_halves',
+    ruleFamily: 'score_combo',
+    supported: true,
+    requires: 'period_scores',
+    notes: 'Team 2 scores in both halves (requires segment scores).',
+  },
   '448': {
     ruleKey: 'total_point_bands',
     ruleFamily: 'score_band',
     supported: true,
     requires: 'score',
     notes: 'Total points within the descriptor band.',
+  },
+  '534': {
+    ruleKey: 'most_periods_won',
+    ruleFamily: 'period_market',
+    supported: true,
+    requires: 'period_scores',
+    notes: 'Team winning the most segments (1=team1, 2=team2, 3=tie).',
   },
 };
 
@@ -251,9 +295,21 @@ function flagList(template: MarketTemplate): string[] {
 export function resolveMarketRule(
   marketId: string,
   template: MarketTemplate | undefined,
+  statDef?: { id?: number | string; name?: string },
 ): MarketRuleDefinition {
+  const statName = (statDef?.name ?? template?.statistic ?? '').trim();
+  const statId =
+    statDef?.id !== undefined && String(statDef.id).trim() !== ''
+      ? String(statDef.id).trim()
+      : undefined;
+  const attachStat = (rule: MarketRuleDefinition): MarketRuleDefinition => ({
+    ...rule,
+    ...(statId ? { statId } : {}),
+    ...(statName ? { statName } : {}),
+  });
+
   const specific = SPECIFIC_RULES[marketId];
-  if (specific) return specific;
+  if (specific) return attachStat(specific);
 
   const behavior =
     template?.behavior === null || template?.behavior === undefined
@@ -262,13 +318,13 @@ export function resolveMarketRule(
   const category = String(template?.category ?? '');
   const isPlayerProp = template?.isPlayerProp === true || behavior === '74' || behavior === '87';
   if (isPlayerProp) {
-    return {
+    return attachStat({
       ruleKey: 'player_prop_total',
       ruleFamily: 'player_prop',
       supported: false,
       requires: 'player_stat_feed',
       notes: 'Requires per-player statistics; eventResult only provides a settled flag.',
-    };
+    });
   }
 
   const playerMarketBehaviors = new Set([
@@ -283,18 +339,46 @@ export function resolveMarketRule(
     '144',
     '145',
     '153',
-    '163',
-    '164',
     '277',
   ]);
   if (playerMarketBehaviors.has(behavior)) {
-    return {
+    return attachStat({
       ruleKey: 'player_or_team_component_prop',
       ruleFamily: 'player_prop',
       supported: false,
       requires: 'player_or_team_stat_feed',
       notes: 'Player/team component prop; requires detailed participant statistics.',
-    };
+    });
+  }
+
+  if (statName) {
+    const slug = statName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+    const ruleFamily =
+      behavior === '5' || template?.isTotal === true
+        ? 'total'
+        : behavior === '6' || template?.isSpread === true
+          ? 'spread'
+          : behavior === '7' || behavior === '8'
+            ? 'team_total'
+            : behavior === '9'
+              ? 'parity'
+              : behavior === '1' ||
+                  behavior === '2' ||
+                  behavior === '3' ||
+                  behavior === '4' ||
+                  template?.isMoneyLine === true
+                ? 'moneyline'
+                : 'event_prop';
+    return attachStat({
+      ruleKey: `stat_feed_${ruleFamily}`,
+      ruleFamily,
+      supported: false,
+      requires: `stat_feed:${slug || 'unknown'}`,
+      notes: `Requires upstream ${statName} stat feed; Manager Tools eventResult reports "Settled directly".`,
+    });
   }
 
   if (behavior === '5' || template?.isTotal === true) {
@@ -535,13 +619,14 @@ export function resolveMarketKind(
 export function buildMarketRegistry(
   templates: Record<string, MarketTemplate>,
   observedByMarket: Record<string, ObservedMarket>,
+  statIds?: Readonly<Record<string, { id?: number | string; name?: string }>>,
 ): { rows: MarketRegistryRow[]; summary: MarketRegistrySummary } {
   const rows: MarketRegistryRow[] = [];
   const seen = new Set<string>();
 
   for (const [marketId, template] of Object.entries(templates)) {
     seen.add(marketId);
-    const rule = resolveMarketRule(marketId, template);
+    const rule = resolveMarketRule(marketId, template, statIds?.[marketId]);
     const observed = observedByMarket[marketId] ?? {
       legs: 0,
       covered: 0,
@@ -571,7 +656,7 @@ export function buildMarketRegistry(
 
   for (const [marketId, observed] of Object.entries(observedByMarket)) {
     if (seen.has(marketId)) continue;
-    const rule = resolveMarketRule(marketId, undefined);
+    const rule = resolveMarketRule(marketId, undefined, statIds?.[marketId]);
     rows.push({
       marketId,
       description: 'UNKNOWN_TEMPLATE',

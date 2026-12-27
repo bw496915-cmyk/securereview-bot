@@ -1,6 +1,7 @@
 import { isPlainRecord, toFiniteNumber } from '../core/coerce.ts';
 import type { Brand } from './branded.ts';
 import type { PriceSnapshotRow } from './clv.ts';
+import type { MetadataCoverageSummary, ReportingMetadata } from './types.ts';
 
 export type GSLiveSportId = Brand<number, 'GSLiveSportId'>;
 export type GSLiveLeagueId = Brand<number, 'GSLiveLeagueId'>;
@@ -95,6 +96,109 @@ export interface ManagerToolsErrorEnvelope {
 }
 
 const FORBIDDEN_RE = /not permitted|not available for agent|forbidden|unauthorized/i;
+
+export const OPTIONAL_RBAC_REPORT_KEYS: ReadonlySet<string> = new Set([
+  'usersEv',
+  'eventsEv',
+  'summaryEv',
+  'bettorReport',
+  'vigsReport',
+  'vigs',
+  'activityLog',
+  'systemPlayers',
+  'warehouseLines',
+  'botDelay',
+  'playerRatings',
+  'partnerRatingTranches',
+  'fixedOddsParlays',
+  'freeBets',
+]);
+
+export function isRbacPermissionErrorMessage(message: string): boolean {
+  return FORBIDDEN_RE.test(message) || /\bHTTP\s*403\b/i.test(message);
+}
+
+export function splitRbacReportErrors(errors: Readonly<Record<string, string>>): {
+  reportErrors: Record<string, string>;
+  rbacBlockedReports: Record<string, string>;
+} {
+  const reportErrors: Record<string, string> = {};
+  const rbacBlockedReports: Record<string, string> = {};
+  for (const [key, msg] of Object.entries(errors)) {
+    if (OPTIONAL_RBAC_REPORT_KEYS.has(key) && isRbacPermissionErrorMessage(msg)) {
+      rbacBlockedReports[key] = msg;
+    } else {
+      reportErrors[key] = msg;
+    }
+  }
+  return { reportErrors, rbacBlockedReports };
+}
+
+export function summarizeReportingMetadata(
+  metadata: ReportingMetadata | null | undefined,
+  sourceFile = 'none',
+): MetadataCoverageSummary {
+  const sportsCount = Object.keys(metadata?.eventsMetadata?.sports ?? {}).length;
+  const syntheticSportsCount = Object.keys(metadata?.eventsMetadata?.syntheticSports ?? {}).length;
+  const leaguesCount = Object.keys(metadata?.eventsMetadata?.leagues ?? {}).length;
+  const countriesCount = Object.keys(metadata?.eventsMetadata?.countries ?? {}).length;
+  const leagueDeclarationsCount = Array.isArray(metadata?.leagueDeclarations)
+    ? metadata.leagueDeclarations.length
+    : 0;
+  const marketTemplatesCount = Object.keys(metadata?.marketTemplatesById ?? {}).length;
+  const statIdsCount = Object.keys(metadata?.statIds ?? {}).length;
+  const marketCategoriesCount = Object.keys(metadata?.marketIdsByCategory ?? {}).length;
+  const leagueMarketOverridesCount = Object.keys(metadata?.leagueMarkets?.markets ?? {}).length;
+  const sportMarketOverridesCount = Object.keys(
+    metadata?.sportOverrideMarkets?.markets ?? {},
+  ).length;
+  const sportPeriodsCount = Object.keys(metadata?.sportPeriods?.periods ?? {}).length;
+
+  const permittedSet = new Set<string>();
+  const deniedSet = new Set<string>();
+  const collectFlags = (flags: Record<string, boolean> | undefined): void => {
+    for (const [name, allowed] of Object.entries(flags ?? {})) {
+      if (allowed === true) permittedSet.add(name);
+      else if (allowed === false) deniedSet.add(name);
+    }
+  };
+  collectFlags(metadata?.reports);
+  collectFlags(metadata?.permissions?.reports);
+  for (const name of deniedSet) permittedSet.delete(name);
+
+  const loaded =
+    sportsCount > 0 ||
+    syntheticSportsCount > 0 ||
+    leaguesCount > 0 ||
+    countriesCount > 0 ||
+    leagueDeclarationsCount > 0 ||
+    marketTemplatesCount > 0 ||
+    statIdsCount > 0 ||
+    marketCategoriesCount > 0 ||
+    leagueMarketOverridesCount > 0 ||
+    sportMarketOverridesCount > 0 ||
+    sportPeriodsCount > 0 ||
+    permittedSet.size > 0 ||
+    deniedSet.size > 0;
+
+  return {
+    loaded,
+    sourceFile,
+    sportsCount,
+    syntheticSportsCount,
+    leaguesCount,
+    countriesCount,
+    leagueDeclarationsCount,
+    marketTemplatesCount,
+    statIdsCount,
+    marketCategoriesCount,
+    leagueMarketOverridesCount,
+    sportMarketOverridesCount,
+    sportPeriodsCount,
+    permittedReports: [...permittedSet].sort((a, b) => a.localeCompare(b)),
+    deniedReports: [...deniedSet].sort((a, b) => a.localeCompare(b)),
+  };
+}
 
 /**
  * Detects the canonical live Manager Tools error envelope (`{ e: 1, r: [], d: "<message>" }`)

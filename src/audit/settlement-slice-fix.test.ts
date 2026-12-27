@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
+import { buildMarketRegistry } from './market-registry.ts';
 import { buildMarketContext, normalizeTickets } from './normalize.ts';
 import type { PpmLeg } from './ppm.ts';
 import { type LegOutcome, ppmLegsToProfileLegs, type ProfileLeg } from './profiling-data.ts';
@@ -222,5 +223,122 @@ describe('settlement oracle segment and void grading fixes', () => {
     expect(push.summary.covered).toBe(1);
     expect(push.summary.matched).toBe(1);
     expect(push.summary.pushes).toBe(1);
+  });
+
+  test('grades markets 150, 151, 329, 371, 372, and 534 deterministically and reports scoreVerifiable coverage', () => {
+    const tickets = normalizeTickets(
+      [
+        rawBet({
+          id: 'm150-push',
+          betGroupId: 't-150-p',
+          betDetails: JSON.stringify({ m: 150, k: 2 }),
+          eventResult: '2-1',
+          isWin: '-1',
+        }),
+        rawBet({
+          id: 'm150-win',
+          betGroupId: 't-150-w',
+          betDetails: JSON.stringify({ m: 150, k: 2 }),
+          eventResult: '0-2',
+          isWin: '1',
+        }),
+        rawBet({
+          id: 'm151-win',
+          betGroupId: 't-151-w',
+          betDetails: JSON.stringify({ m: 151, k: 3, d: 'Draw' }),
+          eventResult: '1-1',
+          isWin: '1',
+        }),
+        rawBet({
+          id: 'm329-win',
+          betGroupId: 't-329-w',
+          betDetails: JSON.stringify({ m: 329, k: 1, d: '1 & Yes' }),
+          eventResult: '2-1',
+          isWin: '1',
+        }),
+        rawBet({
+          id: 'm371-win',
+          betGroupId: 't-371-w',
+          betDetails: JSON.stringify({ m: 371, k: 1 }),
+          eventResult: '3-0(1-0,2-0)',
+          isWin: '1',
+        }),
+        rawBet({
+          id: 'm372-loss',
+          betGroupId: 't-372-l',
+          betDetails: JSON.stringify({ m: 372, k: 1 }),
+          eventResult: '2-1(1-1,1-0)',
+          isWin: '0',
+        }),
+        rawBet({
+          id: 'm534-win',
+          betGroupId: 't-534-w',
+          betDetails: JSON.stringify({ m: 534, k: 1 }),
+          eventResult: '2-1(1-0,0-1,1-0)',
+          isWin: '1',
+        }),
+        rawBet({
+          id: 'direct-101',
+          betGroupId: 't-dir',
+          betDetails: JSON.stringify({ m: 101, k: 9.5, sk: 1 }),
+          eventResult: 'Settled directly',
+          isWin: '1',
+        }),
+      ],
+      buildMarketContext(metadata, eventMap),
+    );
+    const res = runSettlementOracle(tickets);
+    expect(res.summary.mismatches).toBe(0);
+    expect(res.summary.covered).toBe(7);
+    expect(res.summary.directSettledLegs).toBe(1);
+    expect(res.summary.scoreVerifiableLegs).toBe(7);
+    expect(res.summary.scoreVerifiableCoverageRate).toBe(1);
+    expect(res.summary.coverageRate).toBeCloseTo(7 / 8, 5);
+  });
+
+  test('classifies unsupported rule on s1 when period score IS available as unsupported_rule_or_line', () => {
+    const res = runOracle({
+      period: 's1',
+      eventResult: '2-1(1-0,1-1)',
+      betDetails: JSON.stringify({ m: 999, k: 1 }),
+      isWin: '1',
+    });
+    expect(res.summary.covered).toBe(0);
+    expect(res.summary.skippedByReason.unsupported_rule_or_line).toBe(1);
+    expect(res.summary.skippedByReason.non_main_period ?? 0).toBe(0);
+  });
+
+  test('market-registry marks statIds/statistic totals unsupported while keeping set markets supported', () => {
+    const reg = buildMarketRegistry(
+      {
+        '71': { id: 71, description: 'SET SPREAD', isSpread: true, behavior: 6 },
+        '72': { id: 72, description: 'SET TOTAL', isTotal: true, behavior: 5 },
+        '101': {
+          id: 101,
+          description: 'TOTAL CORNERS',
+          isTotal: true,
+          behavior: 5,
+          statistic: 'CORNERS',
+        },
+        '152': { id: 152, description: 'TOTAL CARDS', isTotal: true, behavior: 5 },
+        '150': { id: 150, description: 'T1 WIN NO BET', isMoneyLine: true, behavior: 150 },
+        '371': { id: 371, description: 'TEAM 1 SCORE BOTH HALVES', behavior: 163 },
+      },
+      {},
+      {
+        '101': { id: 1, name: 'corners' },
+        '152': { id: 3, name: 'cards' },
+      },
+    );
+    const byId = new Map(reg.rows.map((r) => [r.marketId, r]));
+    expect(byId.get('71')?.supported).toBe(true);
+    expect(byId.get('72')?.supported).toBe(true);
+    expect(byId.get('101')?.supported).toBe(false);
+    expect(byId.get('101')?.requires).toBe('stat_feed:corners');
+    expect(byId.get('101')?.statName).toBe('corners');
+    expect(byId.get('152')?.supported).toBe(false);
+    expect(byId.get('152')?.requires).toBe('stat_feed:cards');
+    expect(byId.get('150')?.supported).toBe(true);
+    expect(byId.get('371')?.supported).toBe(true);
   });
 });

@@ -14,11 +14,11 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 7224292
+        "bytes": 7291123
       }
     },
     "metafileEdgeSummary": {
-      "staticCount": 569,
+      "staticCount": 576,
       "dynamicCount": 10,
       "bundlerOnlyCount": 0,
       "bundlerOnlySample": []
@@ -29,17 +29,17 @@
     "modules": 398,
     "sourceModules": 241,
     "testModules": 157,
-    "totalExportedSymbols": 2542,
-    "localFunctions": 1033,
+    "totalExportedSymbols": 2550,
+    "localFunctions": 1038,
     "classes": 14,
-    "interfaces": 675,
+    "interfaces": 676,
     "typeAliases": 224,
-    "constExports": 252,
+    "constExports": 253,
     "brandedTypes": 19,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 0,
     "caseInsensitiveCollisions": 0,
-    "exportedInMultiple": 316,
+    "exportedInMultiple": 317,
     "brandTagCollisions": 0,
     "nearNamePairs": 9,
     "duplicatedHelpers": 12,
@@ -806,6 +806,14 @@
         "locations": [
           "src/audit/system-players",
           "src/audit/upstream-contracts"
+        ]
+      },
+      {
+        "name": "canonicalSportOf",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "src/audit/profiling-data",
+          "src/audit/sport-league"
         ]
       },
       {
@@ -8039,7 +8047,7 @@
       "path": "src/audit/betlog-meta.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1735,
+      "lineCount": 1794,
       "isTest": false,
       "exportNames": [
         "AsymmetryKind",
@@ -8119,6 +8127,8 @@
       ],
       "starReExports": [],
       "localImports": [
+        "src/audit/ganchrow-flavors",
+        "src/audit/manager-tools-supplement",
         "src/audit/math",
         "src/audit/mt-reports",
         "src/audit/scoring",
@@ -8128,10 +8138,12 @@
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 7,
-      "fanOut": 5,
+      "fanOut": 7,
       "brandingSymbols": [],
-      "bundledBytes": 93305,
+      "bundledBytes": 96445,
       "metafileStaticDeps": [
+        "src/audit/ganchrow-flavors",
+        "src/audit/manager-tools-supplement",
         "src/audit/math",
         "src/audit/mt-reports",
         "src/audit/scoring",
@@ -9546,7 +9558,7 @@
       "path": "src/audit/data-completeness.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 646,
+      "lineCount": 716,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -9572,7 +9584,7 @@
       "path": "src/audit/data-completeness.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 786,
+      "lineCount": 896,
       "isTest": false,
       "exportNames": [
         "CompletenessCategory",
@@ -9667,7 +9679,7 @@
       "fanIn": 11,
       "fanOut": 3,
       "brandingSymbols": [],
-      "bundledBytes": 85398,
+      "bundledBytes": 100899,
       "metafileStaticDeps": [
         "src/audit/platform-rollup",
         "src/audit/upstream-contracts",
@@ -9794,7 +9806,7 @@
       "path": "src/audit/dictionary-audit.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 482,
+      "lineCount": 601,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -9818,7 +9830,7 @@
       "path": "src/audit/dictionary-audit.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1106,
+      "lineCount": 1159,
       "isTest": false,
       "exportNames": [
         "DictionaryAuditInput",
@@ -9883,10 +9895,10 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 2,
+      "fanIn": 3,
       "fanOut": 6,
       "brandingSymbols": [],
-      "bundledBytes": 72922,
+      "bundledBytes": 78014,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/audit/manager-tools-contract",
@@ -11652,7 +11664,7 @@
       "path": "src/audit/fantasy402.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1791,
+      "lineCount": 1799,
       "isTest": false,
       "exportNames": [
         "CROSS_DOMAIN_CONNECTION_COLUMNS",
@@ -11906,6 +11918,7 @@
         "src/audit/fantasy402-exports",
         "src/audit/fantasy402-manual",
         "src/audit/math",
+        "src/audit/sport-league",
         "src/core/api-rate-limit",
         "src/core/coerce",
         "src/core/remote-url"
@@ -11917,9 +11930,9 @@
         "node:path"
       ],
       "fanIn": 20,
-      "fanOut": 9,
+      "fanOut": 10,
       "brandingSymbols": [],
-      "bundledBytes": 150915,
+      "bundledBytes": 151857,
       "metafileStaticDeps": [
         "src/audit/atomic-write",
         "src/audit/csv",
@@ -11927,6 +11940,7 @@
         "src/audit/fantasy402-exports",
         "src/audit/fantasy402-manual",
         "src/audit/math",
+        "src/audit/sport-league",
         "src/core/api-rate-limit",
         "src/core/coerce",
         "src/core/remote-url"
@@ -12316,10 +12330,10 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 5,
+      "fanIn": 6,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 5925,
+      "bundledBytes": 6474,
       "metafileStaticDeps": [
         "src/audit/domain-adapters/gsbuilder",
         "src/audit/domain-adapters/gslive"
@@ -12973,7 +12987,7 @@
       "path": "src/audit/load.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 840,
+      "lineCount": 855,
       "isTest": false,
       "exportNames": [
         "AgentSafeSupplement",
@@ -13019,7 +13033,7 @@
       "fanIn": 9,
       "fanOut": 5,
       "brandingSymbols": [],
-      "bundledBytes": 75600,
+      "bundledBytes": 77187,
       "metafileStaticDeps": [
         "src/audit/activity-log-vigs",
         "src/audit/domain-adapters/types",
@@ -14534,7 +14548,7 @@
       "path": "src/audit/manager-tools-supplement.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 544,
+      "lineCount": 648,
       "isTest": false,
       "exportNames": [
         "BotDelayPolicyRow",
@@ -14546,6 +14560,7 @@
         "ManagerToolsErrorEnvelope",
         "ManagerToolsSupplementSummary",
         "NormalizedManagerToolsSupplement",
+        "OPTIONAL_RBAC_REPORT_KEYS",
         "PartnerRatingTrancheRow",
         "PlayerRatingRuleRow",
         "WarehouseLineSnapshot",
@@ -14560,7 +14575,10 @@
         "extractPlayerRatings",
         "extractReportPeriods",
         "extractWarehouseLineSnapshots",
-        "normalizeManagerToolsSupplement"
+        "isRbacPermissionErrorMessage",
+        "normalizeManagerToolsSupplement",
+        "splitRbacReportErrors",
+        "summarizeReportingMetadata"
       ],
       "symbols": [
         {
@@ -14609,6 +14627,11 @@
           "name": "NormalizedManagerToolsSupplement",
           "kind": "interface",
           "isTypeOnly": true
+        },
+        {
+          "name": "OPTIONAL_RBAC_REPORT_KEYS",
+          "kind": "const",
+          "isTypeOnly": false
         },
         {
           "name": "PartnerRatingTrancheRow",
@@ -14681,7 +14704,22 @@
           "isTypeOnly": false
         },
         {
+          "name": "isRbacPermissionErrorMessage",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "normalizeManagerToolsSupplement",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "splitRbacReportErrors",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "summarizeReportingMetadata",
           "kind": "function",
           "isTypeOnly": false
         }
@@ -14692,13 +14730,13 @@
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 6,
+      "fanIn": 9,
       "fanOut": 1,
       "brandingSymbols": [
         "PartnerRatingTrancheRow",
         "extractPartnerRatingTranches"
       ],
-      "bundledBytes": 40350,
+      "bundledBytes": 49842,
       "metafileStaticDeps": [
         "src/core/coerce"
       ],
@@ -14734,7 +14772,7 @@
       "path": "src/audit/market-registry.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 647,
+      "lineCount": 732,
       "isTest": false,
       "exportNames": [
         "MarketRegistryRow",
@@ -14780,10 +14818,10 @@
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 7,
+      "fanIn": 8,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 50895,
+      "bundledBytes": 58179,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -14958,7 +14996,7 @@
       "path": "src/audit/mt-collector.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 523,
+      "lineCount": 546,
       "isTest": false,
       "exportNames": [
         "AGENT_OK_ENDPOINT_IDS",
@@ -15010,6 +15048,7 @@
       "localImports": [
         "src/audit/data-completeness",
         "src/audit/ganchrow-flavors",
+        "src/audit/manager-tools-supplement",
         "src/core/api-rate-limit",
         "src/core/coerce",
         "src/mcp/manager-tools-session"
@@ -15020,7 +15059,7 @@
         "node:path"
       ],
       "fanIn": 1,
-      "fanOut": 5,
+      "fanOut": 6,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -15265,7 +15304,7 @@
       "path": "src/audit/pattern-scope-regression.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 680,
+      "lineCount": 681,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -15803,7 +15842,7 @@
       "path": "src/audit/ppm.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 3800,
+      "lineCount": 3818,
       "isTest": false,
       "exportNames": [
         "LoadPpmLegsOptions",
@@ -16037,7 +16076,7 @@
       "fanIn": 16,
       "fanOut": 13,
       "brandingSymbols": [],
-      "bundledBytes": 319833,
+      "bundledBytes": 321006,
       "metafileStaticDeps": [
         "src/audit/activity-log-vigs",
         "src/audit/cluster-id",
@@ -16060,7 +16099,7 @@
       "path": "src/audit/pr3-agent-supplement-and-guard.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 285,
+      "lineCount": 368,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -16318,7 +16357,7 @@
       "path": "src/audit/profiling-data.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 909,
+      "lineCount": 969,
       "isTest": false,
       "exportNames": [
         "CachedLegsEnvelope",
@@ -16338,6 +16377,7 @@
         "canonicalMarketOf",
         "canonicalPeriodOf",
         "canonicalSportOf",
+        "classifyPeriodGroup",
         "decodeCachedProfileLegsEnvelope",
         "encodeCachedProfileLegsEnvelope",
         "extractCustomerProfilesHarvest",
@@ -16439,6 +16479,11 @@
         },
         {
           "name": "canonicalSportOf",
+          "kind": "reexport",
+          "isTypeOnly": false
+        },
+        {
+          "name": "classifyPeriodGroup",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -16535,6 +16580,7 @@
         "src/audit/market-registry",
         "src/audit/math",
         "src/audit/ppm",
+        "src/audit/sport-league",
         "src/core/audit-paths",
         "src/core/coerce"
       ],
@@ -16544,15 +16590,16 @@
         "node:path"
       ],
       "fanIn": 14,
-      "fanOut": 7,
+      "fanOut": 8,
       "brandingSymbols": [],
-      "bundledBytes": 69333,
+      "bundledBytes": 76893,
       "metafileStaticDeps": [
         "src/audit/domains",
         "src/audit/fantasy402",
         "src/audit/market-registry",
         "src/audit/math",
         "src/audit/ppm",
+        "src/audit/sport-league",
         "src/core/audit-paths",
         "src/core/coerce"
       ],
@@ -16910,7 +16957,7 @@
       "path": "src/audit/profiling.test.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 889,
+      "lineCount": 968,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -16947,7 +16994,7 @@
       "path": "src/audit/reconcile-atomic-fix.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 195,
+      "lineCount": 228,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -17216,7 +17263,7 @@
       "path": "src/audit/report.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 2305,
+      "lineCount": 2307,
       "isTest": false,
       "exportNames": [
         "AuditOutputs",
@@ -17258,7 +17305,7 @@
       "fanIn": 4,
       "fanOut": 13,
       "brandingSymbols": [],
-      "bundledBytes": 99704,
+      "bundledBytes": 99758,
       "metafileStaticDeps": [
         "src/audit/atomic-write",
         "src/audit/brand-candidates",
@@ -17394,7 +17441,7 @@
       "path": "src/audit/run.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 742,
+      "lineCount": 780,
       "isTest": false,
       "exportNames": [
         "runAudit"
@@ -17413,6 +17460,7 @@
         "src/audit/clv",
         "src/audit/customer-audit",
         "src/audit/data-completeness",
+        "src/audit/dictionary-audit",
         "src/audit/domains",
         "src/audit/evidence",
         "src/audit/extra-checks",
@@ -17421,6 +17469,7 @@
         "src/audit/grounding",
         "src/audit/linkage",
         "src/audit/load",
+        "src/audit/manager-tools-supplement",
         "src/audit/market-registry",
         "src/audit/microstructure",
         "src/audit/normalize",
@@ -17446,15 +17495,16 @@
         "node:path"
       ],
       "fanIn": 8,
-      "fanOut": 31,
+      "fanOut": 33,
       "brandingSymbols": [],
-      "bundledBytes": 54362,
+      "bundledBytes": 57250,
       "metafileStaticDeps": [
         "src/audit/betlog-meta",
         "src/audit/checks",
         "src/audit/clv",
         "src/audit/customer-audit",
         "src/audit/data-completeness",
+        "src/audit/dictionary-audit",
         "src/audit/domains",
         "src/audit/evidence",
         "src/audit/extra-checks",
@@ -17463,6 +17513,7 @@
         "src/audit/grounding",
         "src/audit/linkage",
         "src/audit/load",
+        "src/audit/manager-tools-supplement",
         "src/audit/market-registry",
         "src/audit/microstructure",
         "src/audit/normalize",
@@ -17489,7 +17540,7 @@
       "path": "src/audit/scoring.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 583,
+      "lineCount": 587,
       "isTest": false,
       "exportNames": [
         "PlayerScoreAccumulator",
@@ -17557,16 +17608,18 @@
       ],
       "starReExports": [],
       "localImports": [
-        "src/audit/math"
+        "src/audit/math",
+        "src/audit/sport-league"
       ],
       "dynamicLocalImports": [],
       "externalImports": [],
       "fanIn": 19,
-      "fanOut": 1,
+      "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 49074,
+      "bundledBytes": 49488,
       "metafileStaticDeps": [
-        "src/audit/math"
+        "src/audit/math",
+        "src/audit/sport-league"
       ],
       "metafileDynamicDeps": []
     },
@@ -17605,7 +17658,7 @@
       "path": "src/audit/settlement-oracle.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 695,
+      "lineCount": 777,
       "isTest": false,
       "exportNames": [
         "SettlementMarketSummary",
@@ -17648,7 +17701,7 @@
       "fanIn": 4,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 44576,
+      "bundledBytes": 51156,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -17657,12 +17710,13 @@
       "path": "src/audit/settlement-slice-fix.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 227,
+      "lineCount": 345,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
       "starReExports": [],
       "localImports": [
+        "src/audit/market-registry",
         "src/audit/normalize",
         "src/audit/profiling-data",
         "src/audit/settlement-oracle",
@@ -17673,7 +17727,7 @@
         "bun:test"
       ],
       "fanIn": 0,
-      "fanOut": 4,
+      "fanOut": 5,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -17684,7 +17738,7 @@
       "path": "src/audit/slice-analytics.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 2088,
+      "lineCount": 2098,
       "isTest": false,
       "exportNames": [
         "AggregateSlicesArgs",
@@ -17826,7 +17880,7 @@
       "fanIn": 9,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 142458,
+      "bundledBytes": 143385,
       "metafileStaticDeps": [
         "src/audit/math",
         "src/audit/profiling-data"
@@ -18134,13 +18188,15 @@
       "path": "src/audit/sport-league.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 63,
+      "lineCount": 113,
       "isTest": false,
       "exportNames": [
         "LEAGUE_TO_SPORT",
         "canonicalSportForLeague",
+        "canonicalSportOf",
         "compatibleTopLeague",
-        "isLeagueSportCompatible"
+        "isLeagueSportCompatible",
+        "parseCompositeSports"
       ],
       "symbols": [
         {
@@ -18154,6 +18210,11 @@
           "isTypeOnly": false
         },
         {
+          "name": "canonicalSportOf",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "compatibleTopLeague",
           "kind": "function",
           "isTypeOnly": false
@@ -18162,16 +18223,21 @@
           "name": "isLeagueSportCompatible",
           "kind": "function",
           "isTypeOnly": false
+        },
+        {
+          "name": "parseCompositeSports",
+          "kind": "function",
+          "isTypeOnly": false
         }
       ],
       "starReExports": [],
       "localImports": [],
       "dynamicLocalImports": [],
       "externalImports": [],
-      "fanIn": 3,
+      "fanIn": 6,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 4785,
+      "bundledBytes": 8439,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -18607,7 +18673,7 @@
       "path": "src/audit/types.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 742,
+      "lineCount": 797,
       "isTest": false,
       "exportNames": [
         "ActivityLogEntry",
@@ -18630,6 +18696,7 @@
         "MarketScore",
         "MarketSeverity",
         "MarketTemplate",
+        "MetadataCoverageSummary",
         "NormalizedLeg",
         "NormalizedTicket",
         "PlayerScore",
@@ -18743,6 +18810,11 @@
         },
         {
           "name": "MarketTemplate",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "MetadataCoverageSummary",
           "kind": "interface",
           "isTypeOnly": true
         },
@@ -28717,7 +28789,7 @@
       "path": "src/test-support/audit-fixtures.ts",
       "area": "src/test-support",
       "layer": "test-support",
-      "lineCount": 190,
+      "lineCount": 191,
       "isTest": true,
       "exportNames": [
         "TestAuditOutputsOverrides",

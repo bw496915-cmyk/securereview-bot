@@ -1864,17 +1864,19 @@ export async function writeAuditOutputs(outputs: AuditOutputs): Promise<void> {
     customerAuditReport: outputs.customerAuditReport ?? null,
     generatedAt: summary.generatedAt,
   });
-  const dictionaryAudit = buildDictionaryAudit({
-    generatedAt: summary.generatedAt,
-    metadata: outputs.metadata,
-    marketRegistry,
-    ppmReport,
-    marketScores,
-    playerScores,
-    winnerBreakdownReport: outputs.winnerBreakdownReport,
-    fantasy402Report: outputs.fantasy402Report,
-    profilingReport: outputs.profilingReport,
-  });
+  const dictionaryAudit =
+    outputs.dictionaryAudit ??
+    buildDictionaryAudit({
+      generatedAt: summary.generatedAt,
+      metadata: outputs.metadata,
+      marketRegistry,
+      ppmReport,
+      marketScores,
+      playerScores,
+      winnerBreakdownReport: outputs.winnerBreakdownReport,
+      fantasy402Report: outputs.fantasy402Report,
+      profilingReport: outputs.profilingReport,
+    });
   const dictionaryAuditCsvRows = dictionaryAudit.rows.map((row) => ({
     ...row,
     domains: row.domains.join('; '),

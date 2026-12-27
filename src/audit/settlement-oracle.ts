@@ -36,6 +36,9 @@ export interface SettlementOracleSummary {
   skipped: number;
   skippedByReason: Record<string, number>;
   coverageRate: number;
+  directSettledLegs: number;
+  scoreVerifiableLegs: number;
+  scoreVerifiableCoverageRate: number;
   byMarket: Record<string, SettlementMarketSummary>;
 }
 
@@ -322,7 +325,15 @@ function expectedOutcome(
   const selectionIndex = Math.round(line);
   const selectionKey = leg.selectionKey.trim();
   const periodPair = leg.period === 'm' ? null : periodScore(score, leg, eventSegmentCount);
-  if (leg.period !== 'm' && !periodPair && marketId !== '17' && marketId !== '196') {
+  if (
+    leg.period !== 'm' &&
+    !periodPair &&
+    marketId !== '17' &&
+    marketId !== '196' &&
+    marketId !== '371' &&
+    marketId !== '372' &&
+    marketId !== '534'
+  ) {
     return 'unsupported';
   }
   const outcomePair = periodPair ?? [score.team1, score.team2];
@@ -453,6 +464,60 @@ function expectedOutcome(
     const draw = outcome === 3;
     return (selectionIndex === 1 && draw) || (selectionIndex === 2 && !draw) ? 'win' : 'loss';
   }
+  if (marketId === '150') {
+    if (outcome === 1) return 'push';
+    const desc = leg.descriptor.trim().toLowerCase();
+    if (desc === 'x' || /\bdraw\b/.test(desc)) return outcome === 3 ? 'win' : 'loss';
+    if (selectionIndex === 3) return outcome === 3 ? 'win' : 'loss';
+    if (selectionIndex === 2) return outcome === 2 ? 'win' : 'loss';
+    return 'unsupported';
+  }
+  if (marketId === '151') {
+    if (outcome === 2) return 'push';
+    const desc = leg.descriptor.trim().toLowerCase();
+    if (desc === 'x' || /\bdraw\b/.test(desc)) return outcome === 3 ? 'win' : 'loss';
+    if (selectionIndex === 3) return outcome === 3 ? 'win' : 'loss';
+    if (selectionIndex === 1) return outcome === 1 ? 'win' : 'loss';
+    return 'unsupported';
+  }
+  if (marketId === '329') {
+    const match = leg.descriptor
+      .trim()
+      .toUpperCase()
+      .match(/^(1|2|X|DRAW)\s*(?:&|\/|AND)\s*(YES|NO)$/);
+    if (!match) return 'unsupported';
+    const side = match[1]!;
+    const wantBtts = match[2] === 'YES';
+    const sideMatches =
+      (side === '1' && outcome === 1) ||
+      (side === '2' && outcome === 2) ||
+      ((side === 'X' || side === 'DRAW') && outcome === 3);
+    const btts = outcomePair[0] > 0 && outcomePair[1] > 0;
+    return sideMatches && btts === wantBtts ? 'win' : 'loss';
+  }
+  if (marketId === '371' || marketId === '372') {
+    if (score.segments.length < 2) return 'unsupported';
+    if (selectionIndex !== 1 && selectionIndex !== 2) return 'unsupported';
+    const halfSize = score.segments.length >= 4 ? Math.floor(score.segments.length / 2) : 1;
+    const teamIdx = marketId === '371' ? 0 : 1;
+    const firstHalf = score.segments
+      .slice(0, halfSize)
+      .reduce((sum, item) => sum + item[teamIdx], 0);
+    const secondHalf = score.segments.slice(halfSize).reduce((sum, item) => sum + item[teamIdx], 0);
+    const both = firstHalf > 0 && secondHalf > 0;
+    return (selectionIndex === 1 && both) || (selectionIndex === 2 && !both) ? 'win' : 'loss';
+  }
+  if (marketId === '534') {
+    if (score.segments.length < 2) return 'unsupported';
+    if (![1, 2, 3].includes(selectionIndex)) return 'unsupported';
+    let wins1 = 0;
+    let wins2 = 0;
+    for (const seg of score.segments) {
+      if (seg[0] > seg[1]) wins1 += 1;
+      else if (seg[1] > seg[0]) wins2 += 1;
+    }
+    return selectionIndex === outcomeCode(wins1, wins2) ? 'win' : 'loss';
+  }
   if (marketId === '196') {
     if (score.segments.length < 2) return 'unsupported';
     const totals = score.segments.map((item) => item[0] + item[1]);
@@ -565,7 +630,7 @@ export function runSettlementOracle(tickets: readonly NormalizedTicket[]): Settl
     skippedByReason[reason] = (skippedByReason[reason] ?? 0) + 1;
   };
 
-  const fullResultMarkets = new Set(['16', '17', '60', '196', '448']);
+  const fullResultMarkets = new Set(['16', '17', '60', '196', '371', '372', '448', '534']);
   const eventSegmentCounts = new Map<string, number>();
   for (const ticket of tickets) {
     if (ticket.isFree || ticket.state !== '2') continue;
@@ -630,10 +695,13 @@ export function runSettlementOracle(tickets: readonly NormalizedTicket[]): Settl
         expected = expectedOutcome(leg, score, eventSegmentCounts.get(leg.eventId));
       }
       if (expected === 'unsupported') {
-        const reason =
-          leg.period !== 'm' && !fullResultMarkets.has(leg.marketId)
-            ? 'non_main_period'
-            : 'unsupported_rule_or_line';
+        const score = parseScore(leg);
+        const missingPeriodScore =
+          leg.period !== 'm' &&
+          !fullResultMarkets.has(leg.marketId) &&
+          score !== null &&
+          periodScore(score, leg, eventSegmentCounts.get(leg.eventId)) === null;
+        const reason = missingPeriodScore ? 'non_main_period' : 'unsupported_rule_or_line';
         recordSkip(market, reason);
         continue;
       }
@@ -677,6 +745,17 @@ export function runSettlementOracle(tickets: readonly NormalizedTicket[]): Settl
   }
 
   const coverageRate = legsTotal > 0 ? coveredTotal / legsTotal : 0;
+  const directSettledLegs = skippedByReason.settled_directly ?? 0;
+  const excludedNonScoreLegs =
+    directSettledLegs +
+    (skippedByReason.manually_graded ?? 0) +
+    (skippedByReason.void_or_ungraded_is_win ?? 0) +
+    (skippedByReason.confirmation_failed ?? 0) +
+    (skippedByReason.no_action ?? 0) +
+    (skippedByReason.early_wager_cashout ?? 0);
+  const scoreVerifiableLegs = Math.max(0, legsTotal - excludedNonScoreLegs);
+  const scoreVerifiableCoverageRate =
+    scoreVerifiableLegs > 0 ? coveredTotal / scoreVerifiableLegs : 1;
   return {
     rows,
     summary: {
@@ -688,6 +767,9 @@ export function runSettlementOracle(tickets: readonly NormalizedTicket[]): Settl
       skipped: skippedTotal,
       skippedByReason,
       coverageRate,
+      directSettledLegs,
+      scoreVerifiableLegs,
+      scoreVerifiableCoverageRate,
       byMarket,
     },
   };

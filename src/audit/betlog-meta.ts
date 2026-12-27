@@ -1,6 +1,9 @@
 import { median } from '../core/format-math.ts';
+import type { AuditDomainId } from './domains.ts';
+import { getGanchrowFlavorForDomain, isGanchrowDomainId } from './ganchrow-flavors.ts';
 import type { LinkageReport } from './linkage.ts';
 import type { AgentSafeSupplement, LoadedInput } from './load.ts';
+import { summarizeReportingMetadata } from './manager-tools-supplement.ts';
 import { round, safeDivide } from './math.ts';
 import type { MicrostructureReport, PlayerMicrostructureRow } from './microstructure.ts';
 import {
@@ -11,10 +14,15 @@ import {
   normalizeOpenBetRows,
   type OpenBetsExposureReport,
 } from './mt-reports.ts';
-import type { PpmPlayerScoreRow, PpmReport } from './ppm.ts';
+import type { PpmBundleTelemetry, PpmPlayerScoreRow, PpmReport, PpmSourceMode } from './ppm.ts';
 import { isScorableTicket } from './scoring.ts';
 import { evaluateLocalBotSignals, type LocalBotDetectorBetRow } from './system-players.ts';
-import type { NormalizedTicket, PlayerScore, PlayerSeverity } from './types.ts';
+import type {
+  MetadataCoverageSummary,
+  NormalizedTicket,
+  PlayerScore,
+  PlayerSeverity,
+} from './types.ts';
 
 export type ThrottleStatus =
   'bot_flagged' | 'heavy_bot_delay' | 'elevated_delay' | 'unthrottled_sharp' | 'standard_5s';
@@ -172,10 +180,15 @@ export interface TraderActionRow {
 
 export interface PullDiagnosticsSummary {
   collectorVersion: string;
+  domain?: AuditDomainId;
   flavor: string;
+  origin?: string;
+  collectedAt?: string;
+  agentOnlyRbac?: boolean;
   partnerId: string;
   reportsAreByRisk: boolean;
   canViewLineHistory: boolean;
+  canViewLineHistoryKnown?: boolean;
   roundUsOddsDown: boolean;
   dateFilterBasesObserved: string;
   betFilesLoaded: number;
@@ -202,6 +215,14 @@ export interface PullDiagnosticsSummary {
   vigsCellsLoaded?: number;
   vigsBlockedCells?: number;
   supplementBlockedEndpoints?: string[];
+  rbacBlockedReports?: string[];
+  metadataCoverage?: MetadataCoverageSummary;
+  ppmSourceMode?: PpmSourceMode;
+  ppmBundlesLoaded?: number;
+  ppmBetLogTicketsLoaded?: number;
+  ppmEventLogTicketsLoaded?: number;
+  ppmReportErrorsCount?: number;
+  ppmRbacBlockedReports?: string[];
   distinctProfiles: number;
   customPlayerProfiles: number;
   profileSwitchPlayers: number;
@@ -280,6 +301,7 @@ export function buildBetlogMetaReport(
   linkageReport?: LinkageReport,
   ppmReport?: PpmReport | null,
   microstructureReport?: MicrostructureReport,
+  ppmBundleTelemetry?: PpmBundleTelemetry | null,
 ): BetlogMetaReport {
   const ppmByPlayer = new Map<string, PpmPlayerScoreRow>(
     (ppmReport?.players ?? []).map((p) => [p.playerId, p]),
@@ -1657,15 +1679,40 @@ export function buildBetlogMetaReport(
 
   const agentSup = loaded.agentSupplement;
   const supplementBlockedKeys = agentSup ? Object.keys(agentSup.blockedEndpoints).sort() : [];
+  const rbacBlockedKeys = Object.keys(loaded.rbacBlockedReports ?? {}).sort();
+  const metadataCoverage = summarizeReportingMetadata(loaded.metadata, loaded.files.metadata);
+  const rawDomain = loaded.source?.domain;
+  const domain: AuditDomainId | undefined = rawDomain;
+  const rawFlavor = String(loaded.source?.flavor ?? loaded.metadata.FLAVOR ?? 'live')
+    .trim()
+    .toLowerCase();
+  const normalizedFlavor = isGanchrowDomainId(rawFlavor)
+    ? getGanchrowFlavorForDomain(rawFlavor)
+    : rawFlavor === 'ppm'
+      ? 'prematch'
+      : rawFlavor || 'live';
+  const canViewLineHistoryKnown =
+    typeof loaded.metadata.canViewLineHistory === 'boolean' ||
+    loaded.source?.agentOnlyRbac === true;
+  const ppmRbacBlockedKeys = ppmBundleTelemetry
+    ? Object.keys(ppmBundleTelemetry.rbacBlockedReports).sort()
+    : [];
 
   const summary: PullDiagnosticsSummary = {
     collectorVersion:
       loaded.source?.collectorVersion ??
       (loaded.files.bundles.length > 0 ? '1.0-bundle' : 'standalone-json'),
-    flavor: String(loaded.source?.flavor ?? loaded.metadata.FLAVOR ?? 'live'),
+    ...(domain ? { domain } : {}),
+    flavor: normalizedFlavor,
+    ...(loaded.source?.origin ? { origin: loaded.source.origin } : {}),
+    ...(loaded.source?.collectedAt ? { collectedAt: loaded.source.collectedAt } : {}),
+    ...(loaded.source?.agentOnlyRbac !== undefined
+      ? { agentOnlyRbac: loaded.source.agentOnlyRbac }
+      : {}),
     partnerId: partnerIdStr,
     reportsAreByRisk: loaded.metadata.reportsAreByRisk === true,
     canViewLineHistory: loaded.metadata.canViewLineHistory === true,
+    canViewLineHistoryKnown,
     roundUsOddsDown: roundDownPartners.includes(partnerIdStr),
     dateFilterBasesObserved:
       loaded.source?.dateFilterBy ??
@@ -1700,6 +1747,18 @@ export function buildBetlogMetaReport(
     vigsCellsLoaded: agentSup?.vigs.totalCells ?? 0,
     vigsBlockedCells: agentSup?.vigs.blockedCells ?? 0,
     supplementBlockedEndpoints: supplementBlockedKeys,
+    rbacBlockedReports: rbacBlockedKeys,
+    metadataCoverage,
+    ...(ppmBundleTelemetry
+      ? {
+          ppmSourceMode: 'json' as const,
+          ppmBundlesLoaded: ppmBundleTelemetry.bundlesLoaded,
+          ppmBetLogTicketsLoaded: ppmBundleTelemetry.betLogTicketsLoaded,
+          ppmEventLogTicketsLoaded: ppmBundleTelemetry.eventLogTicketsLoaded,
+          ppmReportErrorsCount: Object.keys(ppmBundleTelemetry.reportErrors).length,
+          ppmRbacBlockedReports: ppmRbacBlockedKeys,
+        }
+      : {}),
     distinctProfiles: profiles.length,
     customPlayerProfiles: customPlayerProfilesCount,
     profileSwitchPlayers: profileSwitchPlayersCount,

@@ -84,6 +84,28 @@ export interface MarketTemplate {
   isPlayerProp?: boolean | null;
   hasFigure?: boolean | null;
   marketStyleId?: number | null;
+  statistic?: string | null;
+  categoryId?: number | null;
+  baalmId?: number | null;
+  periodDescriptions?: Record<string, string>;
+}
+
+export interface MetadataCoverageSummary {
+  loaded: boolean;
+  sourceFile: string;
+  sportsCount: number;
+  syntheticSportsCount: number;
+  leaguesCount: number;
+  countriesCount: number;
+  leagueDeclarationsCount: number;
+  marketTemplatesCount: number;
+  statIdsCount: number;
+  marketCategoriesCount: number;
+  leagueMarketOverridesCount: number;
+  sportMarketOverridesCount: number;
+  sportPeriodsCount: number;
+  permittedReports: string[];
+  deniedReports: string[];
 }
 
 export interface ReportingMetadata {
@@ -98,6 +120,17 @@ export interface ReportingMetadata {
   canEditLiveEvents?: boolean;
   canGradeBets?: boolean;
   canEditShades?: boolean;
+  requiresFinishedEvents?: boolean;
+  hidePartnerNames?: boolean;
+  showPendingWagers?: boolean;
+  showFreeBetBoostControls?: boolean;
+  permissions?: {
+    users?: Record<string, unknown>;
+    events?: Record<string, unknown>;
+    reports?: Record<string, boolean>;
+    tools?: boolean | Record<string, unknown>;
+  };
+  reports?: Record<string, boolean>;
   roundUSOddsDownPartnerIds?: Array<number | string>;
   circleTemplates?: Record<string, unknown>;
   groupClipboard?: Record<string, unknown>;
@@ -112,14 +145,21 @@ export interface ReportingMetadata {
   priceDisplay?: { simpleMarketNames?: Record<string, string> };
   eventsMetadata?: {
     sports?: Record<string, { n?: string }>;
-    syntheticSports?: Record<string, { n?: string }>;
+    syntheticSports?: Record<
+      string,
+      { n?: string; pn?: Record<string, string>; mn?: Record<string, string>; in?: string }
+    >;
     leagues?: Record<
       string,
-      { n?: string; sn?: string; s?: number | string; platformSport?: string }
+      { n?: string; sn?: string; s?: number | string; c?: number | string; platformSport?: string }
     >;
+    countries?: Record<string, { n?: string; c?: string; code?: string }>;
   };
+  leagueDeclarations?: ReadonlyArray<{ countryId?: string | number; leagueId?: string | number }>;
+  statIds?: Record<string, { id?: number | string; name?: string }>;
   sportPeriods?: {
     periods?: Record<string, Record<string, string>>;
+    abbreviations?: Record<string, Record<string, string>>;
     periodNames?: Record<string, string>;
   };
   sportOverridePeriods?: { periods?: Record<string, Record<string, string>> };
@@ -326,6 +366,7 @@ export interface PlayerScore {
 
 export interface MarketScore {
   sport: string;
+  sportGroup?: string;
   marketTypeCategory: string;
   market: string;
   periodGroup: string;
@@ -671,10 +712,15 @@ export interface AuditRunSummary {
   reconciliationGateReason?: string;
   droppedBetRows?: number;
   reportErrors?: Record<string, string>;
+  rbacBlockedReports?: Record<string, string>;
+  metadataCoverage?: MetadataCoverageSummary;
   settlementLegs: number;
   settlementCovered: number;
   settlementMismatches: number;
   settlementCoverageRate: number;
+  settlementDirectSettledLegs?: number;
+  settlementScoreVerifiableLegs?: number;
+  settlementScoreVerifiableCoverageRate?: number;
   clvSnapshots: number;
   clvMatchedLegs: number;
   clvCoverageRate: number;
@@ -722,6 +768,15 @@ export interface AuditRunSummary {
   dataCompletenessScorePct?: number;
   dataCompletenessCritical?: number;
   dataCompletenessWarn?: number;
+  dictionaryAuditSummary?: {
+    totalRows: number;
+    canonical: number;
+    domainSpecific: number;
+    conflict: number;
+    misdefined: number;
+    missing: number;
+    unsupported: number;
+  };
   customerAuditCustomers?: number;
   customerAuditHighCount?: number;
   profilingLegs?: number;

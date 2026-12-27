@@ -14,6 +14,7 @@ import {
   type GroupSettingRow,
   type GroupSettingSchemaRow,
   normalizeManagerToolsSupplement,
+  splitRbacReportErrors,
 } from './manager-tools-supplement.ts';
 import type {
   ActivityLogEntry,
@@ -61,6 +62,7 @@ export interface LoadedInput {
   eventsEvReport: Record<string, unknown>[];
   summaryEvReport: SummaryReportRow[];
   reportErrors: Record<string, string>;
+  rbacBlockedReports: Record<string, string>;
   agentSupplement?: AgentSafeSupplement;
   source: CollectorSource | null;
   files: {
@@ -99,6 +101,7 @@ interface BundleFile {
   eventsEvReport: Record<string, unknown>[];
   summaryEvReport: SummaryReportRow[];
   reportErrors: Record<string, string>;
+  rbacBlockedReports: Record<string, string>;
   agentSupplement: AgentSafeSupplement;
   source: CollectorSource | null;
 }
@@ -537,8 +540,14 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
       reportPeriods: payload.reportPeriods,
     });
     const vigs = normalizeVigsReport(payload.vigsReport ?? payload.vigs);
+    const { reportErrors: bundleReportErrors, rbacBlockedReports: bundleRbacBlocked } =
+      splitRbacReportErrors(extractReportErrors(payload.reportErrors));
     const blockedEndpoints: Record<string, string> = { ...agentRaw.blockedEndpoints };
     if (vigs.blockedReason) blockedEndpoints.vigs = vigs.blockedReason;
+    for (const [key, msg] of Object.entries(bundleRbacBlocked)) {
+      const mappedKey = key === 'vigsReport' ? 'vigs' : key;
+      if (!(mappedKey in blockedEndpoints)) blockedEndpoints[mappedKey] = msg;
+    }
     bundles.push({
       file,
       bytes: info.size,
@@ -558,7 +567,8 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
       usersEvReport: extractUsers(payload.usersEv),
       eventsEvReport: extractRecordList(payload.eventsEv),
       summaryEvReport: extractSummary(payload.summaryEv),
-      reportErrors: extractReportErrors(payload.reportErrors),
+      reportErrors: bundleReportErrors,
+      rbacBlockedReports: bundleRbacBlocked,
       agentSupplement: {
         groupSettings: agentRaw.groupSettings,
         groupSettingSchemas: agentRaw.groupSettingSchemas,
@@ -644,7 +654,11 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
   const summaryEvReport =
     [...bundles].reverse().find((b) => b.summaryEvReport.length > 0)?.summaryEvReport ?? [];
   const reportErrors: Record<string, string> = {};
-  for (const bundle of bundles) Object.assign(reportErrors, bundle.reportErrors);
+  const rbacBlockedReports: Record<string, string> = {};
+  for (const bundle of bundles) {
+    Object.assign(reportErrors, bundle.reportErrors);
+    Object.assign(rbacBlockedReports, bundle.rbacBlockedReports);
+  }
 
   const reversedBundles = [...bundles].reverse();
   const mergedBlockedEndpoints: Record<string, string> = {};
@@ -779,6 +793,7 @@ export async function loadInput(dataDir: string): Promise<LoadedInput> {
     eventsEvReport,
     summaryEvReport,
     reportErrors,
+    rbacBlockedReports,
     agentSupplement,
     source: resolvedSource,
     files: {

@@ -79,12 +79,12 @@ describe('reconciliation gate and dropped bet rows', () => {
     expect(outputs.summary.domains?.fantasy402.legs).toBe(0);
     expect(outputs.summary.gsLiveAndGsBuilderFlaggedOverlap).toBe(0);
     expect(outputs.summary.crossDomainUniqueFlaggedPlayers).toBe(0);
-    expect(outputs.dataCompleteness?.counts.total).toBe(8);
+    expect(outputs.dataCompleteness?.counts.total).toBe(9);
     expect(outputs.summary.dataCompletenessScorePct).toBe(outputs.dataCompleteness?.scorePct);
     const writtenCompleteness = JSON.parse(
       await readFile(join(outDir, 'data_completeness.json'), 'utf8'),
     ) as { scorePct: number; counts: { total: number } };
-    expect(writtenCompleteness.counts.total).toBe(8);
+    expect(writtenCompleteness.counts.total).toBe(9);
     expect(writtenCompleteness.scorePct).toBe(outputs.dataCompleteness!.scorePct);
   });
 
@@ -136,6 +136,39 @@ describe('reconciliation gate and dropped bet rows', () => {
     );
     expect(outputs.summary.droppedBetRows).toBe(2);
     expect(outputs.summary.reconciliationGatePassed).toBe(false);
+  });
+
+  test('keeps reconciliation gate passing when only optional RBAC reports are forbidden', async () => {
+    const dir = await tempDir('audit-rbac-only-');
+    await writeFile(
+      join(dir, 'gslive-audit-bundle-test.json'),
+      JSON.stringify({
+        source: { domain: 'gslive', flavor: 'live', partnerId: 118, agentOnlyRbac: true },
+        metadata: { partner: 118, FLAVOR: 'live', eventsMetadata: { sports: {}, leagues: {} } },
+        events: [],
+        bets: [],
+        users: [],
+        summary: [],
+        reportErrors: {
+          usersEv: 'Not permitted to access this report',
+          eventsEv: 'Not permitted to access this report',
+          summaryEv: 'Not permitted to access this report',
+          bettorReport: 'Not permitted to access this report',
+          vigsReport: 'Not permitted to access this report',
+        },
+      }),
+      'utf8',
+    );
+    const outDir = join(dir, 'out');
+    const outputs = await runAudit(createAuditOptions({ dataDir: dir, outDir }));
+    expect(Object.keys(outputs.summary.reportErrors ?? {})).toEqual([]);
+    expect(Object.keys(outputs.summary.rbacBlockedReports ?? {}).sort()).toEqual([
+      'bettorReport',
+      'eventsEv',
+      'summaryEv',
+      'usersEv',
+      'vigsReport',
+    ]);
   });
 });
 

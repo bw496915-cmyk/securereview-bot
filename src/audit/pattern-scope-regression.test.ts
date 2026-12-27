@@ -199,6 +199,7 @@ function emptyLoaded(): LoadedInput {
     eventsEvReport: [],
     summaryEvReport: [],
     reportErrors: {},
+    rbacBlockedReports: {},
     source: null,
     files: {
       bets: [],

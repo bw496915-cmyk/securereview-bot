@@ -122,7 +122,7 @@ describe('data-inventory', () => {
       expect(report.warnings.some((w) => w.includes('Source coverage unavailable'))).toBe(true);
       expect(report.sourceCoverage).toBeNull();
       expect(report.artifactCoherence).toEqual(report.freshness);
-      expect(report.dataCompleteness?.counts.total).toBe(8);
+      expect(report.dataCompleteness?.counts.total).toBe(9);
     });
   });
 
@@ -360,7 +360,7 @@ describe('data-inventory', () => {
       };
       expect(typed.platformRollup).not.toBeNull();
       expect(typed.platformRollup?.grandTotal.settledDataScope).toBe('mixed');
-      expect(typed.dataCompleteness?.counts.total).toBe(8);
+      expect(typed.dataCompleteness?.counts.total).toBe(9);
       expect(typed.dataCompleteness?.traderActionsCoverage.mode).toBeDefined();
       const gslive = typed.sessions.find((s) => s.domain === 'gslive');
       expect(gslive).toMatchObject({

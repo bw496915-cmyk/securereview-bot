@@ -10,6 +10,7 @@ import {
   resolveR2CacheFile,
 } from './customer-audit.ts';
 import { buildDataCompletenessAudit } from './data-completeness.ts';
+import { buildDictionaryAudit } from './dictionary-audit.ts';
 import { buildDomainRollups } from './domains.ts';
 import { buildAgentSummary, buildPlayerEvidence } from './evidence.ts';
 import { runExtendedAudits } from './extra-checks.ts';
@@ -26,6 +27,7 @@ import {
 import { buildGroundingAccounting } from './grounding.ts';
 import { buildLinkageReport } from './linkage.ts';
 import { loadInput } from './load.ts';
+import { summarizeReportingMetadata } from './manager-tools-supplement.ts';
 import { buildMarketRegistry } from './market-registry.ts';
 import { buildMicrostructureReport } from './microstructure.ts';
 import { buildMarketContext, normalizeTickets } from './normalize.ts';
@@ -218,6 +220,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
   const marketRegistry = buildMarketRegistry(
     loaded.metadata.marketTemplatesById ?? {},
     settlementOracle.summary.byMarket,
+    loaded.metadata.statIds,
   );
   markStage('replayAndPrediction');
   const clvReport = buildClvReport(tickets, loaded.priceSnapshots);
@@ -256,6 +259,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     linkageReport,
     ppmReport,
     microstructureReport,
+    ppmLoaded.bundleTelemetry,
   );
   markStage('microstructureAndBetlogs');
   const [fantasy402Bundle, fantasy402ManualExports] = options.fantasy402Dir
@@ -493,8 +497,31 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     ...f402FlaggedPlayerIds,
   ]).size;
 
+  const generatedAt = new Date().toISOString();
+  const metadataCoverage = summarizeReportingMetadata(loaded.metadata, loaded.files.metadata);
+  const dictionaryAudit = buildDictionaryAudit({
+    generatedAt,
+    metadata: loaded.metadata,
+    marketRegistry,
+    ppmReport,
+    marketScores,
+    playerScores,
+    winnerBreakdownReport,
+    fantasy402Report,
+    profilingReport,
+  });
+  const dictionaryAuditSummary = {
+    totalRows: dictionaryAudit.summary.totalRows,
+    canonical: dictionaryAudit.summary.byStatus.canonical,
+    domainSpecific: dictionaryAudit.summary.byStatus['domain-specific'],
+    conflict: dictionaryAudit.summary.byStatus.conflict,
+    misdefined: dictionaryAudit.summary.byStatus.misdefined,
+    missing: dictionaryAudit.summary.byStatus.missing,
+    unsupported: dictionaryAudit.summary.byStatus.unsupported,
+  };
+
   const summary: AuditRunSummary = {
-    generatedAt: new Date().toISOString(),
+    generatedAt,
     dataDir: options.dataDir,
     ppmDir: gsBuilderDir,
     outDir: options.outDir,
@@ -589,10 +616,17 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     })(),
     droppedBetRows: loaded.droppedBetRows,
     reportErrors: loaded.reportErrors,
+    ...(Object.keys(loaded.rbacBlockedReports).length > 0
+      ? { rbacBlockedReports: loaded.rbacBlockedReports }
+      : {}),
+    metadataCoverage,
     settlementLegs: settlementOracle.summary.legs,
     settlementCovered: settlementOracle.summary.covered,
     settlementMismatches: settlementOracle.summary.mismatches,
     settlementCoverageRate: settlementOracle.summary.coverageRate,
+    settlementDirectSettledLegs: settlementOracle.summary.directSettledLegs,
+    settlementScoreVerifiableLegs: settlementOracle.summary.scoreVerifiableLegs,
+    settlementScoreVerifiableCoverageRate: settlementOracle.summary.scoreVerifiableCoverageRate,
     clvSnapshots: clvReport.summary.snapshots,
     clvMatchedLegs: clvReport.summary.matchedLegs,
     clvCoverageRate: clvReport.summary.coverageRate,
@@ -676,11 +710,14 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     crossDomainSummary: fantasy402Report.crossDomain,
     customerAuditSummary: customerAuditReport.summary,
     profilingSummary: profilingReport.summary,
+    dictionarySummary: dictionaryAudit.summary,
+    metadataCoverage,
     nowIso: summary.generatedAt,
   });
   summary.dataCompletenessScorePct = dataCompleteness.scorePct;
   summary.dataCompletenessCritical = dataCompleteness.counts.critical;
   summary.dataCompletenessWarn = dataCompleteness.counts.warn;
+  summary.dictionaryAuditSummary = dictionaryAuditSummary;
   summary.groundingAccounting = buildGroundingAccounting({
     runSummary: summary,
     sourceCoverage,
@@ -735,6 +772,7 @@ export async function runAudit(options: AuditOptions): Promise<AuditOutputs> {
     microstructureReport,
     betlogMetaReport,
     dataCompleteness,
+    dictionaryAudit,
   };
   await writeAuditOutputs(outputs);
   return outputs;

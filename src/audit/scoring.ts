@@ -1,4 +1,5 @@
 import { baseStemOf, benjaminiHochberg, safeDivide, upperTailP } from './math.ts';
+import { canonicalSportOf } from './sport-league.ts';
 import type {
   AuditOptions,
   MarketScore,
@@ -91,6 +92,7 @@ export function ticketClusterKey(ticket: NormalizedTicket): string {
 
 interface MarketAccumulator {
   sport: string;
+  sportGroup: string;
   marketTypeCategory: string;
   market: string;
   periodGroup: string;
@@ -472,7 +474,8 @@ export function scoreMarketSegments(
     const varianceProfit = ticket.bet * ticket.bet * odds * odds * varianceWin;
     const existing = segments.get(key);
     const segment = existing ?? {
-      sport: leg.sportGroup,
+      sport: canonicalSportOf(leg.sportName || leg.sportGroup),
+      sportGroup: leg.sportGroup,
       marketTypeCategory: leg.marketTypeCategory,
       market: leg.marketName,
       periodGroup: leg.periodGroup,
@@ -510,6 +513,7 @@ export function scoreMarketSegments(
     const houseProfit = -segment.playerProfit;
     scores.push({
       sport: segment.sport,
+      sportGroup: segment.sportGroup,
       marketTypeCategory: segment.marketTypeCategory,
       market: segment.market,
       periodGroup: segment.periodGroup,

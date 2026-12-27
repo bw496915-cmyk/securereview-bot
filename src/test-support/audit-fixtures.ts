@@ -43,6 +43,7 @@ export function createTestLoadedInput(overrides: TestLoadedInputOverrides = {}):
     eventsEvReport: [],
     summaryEvReport: [],
     reportErrors: {},
+    rbacBlockedReports: {},
     agentSupplement: {
       groupSettings: [],
       groupSettingSchemas: [],

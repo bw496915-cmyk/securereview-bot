@@ -130,13 +130,27 @@ export function buildDictionaryAudit(input: DictionaryAuditInput): DictionaryAud
   for (const [id, entry] of Object.entries(metadata?.eventsMetadata?.syntheticSports ?? {})) {
     if (entry?.n?.trim()) metadataSyntheticSportsById.set(id, entry.n.trim());
   }
+  const countryNameById = new Map<string, string>();
+  for (const [id, entry] of Object.entries(metadata?.eventsMetadata?.countries ?? {})) {
+    const label = entry?.n?.trim() || entry?.code?.trim() || '';
+    if (label) countryNameById.set(id, label);
+  }
+  const countryIdByLeagueId = new Map<string, string>();
+  for (const decl of metadata?.leagueDeclarations ?? []) {
+    const lid = decl.leagueId !== undefined ? String(decl.leagueId).trim() : '';
+    const cid = decl.countryId !== undefined ? String(decl.countryId).trim() : '';
+    if (lid && cid && !countryIdByLeagueId.has(lid)) countryIdByLeagueId.set(lid, cid);
+  }
+
   interface MetadataLeague {
     readonly id: string;
     readonly name: string;
     readonly sportId: string;
     readonly sportName: string;
     readonly canonicalSport: string;
+    readonly countryName: string;
   }
+  const metadataLeaguesById = new Map<string, MetadataLeague>();
   const metadataLeaguesByExactName = new Map<string, MetadataLeague[]>();
   const metadataLeaguesByNormalized = new Map<string, MetadataLeague[]>();
   const pushLeagueIndex = (
@@ -153,9 +167,14 @@ export function buildDictionaryAudit(input: DictionaryAuditInput): DictionaryAud
     const name = entry?.n?.trim();
     if (!name) continue;
     const sportId = String(entry.platformSport ?? entry.s ?? '');
-    const sportName = metadataSportsById.get(sportId) ?? '';
+    const sportName =
+      metadataSportsById.get(sportId) ?? metadataSyntheticSportsById.get(sportId) ?? '';
     const canonicalSport = sportName ? canonicalSportLabel(sportName) : '';
-    const league: MetadataLeague = { id, name, sportId, sportName, canonicalSport };
+    const countryId =
+      (entry.c !== undefined ? String(entry.c).trim() : '') || countryIdByLeagueId.get(id) || '';
+    const countryName = countryId ? (countryNameById.get(countryId) ?? '') : '';
+    const league: MetadataLeague = { id, name, sportId, sportName, canonicalSport, countryName };
+    metadataLeaguesById.set(id, league);
     pushLeagueIndex(metadataLeaguesByExactName, name.toUpperCase(), league);
     pushLeagueIndex(metadataLeaguesByNormalized, normalizedLabel(name), league);
     if (entry.sn?.trim()) {
@@ -169,7 +188,12 @@ export function buildDictionaryAudit(input: DictionaryAuditInput): DictionaryAud
   const resolveMetadataLeague = (
     league: string,
     observedSport?: string,
+    observedLeagueId?: string,
   ): { league?: MetadataLeague; ambiguous?: MetadataLeague[] } => {
+    if (observedLeagueId) {
+      const direct = metadataLeaguesById.get(observedLeagueId.trim());
+      if (direct) return { league: direct };
+    }
     const candidates = findMetadataLeagues(league);
     if (candidates.length === 1) return { league: candidates[0] };
     if (candidates.length === 0) return {};
@@ -352,6 +376,15 @@ export function buildDictionaryAudit(input: DictionaryAuditInput): DictionaryAud
   for (const wager of input.fantasy402Report?.wagers ?? []) {
     const raw = String(wager.sport ?? '').trim();
     if (!raw) continue;
+    if (raw === 'MULTI_SPORT' && Array.isArray(wager.sports) && wager.sports.length > 0) {
+      const sportsList: readonly unknown[] = wager.sports;
+      for (const component of sportsList) {
+        if (typeof component === 'string' && component.trim()) {
+          noteSport(component, 'fantasy402', 'fantasy402_wagers.sports');
+        }
+      }
+      continue;
+    }
     if (isCompositeSport(raw)) {
       const parts = raw.split(/[/,;&|]+/).map((part) => canonicalSportLabel(part));
       add({
@@ -510,7 +543,8 @@ export function buildDictionaryAudit(input: DictionaryAuditInput): DictionaryAud
 
   const observedLeagues = new Map<string, Set<string>>();
   const observedLeagueSports = new Map<string, Set<string>>();
-  const noteLeague = (league: string, domain: string, sport = ''): void => {
+  const observedLeagueIds = new Map<string, Set<string>>();
+  const noteLeague = (league: string, domain: string, sport = '', leagueId = ''): void => {
     const clean = league.trim().toUpperCase();
     if (!clean || clean === 'UNKNOWN' || clean === '—') return;
     if (!observedLeagues.has(clean)) observedLeagues.set(clean, new Set());
@@ -519,9 +553,13 @@ export function buildDictionaryAudit(input: DictionaryAuditInput): DictionaryAud
       if (!observedLeagueSports.has(clean)) observedLeagueSports.set(clean, new Set());
       observedLeagueSports.get(clean)!.add(canonicalSportLabel(sport));
     }
+    if (leagueId.trim()) {
+      if (!observedLeagueIds.has(clean)) observedLeagueIds.set(clean, new Set());
+      observedLeagueIds.get(clean)!.add(leagueId.trim());
+    }
   };
   for (const leg of input.profilingReport?.dataset.legs ?? []) {
-    noteLeague(leg.subSport, leg.domain, leg.sport);
+    noteLeague(leg.subSport, leg.domain, leg.sport, leg.leagueId ?? '');
   }
   for (const score of input.playerScores ?? []) {
     noteLeague(score.topLeague, 'gslive', score.topSport);
@@ -537,10 +575,12 @@ export function buildDictionaryAudit(input: DictionaryAuditInput): DictionaryAud
     a.localeCompare(b),
   )) {
     const observedSports = sortedUnique(observedLeagueSports.get(league) ?? []);
-    const resolvedMetadata =
-      observedSports.length === 1
-        ? resolveMetadataLeague(league, observedSports[0])
-        : resolveMetadataLeague(league);
+    const leagueIds = sortedUnique(observedLeagueIds.get(league) ?? []);
+    const resolvedMetadata = resolveMetadataLeague(
+      league,
+      observedSports.length === 1 ? observedSports[0] : undefined,
+      leagueIds.length === 1 ? leagueIds[0] : undefined,
+    );
     const metadataLeague = resolvedMetadata.league;
     const ambiguousLeagues = resolvedMetadata.ambiguous ?? [];
     const localExpected = canonicalSportForLeague(league);
@@ -560,6 +600,7 @@ export function buildDictionaryAudit(input: DictionaryAuditInput): DictionaryAud
             'leagueId:' + metadataLeague.id,
             metadataLeague.sportId ? 'sportId:' + metadataLeague.sportId : '',
             metadataLeague.sportName,
+            metadataLeague.countryName ? 'country:' + metadataLeague.countryName : '',
           ])
         : ambiguous
           ? sortedUnique(
@@ -584,6 +625,7 @@ export function buildDictionaryAudit(input: DictionaryAuditInput): DictionaryAud
       note: metadataLeague
         ? 'Server-defined league dictionary entry mapped to sport ' +
           (metadataLeague.sportName || metadataLeague.sportId || 'UNKNOWN') +
+          (metadataLeague.countryName ? ' (' + metadataLeague.countryName + ')' : '') +
           '.' +
           (ambiguousLeagues.length > 1
             ? ' League name appears under ' +
@@ -608,7 +650,7 @@ export function buildDictionaryAudit(input: DictionaryAuditInput): DictionaryAud
   for (const leg of input.profilingReport?.dataset.legs ?? []) {
     const league = leg.subSport.trim().toUpperCase();
     if (!league) continue;
-    const resolved = resolveMetadataLeague(league, leg.sport);
+    const resolved = resolveMetadataLeague(league, leg.sport, leg.leagueId);
     const metadataLeague = resolved.league;
     const expected =
       metadataLeague?.canonicalSport ??
@@ -638,6 +680,11 @@ export function buildDictionaryAudit(input: DictionaryAuditInput): DictionaryAud
     }
   }
 
+  const gsliveLeagueLegs = (input.profilingReport?.dataset.legs ?? []).filter(
+    (leg) => leg.domain === 'gslive' && leg.subSport.trim().length > 0,
+  );
+  const leagueScopeHasIds =
+    gsliveLeagueLegs.length > 0 && gsliveLeagueLegs.every((leg) => Boolean(leg.leagueId?.trim()));
   add({
     term: 'leagueId scope',
     kind: 'league_scope',
@@ -646,9 +693,11 @@ export function buildDictionaryAudit(input: DictionaryAuditInput): DictionaryAud
     canonical: '(sportId, leagueId)',
     variants: ['subSport / league display name', 'leagueId', 'sportId'],
     definedIn:
-      'metadata.eventsMetadata.leagues (Manager Tools /live/data, keyed by numeric leagueId) vs src/audit/profiling-data.ts ProfileLeg.subSport (name only)',
-    status: 'misdefined',
-    note: 'Manager Tools league identity is keyed by numeric leagueId and sportId; the same league name can exist under multiple sports. Raw NormalizedLeg retains sportId/leagueId, but ProfileLeg and report dimensions retain only the display name (subSport), so name-only resolution is ambiguous and loses the authoritative sport mapping.',
+      'metadata.eventsMetadata.leagues (Manager Tools /live/data, keyed by numeric leagueId) + src/audit/profiling-data.ts ProfileLeg.{sportId,leagueId}',
+    status: leagueScopeHasIds ? 'canonical' : 'misdefined',
+    note: leagueScopeHasIds
+      ? 'ProfileLeg preserves numeric (sportId, leagueId) from NormalizedLeg alongside display subSport, allowing unique resolution against metadata.eventsMetadata.leagues.'
+      : 'Manager Tools league identity is keyed by numeric leagueId and sportId; the same league name can exist under multiple sports. Raw NormalizedLeg retains sportId/leagueId, but ProfileLeg and report dimensions retain only the display name (subSport), so name-only resolution is ambiguous and loses the authoritative sport mapping.',
   });
 
   // marketScores.sport is populated from leg.sportGroup (league for major leagues).
@@ -786,11 +835,14 @@ export function buildDictionaryAudit(input: DictionaryAuditInput): DictionaryAud
     else if (registry && !registry.supported && observed) status = 'unsupported';
     const domains = sortedUnique(entry.domains);
     const overrideLabels = sortedUnique(overrides.map((override) => override.label));
+    const statName =
+      metadata?.statIds?.[entry.id]?.name?.trim() || registry?.statName?.trim() || '';
     const variants = sortedUnique([
       ...names,
       ...overrideLabels,
       ...(fallbackLabel ? [fallbackLabel] : []),
       ...(templateLabel ? [templateLabel] : []),
+      ...(statName ? ['stat:' + statName] : []),
     ]);
     add({
       term: entry.id,
@@ -811,6 +863,7 @@ export function buildDictionaryAudit(input: DictionaryAuditInput): DictionaryAud
             String(registry.supported) +
             '. '
           : 'No registry template matched. ') +
+        (statName ? 'Upstream stat feed: ' + statName + '. ' : '') +
         (fallbackConflict
           ? 'Manager Tools price-display fallback label "' +
             fallbackLabel +
@@ -880,9 +933,9 @@ export function buildDictionaryAudit(input: DictionaryAuditInput): DictionaryAud
     canonical: 'domain-scoped key',
     variants: ['numeric market ids', 'F402 letter wagerType codes'],
     definedIn:
-      'src/audit/winner-breakdowns.ts (marketId domain-scoped) vs src/audit/slice-analytics.ts dimParts() (bare marketId key)',
-    status: 'misdefined',
-    note: 'Winner breakdowns explicitly treat marketId as domain-scoped and never pool bare marketId across books. Slice analytics groups the marketId dimension by the bare leg.marketId without a domain prefix, so numeric ids and F402 single-letter codes can collide or be read as one global key.',
+      'src/audit/winner-breakdowns.ts + src/audit/slice-analytics.ts (domain:marketId keys)',
+    status: 'canonical',
+    note: 'Both winner breakdowns and slice analytics scope marketId keys by domain (domain:marketId) so numeric IDs and F402 letter wagerType codes never collide across books.',
   });
 
   // Market-kind dictionary from profiling legs (global rule families vs F402 pseudo-kinds).
@@ -940,7 +993,7 @@ export function buildDictionaryAudit(input: DictionaryAuditInput): DictionaryAud
     periodDomains.get(canonicalPeriod)!.add(leg.domain);
   }
   const canonicalPeriodPattern =
-    /^(FULL_GAME|1H|2H|OT|Q[1-4]|PERIOD_\d+|HALF_OTHER|PERIOD_OTHER|UNKNOWN)$/;
+    /^(FULL_GAME|1H|2H|OT|Q[1-4]|PERIOD_\d+|HALF_OTHER|PERIOD_OTHER|FUTURES|UNKNOWN)$/;
   for (const [period, raws] of [...periodRaw.entries()].sort(([a], [b]) => a.localeCompare(b))) {
     const missing = period === 'UNKNOWN' || period.endsWith('_OTHER');
     const ordinalPeriod = /^(\d+)(?:ST|ND|RD|TH) PERIOD$/.exec(period);

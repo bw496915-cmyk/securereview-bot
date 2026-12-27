@@ -248,7 +248,7 @@ function dimKey(leg: ProfileLeg, dim: SliceDimension): string {
     case 'marketKind':
       return leg.marketKind || 'UNKNOWN';
     case 'marketId':
-      return leg.marketId || 'UNKNOWN';
+      return `${leg.domain}:${leg.marketId || 'UNKNOWN'}`;
     case 'betType':
       return leg.betType || 'unknown';
     case 'profile':
@@ -297,8 +297,8 @@ function dimParts(leg: ProfileLeg, dim: SliceDimension): { key: string; label: s
       };
     case 'marketId':
       return {
-        key: leg.marketId || 'UNKNOWN',
-        label: `${leg.marketId || '?'} ${leg.marketLabel}`.trim(),
+        key: `${leg.domain}:${leg.marketId || 'UNKNOWN'}`,
+        label: `[${leg.domain}] ${leg.marketId || '?'} ${leg.marketLabel}`.trim(),
       };
     case 'betType':
       return { key: leg.betType || 'unknown', label: leg.betType || 'unknown' };
@@ -971,7 +971,7 @@ export function aggregateSlices(
   const periodNeedle = args.period ? upper(args.period) : null;
   const marketNeedle = args.market ? upper(args.market) : null;
   const marketKindNeedle = args.marketKind ? args.marketKind.trim().toLowerCase() : null;
-  const marketIdNeedle = args.marketId?.trim() || null;
+  const marketIdNeedle = args.marketId ? args.marketId.trim().toLowerCase() : null;
   const betTypeNeedle = args.betType ? args.betType.trim().toLowerCase() : null;
   const profileNeedle = args.profile ? args.profile.trim().toLowerCase() : null;
   const minCount = args.minCount ?? 1;
@@ -1026,7 +1026,12 @@ export function aggregateSlices(
       )
         continue;
       if (marketKindNeedle && leg.marketKind.toLowerCase() !== marketKindNeedle) continue;
-      if (marketIdNeedle && leg.marketId !== marketIdNeedle) continue;
+      if (
+        marketIdNeedle &&
+        leg.marketId.toLowerCase() !== marketIdNeedle &&
+        `${leg.domain}:${leg.marketId}`.toLowerCase() !== marketIdNeedle
+      )
+        continue;
       if (betTypeNeedle && leg.betType.toLowerCase() !== betTypeNeedle) continue;
       if (profileNeedle && !leg.profile.toLowerCase().includes(profileNeedle)) continue;
     }
@@ -1202,7 +1207,7 @@ export function aggregateSliceDimensions(
   const periodNeedle = args.period ? upper(args.period) : null;
   const marketNeedle = args.market ? upper(args.market) : null;
   const marketKindNeedle = args.marketKind ? args.marketKind.trim().toLowerCase() : null;
-  const marketIdNeedle = args.marketId?.trim() || null;
+  const marketIdNeedle = args.marketId ? args.marketId.trim().toLowerCase() : null;
   const betTypeNeedle = args.betType ? args.betType.trim().toLowerCase() : null;
   const profileNeedle = args.profile ? args.profile.trim().toLowerCase() : null;
   const minCount = args.minCount ?? 1;
@@ -1400,7 +1405,12 @@ export function aggregateSliceDimensions(
       )
         continue;
       if (marketKindNeedle && leg.marketKind.toLowerCase() !== marketKindNeedle) continue;
-      if (marketIdNeedle && leg.marketId !== marketIdNeedle) continue;
+      if (
+        marketIdNeedle &&
+        leg.marketId.toLowerCase() !== marketIdNeedle &&
+        `${leg.domain}:${leg.marketId}`.toLowerCase() !== marketIdNeedle
+      )
+        continue;
       if (betTypeNeedle && leg.betType.toLowerCase() !== betTypeNeedle) continue;
       if (profileNeedle && !leg.profile.toLowerCase().includes(profileNeedle)) continue;
     }
@@ -1525,12 +1535,12 @@ export function aggregateSliceDimensions(
     }
 
     if (midMap !== null) {
-      const mid = leg.marketId || 'UNKNOWN';
+      const mid = `${leg.domain}:${leg.marketId || 'UNKNOWN'}`;
       let acc = midMap.get(mid);
       if (!acc) {
         acc = createIndexedAcc(
           midMap.size,
-          { key: mid, label: `${leg.marketId || '?'} ${leg.marketLabel}`.trim() },
+          { key: mid, label: `[${leg.domain}] ${leg.marketId || '?'} ${leg.marketLabel}`.trim() },
           leg,
         );
         midMap.set(mid, acc);

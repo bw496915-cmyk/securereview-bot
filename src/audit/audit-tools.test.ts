@@ -1020,7 +1020,7 @@ describe('Audit tool definitions and executors', () => {
       counts: { total: number };
       traderActionsCoverage: { mode: string };
     };
-    expect(comp.counts.total).toBe(8);
+    expect(comp.counts.total).toBe(9);
     expect(comp.traderActionsCoverage.mode).toBeDefined();
     const g1 = r1.groundingAccounting as {
       schemaVersion: number;

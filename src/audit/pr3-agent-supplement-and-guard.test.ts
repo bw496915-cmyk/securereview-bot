@@ -116,12 +116,12 @@ describe('PR 3: agent-OK supplement, RBAC matrix, and stale-writer guard', () =>
     }
   });
 
-  test('buildDataCompletenessAudit exposes RBAC matrix covering all 403-agent-blocked endpoints while keeping 8 checks', () => {
+  test('buildDataCompletenessAudit exposes RBAC matrix covering all 403-agent-blocked endpoints while keeping 9 checks', () => {
     const agentReport = buildDataCompletenessAudit({
       betlogSummary: { canViewLineHistory: false, bundlesLoaded: 0 },
       runSummary: { tickets: 100, clvSnapshots: 0, clvMatchedLegs: 0 },
     });
-    expect(agentReport.counts.total).toBe(8);
+    expect(agentReport.counts.total).toBe(9);
     expect(agentReport.rbacMatrix.sessionScope).toBe('agent-only');
     expect(agentReport.rbacMatrix.counts.agentOk).toBeGreaterThan(0);
     expect(agentReport.rbacMatrix.counts.agent403).toBe(8);
@@ -141,6 +141,89 @@ describe('PR 3: agent-OK supplement, RBAC matrix, and stale-writer guard', () =>
       betlogSummary: { canViewLineHistory: true },
     });
     expect(staffReport.rbacMatrix.sessionScope).toBe('staff');
+  });
+
+  test('separates RBAC-denied optional reports from fatal reportErrors and enriches PullDiagnosticsSummary', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'pr3-rbac-split-'));
+    try {
+      const bundle = {
+        source: {
+          domain: 'gslive',
+          flavor: 'gslive',
+          origin: 'https://plive.sportswidgets.pro',
+          partnerId: 118,
+          agentOnlyRbac: true,
+          collectedAt: '2026-12-27T12:00:00Z',
+        },
+        metadata: {
+          partner: 118,
+          FLAVOR: 'live',
+          eventsMetadata: { sports: { '5': { n: 'Soccer' } }, leagues: {} },
+          statIds: { '101': { id: 1, name: 'corners' } },
+          marketTemplatesById: { '101': { description: 'TOTAL CORNERS' } },
+          reports: { users: true, 'users-ev': false },
+        },
+        events: [],
+        bets: [],
+        users: [],
+        summary: [],
+        reportErrors: {
+          usersEv: 'Not permitted to access this report',
+          eventsEv: 'Not permitted to access this report',
+          summaryEv: 'Not permitted to access this report',
+          bettorReport: 'Not permitted to access this report',
+          vigsReport: 'Not permitted to access this report',
+          'getBetReport:logTime': 'HTTP 500 timeout',
+        },
+      };
+      await Bun.write(join(dir, 'gslive-audit-bundle-2026-12-27.json'), JSON.stringify(bundle));
+      const loaded = await loadInput(dir);
+      expect(Object.keys(loaded.reportErrors)).toEqual(['getBetReport:logTime']);
+      expect(Object.keys(loaded.rbacBlockedReports).sort()).toEqual([
+        'bettorReport',
+        'eventsEv',
+        'summaryEv',
+        'usersEv',
+        'vigsReport',
+      ]);
+      expect(loaded.agentSupplement?.blockedEndpoints.vigs).toBe(
+        'Not permitted to access this report',
+      );
+      expect(loaded.agentSupplement?.blockedEndpoints.usersEv).toBe(
+        'Not permitted to access this report',
+      );
+
+      const meta = buildBetlogMetaReport([], [], loaded, undefined, null, undefined, {
+        bundlesLoaded: 1,
+        betLogTicketsLoaded: 3,
+        eventLogTicketsLoaded: 2,
+        droppedBetRows: 0,
+        reportErrors: {},
+        rbacBlockedReports: { usersEv: 'Not permitted' },
+        source: null,
+        agentSupplement: null,
+      });
+      expect(meta.summary.domain).toBe('gslive');
+      expect(meta.summary.flavor).toBe('live');
+      expect(meta.summary.agentOnlyRbac).toBe(true);
+      expect(meta.summary.canViewLineHistoryKnown).toBe(true);
+      expect(meta.summary.rbacBlockedReports).toEqual([
+        'bettorReport',
+        'eventsEv',
+        'summaryEv',
+        'usersEv',
+        'vigsReport',
+      ]);
+      expect(meta.summary.metadataCoverage?.loaded).toBe(true);
+      expect(meta.summary.metadataCoverage?.statIdsCount).toBe(1);
+      expect(meta.summary.metadataCoverage?.deniedReports).toEqual(['users-ev']);
+      expect(meta.summary.ppmSourceMode).toBe('json');
+      expect(meta.summary.ppmBundlesLoaded).toBe(1);
+      expect(meta.summary.ppmBetLogTicketsLoaded).toBe(3);
+      expect(meta.summary.ppmRbacBlockedReports).toEqual(['usersEv']);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   test('writer-guard records sidecar, allows same/newer writes, and refuses stale schema or timestamp without clobbering', async () => {

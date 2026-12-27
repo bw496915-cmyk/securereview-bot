@@ -276,8 +276,8 @@ describe('dictionary audit', () => {
     expect(market96?.variants).toContain('EITHER TEAM TO SCORE 3 UNANSWERED TIMES');
 
     const scope = audit.rows.find((row) => row.kind === 'market_id_scope');
-    expect(scope?.status).toBe('misdefined');
-    expect(scope?.note).toContain('Slice analytics');
+    expect(scope?.status).toBe('canonical');
+    expect(scope?.note).toContain('domain:marketId');
   });
 
   test('flags F402 composite sports, wagerType scope and pseudo-kind casing', () => {
@@ -477,5 +477,124 @@ describe('dictionary audit', () => {
     const marketCategories = audit.rows.filter((row) => row.kind === 'market_category');
     expect(marketCategories.map((row) => row.term)).toEqual(['Main Lines', 'Same Game Parlay']);
     expect(profileKinds.some((row) => row.term === 'Main Lines')).toBe(false);
+  });
+
+  test('resolves syntheticSports, countries, leagueIds, statIds, and structured MULTI_SPORT wagers', () => {
+    const audit = buildDictionaryAudit({
+      metadata: {
+        eventsMetadata: {
+          sports: { '2': { n: 'Basketball' }, '5': { n: 'Soccer' } },
+          syntheticSports: { '220': { n: 'Top Soccer' } },
+          countries: { '100': { n: 'England' } },
+          leagues: {
+            '2201': { n: 'England Premier League', s: 220, platformSport: '220' },
+            '10': { n: 'Premier League', s: 5, platformSport: '5' },
+            '11': { n: 'Premier League', s: 2, platformSport: '2' },
+          },
+        },
+        leagueDeclarations: [{ countryId: '100', leagueId: '2201' }],
+        statIds: { '101': { id: 1, name: 'corners' } },
+        marketTemplatesById: { '101': { description: 'TOTAL CORNERS' } },
+      },
+      marketRegistry: {
+        rows: [
+          {
+            marketId: '101',
+            description: 'TOTAL CORNERS',
+            category: 'Game Props',
+            behavior: '5',
+            flags: 'total',
+            ruleKey: 'stat_feed_total',
+            ruleFamily: 'total',
+            supported: false,
+            requires: 'stat_feed:corners',
+            notes: '',
+            statName: 'corners',
+            observedLegs: 10,
+            coveredLegs: 0,
+            coverageRate: 0,
+            mismatches: 0,
+            pushes: 0,
+            skipped: 10,
+            skipReasons: { settled_directly: 10 },
+          },
+        ],
+        summary: {
+          totalTemplates: 1,
+          observedMarkets: 1,
+          supportedObservedMarkets: 0,
+          unsupportedObservedMarkets: 1,
+          observedLegs: 10,
+          coveredLegs: 0,
+          mismatches: 0,
+          coverageRate: 0,
+          byRuleFamily: {},
+          observedUnsupportedMarketIds: ['101'],
+        },
+      },
+      fantasy402Report: {
+        wagers: [
+          {
+            wagerType: 'P',
+            sport: 'MULTI_SPORT',
+            sports: ['BASKETBALL', 'FOOTBALL'],
+            writer: 'internet',
+            summary: 'Parlay',
+          },
+        ],
+      } as unknown as DictionaryAuditInput['fantasy402Report'],
+      profilingReport: {
+        dataset: {
+          legs: [
+            {
+              domain: 'gslive',
+              sport: 'SOCCER',
+              sportId: '220',
+              subSport: 'ENGLAND PREMIER LEAGUE',
+              leagueId: '2201',
+              marketId: '101',
+              marketKind: 'total',
+              canonicalMarket: 'TOTAL',
+              period: 'm',
+              canonicalPeriod: 'FULL_GAME',
+            },
+            {
+              domain: 'gslive',
+              sport: 'SOCCER',
+              sportId: '5',
+              subSport: 'PREMIER LEAGUE',
+              leagueId: '10',
+              marketId: '101',
+              marketKind: 'total',
+              canonicalMarket: 'TOTAL',
+              period: 'm',
+              canonicalPeriod: 'FULL_GAME',
+            },
+          ],
+        },
+      } as unknown as DictionaryAuditInput['profilingReport'],
+    });
+
+    const epl = audit.rows.find(
+      (row) => row.kind === 'league' && row.term === 'ENGLAND PREMIER LEAGUE',
+    );
+    expect(epl?.status).toBe('canonical');
+    expect(epl?.canonical).toBe('SOCCER');
+    expect(epl?.variants).toContain('country:England');
+
+    const pl = audit.rows.find((row) => row.kind === 'league' && row.term === 'PREMIER LEAGUE');
+    expect(pl?.status).toBe('canonical');
+    expect(pl?.canonical).toBe('SOCCER');
+
+    const leagueScope = audit.rows.find((row) => row.kind === 'league_scope');
+    expect(leagueScope?.status).toBe('canonical');
+
+    const market101 = audit.rows.find((row) => row.kind === 'market' && row.term === '101');
+    expect(market101?.variants).toContain('stat:corners');
+    expect(market101?.note).toContain('Upstream stat feed: corners');
+
+    expect(audit.rows.some((row) => row.kind === 'sport_alias' && row.term === 'MULTI_SPORT')).toBe(
+      false,
+    );
   });
 });

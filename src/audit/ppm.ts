@@ -10,7 +10,10 @@ import { buildPrefixBundleRegex, compareBundleFiles } from './domain-adapters/ty
 import { classifySharedIp, extractHandleStem } from './linkage.ts';
 import type { AgentSafeSupplement } from './load.ts';
 import { getManagerToolsBetTypeName } from './manager-tools-contract.ts';
-import { normalizeManagerToolsSupplement } from './manager-tools-supplement.ts';
+import {
+  normalizeManagerToolsSupplement,
+  splitRbacReportErrors,
+} from './manager-tools-supplement.ts';
 import { resolveMarketKind } from './market-registry.ts';
 import { benjaminiHochberg, round, safeDivide, upperTailP } from './math.ts';
 import { buildMarketContext, parseBetDetails, toNumber, toUnixSeconds } from './normalize.ts';
@@ -42,6 +45,7 @@ export interface PpmBundleTelemetry {
   readonly eventLogTicketsLoaded: number;
   readonly droppedBetRows: number;
   readonly reportErrors: Readonly<Record<string, string>>;
+  readonly rbacBlockedReports: Readonly<Record<string, string>>;
   readonly source: CollectorSource | null;
   readonly agentSupplement: AgentSafeSupplement | null;
 }
@@ -54,6 +58,7 @@ export interface ParsePpmBundleResult {
   betLogs: Record<string, BetLogEntry[]>;
   eventLogs: Record<string, EventLogEntry[]>;
   reportErrors: Record<string, string>;
+  rbacBlockedReports: Record<string, string>;
   source: CollectorSource | null;
   agentSupplement: AgentSafeSupplement | null;
 }
@@ -67,6 +72,8 @@ export interface PpmLeg {
   agent: string;
   profile: string;
   eventId: string;
+  sportId?: string;
+  leagueId?: string;
   sport: string;
   league: string;
   eventDetails: string;
@@ -1480,7 +1487,7 @@ export function parsePpmBundlePayload(
     }
 
     const rawPeriod = coerceText(item.period).trim();
-    const sportId = coerceText(item.sID).trim();
+    const sportId = coerceText(item.sID ?? item.sportId).trim();
     const resolvedPeriod =
       mergedMetadata.sportPeriods?.periodNames?.[rawPeriod] ??
       (sportId ? mergedMetadata.sportPeriods?.periods?.[sportId]?.[rawPeriod] : undefined);
@@ -1564,6 +1571,8 @@ export function parsePpmBundlePayload(
       adminUser !== undefined ||
       wagerTypeCategory !== undefined;
 
+    const leagueId = coerceText(item.lID ?? item.leagueId).trim() || undefined;
+
     legs.push({
       id,
       betGroup: coerceText(item.betGroupId ?? item.betGroup).trim(),
@@ -1575,6 +1584,8 @@ export function parsePpmBundlePayload(
       agent: coerceText(item.agent).trim(),
       profile: coerceText(item.profile).trim(),
       eventId,
+      ...(sportId ? { sportId } : {}),
+      ...(leagueId ? { leagueId } : {}),
       sport,
       league,
       eventDetails,
@@ -1617,6 +1628,9 @@ export function parsePpmBundlePayload(
     });
   }
 
+  const { reportErrors, rbacBlockedReports } = splitRbacReportErrors(
+    bundleRec ? extractBundleReportErrors(bundleRec.reportErrors) : {},
+  );
   return {
     legs,
     droppedBetRows,
@@ -1624,7 +1638,8 @@ export function parsePpmBundlePayload(
     officialReport: bundleRec ? parseOfficialReportsFromBundle(bundleRec) : null,
     betLogs: bundleRec ? extractBundleLogMap<BetLogEntry>(bundleRec.betLogs) : {},
     eventLogs: bundleRec ? extractBundleLogMap<EventLogEntry>(bundleRec.eventLogs) : {},
-    reportErrors: bundleRec ? extractBundleReportErrors(bundleRec.reportErrors) : {},
+    reportErrors,
+    rbacBlockedReports,
     source: bundleRec ? extractBundleSource(bundleRec) : null,
     agentSupplement: bundleRec ? extractBundleAgentSupplement(bundleRec) : null,
   };
@@ -1728,6 +1743,7 @@ export async function loadPpmLegs(
     const betLogs: Record<string, BetLogEntry[]> = {};
     const eventLogs: Record<string, EventLogEntry[]> = {};
     const reportErrors: Record<string, string> = {};
+    const rbacBlockedReports: Record<string, string> = {};
     const supplements: AgentSafeSupplement[] = [];
     let droppedBetRows = 0;
     let latestMetadata: ReportingMetadata | null = null;
@@ -1745,6 +1761,7 @@ export async function loadPpmLegs(
       Object.assign(betLogs, parsed.betLogs);
       Object.assign(eventLogs, parsed.eventLogs);
       Object.assign(reportErrors, parsed.reportErrors);
+      Object.assign(rbacBlockedReports, parsed.rbacBlockedReports);
       for (const leg of parsed.legs) {
         const existing = byId.get(leg.id);
         byId.set(leg.id, existing ? mergePpmLeg(existing, leg, true) : leg);
@@ -1780,6 +1797,7 @@ export async function loadPpmLegs(
       eventLogTicketsLoaded: Object.keys(eventLogs).length,
       droppedBetRows,
       reportErrors,
+      rbacBlockedReports,
       source: latestSource,
       agentSupplement: mergedSupplement,
     };

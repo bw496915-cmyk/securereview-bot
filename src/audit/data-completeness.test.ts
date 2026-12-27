@@ -84,7 +84,8 @@ describe('buildDataCompletenessAudit', () => {
     expect(report.counts.critical).toBe(0);
     expect(report.counts.ok).toBe(7);
     expect(report.counts.warn).toBe(1);
-    expect(report.scorePct).toBe(94);
+    expect(report.counts.info).toBe(1);
+    expect(report.scorePct).toBe(93);
     expect(report.traderActionsCoverage.mode).toBe('bundle_enriched');
     expect(report.traderActionsCoverage.missingFeeds).toEqual([]);
   });
@@ -167,7 +168,8 @@ describe('buildDataCompletenessAudit', () => {
     expect(statusById(report, 'fantasy402_upstream_feeds')).toBe('critical');
     expect(report.counts.critical).toBe(3);
     expect(report.counts.warn).toBe(5);
-    expect(report.scorePct).toBe(31);
+    expect(report.counts.info).toBe(1);
+    expect(report.scorePct).toBe(37);
     expect(report.traderActionsCoverage.mode).toBe('standalone_metadata_only');
     expect(report.traderActionsCoverage.missingFeeds).toEqual([
       'betLogs',
@@ -180,10 +182,78 @@ describe('buildDataCompletenessAudit', () => {
 
   test('handles empty/null input safely', () => {
     const empty = buildDataCompletenessAudit();
-    expect(empty.counts.total).toBe(8);
+    expect(empty.counts.total).toBe(9);
     expect(empty.scorePct).toBeGreaterThanOrEqual(0);
     expect(empty.scorePct).toBeLessThanOrEqual(100);
     expect(empty.traderActionsCoverage.mode).toBe('standalone_metadata_only');
+    expect(statusById(empty, 'metadata_dictionary_health')).toBe('info');
+  });
+
+  test('Check #9 tracks metadata coverage, dictionary conflicts, Check #6 scoreVerifiable rate, and session denials', () => {
+    const okReport = buildDataCompletenessAudit({
+      runSummary: {
+        settlementLegs: 1000,
+        settlementCovered: 490,
+        settlementCoverageRate: 0.49,
+        settlementDirectSettledLegs: 500,
+        settlementScoreVerifiableLegs: 500,
+        settlementScoreVerifiableCoverageRate: 0.98,
+        settlementMismatches: 0,
+        registryObservedMarkets: 10,
+        registryUnsupportedObservedMarkets: 0,
+        rbacBlockedReports: { usersEv: 'Not permitted' },
+      },
+      metadataCoverage: {
+        loaded: true,
+        sourceFile: 'mt-meta.json',
+        sportsCount: 14,
+        syntheticSportsCount: 8,
+        leaguesCount: 500,
+        countriesCount: 383,
+        leagueDeclarationsCount: 42,
+        marketTemplatesCount: 2913,
+        statIdsCount: 202,
+        marketCategoriesCount: 8,
+        leagueMarketOverridesCount: 10,
+        sportMarketOverridesCount: 5,
+        sportPeriodsCount: 10,
+        permittedReports: ['users', 'summary'],
+        deniedReports: ['users-ev', 'events-ev'],
+      },
+      dictionarySummary: {
+        totalRows: 100,
+        canonical: 90,
+        domainSpecific: 10,
+        conflict: 0,
+        misdefined: 0,
+        missing: 0,
+        unsupported: 0,
+      },
+    });
+    expect(statusById(okReport, 'settlement_oracle_coverage')).toBe('ok');
+    expect(statusById(okReport, 'metadata_dictionary_health')).toBe('ok');
+    expect(okReport.checks.find((c) => c.id === 'settlement_oracle_coverage')?.observed).toContain(
+      'scoreVerifiable=490/500 (98.0%)',
+    );
+    expect(okReport.rbacMatrix.observedDeniedOnSession).toEqual([
+      'events-ev',
+      'users-ev',
+      'usersEv',
+    ]);
+
+    const missingMeta = buildDataCompletenessAudit({
+      metadataCoverage: { loaded: false },
+    });
+    expect(statusById(missingMeta, 'metadata_dictionary_health')).toBe('warn');
+
+    const dictConflict = buildDataCompletenessAudit({
+      metadataCoverage: { loaded: true, marketTemplatesCount: 10 },
+      dictionarySummary: { totalRows: 50, canonical: 45, conflict: 2, misdefined: 3 },
+    });
+    expect(statusById(dictConflict, 'metadata_dictionary_health')).toBe('warn');
+    expect(
+      dictConflict.checks.find((c) => c.id === 'metadata_dictionary_health')?.observed,
+    ).toContain('misdefined=3, conflict=2');
   });
 });
 
