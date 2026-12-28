@@ -24,37 +24,7 @@ export function isWithinBaseDir(baseDir: string, target: string): boolean {
   return normTarget.startsWith(prefix);
 }
 
-export function parseSingleByteRange(
-  rangeHeader: string,
-  totalSize: number,
-): { start: number; end: number } | 'invalid' {
-  const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
-  if (!match) return 'invalid';
-  const rawStart = match[1] ?? '';
-  const rawEnd = match[2] ?? '';
-  if (!rawStart && !rawEnd) return 'invalid';
-  let start: number;
-  let end: number;
-  if (!rawStart) {
-    const suffix = Number(rawEnd);
-    if (!Number.isFinite(suffix) || suffix <= 0) return 'invalid';
-    start = Math.max(0, totalSize - suffix);
-    end = totalSize - 1;
-  } else {
-    start = Number(rawStart);
-    end = rawEnd ? Math.min(totalSize - 1, Number(rawEnd)) : totalSize - 1;
-  }
-  if (
-    !Number.isFinite(start) ||
-    !Number.isFinite(end) ||
-    start < 0 ||
-    start > end ||
-    start >= totalSize
-  ) {
-    return 'invalid';
-  }
-  return { start, end };
-}
+export { parseSingleByteRange } from '../core/http-blob.ts';
 
 export function mimeOf(filePath: string): string {
   const ext = extname(filePath).toLowerCase();

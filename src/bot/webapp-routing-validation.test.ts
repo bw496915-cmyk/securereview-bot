@@ -557,4 +557,18 @@ describe('Mini App /api/mcp/call read-only allowlist', () => {
     );
     expect(unauth.status).toBe(401);
   });
+
+  test('rejects oversized JSON POST bodies with 413 Payload Too Large', async () => {
+    const handler = await makeHandler();
+    const res = await handler(
+      new Request('http://local/api/watchlist', {
+        method: 'POST',
+        headers: { ...AUTH, 'content-type': 'application/json' },
+        body: JSON.stringify({ id: 'x'.repeat(70 * 1024) }),
+      }),
+    );
+    expect(res.status).toBe(413);
+    const body = (await res.json()) as { error?: string };
+    expect(body.error ?? '').toContain('Payload Too Large');
+  });
 });

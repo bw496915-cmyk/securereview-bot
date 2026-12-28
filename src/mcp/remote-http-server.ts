@@ -2,6 +2,7 @@ import { join } from 'node:path';
 
 import { AUDIT_TOOL_DEFINITIONS } from '../audit/audit-tool-definitions.ts';
 import { loadOrCreateMiniAppApiKey } from '../bot/miniapp-api-key.ts';
+import { readBoundedRequestText } from '../core/http-blob.ts';
 import {
   buildSecurityHeaders as buildCoreSecurityHeaders,
   extractBearerTokenFromHeaders,
@@ -207,42 +208,6 @@ function jsonResponse(
 
 function jsonRpcError(id: unknown, code: number, message: string): Record<string, unknown> {
   return { jsonrpc: '2.0', id: id ?? null, error: { code, message } };
-}
-
-async function readBoundedText(request: Request, maxBytes: number): Promise<string | null> {
-  const contentLength = request.headers.get('content-length');
-  if (contentLength !== null) {
-    const parsed = Number(contentLength);
-    if (Number.isFinite(parsed) && parsed > maxBytes) return null;
-  }
-  const body = request.body;
-  if (!body) return '';
-  const reader = body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    while (true) {
-      const step = (await reader.read()) as { done: boolean; value?: Uint8Array };
-      if (step.done) break;
-      const chunk = step.value;
-      if (!chunk) continue;
-      total += chunk.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel();
-        return null;
-      }
-      chunks.push(chunk);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  const merged = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    merged.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder().decode(merged);
 }
 
 interface RateBucket {
@@ -610,7 +575,7 @@ export function createAuditMcpHttpFetchHandler(options: RemoteAuditMcpHttpOption
         );
       }
 
-      const rawBody = await readBoundedText(request, maxBodyBytes);
+      const rawBody = await readBoundedRequestText(request, maxBodyBytes);
       if (rawBody === null) {
         const blocked = enforceSingleCost();
         if (blocked) return blocked;

@@ -51,9 +51,46 @@ describe('Bun v1.5.0 native audit utilities', () => {
       );
       expect(res1.headers.get('x-content-type-options')).toBe('nosniff');
       expect(res1.headers.get('cache-control')).toBe('private, no-cache');
+      expect(res1.headers.get('accept-ranges')).toBe('bytes');
       expect(res1.headers.get('x-bundle-files')).toBe('1');
       const etag = res1.headers.get('etag');
       expect(etag).toMatch(/^"audit-zip-[0-9a-f]+"$/);
+      const fullBytes = await res1.bytes();
+
+      const partial = await serveZip(
+        new Request('http://127.0.0.1:8787/reports/latest.zip', {
+          headers: { range: 'bytes=0-3', 'if-range': etag! },
+        }),
+        dir,
+      );
+      expect(partial.status).toBe(206);
+      expect(partial.headers.get('content-range')).toBe(`bytes 0-3/${fullBytes.byteLength}`);
+      expect(await partial.bytes()).toEqual(new Uint8Array([0x50, 0x4b, 0x03, 0x04]));
+
+      const staleIfRange = await serveZip(
+        new Request('http://127.0.0.1:8787/reports/latest.zip', {
+          headers: { range: 'bytes=0-3', 'if-range': '"stale-etag"' },
+        }),
+        dir,
+      );
+      expect(staleIfRange.status).toBe(200);
+      expect((await staleIfRange.bytes()).byteLength).toBe(fullBytes.byteLength);
+
+      const invalidRange = await serveZip(
+        new Request('http://127.0.0.1:8787/reports/latest.zip', {
+          headers: { range: 'bytes=999999-' },
+        }),
+        dir,
+      );
+      expect(invalidRange.status).toBe(416);
+
+      const head = await serveZip(
+        new Request('http://127.0.0.1:8787/reports/latest.zip', { method: 'HEAD' }),
+        dir,
+      );
+      expect(head.status).toBe(200);
+      expect(head.headers.get('content-length')).toBe(String(fullBytes.byteLength));
+      expect((await head.arrayBuffer()).byteLength).toBe(0);
 
       const res304 = await serveZip(
         new Request('http://127.0.0.1:8787/reports/latest.zip', {

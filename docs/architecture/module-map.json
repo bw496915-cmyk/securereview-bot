@@ -14,11 +14,11 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 7461274
+        "bytes": 7465493
       }
     },
     "metafileEdgeSummary": {
-      "staticCount": 593,
+      "staticCount": 596,
       "dynamicCount": 21,
       "bundlerOnlyCount": 0,
       "bundlerOnlySample": []
@@ -26,20 +26,20 @@
   },
   "bunVersion": "1.5.0",
   "summary": {
-    "modules": 407,
-    "sourceModules": 245,
-    "testModules": 162,
-    "totalExportedSymbols": 2855,
-    "localFunctions": 1136,
+    "modules": 409,
+    "sourceModules": 246,
+    "testModules": 163,
+    "totalExportedSymbols": 2876,
+    "localFunctions": 1152,
     "classes": 14,
-    "interfaces": 705,
-    "typeAliases": 242,
+    "interfaces": 708,
+    "typeAliases": 243,
     "constExports": 276,
     "brandedTypes": 19,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 0,
     "caseInsensitiveCollisions": 0,
-    "exportedInMultiple": 452,
+    "exportedInMultiple": 453,
     "brandTagCollisions": 0,
     "nearNamePairs": 15,
     "duplicatedHelpers": 0,
@@ -2655,6 +2655,14 @@
         "locations": [
           "index",
           "src/core/server-address"
+        ]
+      },
+      {
+        "name": "parseSingleByteRange",
+        "kind": "exported-in-multiple",
+        "locations": [
+          "src/bot/report-files",
+          "src/core/http-blob"
         ]
       },
       {
@@ -7451,7 +7459,7 @@
       "path": "scripts/bun-v1.5-compat-showcase.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 163,
+      "lineCount": 160,
       "isTest": false,
       "exportNames": [
         "CompatShowcaseResult",
@@ -7476,7 +7484,9 @@
         }
       ],
       "starReExports": [],
-      "localImports": [],
+      "localImports": [
+        "src/core/http-blob"
+      ],
       "dynamicLocalImports": [],
       "externalImports": [
         "node:fs/promises",
@@ -7484,7 +7494,7 @@
         "node:path"
       ],
       "fanIn": 1,
-      "fanOut": 0,
+      "fanOut": 1,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -10503,7 +10513,7 @@
       "path": "src/audit/bun-native.test.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 70,
+      "lineCount": 107,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -10530,7 +10540,7 @@
       "path": "src/audit/bun-native.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 124,
+      "lineCount": 132,
       "isTest": false,
       "exportNames": [
         "DEFAULT_BUNDLE_FILES",
@@ -10561,17 +10571,21 @@
         }
       ],
       "starReExports": [],
-      "localImports": [],
+      "localImports": [
+        "src/core/http-blob"
+      ],
       "dynamicLocalImports": [],
       "externalImports": [
         "bun",
         "node:path"
       ],
       "fanIn": 2,
-      "fanOut": 0,
+      "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 2969,
-      "metafileStaticDeps": [],
+      "bundledBytes": 3163,
+      "metafileStaticDeps": [
+        "src/core/http-blob"
+      ],
       "metafileDynamicDeps": []
     },
     {
@@ -25198,7 +25212,7 @@
       "path": "src/bot/report-files.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 70,
+      "lineCount": 40,
       "isTest": false,
       "exportNames": [
         "REPORT_CACHE_MAX_BYTES",
@@ -25230,24 +25244,26 @@
         },
         {
           "name": "parseSingleByteRange",
-          "kind": "function",
+          "kind": "reexport",
           "isTypeOnly": false
         }
       ],
       "starReExports": [],
       "localImports": [
-        "src/bot/api-guard"
+        "src/bot/api-guard",
+        "src/core/http-blob"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
         "node:path"
       ],
       "fanIn": 2,
-      "fanOut": 1,
+      "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 2105,
+      "bundledBytes": 1327,
       "metafileStaticDeps": [
-        "src/bot/api-guard"
+        "src/bot/api-guard",
+        "src/core/http-blob"
       ],
       "metafileDynamicDeps": []
     },
@@ -25668,7 +25684,7 @@
       "path": "src/bot/telegram-client.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 227,
+      "lineCount": 230,
       "isTest": false,
       "exportNames": [
         "InlineKeyboardButton",
@@ -25763,7 +25779,7 @@
       "fanIn": 3,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 4197,
+      "bundledBytes": 4264,
       "metafileStaticDeps": [
         "src/bot/telegram-transport"
       ],
@@ -26017,7 +26033,7 @@
       "path": "src/bot/webapp-routing-validation.test.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 561,
+      "lineCount": 575,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -26071,7 +26087,7 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 3783,
+      "lineCount": 3766,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
@@ -26217,6 +26233,7 @@
         "src/core/coerce",
         "src/core/cookie-jar",
         "src/core/env-aliases",
+        "src/core/http-blob",
         "src/core/http-headers",
         "src/core/route-contracts",
         "src/core/runtime-telemetry",
@@ -26237,11 +26254,11 @@
         "node:zlib"
       ],
       "fanIn": 27,
-      "fanOut": 40,
+      "fanOut": 41,
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 128903,
+      "bundledBytes": 128096,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
@@ -26273,6 +26290,7 @@
         "src/core/coerce",
         "src/core/cookie-jar",
         "src/core/env-aliases",
+        "src/core/http-blob",
         "src/core/http-headers",
         "src/core/route-contracts",
         "src/core/runtime-telemetry",
@@ -28521,6 +28539,183 @@
       "fanOut": 0,
       "brandingSymbols": [],
       "bundledBytes": 6306,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/http-blob.test",
+      "path": "src/core/http-blob.test.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 322,
+      "isTest": true,
+      "exportNames": [],
+      "symbols": [],
+      "starReExports": [],
+      "localImports": [
+        "src/core/http-blob"
+      ],
+      "dynamicLocalImports": [],
+      "externalImports": [
+        "bun:test",
+        "node:fs/promises",
+        "node:os",
+        "node:path"
+      ],
+      "fanIn": 0,
+      "fanOut": 1,
+      "brandingSymbols": [],
+      "bundledBytes": 0,
+      "metafileStaticDeps": [],
+      "metafileDynamicDeps": []
+    },
+    {
+      "id": "src/core/http-blob",
+      "path": "src/core/http-blob.ts",
+      "area": "root",
+      "layer": "entrypoints",
+      "lineCount": 345,
+      "isTest": false,
+      "exportNames": [
+        "BoundedJsonResult",
+        "ByteRange",
+        "RangeBlobResponseOptions",
+        "ReadBoundedBlobOptions",
+        "buildRangeBlobResponse",
+        "hasBlobMagic",
+        "ifRangeAllowsPartial",
+        "isBinaryBlob",
+        "parseSingleByteRange",
+        "readBlobHead",
+        "readBlobSliceArrayBuffer",
+        "readBlobSliceBytes",
+        "readBlobTail",
+        "readBoundedRequestArrayBuffer",
+        "readBoundedRequestBlob",
+        "readBoundedRequestBytes",
+        "readBoundedRequestJson",
+        "readBoundedRequestText",
+        "sliceBlob",
+        "sliceBlobRange",
+        "toStandaloneArrayBuffer"
+      ],
+      "symbols": [
+        {
+          "name": "BoundedJsonResult",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ByteRange",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "RangeBlobResponseOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "ReadBoundedBlobOptions",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "buildRangeBlobResponse",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "hasBlobMagic",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "ifRangeAllowsPartial",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isBinaryBlob",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "parseSingleByteRange",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "readBlobHead",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "readBlobSliceArrayBuffer",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "readBlobSliceBytes",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "readBlobTail",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "readBoundedRequestArrayBuffer",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "readBoundedRequestBlob",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "readBoundedRequestBytes",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "readBoundedRequestJson",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "readBoundedRequestText",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "sliceBlob",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "sliceBlobRange",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "toStandaloneArrayBuffer",
+          "kind": "function",
+          "isTypeOnly": false
+        }
+      ],
+      "starReExports": [],
+      "localImports": [],
+      "dynamicLocalImports": [],
+      "externalImports": [],
+      "fanIn": 6,
+      "fanOut": 0,
+      "brandingSymbols": [
+        "ifRangeAllowsPartial"
+      ],
+      "bundledBytes": 5489,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -31595,7 +31790,7 @@
       "path": "src/mcp/remote-http-server.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 760,
+      "lineCount": 725,
       "isTest": false,
       "exportNames": [
         "DEFAULT_REMOTE_MCP_HOST",
@@ -31725,6 +31920,7 @@
       "localImports": [
         "src/audit/audit-tool-definitions",
         "src/bot/miniapp-api-key",
+        "src/core/http-blob",
         "src/core/http-headers",
         "src/core/server-address",
         "src/mcp/audit-server"
@@ -31734,7 +31930,7 @@
         "node:path"
       ],
       "fanIn": 2,
-      "fanOut": 5,
+      "fanOut": 6,
       "brandingSymbols": [
         "startAuditMcpHttpServer"
       ],
@@ -34207,6 +34403,10 @@
     {
       "from": "src/core/format-math.ts",
       "to": "src/core/format-math.ts"
+    },
+    {
+      "from": "src/core/http-blob.ts",
+      "to": "src/core/http-blob.ts"
     },
     {
       "from": "src/core/http-headers.ts",

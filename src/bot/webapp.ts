@@ -63,6 +63,11 @@ import {
 } from '../core/cookie-jar.ts';
 import type { CronJobLedgerEntry } from '../core/cron-scheduler.ts';
 import { resolvePpmDirEnv } from '../core/env-aliases.ts';
+import {
+  buildRangeBlobResponse,
+  readBoundedRequestJson,
+  toStandaloneArrayBuffer,
+} from '../core/http-blob.ts';
 import { buildCorsHeaders, headersToRecord } from '../core/http-headers.ts';
 import {
   buildLoopbackOrigin,
@@ -134,7 +139,6 @@ import {
   isSafeRelativeReportPath,
   isWithinBaseDir,
   mimeOf,
-  parseSingleByteRange,
   REPORT_CACHE_MAX_BYTES,
 } from './report-files.ts';
 import { createServerErrorResponse } from './server-error.ts';
@@ -634,13 +638,14 @@ const STATIC_HTML_DOC_CSP =
 interface CachedBrandingDocument {
   readonly size: number;
   readonly mtimeMs: number;
-  readonly bytes: Uint8Array;
-  readonly gzip?: Uint8Array;
+  readonly blob: Blob;
+  readonly gzipBlob?: Blob;
   readonly etag: string;
   readonly lastModified: string;
 }
 
 const brandingDocumentCache = new Map<string, CachedBrandingDocument>();
+const MAX_MINIAPP_JSON_BODY_BYTES = 64 * 1024;
 
 interface BrandingDocumentOptions {
   readonly contentType: string;
@@ -653,23 +658,9 @@ interface BrandingDocumentOptions {
 }
 
 /**
- * RFC 7233 If-Range: honor Range only for a matching strong ETag or an exact
- * Last-Modified HTTP-date. Weak validators never authorize a partial response.
- */
-function ifRangeAllowsPartial(ifRange: string, etag: string, lastModified: string): boolean {
-  const value = ifRange.trim();
-  if (!value) return false;
-  if (value.startsWith('W/') || value.startsWith('"')) {
-    return !value.startsWith('W/') && value === etag;
-  }
-  const date = Date.parse(value);
-  return Number.isFinite(date) && date === Date.parse(lastModified);
-}
-
-/**
  * Cached static document responder for generated branding artifacts. It keeps
  * native Range/Last-Modified behavior for the live Bun routes while adding
- * gzip-cached text responses and content-addressed ETag/304 validation.
+ * gzip-cached Blob responses and content-addressed ETag/304 validation.
  */
 async function serveBrandingDocument(
   req: Request,
@@ -691,8 +682,10 @@ async function serveBrandingDocument(
     cached = {
       size: info.size,
       mtimeMs,
-      bytes,
-      gzip: options.compress ? new Uint8Array(Bun.gzipSync(bytes)) : undefined,
+      blob: new Blob([toStandaloneArrayBuffer(bytes)], { type: options.contentType }),
+      gzipBlob: options.compress
+        ? new Blob([toStandaloneArrayBuffer(Bun.gzipSync(bytes))], { type: options.contentType })
+        : undefined,
       etag: `"${options.etagPrefix}-${new Bun.CryptoHasher('sha256').update(bytes).digest('hex').slice(0, 24)}"`,
       lastModified: new Date(mtimeMs).toUTCString(),
     };
@@ -719,39 +712,13 @@ async function serveBrandingDocument(
   if (notModified) {
     return new Response(null, { status: 304, headers });
   }
-  const rangeHeader = options.range ? req.headers.get('range') : null;
-  const ifRange = req.headers.get('if-range');
-  if (
-    rangeHeader &&
-    (ifRange === null || ifRangeAllowsPartial(ifRange, cached.etag, cached.lastModified))
-  ) {
-    const parsedRange = parseSingleByteRange(rangeHeader, cached.bytes.byteLength);
-    if (parsedRange === 'invalid') {
-      return new Response(null, {
-        status: 416,
-        headers: { ...headers, 'content-range': `bytes */${cached.bytes.byteLength}` },
-      });
-    }
-    const slice = cached.bytes.subarray(parsedRange.start, parsedRange.end + 1);
-    return new Response(req.method === 'HEAD' ? null : new Uint8Array(slice), {
-      status: 206,
-      headers: {
-        ...headers,
-        'content-range': `bytes ${parsedRange.start}-${parsedRange.end}/${cached.bytes.byteLength}`,
-        'content-length': String(slice.byteLength),
-      },
-    });
-  }
-  const acceptEncoding = (req.headers.get('accept-encoding') ?? '').toLowerCase();
-  const useGzip = Boolean(cached.gzip) && /\bgzip\b/u.test(acceptEncoding);
-  const body = useGzip ? cached.gzip! : cached.bytes;
-  return new Response(req.method === 'HEAD' ? null : new Uint8Array(body), {
-    status: 200,
-    headers: {
-      ...headers,
-      ...(useGzip ? { 'content-encoding': 'gzip' } : {}),
-      'content-length': String(body.byteLength),
-    },
+  return buildRangeBlobResponse(req, cached.blob, {
+    contentType: options.contentType,
+    etag: cached.etag,
+    lastModified: cached.lastModified,
+    enableRange: options.range === true,
+    gzipBlob: cached.gzipBlob,
+    headers,
   });
 }
 
@@ -981,6 +948,23 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
   };
 
   type RouteHandler = (req: Request, url: URL) => Response | Promise<Response>;
+
+  const readJsonBody = async <T extends Record<string, unknown>>(
+    req: Request,
+  ): Promise<{ ok: true; body: T } | { ok: false; response: Response }> => {
+    const parsed = await readBoundedRequestJson<unknown>(req, MAX_MINIAPP_JSON_BODY_BYTES);
+    if (!parsed.ok) {
+      if (parsed.reason === 'too_large') {
+        return { ok: false, response: json({ error: parsed.error }, 413) };
+      }
+      return { ok: true, body: {} as T };
+    }
+    const value =
+      parsed.value && typeof parsed.value === 'object' && !Array.isArray(parsed.value)
+        ? (parsed.value as T)
+        : ({} as T);
+    return { ok: true, body: value };
+  };
 
   const handleMcpBookdeskOps: RouteHandler = async (_req, url) => {
     const opResult = parseQueryEnum(url, 'op', MCP_BOOKDESK_OPS, 'freshness');
@@ -2249,11 +2233,13 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
 
   const exactPostRoutes: Record<string, RouteHandler> = {
     '/api/mcp/call': async (req, _url) => {
-      const body = (await req.json().catch(() => ({}))) as {
+      const parsedBody = await readJsonBody<{
         server?: unknown;
         tool?: unknown;
         arguments?: unknown;
-      };
+      }>(req);
+      if (!parsedBody.ok) return parsedBody.response;
+      const body = parsedBody.body;
       const serverId = typeof body.server === 'string' ? body.server.trim() : '';
       const toolName = typeof body.tool === 'string' ? body.tool.trim() : '';
       if (!serverId || !toolName) {
@@ -2317,7 +2303,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       }
     },
     '/api/mcp/docs': async (req, _url) => {
-      const body = (await req.json().catch(() => ({}))) as { query?: unknown };
+      const parsedBody = await readJsonBody<{ query?: unknown }>(req);
+      if (!parsedBody.ok) return parsedBody.response;
+      const body = parsedBody.body;
       const query = typeof body.query === 'string' ? body.query.trim() : '';
       if (!query) return json({ error: 'Provide a search query' }, 400);
       if (query.length > 500) return json({ error: 'Query too long (max 500 chars)' }, 400);
@@ -2333,10 +2321,12 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       }
     },
     '/api/mcp/portal/toggle': async (req, _url) => {
-      const body = (await req.json().catch(() => ({}))) as {
+      const parsedBody = await readJsonBody<{
         serverId?: unknown;
         action?: unknown;
-      };
+      }>(req);
+      if (!parsedBody.ok) return parsedBody.response;
+      const body = parsedBody.body;
       const serverId = typeof body.serverId === 'string' ? body.serverId.trim() : '';
       let action: 'toggle' | 'untoggle';
       if (body.action === undefined || body.action === null) {
@@ -2385,10 +2375,12 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     },
     '/api/mcp/ask': async (req, _url) => {
       const store = options.getStore();
-      const body = (await req.json().catch(() => ({}))) as {
+      const parsedBody = await readJsonBody<{
         repo?: unknown;
         question?: unknown;
-      };
+      }>(req);
+      if (!parsedBody.ok) return parsedBody.response;
+      const body = parsedBody.body;
       const repo = typeof body.repo === 'string' ? body.repo.trim() : '';
       const question = typeof body.question === 'string' ? body.question.trim() : '';
       if (!isValidRepoName(repo)) {
@@ -2413,10 +2405,12 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
     },
     '/api/tools/call': async (req, _url) => {
       const store = options.getStore();
-      const body = (await req.json().catch(() => ({}))) as {
+      const parsedBody = await readJsonBody<{
         name?: unknown;
         arguments?: unknown;
-      };
+      }>(req);
+      if (!parsedBody.ok) return parsedBody.response;
+      const body = parsedBody.body;
       const name = typeof body.name === 'string' ? body.name.trim() : '';
       if (!name) return json({ error: 'Provide tool name' }, 400);
       const rawArgs = body.arguments;
@@ -2443,7 +2437,9 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       }
     },
     '/api/watchlist': async (req, _url) => {
-      const body = (await req.json().catch(() => ({}))) as { id?: string };
+      const parsedBody = await readJsonBody<{ id?: string }>(req);
+      if (!parsedBody.ok) return parsedBody.response;
+      const body = parsedBody.body;
       if (!body.id?.trim()) return json({ error: 'Missing id' }, 400);
       const watchlist = await options.addWatch(body.id.trim());
       return json({ watchlist });
@@ -2937,24 +2933,11 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       const rangeHeader = req.headers.get('range');
 
       // Stream byte ranges directly from disk using inclusive HTTP Range -> exclusive Bun.file().slice(start, end + 1)
-      if (rangeHeader && st.size > 0) {
-        const parsedRange = parseSingleByteRange(rangeHeader, st.size);
-        if (parsedRange === 'invalid') {
-          return new Response(null, {
-            status: 416,
-            headers: { 'content-range': `bytes */${st.size}`, 'accept-ranges': 'bytes' },
-          });
-        }
-        const { start, end } = parsedRange;
-        return new Response(req.method === 'HEAD' ? null : file.slice(start, end + 1), {
-          status: 206,
-          headers: {
-            'content-type': mime,
-            'content-range': `bytes ${start}-${end}/${st.size}`,
-            'content-length': String(end - start + 1),
-            'accept-ranges': 'bytes',
-            'cache-control': 'no-cache',
-          },
+      if (rangeHeader) {
+        return buildRangeBlobResponse(req, file, {
+          totalSize: st.size,
+          contentType: mime,
+          headers: { 'cache-control': 'no-cache' },
         });
       }
 

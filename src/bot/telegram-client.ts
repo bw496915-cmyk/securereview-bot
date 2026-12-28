@@ -207,7 +207,10 @@ export class TelegramClient {
     doc: BotDocument,
     options: { messageThreadId?: number; replyToMessageId?: number } = {},
   ): Promise<void> {
-    const bytes = await Bun.file(doc.path).arrayBuffer();
+    const file = Bun.file(doc.path);
+    if (!(await file.exists())) {
+      throw new Error(`Document file not found: ${doc.path}`);
+    }
     const form = new FormData();
     form.append('chat_id', String(chatId));
     if (options.messageThreadId !== undefined) {
@@ -219,7 +222,7 @@ export class TelegramClient {
         JSON.stringify({ message_id: options.replyToMessageId, allow_sending_without_reply: true }),
       );
     }
-    form.append('document', new Blob([bytes]), doc.filename ?? basename(doc.path));
+    form.append('document', file, doc.filename ?? basename(doc.path));
     if (doc.caption) form.append('caption', doc.caption.slice(0, 1000));
     await this.transport.postForm<unknown>('sendDocument', form);
   }

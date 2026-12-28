@@ -8,15 +8,15 @@
 
 | Metric | Value |
 | --- | --- |
-| Modules scanned | 407 (245 source, 162 test) |
-| Exported symbols (incl. re-exports) | 2855 |
-| Local exported functions / classes | 1136 functions · 14 classes |
-| Exported interfaces / type aliases / consts | 705 · 242 · 276 |
+| Modules scanned | 409 (246 source, 163 test) |
+| Exported symbols (incl. re-exports) | 2876 |
+| Local exported functions / classes | 1152 functions · 14 classes |
+| Exported interfaces / type aliases / consts | 708 · 243 · 276 |
 | Nominal branded types (Brand<T, Tag>) | 19 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **0** |
 | Case-insensitive collisions | **0** |
-| Same name exported from multiple modules (incl. aliases) | **452** |
+| Same name exported from multiple modules (incl. aliases) | **453** |
 | Brand tag literal collisions | **0** |
 | Near-name pairs (edit distance 1–2) | 15 |
 | Duplicated private helper groups (≥3 modules) | 0 |
@@ -206,8 +206,8 @@ _None._
 | `src/audit/audit-diff.ts` | 129 | f:2 · I:2 · K:1 (total 5) | 2 / 0 | — |
 | `src/audit/audit.test.ts` | 2305 | — (total 0) | 0 / 30 | — |
 | `src/audit/betlog-meta.ts` | 1794 | f:1 · I:8 · T:3 (total 12) | 7 / 7 | — |
-| `src/audit/bun-native.test.ts` | 70 | — (total 0) | 0 / 1 | — |
-| `src/audit/bun-native.ts` | 124 | f:3 · K:1 (total 4) | 2 / 0 | — |
+| `src/audit/bun-native.test.ts` | 107 | — (total 0) | 0 / 1 | — |
+| `src/audit/bun-native.ts` | 132 | f:3 · K:1 (total 4) | 2 / 1 | — |
 | `src/audit/canonical-siblings.test.ts` | 123 | — (total 0) | 0 / 1 | — |
 | `src/audit/checks.ts` | 330 | f:2 (total 2) | 2 / 0 | — |
 | `src/audit/cluster-calibration.test.ts` | 209 | — (total 0) | 0 / 3 | — |
@@ -389,7 +389,7 @@ _None._
 | `scripts/bun-v1.5-build-showcase.test.ts` | 38 | — (total 0) | 0 / 1 | — |
 | `scripts/bun-v1.5-build-showcase.ts` | 324 | f:2 · I:1 (total 3) | 1 / 0 | — |
 | `scripts/bun-v1.5-compat-showcase.test.ts` | 22 | — (total 0) | 0 / 1 | — |
-| `scripts/bun-v1.5-compat-showcase.ts` | 163 | f:2 · I:1 (total 3) | 1 / 0 | — |
+| `scripts/bun-v1.5-compat-showcase.ts` | 160 | f:2 · I:1 (total 3) | 1 / 1 | — |
 | `scripts/bun-v1.5-import-suffixes.test.ts` | 17 | — (total 0) | 0 / 1 | — |
 | `scripts/bun-v1.5-import-suffixes.ts` | 121 | f:2 · I:1 (total 3) | 1 / 1 | — |
 | `scripts/bun-v1.5-optimize-imports-showcase.test.ts` | 23 | — (total 0) | 0 / 1 | — |
@@ -496,13 +496,13 @@ _None._
 | `src/bot/profiling-bot.test.ts` | 58 | — (total 0) | 0 / 2 | — |
 | `src/bot/quick-batch.test.ts` | 157 | — (total 0) | 0 / 5 | — |
 | `src/bot/report-files.test.ts` | 49 | — (total 0) | 0 / 1 | — |
-| `src/bot/report-files.ts` | 70 | f:4 · K:1 (total 5) | 2 / 1 | — |
+| `src/bot/report-files.ts` | 40 | f:3 · K:1 · R:1 (total 5) | 2 / 2 | — |
 | `src/bot/routes-audit.test.ts` | 581 | — (total 0) | 0 / 4 | — |
 | `src/bot/server-error.test.ts` | 228 | — (total 0) | 0 / 1 | — |
 | `src/bot/server-error.ts` | 240 | f:5 · I:1 (total 6) | 3 / 0 | — |
 | `src/bot/status-page.ts` | 1390 | — (total 0) | 0 / 0 | — |
 | `src/bot/telegram-bot.ts` | 399 | f:1 · C:1 (total 2) | 1 / 8 | `startTelegramBot` |
-| `src/bot/telegram-client.ts` | 227 | C:1 · I:2 · R:10 (total 13) | 3 / 1 | — |
+| `src/bot/telegram-client.ts` | 230 | C:1 · I:2 · R:10 (total 13) | 3 / 1 | — |
 | `src/bot/telegram-transport.test.ts` | 180 | — (total 0) | 0 / 9 | — |
 | `src/bot/telegram-transport.ts` | 190 | f:1 · C:2 · R:4 (total 7) | 8 / 1 | — |
 | `src/bot/telegram-types.ts` | 102 | I:9 · T:1 (total 10) | 0 / 0 | — |
@@ -532,7 +532,7 @@ _None._
 | `src/audit/domain-adapters/gslive.ts` | 225 | K:1 (total 1) | 4 / 4 | — |
 | `src/audit/domain-adapters/types.ts` | 478 | f:10 · I:20 · T:9 · K:6 (total 45) | 11 / 0 | `BrandingContrastPair`, `BrandingContrastPalette`, `BrandingContrastReport` … (+13) |
 
-### `entrypoints` (85 modules)
+### `entrypoints` (87 modules)
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
@@ -583,6 +583,8 @@ _None._
 | `src/core/file-loader-attr.test.ts` | 106 | — (total 0) | 0 / 0 | — |
 | `src/core/format-math.test.ts` | 71 | — (total 0) | 0 / 1 | — |
 | `src/core/format-math.ts` | 105 | f:6 · I:2 (total 8) | 23 / 0 | — |
+| `src/core/http-blob.test.ts` | 322 | — (total 0) | 0 / 1 | — |
+| `src/core/http-blob.ts` | 345 | f:17 · I:3 · T:1 (total 21) | 6 / 0 | `ifRangeAllowsPartial` |
 | `src/core/http-headers.test.ts` | 181 | — (total 0) | 0 / 1 | — |
 | `src/core/http-headers.ts` | 277 | f:12 · I:3 · T:1 · K:2 (total 18) | 8 / 0 | — |
 | `src/core/image-webp.test.ts` | 407 | — (total 0) | 0 / 2 | — |
@@ -641,7 +643,7 @@ _None._
 | `src/mcp/mcp.test.ts` | 1483 | — (total 0) | 0 / 4 | — |
 | `src/mcp/registry.ts` | 611 | f:7 · K:1 (total 8) | 8 / 2 | — |
 | `src/mcp/remote-http-server.test.ts` | 644 | — (total 0) | 0 / 1 | — |
-| `src/mcp/remote-http-server.ts` | 760 | f:7 · I:3 · K:9 · R:1 (total 20) | 2 / 5 | `startAuditMcpHttpServer` |
+| `src/mcp/remote-http-server.ts` | 725 | f:7 · I:3 · K:9 · R:1 (total 20) | 2 / 6 | `startAuditMcpHttpServer` |
 | `src/mcp/stdio-command.test.ts` | 55 | — (total 0) | 0 / 1 | — |
 | `src/mcp/types.ts` | 101 | C:1 · I:7 · T:5 (total 13) | 2 / 0 | — |
 | `src/mcp/web-allowlist.test.ts` | 59 | — (total 0) | 0 / 1 | — |
@@ -657,9 +659,9 @@ _None._
 | `src/bot/miniapp-enhancements.test.ts` | 393 | — (total 0) | 0 / 2 | — |
 | `src/bot/miniapp-html.ts` | 1728 | f:1 (total 1) | 3 / 3 | — |
 | `src/bot/miniapp-http2.test.ts` | 71 | — (total 0) | 0 / 2 | — |
-| `src/bot/webapp-routing-validation.test.ts` | 561 | — (total 0) | 0 / 3 | — |
+| `src/bot/webapp-routing-validation.test.ts` | 575 | — (total 0) | 0 / 3 | — |
 | `src/bot/webapp-telemetry.test.ts` | 85 | — (total 0) | 0 / 2 | — |
-| `src/bot/webapp.ts` | 3783 | f:14 · I:2 · T:1 · R:1 (total 18) | 27 / 40 | `startMiniAppServer` |
+| `src/bot/webapp.ts` | 3766 | f:14 · I:2 · T:1 · R:1 (total 18) | 27 / 41 | `startMiniAppServer` |
 
 ### `test-support` (6 modules)
 

@@ -2,6 +2,8 @@ import { normalize, resolve, sep } from 'node:path';
 
 import { diff } from 'bun';
 
+import { buildRangeBlobResponse, toStandaloneArrayBuffer } from '../core/http-blob.ts';
+
 export const DEFAULT_BUNDLE_FILES: readonly string[] = [
   'index.html',
   'run_summary.json',
@@ -72,7 +74,7 @@ export function diffAuditRuns(
 interface CachedZipEntry {
   fingerprint: string;
   etag: string;
-  bytes: Uint8Array;
+  blob: Blob;
   includedFiles: string[];
 }
 
@@ -101,7 +103,8 @@ export function createCachedAuditZipResponder(files: readonly string[] = DEFAULT
     if (!cached || cached.fingerprint !== fingerprint) {
       const { bytes, includedFiles } = await buildAuditZipBundle(baseDir, files);
       const etag = `"audit-zip-${Bun.hash.wyhash(bytes).toString(16)}"`;
-      cached = { fingerprint, etag, bytes, includedFiles };
+      const blob = new Blob([toStandaloneArrayBuffer(bytes)], { type: 'application/zip' });
+      cached = { fingerprint, etag, blob, includedFiles };
     }
 
     const baseHeaders: Record<string, string> = {
@@ -109,6 +112,7 @@ export function createCachedAuditZipResponder(files: readonly string[] = DEFAULT
       'content-disposition': 'attachment; filename="audit-bundle.zip"',
       'x-content-type-options': 'nosniff',
       'x-bundle-files': String(cached.includedFiles.length),
+      'accept-ranges': 'bytes',
       'cache-control': 'private, no-cache',
       etag: cached.etag,
     };
@@ -118,6 +122,10 @@ export function createCachedAuditZipResponder(files: readonly string[] = DEFAULT
       return new Response(null, { status: 304, headers: baseHeaders });
     }
 
-    return new Response(new Uint8Array(cached.bytes), { headers: baseHeaders });
+    return buildRangeBlobResponse(req, cached.blob, {
+      contentType: 'application/zip',
+      etag: cached.etag,
+      headers: baseHeaders,
+    });
   };
 }
