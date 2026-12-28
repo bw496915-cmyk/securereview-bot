@@ -109,7 +109,9 @@ export function normalizeProtocol(raw: string): string {
 }
 
 /** Converts a protocol name (e.g. `'https'` or `'https:'`) into canonical WHATWG `URL.protocol` form (`'https:'`). */
-export function toUrlProtocol<P extends string>(protocol: P): `${string}:` {
+export function toUrlProtocol<P extends CanonicalProtocol>(protocol: P): `${P}:`;
+export function toUrlProtocol(protocol: string): `${string}:`;
+export function toUrlProtocol(protocol: string): `${string}:` {
   return `${normalizeProtocol(protocol)}:`;
 }
 

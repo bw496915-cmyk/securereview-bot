@@ -9,16 +9,16 @@
 | Metric | Value |
 | --- | --- |
 | Modules scanned | 407 (245 source, 162 test) |
-| Exported symbols (incl. re-exports) | 2846 |
-| Local exported functions / classes | 1130 functions · 14 classes |
-| Exported interfaces / type aliases / consts | 704 · 240 · 276 |
+| Exported symbols (incl. re-exports) | 2855 |
+| Local exported functions / classes | 1136 functions · 14 classes |
+| Exported interfaces / type aliases / consts | 705 · 242 · 276 |
 | Nominal branded types (Brand<T, Tag>) | 19 |
 | Visual branding / palette symbols | 21 |
 | Exact exported-definition collisions | **0** |
 | Case-insensitive collisions | **0** |
 | Same name exported from multiple modules (incl. aliases) | **452** |
 | Brand tag literal collisions | **0** |
-| Near-name pairs (edit distance 1–2) | 14 |
+| Near-name pairs (edit distance 1–2) | 15 |
 | Duplicated private helper groups (≥3 modules) | 0 |
 | Static module-init circular import chains | **0** |
 | Lazy dynamic import() back-edge loops (no init deadlock; coupling smell) | **0** |
@@ -181,6 +181,7 @@ _None above threshold._
 - `elapsedMsSince` (`src/core/monotonic-timer`) ↔ `elapsedNsSince` (`src/core/monotonic-timer`) — distance 1
 - `formatPct` (`src/core/format-math`) ↔ `formatPpm` (`src/bot/format-platforms`) — distance 2
 - `isLoopbackAddress` (`src/bot/webapp`) ↔ `isLoopbackIpAddress` (`src/core/server-address`) — distance 2
+- `isPrivateOrSpecialAddress` (`src/core/image-webp`) ↔ `isPrivateOrSpecialIpAddress` (`src/core/server-address`) — distance 2
 - `percentile` (`src/tools/shared`) ↔ `percentileOf` (`src/audit/slice-analytics`) — distance 2
 - `probeMcpServer` (`src/mcp/client`) ↔ `probeMcpServers` (`src/mcp/client`) — distance 1
 
@@ -456,8 +457,8 @@ _None._
 
 | Module path | Lines | Exports (f=fn, C=class, I=iface, T=type, K=const, R=reexp) | Fan-in / Fan-out | Branding symbols |
 | --- | --- | --- | --- | --- |
-| `src/bot/api-guard.test.ts` | 211 | — (total 0) | 0 / 3 | — |
-| `src/bot/api-guard.ts` | 282 | f:8 · I:3 · T:1 · K:1 (total 13) | 4 / 2 | — |
+| `src/bot/api-guard.test.ts` | 254 | — (total 0) | 0 / 3 | — |
+| `src/bot/api-guard.ts` | 289 | f:8 · I:3 · T:1 · K:1 (total 13) | 4 / 2 | — |
 | `src/bot/audit-bot.test.ts` | 812 | — (total 0) | 0 / 7 | — |
 | `src/bot/audit-commands.ts` | 544 | f:2 (total 2) | 3 / 10 | — |
 | `src/bot/audit-handlers.ts` | 3412 | f:2 · K:3 · R:6 (total 11) | 18 / 23 | — |
@@ -582,25 +583,25 @@ _None._
 | `src/core/file-loader-attr.test.ts` | 106 | — (total 0) | 0 / 0 | — |
 | `src/core/format-math.test.ts` | 71 | — (total 0) | 0 / 1 | — |
 | `src/core/format-math.ts` | 105 | f:6 · I:2 (total 8) | 23 / 0 | — |
-| `src/core/http-headers.test.ts` | 133 | — (total 0) | 0 / 1 | — |
-| `src/core/http-headers.ts` | 248 | f:12 · I:3 · T:1 · K:2 (total 18) | 8 / 0 | — |
-| `src/core/image-webp.test.ts` | 358 | — (total 0) | 0 / 2 | — |
-| `src/core/image-webp.ts` | 512 | f:7 · I:6 · T:1 · K:2 (total 16) | 1 / 1 | — |
+| `src/core/http-headers.test.ts` | 181 | — (total 0) | 0 / 1 | — |
+| `src/core/http-headers.ts` | 277 | f:12 · I:3 · T:1 · K:2 (total 18) | 8 / 0 | — |
+| `src/core/image-webp.test.ts` | 407 | — (total 0) | 0 / 2 | — |
+| `src/core/image-webp.ts` | 407 | f:7 · I:6 · T:1 · K:2 (total 16) | 1 / 2 | — |
 | `src/core/monotonic-timer.ts` | 48 | f:3 · I:1 (total 4) | 5 / 0 | `MonotonicTimerStart`, `startMonotonicTimer` |
 | `src/core/r2-cas-publish.ts` | 163 | f:3 · I:1 · T:1 (total 5) | 3 / 3 | — |
 | `src/core/r2-url.test.ts` | 376 | — (total 0) | 0 / 2 | — |
-| `src/core/r2-url.ts` | 1186 | f:21 · I:15 · T:4 · K:8 (total 48) | 11 / 4 | — |
-| `src/core/remote-url.test.ts` | 308 | — (total 0) | 0 / 1 | — |
-| `src/core/remote-url.ts` | 701 | f:21 · I:5 · T:2 · K:3 (total 31) | 18 / 1 | `UrlPartsInput`, `buildUrlFromParts` |
-| `src/core/route-contracts.test.ts` | 206 | — (total 0) | 0 / 1 | — |
+| `src/core/r2-url.ts` | 1181 | f:21 · I:15 · T:4 · K:8 (total 48) | 11 / 4 | — |
+| `src/core/remote-url.test.ts` | 353 | — (total 0) | 0 / 1 | — |
+| `src/core/remote-url.ts` | 785 | f:21 · I:5 · T:2 · K:3 (total 31) | 18 / 2 | `UrlPartsInput`, `buildUrlFromParts` |
+| `src/core/route-contracts.test.ts` | 207 | — (total 0) | 0 / 1 | — |
 | `src/core/route-contracts.ts` | 296 | f:9 · I:2 · T:1 · K:4 (total 16) | 9 / 1 | `BrandImageExt`, `isBrandIconPath`, `isBrandShowcasePath` |
 | `src/core/runtime-telemetry.ts` | 39 | f:3 (total 3) | 8 / 1 | — |
-| `src/core/server-address.test.ts` | 193 | — (total 0) | 0 / 1 | — |
-| `src/core/server-address.ts` | 411 | f:20 · I:2 · T:2 · K:1 (total 25) | 9 / 1 | — |
+| `src/core/server-address.test.ts` | 402 | — (total 0) | 0 / 1 | — |
+| `src/core/server-address.ts` | 1047 | f:26 · I:3 · T:4 · K:1 (total 34) | 11 / 1 | — |
 | `src/core/sh-loader.test.ts` | 72 | — (total 0) | 0 / 0 | — |
-| `src/core/url-pattern-contracts.test.ts` | 369 | — (total 0) | 0 / 4 | — |
-| `src/core/url-protocol.test.ts` | 124 | — (total 0) | 0 / 1 | — |
-| `src/core/url-protocol.ts` | 247 | f:13 · I:2 · T:8 · K:8 (total 31) | 7 / 0 | — |
+| `src/core/url-pattern-contracts.test.ts` | 479 | — (total 0) | 0 / 4 | — |
+| `src/core/url-protocol.test.ts` | 126 | — (total 0) | 0 / 1 | — |
+| `src/core/url-protocol.ts` | 249 | f:13 · I:2 · T:8 · K:8 (total 31) | 7 / 0 | — |
 | `src/tools/audit-policy.ts` | 50 | f:2 (total 2) | 1 / 3 | — |
 | `src/tools/customer-audit-rows.ts` | 83 | f:2 · I:2 · K:1 (total 5) | 3 / 2 | — |
 | `src/tools/customer-base.ts` | 195 | f:2 (total 2) | 1 / 5 | — |
@@ -639,8 +640,8 @@ _None._
 | `src/mcp/mcp-integrations.test.ts` | 1611 | — (total 0) | 0 / 8 | — |
 | `src/mcp/mcp.test.ts` | 1483 | — (total 0) | 0 / 4 | — |
 | `src/mcp/registry.ts` | 611 | f:7 · K:1 (total 8) | 8 / 2 | — |
-| `src/mcp/remote-http-server.test.ts` | 601 | — (total 0) | 0 / 1 | — |
-| `src/mcp/remote-http-server.ts` | 751 | f:7 · I:3 · K:9 · R:1 (total 20) | 2 / 5 | `startAuditMcpHttpServer` |
+| `src/mcp/remote-http-server.test.ts` | 644 | — (total 0) | 0 / 1 | — |
+| `src/mcp/remote-http-server.ts` | 760 | f:7 · I:3 · K:9 · R:1 (total 20) | 2 / 5 | `startAuditMcpHttpServer` |
 | `src/mcp/stdio-command.test.ts` | 55 | — (total 0) | 0 / 1 | — |
 | `src/mcp/types.ts` | 101 | C:1 · I:7 · T:5 (total 13) | 2 / 0 | — |
 | `src/mcp/web-allowlist.test.ts` | 59 | — (total 0) | 0 / 1 | — |
@@ -658,7 +659,7 @@ _None._
 | `src/bot/miniapp-http2.test.ts` | 71 | — (total 0) | 0 / 2 | — |
 | `src/bot/webapp-routing-validation.test.ts` | 561 | — (total 0) | 0 / 3 | — |
 | `src/bot/webapp-telemetry.test.ts` | 85 | — (total 0) | 0 / 2 | — |
-| `src/bot/webapp.ts` | 3761 | f:14 · I:2 · T:1 · R:1 (total 18) | 27 / 40 | `startMiniAppServer` |
+| `src/bot/webapp.ts` | 3783 | f:14 · I:2 · T:1 · R:1 (total 18) | 27 / 40 | `startMiniAppServer` |
 
 ### `test-support` (6 modules)
 

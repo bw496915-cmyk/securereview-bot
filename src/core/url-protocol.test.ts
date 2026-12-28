@@ -24,6 +24,8 @@ describe('url-protocol canonical URL schemes and HTTP transport protocol helpers
     expect(normalizeProtocol('custom+proto.v1-beta')).toBe('custom+proto.v1-beta');
     expect(toUrlProtocol('wss')).toBe('wss:');
     expect(toUrlProtocol('HTTP:')).toBe('http:');
+    const r2Proto: 'r2:' = toUrlProtocol('r2');
+    expect(r2Proto).toBe('r2:');
 
     for (const bad of ['', '   ', '1http', 'http space', 'http://evil', 'http::']) {
       expect(() => normalizeProtocol(bad)).toThrow(TypeError);

@@ -115,6 +115,36 @@ describe('remote-url Bun 1.5 global URL, URLPattern, and TLS serverName helpers'
         'https://dashboard.bookdeskops.com',
       ),
     ).toBeNull();
+    // Same-origin redirect smuggling credentials must be rejected
+    expect(
+      resolveSameOriginSafeRedirect(
+        'https://attacker:secret@dashboard.bookdeskops.com/api/v1/live-bets',
+        'https://dashboard.bookdeskops.com/api/live-bets',
+        'https://dashboard.bookdeskops.com',
+      ),
+    ).toBeNull();
+    // Obfuscated IPv4 literals must never be emitted as TLS SNI serverName
+    expect(resolveRemoteTlsServerName('https://cdn.example.com/', '127.1')).toBeNull();
+    expect(resolveRemoteTlsServerName('https://cdn.example.com/', '0x7f000001')).toBeNull();
+    expect(resolveRemoteTlsServerName('https://cdn.example.com/', '2130706433')).toBeNull();
+    // Opt-in SSRF & host-allowlist enforcement in requireRemoteHttpUrl
+    expect(
+      requireRemoteHttpUrl('https://cdn.example.com/a', {
+        forbidPrivateHosts: true,
+        allowedHosts: ['example.com'],
+      }).hostname,
+    ).toBe('cdn.example.com');
+    expect(() =>
+      requireRemoteHttpUrl('https://metadata.google.internal./v1', { forbidPrivateHosts: true }),
+    ).toThrow(/blocked/i);
+    expect(() =>
+      requireRemoteHttpUrl('https://[2001:0:4136:e378:8000:63bf:5601:5601]/imds', {
+        forbidPrivateHosts: true,
+      }),
+    ).toThrow(/blocked/i);
+    expect(() =>
+      requireRemoteHttpUrl('https://other.org/a', { allowedHosts: ['example.com'] }),
+    ).toThrow(/allowedHosts/i);
   });
 
   test('classifyRemoteUrl matches all 18 URLPatterns and redacts Telegram bot token', () => {
@@ -268,6 +298,21 @@ describe('remote-url Bun 1.5 global URL, URLPattern, and TLS serverName helpers'
     expect(() => buildUrlFromParts({ protocol: 'http://bad', hostname: 'example.test' })).toThrow(
       TypeError,
     );
+    for (const badHost of [
+      '',
+      'u:p@evil.test',
+      'evil.test/path',
+      'evil.test:9000',
+      'host?a=1',
+      '[::1',
+    ] as const) {
+      expect(() => buildUrlFromParts({ protocol: 'https', hostname: badHost })).toThrow(TypeError);
+    }
+    for (const badPort of [0, 65_536, 'abc'] as const) {
+      expect(() =>
+        buildUrlFromParts({ protocol: 'https', hostname: 'example.test', port: badPort }),
+      ).toThrow(TypeError);
+    }
     expect(resolveRemoteTlsServerName('wss://desk-ws.bookdeskops.com/ws')).toBe(
       'desk-ws.bookdeskops.com',
     );

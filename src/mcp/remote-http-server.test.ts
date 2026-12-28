@@ -511,6 +511,49 @@ describe('remote Streamable HTTP MCP server', () => {
     expect(loggedTags).toEqual(['1.2.3.4', '5.6.7.8', '1.2.3.4']);
   });
 
+  test('rejects spoofed proxy headers from non-loopback peers and canonicalizes IPv6 rate-limit keys', async () => {
+    const loggedTags: string[] = [];
+    const handler = createAuditMcpHttpFetchHandler({
+      bearerTokens: [VALID_TOKEN],
+      requireCfAccess: false,
+      rateLimitPerMinute: 1,
+      onLog: (entry) => loggedTags.push(entry.clientTag),
+      getStore: () => Promise.resolve(makeMinimalStore()),
+    });
+
+    // IPv6 formatting variants must hit the same canonical rate-limit bucket
+    const v6First = await handler.fetch(
+      mcpPost(
+        { jsonrpc: '2.0', id: 1, method: 'ping' },
+        { 'cf-connecting-ip': '2001:0db8:0000::0001' },
+      ),
+    );
+    expect(v6First.status).toBe(200);
+    const v6Second = await handler.fetch(
+      mcpPost({ jsonrpc: '2.0', id: 2, method: 'ping' }, { 'cf-connecting-ip': '2001:db8::1' }),
+    );
+    expect(v6Second.status).toBe(429);
+
+    // Non-loopback server peer must ignore spoofed cf-connecting-ip / x-forwarded-for
+    const fakeExternalServer = {
+      requestIP: () => ({ address: '::ffff:203.0.113.44', family: 'IPv6', port: 54321 }),
+    } as unknown as Bun.Server<unknown>;
+    const ext1 = await handler.fetch(
+      mcpPost(
+        { jsonrpc: '2.0', id: 3, method: 'ping' },
+        { 'cf-connecting-ip': '198.51.100.1', 'x-forwarded-for': '198.51.100.2' },
+      ),
+      fakeExternalServer,
+    );
+    expect(ext1.status).toBe(200);
+    const ext2 = await handler.fetch(
+      mcpPost({ jsonrpc: '2.0', id: 4, method: 'ping' }, { 'cf-connecting-ip': '198.51.100.99' }),
+      fakeExternalServer,
+    );
+    expect(ext2.status).toBe(429);
+    expect(loggedTags).toEqual(['2001:db8::1', '2001:db8::1', '203.0.113.44', '203.0.113.44']);
+  });
+
   test('M4: documents presence-only CF Access header check with Bearer token as server-side gate', async () => {
     const handler = createAuditMcpHttpFetchHandler({
       bearerTokens: [VALID_TOKEN],

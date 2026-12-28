@@ -14,11 +14,11 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 7410516
+        "bytes": 7461274
       }
     },
     "metafileEdgeSummary": {
-      "staticCount": 592,
+      "staticCount": 593,
       "dynamicCount": 21,
       "bundlerOnlyCount": 0,
       "bundlerOnlySample": []
@@ -29,11 +29,11 @@
     "modules": 407,
     "sourceModules": 245,
     "testModules": 162,
-    "totalExportedSymbols": 2846,
-    "localFunctions": 1130,
+    "totalExportedSymbols": 2855,
+    "localFunctions": 1136,
     "classes": 14,
-    "interfaces": 704,
-    "typeAliases": 240,
+    "interfaces": 705,
+    "typeAliases": 242,
     "constExports": 276,
     "brandedTypes": 19,
     "visualBrandingSymbols": 21,
@@ -41,7 +41,7 @@
     "caseInsensitiveCollisions": 0,
     "exportedInMultiple": 452,
     "brandTagCollisions": 0,
-    "nearNamePairs": 14,
+    "nearNamePairs": 15,
     "duplicatedHelpers": 0,
     "dependencyCycles": 0,
     "dynamicBackEdgeCycles": 0,
@@ -3982,6 +3982,13 @@
         "b": "isLoopbackIpAddress",
         "distance": 2,
         "whereA": "src/bot/webapp",
+        "whereB": "src/core/server-address"
+      },
+      {
+        "a": "isPrivateOrSpecialAddress",
+        "b": "isPrivateOrSpecialIpAddress",
+        "distance": 2,
+        "whereA": "src/core/image-webp",
         "whereB": "src/core/server-address"
       },
       {
@@ -21959,7 +21966,7 @@
       "path": "src/bot/api-guard.test.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 211,
+      "lineCount": 254,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -21985,7 +21992,7 @@
       "path": "src/bot/api-guard.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 282,
+      "lineCount": 289,
       "isTest": false,
       "exportNames": [
         "ApiGuardConfig",
@@ -22081,7 +22088,7 @@
       "fanIn": 4,
       "fanOut": 2,
       "brandingSymbols": [],
-      "bundledBytes": 5622,
+      "bundledBytes": 5738,
       "metafileStaticDeps": [
         "src/core/http-headers",
         "src/core/server-address"
@@ -26064,7 +26071,7 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 3761,
+      "lineCount": 3783,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
@@ -26234,7 +26241,7 @@
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 128112,
+      "bundledBytes": 128903,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
@@ -28522,7 +28529,7 @@
       "path": "src/core/http-headers.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 133,
+      "lineCount": 181,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -28546,7 +28553,7 @@
       "path": "src/core/http-headers.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 248,
+      "lineCount": 277,
       "isTest": false,
       "exportNames": [
         "BASE_SECURITY_HEADERS",
@@ -28667,7 +28674,7 @@
       "fanIn": 8,
       "fanOut": 0,
       "brandingSymbols": [],
-      "bundledBytes": 6501,
+      "bundledBytes": 8841,
       "metafileStaticDeps": [],
       "metafileDynamicDeps": []
     },
@@ -28676,7 +28683,7 @@
       "path": "src/core/image-webp.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 358,
+      "lineCount": 407,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -28701,7 +28708,7 @@
       "path": "src/core/image-webp.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 512,
+      "lineCount": 407,
       "isTest": false,
       "exportNames": [
         "DEFAULT_MAX_IMAGE_PIXELS",
@@ -28805,7 +28812,8 @@
       ],
       "starReExports": [],
       "localImports": [
-        "src/core/remote-url"
+        "src/core/remote-url",
+        "src/core/server-address"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
@@ -28813,7 +28821,7 @@
         "node:net"
       ],
       "fanIn": 1,
-      "fanOut": 1,
+      "fanOut": 2,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -28955,7 +28963,7 @@
       "path": "src/core/r2-url.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 1186,
+      "lineCount": 1181,
       "isTest": false,
       "exportNames": [
         "ClassifiedR2ObjectKey",
@@ -29263,7 +29271,7 @@
       "fanIn": 11,
       "fanOut": 4,
       "brandingSymbols": [],
-      "bundledBytes": 15951,
+      "bundledBytes": 15639,
       "metafileStaticDeps": [
         "src/core/http-headers",
         "src/core/remote-url",
@@ -29277,7 +29285,7 @@
       "path": "src/core/remote-url.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 308,
+      "lineCount": 353,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -29301,7 +29309,7 @@
       "path": "src/core/remote-url.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 701,
+      "lineCount": 785,
       "isTest": false,
       "exportNames": [
         "ClassifiedRemoteUrl",
@@ -29495,6 +29503,7 @@
       ],
       "starReExports": [],
       "localImports": [
+        "src/core/server-address",
         "src/core/url-protocol"
       ],
       "dynamicLocalImports": [],
@@ -29502,13 +29511,14 @@
         "node:net"
       ],
       "fanIn": 18,
-      "fanOut": 1,
+      "fanOut": 2,
       "brandingSymbols": [
         "UrlPartsInput",
         "buildUrlFromParts"
       ],
-      "bundledBytes": 23520,
+      "bundledBytes": 27936,
       "metafileStaticDeps": [
+        "src/core/server-address",
         "src/core/url-protocol"
       ],
       "metafileDynamicDeps": []
@@ -29518,7 +29528,7 @@
       "path": "src/core/route-contracts.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 206,
+      "lineCount": 207,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -29657,7 +29667,7 @@
         "isBrandIconPath",
         "isBrandShowcasePath"
       ],
-      "bundledBytes": 15357,
+      "bundledBytes": 15249,
       "metafileStaticDeps": [
         "src/core/server-address"
       ],
@@ -29712,7 +29722,7 @@
       "path": "src/core/server-address.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 193,
+      "lineCount": 402,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -29736,10 +29746,13 @@
       "path": "src/core/server-address.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 411,
+      "lineCount": 1047,
       "isTest": false,
       "exportNames": [
+        "ClassifiedIpAddress",
         "DEFAULT_PORTS",
+        "IpEmbeddedFormat",
+        "NetworkScope",
         "ServerAddress",
         "ServerBindConfig",
         "ServerProtocol",
@@ -29749,10 +29762,16 @@
         "buildServerUrl",
         "buildServerUrlPattern",
         "buildWebSocketUrl",
+        "canonicalizeClientIp",
+        "classifyHostnameNetworkScope",
+        "classifyIpAddress",
+        "extractForwardedClientIp",
         "formatUrlHostname",
+        "isBlockedEgressHost",
         "isIpLiteralHostname",
         "isLoopbackHostname",
         "isLoopbackIpAddress",
+        "isPrivateOrSpecialIpAddress",
         "normalizeAllowedOrigin",
         "normalizeHostname",
         "parsePort",
@@ -29767,9 +29786,24 @@
       ],
       "symbols": [
         {
+          "name": "ClassifiedIpAddress",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
           "name": "DEFAULT_PORTS",
           "kind": "const",
           "isTypeOnly": false
+        },
+        {
+          "name": "IpEmbeddedFormat",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "NetworkScope",
+          "kind": "type",
+          "isTypeOnly": true
         },
         {
           "name": "ServerAddress",
@@ -29817,7 +29851,32 @@
           "isTypeOnly": false
         },
         {
+          "name": "canonicalizeClientIp",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "classifyHostnameNetworkScope",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "classifyIpAddress",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "extractForwardedClientIp",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
           "name": "formatUrlHostname",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isBlockedEgressHost",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -29833,6 +29892,11 @@
         },
         {
           "name": "isLoopbackIpAddress",
+          "kind": "function",
+          "isTypeOnly": false
+        },
+        {
+          "name": "isPrivateOrSpecialIpAddress",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -29901,10 +29965,10 @@
         "node:net",
         "node:url"
       ],
-      "fanIn": 9,
+      "fanIn": 11,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 17454,
+      "bundledBytes": 60969,
       "metafileStaticDeps": [
         "src/core/url-protocol"
       ],
@@ -29941,7 +30005,7 @@
       "path": "src/core/url-pattern-contracts.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 369,
+      "lineCount": 479,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -29970,7 +30034,7 @@
       "path": "src/core/url-protocol.test.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 124,
+      "lineCount": 126,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -29994,7 +30058,7 @@
       "path": "src/core/url-protocol.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 247,
+      "lineCount": 249,
       "isTest": false,
       "exportNames": [
         "CANONICAL_PROTOCOLS",
@@ -31507,7 +31571,7 @@
       "path": "src/mcp/remote-http-server.test.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 601,
+      "lineCount": 644,
       "isTest": true,
       "exportNames": [],
       "symbols": [],
@@ -31531,7 +31595,7 @@
       "path": "src/mcp/remote-http-server.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 751,
+      "lineCount": 760,
       "isTest": false,
       "exportNames": [
         "DEFAULT_REMOTE_MCP_HOST",

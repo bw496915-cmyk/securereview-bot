@@ -207,4 +207,47 @@ describe('fail-closed Mini App auth, CORS default and error hygiene', () => {
     expect(((await res.json()) as { error: string }).error).toBe('Internal Server Error');
     expect((captured as Error).message).toBe('sensitive token=abc');
   });
+
+  test('canonicalizes forwarded client IPs, resists leftmost XFF spoofing, and ignores non-IP garbage', () => {
+    const xffGuard = createApiGuard({
+      apiKey: 'k',
+      trustProxyHeader: 'x-forwarded-for',
+    });
+    const fakeLoopback = {
+      requestIP: () => ({ address: '::ffff:127.0.0.1', family: 'IPv6', port: 50000 }),
+    } as unknown as Bun.Server<undefined>;
+    const fakeDirectPeer = {
+      requestIP: () => ({ address: '::ffff:198.51.100.50', family: 'IPv6', port: 50001 }),
+    } as unknown as Bun.Server<undefined>;
+
+    // Attacker prepends spoofed leftmost IP -> rightmost proxy-appended IP wins
+    expect(
+      xffGuard.resolveClientIp(
+        new Request('http://127.0.0.1/api/health', {
+          headers: { 'x-forwarded-for': '1.2.3.4, 198.51.100.50' },
+        }),
+        fakeLoopback,
+      ),
+    ).toBe('198.51.100.50');
+
+    // Non-IP garbage falls back to canonicalized peer IP
+    expect(
+      xffGuard.resolveClientIp(
+        new Request('http://127.0.0.1/api/health', {
+          headers: { 'x-forwarded-for': 'not-an-ip' },
+        }),
+        fakeLoopback,
+      ),
+    ).toBe('127.0.0.1');
+
+    // Non-loopback peer cannot spoof XFF and IPv4-mapped peer unwraps to canonical IPv4
+    expect(
+      xffGuard.resolveClientIp(
+        new Request('http://127.0.0.1/api/health', {
+          headers: { 'x-forwarded-for': '203.0.113.9' },
+        }),
+        fakeDirectPeer,
+      ),
+    ).toBe('198.51.100.50');
+  });
 });

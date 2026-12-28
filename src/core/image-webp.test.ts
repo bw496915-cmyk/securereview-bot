@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { renderAppIconImage } from '../audit/domain-art.ts';
 import {
+  buildPinnedFetchRequest,
   DEFAULT_MAX_IMAGE_PIXELS,
   DEFAULT_PROXY_MAX_PIXELS,
   fetchImageAsWebp,
@@ -353,5 +354,53 @@ describe('SSRF defense-in-depth: allowedHosts allowlist and DNS resolved-IP pre-
     expect(init.tls?.serverName).toBe('cdn.example.com');
     expect(init.proxy).toBe(false);
     expect(init.redirect).toBe('error');
+  });
+
+  test('blocks trailing-dot metadata/localhost, obfuscated IPv4, Teredo/NAT64-local/benchmarking, and disables proxy on pinned HTTP', () => {
+    for (const blockedUrl of [
+      'https://localhost./a.png',
+      'https://metadata.google.internal./computeMetadata/v1/',
+      'https://metadata.goog/computeMetadata/v1/',
+      'https://printer.local./a.png',
+      'https://nas.home.arpa/a.png',
+      'https://[fd00:ec2::254]/latest/meta-data/',
+      'https://[2001:0:4136:e378:8000:63bf:5601:5601]/imds',
+      'https://[64:ff9b:1::10.0.0.1]/a.png',
+      'https://[::ffff:0:127.0.0.1]/a.png',
+      'https://198.18.0.1/bench.png',
+      'https://0177.0.0.1/a.png',
+      'https://2852039166/latest/meta-data/',
+    ]) {
+      expect(() => validateRemoteImageUrl(blockedUrl)).toThrow('blocked');
+    }
+
+    for (const specialIp of [
+      '0177.0.0.1',
+      '0x7f000001',
+      '2852039166',
+      '198.18.0.1',
+      '192.0.0.1',
+      '192.88.99.1',
+      'fd00:ec2::254',
+      '2001:0:4136:e378:8000:63bf:5601:5601',
+      '64:ff9b:1::10.0.0.1',
+      '::ffff:0:127.0.0.1',
+      '2001:2::1',
+      '100::1',
+      'fe80::1%eth0',
+    ]) {
+      expect(isPrivateOrSpecialAddress(specialIp)).toBe(true);
+    }
+
+    // Pinned HTTP request must also set proxy: false so HTTP_PROXY cannot hijack pinned fetches.
+    const pinnedHttp = buildPinnedFetchRequest(
+      new URL('http://cdn.example.com/icon.png'),
+      { address: '93.184.216.34', family: 4, hostname: 'cdn.example.com' },
+      {},
+    );
+    expect(pinnedHttp.url).toBe('http://93.184.216.34/icon.png');
+    expect(pinnedHttp.headers.Host).toBe('cdn.example.com');
+    expect(pinnedHttp.proxy).toBe(false);
+    expect(pinnedHttp.tls).toBeUndefined();
   });
 });

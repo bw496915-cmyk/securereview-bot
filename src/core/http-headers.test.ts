@@ -35,6 +35,13 @@ describe('http-headers Bun native Headers builders, serializers, and redactors',
       Authorization: 'Bearer abc',
       'X-API-Key': 'k1',
       'CF-Access-Client-Secret': 'sec',
+      'X-Telegram-Bot-Api-Secret-Token': 'tg-secret',
+      'X-Amz-Signature': 'sig-deadbeef',
+      'X-Gsid': 'mt-gsid-token',
+      'X-Gs-Session': 'mt-session-token',
+      'X-Pfeed': 'mt-pfeed-token',
+      'X-Csrf-Token': 'csrf-token',
+      'Proxy-Authenticate': 'Basic realm="proxy"',
       'X-Amz-Meta-Write-Id': 'write-123',
       'Content-Type': 'application/gzip',
     });
@@ -42,6 +49,13 @@ describe('http-headers Bun native Headers builders, serializers, and redactors',
       authorization: 'REDACTED',
       'x-api-key': 'REDACTED',
       'cf-access-client-secret': 'REDACTED',
+      'x-telegram-bot-api-secret-token': 'REDACTED',
+      'x-amz-signature': 'REDACTED',
+      'x-gsid': 'REDACTED',
+      'x-gs-session': 'REDACTED',
+      'x-pfeed': 'REDACTED',
+      'x-csrf-token': 'REDACTED',
+      'proxy-authenticate': 'REDACTED',
       'x-amz-meta-write-id': 'write-123',
       'content-type': 'application/gzip',
     });
@@ -62,6 +76,19 @@ describe('http-headers Bun native Headers builders, serializers, and redactors',
 
     const wildcardBlocked = buildCorsHeaders({ allowedOrigin: '*' });
     expect(wildcardBlocked.get('access-control-allow-origin')).toBeNull();
+    expect(
+      buildCorsHeaders({ allowedOrigin: 'null' }).get('access-control-allow-origin'),
+    ).toBeNull();
+    expect(
+      buildCorsHeaders({ allowedOrigin: 'NULL' }).get('access-control-allow-origin'),
+    ).toBeNull();
+    expect(() => buildCorsHeaders({ allowedOrigin: 'https://a.test\r\nX-Bad: 1' })).toThrow(
+      TypeError,
+    );
+    expect(() => buildCorsHeaders({ methods: ['GET\r\nX-Bad: 1'] })).toThrow(TypeError);
+    expect(() => buildCorsHeaders({ allowHeaders: ['Content-Type\r\nX-Bad: 1'] })).toThrow(
+      TypeError,
+    );
 
     const staticAllowed = buildCorsHeaders({ allowedOrigin: 'https://app.example.com' });
     expect(staticAllowed.get('access-control-allow-origin')).toBe('https://app.example.com');
@@ -83,6 +110,17 @@ describe('http-headers Bun native Headers builders, serializers, and redactors',
     });
     expect(secHit.get('access-control-allow-origin')).toBe('https://app.example.com');
     expect(secHit.get('access-control-allow-methods')).toBe('POST, OPTIONS');
+    expect(
+      buildSecurityHeaders({ allowedOrigin: 'null', requestOrigin: 'null' }).get(
+        'access-control-allow-origin',
+      ),
+    ).toBeNull();
+    expect(
+      buildSecurityHeaders({ allowedOrigin: 'NULL', requestOrigin: 'NULL' }).get(
+        'access-control-allow-origin',
+      ),
+    ).toBeNull();
+    expect(() => buildSecurityHeaders({ cacheControl: 'no-store\r\nX-Bad: 1' })).toThrow(TypeError);
   });
 
   test('builds and inspects Bearer and Cloudflare Access auth headers', () => {
@@ -128,5 +166,15 @@ describe('http-headers Bun native Headers builders, serializers, and redactors',
       /either/i,
     );
     expect(() => buildR2CasHeaders({ ifNoneMatch: true, writeId: '   ' })).toThrow(/non-empty/i);
+    expect(() =>
+      buildR2CasHeaders({
+        ifNoneMatch: true,
+        writeId: 'w',
+        contentType: 'application/gzip\r\nX-Bad: 1',
+      }),
+    ).toThrow(TypeError);
+    expect(() => buildR2CasHeaders({ ifMatch: '"e"\r\nX-Bad: 1', writeId: 'w' })).toThrow(
+      TypeError,
+    );
   });
 });

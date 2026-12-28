@@ -8,12 +8,19 @@
 export const SENSITIVE_HEADER_NAMES: ReadonlySet<string> = new Set([
   'authorization',
   'proxy-authorization',
+  'proxy-authenticate',
   'cookie',
   'set-cookie',
   'x-api-key',
+  'x-csrf-token',
+  'x-gsid',
+  'x-gs-session',
+  'x-pfeed',
   'cf-access-client-secret',
   'cf-access-jwt-assertion',
   'x-amz-security-token',
+  'x-amz-signature',
+  'x-telegram-bot-api-secret-token',
 ]);
 
 export const BASE_SECURITY_HEADERS: Readonly<Record<string, string>> = {
@@ -26,6 +33,12 @@ export const BASE_SECURITY_HEADERS: Readonly<Record<string, string>> = {
 const R2_META_KEY_RE = /^[a-z0-9][a-z0-9_-]*$/i;
 // eslint-disable-next-line no-control-regex -- intentionally rejecting header injection / control chars
 const HEADER_CONTROL_RE = /[\r\n\x00-\x1f\x7f]/;
+
+function assertNoHeaderControlChars(value: string, label: string): void {
+  if (HEADER_CONTROL_RE.test(value)) {
+    throw new TypeError(`${label} must not contain control characters`);
+  }
+}
 
 export type HttpHeadersInit = NonNullable<ConstructorParameters<typeof Headers>[0]>;
 
@@ -93,19 +106,28 @@ export interface CorsHeadersOptions {
 export function buildCorsHeaders(options: CorsHeadersOptions = {}): Headers {
   const headers = new Headers();
   const allowedOrigin = options.allowedOrigin?.trim();
+  const allowedOriginLower = allowedOrigin?.toLowerCase();
   const allowCrossOrigin =
     Boolean(allowedOrigin) &&
     allowedOrigin !== '*' &&
+    allowedOriginLower !== 'null' &&
     (options.requestOrigin === undefined || options.requestOrigin === allowedOrigin);
 
   if (allowCrossOrigin && allowedOrigin) {
+    assertNoHeaderControlChars(allowedOrigin, 'allowedOrigin');
     headers.set('access-control-allow-origin', allowedOrigin);
     headers.set('vary', 'Origin');
   }
   if (options.methods && options.methods.length > 0) {
+    for (const method of options.methods) {
+      assertNoHeaderControlChars(method, 'CORS method');
+    }
     headers.set('access-control-allow-methods', options.methods.join(', '));
   }
   if (options.allowHeaders && options.allowHeaders.length > 0) {
+    for (const headerName of options.allowHeaders) {
+      assertNoHeaderControlChars(headerName, 'CORS allow-header');
+    }
     headers.set('access-control-allow-headers', options.allowHeaders.join(', '));
   }
   if (
@@ -126,11 +148,17 @@ export interface SecurityHeadersOptions extends CorsHeadersOptions {
 export function buildSecurityHeaders(options: SecurityHeadersOptions = {}): Headers {
   const headers = new Headers(BASE_SECURITY_HEADERS);
   if (options.cacheControl !== undefined) {
+    assertNoHeaderControlChars(options.cacheControl, 'cacheControl');
     headers.set('cache-control', options.cacheControl);
   }
   const allowedOrigin = options.allowedOrigin?.trim();
   const requestOrigin = options.requestOrigin;
-  if (allowedOrigin && allowedOrigin !== '*' && requestOrigin === allowedOrigin) {
+  if (
+    allowedOrigin &&
+    allowedOrigin !== '*' &&
+    allowedOrigin.toLowerCase() !== 'null' &&
+    requestOrigin === allowedOrigin
+  ) {
     const cors = buildCorsHeaders({
       allowedOrigin,
       requestOrigin,
@@ -219,21 +247,22 @@ export function buildR2CasHeaders(options: R2CasHeadersOptions): Headers {
   if (!writeId) {
     throw new Error('writeId must be a non-empty string for x-amz-meta-write-id');
   }
-  if (HEADER_CONTROL_RE.test(writeId)) {
-    throw new TypeError('writeId must not contain control characters');
-  }
+  assertNoHeaderControlChars(writeId, 'writeId');
   if (options.ifNoneMatch && options.ifMatch) {
     throw new Error('Specify either ifNoneMatch or ifMatch, not both');
   }
+  const contentType = options.contentType ?? 'application/gzip';
+  assertNoHeaderControlChars(contentType, 'contentType');
   const headers = new Headers({
-    'content-type': options.contentType ?? 'application/gzip',
+    'content-type': contentType,
   });
   if (options.ifNoneMatch) headers.set('if-none-match', '*');
-  else if (options.ifMatch) headers.set('if-match', options.ifMatch);
+  else if (options.ifMatch) {
+    assertNoHeaderControlChars(options.ifMatch, 'ifMatch');
+    headers.set('if-match', options.ifMatch);
+  }
   if (options.cacheControl !== undefined) {
-    if (HEADER_CONTROL_RE.test(options.cacheControl)) {
-      throw new TypeError('cacheControl must not contain control characters');
-    }
+    assertNoHeaderControlChars(options.cacheControl, 'cacheControl');
     headers.set('cache-control', options.cacheControl);
   }
   applyHeaders(

@@ -101,6 +101,7 @@ describe('URLPattern route contracts', () => {
 
     expect(isBrandShowcasePath('/brand/showcase')).toBe(true);
     expect(isBrandShowcasePath('/brand/showcase?v=1')).toBe(true);
+    expect(isBrandShowcasePath('HTTPS://127.0.0.1:8787/brand/showcase?x=1')).toBe(true);
     expect(isBrandShowcasePath('/brand/other')).toBe(false);
     expect(ROUTE_PATTERNS.brandShowcase.test({ pathname: '/brand/showcase' })).toBe(true);
     expect(ROUTE_PATTERNS.brandShowcase.test({ pathname: '/brand/other' })).toBe(false);

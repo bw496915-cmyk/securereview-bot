@@ -10,7 +10,10 @@ import {
 } from '../core/http-headers.ts';
 import {
   buildServerUrl,
+  canonicalizeClientIp,
+  extractForwardedClientIp,
   isLoopbackHostname,
+  isLoopbackIpAddress,
   normalizeAllowedOrigin,
   resolveServerBindConfig,
   type ServerAddress,
@@ -468,17 +471,23 @@ export function createAuditMcpHttpFetchHandler(options: RemoteAuditMcpHttpOption
     return { rpcMethod: method || undefined, isInitialize: method === 'initialize', response };
   };
 
-  const fetch = async (request: Request): Promise<Response> => {
+  const fetch = async (request: Request, server?: Bun.Server<unknown>): Promise<Response> => {
     const startedAt = now();
     const url = new URL(request.url);
     const reqOrigin = request.headers.get('origin');
     const secHeaders = buildSecurityHeaders(allowedOrigin, reqOrigin);
-    // 'local' is loopback-only; headerless external traffic hits 401 before the post-auth bucket when requireCfAccess is enabled.
-    const cfConnectingIp =
-      request.headers.get('cf-connecting-ip')?.trim() ||
-      request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-      'local';
-    const clientTag = cfConnectingIp.slice(0, 48);
+    // Trust forwarded client IP headers only from loopback peers (or direct unit-test invocation
+    // without a Bun.Server), and validate/canonicalize IPs so garbage or IPv6 formatting variants
+    // cannot evade rate limits.
+    const peerAddress = server?.requestIP(request)?.address;
+    const trustProxyHeaders = !server || isLoopbackIpAddress(peerAddress);
+    const forwardedClientIp = trustProxyHeaders
+      ? extractForwardedClientIp(request.headers.get('cf-connecting-ip'), { singleValue: true }) ||
+        extractForwardedClientIp(request.headers.get('x-forwarded-for'), { strategy: 'leftmost' })
+      : null;
+    const clientIp =
+      forwardedClientIp || canonicalizeClientIp(peerAddress) || peerAddress || 'local';
+    const clientTag = clientIp.slice(0, 48);
 
     try {
       if (request.method === 'OPTIONS') {

@@ -65,6 +65,46 @@ function stripCommentsPreservingStrings(source: string): string {
   return out;
 }
 
+function findUppercaseProtocolPatternOffenders(rawSource: string, relPath: string): string[] {
+  const offenders: string[] = [];
+  const callRe = /(?:new\s+URLPattern|createStrictUrlPattern)\(\s*\{([\s\S]*?)\}/gu;
+  const badProtoRe = /\bprotocol\s*:\s*['"`](?:[^'"`]*[A-Z][^'"`]*|[^'"`]*:)['"`]/u;
+  const stripped = stripCommentsPreservingStrings(rawSource);
+  for (const match of stripped.matchAll(callRe)) {
+    const body = match[1] ?? '';
+    // Ignore named pattern syntax like ':scheme(r2|s3)' which starts with ':'.
+    const protoMatch = /\bprotocol\s*:\s*['"`]([^'"`]*)['"`]/u.exec(body);
+    if (!protoMatch) continue;
+    const val = protoMatch[1] ?? '';
+    if (val.startsWith(':') && val.includes('(')) continue;
+    if (badProtoRe.test(body)) {
+      offenders.push(`${relPath}: protocol=${JSON.stringify(val)}`);
+    }
+  }
+  return offenders;
+}
+
+function findSearchStringPatternOffenders(rawSource: string, relPath: string): string[] {
+  const offenders: string[] = [];
+  const strPatternRe = /new\s+URLPattern\(\s*(['"`])((?:\\.|(?!\1)[\s\S])*)\1/gu;
+  const rawLines = rawSource.split(/\r?\n/);
+  const stripped = stripCommentsPreservingStrings(rawSource);
+  for (const match of stripped.matchAll(strPatternRe)) {
+    const literal = match[2] ?? '';
+    if (!literal.includes('?')) continue;
+    const startIdx = match.index ?? 0;
+    const endIdx = startIdx + match[0].length;
+    const startLineIdx = stripped.slice(0, startIdx).split('\n').length - 1;
+    const endLineIdx = stripped.slice(0, endIdx).split('\n').length - 1;
+    const hasExemption = rawLines
+      .slice(startLineIdx, endLineIdx + 1)
+      .some((line) => line.includes('urlpattern-allow-string-form'));
+    if (hasExemption) continue;
+    offenders.push(`${relPath}:${String(startLineIdx + 1)}: ${literal}`);
+  }
+  return offenders;
+}
+
 describe('Bun v1.5.0 node:url URLPattern init, components, and search contracts', () => {
   test('globalThis.URLPattern is strictly identical to node:url URLPattern', () => {
     expect(globalThis.URLPattern).toBe(NodeURLPattern);
@@ -123,6 +163,45 @@ describe('Bun v1.5.0 node:url URLPattern init, components, and search contracts'
     ] as const) {
       expect(() => createStrictUrlPattern(badInit)).toThrow(TypeError);
     }
+
+    expect(() => createStrictUrlPattern({ protocol: 'http://', hostname: 'x.test' })).toThrow(
+      /without ":\/\/"/,
+    );
+    for (const badProto of ['https://', 'HTTP://', 'http::', 'https:443'] as const) {
+      expect(() => createStrictUrlPattern({ protocol: badProto, hostname: 'x.test' })).toThrow(
+        TypeError,
+      );
+    }
+
+    const fromBaseWithCreds = createStrictUrlPattern({
+      baseURL: 'https://u:p@x.test:8443/v1/a',
+      pathname: '/v1/:id',
+    });
+    expect(fromBaseWithCreds.username).toBe('');
+    expect(fromBaseWithCreds.password).toBe('');
+    expect(fromBaseWithCreds.test('https://u:p@x.test:8443/v1/1')).toBe(false);
+    expect(fromBaseWithCreds.test('https://x.test:8443/v1/1')).toBe(true);
+
+    const v6Loopback = createStrictUrlPattern({
+      protocol: 'http',
+      hostname: '[::1]',
+      port: '8791',
+      pathname: '/mcp',
+    });
+    expect(v6Loopback.test('http://[::1]:8791/mcp')).toBe(true);
+    const v6Expanded = createStrictUrlPattern({
+      protocol: 'http',
+      hostname: '[0:0:0:0:0:0:0:1]',
+      port: '8791',
+      pathname: '/mcp',
+    });
+    expect(v6Expanded.test('http://[::1]:8791/mcp')).toBe(true);
+    const v6Doc = createStrictUrlPattern({
+      protocol: 'https',
+      hostname: '[2001:db8::1]',
+      pathname: '/health',
+    });
+    expect(v6Doc.test('https://[2001:db8::1]/health')).toBe(true);
   });
 
   test.skipIf(Bun.version !== '1.5.0')(
@@ -300,24 +379,11 @@ describe('Bun v1.5.0 node:url URLPattern init, components, and search contracts'
   test('static contract: no uppercase/colon protocol literals in src/ URLPattern definitions', async () => {
     const rootDir = join(import.meta.dirname, '..', '..');
     const offenders: string[] = [];
-    const callRe = /new\s+URLPattern\(\s*\{([\s\S]*?)\}/gu;
-    const badProtoRe = /\bprotocol\s*:\s*['"`](?:[^'"`]*[A-Z][^'"`]*|[^'"`]*:)['"`]/u;
 
     for await (const rel of new Bun.Glob('src/**/*.ts').scan({ cwd: rootDir, onlyFiles: true })) {
       if (rel.endsWith('.test.ts')) continue;
       const source = await Bun.file(join(rootDir, rel)).text();
-      const stripped = stripCommentsPreservingStrings(source);
-      for (const match of stripped.matchAll(callRe)) {
-        const body = match[1] ?? '';
-        // Ignore named pattern syntax like ':scheme(r2|s3)' which starts with ':'.
-        const protoMatch = /\bprotocol\s*:\s*['"`]([^'"`]*)['"`]/u.exec(body);
-        if (!protoMatch) continue;
-        const val = protoMatch[1] ?? '';
-        if (val.startsWith(':') && val.includes('(')) continue;
-        if (badProtoRe.test(body)) {
-          offenders.push(`${rel}: protocol=${JSON.stringify(val)}`);
-        }
-      }
+      offenders.push(...findUppercaseProtocolPatternOffenders(source, rel));
     }
     expect(offenders).toEqual([]);
   });
@@ -325,25 +391,69 @@ describe('Bun v1.5.0 node:url URLPattern init, components, and search contracts'
   test('static contract: search-bearing URLPatterns must use URLPatternInit object form', async () => {
     const rootDir = join(import.meta.dirname, '..', '..');
     const offenders: string[] = [];
-    const strPatternRe = /new\s+URLPattern\(\s*(['"`])((?:\\.|(?!\1)[\s\S])*)\1/gu;
 
     for (const glob of ['src/**/*.ts', 'scripts/**/*.ts'] as const) {
       for await (const rel of new Bun.Glob(glob).scan({ cwd: rootDir, onlyFiles: true })) {
         if (rel.endsWith('.test.ts')) continue;
         const rawSource = await Bun.file(join(rootDir, rel)).text();
-        const rawLines = rawSource.split(/\r?\n/);
-        const stripped = stripCommentsPreservingStrings(rawSource);
-        for (const match of stripped.matchAll(strPatternRe)) {
-          const literal = match[2] ?? '';
-          if (!literal.includes('?')) continue;
-          const lineIdx = stripped.slice(0, match.index ?? 0).split('\n').length - 1;
-          const rawLine = rawLines[lineIdx] ?? '';
-          if (rawLine.includes('urlpattern-allow-string-form')) continue;
-          offenders.push(`${rel}:${String(lineIdx + 1)}: ${literal}`);
-        }
+        offenders.push(...findSearchStringPatternOffenders(rawSource, rel));
       }
     }
     expect(offenders).toEqual([]);
+  });
+
+  test('static scanner helpers flag offenders and honor single-line, multiline, and comment boundaries', () => {
+    expect(
+      findSearchStringPatternOffenders("new URLPattern('/a?b=1', 'https://x.test');", 'fixture.ts'),
+    ).toEqual(['fixture.ts:1: /a?b=1']);
+
+    expect(
+      findSearchStringPatternOffenders(
+        "new URLPattern(\n  '/a?b=1',\n  'https://x.test',\n);",
+        'fixture.ts',
+      ),
+    ).toEqual(['fixture.ts:1: /a?b=1']);
+
+    expect(
+      findSearchStringPatternOffenders(
+        "new URLPattern('/a?b=1', 'https://x.test'); // urlpattern-allow-string-form",
+        'fixture.ts',
+      ),
+    ).toEqual([]);
+
+    expect(
+      findSearchStringPatternOffenders(
+        "new URLPattern(\n  '/a?b=1', // urlpattern-allow-string-form\n  'https://x.test',\n);",
+        'fixture.ts',
+      ),
+    ).toEqual([]);
+
+    expect(
+      findSearchStringPatternOffenders(
+        "new URLPattern( // urlpattern-allow-string-form\n  '/a?b=1',\n  'https://x.test',\n);",
+        'fixture.ts',
+      ),
+    ).toEqual([]);
+
+    expect(
+      findSearchStringPatternOffenders(
+        "// new URLPattern('/a?b=1')\n/* new URLPattern('/a?b=1') */\nnew URLPattern('/api/:id', 'https://x.test');",
+        'fixture.ts',
+      ),
+    ).toEqual([]);
+
+    expect(
+      findUppercaseProtocolPatternOffenders(
+        [
+          "new URLPattern({ protocol: 'HTTPS:', hostname: 'x.test' });",
+          "createStrictUrlPattern({ protocol: 'http:', hostname: 'x.test' });",
+          "createStrictUrlPattern({ protocol: ':scheme(r2|s3)', hostname: ':bucket' });",
+          "new URLPattern({ protocol: 'https', hostname: 'x.test' });",
+          "// new URLPattern({ protocol: 'HTTP:', hostname: 'x.test' });",
+        ].join('\n'),
+        'fixture.ts',
+      ),
+    ).toEqual(['fixture.ts: protocol="HTTPS:"', 'fixture.ts: protocol="http:"']);
   });
 
   test('buildServerUrlPattern escapes IPv6, toAscii/toUnicode handle IDN, and toNodeHttpOptions bridges node:url', () => {

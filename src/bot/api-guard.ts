@@ -8,7 +8,11 @@ import {
   headersToRecord,
   mergeHeaders,
 } from '../core/http-headers.ts';
-import { isLoopbackIpAddress } from '../core/server-address.ts';
+import {
+  canonicalizeClientIp,
+  extractForwardedClientIp,
+  isLoopbackIpAddress,
+} from '../core/server-address.ts';
 
 export interface RateLimitBucket {
   count: number;
@@ -186,12 +190,15 @@ export function createApiGuard<T = undefined>(config: ApiGuardConfig) {
     const peerAddress = server?.requestIP(req)?.address;
     if (config.trustProxyHeader && (!server || isLoopbackIp(peerAddress))) {
       const forwarded = req.headers.get(config.trustProxyHeader);
-      if (forwarded) {
-        const first = forwarded.split(',')[0]?.trim();
-        if (first) return first;
-      }
+      const extracted = extractForwardedClientIp(
+        forwarded,
+        config.trustProxyHeader === 'cf-connecting-ip'
+          ? { singleValue: true }
+          : { strategy: 'rightmost' },
+      );
+      if (extracted) return extracted;
     }
-    return peerAddress ?? 'unknown';
+    return canonicalizeClientIp(peerAddress) ?? peerAddress ?? 'unknown';
   }
 
   function checkRequest(req: Request, server?: Server<T>): Response | null {

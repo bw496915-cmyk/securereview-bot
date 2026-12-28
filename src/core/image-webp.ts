@@ -17,6 +17,9 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 
+import { resolveRemoteTlsServerName } from './remote-url.ts';
+import { isBlockedEgressHost, isPrivateOrSpecialIpAddress } from './server-address.ts';
+
 export const DEFAULT_MAX_IMAGE_PIXELS = 4096 * 4096;
 export const DEFAULT_PROXY_MAX_PIXELS = 2048 * 2048;
 
@@ -45,107 +48,10 @@ export interface FetchWebpOptions extends HostGuardOptions {
   fetchImpl?: typeof fetch;
 }
 
-function parseIpv4(raw: string): [number, number, number, number] | null {
-  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(raw);
-  if (!m) return null;
-  const nums = m.slice(1, 5).map(Number);
-  if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
-  return [nums[0]!, nums[1]!, nums[2]!, nums[3]!];
-}
-
-function parseIpv6(raw: string): number[] | null {
-  let s = raw
-    .trim()
-    .toLowerCase()
-    .replace(/^\[|\]$/g, '');
-  const zone = s.indexOf('%');
-  if (zone >= 0) s = s.slice(0, zone);
-  if (!s.includes(':')) return null;
-  const v4tail = /(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/.exec(s);
-  if (v4tail) {
-    const v4 = parseIpv4(v4tail[1]!);
-    if (!v4) return null;
-    const hi = ((v4[0] << 8) | v4[1]).toString(16);
-    const lo = ((v4[2] << 8) | v4[3]).toString(16);
-    s = s.slice(0, -v4tail[1]!.length) + hi + ':' + lo;
-  }
-  if (s.split('::').length > 2) return null;
-  const hasDouble = s.includes('::');
-  const [leftRaw, rightRaw] = hasDouble ? s.split('::') : [s, ''];
-  if (leftRaw === undefined || rightRaw === undefined) return null;
-  const left = leftRaw ? leftRaw.split(':') : [];
-  const right = rightRaw ? rightRaw.split(':') : [];
-  if (left.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return null;
-  if (right.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return null;
-  const total = left.length + right.length;
-  if (hasDouble ? total > 7 : total !== 8) return null;
-  const groups = [
-    ...left.map((g) => Number.parseInt(g, 16)),
-    ...Array.from({ length: 8 - total }, () => 0),
-    ...right.map((g) => Number.parseInt(g, 16)),
-  ];
-  return groups.length === 8 ? groups : null;
-}
-
-function embeddedIpv4FromGroups(
-  g: readonly number[],
-  offset: number,
-): [number, number, number, number] {
-  const hi = g[offset] ?? 0;
-  const lo = g[offset + 1] ?? 0;
-  return [hi >> 8, hi & 0xff, lo >> 8, lo & 0xff];
-}
-
-function isPrivateIpv4(a: number, b: number): boolean {
-  // RFC 6890 special-purpose ranges + cloud metadata / CGNAT.
-  if (a === 0) return true; // 0.0.0.0/8 "this network"
-  if (a === 10) return true; // 10.0.0.0/8 private
-  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 CGNAT
-  if (a === 127) return true; // loopback
-  if (a === 169 && b === 254) return true; // link-local / metadata 169.254.0.0/16
-  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12 private
-  if (a === 192 && b === 168) return true; // 192.168.0.0/16 private
-  if (a >= 224) return true; // non-unicast: multicast 224/4, reserved 240/4, broadcast
-  return false;
-}
-
-/** CIDR-accurate private/loopback/link-local/CGNAT check (handles all IPv4-mapped IPv6 forms). */
+/** CIDR- and tunnel-accurate private/loopback/link-local/CGNAT/metadata check. */
 export function isPrivateOrSpecialAddress(rawAddress: string): boolean {
-  const raw = rawAddress
-    .trim()
-    .toLowerCase()
-    .replace(/^\[|\]$/g, '');
-  const v4 = parseIpv4(raw);
-  if (v4) return isPrivateIpv4(v4[0], v4[1]);
-  if (!raw.includes(':')) return false;
-  const g = parseIpv6(raw);
-  if (!g) return true; // malformed IPv6-looking input: fail closed
-  if (g.every((x) => x === 0)) return true; // ::
-  if (g.slice(0, 7).every((x) => x === 0) && g[7] === 1) return true; // ::1
-  // IPv4-mapped ::ffff:0:0/96: classify by the embedded IPv4 destination (blocks private, allows public).
-  if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) {
-    const [a, b] = embeddedIpv4FromGroups(g, 6);
-    return isPrivateIpv4(a, b);
-  }
-  if (g.slice(0, 6).every((x) => x === 0)) return true; // deprecated ::/96 IPv4-compatible (incl. loopback/mapped edge forms)
-  // NAT64 64:ff9b::/96 embeds an IPv4 destination.
-  if (g[0] === 0x64 && g[1] === 0xff9b && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0) {
-    const [a, b] = embeddedIpv4FromGroups(g, 6);
-    return isPrivateIpv4(a, b);
-  }
-  // 6to4 2002::/16 embeds an IPv4 address in groups 1-2.
-  if (g[0] === 0x2002) {
-    const [a, b] = embeddedIpv4FromGroups(g, 1);
-    if (isPrivateIpv4(a, b)) return true;
-  }
-  if ((g[0]! & 0xfe00) === 0xfc00) return true; // fc00::/7 unique-local
-  if ((g[0]! & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
-  if ((g[0]! & 0xffc0) === 0xfec0) return true; // fec0::/10 deprecated site-local
-  if ((g[0]! & 0xff00) === 0xff00) return true; // ff00::/8 multicast
-  return false;
+  return isPrivateOrSpecialIpAddress(rawAddress);
 }
-
-import { resolveRemoteTlsServerName } from './remote-url.ts';
 
 export interface PinnedFetchTarget {
   address: string;
@@ -163,7 +69,7 @@ export interface PinnedFetchRequest {
 /**
  * Builds an outbound request pinned to the already-validated IP.
  * The original hostname is preserved in Host and (for HTTPS) Bun 1.5 canonical `tls.serverName`
- * with `proxy: false` so DNS cannot be re-resolved or proxied by IP literal.
+ * with `proxy: false` on both HTTP and HTTPS so DNS cannot be re-resolved or proxied by IP literal.
  */
 export function buildPinnedFetchRequest(
   url: URL,
@@ -173,17 +79,18 @@ export function buildPinnedFetchRequest(
   if (!target) return { url: url.href, headers: { ...baseHeaders } };
   const originalHost = url.host;
   const originalHostname = resolveRemoteTlsServerName(url);
-  // An IP-literal URL is already pinned; leave it untouched.
+  // An IP-literal URL is already pinned; still disable ambient proxy override.
   if (isIP(url.hostname.replace(/^\[|\]$/g, '')) !== 0) {
-    return { url: url.href, headers: { ...baseHeaders } };
+    return { url: url.href, headers: { ...baseHeaders }, proxy: false as const };
   }
   const pinned = new URL(url.href);
   pinned.hostname = target.family === 6 ? `[${target.address}]` : target.address;
   return {
     url: pinned.href,
     headers: { ...baseHeaders, Host: originalHost },
+    proxy: false as const,
     ...(url.protocol === 'https:' && originalHostname
-      ? { tls: { serverName: originalHostname }, proxy: false as const }
+      ? { tls: { serverName: originalHostname } }
       : {}),
   };
 }
@@ -198,19 +105,7 @@ export interface FetchWebpResult {
 }
 
 function isBlockedPrivateHost(hostname: string): boolean {
-  const host = hostname
-    .trim()
-    .toLowerCase()
-    .replace(/^\[|\]$/g, '');
-  if (
-    host === 'localhost' ||
-    host.endsWith('.localhost') ||
-    host.endsWith('.local') ||
-    host.endsWith('.internal')
-  ) {
-    return true;
-  }
-  return isIP(host) !== 0 && isPrivateOrSpecialAddress(host);
+  return isBlockedEgressHost(hostname);
 }
 
 /**

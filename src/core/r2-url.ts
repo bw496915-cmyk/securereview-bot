@@ -23,6 +23,7 @@ import {
   buildQueryParamPattern,
   buildRemoteTlsFetchOptions,
   buildUrlFromParts,
+  createStrictUrlPattern,
   parseRemoteUrl,
   type QueryParamValue,
   readQueryParam,
@@ -30,8 +31,6 @@ import {
   REMOTE_URL_PATTERNS,
   type RemoteTlsOptions,
   requireRemoteHttpUrl,
-  URL_PATTERN_NO_CREDS,
-  URL_PATTERN_STRICT_ORIGIN,
   withUrlQuery,
 } from './remote-url.ts';
 import {
@@ -105,34 +104,30 @@ export const R2_URL_PATTERNS = {
   s3VirtualHosted: REMOTE_URL_PATTERNS.r2S3VirtualHosted,
   publicDev: REMOTE_URL_PATTERNS.r2PublicDev,
   canonicalUri: REMOTE_URL_PATTERNS.r2CanonicalUri,
-  opsLatestFeed: new URLPattern({
-    ...URL_PATTERN_NO_CREDS,
+  opsLatestFeed: createStrictUrlPattern({
     pathname:
       '/:feed(customer-patterns|wagers-by-state|customer-profiles|live-wagers|f402-bet-ticker|gslive-tally|f402-weblog|ppm-live-ticks|capture-health)/:file',
     search: '',
     hash: '',
   }),
-  opsManifest: new URLPattern({
-    ...URL_PATTERN_NO_CREDS,
+  opsManifest: createStrictUrlPattern({
     pathname: '/manifests/:feed/:version',
     search: '',
     hash: '',
   }),
-  casArtifact: new URLPattern({
-    ...URL_PATTERN_NO_CREDS,
+  casArtifact: createStrictUrlPattern({
     pathname: '/artifacts/:artifact/:filename',
     search: '',
     hash: '',
   }),
-  sanitizedSnapshot: new URLPattern({
-    ...URL_PATTERN_NO_CREDS,
+  sanitizedSnapshot: createStrictUrlPattern({
     pathname: '/:prefix(latest|snapshots)/:file',
     search: '',
     hash: '',
   }),
-  localSidecarFile: new URLPattern({
+  localSidecarFile: createStrictUrlPattern({
     protocol: 'file',
-    ...URL_PATTERN_STRICT_ORIGIN,
+    port: '',
     hostname: '',
     pathname:
       '/*/:file(customer-patterns\\.json|wagers-by-state\\.json|customer-profiles-harvest\\.json|customer_profiles_harvest\\.json)',
@@ -630,8 +625,8 @@ export function buildR2CanonicalUrls(options: {
   query?: Readonly<Record<string, QueryParamValue>>;
 }): R2CanonicalUrls {
   const target = buildR2ObjectTarget(options.bucket, options.key);
-  const r2 = buildR2CanonicalUrl({ bucket: target.bucket, key: target.key, scheme: 'r2' });
-  const s3 = buildR2CanonicalUrl({ bucket: target.bucket, key: target.key, scheme: 's3' });
+  const r2 = buildR2CanonicalUrl({ bucket: target.bucket, key: target.key, protocol: 'r2' });
+  const s3 = buildR2CanonicalUrl({ bucket: target.bucket, key: target.key, protocol: 's3' });
   const http = options.server
     ? buildR2ObjectUrl({
         server: options.server,
@@ -856,7 +851,7 @@ export function parseR2Url(
     return {
       style: scheme === 's3' ? 's3_uri' : 'r2_uri',
       protocol: scheme,
-      urlProtocol: toUrlProtocol(scheme) as `${CanonicalProtocol}:`,
+      urlProtocol: toUrlProtocol(scheme),
       isSecure: isSecureProtocol(scheme),
       server: null,
       target,

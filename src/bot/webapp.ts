@@ -78,6 +78,8 @@ import {
 } from '../core/runtime-telemetry.ts';
 import {
   buildServerAddress,
+  classifyHostnameNetworkScope,
+  classifyIpAddress,
   isLoopbackHostname,
   isLoopbackIpAddress,
   normalizeAllowedOrigin,
@@ -1032,25 +1034,42 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
       const serverUrl = options.getServerUrl?.() ?? null;
       const protocol = parseHttpProtocol(serverUrl) ?? (options.tls ? 'https' : 'http');
       const loopbackOnly = isLoopbackHostname(hostname);
+      const boundScope = classifyHostnameNetworkScope(hostname);
       const lanUrls: string[] = [];
+      const overlayUrls: string[] = [];
+      const publicInterfaceUrls: string[] = [];
       if (!loopbackOnly) {
         for (const addresses of Object.values(networkInterfaces())) {
           for (const address of addresses ?? []) {
-            const family = String(address.family);
-            if ((family === 'IPv4' || family === '4') && !address.internal) {
-              lanUrls.push(
-                buildServerAddress({ protocol, hostname: address.address, port }).origin,
-              );
+            if (address.internal) continue;
+            const classified = classifyIpAddress(address.address);
+            if (!classified) continue;
+            const origin = buildServerAddress({
+              protocol,
+              hostname: classified.canonical,
+              port,
+            }).origin;
+            if (classified.scope === 'lan_private') {
+              lanUrls.push(origin);
+            } else if (classified.scope === 'cgnat') {
+              overlayUrls.push(origin);
+            } else if (classified.scope === 'public') {
+              publicInterfaceUrls.push(origin);
             }
+            // Deliberately exclude link_local (APIPA 169.254/16, fe80::/10), cloud_metadata,
+            // unspecified, multicast, benchmarking, and reserved interfaces from reachability URLs.
           }
         }
       }
       return json({
         ok: true,
         hostname,
+        boundScope,
         port,
         localUrl: buildLoopbackOrigin(port, { protocol }),
         lanUrls: [...new Set(lanUrls)].sort(),
+        overlayUrls: [...new Set(overlayUrls)].sort(),
+        publicInterfaceUrls: [...new Set(publicInterfaceUrls)].sort(),
         publicUrl:
           process.env.MINIAPP_PUBLIC_URL?.trim() || process.env.TELEGRAM_MINIAPP_URL?.trim() || '',
         websocketPath: '/ws',
@@ -3343,8 +3362,11 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
     const isLocalHost = /^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(hostHeader);
     const viaProxy = Boolean(
       req.headers.get('x-forwarded-for') ||
+      req.headers.get('x-forwarded-host') ||
+      req.headers.get('x-forwarded-proto') ||
       req.headers.get('forwarded') ||
       req.headers.get('cf-connecting-ip') ||
+      req.headers.get('true-client-ip') ||
       req.headers.get('x-real-ip'),
     );
     return isLoopbackAddress(clientAddress) && isLocalHost && !viaProxy;

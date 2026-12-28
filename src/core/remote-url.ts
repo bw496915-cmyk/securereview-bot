@@ -7,6 +7,7 @@
  */
 import { isIP } from 'node:net';
 
+import { classifyIpAddress, isBlockedEgressHost } from './server-address.ts';
 import { isSecureProtocol, normalizeProtocol, parseHttpProtocol } from './url-protocol.ts';
 
 /** Pins empty `username` and `password` so `URLPattern` never defaults them to `"*"`. */
@@ -22,111 +23,182 @@ export const URL_PATTERN_STRICT_ORIGIN = {
   port: '',
 } as const;
 
+const LITERAL_PROTOCOL_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:?$/;
+// eslint-disable-next-line no-control-regex -- intentionally rejecting ASCII control chars in hostnames
+const URL_HOST_FORBIDDEN_RE = /[\s/?#@\x00-\x1f\x7f]/;
+
+/**
+ * Constructs a strict `URLPattern` from a `URLPatternInit` object:
+ * - Rejects non-empty `username` / `password` loudly (including `'*'` wildcards).
+ * - Defaults omitted `username` / `password` to `''` so they never become `'*'`.
+ * - Rejects `protocol` values containing `'://'` or malformed literal colons.
+ * - Normalizes literal `protocol` strings (e.g. `'HTTPS:'` -> `'https'`) so default
+ *   ports (`443`/`80`) strip reliably on Bun v1.5.0, while leaving `'*'` and pattern
+ *   syntax (e.g. `':scheme(r2|s3)'`) intact.
+ * - Canonicalizes and escapes bracketed IPv6 literal hostnames (e.g. `'[::1]'` -> `'[\:\:1]'`).
+ */
+export function createStrictUrlPattern(
+  init: URLPatternInit,
+  options?: { readonly ignoreCase?: boolean },
+): URLPattern {
+  if (init.username !== undefined && init.username !== '') {
+    throw new TypeError(
+      `createStrictUrlPattern forbids non-empty username (${JSON.stringify(init.username)})`,
+    );
+  }
+  if (init.password !== undefined && init.password !== '') {
+    throw new TypeError(
+      `createStrictUrlPattern forbids non-empty password (${JSON.stringify(init.password)})`,
+    );
+  }
+  let normalizedProtocol = init.protocol;
+  if (typeof init.protocol === 'string') {
+    const trimmedProto = init.protocol.trim();
+    if (trimmedProto.includes('://')) {
+      throw new TypeError(
+        `createStrictUrlPattern protocol must be a scheme name without "://" (got ${JSON.stringify(init.protocol)})`,
+      );
+    }
+    if (LITERAL_PROTOCOL_RE.test(trimmedProto)) {
+      normalizedProtocol = normalizeProtocol(trimmedProto);
+    } else if (
+      !trimmedProto.startsWith(':') &&
+      !/[*(){}?+]/.test(trimmedProto) &&
+      trimmedProto.includes(':')
+    ) {
+      throw new TypeError(
+        `createStrictUrlPattern invalid protocol ${JSON.stringify(init.protocol)}`,
+      );
+    }
+  }
+  let normalizedHostname = init.hostname;
+  if (
+    typeof init.hostname === 'string' &&
+    init.hostname.startsWith('[') &&
+    init.hostname.endsWith(']')
+  ) {
+    const inner = init.hostname.slice(1, -1);
+    if (isIP(inner) === 6) {
+      const canonical = URL.parse(`http://[${inner}]`)?.hostname ?? `[${inner}]`;
+      const canonicalInner =
+        canonical.startsWith('[') && canonical.endsWith(']') ? canonical.slice(1, -1) : canonical;
+      normalizedHostname = `[${canonicalInner.replaceAll(':', '\\:')}]`;
+    }
+  }
+  return new URLPattern(
+    {
+      ...init,
+      ...(normalizedProtocol !== undefined ? { protocol: normalizedProtocol } : {}),
+      ...(normalizedHostname !== undefined ? { hostname: normalizedHostname } : {}),
+      username: '',
+      password: '',
+    },
+    options,
+  );
+}
+
 export const REMOTE_URL_PATTERNS = {
-  telegramBotApi: new URLPattern({
+  telegramBotApi: createStrictUrlPattern({
     protocol: 'https',
-    ...URL_PATTERN_STRICT_ORIGIN,
+    port: '',
     hostname: 'api.telegram.org',
     pathname: '/bot:token/:method',
   }),
-  fantasy402Bridge: new URLPattern({
+  fantasy402Bridge: createStrictUrlPattern({
     protocol: 'https',
-    ...URL_PATTERN_NO_CREDS,
     pathname: '/api/:endpoint(live-wagers|live-bets|kpis)',
   }),
-  fantasy402BridgeV1: new URLPattern({
+  fantasy402BridgeV1: createStrictUrlPattern({
     protocol: 'https',
-    ...URL_PATTERN_NO_CREDS,
     pathname: '/api/v1/:endpoint(live-wagers|live-bets|kpis)',
   }),
-  managerToolsApi: new URLPattern({
+  managerToolsApi: createStrictUrlPattern({
     protocol: 'https',
-    ...URL_PATTERN_STRICT_ORIGIN,
+    port: '',
     hostname: ':sub(plive|ppm).sportswidgets.pro',
     pathname: '/api/v3/manager-tools/*',
   }),
-  managerToolsApp: new URLPattern({
+  managerToolsApp: createStrictUrlPattern({
     protocol: 'https',
-    ...URL_PATTERN_STRICT_ORIGIN,
+    port: '',
     hostname: ':sub(plive|ppm).sportswidgets.pro',
     pathname: '/manager-tools/*',
   }),
-  bookdeskOpsMcp: new URLPattern({
+  bookdeskOpsMcp: createStrictUrlPattern({
     protocol: 'https',
-    ...URL_PATTERN_STRICT_ORIGIN,
+    port: '',
     hostname: ':sub(mcp|mcp-portal).bookdeskops.com',
     pathname: '/mcp',
   }),
-  bookdeskOpsRoot: new URLPattern({
+  bookdeskOpsRoot: createStrictUrlPattern({
     protocol: 'https',
-    ...URL_PATTERN_STRICT_ORIGIN,
+    port: '',
     hostname: 'bookdeskops.com',
     pathname: '/*',
   }),
-  bookdeskOpsSub: new URLPattern({
+  bookdeskOpsSub: createStrictUrlPattern({
     protocol: 'https',
-    ...URL_PATTERN_STRICT_ORIGIN,
+    port: '',
     hostname: ':sub.bookdeskops.com',
     pathname: '/*',
   }),
-  cloudflareApi: new URLPattern({
+  cloudflareApi: createStrictUrlPattern({
     protocol: 'https',
-    ...URL_PATTERN_STRICT_ORIGIN,
+    port: '',
     hostname: 'api.cloudflare.com',
     pathname: '/client/v4/*',
   }),
-  cloudflareMcp: new URLPattern({
+  cloudflareMcp: createStrictUrlPattern({
     protocol: 'https',
-    ...URL_PATTERN_STRICT_ORIGIN,
+    port: '',
     hostname: '{docs.}?mcp.cloudflare.com',
     pathname: '/mcp',
   }),
-  deepwikiMcp: new URLPattern({
+  deepwikiMcp: createStrictUrlPattern({
     protocol: 'https',
-    ...URL_PATTERN_STRICT_ORIGIN,
+    port: '',
     hostname: 'mcp.deepwiki.com',
     pathname: '/mcp',
   }),
-  githubCopilotMcp: new URLPattern({
+  githubCopilotMcp: createStrictUrlPattern({
     protocol: 'https',
-    ...URL_PATTERN_STRICT_ORIGIN,
+    port: '',
     hostname: 'api.githubcopilot.com',
     pathname: '/mcp{/}?',
   }),
-  r2S3Endpoint: new URLPattern({
+  r2S3Endpoint: createStrictUrlPattern({
     protocol: 'https',
-    ...URL_PATTERN_STRICT_ORIGIN,
+    port: '',
     hostname: ':account.{:jurisdiction(eu|fedramp).}?r2.cloudflarestorage.com',
     pathname: '/:bucket?{/:key(.*)}?',
   }),
-  r2S3VirtualHosted: new URLPattern({
+  r2S3VirtualHosted: createStrictUrlPattern({
     protocol: 'https',
-    ...URL_PATTERN_STRICT_ORIGIN,
+    port: '',
     hostname: ':bucket.:account.{:jurisdiction(eu|fedramp).}?r2.cloudflarestorage.com',
     pathname: '/:key(.*)',
   }),
-  r2PublicDev: new URLPattern({
+  r2PublicDev: createStrictUrlPattern({
     protocol: 'https',
-    ...URL_PATTERN_STRICT_ORIGIN,
+    port: '',
     hostname: ':subdomain.r2.dev',
     pathname: '/:key(.*)',
   }),
-  r2CanonicalUri: new URLPattern({
+  r2CanonicalUri: createStrictUrlPattern({
     protocol: ':scheme(r2|s3)',
-    ...URL_PATTERN_STRICT_ORIGIN,
+    port: '',
     hostname: ':bucket',
     pathname: '{/:key(.*)}?',
     search: '',
     hash: '',
   }),
-  cloudflareAccessRedirect: new URLPattern({
+  cloudflareAccessRedirect: createStrictUrlPattern({
     protocol: 'https',
-    ...URL_PATTERN_STRICT_ORIGIN,
+    port: '',
     hostname: ':team.cloudflareaccess.com',
     pathname: '/*',
   }),
-  cloudflareAccessPath: new URLPattern({
-    ...URL_PATTERN_NO_CREDS,
+  cloudflareAccessPath: createStrictUrlPattern({
     pathname: '/cdn-cgi/access/*',
   }),
 } as const;
@@ -155,6 +227,10 @@ export interface RequireRemoteHttpUrlOptions {
   readonly base?: string;
   readonly allowHttp?: boolean;
   readonly allowCredentials?: boolean;
+  /** Reject loopback, RFC1918 LAN, CGNAT, link-local, cloud metadata, and reserved hosts/IPs. */
+  readonly forbidPrivateHosts?: boolean;
+  /** Optional exact or parent-domain suffix allowlist (trailing dots ignored; empty array denies all). */
+  readonly allowedHosts?: readonly string[];
   readonly label?: string;
 }
 
@@ -197,12 +273,36 @@ export function buildUrlFromParts(parts: UrlPartsInput): URL {
   const rawProto = normalizeProtocol(parts.protocol);
   const rawHost = parts.hostname.trim().toLowerCase();
   if (!rawHost) throw new TypeError('URL hostname must be non-empty');
-  const strippedHost = rawHost.replace(/^\[|\]$/g, '');
+  if (URL_HOST_FORBIDDEN_RE.test(rawHost)) {
+    throw new TypeError(`Invalid URL hostname: ${JSON.stringify(parts.hostname)}`);
+  }
+  const hasBrackets = rawHost.startsWith('[') && rawHost.endsWith(']');
+  if ((rawHost.startsWith('[') || rawHost.endsWith(']')) && !hasBrackets) {
+    throw new TypeError(`Malformed bracketed URL hostname: ${JSON.stringify(parts.hostname)}`);
+  }
+  const strippedHost = hasBrackets ? rawHost.slice(1, -1) : rawHost;
+  if (!strippedHost) {
+    throw new TypeError(`Invalid URL hostname: ${JSON.stringify(parts.hostname)}`);
+  }
+  if (strippedHost.includes(':') && isIP(strippedHost) !== 6) {
+    throw new TypeError(
+      `URL hostname must not include a port (use the separate port field): ${JSON.stringify(parts.hostname)}`,
+    );
+  }
   const urlHost = isIP(strippedHost) === 6 ? `[${strippedHost}]` : strippedHost;
   const url = new URL(`${rawProto}://${urlHost}`);
   if (parts.port !== undefined && parts.port !== null && parts.port !== '') {
     const portStr = String(parts.port).trim();
-    if (portStr) url.port = portStr;
+    if (portStr) {
+      if (!/^\d+$/.test(portStr)) {
+        throw new TypeError(`Invalid URL port: ${JSON.stringify(parts.port)}`);
+      }
+      const portNum = Number(portStr);
+      if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65_535) {
+        throw new TypeError(`Invalid URL port: ${JSON.stringify(parts.port)}`);
+      }
+      url.port = String(portNum);
+    }
   }
   if (parts.pathname !== undefined && parts.pathname !== '') {
     url.pathname = parts.pathname.startsWith('/') ? parts.pathname : `/${parts.pathname}`;
@@ -264,45 +364,6 @@ export function redactUrlQueryParams(
     }
   }
   return changed ? url.toString() : raw;
-}
-
-const LITERAL_PROTOCOL_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:?$/;
-
-/**
- * Constructs a strict `URLPattern` from a `URLPatternInit` object:
- * - Rejects non-empty `username` / `password` loudly (including `'*'` wildcards).
- * - Defaults omitted `username` / `password` to `''` so they never become `'*'`.
- * - Normalizes literal `protocol` strings (e.g. `'HTTPS:'` -> `'https'`) so default
- *   ports (`443`/`80`) strip reliably on Bun v1.5.0, while leaving `'*'` and pattern
- *   syntax (e.g. `':scheme(r2|s3)'`) intact.
- */
-export function createStrictUrlPattern(
-  init: URLPatternInit,
-  options?: { readonly ignoreCase?: boolean },
-): URLPattern {
-  if (init.username !== undefined && init.username !== '') {
-    throw new TypeError(
-      `createStrictUrlPattern forbids non-empty username (${JSON.stringify(init.username)})`,
-    );
-  }
-  if (init.password !== undefined && init.password !== '') {
-    throw new TypeError(
-      `createStrictUrlPattern forbids non-empty password (${JSON.stringify(init.password)})`,
-    );
-  }
-  const normalizedProtocol =
-    typeof init.protocol === 'string' && LITERAL_PROTOCOL_RE.test(init.protocol.trim())
-      ? normalizeProtocol(init.protocol)
-      : init.protocol;
-  return new URLPattern(
-    {
-      ...init,
-      ...(normalizedProtocol !== undefined ? { protocol: normalizedProtocol } : {}),
-      username: '',
-      password: '',
-    },
-    options,
-  );
 }
 
 /** Escapes WHATWG `URLPattern` syntax metacharacters so literals match verbatim (e.g. `+`, `:`, `?`, `[::1]`). */
@@ -441,6 +502,28 @@ export function requireRemoteHttpUrl(raw: string, options: RequireRemoteHttpUrlO
   if (options.allowCredentials !== true && (parsed.username || parsed.password)) {
     throw new TypeError(`Invalid ${label}: embedded URL credentials are not allowed`);
   }
+  if (options.allowedHosts !== undefined) {
+    const host = parsed.hostname
+      .toLowerCase()
+      .replace(/^\[|\]$/g, '')
+      .replace(/\.+$/, '');
+    const allowed = options.allowedHosts.some((entry) => {
+      const normalized = entry
+        .trim()
+        .toLowerCase()
+        .replace(/^\[|\]$/g, '')
+        .replace(/\.+$/, '');
+      return normalized.length > 0 && (host === normalized || host.endsWith(`.${normalized}`));
+    });
+    if (!allowed) {
+      throw new TypeError(`Invalid ${label}: host "${parsed.hostname}" is not on allowedHosts`);
+    }
+  }
+  if (options.forbidPrivateHosts === true && isBlockedEgressHost(parsed.hostname)) {
+    throw new TypeError(
+      `Invalid ${label}: private/non-public host "${parsed.hostname}" is blocked`,
+    );
+  }
   return parsed;
 }
 
@@ -451,8 +534,8 @@ function normalizeSniHostname(rawHostname: string): string | null {
     .replace(/^\[|\]$/g, '')
     .replace(/\.+$/, '');
   if (!normalized) return null;
-  // RFC 6066 and Bun 1.5 TLS SNI contract: never pass an IP literal as serverName.
-  if (isIP(normalized) !== 0) return null;
+  // RFC 6066 and Bun 1.5 TLS SNI contract: never pass an IP literal (including obfuscated forms) as serverName.
+  if (isIP(normalized) !== 0 || classifyIpAddress(normalized) !== null) return null;
   return normalized;
 }
 
@@ -516,6 +599,7 @@ export function resolveSameOriginSafeRedirect(
 ): URL | null {
   const next = parseRemoteUrl(location, currentUrl);
   if (!next) return null;
+  if (next.username || next.password) return null;
   if (next.origin !== expectedOrigin) return null;
   if (isCloudflareAccessRedirectUrl(next.href, currentUrl)) return null;
   return next;

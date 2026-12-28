@@ -137,7 +137,7 @@ export interface ParsedReportRoute {
 }
 
 function stripQueryAndHash(pathOrUrl: string): string {
-  if (pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://')) {
+  if (/^https?:\/\//i.test(pathOrUrl)) {
     const parsed = URL.parse(pathOrUrl);
     return parsed ? parsed.pathname : pathOrUrl;
   }
