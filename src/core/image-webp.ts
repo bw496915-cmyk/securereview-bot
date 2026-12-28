@@ -48,11 +48,6 @@ export interface FetchWebpOptions extends HostGuardOptions {
   fetchImpl?: typeof fetch;
 }
 
-/** CIDR- and tunnel-accurate private/loopback/link-local/CGNAT/metadata check. */
-export function isPrivateOrSpecialAddress(rawAddress: string): boolean {
-  return isPrivateOrSpecialIpAddress(rawAddress);
-}
-
 export interface PinnedFetchTarget {
   address: string;
   family: 4 | 6;
@@ -132,7 +127,7 @@ export async function resolveAllowedFetchTarget(
   const host = url.hostname.replace(/^\[|\]$/g, '');
   const literalFamily = isIP(host);
   if (literalFamily !== 0) {
-    if (isPrivateOrSpecialAddress(host)) {
+    if (isPrivateOrSpecialIpAddress(host)) {
       throw new Error(`Image URL IP "${host}" is private/loopback/link-local and blocked`);
     }
     return { address: host, family: literalFamily === 6 ? 6 : 4, hostname: host };
@@ -158,7 +153,7 @@ export async function resolveAllowedFetchTarget(
   if (addresses.length === 0) {
     throw new Error(`DNS lookup returned no addresses for image host "${host}"`);
   }
-  const bad = addresses.find((a) => isPrivateOrSpecialAddress(a));
+  const bad = addresses.find((a) => isPrivateOrSpecialIpAddress(a));
   if (bad) {
     throw new Error(`Image host "${host}" resolves to blocked private/loopback address ${bad}`);
   }

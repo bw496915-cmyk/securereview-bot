@@ -25,14 +25,6 @@ export interface SendMessageOptions {
   disable_notification?: boolean;
 }
 
-export interface TelegramApiResponse<T> {
-  ok: boolean;
-  result?: T;
-  description?: string;
-  error_code?: number;
-  parameters?: { retry_after?: number };
-}
-
 export class TelegramClient {
   private readonly transport: TelegramTransport;
 

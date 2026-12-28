@@ -5,7 +5,6 @@ import {
   BOT_EXTRA_FLAGS,
   BOT_STANDARD_FLAGS,
   type BotCommandGroup,
-  type BotCommandGroupId,
   type BotCommandSpec,
   getBotCommandGroup,
   getBotCommandsByGroup,
@@ -212,11 +211,4 @@ export function buildBotHelp(topic = ''): BotHelpResult {
   if (spec) return { text: commandHelp(spec), matched: true };
 
   return { text: unknownHelp(trimmed), matched: false };
-}
-
-export function buildBotHelpGroup(groupId: BotCommandGroupId): BotHelpResult {
-  const group = getBotCommandGroup(groupId);
-  return group
-    ? { text: groupHelp(group), matched: true }
-    : { text: unknownHelp(groupId), matched: false };
 }

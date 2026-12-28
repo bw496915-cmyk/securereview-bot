@@ -13,8 +13,6 @@ import {
 } from './reconciliation-basis.ts';
 import type { NormalizedTicket, UserReportRow } from './types.ts';
 
-export type { ReconciliationBasis } from './reconciliation-basis.ts';
-
 export interface ReconciliationDiagnosticRow {
   playerId: string;
   userId: string;

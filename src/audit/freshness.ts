@@ -233,5 +233,3 @@ export function detectPerDomainSnapshotSkew(
     coherent: !skewed && staleDomains.length === 0,
   };
 }
-
-export const computePerDomainSnapshotSkew = detectPerDomainSnapshotSkew;

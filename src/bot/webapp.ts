@@ -745,11 +745,6 @@ export function readRequestCookie(header: string | null, name: string): string {
   return readUniqueCookieHeader(header, name);
 }
 
-/** True only for addresses on the machine itself (used for local browser auth bootstrap). */
-export function isLoopbackAddress(address: string | undefined | null): boolean {
-  return isLoopbackIpAddress(address);
-}
-
 /** Normalizes Bun.serve idleTimeout: 0 disables, maximum 255 seconds. */
 export function normalizeBunServeIdleTimeout(seconds?: number, fallback = 30): number {
   if (seconds === undefined || !Number.isFinite(seconds)) return fallback;
@@ -3355,7 +3350,7 @@ export function startMiniAppServer(options: MiniAppServerOptions) {
       req.headers.get('true-client-ip') ||
       req.headers.get('x-real-ip'),
     );
-    return isLoopbackAddress(clientAddress) && isLocalHost && !viaProxy;
+    return isLoopbackIpAddress(clientAddress) && isLocalHost && !viaProxy;
   };
 
   const withLocalSessionCookie = (res: Response): Response => {

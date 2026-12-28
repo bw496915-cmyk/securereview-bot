@@ -14,7 +14,7 @@
     "kindSummary": {
       "entry-point": {
         "count": 5,
-        "bytes": 7465493
+        "bytes": 7464669
       }
     },
     "metafileEdgeSummary": {
@@ -29,19 +29,19 @@
     "modules": 409,
     "sourceModules": 246,
     "testModules": 163,
-    "totalExportedSymbols": 2881,
-    "localFunctions": 1152,
+    "totalExportedSymbols": 2855,
+    "localFunctions": 1136,
     "classes": 14,
-    "interfaces": 697,
+    "interfaces": 693,
     "typeAliases": 259,
-    "constExports": 276,
+    "constExports": 272,
     "brandedTypes": 19,
     "visualBrandingSymbols": 21,
     "exactDefinitionCollisions": 0,
     "caseInsensitiveCollisions": 0,
-    "exportedInMultiple": 453,
+    "exportedInMultiple": 452,
     "brandTagCollisions": 0,
-    "nearNamePairs": 15,
+    "nearNamePairs": 12,
     "duplicatedHelpers": 0,
     "dependencyCycles": 0,
     "dynamicBackEdgeCycles": 0,
@@ -3134,14 +3134,6 @@
         ]
       },
       {
-        "name": "ReconciliationBasis",
-        "kind": "exported-in-multiple",
-        "locations": [
-          "src/audit/reconciliation-basis",
-          "src/audit/reconciliation-diagnostics"
-        ]
-      },
-      {
         "name": "redactHeaders",
         "kind": "exported-in-multiple",
         "locations": [
@@ -3984,27 +3976,6 @@
         "distance": 2,
         "whereA": "src/core/format-math",
         "whereB": "src/bot/format-platforms"
-      },
-      {
-        "a": "isLoopbackAddress",
-        "b": "isLoopbackIpAddress",
-        "distance": 2,
-        "whereA": "src/bot/webapp",
-        "whereB": "src/core/server-address"
-      },
-      {
-        "a": "isPrivateOrSpecialAddress",
-        "b": "isPrivateOrSpecialIpAddress",
-        "distance": 2,
-        "whereA": "src/core/image-webp",
-        "whereB": "src/core/server-address"
-      },
-      {
-        "a": "percentile",
-        "b": "percentileOf",
-        "distance": 2,
-        "whereA": "src/tools/shared",
-        "whereB": "src/audit/slice-analytics"
       },
       {
         "a": "probeMcpServer",
@@ -10001,7 +9972,7 @@
       "path": "src/audit/brand-candidates.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 358,
+      "lineCount": 351,
       "isTest": false,
       "exportNames": [
         "BRAND_CANDIDATE_COLUMNS",
@@ -10012,7 +9983,6 @@
         "BuildBrandCandidateInput",
         "CandidateSeverity",
         "buildBrandCandidateReport",
-        "buildCustomerBrandRatingsCsv",
         "writeBrandCoverageOutputs"
       ],
       "symbols": [
@@ -10057,11 +10027,6 @@
           "isTypeOnly": false
         },
         {
-          "name": "buildCustomerBrandRatingsCsv",
-          "kind": "function",
-          "isTypeOnly": false
-        },
-        {
           "name": "writeBrandCoverageOutputs",
           "kind": "function",
           "isTypeOnly": false
@@ -10088,7 +10053,6 @@
         "BrandCoverageEntry",
         "BuildBrandCandidateInput",
         "buildBrandCandidateReport",
-        "buildCustomerBrandRatingsCsv",
         "writeBrandCoverageOutputs"
       ],
       "bundledBytes": 21168,
@@ -12243,7 +12207,7 @@
       "path": "src/audit/domain-art.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 869,
+      "lineCount": 849,
       "isTest": false,
       "exportNames": [
         "APP_ICON_SIZES",
@@ -12257,12 +12221,10 @@
         "convertBadgeImageFile",
         "encodeRgbaPng",
         "getStaticAppLogoPng",
-        "getStaticDomainBadgePng",
         "getStaticFaviconIco",
         "matchesIfNoneMatch",
         "renderAppIconImage",
         "renderDomainBadgeImage",
-        "renderDomainLogoImage",
         "rgbChannels"
       ],
       "symbols": [
@@ -12322,11 +12284,6 @@
           "isTypeOnly": false
         },
         {
-          "name": "getStaticDomainBadgePng",
-          "kind": "function",
-          "isTypeOnly": false
-        },
-        {
           "name": "getStaticFaviconIco",
           "kind": "function",
           "isTypeOnly": false
@@ -12344,11 +12301,6 @@
         {
           "name": "renderDomainBadgeImage",
           "kind": "function",
-          "isTypeOnly": false
-        },
-        {
-          "name": "renderDomainLogoImage",
-          "kind": "const",
           "isTypeOnly": false
         },
         {
@@ -12444,7 +12396,7 @@
       "path": "src/audit/domain-ratings.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 242,
+      "lineCount": 238,
       "isTest": false,
       "exportNames": [
         "BrandMapFields",
@@ -12459,8 +12411,7 @@
         "customerDomainSeverity",
         "customerDomainTier",
         "domainChannelLabel",
-        "getBrandMapFields",
-        "isAuditDomainIdForRating"
+        "getBrandMapFields"
       ],
       "symbols": [
         {
@@ -12527,11 +12478,6 @@
           "name": "getBrandMapFields",
           "kind": "function",
           "isTypeOnly": false
-        },
-        {
-          "name": "isAuditDomainIdForRating",
-          "kind": "function",
-          "isTypeOnly": false
         }
       ],
       "starReExports": [],
@@ -12558,7 +12504,7 @@
       "path": "src/audit/domains.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 459,
+      "lineCount": 442,
       "isTest": false,
       "exportNames": [
         "APP_BRAND_VIEW",
@@ -12569,8 +12515,6 @@
         "AUDIT_DOMAIN_LIST",
         "AUDIT_DOMAIN_SVG",
         "AUDIT_DOMAIN_TABS",
-        "AUDIT_DOMAIN_TABS_LIST",
-        "AUDIT_DOMAIN_VIEWS",
         "AuditDomainFilter",
         "AuditDomainId",
         "AuditDomainMetricSpec",
@@ -12600,7 +12544,6 @@
         "getDomainsByPlatform",
         "groupDomainsByPlatform",
         "isAuditDomainBundleFile",
-        "isAuditDomainId",
         "isGsLiveBundleFile",
         "isHexColor",
         "managerToolsBetHistoryUrl",
@@ -12608,7 +12551,6 @@
         "normalizeAuditDomainFilter",
         "normalizeDomainsRollup",
         "renderDomainIcon",
-        "resolveDomainBrandViewModel",
         "resolveDomainBranding"
       ],
       "symbols": [
@@ -12650,16 +12592,6 @@
         {
           "name": "AUDIT_DOMAIN_TABS",
           "kind": "reexport",
-          "isTypeOnly": false
-        },
-        {
-          "name": "AUDIT_DOMAIN_TABS_LIST",
-          "kind": "reexport",
-          "isTypeOnly": false
-        },
-        {
-          "name": "AUDIT_DOMAIN_VIEWS",
-          "kind": "const",
           "isTypeOnly": false
         },
         {
@@ -12808,11 +12740,6 @@
           "isTypeOnly": false
         },
         {
-          "name": "isAuditDomainId",
-          "kind": "function",
-          "isTypeOnly": false
-        },
-        {
           "name": "isGsLiveBundleFile",
           "kind": "function",
           "isTypeOnly": false
@@ -12848,11 +12775,6 @@
           "isTypeOnly": false
         },
         {
-          "name": "resolveDomainBrandViewModel",
-          "kind": "function",
-          "isTypeOnly": false
-        },
-        {
           "name": "resolveDomainBranding",
           "kind": "function",
           "isTypeOnly": false
@@ -12880,10 +12802,9 @@
         "getDomainBranding",
         "isHexColor",
         "renderDomainIcon",
-        "resolveDomainBrandViewModel",
         "resolveDomainBranding"
       ],
-      "bundledBytes": 30603,
+      "bundledBytes": 30180,
       "metafileStaticDeps": [
         "src/audit/domain-adapters/fantasy402",
         "src/audit/domain-adapters/gsbuilder",
@@ -13992,7 +13913,7 @@
       "path": "src/audit/freshness.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 238,
+      "lineCount": 236,
       "isTest": false,
       "exportNames": [
         "ArtifactFreshness",
@@ -14002,7 +13923,6 @@
         "DomainSnapshotSkewSource",
         "SnapshotFreshness",
         "TRACKED_REPORT_FILES",
-        "computePerDomainSnapshotSkew",
         "computeSnapshotFreshness",
         "detectPerDomainSnapshotSkew"
       ],
@@ -14039,11 +13959,6 @@
         },
         {
           "name": "TRACKED_REPORT_FILES",
-          "kind": "const",
-          "isTypeOnly": false
-        },
-        {
-          "name": "computePerDomainSnapshotSkew",
           "kind": "const",
           "isTypeOnly": false
         },
@@ -19036,19 +18951,13 @@
       "path": "src/audit/reconciliation-diagnostics.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 225,
+      "lineCount": 223,
       "isTest": false,
       "exportNames": [
-        "ReconciliationBasis",
         "ReconciliationDiagnosticRow",
         "diagnoseReconciliation"
       ],
       "symbols": [
-        {
-          "name": "ReconciliationBasis",
-          "kind": "reexport",
-          "isTypeOnly": false
-        },
         {
           "name": "ReconciliationDiagnosticRow",
           "kind": "interface",
@@ -19672,15 +19581,13 @@
       "path": "src/audit/slice-analytics.ts",
       "area": "src/audit",
       "layer": "audit-profiling",
-      "lineCount": 2090,
+      "lineCount": 1979,
       "isTest": false,
       "exportNames": [
         "AggregateSlicesArgs",
         "AggregateSlicesResult",
         "DomainSliceStats",
         "LatencySummary",
-        "MiniSliceItem",
-        "PlayerExtras",
         "PriceValueSummary",
         "SLICE_DIMENSIONS",
         "SLICE_SORT_FIELDS",
@@ -19690,10 +19597,8 @@
         "SliceSortField",
         "aggregateSliceDimensions",
         "aggregateSlices",
-        "buildPlayerExtras",
         "customerClvMaps",
         "medianOf",
-        "percentileOf",
         "summarizeLatency",
         "summarizePriceValue"
       ],
@@ -19715,16 +19620,6 @@
         },
         {
           "name": "LatencySummary",
-          "kind": "interface",
-          "isTypeOnly": true
-        },
-        {
-          "name": "MiniSliceItem",
-          "kind": "interface",
-          "isTypeOnly": true
-        },
-        {
-          "name": "PlayerExtras",
           "kind": "interface",
           "isTypeOnly": true
         },
@@ -19774,22 +19669,12 @@
           "isTypeOnly": false
         },
         {
-          "name": "buildPlayerExtras",
-          "kind": "function",
-          "isTypeOnly": false
-        },
-        {
           "name": "customerClvMaps",
           "kind": "function",
           "isTypeOnly": false
         },
         {
           "name": "medianOf",
-          "kind": "function",
-          "isTypeOnly": false
-        },
-        {
-          "name": "percentileOf",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -19854,7 +19739,7 @@
       "path": "src/audit/source-coverage.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1240,
+      "lineCount": 1226,
       "isTest": false,
       "exportNames": [
         "CLV_STALE_THRESHOLD_HOURS",
@@ -19871,7 +19756,6 @@
         "R2_MISSED_REFRESHES_BEFORE_STALE",
         "SOURCE_COVERAGE_FEED_ALIASES",
         "SOURCE_COVERAGE_SCHEMA_VERSION",
-        "SOURCE_COVERAGE_THRESHOLDS_HOURS",
         "STREAM_STALE_THRESHOLD_HOURS",
         "SourceCoverageCapabilities",
         "SourceCoverageClv",
@@ -19892,7 +19776,6 @@
         "computeProfileFillCoverage",
         "deriveStaleThresholdHours",
         "emptyProfileCoverage",
-        "getSourceCoverageStatus",
         "normalizeSourceCoverageReport",
         "parseCoverageTimestampMs",
         "resolveFeedThresholds",
@@ -19967,11 +19850,6 @@
         },
         {
           "name": "SOURCE_COVERAGE_SCHEMA_VERSION",
-          "kind": "const",
-          "isTypeOnly": false
-        },
-        {
-          "name": "SOURCE_COVERAGE_THRESHOLDS_HOURS",
           "kind": "const",
           "isTypeOnly": false
         },
@@ -20076,11 +19954,6 @@
           "isTypeOnly": false
         },
         {
-          "name": "getSourceCoverageStatus",
-          "kind": "function",
-          "isTypeOnly": false
-        },
-        {
           "name": "normalizeSourceCoverageReport",
           "kind": "function",
           "isTypeOnly": false
@@ -20115,7 +19988,7 @@
       "fanIn": 14,
       "fanOut": 1,
       "brandingSymbols": [],
-      "bundledBytes": 99834,
+      "bundledBytes": 99510,
       "metafileStaticDeps": [
         "src/core/coerce"
       ],
@@ -21901,7 +21774,7 @@
       "path": "src/audit/writer-guard.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 200,
+      "lineCount": 196,
       "isTest": false,
       "exportNames": [
         "AUDIT_OUTPUT_SCHEMA_VERSION",
@@ -21910,7 +21783,6 @@
         "WriterBuildStamp",
         "WriterGuardSidecar",
         "assertFreshWriter",
-        "getProcessWriterStamp",
         "isStaleWriter",
         "readWriterGuard",
         "recordWriterGuard"
@@ -21943,11 +21815,6 @@
         },
         {
           "name": "assertFreshWriter",
-          "kind": "function",
-          "isTypeOnly": false
-        },
-        {
-          "name": "getProcessWriterStamp",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -23037,11 +22904,10 @@
       "path": "src/bot/branding.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 166,
+      "lineCount": 161,
       "isTest": false,
       "exportNames": [
         "BOT_BRAND",
-        "BotCommandDefinition",
         "brandFooter",
         "brandMessage",
         "escapeHtml",
@@ -23058,11 +22924,6 @@
           "name": "BOT_BRAND",
           "kind": "const",
           "isTypeOnly": false
-        },
-        {
-          "name": "BotCommandDefinition",
-          "kind": "interface",
-          "isTypeOnly": true
         },
         {
           "name": "brandFooter",
@@ -23169,12 +23030,11 @@
       "path": "src/bot/command-help.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 223,
+      "lineCount": 215,
       "isTest": false,
       "exportNames": [
         "BotHelpResult",
-        "buildBotHelp",
-        "buildBotHelpGroup"
+        "buildBotHelp"
       ],
       "symbols": [
         {
@@ -23184,11 +23044,6 @@
         },
         {
           "name": "buildBotHelp",
-          "kind": "function",
-          "isTypeOnly": false
-        },
-        {
-          "name": "buildBotHelpGroup",
           "kind": "function",
           "isTypeOnly": false
         }
@@ -23540,19 +23395,13 @@
       "path": "src/bot/customer-audit-service.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 72,
+      "lineCount": 59,
       "isTest": false,
       "exportNames": [
-        "rebuildCustomerAuditFromCache",
         "rebuildCustomerAuditSyncFromCache",
         "refreshCustomerAuditFromMcp"
       ],
       "symbols": [
-        {
-          "name": "rebuildCustomerAuditFromCache",
-          "kind": "function",
-          "isTypeOnly": false
-        },
         {
           "name": "rebuildCustomerAuditSyncFromCache",
           "kind": "function",
@@ -24524,7 +24373,7 @@
       "path": "src/bot/instance-lock.ts",
       "area": "src/bot",
       "layer": "bot-runtime-store",
-      "lineCount": 604,
+      "lineCount": 589,
       "isTest": false,
       "exportNames": [
         "AcquirePollerLockOptions",
@@ -24540,7 +24389,6 @@
         "describeWindowsProcessDefault",
         "isBotProcessCommandLine",
         "isDevServerProcessCommandLine",
-        "isMcpServerProcessCommandLine",
         "isProcessAliveDefault",
         "isProtectedProcessEntry",
         "listPosixProcessTreeDefault",
@@ -24548,7 +24396,6 @@
         "listWindowsProcessTreeDefault",
         "parsePosixPsOutput",
         "readPollerLockRecord",
-        "removeLockFileSyncIfOwned",
         "terminateBotProcessTree"
       ],
       "symbols": [
@@ -24618,11 +24465,6 @@
           "isTypeOnly": false
         },
         {
-          "name": "isMcpServerProcessCommandLine",
-          "kind": "function",
-          "isTypeOnly": false
-        },
-        {
           "name": "isProcessAliveDefault",
           "kind": "function",
           "isTypeOnly": false
@@ -24654,11 +24496,6 @@
         },
         {
           "name": "readPollerLockRecord",
-          "kind": "function",
-          "isTypeOnly": false
-        },
-        {
-          "name": "removeLockFileSyncIfOwned",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -25338,14 +25175,13 @@
       "path": "src/bot/server-error.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 240,
+      "lineCount": 236,
       "isTest": false,
       "exportNames": [
         "ServerErrorOptions",
         "createServerErrorResponse",
         "formatErrorForLog",
         "internalServerErrorResponse",
-        "logUnhandledServerError",
         "redactSensitiveText"
       ],
       "symbols": [
@@ -25366,11 +25202,6 @@
         },
         {
           "name": "internalServerErrorResponse",
-          "kind": "function",
-          "isTypeOnly": false
-        },
-        {
-          "name": "logUnhandledServerError",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -25696,14 +25527,13 @@
       "path": "src/bot/telegram-client.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 230,
+      "lineCount": 222,
       "isTest": false,
       "exportNames": [
         "InlineKeyboardButton",
         "InlineKeyboardMarkup",
         "SendMessageOptions",
         "TelegramApiError",
-        "TelegramApiResponse",
         "TelegramCallbackQuery",
         "TelegramCallbackQueryMessage",
         "TelegramChat",
@@ -25733,11 +25563,6 @@
           "name": "TelegramApiError",
           "kind": "reexport",
           "isTypeOnly": false
-        },
-        {
-          "name": "TelegramApiResponse",
-          "kind": "interface",
-          "isTypeOnly": true
         },
         {
           "name": "TelegramCallbackQuery",
@@ -26105,7 +25930,7 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 3769,
+      "lineCount": 3764,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
@@ -26118,7 +25943,6 @@
         "createMiniAppFetchHandler",
         "defineMiniAppServeOptions",
         "isAllowedWebSocketOrigin",
-        "isLoopbackAddress",
         "normalizeBunServeIdleTimeout",
         "readRequestCookie",
         "resolveBunServePort",
@@ -26175,11 +25999,6 @@
         },
         {
           "name": "isAllowedWebSocketOrigin",
-          "kind": "function",
-          "isTypeOnly": false
-        },
-        {
-          "name": "isLoopbackAddress",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -26276,7 +26095,7 @@
       "brandingSymbols": [
         "startMiniAppServer"
       ],
-      "bundledBytes": 128096,
+      "bundledBytes": 128019,
       "metafileStaticDeps": [
         "src/audit/audit-tool-definitions",
         "src/audit/audit-tools",
@@ -28915,14 +28734,15 @@
       "starReExports": [],
       "localImports": [
         "src/audit/domain-art",
-        "src/core/image-webp"
+        "src/core/image-webp",
+        "src/core/server-address"
       ],
       "dynamicLocalImports": [],
       "externalImports": [
         "bun:test"
       ],
       "fanIn": 0,
-      "fanOut": 2,
+      "fanOut": 3,
       "brandingSymbols": [],
       "bundledBytes": 0,
       "metafileStaticDeps": [],
@@ -28933,7 +28753,7 @@
       "path": "src/core/image-webp.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 400,
+      "lineCount": 395,
       "isTest": false,
       "exportNames": [
         "DEFAULT_MAX_IMAGE_PIXELS",
@@ -28949,7 +28769,6 @@
         "buildPinnedFetchRequest",
         "fetchImageAsWebp",
         "fetchImageWebpProxyResponse",
-        "isPrivateOrSpecialAddress",
         "resolveAllowedFetchTarget",
         "validateRemoteImageUrl"
       ],
@@ -29016,11 +28835,6 @@
         },
         {
           "name": "fetchImageWebpProxyResponse",
-          "kind": "function",
-          "isTypeOnly": false
-        },
-        {
-          "name": "isPrivateOrSpecialAddress",
           "kind": "function",
           "isTypeOnly": false
         },
@@ -30190,7 +30004,7 @@
         "node:net",
         "node:url"
       ],
-      "fanIn": 11,
+      "fanIn": 12,
       "fanOut": 1,
       "brandingSymbols": [],
       "bundledBytes": 60969,

@@ -41,11 +41,6 @@ export const BOT_BRAND = {
   footer: 'Betting Integrity & Pricing Audit · confidential audit workspace',
 } as const;
 
-export interface BotCommandDefinition {
-  command: string;
-  description: string;
-}
-
 export function escapeHtml(value: unknown): string {
   const text =
     typeof value === 'string'

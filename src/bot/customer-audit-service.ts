@@ -2,7 +2,6 @@ import {
   buildCustomerAuditReport,
   type CustomerAuditReport,
   fetchCustomerAuditCachesFromMcp,
-  loadCustomerAuditCaches,
   saveCustomerAuditCaches,
   writeCustomerAuditOutputs,
 } from '../audit/customer-audit.ts';
@@ -45,18 +44,6 @@ export async function refreshCustomerAuditFromMcp(
   } catch {
     // Optional R2 key; customer-patterns + local profiling dataset continue cleanly when absent.
   }
-  return report;
-}
-
-export async function rebuildCustomerAuditFromCache(
-  store: AuditBotStore,
-  cacheDir: string,
-  outDir: string,
-): Promise<CustomerAuditReport> {
-  const { customerPatterns, wagersByState } = await loadCustomerAuditCaches(cacheDir);
-  const report = buildCustomerAuditFromStore(store, customerPatterns, wagersByState);
-  applyCustomerAuditReport(store, report);
-  await writeCustomerAuditOutputs(outDir, report);
   return report;
 }
 

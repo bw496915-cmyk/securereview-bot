@@ -166,10 +166,6 @@ function writeServerErrorLog(logLabel: string, detail: string): void {
   }
 }
 
-export function logUnhandledServerError(error: unknown, logLabel: string): void {
-  writeServerErrorLog(logLabel, formatErrorForLog(error));
-}
-
 export function internalServerErrorResponse(
   extraHeaders: Readonly<Record<string, string>> = {},
 ): Response {

@@ -2,14 +2,11 @@ import { join } from 'node:path';
 
 import { writeTextAtomic } from './atomic-write.ts';
 import { toCsv } from './csv.ts';
-import type { CustomerAuditReport } from './customer-audit.ts';
 import type { DomainCandidateContext, DomainCandidateSeverity } from './domain-adapters/types.ts';
 import {
   allBrandMapFields,
   type BrandMapFields,
   buildCustomerAuditByDomain,
-  buildCustomerDomainRatings,
-  CUSTOMER_DOMAIN_RATING_COLUMNS,
   type CustomerAuditDomainCoverage,
   domainChannelLabel,
 } from './domain-ratings.ts';
@@ -350,8 +347,4 @@ export async function writeBrandCoverageOutputs(
       toCsv(BRAND_CANDIDATE_COLUMNS, report.candidates),
     ),
   ]);
-}
-
-export function buildCustomerBrandRatingsCsv(report: CustomerAuditReport): string {
-  return toCsv(CUSTOMER_DOMAIN_RATING_COLUMNS, buildCustomerDomainRatings(report));
 }

@@ -185,14 +185,6 @@ export function medianOf(values: readonly number[]): number | null {
   return round(v, 3);
 }
 
-export function percentileOf(values: readonly number[], p: number): number | null {
-  if (values.length === 0) return null;
-  const s = Float64Array.from(values);
-  s.sort();
-  const idx = Math.min(s.length - 1, Math.max(0, Math.ceil((p / 100) * s.length) - 1));
-  return round(s[idx]!, 3);
-}
-
 function safeDiv(n: number, d: number): number | null {
   return d > 0 ? n / d : null;
 }
@@ -1982,108 +1974,5 @@ export function summarizePriceValue(
     uncorrelatedEdgeBpsAvg: uncorrCount > 0 ? round2(uncorrSum / uncorrCount) : null,
     clvLegs: clvCount,
     clvBpsAvg: clvCount > 0 ? round2(clvSum / clvCount) : null,
-  };
-}
-
-export interface MiniSliceItem {
-  key: string;
-  label: string;
-  legs: number;
-  wins: number;
-  losses: number;
-  netUsd: number;
-  openRiskUsd: number;
-  p90AccSec: number | null;
-  slipBps: number | null;
-  evBps: number | null;
-  gl: number;
-  gb: number;
-  f4: number;
-}
-
-export interface PlayerExtras {
-  playerId: string;
-  agents: string[];
-  latencyGsLive: LatencySummary;
-  latencyPpm: LatencySummary;
-  priceGsLive: PriceValueSummary;
-  pricePpm: PriceValueSummary;
-  measuredClv: {
-    customerPatternsClvBps: number | null;
-    customerPatternsBetCount: number | null;
-    customerPatternsAsOf: string | null;
-    harvestClvBps: number | null;
-  };
-  breakdowns: {
-    sport: MiniSliceItem[];
-    subSport: MiniSliceItem[];
-    period: MiniSliceItem[];
-    market: MiniSliceItem[];
-    betType: MiniSliceItem[];
-    profile: MiniSliceItem[];
-  };
-}
-
-function toMini(row: SliceBreakdownRow): MiniSliceItem {
-  return {
-    key: row.sliceKey,
-    label: row.label,
-    legs: row.legs,
-    wins: row.wins,
-    losses: row.losses,
-    netUsd: row.playerNetUsd,
-    openRiskUsd: row.openRiskUsd,
-    p90AccSec: row.p90AcceptSec,
-    slipBps: row.slippageAvgBps,
-    evBps: row.evEdgeBps,
-    gl: row.byDomain.gslive.legs,
-    gb: row.byDomain.gsbuilder.legs,
-    f4: row.byDomain.fantasy402.legs,
-  };
-}
-
-export function buildPlayerExtras(
-  playerId: string,
-  playerLegs: readonly ProfileLeg[],
-  agents: readonly string[],
-  cpClvBps: number | null,
-  cpBetCount: number | null,
-  cpAsOf: string | null,
-  harvestClvBps: number | null,
-  emptyClvMap: ReadonlyMap<string, number>,
-  emptyCustClv: { byId: Map<string, number>; byStem: Map<string, number[]> },
-): PlayerExtras {
-  const gsLegs = playerLegs.filter((l) => l.domain === 'gslive');
-  const ppmLegs = playerLegs.filter((l) => l.domain === 'gsbuilder');
-  const mini = (dim: SliceDimension): MiniSliceItem[] =>
-    aggregateSlices(playerLegs, emptyClvMap, emptyCustClv, {
-      dimension: dim,
-      sortBy: 'legs',
-      sortOrder: 'desc',
-      minCount: 1,
-      limit: 5,
-    }).rows.map(toMini);
-
-  return {
-    playerId,
-    agents: [...agents].filter(Boolean).slice(0, 8),
-    latencyGsLive: summarizeLatency(gsLegs),
-    latencyPpm: summarizeLatency(ppmLegs),
-    priceGsLive: summarizePriceValue(gsLegs, emptyClvMap),
-    pricePpm: summarizePriceValue(ppmLegs, emptyClvMap),
-    measuredClv: {
-      customerPatternsClvBps: cpClvBps,
-      customerPatternsBetCount: cpBetCount,
-      customerPatternsAsOf: cpAsOf,
-      harvestClvBps,
-    },
-    breakdowns: {
-      sport: mini('sport'),
-      subSport: mini('subSport'),
-      period: mini('period'),
-      market: mini('market'),
-      betType: mini('betType'),
-      profile: mini('profile'),
-    },
   };
 }

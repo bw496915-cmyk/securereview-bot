@@ -235,7 +235,3 @@ export function buildCustomerDomainRatings(report: CustomerAuditReport): Custome
   }
   return out;
 }
-
-export function isAuditDomainIdForRating(value: string): value is AuditDomainId {
-  return AUDIT_DOMAIN_LIST.some((spec) => spec.id === value);
-}

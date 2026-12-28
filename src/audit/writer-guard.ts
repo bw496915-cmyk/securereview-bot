@@ -120,10 +120,6 @@ function computeProcessWriterStamp(): WriterBuildStamp {
 
 const PROCESS_WRITER_STAMP: WriterBuildStamp = computeProcessWriterStamp();
 
-export function getProcessWriterStamp(): WriterBuildStamp {
-  return PROCESS_WRITER_STAMP;
-}
-
 export function isStaleWriter(onDisk: WriterGuardSidecar, current: WriterBuildStamp): boolean {
   if (onDisk.schema_version > current.schema_version) return true;
   if (onDisk.schema_version < current.schema_version) return false;

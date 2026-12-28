@@ -7,7 +7,6 @@ import { fantasy402Adapter } from './domain-adapters/fantasy402.ts';
 import { gsbuilderAdapter } from './domain-adapters/gsbuilder.ts';
 import { gsliveAdapter } from './domain-adapters/gslive.ts';
 import {
-  AUDIT_DOMAIN_TABS,
   type AuditDomainMetricSpec,
   type AuditDomainSpec,
   type AuditDomainTab,
@@ -250,10 +249,6 @@ export const APP_BRAND_VIEW = {
   domainBrands: AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => resolveDomainBranding(adapter)),
 } as const;
 
-export function resolveDomainBrandViewModel(adapter: DomainAdapter): ResolvedDomainBranding {
-  return resolveDomainBranding(adapter);
-}
-
 export const AUDIT_DOMAIN_SVG: Readonly<Record<AuditDomainId, string>> = Object.fromEntries(
   AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => [adapter.spec.id, adapter.branding.iconSvg]),
 ) as Record<AuditDomainId, string>;
@@ -267,16 +262,6 @@ export function renderDomainIcon(
   return AUDIT_DOMAIN_SVG[id].replace(
     '<svg ',
     `<svg width="${size}" height="${size}" class="${className}" `,
-  );
-}
-
-export const AUDIT_DOMAIN_VIEWS = Object.fromEntries(
-  AUDIT_DOMAIN_ADAPTER_LIST.map((adapter) => [adapter.spec.id, adapter.views]),
-) as Readonly<Record<AuditDomainId, readonly AuditDomainViewSpec[]>>;
-
-export function isAuditDomainId(value: unknown): value is AuditDomainId {
-  return (
-    typeof value === 'string' && Object.prototype.hasOwnProperty.call(AUDIT_DOMAIN_ADAPTERS, value)
   );
 }
 
@@ -454,5 +439,3 @@ export function managerToolsBetHistoryUrl(
   });
   return base + '?' + qs.toString();
 }
-
-export { AUDIT_DOMAIN_TABS as AUDIT_DOMAIN_TABS_LIST };

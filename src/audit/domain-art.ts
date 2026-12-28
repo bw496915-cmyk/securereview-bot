@@ -787,26 +787,6 @@ function wrapPngAsIco(pngBytes: Uint8Array): Uint8Array {
   return ico;
 }
 
-/** Synchronous in-memory domain badge/logo PNG (derived from the canonical iconSvg). */
-export function getStaticDomainBadgePng(domainInput: string): {
-  domain: string;
-  bytes: Uint8Array;
-  contentType: 'image/png';
-  etag: string;
-} | null {
-  const brand = getDomainBranding(domainInput);
-  if (!brand) return null;
-  const bytes = renderBasePng(brand, false);
-  return {
-    domain: brand.domain,
-    bytes,
-    contentType: 'image/png',
-    etag: computeAssetEtag('brand-logo-png-' + brand.domain, bytes),
-  };
-}
-
-export const renderDomainLogoImage = renderDomainBadgeImage;
-
 /** Synchronous, in-memory master brand PNG for zero-allocation Bun.serve static routes (/logo.png). */
 export function getStaticAppLogoPng(): {
   bytes: Uint8Array;

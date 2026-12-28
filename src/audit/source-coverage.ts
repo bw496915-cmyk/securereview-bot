@@ -337,9 +337,6 @@ export function resolveSourceCoverageThresholds(
   };
 }
 
-/** Defaults for documentation/tests; runtime builds resolve thresholds from env. */
-export const SOURCE_COVERAGE_THRESHOLDS_HOURS = resolveSourceCoverageThresholds({});
-
 /** Source timestamps only. Handles epoch seconds/ms (number or numeric string) and ISO strings. */
 export function parseCoverageTimestampMs(value: unknown): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) {
@@ -1045,17 +1042,6 @@ export function withProfileCoverage(
     profiles,
   });
   return { ...report, profiles, warnings, scoring };
-}
-
-export function getSourceCoverageStatus(
-  report: SourceCoverageReport,
-  feedId: string,
-): SourceCoverageStatus {
-  return (
-    report.feedMap?.[feedId]?.status ??
-    report.feeds.find((f) => f.id === feedId || f.feedKey === feedId)?.status ??
-    'missing'
-  );
 }
 
 const STREAM_CAPABILITY_KEYS: readonly StreamCapabilityKey[] = [

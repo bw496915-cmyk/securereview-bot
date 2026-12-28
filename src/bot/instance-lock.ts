@@ -84,10 +84,6 @@ export function classifyMcpServerProcessCommandLine(
   return null;
 }
 
-export function isMcpServerProcessCommandLine(commandLine: string | null | undefined): boolean {
-  return classifyMcpServerProcessCommandLine(commandLine) !== null;
-}
-
 export function isProtectedProcessEntry(entry: ProcessTreeInfo): boolean {
   if (entry.pid <= 4) return true;
   if (PROTECTED_NAME_RE.test(entry.name)) return true;
@@ -527,17 +523,6 @@ export async function acquireTelegramPollerLock(
   }
 
   return refused(null, 'Could not acquire Telegram poller lock after stale-lock cleanup attempts.');
-}
-
-// Synchronous helper retained for process exit hooks in non-async contexts
-export function removeLockFileSyncIfOwned(lockPath: string, pid: number): void {
-  try {
-    const raw = readFileSync(lockPath, 'utf8');
-    const rec = parseLockRecord(raw);
-    if (rec && rec.pid === pid) unlinkSync(lockPath);
-  } catch {
-    // ignore missing/corrupt lock at exit
-  }
 }
 
 export async function readPollerLockRecord(

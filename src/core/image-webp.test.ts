@@ -7,9 +7,9 @@ import {
   DEFAULT_PROXY_MAX_PIXELS,
   fetchImageAsWebp,
   fetchImageWebpProxyResponse,
-  isPrivateOrSpecialAddress,
   validateRemoteImageUrl,
 } from './image-webp.ts';
+import { isPrivateOrSpecialIpAddress } from './server-address.ts';
 
 function mockFetchReturning(body: Uint8Array, status = 200, headers: Record<string, string> = {}) {
   const calls: Array<{ url: unknown; init?: RequestInit }> = [];
@@ -199,7 +199,7 @@ describe('fetchImageWebpProxyResponse (Bun.Image .blob() proxy Response)', () =>
 });
 
 describe('SSRF defense-in-depth: allowedHosts allowlist and DNS resolved-IP pre-check', () => {
-  test('isPrivateOrSpecialAddress covers exact CIDR boundaries and IPv4-mapped IPv6', () => {
+  test('isPrivateOrSpecialIpAddress covers exact CIDR boundaries and IPv4-mapped IPv6', () => {
     for (const priv of [
       '127.0.0.1',
       '127.99.1.2',
@@ -228,7 +228,7 @@ describe('SSRF defense-in-depth: allowedHosts allowlist and DNS resolved-IP pre-
       'febf::1',
       'fec0::1',
     ])
-      expect(isPrivateOrSpecialAddress(priv)).toBe(true);
+      expect(isPrivateOrSpecialIpAddress(priv)).toBe(true);
 
     for (const pub of [
       '8.8.8.8',
@@ -243,7 +243,7 @@ describe('SSRF defense-in-depth: allowedHosts allowlist and DNS resolved-IP pre-
       '169.253.0.1',
       '2001:4860:4860::8888',
     ])
-      expect(isPrivateOrSpecialAddress(pub)).toBe(false);
+      expect(isPrivateOrSpecialIpAddress(pub)).toBe(false);
   });
 
   test('allowedHosts enforces exact/parent-domain suffix matching and blocks lookalike domains pre-fetch', async () => {
@@ -389,7 +389,7 @@ describe('SSRF defense-in-depth: allowedHosts allowlist and DNS resolved-IP pre-
       '100::1',
       'fe80::1%eth0',
     ]) {
-      expect(isPrivateOrSpecialAddress(specialIp)).toBe(true);
+      expect(isPrivateOrSpecialIpAddress(specialIp)).toBe(true);
     }
 
     // Pinned HTTP request must also set proxy: false so HTTP_PROXY cannot hijack pinned fetches.
