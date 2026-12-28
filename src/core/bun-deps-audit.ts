@@ -124,16 +124,11 @@ export interface BunfigInstallPolicy {
   securityScanner: string | null;
 }
 
-export interface DiscoveredWorkspace {
+export interface DiscoveredWorkspace extends BunLockWorkspaceEntry {
   relPath: string;
-  name: string | null;
   version: string | null;
   private: boolean;
   isRoot: boolean;
-  dependencies: Record<string, string>;
-  devDependencies: Record<string, string>;
-  optionalDependencies: Record<string, string>;
-  peerDependencies: Record<string, string>;
 }
 
 export interface WorkspaceDiscoveryResult {

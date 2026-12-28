@@ -5,6 +5,7 @@ import { escapeHtmlBasic as esc, isHttpsUrl, toFiniteNumber as num } from '../co
 import { formatMoney as money } from '../core/format-math.ts';
 import type { BotResponse, BotRouteContext, InlineButton } from './bot-types.ts';
 import type { AuditBotStore, CsvRecord } from './store.ts';
+import type { InlineKeyboardMarkup } from './telegram-types.ts';
 
 function tierIcon(tier: string): string {
   if (tier === 'high') return '🔴';
@@ -56,8 +57,6 @@ function navKeyboard(ctx: BotRouteContext, extraRows: InlineButton[][] = []): In
   );
   return { inline_keyboard: rows };
 }
-
-type InlineKeyboardMarkup = NonNullable<BotResponse['replyMarkup']>;
 
 function backOnlyKeyboard(): InlineKeyboardMarkup {
   return {

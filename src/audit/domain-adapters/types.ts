@@ -9,6 +9,7 @@ import type {
   MarketScore,
   NormalizedTicket,
   PlayerScore,
+  PlayerSeverity,
 } from '../types.ts';
 
 export type HexColor = `#${string}`;
@@ -154,15 +155,8 @@ export interface DomainBrandAssets {
   readonly appIconPath: string;
 }
 
-export interface DomainBrandTheme {
+export interface DomainBrandTheme extends Required<BrandingContrastPalette> {
   readonly mode: DomainBrandingMode;
-  readonly accent: HexColor;
-  readonly surface: HexColor;
-  readonly badgeBg: HexColor;
-  readonly badgeText: HexColor;
-  readonly textOnAccent: HexColor;
-  readonly text: HexColor;
-  readonly muted: HexColor;
   readonly cssGradient: string;
 }
 
@@ -184,17 +178,9 @@ export interface DomainBrandLinks {
  * Invariants: every surface is dark (color-scheme: dark). The token set is
  * validated by validateBrandingContrast() for all rendered pairs.
  */
-export interface DomainBranding {
+export interface DomainBranding extends BrandingContrastPalette {
   readonly mode: DomainBrandingMode;
-  readonly accent: HexColor;
   readonly surface: HexColor;
-  readonly badgeBg: HexColor;
-  readonly badgeText: HexColor;
-  readonly textOnAccent: HexColor;
-  /** Body text token (defaults to the dashboard --text token when omitted). */
-  readonly text?: HexColor;
-  /** Muted body text token (defaults to the dashboard --muted token when omitted). */
-  readonly muted?: HexColor;
   readonly shortTag: string;
   readonly tagline: string;
   readonly iconSvg: string;
@@ -335,7 +321,7 @@ export interface DomainCustomerActivity {
   readonly flags: string;
 }
 
-export type DomainCandidateSeverity = 'high' | 'medium' | 'low' | 'watch' | 'none';
+export type DomainCandidateSeverity = Exclude<PlayerSeverity, 'critical'>;
 
 export function normalizeDomainSeverity(value: unknown): DomainCandidateSeverity {
   if (typeof value !== 'string') return 'none';

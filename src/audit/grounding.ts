@@ -5,6 +5,7 @@ import {
   PROFILE_LIFETIME_FILL_MIN_PCT,
   PROFILE_MATCH_MIN_PCT,
   type SourceCoverageReport,
+  type SourceCoverageStatus,
 } from './source-coverage.ts';
 import type { AuditRunSummary } from './types.ts';
 import { AUDIT_OUTPUT_SCHEMA_VERSION } from './writer-guard.ts';
@@ -28,7 +29,7 @@ export interface ClosedInputChannel {
   readonly id: string;
   readonly feedKey: string;
   readonly label: string;
-  readonly status: 'fresh' | 'stale' | 'missing';
+  readonly status: SourceCoverageStatus;
   readonly latestRecordAt: string | null;
   readonly coverageSource: string;
   readonly coversReportWindow: boolean | null;
@@ -143,18 +144,13 @@ function readOptStr(rec: Readonly<Record<string, unknown>> | null, key: string):
   return typeof val === 'string' && val.length > 0 ? val : null;
 }
 
-function feedStatusById(
-  sc: SourceCoverageReport | null,
-  id: string,
-): 'fresh' | 'stale' | 'missing' | null {
+function feedStatusById(sc: SourceCoverageReport | null, id: string): SourceCoverageStatus | null {
   if (!sc) return null;
   const found = sc.feeds.find((f) => f.id === id);
   return found ? found.status : null;
 }
 
-function mapFeedAvailability(
-  status: 'fresh' | 'stale' | 'missing' | null,
-): ExternalChannelAvailability {
+function mapFeedAvailability(status: SourceCoverageStatus | null): ExternalChannelAvailability {
   if (status === 'fresh') return 'available';
   if (status === 'stale') return 'stale';
   if (status === 'missing') return 'missing';

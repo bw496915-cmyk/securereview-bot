@@ -38,6 +38,7 @@ import type {
   MarketTemplate,
   NormalizedTicket,
   PlayerScore,
+  PlayerSeverity,
   RawBet,
   ReportingMetadata,
 } from './types.ts';
@@ -243,7 +244,7 @@ export function countPpmQualificationChannels(
 export interface PpmPlayerScoreRow {
   playerId: string;
   agent: string;
-  severity: 'high' | 'medium' | 'low' | 'watch' | 'none';
+  severity: Exclude<PlayerSeverity, 'critical'>;
   qualificationChannels: string;
   legs: number;
   tickets: number;

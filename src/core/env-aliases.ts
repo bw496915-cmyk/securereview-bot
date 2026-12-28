@@ -1,8 +1,12 @@
-export interface PpmDirEnvResolution {
+export type EnvLike = Readonly<Record<string, string | undefined>>;
+
+export interface DirEnvResolution {
   readonly dir?: string;
   readonly legacyUsed: boolean;
   readonly bothSet: boolean;
 }
+
+export type PpmDirEnvResolution = DirEnvResolution;
 
 /**
  * Canonical PPM directory env is AUDIT_PPM_DIR. AUDIT_GSBUILDER_DIR remains a
@@ -31,11 +35,7 @@ export function ppmDirEnvWarning(
   return null;
 }
 
-export interface GsLiveDirEnvResolution {
-  readonly dir?: string;
-  readonly legacyUsed: boolean;
-  readonly bothSet: boolean;
-}
+export type GsLiveDirEnvResolution = DirEnvResolution;
 
 /**
  * Canonical gsLive export dir env is AUDIT_GSLIVE_DIR. AUDIT_DATA_DIR remains

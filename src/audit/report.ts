@@ -3,7 +3,6 @@ import { join } from 'node:path';
 
 import { writeTextAtomic } from './atomic-write.ts';
 import type {
-  BetlogMetaReport,
   BetlogSpecialSliceRow,
   CrossPlatformProfileAsymmetryRow,
   DeepAuditLogEventRow,
@@ -12,29 +11,25 @@ import type {
   TraderActionRow,
 } from './betlog-meta.ts';
 import { buildBrandCandidateReport, writeBrandCoverageOutputs } from './brand-candidates.ts';
-import type { ClvReport, ClvRow, PriceMovementRow } from './clv.ts';
+import type { ClvRow, PriceMovementRow } from './clv.ts';
 import { toCsv } from './csv.ts';
-import { type CustomerAuditReport, writeCustomerAuditOutputs } from './customer-audit.ts';
-import type { DataCompletenessReport } from './data-completeness.ts';
-import { buildDictionaryAudit, type DictionaryAuditReport } from './dictionary-audit.ts';
+import { writeCustomerAuditOutputs } from './customer-audit.ts';
+import { buildDictionaryAudit } from './dictionary-audit.ts';
 import { getDomainAdapter } from './domains.ts';
 import type { AgentSummaryRow, PlayerEvidenceRow } from './evidence.ts';
-import { type Fantasy402Report, writeFantasy402Outputs } from './fantasy402.ts';
+import { writeFantasy402Outputs } from './fantasy402.ts';
 import type { AccountLinkageRow, OddsBucketRow, PlayerForensicRow } from './forensics.ts';
 import {
   buildDashboardHtml,
   buildDossierHtml,
   buildDossierIndexHtml,
+  type HtmlReportData,
   safeFileName,
 } from './html.ts';
-import type { LinkageClusterRow, LinkageEdgeRow, LinkageReport, ShadowPeerRow } from './linkage.ts';
-import type { MarketRegistryRow, MarketRegistrySummary } from './market-registry.ts';
+import type { LinkageClusterRow, LinkageEdgeRow, ShadowPeerRow } from './linkage.ts';
+import type { MarketRegistryRow } from './market-registry.ts';
 import { round } from './math.ts';
-import type {
-  CollarEvasionGroupRow,
-  MicrostructureReport,
-  PlayerMicrostructureRow,
-} from './microstructure.ts';
+import type { CollarEvasionGroupRow, PlayerMicrostructureRow } from './microstructure.ts';
 import type { BettorPnlCrossCheckRow, EvPlayerDeltaRow } from './mt-reports.ts';
 import type {
   PatternArchetypeRow,
@@ -53,86 +48,51 @@ import type {
   PpmMarketEvRow,
   PpmOddsBucketRow,
   PpmPlayerScoreRow,
-  PpmReport,
 } from './ppm.ts';
 import type {
-  LogisticModel,
-  PatternModel,
   PlayerPredictionRow,
   PredictionBacktestRow,
-  PredictionBacktestSummary,
   SnapshotPlayerPredictionRow,
   SnapshotPredictionBacktestRow,
-  SnapshotPredictionBacktestSummary,
 } from './predictor.ts';
-import type { ProfilingReport } from './profiling-engine.ts';
 import { writeProfilingOutputs } from './profiling-output.ts';
-import type { ReportReconciliationRow, ReportReconciliationSummary } from './reconcile.ts';
+import type { ReportReconciliationRow } from './reconcile.ts';
 import type { ReconciliationDiagnosticRow } from './reconciliation-diagnostics.ts';
-import type { ReplayAlertRow, ReplayEventRow, ReplaySnapshotRow, ReplaySummary } from './replay.ts';
-import type { SettlementOracleResult, SettlementOracleRow } from './settlement-oracle.ts';
+import type { ReplayAlertRow, ReplayEventRow, ReplaySnapshotRow } from './replay.ts';
+import type { SettlementMarketSummary, SettlementOracleRow } from './settlement-oracle.ts';
 import type { PlayerStatisticalRow } from './statistics.ts';
-import type {
-  SummaryReconciliationRow,
-  SummaryReconciliationSummary,
-} from './summary-reconciliation.ts';
-import type {
-  AuditIssue,
-  AuditRunSummary,
-  MarketScore,
-  PlayerScore,
-  ReportingMetadata,
-} from './types.ts';
+import type { SummaryReconciliationRow } from './summary-reconciliation.ts';
+import type { AuditIssue, MarketScore, PlayerScore, ReportingMetadata } from './types.ts';
 import { type WinnerBreakdownReport, writeWinnerBreakdownOutputs } from './winner-breakdowns.ts';
 import { assertFreshWriter, recordWriterGuard } from './writer-guard.ts';
 
-export interface AuditOutputs {
-  summary: AuditRunSummary;
-  issues: AuditIssue[];
-  playerScores: PlayerScore[];
-  marketScores: MarketScore[];
-  playerEvidence: PlayerEvidenceRow[];
-  agentSummary: AgentSummaryRow[];
-  reconciliation: { rows: ReportReconciliationRow[]; summary: ReportReconciliationSummary } | null;
-  reconciliationDiagnostics: ReconciliationDiagnosticRow[];
-  playerForensics: PlayerForensicRow[];
-  oddsBuckets: OddsBucketRow[];
-  accountLinkage: AccountLinkageRow[];
-  linkageReport?: LinkageReport;
-  playerStatistics: PlayerStatisticalRow[];
-  summaryReconciliation: {
-    rows: SummaryReconciliationRow[];
-    summary: SummaryReconciliationSummary;
-  } | null;
-  playerPatterns: PlayerPatternRow[];
-  patternCatalog: PatternCatalogRow[];
-  patternArchetypes?: PatternArchetypeRow[];
-  patternCooccurrence?: PatternCooccurrenceRow[];
-  replayEvents: ReplayEventRow[];
-  replayAlerts: ReplayAlertRow[];
+type AuditOutputRequiredHtmlKeys =
+  | 'playerStatistics'
+  | 'summaryReconciliation'
+  | 'playerPatterns'
+  | 'patternCatalog'
+  | 'replayEvents'
+  | 'replayAlerts'
+  | 'replaySummary'
+  | 'predictionModel'
+  | 'predictionBacktest'
+  | 'predictionBacktestSummary'
+  | 'playerPredictions'
+  | 'snapshotPredictionModel'
+  | 'snapshotPredictionBacktestSummary'
+  | 'snapshotPlayerPredictions'
+  | 'settlementOracle'
+  | 'marketRegistry'
+  | 'clvReport'
+  | 'priceMovement';
+
+export interface AuditOutputs
+  extends
+    Omit<HtmlReportData, AuditOutputRequiredHtmlKeys | 'replaySnapshots'>,
+    Required<Pick<HtmlReportData, AuditOutputRequiredHtmlKeys>> {
   replaySnapshots: ReplaySnapshotRow[];
-  replaySummary: ReplaySummary;
-  predictionModel: PatternModel;
-  predictionBacktest: PredictionBacktestRow[];
-  predictionBacktestSummary: PredictionBacktestSummary;
-  playerPredictions: PlayerPredictionRow[];
-  snapshotPredictionModel: LogisticModel;
   snapshotPredictionBacktest: SnapshotPredictionBacktestRow[];
-  snapshotPredictionBacktestSummary: SnapshotPredictionBacktestSummary;
-  snapshotPlayerPredictions: SnapshotPlayerPredictionRow[];
-  settlementOracle: SettlementOracleResult;
-  marketRegistry: { rows: MarketRegistryRow[]; summary: MarketRegistrySummary };
-  clvReport: ClvReport;
-  priceMovement: PriceMovementRow[];
-  ppmReport?: PpmReport | null;
-  fantasy402Report?: Fantasy402Report;
-  customerAuditReport?: CustomerAuditReport;
   winnerBreakdownReport?: WinnerBreakdownReport;
-  profilingReport?: ProfilingReport;
-  microstructureReport?: MicrostructureReport;
-  betlogMetaReport?: BetlogMetaReport;
-  dataCompleteness?: DataCompletenessReport;
-  dictionaryAudit?: DictionaryAuditReport;
   metadata?: ReportingMetadata;
 }
 
@@ -911,16 +871,9 @@ const SNAPSHOT_BACKTEST_COLUMNS: readonly (keyof SnapshotPredictionBacktestRow)[
   'patterns',
 ];
 
-interface SettlementMarketRow {
+interface SettlementMarketRow extends SettlementMarketSummary {
   marketId: string;
-  legs: number;
-  covered: number;
   coverageRate: number;
-  matched: number;
-  mismatches: number;
-  pushes: number;
-  skipped: number;
-  skipReasons: Record<string, number>;
 }
 
 const SETTLEMENT_ORACLE_COLUMNS: readonly (keyof SettlementOracleRow)[] = [

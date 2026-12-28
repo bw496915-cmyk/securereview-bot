@@ -6,8 +6,8 @@
   },
   "bunLockSha256": "217a9a8f0cd1b5f9fa6c157334cd1850ede4f68d40b035fd15edd9a6b0fbcab2",
   "artifacts": {
-    "module-map.html": "2c9892fe669ca9a492c60572e25f396f9f994f9da7da612a6dcd7c7b0ad9abeb",
-    "module-map.json": "daa461b0ca1e12cd64b3e39160d1ce0f5061800d4919cd1fb5b1efb631ae1494",
-    "module-map.md": "9d4652f52b97829d74ffa3dcd8fd53f46350dd4f22c155bcf839ca11c2d48c4e"
+    "module-map.html": "4820896c805c4c2e987f55b9061eafaa77152212702dcd3895e5b312cffe8d95",
+    "module-map.json": "2e24ca7067acec7db883f0f40847d853fc21790715ac511c41dab40da4ca99aa",
+    "module-map.md": "90581ec22cf3d600ad170f7a0003ddf93ae3cb235c2e50d80517326d39827e5f"
   }
 }

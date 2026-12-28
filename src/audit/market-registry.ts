@@ -1,3 +1,4 @@
+import type { SettlementMarketSummary } from './settlement-oracle.ts';
 import type { MarketTemplate } from './types.ts';
 
 export interface MarketRuleDefinition {
@@ -47,15 +48,8 @@ export interface MarketRegistrySummary {
   observedUnsupportedMarketIds: string[];
 }
 
-interface ObservedMarket {
-  legs: number;
-  covered: number;
-  matched: number;
-  mismatches: number;
-  skipped: number;
-  pushes?: number;
-  skipReasons?: Record<string, number>;
-}
+type ObservedMarket = Omit<SettlementMarketSummary, 'pushes' | 'skipReasons'> &
+  Partial<Pick<SettlementMarketSummary, 'pushes' | 'skipReasons'>>;
 
 const SPECIFIC_RULES: Record<string, MarketRuleDefinition> = {
   '1': {

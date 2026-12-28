@@ -1,5 +1,7 @@
+import type { PlayerSeverity, Severity } from './types.ts';
+
 export type AuditPolicyProfileId = 'balanced' | 'conservative' | 'aggressive';
-export type AuditPolicyMinSeverity = 'critical' | 'high' | 'medium' | 'low';
+export type AuditPolicyMinSeverity = Severity;
 
 export interface TierCutoffs {
   readonly high: number;
@@ -146,7 +148,7 @@ export function resolveAuditPolicy(
 export function tierForScore(
   score: number,
   cutoffs: TierCutoffs,
-): 'high' | 'medium' | 'watch' | 'none' {
+): Exclude<PlayerSeverity, 'critical' | 'low'> {
   const s = Number.isFinite(score) ? score : 0;
   if (s >= cutoffs.high) return 'high';
   if (s >= cutoffs.medium) return 'medium';

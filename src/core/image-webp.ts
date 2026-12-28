@@ -290,14 +290,7 @@ export async function fetchImageAsWebp(
   };
 }
 
-export interface ImageWebpProxyOptions extends HostGuardOptions {
-  maxPixels?: number;
-  quality?: number;
-  timeoutMs?: number;
-  maxBytes?: number;
-  allowHttp?: boolean;
-  fetchImpl?: typeof fetch;
-}
+export type ImageWebpProxyOptions = Omit<FetchWebpOptions, 'width' | 'height' | 'signal'>;
 
 const PROXY_TEXT_HEADERS = { 'content-type': 'text/plain; charset=utf-8' };
 

@@ -50,7 +50,10 @@ import { safeFileName, sanitizeDisplaySourcePath } from '../audit/html.ts';
 import { buildPlatformRollup } from '../audit/platform-rollup.ts';
 import { resolveAuditPolicy, tierForScore } from '../audit/policy.ts';
 import { baseStemOf } from '../audit/profiling-data.ts';
-import { normalizeSourceCoverageReport } from '../audit/source-coverage.ts';
+import {
+  normalizeSourceCoverageReport,
+  type SourceCoverageStatus,
+} from '../audit/source-coverage.ts';
 import { WINNER_DIMENSION_LABELS } from '../audit/winner-breakdowns.ts';
 import { sha256Hex } from '../core/artifact-provenance.ts';
 import { escapeHtmlBasic, toFiniteNumber as numVal } from '../core/coerce.ts';
@@ -1084,7 +1087,7 @@ function createMiniAppRuntime(options: MiniAppFetchHandlerOptions) {
           ? store.runSummary.sourceCoverage
           : null;
       // Fail closed: artifact mtime coherence must never certify dataStatus as fresh.
-      const dataStatus: 'fresh' | 'missing' | 'stale' = normalizedCoverage?.status ?? 'missing';
+      const dataStatus: SourceCoverageStatus = normalizedCoverage?.status ?? 'missing';
       const groundingAccounting = buildGroundingAccounting({
         runSummary: store.runSummary,
         sourceCoverage: normalizedCoverage,

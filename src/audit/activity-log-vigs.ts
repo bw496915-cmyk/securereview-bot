@@ -15,17 +15,14 @@ export interface ActivityLogQueryFlags {
   readonly includePlatformWide?: boolean;
 }
 
-export interface ActivityLogQueryParams {
+export interface ActivityLogQueryParams extends Partial<
+  Readonly<Record<keyof ActivityLogQueryFlags, 0 | 1>>
+> {
   readonly partnerId?: string | number;
   readonly playerId?: string | number;
   readonly playerName?: string;
   readonly limit?: number;
   readonly cursor?: string | null;
-  readonly includeBulk?: 0 | 1;
-  readonly includeBotGrants?: 0 | 1;
-  readonly includeProfileChanges?: 0 | 1;
-  readonly includeUnchanged?: 0 | 1;
-  readonly includePlatformWide?: 0 | 1;
 }
 
 function toFlagBit(flag: boolean | undefined): 0 | 1 | undefined {

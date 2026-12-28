@@ -1,15 +1,10 @@
-import type { AuditBotStore } from '../bot/store.ts';
-import type { McpEnv } from '../mcp/types.ts';
 import { queryDataInventory } from './data-inventory.ts';
 import { queryManagerToolsContract } from './manager-tools-contract.ts';
 import { queryConnectionHealth, queryIpLookup } from './network-tools.ts';
+import type { AuditToolContext } from './types.ts';
 import { queryWagerIssues } from './wager-issues.ts';
 
-export interface ExtractedToolDispatchContext {
-  store: AuditBotStore;
-  mcpEnv?: McpEnv;
-  fetch?: typeof fetch;
-}
+export type ExtractedToolDispatchContext = Omit<AuditToolContext, 'routeBot'>;
 
 export type ExtractedToolHandler = (
   ctx: ExtractedToolDispatchContext,

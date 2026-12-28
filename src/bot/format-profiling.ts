@@ -5,12 +5,10 @@ import {
 } from '../audit/profiling-engine.ts';
 import {
   aggregateSlices,
+  type AggregateSlicesArgs,
   SLICE_DIMENSIONS,
   SLICE_SORT_FIELDS,
   type SliceBreakdownRow,
-  type SliceDimension,
-  type SliceDomainScope,
-  type SliceSortField,
 } from '../audit/slice-analytics.ts';
 import { escapeHtmlBasic as esc, toFiniteNumber as numVal } from '../core/coerce.ts';
 import {
@@ -70,20 +68,15 @@ const KNOWN_SPORTS = new Set([
   'CRICKET',
 ]);
 
-interface ParsedSliceQuery {
-  dimension: SliceDimension;
-  scopeDomain: SliceDomainScope;
-  sortBy: SliceSortField;
-  sortOrder: 'desc' | 'asc';
-  minCount: number;
-  limit: number;
-  offset: number;
-  sport?: string;
-  subSport?: string;
-  period?: string;
-  market?: string;
-  agent?: string;
-  profile?: string;
+interface ParsedSliceQuery
+  extends
+    Required<
+      Pick<
+        AggregateSlicesArgs,
+        'dimension' | 'scopeDomain' | 'sortBy' | 'sortOrder' | 'minCount' | 'limit' | 'offset'
+      >
+    >,
+    Pick<AggregateSlicesArgs, 'sport' | 'subSport' | 'period' | 'market' | 'agent' | 'profile'> {
   playerId?: string;
 }
 

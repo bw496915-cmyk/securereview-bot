@@ -1,5 +1,8 @@
 import type { NormalizedLeg, NormalizedTicket } from './types.ts';
 
+export type SettlementOutcome = 'win' | 'loss' | 'push';
+export type ExpectedSettlementOutcome = SettlementOutcome | 'unsupported';
+
 export interface SettlementOracleRow {
   ticketId: string;
   betId: string;
@@ -12,8 +15,8 @@ export interface SettlementOracleRow {
   selection: string;
   line: number;
   eventResult: string;
-  expected: 'win' | 'loss' | 'push' | 'unsupported';
-  actual: 'win' | 'loss' | 'push';
+  expected: ExpectedSettlementOutcome;
+  actual: SettlementOutcome;
   status: 'match' | 'mismatch';
 }
 
@@ -258,7 +261,7 @@ function periodScore(
   return null;
 }
 
-function actualOutcome(isWin: string): 'win' | 'loss' | 'push' | null {
+function actualOutcome(isWin: string): SettlementOutcome | null {
   if (isWin === '1') return 'win';
   if (isWin === '0') return 'loss';
   if (isWin === '-1') return 'push';
@@ -274,7 +277,7 @@ function isQuarterLine(line: number): boolean {
   return Math.abs(line * 2 - Math.round(line * 2)) > 1e-6;
 }
 
-function settleHalfAdjusted(adjusted: number, selectionKey: string): 'win' | 'loss' | 'push' {
+function settleHalfAdjusted(adjusted: number, selectionKey: string): SettlementOutcome {
   if (Math.abs(adjusted) < 1e-9) return 'push';
   const selection1Wins = adjusted > 0;
   return (selectionKey === '1') === selection1Wins ? 'win' : 'loss';
@@ -284,7 +287,7 @@ function settleLineAdjusted(
   adjusted: number,
   line: number,
   selectionKey: string,
-): 'win' | 'loss' | 'push' | 'unsupported' {
+): ExpectedSettlementOutcome {
   if (hasUnsupportedLine(line)) return 'unsupported';
   if (selectionKey !== '1' && selectionKey !== '2') return 'unsupported';
   if (!isQuarterLine(line)) return settleHalfAdjusted(adjusted, selectionKey);
@@ -306,7 +309,7 @@ function settleTotalLine(
   total: number,
   line: number,
   selectionKey: string,
-): 'win' | 'loss' | 'push' | 'unsupported' {
+): ExpectedSettlementOutcome {
   return settleLineAdjusted(total - line, line, selectionKey);
 }
 
@@ -314,7 +317,7 @@ function settleSpreadLine(
   diff: number,
   line: number,
   selectionKey: string,
-): 'win' | 'loss' | 'push' | 'unsupported' {
+): ExpectedSettlementOutcome {
   return settleLineAdjusted(diff + line, line, selectionKey);
 }
 
@@ -332,7 +335,7 @@ function expectedOutcome(
   leg: NormalizedLeg,
   score: ParsedScore,
   eventSegmentCount?: number,
-): 'win' | 'loss' | 'push' | 'unsupported' {
+): ExpectedSettlementOutcome {
   const marketId = leg.marketId;
   const line = leg.line;
   const selectionIndex = Math.round(line);
@@ -686,8 +689,8 @@ export function runSettlementOracle(tickets: readonly NormalizedTicket[]): Settl
         recordSkip(market, nonScoreReason);
         continue;
       }
-      let expected: 'win' | 'loss' | 'push' | 'unsupported';
-      let actual: 'win' | 'loss' | 'push';
+      let expected: ExpectedSettlementOutcome;
+      let actual: SettlementOutcome;
       if (isVoidToken) {
         expected = 'push';
         const voidActual =

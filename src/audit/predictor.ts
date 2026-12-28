@@ -332,48 +332,14 @@ export interface LogisticModel {
   features: LogisticFeatureWeight[];
 }
 
-export interface SnapshotPredictionBacktestRow {
-  cutoffIso: string;
-  playerId: string;
-  severity: string;
-  actualFuturePositive: number;
-  actualFutureRoi: number;
-  predictedPositiveProb: number;
-  patterns: string;
-}
+export type SnapshotPredictionBacktestRow = PredictionBacktestRow;
 
-export interface SnapshotPredictionBacktestSummary {
-  trainCutoffs: number;
-  testCutoffs: number;
-  trainInstances: number;
-  testInstances: number;
-  auc: number;
-  precisionAtHalf: number;
-  recallAtHalf: number;
-  brier: number;
-  avgPredicted: number;
-  avgActual: number;
-}
+export type SnapshotPredictionBacktestSummary = PredictionBacktestSummary;
 
-export interface SnapshotPlayerPredictionRow {
-  playerId: string;
-  userId: string;
-  agent: string;
-  severity: string;
-  patterns: string;
-  predictedPositiveProb: number;
-  expectedLift: number;
-  topDrivers: string;
-  tickets: number;
-  profit: number;
-  roi: number;
-}
+export type SnapshotPlayerPredictionRow = PlayerPredictionRow;
 
-export interface SnapshotPredictionsResult {
+export interface SnapshotPredictionsResult extends Omit<PredictionResult, 'model'> {
   model: LogisticModel;
-  backtest: SnapshotPredictionBacktestRow[];
-  backtestSummary: SnapshotPredictionBacktestSummary;
-  predictions: SnapshotPlayerPredictionRow[];
 }
 
 interface InternalFeatureRow {

@@ -29,11 +29,11 @@
     "modules": 409,
     "sourceModules": 246,
     "testModules": 163,
-    "totalExportedSymbols": 2876,
+    "totalExportedSymbols": 2881,
     "localFunctions": 1152,
     "classes": 14,
-    "interfaces": 708,
-    "typeAliases": 243,
+    "interfaces": 697,
+    "typeAliases": 259,
     "constExports": 276,
     "brandedTypes": 19,
     "visualBrandingSymbols": 21,
@@ -6597,7 +6597,7 @@
       "path": "scripts/build-branding-showcase.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 1612,
+      "lineCount": 1613,
       "isTest": false,
       "exportNames": [
         "BRANDING_ARTIFACT_NAMES",
@@ -7108,7 +7108,7 @@
       "path": "scripts/build.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 861,
+      "lineCount": 857,
       "isTest": false,
       "exportNames": [
         "AotConsumerVerification",
@@ -8226,7 +8226,7 @@
       "path": "scripts/data-inventory.ts",
       "area": "scripts",
       "layer": "automation-scripts",
-      "lineCount": 292,
+      "lineCount": 295,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
@@ -9289,7 +9289,7 @@
       "path": "src/audit/activity-log-vigs.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 334,
+      "lineCount": 331,
       "isTest": false,
       "exportNames": [
         "ActivityLogQueryFlags",
@@ -10001,7 +10001,7 @@
       "path": "src/audit/brand-candidates.ts",
       "area": "src/audit",
       "layer": "audit-tools-and-brands",
-      "lineCount": 365,
+      "lineCount": 358,
       "isTest": false,
       "exportNames": [
         "BRAND_CANDIDATE_COLUMNS",
@@ -11205,7 +11205,7 @@
       "path": "src/audit/customer-audit.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1551,
+      "lineCount": 1552,
       "isTest": false,
       "exportNames": [
         "CUSTOMER_AUDIT_COLUMNS",
@@ -11905,7 +11905,7 @@
       "path": "src/audit/domain-adapters/types.ts",
       "area": "src/audit/domain-adapters",
       "layer": "domain-adapters",
-      "lineCount": 478,
+      "lineCount": 464,
       "isTest": false,
       "exportNames": [
         "AUDIT_DOMAIN_TABS",
@@ -13071,7 +13071,7 @@
       "path": "src/audit/fantasy402-exports.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 880,
+      "lineCount": 881,
       "isTest": false,
       "exportNames": [
         "Fantasy402BlockedAttemptReason",
@@ -13514,7 +13514,7 @@
       "path": "src/audit/fantasy402.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 1794,
+      "lineCount": 1788,
       "isTest": false,
       "exportNames": [
         "CROSS_DOMAIN_CONNECTION_COLUMNS",
@@ -13626,17 +13626,17 @@
         },
         {
           "name": "Fantasy402ManualExportsBundle",
-          "kind": "interface",
+          "kind": "type",
           "isTypeOnly": true
         },
         {
           "name": "Fantasy402ManualExportsLoadedFiles",
-          "kind": "interface",
+          "kind": "type",
           "isTypeOnly": true
         },
         {
           "name": "Fantasy402ManualExportsSummary",
-          "kind": "interface",
+          "kind": "type",
           "isTypeOnly": true
         },
         {
@@ -14225,7 +14225,7 @@
       "path": "src/audit/grounding.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 716,
+      "lineCount": 712,
       "isTest": false,
       "exportNames": [
         "AttributedSuppression",
@@ -15846,7 +15846,7 @@
       "path": "src/audit/manager-tools-contract.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 2728,
+      "lineCount": 2724,
       "isTest": false,
       "exportNames": [
         "CONTRACT_VERSION",
@@ -16628,7 +16628,7 @@
       "path": "src/audit/market-registry.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 732,
+      "lineCount": 726,
       "isTest": false,
       "exportNames": [
         "MarketRegistryRow",
@@ -17506,7 +17506,7 @@
       "path": "src/audit/policy.ts",
       "area": "src/audit",
       "layer": "audit-policy",
-      "lineCount": 233,
+      "lineCount": 235,
       "isTest": false,
       "exportNames": [
         "AUDIT_POLICIES",
@@ -17705,7 +17705,7 @@
       "path": "src/audit/ppm.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 3827,
+      "lineCount": 3828,
       "isTest": false,
       "exportNames": [
         "LoadPpmLegsOptions",
@@ -18020,7 +18020,7 @@
       "path": "src/audit/predictor.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 952,
+      "lineCount": 918,
       "isTest": false,
       "exportNames": [
         "LogisticFeatureWeight",
@@ -18090,17 +18090,17 @@
         },
         {
           "name": "SnapshotPlayerPredictionRow",
-          "kind": "interface",
+          "kind": "type",
           "isTypeOnly": true
         },
         {
           "name": "SnapshotPredictionBacktestRow",
-          "kind": "interface",
+          "kind": "type",
           "isTypeOnly": true
         },
         {
           "name": "SnapshotPredictionBacktestSummary",
-          "kind": "interface",
+          "kind": "type",
           "isTypeOnly": true
         },
         {
@@ -19185,7 +19185,7 @@
       "path": "src/audit/report.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 2307,
+      "lineCount": 2260,
       "isTest": false,
       "exportNames": [
         "AuditOutputs",
@@ -19580,16 +19580,23 @@
       "path": "src/audit/settlement-oracle.ts",
       "area": "src/audit",
       "layer": "audit-engine",
-      "lineCount": 794,
+      "lineCount": 797,
       "isTest": false,
       "exportNames": [
+        "ExpectedSettlementOutcome",
         "SettlementMarketSummary",
         "SettlementOracleResult",
         "SettlementOracleRow",
         "SettlementOracleSummary",
+        "SettlementOutcome",
         "runSettlementOracle"
       ],
       "symbols": [
+        {
+          "name": "ExpectedSettlementOutcome",
+          "kind": "type",
+          "isTypeOnly": true
+        },
         {
           "name": "SettlementMarketSummary",
           "kind": "interface",
@@ -19608,6 +19615,11 @@
         {
           "name": "SettlementOracleSummary",
           "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "SettlementOutcome",
+          "kind": "type",
           "isTypeOnly": true
         },
         {
@@ -22687,7 +22699,7 @@
       "path": "src/bot/bot-config-url.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 84,
+      "lineCount": 83,
       "isTest": false,
       "exportNames": [
         "MenuButtonPlan",
@@ -22970,7 +22982,7 @@
       "symbols": [
         {
           "name": "BrandRouteImage",
-          "kind": "interface",
+          "kind": "type",
           "isTypeOnly": true
         },
         {
@@ -23817,7 +23829,7 @@
       "path": "src/bot/format-customer-audit.ts",
       "area": "src/bot",
       "layer": "bot-formatters",
-      "lineCount": 579,
+      "lineCount": 578,
       "isTest": false,
       "exportNames": [
         "handleCustomersCommand"
@@ -24198,7 +24210,7 @@
       "path": "src/bot/format-profiling.ts",
       "area": "src/bot",
       "layer": "bot-formatters",
-      "lineCount": 989,
+      "lineCount": 982,
       "isTest": false,
       "exportNames": [
         "handleLookalikesCommand",
@@ -25459,7 +25471,7 @@
       "path": "src/bot/status-page.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 1390,
+      "lineCount": 1374,
       "isTest": false,
       "exportNames": [],
       "symbols": [],
@@ -25893,7 +25905,7 @@
       "path": "src/bot/telegram-types.ts",
       "area": "src/bot",
       "layer": "bot-handlers-core",
-      "lineCount": 102,
+      "lineCount": 88,
       "isTest": false,
       "exportNames": [
         "BotDocument",
@@ -25904,6 +25916,7 @@
         "TelegramCallbackQueryMessage",
         "TelegramChat",
         "TelegramMessage",
+        "TelegramReplyToMessage",
         "TelegramUpdate",
         "TelegramUser"
       ],
@@ -25945,6 +25958,11 @@
         },
         {
           "name": "TelegramMessage",
+          "kind": "interface",
+          "isTypeOnly": true
+        },
+        {
+          "name": "TelegramReplyToMessage",
           "kind": "interface",
           "isTypeOnly": true
         },
@@ -26087,7 +26105,7 @@
       "path": "src/bot/webapp.ts",
       "area": "src/bot",
       "layer": "miniapp-server-ui",
-      "lineCount": 3766,
+      "lineCount": 3769,
       "isTest": false,
       "exportNames": [
         "MiniAppFetchHandlerOptions",
@@ -26849,7 +26867,7 @@
       "path": "src/core/audit-paths.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 250,
+      "lineCount": 247,
       "isTest": false,
       "exportNames": [
         "AuditPathFlags",
@@ -26907,7 +26925,7 @@
         },
         {
           "name": "Fantasy402DirEnvResolution",
-          "kind": "interface",
+          "kind": "type",
           "isTypeOnly": true
         },
         {
@@ -27135,7 +27153,7 @@
       "path": "src/core/bun-deps-audit.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 2318,
+      "lineCount": 2313,
       "isTest": false,
       "exportNames": [
         "BUN_NATIVE_REPLACEABLE_DEPS",
@@ -28373,6 +28391,8 @@
       "lineCount": 66,
       "isTest": false,
       "exportNames": [
+        "DirEnvResolution",
+        "EnvLike",
         "GsLiveDirEnvResolution",
         "PpmDirEnvResolution",
         "gsLiveDirEnvWarning",
@@ -28382,13 +28402,23 @@
       ],
       "symbols": [
         {
-          "name": "GsLiveDirEnvResolution",
+          "name": "DirEnvResolution",
           "kind": "interface",
           "isTypeOnly": true
         },
         {
+          "name": "EnvLike",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
+          "name": "GsLiveDirEnvResolution",
+          "kind": "type",
+          "isTypeOnly": true
+        },
+        {
           "name": "PpmDirEnvResolution",
-          "kind": "interface",
+          "kind": "type",
           "isTypeOnly": true
         },
         {
@@ -28903,7 +28933,7 @@
       "path": "src/core/image-webp.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 407,
+      "lineCount": 400,
       "isTest": false,
       "exportNames": [
         "DEFAULT_MAX_IMAGE_PIXELS",
@@ -28951,7 +28981,7 @@
         },
         {
           "name": "ImageWebpProxyOptions",
-          "kind": "interface",
+          "kind": "type",
           "isTypeOnly": true
         },
         {
@@ -31264,7 +31294,7 @@
       "path": "src/mcp/codemode.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 946,
+      "lineCount": 944,
       "isTest": false,
       "exportNames": [
         "CODEMODE_RECIPES",
@@ -31431,7 +31461,7 @@
       "path": "src/mcp/manager-tools-session.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 1624,
+      "lineCount": 1611,
       "isTest": false,
       "exportNames": [
         "CheckSessionResult",
@@ -31967,7 +31997,7 @@
       "path": "src/mcp/types.ts",
       "area": "src/mcp",
       "layer": "mcp-integration",
-      "lineCount": 101,
+      "lineCount": 93,
       "isTest": false,
       "exportNames": [
         "McpAuthMethod",
@@ -32701,7 +32731,7 @@
       "path": "src/tools/data-inventory.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 243,
+      "lineCount": 245,
       "isTest": false,
       "exportNames": [
         "DataInventoryQueryOptions",
@@ -32719,7 +32749,7 @@
         },
         {
           "name": "DataInventorySessionSummary",
-          "kind": "interface",
+          "kind": "type",
           "isTypeOnly": true
         },
         {
@@ -33037,7 +33067,7 @@
       "path": "src/tools/registry.ts",
       "area": "root",
       "layer": "entrypoints",
-      "lineCount": 41,
+      "lineCount": 36,
       "isTest": false,
       "exportNames": [
         "EXTRACTED_TOOL_HANDLERS",
@@ -33053,7 +33083,7 @@
         },
         {
           "name": "ExtractedToolDispatchContext",
-          "kind": "interface",
+          "kind": "type",
           "isTypeOnly": true
         },
         {

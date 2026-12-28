@@ -15,6 +15,7 @@ import {
   getFantasy402RemediationForRules,
 } from './fantasy402-manual.ts';
 import { round2 } from './math.ts';
+import type { PlayerSeverity } from './types.ts';
 
 export type Fantasy402ExportInput = string | readonly Record<string, unknown>[];
 
@@ -694,7 +695,7 @@ export type Fantasy402ManualSignalCode =
   | 'manual_shared_ip_ring'
   | 'manual_live_winner';
 
-export type Fantasy402CorrelationTier = 'high' | 'medium' | 'watch' | 'none';
+export type Fantasy402CorrelationTier = Exclude<PlayerSeverity, 'critical' | 'low'>;
 
 export interface Fantasy402ManualExportsCorrelationInput {
   readonly closingLineAnalysis?: NormalizedFantasy402ClvReport | null;

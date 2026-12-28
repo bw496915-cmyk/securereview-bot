@@ -14,6 +14,7 @@ import {
 } from '../src/audit/domain-adapters/types.ts';
 import {
   assertPinnedBrandImageBackend,
+  type BadgeImageFormat,
   BRAND_BADGE_SIZES,
   computeAssetEtag,
   encodeRgbaPng,
@@ -45,7 +46,7 @@ interface EncodedBadgeSet {
   png256: string;
   webp256: string;
   jpeg256: string;
-  sizes: Record<'png' | 'webp' | 'jpeg', { at64: number; at256: number }>;
+  sizes: Record<BadgeImageFormat, { at64: number; at256: number }>;
   raw: {
     png64: Uint8Array;
     webp64: Uint8Array;
@@ -56,7 +57,7 @@ interface EncodedBadgeSet {
 }
 
 async function renderSet(domain?: string): Promise<EncodedBadgeSet> {
-  const get = (fmt: 'png' | 'webp' | 'jpeg', size: number) =>
+  const get = (fmt: BadgeImageFormat, size: number) =>
     domain
       ? renderDomainBadgeImage(domain, { format: fmt, size })
       : renderAppIconImage({ format: fmt, size });
@@ -114,7 +115,7 @@ function hexBytes(bytes: Uint8Array, count = 12): string {
     .join(' ');
 }
 
-function hasImageSignature(format: 'png' | 'webp' | 'jpeg', bytes: Uint8Array): boolean {
+function hasImageSignature(format: BadgeImageFormat, bytes: Uint8Array): boolean {
   if (format === 'png')
     return bytesStartWith(bytes, PNG_SIGNATURE) && bytesEndWith(bytes, PNG_IEND);
   if (format === 'webp') {
@@ -129,7 +130,7 @@ function hasImageSignature(format: 'png' | 'webp' | 'jpeg', bytes: Uint8Array): 
 
 interface ImageVerification {
   readonly label: string;
-  readonly format: 'png' | 'webp' | 'jpeg';
+  readonly format: BadgeImageFormat;
   readonly bytes: number;
   readonly sha256: string;
   readonly magic: string;
@@ -143,7 +144,7 @@ interface ImageVerification {
 
 async function verifyImageSample(
   label: string,
-  format: 'png' | 'webp' | 'jpeg',
+  format: BadgeImageFormat,
   bytes: Uint8Array,
   expectedSize: number,
 ): Promise<ImageVerification> {
@@ -538,12 +539,12 @@ th { color:var(--muted); font-weight:600; }
     { filename: 'branding-showcase.css' },
   );
 
-  const rawFor = (img: EncodedBadgeSet, format: 'png' | 'webp' | 'jpeg'): Uint8Array =>
+  const rawFor = (img: EncodedBadgeSet, format: BadgeImageFormat): Uint8Array =>
     format === 'png' ? img.raw.png256 : format === 'webp' ? img.raw.webp256 : img.raw.jpeg256;
 
   const imageSamples: Array<{
     label: string;
-    format: 'png' | 'webp' | 'jpeg';
+    format: BadgeImageFormat;
     bytes: Uint8Array;
     expectedSize: number;
   }> = [
@@ -579,7 +580,7 @@ th { color:var(--muted); font-weight:600; }
   const imagesOk = imageChecks.every((check) => check.ok);
   const signatureOkCount = imageChecks.filter((check) => check.signatureOk).length;
   const dimensionsOkCount = imageChecks.filter((check) => check.dimensionsOk).length;
-  const checksFor = (format: 'png' | 'webp' | 'jpeg') =>
+  const checksFor = (format: BadgeImageFormat) =>
     imageChecks.filter((check) => check.format === format);
   const pngChecks = checksFor('png');
   const webpChecks = checksFor('webp');

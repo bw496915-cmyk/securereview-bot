@@ -1,4 +1,8 @@
-import { type BadgeImageFormat, matchesIfNoneMatch } from '../audit/domain-art.ts';
+import {
+  type BadgeImageFormat,
+  type DomainBadgeImage,
+  matchesIfNoneMatch,
+} from '../audit/domain-art.ts';
 
 export function parseBrandFormat(value: string): BadgeImageFormat | null {
   const raw = value.trim().toLowerCase();
@@ -36,11 +40,7 @@ export function parseOptionalQueryNumber(raw: string | null): number | undefined
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-export interface BrandRouteImage {
-  readonly bytes: Uint8Array;
-  readonly contentType: string;
-  readonly etag: string;
-}
+export type BrandRouteImage = Pick<DomainBadgeImage, 'bytes' | 'contentType' | 'etag'>;
 
 export function brandImageResponse(
   req: Request,

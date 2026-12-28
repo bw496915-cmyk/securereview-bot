@@ -254,11 +254,7 @@ function parseManagerToolsMarketsFilterBySport(
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-export interface ManagerToolsStoredSessionLike {
-  readonly partner?: string;
-  readonly permissions?: Record<string, unknown>;
-  readonly lineSetObfuscated?: string;
-  readonly marketsFilterBySport?: Record<string, string[]>;
+export interface ManagerToolsStoredSessionLike extends ManagerToolsSessionPayloadFields {
   readonly flavor?: string;
   readonly tickerUrl?: string;
   readonly accountRole?: 'agent' | 'staff';

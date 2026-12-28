@@ -6,7 +6,11 @@ import {
   LEGACY_CUSTOMER_AUDIT_SUMMARY_FILENAME,
 } from '../audit/customer-audit.ts';
 import { buildDataCompletenessAudit } from '../audit/data-completeness.ts';
-import { buildDataInventory, type DataInventoryReport } from '../audit/data-inventory.ts';
+import {
+  buildDataInventory,
+  type DataInventoryOptions,
+  type DataInventoryReport,
+} from '../audit/data-inventory.ts';
 import type { AuditBotStore } from '../bot/store.ts';
 import { resolveAuditPaths } from '../core/audit-paths.ts';
 import {
@@ -16,36 +20,34 @@ import {
 import type { McpEnv } from '../mcp/types.ts';
 import { optBool, optInt, optNum } from './shared.ts';
 
-export interface DataInventorySessionSummary {
-  readonly domain: ManagerToolsAuthStatus['domain'];
-  readonly channel: ManagerToolsAuthStatus['channel'];
-  readonly host: ManagerToolsAuthStatus['host'];
-  readonly status: ManagerToolsAuthStatus['status'];
-  readonly authMode: ManagerToolsAuthStatus['authMode'];
-  readonly hasCredentials: boolean;
-  readonly hasStoredSession: boolean;
-  readonly partner: string | null;
-  readonly hasPermissions: boolean;
-  readonly permissionCount: number | null;
-  readonly hasLineSetObfuscated: boolean;
-  readonly marketsFilterBySportSports: number | null;
-  readonly sessionUpdatedAt: string | null;
-}
+export type DataInventorySessionSummary = Readonly<
+  Pick<
+    ManagerToolsAuthStatus,
+    | 'domain'
+    | 'channel'
+    | 'host'
+    | 'status'
+    | 'authMode'
+    | 'hasCredentials'
+    | 'hasStoredSession'
+    | 'partner'
+    | 'hasPermissions'
+    | 'permissionCount'
+    | 'hasLineSetObfuscated'
+    | 'marketsFilterBySportSports'
+    | 'sessionUpdatedAt'
+  >
+>;
 
 export interface DataInventoryToolResult extends DataInventoryReport {
   readonly sessions: DataInventorySessionSummary[] | null;
 }
 
-export interface DataInventoryQueryOptions {
+export interface DataInventoryQueryOptions extends Pick<
+  DataInventoryOptions,
+  'rootDir' | 'dataDir' | 'gsLiveDir' | 'ppmDir' | 'gsBuilderDir' | 'r2Dir' | 'reportsDir' | 'nowMs'
+> {
   readonly mcpEnv?: McpEnv;
-  readonly rootDir?: string;
-  readonly dataDir?: string;
-  readonly gsLiveDir?: string;
-  readonly ppmDir?: string;
-  readonly gsBuilderDir?: string;
-  readonly r2Dir?: string;
-  readonly reportsDir?: string;
-  readonly nowMs?: number;
 }
 
 function summarizeSessionStatus(status: ManagerToolsAuthStatus): DataInventorySessionSummary {

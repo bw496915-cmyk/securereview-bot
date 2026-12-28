@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import {
+  type DirEnvResolution,
   gsLiveDirEnvWarning,
   ppmDirEnvWarning,
   resolveGsLiveDirEnv,
@@ -19,11 +20,7 @@ export const CANONICAL_OUT_REL = 'reports/audit/latest';
 
 export type PathResolutionSource = 'flag' | 'env' | 'legacy-env' | 'default' | 'legacy-dir';
 
-export interface Fantasy402DirEnvResolution {
-  readonly dir?: string;
-  readonly legacyUsed: boolean;
-  readonly bothSet: boolean;
-}
+export type Fantasy402DirEnvResolution = DirEnvResolution;
 
 /**
  * Canonical Fantasy402 export dir env is AUDIT_FANTASY402_DIR. FANTASY402_DIR

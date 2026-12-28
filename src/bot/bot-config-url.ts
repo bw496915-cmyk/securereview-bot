@@ -1,7 +1,6 @@
+import type { EnvLike } from '../core/env-aliases.ts';
 import { parseRemoteUrl, redactUrlQueryParams, withUrlQuery } from '../core/remote-url.ts';
 import { parseHttpProtocol } from '../core/url-protocol.ts';
-
-type EnvLike = Record<string, string | undefined>;
 
 export function withApiKeyQuery(url: string, apiKey: string): string {
   if (!apiKey) return url;

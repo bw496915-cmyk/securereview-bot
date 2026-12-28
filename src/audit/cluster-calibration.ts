@@ -1,8 +1,8 @@
 import { baseStemOf, round2, safeDivide } from './math.ts';
 import { isScorableTicket, scorePlayers } from './scoring.ts';
-import type { AuditOptions, NormalizedTicket, PlayerScore } from './types.ts';
+import type { AuditOptions, NormalizedTicket, PlayerScore, PlayerSeverity } from './types.ts';
 
-export type CalibrationSeverityBucket = 'high' | 'medium' | 'low' | 'watch' | 'none';
+export type CalibrationSeverityBucket = Exclude<PlayerSeverity, 'critical'>;
 
 export interface StemCalibrationTriplet {
   readonly baseStem: string;

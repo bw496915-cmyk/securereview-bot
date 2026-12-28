@@ -9,6 +9,7 @@ import {
   isPlainRecord as isRecord,
   toFiniteNumber as num,
 } from '../core/coerce.ts';
+import type { EnvLike } from '../core/env-aliases.ts';
 import {
   buildQueryParams,
   buildRemoteTlsFetchOptions,
@@ -20,10 +21,7 @@ import { toCsv } from './csv.ts';
 import { AUDIT_DOMAINS } from './domains.ts';
 import {
   type Fantasy402ExportInput,
-  type NormalizedFantasy402ClvReport,
-  type NormalizedFantasy402CustomerPerformanceReport,
-  type NormalizedFantasy402DeletedWagersReport,
-  type NormalizedFantasy402IpTrackerReport,
+  type Fantasy402ManualExportsCorrelationInput,
   normalizeFantasy402ClosingLineAnalysis,
   normalizeFantasy402CustomerPerformance,
   normalizeFantasy402DeletedWagers,
@@ -37,8 +35,6 @@ import {
 } from './fantasy402-manual.ts';
 import { round2 } from './math.ts';
 import { parseCompositeSports } from './sport-league.ts';
-
-type EnvLike = Record<string, string | undefined>;
 
 export interface Fantasy402Bundle {
   version: 1;
@@ -264,28 +260,26 @@ export interface CrossDomainSummary {
   }>;
 }
 
-export interface Fantasy402ManualExportsLoadedFiles {
-  readonly closingLineAnalysis: string | null;
-  readonly deletedWagers: string | null;
-  readonly customerPerformance: string | null;
-  readonly ipTracker: string | null;
-}
+type Fantasy402ManualExportKey = keyof Fantasy402ManualExportsCorrelationInput;
 
-export interface Fantasy402ManualExportsBundle {
-  readonly loadedFiles: Fantasy402ManualExportsLoadedFiles;
-  readonly closingLineAnalysis: NormalizedFantasy402ClvReport | null;
-  readonly deletedWagers: NormalizedFantasy402DeletedWagersReport | null;
-  readonly customerPerformance: NormalizedFantasy402CustomerPerformanceReport | null;
-  readonly ipTracker: NormalizedFantasy402IpTrackerReport | null;
-}
+export type Fantasy402ManualExportsLoadedFiles = Readonly<
+  Record<Fantasy402ManualExportKey, string | null>
+>;
 
-export interface Fantasy402ManualExportsSummary {
+export type Fantasy402ManualExportsBundle = {
   readonly loadedFiles: Fantasy402ManualExportsLoadedFiles;
-  readonly closingLineAnalysis: NormalizedFantasy402ClvReport['summary'] | null;
-  readonly deletedWagers: NormalizedFantasy402DeletedWagersReport['summary'] | null;
-  readonly customerPerformance: NormalizedFantasy402CustomerPerformanceReport['summary'] | null;
-  readonly ipTracker: NormalizedFantasy402IpTrackerReport['summary'] | null;
-}
+} & {
+  readonly [K in Fantasy402ManualExportKey]: NonNullable<
+    Fantasy402ManualExportsCorrelationInput[K]
+  > | null;
+};
+
+export type Fantasy402ManualExportsSummary = {
+  readonly loadedFiles: Fantasy402ManualExportsLoadedFiles;
+} & {
+  readonly [K in Fantasy402ManualExportKey]:
+    NonNullable<Fantasy402ManualExportsCorrelationInput[K]>['summary'] | null;
+};
 
 export const FANTASY402_MANUAL_EXPORT_PATTERNS = {
   closingLineAnalysis: /^(?:f402-|fantasy402-)?(?:closing-line|clv|analysis).*\.(?:csv|tsv|json)$/i,

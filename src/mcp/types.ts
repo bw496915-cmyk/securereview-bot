@@ -1,3 +1,5 @@
+import type { EnvLike } from '../core/env-aliases.ts';
+
 export type McpErrorCode =
   | 'not_ready'
   | 'config_error'
@@ -23,7 +25,7 @@ export type McpTransport = 'http' | 'stdio';
 
 export type McpServerStatus = 'ready' | 'needs_token' | 'misconfigured';
 
-export type McpEnv = Record<string, string | undefined>;
+export type McpEnv = EnvLike;
 
 export type McpAuthMethod = 'bearer' | 'cf-access' | 'none';
 
@@ -51,22 +53,12 @@ export interface McpServerConnection {
   source: 'builtin' | 'custom';
 }
 
-export interface McpServerStatusView {
-  id: string;
-  aliases?: readonly string[];
-  label: string;
-  description: string;
-  transport: McpTransport;
+export interface McpServerStatusView extends Omit<
+  McpServerConnection,
+  'url' | 'headers' | 'headerEnvs' | 'command' | 'args' | 'env'
+> {
   endpoint: string;
   ready: boolean;
-  status: McpServerStatus;
-  statusDetail?: string;
-  authMethod?: McpAuthMethod;
-  requiresToken: boolean;
-  tokenEnvs: readonly string[];
-  capabilities: readonly string[];
-  docsUrl?: string;
-  source: 'builtin' | 'custom';
 }
 
 export interface McpToolDefinition {

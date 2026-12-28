@@ -22,6 +22,7 @@ import {
 import type { AuditDomainId } from './domains.ts';
 import { getF402FlagCounts } from './fantasy402.ts';
 import { baseStemOf, round2 } from './math.ts';
+import type { PlayerSeverity } from './types.ts';
 import { assertFreshWriter, recordWriterGuard, type WriterBuildStamp } from './writer-guard.ts';
 
 /**
@@ -145,7 +146,7 @@ export const CUSTOMER_RULE_INFO: Record<string, CustomerAuditRuleInfo> = {
   },
 };
 
-export type CustomerAuditTier = 'high' | 'medium' | 'watch' | 'none';
+export type CustomerAuditTier = Exclude<PlayerSeverity, 'critical' | 'low'>;
 
 export type CustomerAuditRow = {
   customerId: string;

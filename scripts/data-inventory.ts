@@ -17,18 +17,21 @@ interface CliArgs {
   readonly dataDir?: string;
 }
 
-interface SafeSessionSummary {
-  readonly domain: ManagerToolsAuthStatus['domain'];
-  readonly channel: ManagerToolsAuthStatus['channel'];
-  readonly host: ManagerToolsAuthStatus['host'];
-  readonly status: ManagerToolsAuthStatus['status'];
-  readonly authMode: ManagerToolsAuthStatus['authMode'];
-  readonly hasCredentials: boolean;
-  readonly hasStoredSession: boolean;
-  readonly partner: string | null;
-  readonly permissionCount: number | null;
-  readonly sessionUpdatedAt: string | null;
-}
+type SafeSessionSummary = Readonly<
+  Pick<
+    ManagerToolsAuthStatus,
+    | 'domain'
+    | 'channel'
+    | 'host'
+    | 'status'
+    | 'authMode'
+    | 'hasCredentials'
+    | 'hasStoredSession'
+    | 'partner'
+    | 'permissionCount'
+    | 'sessionUpdatedAt'
+  >
+>;
 
 interface CliOutput extends DataInventoryReport {
   readonly sessions: SafeSessionSummary[] | null;

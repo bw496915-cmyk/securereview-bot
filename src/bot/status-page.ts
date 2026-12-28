@@ -1,3 +1,11 @@
+import type { DataInventoryTotals, DirectoryInventoryRow } from '../audit/data-inventory.ts';
+import type { ArtifactFreshness, SnapshotFreshness } from '../audit/freshness.ts';
+import type { ManagerToolsChannelContract } from '../audit/manager-tools-contract.ts';
+import type { PlatformRollupRow } from '../audit/platform-rollup.ts';
+import type { SourceCoverageStatus } from '../audit/source-coverage.ts';
+import type { ManagerToolsAuthStatus } from '../mcp/manager-tools-session.ts';
+import type { McpServerStatusView } from '../mcp/types.ts';
+
 interface DomEl {
   textContent: string | null;
   className: string;
@@ -246,24 +254,11 @@ async function fetchApiJson<T>(path: string): Promise<FetchOutcome<T>> {
   }
 }
 
-interface RollupRow {
-  platform: string;
-  domain: string;
-  flavor: string | null;
-  isSubtotal: boolean;
-  isGrandTotal: boolean;
-  settledDataScope?: string;
-  tickets: number | null;
-  legs: number | null;
-  wagers: number | null;
-  players: number | null;
-  flagged: number;
-  flaggedCountMode: string;
-  issues: number;
-  legsPerTicket: number | null;
-  legsPerWager?: number | null;
-  flaggedRateBps?: number | null;
-}
+type RollupRow = Omit<
+  PlatformRollupRow,
+  'settledData' | 'settledDataScope' | 'legsPerWager' | 'flaggedRateBps' | 'issuesPer1k'
+> &
+  Partial<Pick<PlatformRollupRow, 'settledDataScope' | 'legsPerWager' | 'flaggedRateBps'>>;
 
 interface DomainCatalogEntry {
   id: string;
@@ -296,41 +291,29 @@ interface DomainsResponse {
   };
 }
 
-interface InventoryRow {
-  id: string;
-  label: string;
-  kind: string;
-  exists: boolean;
-  fileCount: number;
-  totalBytes: number;
-  newestFile: string | null;
-  ageSec: number | null;
-  stale: boolean;
-}
+type InventoryRow = Pick<
+  DirectoryInventoryRow,
+  | 'id'
+  | 'label'
+  | 'kind'
+  | 'exists'
+  | 'fileCount'
+  | 'totalBytes'
+  | 'newestFile'
+  | 'ageSec'
+  | 'stale'
+>;
 
-interface InventoryFreshness {
-  coherent: boolean;
-  maxSkewSec: number;
-  thresholdSec: number;
-  batchUpdatedAt?: string | null;
-  batchAgeSec?: number | null;
-  artifacts?: Array<{
-    file: string;
-    present: boolean;
-    updatedAt?: string | null;
-    ageSec?: number | null;
-    skewVsBatchSec?: number | null;
-  }>;
-}
+type InventoryFreshness = Pick<SnapshotFreshness, 'coherent' | 'maxSkewSec' | 'thresholdSec'> &
+  Partial<Pick<SnapshotFreshness, 'batchUpdatedAt' | 'batchAgeSec'>> & {
+    artifacts?: Array<
+      Pick<ArtifactFreshness, 'file' | 'present'> &
+        Partial<Omit<ArtifactFreshness, 'file' | 'present'>>
+    >;
+  };
 
 interface InventoryResponse {
-  totals?: {
-    directoriesPresent: number;
-    directoriesTotal: number;
-    fileCount: number;
-    totalBytes: number;
-    staleDirectories: number;
-  };
+  totals?: DataInventoryTotals;
   intake?: InventoryRow[];
   reports?: InventoryRow;
   freshness?: InventoryFreshness;
@@ -347,20 +330,21 @@ interface HealthResponse {
   loadedAt?: string | null;
   updatedAt?: string | null;
   stale?: boolean;
-  dataStatus?: 'fresh' | 'missing' | 'stale';
+  dataStatus?: SourceCoverageStatus;
   freshness?: InventoryFreshness;
 }
 
-interface MtStatusEntry {
-  domain: string;
-  channel: string;
-  host: string;
-  status: string;
-  authMode: string;
-  partner: string | null;
-  permissionCount: number | null;
-  hasStoredSession: boolean;
-}
+type MtStatusEntry = Pick<
+  ManagerToolsAuthStatus,
+  | 'domain'
+  | 'channel'
+  | 'host'
+  | 'status'
+  | 'authMode'
+  | 'partner'
+  | 'permissionCount'
+  | 'hasStoredSession'
+>;
 
 interface MtStatusResponse {
   auth?: MtStatusEntry[];
@@ -368,19 +352,21 @@ interface MtStatusResponse {
   sessions?: MtStatusEntry[];
 }
 
-interface MtContractChannel {
-  domain: string;
-  channel: string;
-  host: string;
-  flavor: string;
-  product: string;
-  origin?: string;
-  managerToolsUrl?: string;
-  signinPath?: string;
-  aliases?: string[];
-  brandThemeRule?: string;
-  supportsSystemPlayers?: boolean;
-}
+type MtContractChannel = Pick<
+  ManagerToolsChannelContract,
+  'domain' | 'channel' | 'host' | 'flavor' | 'product'
+> &
+  Partial<
+    Pick<
+      ManagerToolsChannelContract,
+      | 'origin'
+      | 'managerToolsUrl'
+      | 'signinPath'
+      | 'aliases'
+      | 'brandThemeRule'
+      | 'supportsSystemPlayers'
+    >
+  >;
 
 interface MtContractResponse {
   contractVersion?: number;
@@ -424,18 +410,20 @@ interface ToolsResponse {
   tools?: ToolDef[];
 }
 
-interface McpServerSummary {
-  id: string;
-  label: string;
-  description?: string;
-  transport?: string;
-  endpoint?: string;
-  ready?: boolean;
-  status?: string;
-  authMethod?: string;
-  requiresToken?: boolean;
-  tokenEnvs?: string[];
-}
+type McpServerSummary = Pick<McpServerStatusView, 'id' | 'label'> &
+  Partial<
+    Pick<
+      McpServerStatusView,
+      | 'description'
+      | 'transport'
+      | 'endpoint'
+      | 'ready'
+      | 'status'
+      | 'authMethod'
+      | 'requiresToken'
+      | 'tokenEnvs'
+    >
+  >;
 
 interface McpServersResponse {
   updatedAt?: string | null;
@@ -654,8 +642,7 @@ function renderFreshness(res: FetchOutcome<HealthResponse>): boolean {
   }
   const health = res.data;
   const freshness = health.freshness;
-  const status: 'fresh' | 'missing' | 'stale' =
-    health.dataStatus ?? (health.stale ? 'stale' : 'fresh');
+  const status: SourceCoverageStatus = health.dataStatus ?? (health.stale ? 'stale' : 'fresh');
   const artifacts = freshness?.artifacts ?? [];
   const presentCount = artifacts.filter((a) => a.present).length;
   const missingFiles = artifacts.filter((a) => !a.present).map((a) => a.file);
@@ -1139,15 +1126,7 @@ function renderMcpServers(res: FetchOutcome<McpServersResponse>): boolean {
   return false;
 }
 
-interface ConnectionsResponse {
-  pendingRequests?: number;
-  pendingWebSockets?: number;
-  auditSubscribers?: number;
-  development?: boolean;
-  serverUrl?: string | null;
-}
-
-interface TelemetrySnapshot {
+interface LiveConnectionsTelemetry {
   pendingRequests: number | null;
   pendingWebSockets: number | null;
   auditSubscribers: number | null;
@@ -1155,7 +1134,12 @@ interface TelemetrySnapshot {
   serverUrl: string | null;
 }
 
-const liveTelemetry: TelemetrySnapshot = {
+type ConnectionsResponse = {
+  [K in keyof LiveConnectionsTelemetry]?:
+    Exclude<LiveConnectionsTelemetry[K], null> | (K extends 'serverUrl' ? null : never);
+};
+
+const liveTelemetry: LiveConnectionsTelemetry = {
   pendingRequests: null,
   pendingWebSockets: null,
   auditSubscribers: null,
@@ -1163,7 +1147,7 @@ const liveTelemetry: TelemetrySnapshot = {
   serverUrl: null,
 };
 
-function renderServerTelemetry(patch?: Partial<TelemetrySnapshot>): void {
+function renderServerTelemetry(patch?: Partial<LiveConnectionsTelemetry>): void {
   if (patch) {
     if (patch.pendingRequests !== undefined) liveTelemetry.pendingRequests = patch.pendingRequests;
     if (patch.pendingWebSockets !== undefined) {

@@ -7,6 +7,8 @@ import { findSharpLookalikes } from '../audit/lookalikes.ts';
 import {
   extractManagerToolsSessionFields,
   type ManagerToolsChannelLabel,
+  type ManagerToolsSessionSummary,
+  type ManagerToolsStoredSessionLike,
   summarizeManagerToolsSession,
 } from '../audit/manager-tools-contract.ts';
 import { aggregateSlices } from '../audit/slice-analytics.ts';
@@ -25,7 +27,9 @@ import type { McpEnv } from './types.ts';
 
 export type ManagerToolsDomain = GanchrowDomainId;
 
-export interface StoredManagerToolsSession {
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+
+export interface StoredManagerToolsSession extends Mutable<ManagerToolsStoredSessionLike> {
   domain: ManagerToolsDomain;
   origin: string;
   cookie?: string;
@@ -34,19 +38,12 @@ export interface StoredManagerToolsSession {
   pfeed?: string;
   bearerToken?: string;
   username?: string;
-  flavor?: string;
-  tickerUrl?: string;
-  accountRole?: 'agent' | 'staff';
-  partner?: string;
-  permissions?: Record<string, unknown>;
-  lineSetObfuscated?: string;
-  marketsFilterBySport?: Record<string, string[]>;
   updatedAt: string;
 }
 
 export const SESSION_STALE_HINT_HOURS = 12;
 
-export interface ManagerToolsAuthStatus {
+export interface ManagerToolsAuthStatus extends Mutable<ManagerToolsSessionSummary> {
   domain: ManagerToolsDomain;
   channel: ManagerToolsChannelLabel;
   host: string;
@@ -61,11 +58,6 @@ export interface ManagerToolsAuthStatus {
   configuredEnv: string | null;
   hasCredentials: boolean;
   hasStoredSession: boolean;
-  partner: string | null;
-  hasPermissions: boolean;
-  permissionCount: number | null;
-  hasLineSetObfuscated: boolean;
-  marketsFilterBySportSports: number | null;
   sessionUpdatedAt: string | null;
   sessionAgeHours: number | null;
   sessionLikelyExpired: boolean;
@@ -590,17 +582,20 @@ function extractEnvelopeError(data: unknown): string | null {
   return null;
 }
 
-export interface SignInResult {
+interface ManagerToolsSessionProbeBase {
   domain: ManagerToolsDomain;
-  ok: boolean;
   httpStatus: number | null;
-  hasCookie: boolean;
   hasSessionId: boolean;
   flavor: string | null;
   accountRole: 'agent' | 'staff' | null;
   tickerUrl: string | null;
   updatedAt: string | null;
   error: string | null;
+}
+
+export interface SignInResult extends ManagerToolsSessionProbeBase {
+  ok: boolean;
+  hasCookie: boolean;
 }
 
 /**
@@ -906,16 +901,8 @@ export async function signInManagerTools(
   }
 }
 
-export interface CheckSessionResult {
-  domain: ManagerToolsDomain;
+export interface CheckSessionResult extends ManagerToolsSessionProbeBase {
   authenticated: boolean;
-  httpStatus: number | null;
-  flavor: string | null;
-  accountRole: 'agent' | 'staff' | null;
-  tickerUrl: string | null;
-  hasSessionId: boolean;
-  updatedAt: string | null;
-  error: string | null;
 }
 
 /**

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { writeTextAtomic } from './atomic-write.ts';
 import { toCsv } from './csv.ts';
 import type { CustomerAuditReport } from './customer-audit.ts';
-import type { DomainCandidateSeverity } from './domain-adapters/types.ts';
+import type { DomainCandidateContext, DomainCandidateSeverity } from './domain-adapters/types.ts';
 import {
   allBrandMapFields,
   type BrandMapFields,
@@ -14,9 +14,6 @@ import {
   domainChannelLabel,
 } from './domain-ratings.ts';
 import { AUDIT_DOMAIN_ADAPTER_LIST, type AuditDomainId, getDomainBranding } from './domains.ts';
-import type { Fantasy402Report } from './fantasy402.ts';
-import type { PpmReport } from './ppm.ts';
-import type { PlayerScore } from './types.ts';
 
 export type CandidateSeverity = DomainCandidateSeverity;
 
@@ -158,11 +155,7 @@ export interface BrandCandidateReport {
   candidates: BrandCandidateRow[];
 }
 
-export interface BuildBrandCandidateInput {
-  playerScores: readonly PlayerScore[];
-  ppmReport?: PpmReport | null;
-  fantasy402Report?: Fantasy402Report | null;
-  customerAuditReport?: CustomerAuditReport | null;
+export interface BuildBrandCandidateInput extends DomainCandidateContext {
   generatedAt?: string | null;
 }
 

@@ -107,13 +107,9 @@ export interface ProductionBuildSummary {
   durationMs: number;
 }
 
-export interface ParsedBuildCliArgs {
-  outDir: string;
-  check: boolean;
-  strictAot: boolean;
-  pack: boolean;
-  verifyAot: boolean;
-  clean: boolean;
+export interface ParsedBuildCliArgs extends Required<
+  Omit<ProductionBuildOptions, 'projectRoot' | 'features'>
+> {
   json: boolean;
   features: BuildFeatureFlag[];
 }

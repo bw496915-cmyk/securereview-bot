@@ -185,13 +185,11 @@ function isLocalAuditTarget(target: CodeModeTarget): target is LocalAuditCodeMod
   return target === 'customer' || target === 'audit' || target === 'domains';
 }
 
-interface LocalAuditRecipeSpec {
-  readonly id: string;
+interface LocalAuditRecipeSpec extends Pick<CodeModeRecipe, 'id' | 'description'> {
   readonly target: LocalAuditCodeModeTarget;
   readonly tool: string;
-  readonly description: string;
   readonly mode?: CodeModeKind;
-  buildArgs(params?: CodeModeRecipeParams): Record<string, unknown>;
+  buildArgs: NonNullable<CodeModeRecipe['buildArgs']>;
 }
 
 function localAuditRecipe(spec: LocalAuditRecipeSpec): CodeModeRecipe {

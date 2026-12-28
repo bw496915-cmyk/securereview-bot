@@ -45,39 +45,25 @@ export interface TelegramChat {
   username?: string;
 }
 
+export interface TelegramReplyToMessage {
+  message_id: number;
+  from?: TelegramUser;
+  text?: string;
+}
+
 export interface TelegramMessage {
   message_id: number;
   message_thread_id?: number;
   chat: TelegramChat;
   from?: TelegramUser;
-  reply_to_message?: {
-    message_id: number;
-    from?: TelegramUser;
-    text?: string;
-  };
+  reply_to_message?: TelegramReplyToMessage;
   text?: string;
   caption?: string;
   date?: number;
 }
 
-export interface TelegramCallbackQueryMessage {
-  message_id: number;
-  message_thread_id?: number;
-  chat: {
-    id: number;
-    type?: string;
-    title?: string;
-    username?: string;
-  };
-  from?: TelegramUser;
-  reply_to_message?: {
-    message_id: number;
-    from?: TelegramUser;
-    text?: string;
-  };
-  text?: string;
-  caption?: string;
-  date?: number;
+export interface TelegramCallbackQueryMessage extends Omit<TelegramMessage, 'chat'> {
+  chat: Omit<TelegramChat, 'type'> & { type?: string };
 }
 
 export interface TelegramCallbackQuery {
